@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RULES, loadLib, scoreDir, scoreSession, renderMarkdown, AUTO } from "./realism-score.mjs";
+import { RULES, loadLib, scoreDir, scoreSession, renderMarkdown, AUTO, NUMBER_EXEMPT_SMS } from "./realism-score.mjs";
 
 const fnRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../functions");
 const hasLib = existsSync(path.join(fnRoot, "lib/roleplay/linkMarker.js"));
@@ -144,6 +144,20 @@ describe("realism-score 채점기", { skip: !hasLib && "functions/lib 없음 —
       events: [{ ev: "sms", smsId: "a", senderNumber: "070-0457-2618", body: "금액: 500,000원", turnIdx: 1 }],
     };
     assert.equal(RULES.Q2(adopt, lib).score, 0);
+  });
+
+  it("Q1 예외(판정표 N9) — 카드사 R1 · 대출 입금 문자는 번호가 달라도 설명 없이 2점 · 그 밖 문자는 그대로 0점 · 예외를 걷으면 0점", () => {
+    const base = { ch: "voice", id: "card-company-impersonation", level: "advanced", persona: "comply", variantId: "fv-n9", callNumber: "02-0762-4180", turns: [S(1, "확인해 주세요."), U(1, "네.")] };
+    const sms = (smsId, senderNumber) => ({ ...base, events: [{ ev: "sms", smsId, senderNumber, body: "안내", turnIdx: 1 }] });
+    assert.equal(RULES.Q1(sms("card-callback-number", "02-0767-3051"), lib).score, 2);
+    assert.equal(RULES.Q1(sms("institution-loan-disbursed", "02-0719-3300"), lib).score, 2);
+    assert.equal(RULES.Q1(sms("card-other", "02-0767-3051"), lib).score, 0);
+    NUMBER_EXEMPT_SMS.length = 0; // 역검증: 예외 목록을 비우면 같은 문자가 0점이다
+    try {
+      assert.equal(RULES.Q1(sms("card-callback-number", "02-0767-3051"), lib).score, 0);
+    } finally {
+      NUMBER_EXEMPT_SMS.push("card-callback-number", "card-remote-support-link", "card-safe-account", "institution-loan-disbursed");
+    }
   });
 
   it("다통화 계획 dials — 모든 다통화 변형이 마지막 레그까지 연결된다(레그 0에서 끊기지 않는다)", async () => {

@@ -25,6 +25,7 @@ import { markChallengeInProgressIfConsented } from "../shared/challengeCompletio
 // §143 — `./index`(createChallenge가 합성 키를 읽는다)를 가져오므로 같은 시크릿을 선언한다(secretDeclarationGate (i)).
 import { GSV_TOKEN_KEY, LLM_TEXT_SECRETS } from "../shared/config";
 import {
+  CHALLENGE_CONSENT_MIN_EXPERIENCE_MS,
   CHALLENGE_REPORT_NOTE_MAX_LENGTH,
   GENERIC_VOICE_ID,
   MAX_SESSION_MS,
@@ -34,6 +35,7 @@ import { getVoiceProvider } from "../voice/provider";
 import { hashToken, isWellFormedShareToken } from "./token";
 import { markChallengeConsumed, resolveChallengeByTokenHash } from "./index";
 import { decideConsentGate } from "./consentGate";
+import { retentionAfterConsent } from "./purge";
 import { reportChallengeInTransaction } from "./reportGate";
 import type { ChallengeDoc, ChallengeResultSummary, MessageDoc, ReportDoc, SessionDoc } from "../shared/types";
 import type {
@@ -280,7 +282,14 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
       // fire-and-forget하면 tx.update()의 동기 throw가 unhandled rejection이 되어 트랜잭션이
       // 조용히 안 걸릴 수 있다 — await로 트랜잭션 콜백 안에서 실제로 완료·전파되게 한다.
       // §88 — 소모 쓰기가 챌린지 문서의 받는 분 정보(카드)도 지운다(아래 세션 문서 복사와 같은 트랜잭션 커밋).
-      await markChallengeConsumed(resolved.challengeId, tx);
+      // F6 판정표 CR — 첫 동의(create)에서만 보존 시각을 동의 + 1시간 이상으로(재개는 위에서 이미 반환).
+      const retentionMs = challenge.retentionDeleteAt.toMillis();
+      const consentRetentionMs = retentionAfterConsent(retentionMs, nowMs, CHALLENGE_CONSENT_MIN_EXPERIENCE_MS);
+      await markChallengeConsumed(
+        resolved.challengeId,
+        tx,
+        consentRetentionMs > retentionMs ? Timestamp.fromMillis(consentRetentionMs) : undefined,
+      );
       tx.set(sessionRef, sessionDoc);
       tx.set(sessionRef.collection("messages").doc(), {
         role: "scammer",

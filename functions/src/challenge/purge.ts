@@ -65,3 +65,11 @@ export function selectChallengesToPurge(candidates: readonly PurgeCandidate[], n
     .filter((c) => c.status !== "deleted" && !c.retentionPurged && c.retentionDeleteAtMs <= nowMs)
     .map((c) => c.id);
 }
+
+// 판정표 CR(F6 · docs/research/f5-f6-challenge-retention-2026-11-29.md) — 첫 동의 때 쓸 보존 시각.
+// | CR1 | 동의 + 최소 체험 ≤ 현재 보존 시각 | 그대로 |
+// | CR2 | 동의 + 최소 체험 > 현재 보존 시각 | 동의 + 최소 체험(늘림) |
+// 보존 스캔 · 재개 판정 · createRealtimeCall이 모두 retentionDeleteAt 하나를 읽으므로 이 값만 늘리면 된다.
+export function retentionAfterConsent(retentionDeleteAtMs: number, consentMs: number, minExperienceMs: number): number {
+  return Math.max(retentionDeleteAtMs, consentMs + minExperienceMs);
+}

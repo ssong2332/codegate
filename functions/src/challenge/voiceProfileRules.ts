@@ -78,9 +78,17 @@ export function checkProfileForChallenge(
   return null;
 }
 
-// 판정표 VD2 — 프로필과 함께 지울 챌린지(이미 지운 것 제외).
+// 판정표 VD2′(F5 · 2026-11-29 사용자 결정 "결과는 남기고 음성만 삭제" · docs/research/f5-f6-challenge-retention-2026-11-29.md)
+// | VD2-a | deleted                                  | 건너뜀 |
+// | VD2-b | completed ∧ 음성 남음                    | voiceOnly — RT3과 같은 음성만 폐기(상태 · 결과 남음) |
+// | VD2-c | completed ∧ retentionPurged              | 건너뜀(지울 음성 없음) |
+// | VD2-d | pending · consented · in_progress · reported 등 | purge — 전부 폐기(deleted · 링크 무효, 종전) |
 export function selectChallengesForProfile(
-  challenges: readonly { id: string; status: string }[],
-): string[] {
-  return challenges.filter((c) => c.status !== "deleted").map((c) => c.id);
+  challenges: readonly { id: string; status: string; retentionPurged?: boolean }[],
+): { purge: string[]; voiceOnly: string[] } {
+  const live = challenges.filter((c) => c.status !== "deleted");
+  return {
+    purge: live.filter((c) => c.status !== "completed").map((c) => c.id),
+    voiceOnly: live.filter((c) => c.status === "completed" && !c.retentionPurged).map((c) => c.id),
+  };
 }
