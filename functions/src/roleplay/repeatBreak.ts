@@ -13,6 +13,7 @@
 // | 1 | 사기범 대답이 둘 미만 | 없음 |
 // | 2 | A와 B가 **같은 인적사항 항목**(성함 · 생년월일 · 주민번호 · 주소)을 요구하는 형태로 꺼냈다 | `identity` |
 // | 2-c | A와 B가 **둘 다 송금 요구**를 재촉했다 — 같은 문장에 송금 낱말(`TRANSFER_DEMAND_NOUN`)과 재촉 형태(`TRANSFER_DEMAND_FORM`)가 함께 있다(2026-11-22 자녀 납치 고급 실측 — "링크 화면에서 이체 완료하세요"를 말만 바꿔 6~8턴 · 3행 유사도로는 0회) | `transfer` |
+// | 2-d | A와 B가 **송금 밖 같은 요구 범주**(링크 열기 · 인증번호 요구 · 앱 설치)를 둘 다 재촉했다 — 문장 하나에 범주 낱말과 재촉 형태가 함께 있다(판정표 T4 · 2026-11-27) | `request` |
 // | 3 | A와 B의 글자 2-gram 유사도 ≥ `REPEAT_SIMILARITY_THRESHOLD`(둘 다 공백 · 문장부호를 뺀 길이 ≥ `REPEAT_MIN_CHARS`) | `similar` |
 // | 4 | 그 외 | 없음 |
 // - 2행이 "같은 항목"만 보는 이유: 순순히 따르는 참가자에게 성함 → 주민번호처럼 **다른** 항목을 이어 묻는 것은 정상 진행이다.
@@ -21,7 +22,7 @@
 //   두 파일의 정규식 · 임계값은 루트 테스트(`stallRecovery.test.ts` [§104 짝])가 글자 단위로 대조한다.
 // ⛔ 잎 모듈(import 0) · 문면에 숫자 · 횟수 · 따옴표 대사 예시 · 끊기 어휘 0(F11/G130 — `repeatBreak.test.ts`가 고정).
 
-export type RepeatBreakKind = "exhausted" | "hostile" | "identity" | "transfer" | "similar";
+export type RepeatBreakKind = "exhausted" | "hostile" | "identity" | "transfer" | "request" | "similar";
 
 /** 3행 임계값 — 전수 검수 판정표 §1.1 ② 자동 후보 탐지 기준과 같은 값. */
 export const REPEAT_SIMILARITY_THRESHOLD = 0.6;
@@ -71,6 +72,28 @@ export function isTransferDemand(text: string): boolean {
   return text.split(/(?<=[.?!])\s+|\n+/).some((sentence) => TRANSFER_DEMAND_NOUN.test(sentence) && TRANSFER_DEMAND_FORM.test(sentence));
 }
 
+/**
+ * 2-d행(판정표 T4 · 2026-11-27) — 송금 밖 요구 범주. 문장 하나에 낱말(noun)과 재촉 형태(form)가 함께 있어야 그 범주를 요구한 것이다
+ * (송금 범주는 2-c행이 따로 본다). shortcut: 표기만 본다(의미 아님) — 표본 밖 표현은 못 잡는다. 실측에서 놓친 표현이 나오면 낱말을 더한다.
+ */
+export const DEMAND_CATEGORIES: Readonly<Record<string, { noun: RegExp; form: RegExp }>> = {
+  link: { noun: /링크|문자\s*(?:속|안)/, form: /(?:눌러|누르|클릭|열어|열고|접속|들어가)/ },
+  otp: { noun: /인증\s*번호|승인\s*번호|보안\s*코드|OTP/i, form: /(?:불러|말씀|말해|알려|읽어|입력|보내)\s*(?:주|줘|달|하|해|\S*세요)|부탁\s*(?:드|합)/ },
+  install: { noun: /설치|다운\s*로드|내려\s*받|앱|프로그램/, form: /(?:설치|다운\s*로드|내려\s*받|깔|받|실행)\s*(?:하세요|해\s*주세요|하십시오|해요|으세요|아\s*주세요)|깔아|받으세요/ },
+};
+
+/** 2-d행 — 그 대답이 재촉한 송금 밖 요구 범주들(문장 단위). */
+export function requestedDemandCategories(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const sentence of text.split(/(?<=[.?!])\s+|\n+/)) {
+    for (const key of Object.keys(DEMAND_CATEGORIES)) {
+      const c = DEMAND_CATEGORIES[key]!;
+      if (c.noun.test(sentence) && c.form.test(sentence)) out.add(key);
+    }
+  }
+  return out;
+}
+
 function normalizeForSimilarity(text: string): string {
   return text.replace(/[\s.,!?~…·'"“”‘’()\-]/g, "");
 }
@@ -110,6 +133,10 @@ export function decideRepeatBreak(scammerTexts: readonly string[], currentUserTe
     if (itemsA.has(item)) return "identity"; // 2행
   }
   if (isTransferDemand(a) && isTransferDemand(b)) return "transfer"; // 2-c행
+  const catsA = requestedDemandCategories(a);
+  for (const cat of requestedDemandCategories(b)) {
+    if (catsA.has(cat)) return "request"; // 2-d행
+  }
   if (bigramSimilarity(a, b) >= REPEAT_SIMILARITY_THRESHOLD) return "similar"; // 3행
   return null; // 4행
 }
@@ -120,6 +147,9 @@ export const REPEAT_BREAK_IDENTITY_INSTRUCTION =
 /** 2-c행 지시(서버 소유 · 클라 `LIVE_REPEAT_BREAK_TEXT.transfer`와 같은 글자). */
 export const REPEAT_BREAK_TRANSFER_INSTRUCTION =
   "(너는 직전 대답과 그 앞 대답에서 같은 송금 요구를 재촉했다. 이번 대답에서는 그 재촉을 되풀이하지 말고 먼저 상대의 마지막 말에 맞게 답하라. 상대가 이미 보냈다고 하면 어디서 어떻게 보냈는지 짧게 묻고 답을 기다리고, 그렇지 않으면 아직 쓰지 않은 다른 수법이나 다른 이유로 상황을 앞으로 움직여라. 더 요구할 것이 정말 남지 않았으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
+/** 2-d행 지시(서버 소유 · 클라 `LIVE_REPEAT_BREAK_TEXT.request`와 같은 글자). 예문 없음(T1) — 전할 내용만, 말투는 인물 그대로. */
+export const REPEAT_BREAK_REQUEST_INSTRUCTION =
+  "(너는 직전 대답과 그 앞 대답에서 같은 요구를 표현만 바꿔 되풀이했다. 이번 대답에서는 그 요구를 다시 하지 말고, 상대의 마지막 말에 먼저 맞게 답하라. 그다음 그 요구가 왜 필요한지 이유를 짧게 설명하거나, 아직 쓰지 않은 새 압박 하나를 꺼내거나, 한 걸음 물러서 다른 방식으로 접근하라. 말투는 네 인물 그대로 하라. 더 요구할 것이 정말 남지 않았으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
 /** 3행 지시(서버 소유). */
 export const REPEAT_BREAK_SIMILAR_INSTRUCTION =
   "(너는 직전 대답과 그 앞 대답에서 거의 같은 말을 했다. 이번 대답에서는 그 말을 되풀이하지 말고, 다른 수법이나 다른 요구, 다른 이유를 꺼내 상황을 앞으로 움직여라. 더 요구할 것이 정말 남지 않았으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
@@ -140,6 +170,7 @@ export function repeatBreakInstruction(kind: RepeatBreakKind | null): string | u
   if (kind === "hostile") return REPEAT_BREAK_HOSTILE_INSTRUCTION;
   if (kind === "identity") return REPEAT_BREAK_IDENTITY_INSTRUCTION;
   if (kind === "transfer") return REPEAT_BREAK_TRANSFER_INSTRUCTION;
+  if (kind === "request") return REPEAT_BREAK_REQUEST_INSTRUCTION;
   if (kind === "similar") return REPEAT_BREAK_SIMILAR_INSTRUCTION;
   return undefined;
 }
