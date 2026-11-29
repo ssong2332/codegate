@@ -301,5 +301,7 @@
 | FN5 | 초 · 중급 화면(`parcel-redelivery`) | **고지서 조회 본인 확인** — 성명 · 생년월일 · 차량 번호(열람본 `case-record-view`와 같은 화면이 되지 않게 — AC-079) · 사이트 계열 parcel → **agency**(기관형) | 서버 `mockScreens` · 클라 `MessengerFakeLanding` 같은 문면 · `AGENCY_SITE_COPY` 행 추가 · `PARCEL_SITE_COPY` 행 삭제 |
 | FN6 | 고급 화면(`parcel-install`) · 통화 | **고지서 확인 앱 설치 → 경찰청 교통민원 상담원 통화** · 앱 · 사이트 이름 가상(`fine-app-desk.invalid` · "고지서 확인 앱") | leg 라벨 "경찰청 교통민원 안내" ×3 · fv-g454 단계 · callerLabel |
 | FN7 | 제목 · 유형 · 난이도 설명 | "과태료 고지 스미싱(문자)" · "공공기관 사칭 과태료 문자(링크 누르기 유도)" | 서버 · 클라 공개 메타 |
+| FN9 | 표 밖에서 정한 3건 — 조회 폼 필드 차량 번호 · 완료 문구 분리(AC-079) · 덱 루트 라벨 · 사이트 계열 agency | **그대로**(사용자 결정 원문 "3건 모두 그대로 (Recommended)" · 2026-11-30) | — |
+| FN10 | 축 표 사칭 축(`axes.ts`) | **B3_service → B1_authority**(사용자 결정 원문 "B1로 바꾸기 (Recommended)" · 2026-11-30) | B1 6건(축 커버리지 시험) |
 | FN8 | 그 밖 택배 소재(통관 `courier-customs-check` 등 다른 시나리오) | **무변경**(E5 범위 밖) | — |
 | — | 표에 없는 경우 | 임의로 정하지 않고 행 추가를 묻는다 | — |
