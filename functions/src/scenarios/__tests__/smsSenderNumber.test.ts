@@ -80,10 +80,26 @@ test("[W4 N2 · N3] 납치 = 다른 번호 설명 지시 · 기관 · 회사 문
   }
 });
 
-test("[W4 N1 · N6 · N3 제외] 가족 · 손주 지시는 무변경 · 표 밖(협박 · 다른 발신처 문자)에는 설명을 얹지 않는다", () => {
+test("[W4 N1 · N3 제외 · N9] 가족 · 손주 지시는 무변경 · 표 밖(다른 발신처 문자 · 카드사 R1)에는 설명을 얹지 않는다", () => {
   for (const id of PERSONAL_CALL_NUMBER_SCENARIOS) for (const item of IN_CALL_SMS[id]!) assert.equal(/문자 번호|다른 번호/.test(item.announceInstruction), false, item.smsId);
-  for (const item of IN_CALL_SMS["reputation-blackmail-scam"]!) assert.equal(item.announceInstruction.includes("번호로 나갔"), false, item.smsId);
   for (const item of IN_CALL_SMS["card-company-impersonation"]!) {
     if (CARD_R1_SMS_SENDER[item.smsId] !== undefined) assert.equal(item.announceInstruction.includes("번호로 나갔"), false, item.smsId);
   }
+});
+
+test("[N8 · 재현] 평판 협박 — 통화 번호(+86)와 문자 번호(070)가 다르고, 문자 도착 지시마다 '다른 번호' 설명이 1회", () => {
+  const call = callNumberOf("reputationBlackmailScam.ts");
+  assert.notEqual(call.replace(/\D/g, ""), SMS_SENDER_NUMBER["reputation-blackmail-scam"]!.replace(/\D/g, ""));
+  const items = IN_CALL_SMS["reputation-blackmail-scam"]!;
+  assert.ok(items.length > 0);
+  for (const item of items) {
+    assert.equal(item.announceInstruction.split("다른 번호로 나갔").length - 1, 1, item.smsId);
+    assert.ok(item.announceInstruction.endsWith(")"), item.smsId);
+  }
+});
+
+test("[N9] 채점기 Q1 예외 목록(scripts/realism-score.mjs) = 카드사 R1 3통 + 대출 입금 안내의 smsId (드리프트 고정)", () => {
+  const src = readFileSync(resolve(__dirname, "../../../../scripts/realism-score.mjs"), "utf8");
+  const list = /NUMBER_EXEMPT_SMS = \[([^\]]+)\]/.exec(src)![1]!.match(/"([^"]+)"/g)!.map((x) => x.slice(1, -1));
+  assert.deepEqual(list.sort(), [...Object.keys(CARD_R1_SMS_SENDER), ...Object.keys(INSTITUTION_LOAN_SMS_SENDER)].sort());
 });

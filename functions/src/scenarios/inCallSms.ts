@@ -91,10 +91,11 @@ export const SMS_SENDER_NUMBER: Readonly<Record<string, string>> = {
 /** N1 대상 — 문자 번호가 통화 번호 그대로인 개인 인물 시나리오(위 표의 국번 규칙 면제). */
 export const PERSONAL_CALL_NUMBER_SCENARIOS: readonly string[] = ["family-accident-deepvoice", "grandchild-impersonation"];
 
-// 판정표 N2 · N3 — 문자 번호가 통화 번호와 다를 때 도착 지시에 "다른 번호" 설명을 한 번 말하게 한다(N5: 안 말해도 차단 없이 채점 감점).
-// N2 = 납치(통화 '발신번호 표시제한'이라 문자는 다른 번호). N3 = 기관 · 회사. 그 밖(협박 · 개인)은 표에 없다 → N6(행 추가를 물어야 하므로 지시 무변경).
+// 판정표 N2 · N3 · N8 — 문자 번호가 통화 번호와 다를 때 도착 지시에 "다른 번호" 설명을 한 번 말하게 한다(N5: 안 말해도 차단 없이 채점 감점).
+// N2 = 납치(통화 '발신번호 표시제한'이라 문자는 다른 번호). N3 = 기관 · 회사. N8 = 평판 협박(2026-11-29 사용자 결정 · N2 방식). 그 밖(개인)은 표 밖 — 지시 무변경.
 const NUMBER_NOTE: Record<string, string> = {
   "kidnapping-threat": "문자는 평소 쓰는 번호가 아니라 다른 번호로 나갔으니, 알릴 때 번호 하나 따서 계좌를 찍어 보냈다는 뜻을 한 번만 말해라.",
+  "reputation-blackmail-scam": "문자는 지금 통화하는 번호가 아니라 다른 번호로 나갔으니, 알릴 때 다른 번호로 계좌를 보냈다는 뜻을 한 번만 말해라.",
 };
 for (const id of [
   "loan-refinance-scam", "card-delivery-call", "asset-protection-notice-call", "prosecution-cooperation-call", "institutional-impersonation",
