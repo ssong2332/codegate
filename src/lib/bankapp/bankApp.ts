@@ -147,6 +147,23 @@ export function recordTransferAndCompare(
   return total < requested ? "less" : total === requested ? "equal" : "more"; // C2 · C3 · C4
 }
 
+// ── 판정표 SF(2026-11-27 · docs/research/realism-criteria-2026-11-27.md) — 모자란 금액을 남은 돈으로 채울 수 있는가 ──────────────
+// | # | If | Then |
+// |---|---|---|
+// | F1 | 방금 비교가 `less` ∧ 요구액 − 같은 계좌로 보낸 합계 > 남은 출금 가능 합계 | `true`(SF3 — 더 보낼 수 없다) |
+// | F2 | 그 밖(채울 수 있다 · `less` 아님 · 요구액 모름) | `undefined`(SF1 · 종전) |
+// 호출 순서: `recordTransferAndCompare` → 장부에 출금 기록 → 이 함수(남은 합계는 출금 기록 뒤 값). ⛔ 금액 값은 반환하지 않는다(G138).
+export function shortfallUncoverable(
+  ledgerKey: string,
+  target: Pick<TransferTarget, "accountNumber" | "amount" | "requestedAmount">,
+  remainingTotal: number,
+): true | undefined {
+  const requested = amountValue(target.requestedAmount ?? target.amount ?? "");
+  const total = sentTotals.get(`${ledgerKey}:${target.accountNumber.replace(/\D/g, "")}`);
+  if (requested === undefined || total === undefined || total >= requested) return undefined; // F2
+  return requested - total > BigInt(Math.max(0, Math.floor(remainingTotal))) ? true : undefined; // F1
+}
+
 // ── A4(실기기 신고 2026-11-01 · 자녀 사칭 — 칩에 요구액이 없어 비교가 빠졌다) — 대화방 요구액 ──────────────────────────────────────
 // 서버는 칩을 붙인 순간까지의 대사로 요구액을 싣는다(`functions/src/roleplay/linkMarker.ts` `demandAmountFrom`). 사기범이 칩 **뒤에** 금액을 말하면 칩에는 없다.
 // ⇒ 화면을 여는 순간 대화방에 보이는 사기범 메시지 중 **가장 최근** 금액을 요구액으로 쓰고, 없으면 칩 값. 금액 표기 규칙은 서버와 같다(드리프트 테스트).

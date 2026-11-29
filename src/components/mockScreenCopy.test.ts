@@ -202,7 +202,8 @@ const SUBMIT_CALLBACK_WITH_ARG = /onCredentialSubmit\??\.?\(\s*[^)\s]/;
  * 훈련용 이체 화면의 요구액 대비 **비교 결과**(`recordTransferAndCompare`가 돌려주는 "less" · "equal" · "more" · undefined)를 그대로 싣는 호출.
  * 금액 값 · 계좌 · 이름은 실리지 않는다(그 함수의 반환 타입이 세 값 enum이다 — `src/lib/bankapp/bankApp.ts` 판정표 C). ② 검사는 이 모양을 뺀 나머지에 한다.
  */
-const SUBMIT_CALLBACK_COMPARISON_ONLY = /onCredentialSubmit\?\.\(\s*recordTransferAndCompare\(/g;
+// W3(2026-11-27 · 판정표 SF3) — 비교 결과 뒤에 "모자란 금액을 남은 돈으로 못 채운다"는 참 하나(`shortfallUncoverable` 반환 타입 `true | undefined` · 금액 값 0)가 더해졌다.
+const SUBMIT_CALLBACK_COMPARISON_ONLY = /onCredentialSubmit\?\.\(\s*comparison,\s*comparison === "less" \? shortfallUncoverable\(/g;
 const withoutComparisonCall = (source: string) => source.replace(SUBMIT_CALLBACK_COMPARISON_ONLY, "");
 
 /** ③ 콜백 호출과 입력 state(`values`/`setValues`)가 **같은 식(줄)** 에 등장하는 지점. */
@@ -313,12 +314,14 @@ test("[G138/AC-080 (a)] 기록 콜러블 2종의 요청 타입에 **입력값을
   const mock = requestFieldKeys(mockScreenTypes, "RecordMockScreenEventRequest");
   t.diagnostic(`요청 필드 — recordInCallSmsEvent: ${sms.join(",")} / recordMockScreenEvent: ${mock.join(",")}`);
   // N1(2026-11-01) — `amountComparison`(요구액 대비 고정 enum 3값 "less" · "equal" · "more")이 더해졌다. 금액 값이 아니라 비교 결과라 아래에서 enum 리터럴임을 고정한다.
-  assert.deepEqual(sms, ["amountComparison", "event", "sessionId", "smsId"], "세션 id·문자 id·고정 enum 2개(event · amountComparison)뿐이어야 한다");
+  assert.deepEqual(sms, ["amountComparison", "event", "sessionId", "shortfallUncoverable", "smsId"], "세션 id·문자 id·고정 enum 2개(event · amountComparison)뿐이어야 한다");
   assert.match(inCallSmsTypes, /amountComparison\?: "less" \| "equal" \| "more";/, "amountComparison은 고정 enum 리터럴이어야 한다(금액 값 0)");
   // T194-c-1(docs/Architecture.md §84.5.3 · §84.15.3 · G584) — `callMode`(통화 경로 고정 enum 2값 "realtime" · "fallback")가 더해졌다.
   // 참가자 입력값이 아니라 화면 상태(통화 경로)라 AC-045 "입력값 서버 미전송"은 그대로다 — 아래에서 enum 리터럴 타입임을 함께 고정한다.
-  assert.deepEqual(mock, ["amountComparison", "callMode", "event", "landingId", "sessionId"], "세션 id·랜딩 id·고정 enum 3개(event · callMode · amountComparison)뿐이어야 한다");
+  assert.deepEqual(mock, ["amountComparison", "callMode", "event", "landingId", "sessionId", "shortfallUncoverable"], "세션 id·랜딩 id·고정 enum 3개(event · callMode · amountComparison)뿐이어야 한다");
   assert.match(mockScreenTypes, /amountComparison\?: "less" \| "equal" \| "more";/, "amountComparison은 고정 enum 리터럴이어야 한다(금액 값 0)");
+  assert.match(inCallSmsTypes, /shortfallUncoverable\?: true;/, "W3 SF3 — 못 채움 값은 참 리터럴 하나뿐(금액 값 0)");
+  assert.match(mockScreenTypes, /shortfallUncoverable\?: true;/, "W3 SF3 — 못 채움 값은 참 리터럴 하나뿐(금액 값 0)");
   assert.match(mockScreenTypes, /callMode\?: "realtime" \| "fallback";/, "callMode는 고정 enum 리터럴이어야 한다(자유 문자열 0)");
 });
 
@@ -331,7 +334,7 @@ test("[G138/역검증] 요청 타입에 입력값 필드가 하나라도 붙으�
   assert.notEqual(poisoned, inCallSmsTypes, "오염 샘플이 실제로 만들어져야 한다");
   const badKeys = requestFieldKeys(poisoned, "RecordInCallSmsEventRequest");
   t.diagnostic(`오염 샘플의 요청 필드: ${badKeys.join(",")}`);
-  assert.notDeepEqual(badKeys, ["amountComparison", "event", "sessionId", "smsId"], "오염이 검출되지 않으면 게이트가 무의미하다");
+  assert.notDeepEqual(badKeys, ["amountComparison", "event", "sessionId", "shortfallUncoverable", "smsId"], "오염이 검출되지 않으면 게이트가 무의미하다");
   assert.ok(badKeys.includes("accountNumber"));
 });
 

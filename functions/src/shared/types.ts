@@ -372,6 +372,8 @@ export type InCallSmsDoc = {
   landingAmountAt?: FirebaseFirestore.Timestamp; // recordInCallSmsEvent("landing_amount")
   // N1 — 마지막 이체 화면 제출의 요구액 대비 비교(값 0 · `inCallSms/index.ts`가 씀). 2026-11-07 — 리포트가 승격 순간 문장으로 읽는다.
   landingAmountComparison?: "less" | "equal" | "more";
+  // 판정표 SF3(2026-11-27) — 위 비교가 `less`이고 남은 돈으로도 못 채운다(마지막 제출 값으로 덮는다).
+  landingShortfallUncoverable?: true;
   // §15.1.5 증분 — "이 문자가 도착한 시점까지 messages에 존재하는 role==='scammer' 문서 수".
   // 클라 입력이 아니라 **서버가 카탈로그 값에서 계산**해 buildInCallSmsDoc 한 곳에서만 기록한다
   // (실시간·폴백 두 write 경로가 이 헬퍼를 공유하므로 값 산출이 갈라지지 않는다, §15.1.5 (6)).
@@ -489,6 +491,8 @@ export type MockScreenDoc = {
   screenFollowUpAt?: FirebaseFirestore.Timestamp;
   // N1(실기기 신고 2026-11-01) — 이체 화면(`BANK_TRANSFER_LANDINGS`) 제출의 요구액 대비 비교(마지막 제출 값으로 덮는다). ⛔ 금액 값 필드는 없다(G138). 부재 = 모름.
   amountComparison?: "less" | "equal" | "more";
+  // 판정표 SF3(2026-11-27) — 마지막 제출이 `less`이고 남은 돈으로도 모자란 금액을 못 채운다(마지막 제출 값으로 덮는다 · 부재 = 채울 수 있음 · 모름).
+  shortfallUncoverable?: true;
 };
 
 // --- reports/{reportId}.stages / .mockScreenTimeline (T84, §15.9.5, AC-073) ---

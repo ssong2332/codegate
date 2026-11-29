@@ -126,6 +126,8 @@ export type RecordInCallSmsEventRequest = {
    * ⛔ 금액 값 자체는 싣지 않는다(G138 · AC-045 — 비교는 화면 안에서 끝난다). 부재 = 모름(옛 화면 · 요구액 없는 문자). 값 밖 = 무시(오류 0).
    */
   amountComparison?: "less" | "equal" | "more";
+  /** 판정표 SF3(2026-11-27) — `less`일 때만: 남은 출금 가능 합계로도 모자란 금액을 못 채운다(참 하나뿐 · 금액 값 0 — G138). 부재 = 채울 수 있음 · 모름. */
+  shortfallUncoverable?: true;
 };
 export type RecordInCallSmsEventResponse = {
   recorded: true;
