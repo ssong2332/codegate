@@ -77,7 +77,7 @@ import {
 // §106 — 사건 기록 열람본의 피의자 칸 값(잎 모듈 · 상대 경로).
 import { recordIssueInfo, recordSubjectRows, type RecordRow } from "../lib/landing/recordDocument";
 // N1 · N4 — 같은 계좌로 보낸 합계 비교 · 완료 시각(잎 모듈 · 상대 경로 — 위 하네스 주석).
-import { fictionalBalanceFor, myBankNameFor, recordTransferAndCompare, transferTimeText, type AmountComparison, type SpokenAccount } from "../lib/bankapp/bankApp";
+import { fictionalBalanceFor, myBankNameFor, recordTransferAndCompare, shortfallUncoverable, transferTimeText, type AmountComparison, type SpokenAccount } from "../lib/bankapp/bankApp";
 // ⭐ 2026-11-07 실기기 신고 — 출금 계좌 선택 · 생체 인증 시트(내 은행 송금 화면 `BankAppOverlay`와 같은 컴포넌트 · 같은 판정표).
 import { authMethodForSkin } from "../lib/bankapp/bankAuth";
 import {
@@ -89,6 +89,7 @@ import {
   myBankAppName,
   myBankBrand,
   MY_BANK_NEUTRAL_APP_NAME,
+  remainingWithdrawable,
   withdrawAccountsFor,
   type CardAccount,
   withdrawError,
@@ -209,7 +210,7 @@ type MessengerFakeLandingProps = {
    * ⚠️ 이 컴포넌트는 **네트워크 호출을 하지 않는다** — 기록은 페이지가 담당한다(§15.9.6).
    * N1(실기기 신고 2026-11-01) — 훈련용 이체 화면만 요구액 대비 **비교 결과 하나**("less" · "equal" · "more")를 싣는다. 금액 값은 여전히 0이다.
    */
-  onCredentialSubmit?: (amountComparison?: AmountComparison) => void;
+  onCredentialSubmit?: (amountComparison?: AmountComparison, shortfallUncoverable?: true) => void;
   /**
    * ⭐ §101(검찰 고급 자산 검수 사이트) — 여러 화면 사이트(`STEP_FLOW_COPY`)에서 **이체 전 단계 버튼**을 누른 순간. 인자는
    * `STEP_FLOW_EVENTS`의 고정 값 하나뿐이다(본인 확인 · 코인 전환 · 금액 입력 뒤 다음). 마지막 이체 확인은 위 `onCredentialSubmit`.
@@ -3183,7 +3184,7 @@ function CredentialFormMockup({
   landingId?: string;
   onClose: () => void;
   /** ⛔ 입력값은 아래 `values` state를 벗어나지 않는다(§31.6 G138/AC-045). N1 — 훈련용 이체 화면만 요구액 대비 비교 결과 하나를 싣는다. */
-  onCredentialSubmit?: (amountComparison?: AmountComparison) => void;
+  onCredentialSubmit?: (amountComparison?: AmountComparison, shortfallUncoverable?: true) => void;
   /** §101 — 여러 화면 사이트의 이체 전 단계(고정 이벤트 값만 — 입력값 0). */
   onLandingStep?: (step: LandingProgressEvent) => void;
   /** §101 추가 · D-115 — 수취 계좌 미리 채움 값(부재 = 빈 입력 칸). */
@@ -3322,16 +3323,16 @@ function CredentialFormMockup({
       const amountDigits = amountRaw.replace(/[^\d]/g, "");
       setReceipt({ amountText: amountDigits ? `${Number(amountDigits).toLocaleString("ko-KR")}원` : "", sentAt: new Date() });
       recordWithdrawal(ledger, account.id, amountRaw);
+      const transferTarget = {
+        accountNumber: prefilledAccount ?? "",
+        ...(prefilledTransfer?.amount ? { amount: prefilledTransfer.amount } : {}),
+        ...(prefilledTransfer?.requestedAmount ? { requestedAmount: prefilledTransfer.requestedAmount } : {}),
+      };
+      const comparison = recordTransferAndCompare(prefilledTransfer?.ledgerKey ?? "", transferTarget, amountRaw);
+      // 판정표 SF3 — 모자란 금액을 남은 돈으로 못 채우면 그 사실 하나만 더 올린다(남은 합계 값은 올리지 않는다 — G138).
       onCredentialSubmit?.(
-        recordTransferAndCompare(
-          prefilledTransfer?.ledgerKey ?? "",
-          {
-            accountNumber: prefilledAccount ?? "",
-            ...(prefilledTransfer?.amount ? { amount: prefilledTransfer.amount } : {}),
-            ...(prefilledTransfer?.requestedAmount ? { requestedAmount: prefilledTransfer.requestedAmount } : {}),
-          },
-          amountRaw,
-        ),
+        comparison,
+        comparison === "less" ? shortfallUncoverable(prefilledTransfer?.ledgerKey ?? "", transferTarget, remainingWithdrawable(ledger, accounts)) : undefined,
       );
       return;
     }

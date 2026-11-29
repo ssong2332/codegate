@@ -26,7 +26,7 @@ test("[A4 T] 화면 제출 뒤 첫 메시지 — 이체 화면은 송금(적음 
   assert.ok(SCREEN_TRANSFER_SHORT_FOLLOW_UP_INSTRUCTION.includes("다 받았다거나 고맙다고 끝내지 말고"), "신고 원문 '잘 받았어 고마워' 차단");
   for (const t of [SCREEN_TRANSFER_SHORT_FOLLOW_UP_INSTRUCTION, SCREEN_TRANSFER_FOLLOW_UP_INSTRUCTION]) assert.ok(!/\d/.test(t) && !/["“”]/.test(t));
   const src = read("roleplay/screenActionFollowUp.ts");
-  assert.ok(src.includes("turnInstruction: screenFollowUpInstruction(kind, landingId, canEscalateNow, screenAmountComparison),"));
+  assert.ok(src.includes("turnInstruction: screenFollowUpInstruction(kind, landingId, canEscalateNow, screenAmountComparison, screenUncoverable),"));
 });
 
 test("[A3] 통화 넘김 맥락 — 대화방으로 계좌를 보냈으면(대사 숫자 · 이체 칩) 그 계좌를 가리키고 못 보낸다는 핑계 금지", () => {

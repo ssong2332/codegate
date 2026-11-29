@@ -2822,11 +2822,11 @@ export default function SessionCallPage() {
   // T123 — enum을 여기서 다시 적지 않고 **계약 타입을 그대로 쓴다**. 값을 복제해 두면 서버가
   // 값을 늘릴 때마다 이 자리가 조용히 뒤처진다(§18.1 드리프트 원천).
   // N1 — `landing_submitted`에만 요구액 대비 비교 결과(금액 값 0 · G138)를 함께 보낸다.
-  const handleRecordSmsEvent = (smsId: string, event: InCallSmsEvent, amountComparison?: AmountComparison) => {
+  const handleRecordSmsEvent = (smsId: string, event: InCallSmsEvent, amountComparison?: AmountComparison, shortfallUncoverable?: true) => {
     if (!sessionId) return;
     // 기록 실패는 조용히 흡수한다 — 기록 때문에 훈련을 막지 않는다(API.md Errors).
     // §132.7 — 이체 화면 제출을 처음 기록하면 서버가 실시간 사기범용 맥락 1줄을 돌려준다(폴백은 쓰지 않는다 — 실시간만 주입).
-    void recordInCallSmsEvent({ sessionId, smsId, event, ...(amountComparison ? { amountComparison } : {}) })
+    void recordInCallSmsEvent({ sessionId, smsId, event, ...(amountComparison ? { amountComparison } : {}), ...(shortfallUncoverable ? { shortfallUncoverable } : {}) })
       .then((res) => {
         if (callMode === "realtime" && res.contextInstruction) pushContextTurn(res.contextInstruction, "landingSubmitted");
       })
@@ -4565,7 +4565,7 @@ export default function SessionCallPage() {
           // T123/AC-080 — 가짜 랜딩 폼을 **제출한 사실**만 기록한다(기존 핸들러 재사용).
           // ⛔ 참가자가 입력한 값은 이 경로에 실리지 않는다(콜백이 무인자다 — G138/AC-045).
           // ⚠️ 위 `link_tapped`와 달리 이 이벤트만 리포트에서 "속은 순간"으로 승격된다(AC-080 (b)).
-          onLandingSubmitted={(smsId, amountComparison) => handleRecordSmsEvent(smsId, "landing_submitted", amountComparison)}
+          onLandingSubmitted={(smsId, amountComparison, shortfallUncoverable) => handleRecordSmsEvent(smsId, "landing_submitted", amountComparison, shortfallUncoverable)}
           // §101 — 자산 검수 사이트의 이체 전 단계(본인 확인 · 코인 전환 · 금액) — 같은 기록 경로 · 고정 값.
           onLandingStep={(smsId, step) => handleRecordSmsEvent(smsId, step)}
           // T194-c-1(Q2) — 통화 중 문자로 연 설치 화면의 노출 · 응낙(기록만 — 실시간 언급 주입은 T194-c-2).
@@ -4608,7 +4608,7 @@ export default function SessionCallPage() {
           ledgerKey={sessionId ?? ""}
           onClose={() => setBankAppOpen(false)}
           // 송금 완료 = 종전 이체 화면 제출과 같은 기록 경로(4-c 끊기 해제 · 리포트 속은 순간 · 실시간 맥락 1줄). ⛔ 금액 값은 실리지 않는다(G138) — N1 비교 결과만.
-          onSubmitted={(amountComparison) => handleRecordSmsEvent(bankTransfer.smsId, "landing_submitted", amountComparison)}
+          onSubmitted={(amountComparison, shortfallUncoverable) => handleRecordSmsEvent(bankTransfer.smsId, "landing_submitted", amountComparison, shortfallUncoverable)}
         />
       )}
 

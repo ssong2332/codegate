@@ -26,6 +26,8 @@ export type RecordMockScreenEventRequest = {
    * 적은가 · 같은가 · 많은가. ⛔ 금액 값은 싣지 않는다(G138). 부재 = 모름 · 값 밖 = 무시.
    */
   amountComparison?: "less" | "equal" | "more";
+  /** 판정표 SF3(2026-11-27) — 위 `amountComparison`이 `less`일 때만: 남은 출금 가능 합계로도 모자란 금액을 못 채운다(참 하나뿐 · 금액 값 0 — G138). */
+  shortfallUncoverable?: true;
 };
 /** T194-c-1(docs/Architecture.md §84.5.3 · §84.15.3) — 통화 중 설치 화면(Q2) 기록 때 그 통화의 경로(위 요청 필드와 같은 리터럴). */
 export type MockScreenCallMode = NonNullable<RecordMockScreenEventRequest["callMode"]>;

@@ -403,6 +403,8 @@ export const recordInCallSmsEvent = onCall<
   const { sessionId, smsId, event } = request.data ?? {};
   // N1 — 이체 화면 제출의 요구액 대비 비교(값 밖 · 다른 이벤트 = 무시 · 오류 0). 금액 값은 요청에 없다(G138).
   const amountComparison = event === "landing_submitted" && isAmountComparison(request.data?.amountComparison) ? request.data.amountComparison : undefined;
+  // 판정표 SF3 — 모자란 금액을 못 채운다는 사실 하나(참 하나뿐 · 그 밖 = 무시). `less`일 때만 의미가 있다.
+  const shortfallUncoverable = amountComparison === "less" && request.data?.shortfallUncoverable === true ? true : undefined;
   // ⛔ 고정 enum 값만 받는다 — 참가자 입력값을 담을 필드가 요청 타입에 **존재하지 않는다**(AC-045). §101 — 사이트 단계 3값 추가.
   if (!sessionId || !smsId || !isInCallSmsEvent(event)) {
     throw new HttpsError("invalid-argument", "sessionId·smsId·event가 필요합니다.");
@@ -444,7 +446,9 @@ export const recordInCallSmsEvent = onCall<
   const field = EVENT_FIELD[event];
   // N1 — 비교 결과는 제출마다 마지막 값으로 덮는다(모자란 금액을 마저 보낸 두 번째 제출이 반영되게 — 화면이 같은 계좌로 보낸 합계로 비교한다).
   const previousComparison = isAmountComparison(snap.get("landingAmountComparison")) ? (snap.get("landingAmountComparison") as string) : undefined;
-  const comparisonUpdate = amountComparison !== undefined ? { landingAmountComparison: amountComparison } : {};
+  // SF3 — 마지막 제출 값으로 덮는다(`less`가 아닌 제출 = 지운다).
+  const comparisonUpdate =
+    amountComparison !== undefined ? { landingAmountComparison: amountComparison, landingShortfallUncoverable: shortfallUncoverable === true ? true : FieldValue.delete() } : {};
   // ⭐ 2026-11-07(Edge 시험 판 12 · 사용자 결정 "앱 안 화면 추가") — 상품권 구매 화면 결제는 이체가 아니라 구매다. 처음 기록한 순간의 실시간 맥락은
   // `VOUCHER_PURCHASED_INSTRUCTION`(화면에 뜬 핀 번호를 불러 달라 · 지어내지 않음)이다(이체 문면 "입금 확인" 대신). 비교 결과는 없다(금액 비교 대상 아님).
   if (event === "landing_submitted" && !snap.get(field) && isVoucherLanding(snap.get("fakeLandingId") as string | undefined)) {
@@ -482,7 +486,7 @@ export const recordInCallSmsEvent = onCall<
       return { recorded: true, contextInstruction: LOAN_APPLY_SUBMITTED_INSTRUCTION };
     }
     // 2026-11-08(§15.5 관찰 ③) — 화면 id를 넘긴다: 돈을 옮기지 않는 입력 화면은 이체 문면 대신 입력 제출 문면(판정표 L-F).
-    if (event === "landing_submitted") return { recorded: true, contextInstruction: landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined) };
+    if (event === "landing_submitted") return { recorded: true, contextInstruction: landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable) };
   } else if (event === "landing_submitted" && amountComparison !== undefined) {
     await smsRef.update(comparisonUpdate);
     // N1 — 앞 제출이 모자랐는데 다시 제출했다: 이번 결과를 알린다(그 밖 재제출 = 종전대로 없음).

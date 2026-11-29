@@ -112,7 +112,12 @@ function isTransferScreenUnfinished(
   const screen = finalTransferScreenSms(scenarioId, declared);
   if (screen === undefined) return false;
   const record = delivered.find((d) => d.smsId === screen.smsId);
-  return record?.landingSubmitted !== true || record.landingAmountComparison === "less";
+  return record?.landingSubmitted !== true || isShortfallWaiting(record);
+}
+
+/** 판정표 SF3 — 마지막 제출이 모자랐고 아직 채울 수 있을 때만 끊기를 기다린다(못 채우면 받은 만큼 받아들이고 끊기를 허용). */
+function isShortfallWaiting(record: DeliveredSmsRecord): boolean {
+  return record.landingAmountComparison === "less" && record.landingShortfallUncoverable !== true;
 }
 
 /** 세션의 `mockScreens` 문서를 읽어 판정 사실만 남긴다. 실패는 호출부가 잡는다(미완료로 본다). */
@@ -139,7 +144,8 @@ export async function readMockScreenCompletion(
 // | D-2 | 선언을 해석할 수 없다(변형 없음 · 모름 · 시나리오 불일치) | 대상 아님(`false` — 화면이 올 수 없다) |
 // | D-2b | 결정 순간이 **말**인 변형(`VERBAL_DECISION_VARIANTS` — 화면은 앞 단계뿐) | 대상 아님(`false` — 메인 세션 결정 2026-10-31 B안) |
 // | D-3 | 선언된 문자 중 `required` ∧ 목적 `transfer` ∨ `link` ∧ 카탈로그에 모의 화면(`fakeLandingId`)이 있는 것이 없다 | 대상 아님(`false` — 말로 끝나는 결말은 범위 밖) |
-// | D-4a | 결정 화면을 제출했지만 마지막 제출이 요구액보다 적었다(N1 — 문자 문서 `landingAmountComparison === "less"`) | 대기(`true`) — 모자란 금액을 마저 받기 전에는 `goal`로 끊지 않는다 |
+// | D-4a | 결정 화면을 제출했지만 마지막 제출이 요구액보다 적었다(N1 — 문자 문서 `landingAmountComparison === "less"`) ∧ 남은 돈으로 채울 수 있다 | 대기(`true`) — 모자란 금액을 마저 받기 전에는 `goal`로 끊지 않는다 |
+// | D-4b | 위와 같지만 남은 돈으로도 못 채운다(판정표 SF3 — 문자 문서 `landingShortfallUncoverable`) | 대기 아님 — 받은 만큼 받아들이고 D-4로 간다(`goal` 끊기 허용 · 결정 3) |
 // | D-4 | 그중 **선언 순서상 마지막** 화면(= 결정 화면)을 마쳤다 — 입력 화면은 그 문자 문서 `landingSubmittedAt` · 설치 화면은 `mockScreens/{landingId}` 응낙 ∨ 제출 | 완료(`false`) |
 // | D-5 | 그 밖 | 대기(`true`) — 4-c행이 `goal` · 사유 없음 끊기를 막는다(`give_up`은 막지 않는다) |
 // ⚠️ "마지막 화면"인 이유: 검찰 `fv-h3vn`은 사건 조회(본인 확인 입력 — 앞 단계)와 자산 검수 사이트(이체 — 결정 순간)를 둘 다 선언한다. 아무 화면이나 제출로
@@ -198,7 +204,7 @@ export function isLegScreenHoldPending(input: {
   for (const item of input.declared) {
     if (findInCallSmsItem(input.scenarioId, item.smsId)?.fakeLandingId === undefined) continue;
     const record = input.delivered.find((d) => d.smsId === item.smsId);
-    if (record === undefined || record.landingSubmitted !== true || record.landingAmountComparison === "less") return true;
+    if (record === undefined || record.landingSubmitted !== true || isShortfallWaiting(record)) return true;
   }
   return false;
 }
@@ -255,7 +261,7 @@ export function isDecisionScreenPending(input: DecisionScreenInput): boolean {
   if (screen === undefined) return false; // D-3
   const landingId = findInCallSmsItem(input.scenarioId, screen.smsId)?.fakeLandingId;
   const submittedRecord = input.delivered.find((d) => d.smsId === screen.smsId && d.landingSubmitted === true);
-  if (submittedRecord?.landingAmountComparison === "less") return true; // D-4a
+  if (submittedRecord !== undefined && isShortfallWaiting(submittedRecord)) return true; // D-4a(SF3 = 못 채우면 기다리지 않는다)
   const submitted = submittedRecord !== undefined;
   const installed =
     landingId !== undefined &&

@@ -56,14 +56,14 @@ test("[B3] 웹 이체 화면 머리띠 = 내 은행(받는 계좌 은행 아님)
 });
 
 test("[B4] 비교 결과만 기록 경로로 · 메신저 칩 요구액은 비교 전용", () => {
-  assert.ok(room.includes("const request = { sessionId, landingId, event, ...(amountComparison ? { amountComparison } : {}) };"));
+  assert.ok(room.includes("const request = { sessionId, landingId, event, ...(amountComparison ? { amountComparison } : {}), ...(shortfallUncoverable ? { shortfallUncoverable } : {}) };"));
   assert.ok(room.includes("...(fakeLanding.transferAmount ? { requestedAmount: fakeLanding.transferAmount } : {}),"));
   assert.ok(!room.includes("amount: fakeLanding.transferAmount"), "금액 칸을 미리 채우지 않는다(참가자가 직접 넣는다)");
   // A4 — 대화방 가장 최근 금액 · 없으면 서버가 칩에 실은 요구액(아래 [A4] 테스트).
   assert.ok(room.includes("?? attachment.transferAmount"), "서버가 칩에 실은 요구액(대체값)");
-  assert.ok(page.includes("void recordInCallSmsEvent({ sessionId, smsId, event, ...(amountComparison ? { amountComparison } : {}) })"));
-  assert.ok(page.includes('onLandingSubmitted={(smsId, amountComparison) => handleRecordSmsEvent(smsId, "landing_submitted", amountComparison)}'));
-  assert.ok(smsOverlay.includes("onCredentialSubmit={(amountComparison) => onLandingSubmitted(landing.smsId, amountComparison)}"));
+  assert.ok(page.includes("void recordInCallSmsEvent({ sessionId, smsId, event, ...(amountComparison ? { amountComparison } : {}), ...(shortfallUncoverable ? { shortfallUncoverable } : {}) })"));
+  assert.ok(page.includes('onLandingSubmitted={(smsId, amountComparison, shortfallUncoverable) => handleRecordSmsEvent(smsId, "landing_submitted", amountComparison, shortfallUncoverable)}'));
+  assert.ok(smsOverlay.includes("onCredentialSubmit={(amountComparison, shortfallUncoverable) => onLandingSubmitted(landing.smsId, amountComparison, shortfallUncoverable)}"));
 });
 
 test("[B5 R1] 실시간 화면 기록 줄 — 맥락 주입 · 침묵 넛지 0 · 슬롯 비었을 때만 · 화면이 남으면 계속 묻는다", () => {
@@ -148,7 +148,8 @@ test("[PR-A R] 통화 중 문자 이체 화면 — 요구액 = 문자 금액(없
   assert.ok(smsOverlay.includes("? { ...current, prefilledTransfer: withDemand(prefilledTransferOf(sms)) }"), "같은 문자 랜딩을 다시 열어도 요구액 갱신");
   assert.ok(smsOverlay.includes("...(spoken ? { requestedAmount: spoken } : {}),"), "은행 앱 '송금' 길");
   // G138 — 기록 콜백 인자는 그대로 비교 결과 하나(위 [B4]).
-  assert.ok(!smsOverlay.includes("onLandingSubmitted(landing.smsId, amountComparison, "));
+  assert.ok(!smsOverlay.includes("onLandingSubmitted(landing.smsId, amountComparison, ") || smsOverlay.includes("onLandingSubmitted(landing.smsId, amountComparison, shortfallUncoverable)"), "W3 — 셋째 인자는 못 채움 참 하나뿐");
+  assert.ok(!/onLandingSubmitted\(landing\.smsId, amountComparison, (?!shortfallUncoverable\))/.test(smsOverlay));
 });
 
 // ── ⭐ 2026-11-07(Edge 재시험 2 — 국세청 환급 고급) — 주겠다는 돈은 요구액이 아니다(판정표 D1 ~ D5 · `bankApp.ts` `lastDemandAmountIn`) ──

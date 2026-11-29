@@ -676,10 +676,10 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
       .catch(() => {});
   };
   // N1 — 이체 화면 `submitted`에만 요구액 대비 비교 결과(금액 값 0 · G138)를 함께 보낸다.
-  const recordMockScreen = (landingId: string, event: MockScreenEvent, amountComparison?: AmountComparison) => {
+  const recordMockScreen = (landingId: string, event: MockScreenEvent, amountComparison?: AmountComparison, shortfallUncoverable?: true) => {
     if (!sessionId) return;
     const followUp = event === "consented" || event === "submitted";
-    const request = { sessionId, landingId, event, ...(amountComparison ? { amountComparison } : {}) };
+    const request = { sessionId, landingId, event, ...(amountComparison ? { amountComparison } : {}), ...(shortfallUncoverable ? { shortfallUncoverable } : {}) };
     void (async () => {
       try {
         await recordMockScreenEvent(request);
@@ -1440,8 +1440,8 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
           }}
           ledgerKey={sessionId ?? ""}
           onClose={() => setFakeLanding(null)}
-          onSubmitted={(amountComparison) => {
-            recordMockScreen(fakeLanding.fakeLandingId, "submitted", amountComparison);
+          onSubmitted={(amountComparison, shortfallUncoverable) => {
+            recordMockScreen(fakeLanding.fakeLandingId, "submitted", amountComparison, shortfallUncoverable);
             setTransferReceipt({
               bankName: fakeLanding.bankName!,
               accountNumber: fakeLanding.accountNumber!,
@@ -1472,8 +1472,8 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
           // ⛔ 참가자가 입력한 계좌번호·예금주명은 이 경로에 실리지 않는다(콜백이 무인자다 — G138).
           // ⚠️ 위 링크 칩 탭의 "shown"과 달리 이것만 승격된다(AC-080 (b) — 열어보고 닫은 참가자를
           // 실패로 낙인찍지 않는다).
-          onCredentialSubmit={(amountComparison) => {
-            recordMockScreen(fakeLanding.fakeLandingId, "submitted", amountComparison);
+          onCredentialSubmit={(amountComparison, shortfallUncoverable) => {
+            recordMockScreen(fakeLanding.fakeLandingId, "submitted", amountComparison, shortfallUncoverable);
             // D-e — 훈련용 이체 화면(칩에 은행 · 계좌가 실린 것)을 제출했으면 이체 완료 화면 캡처를 '+'에 둔다.
             if (fakeLanding.bankName && fakeLanding.accountNumber) {
               setTransferReceipt({

@@ -364,6 +364,12 @@ export function loanDisbursedAmount(ledgerKey: string): string | undefined {
   return value === undefined ? undefined : String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
+/** 판정표 SF(2026-11-27) — 모든 계좌에 남은 출금 가능 합계(1일 한도로 자른다). 이 숫자는 화면 안에서만 쓰고 서버에는 비교 결과 한 값만 보낸다(G138). */
+export function remainingWithdrawable(ledgerKey: string, accounts: readonly Pick<WithdrawAccount, "id" | "balance">[]): number {
+  const total = accounts.reduce((sum, account) => sum + availableBalance(ledgerKey, account), 0);
+  return Math.min(total, remainingDailyLimit(ledgerKey));
+}
+
 /** 오늘 더 보낼 수 있는 금액(1일 한도 − 이 세션에서 보낸 합계). */
 export function remainingDailyLimit(ledgerKey: string): number {
   return Math.max(0, DAILY_TRANSFER_LIMIT - (sentToday.get(ledgerKey) ?? 0));

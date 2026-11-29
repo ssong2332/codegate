@@ -299,6 +299,8 @@ export type RecordInCallSmsEventRequest = {
   event: InCallSmsEvent;
   /** N1 — `landing_submitted`에서만: 보낸 금액이 요구액보다 적은가 · 같은가 · 많은가(⛔ 금액 값 0 — G138). 부재 = 모름. */
   amountComparison?: AmountComparison;
+  /** 판정표 SF3 — `amountComparison`이 `less`일 때만: 남은 출금 가능 합계로도 모자란 금액을 못 채운다(참 하나뿐 · ⛔ 금액 값 0 — G138). 부재 = 채울 수 있음 · 모름. */
+  shortfallUncoverable?: true;
 };
 export type RecordInCallSmsEventResponse = {
   recorded: true;
@@ -329,6 +331,8 @@ export type RecordMockScreenEventRequest = {
   callMode?: "realtime" | "fallback";
   /** N1 — 이체 화면 `submitted`에서만: 보낸 금액이 요구액보다 적은가 · 같은가 · 많은가(⛔ 금액 값 0 — G138). 부재 = 모름. */
   amountComparison?: AmountComparison;
+  /** 판정표 SF3 — 위 `RecordInCallSmsEventRequest.shortfallUncoverable`과 같다(이체 화면 `submitted` · `less`일 때만). */
+  shortfallUncoverable?: true;
 };
 /** N1 — 이체 화면 제출의 요구액 대비 비교(서버 `roleplay/screenAction.ts` `AmountComparison`과 같은 값). */
 export type AmountComparison = "less" | "equal" | "more";

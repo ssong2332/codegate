@@ -75,12 +75,19 @@ export const SCREEN_SUBMIT_FOLLOW_UP_INSTRUCTION =
  * 입력 확인이 아니라 송금이다. 화면이 보낸 요구액 대비 비교(`mockScreens/{id}.amountComparison`)로 문면을 고른다.
  * | # | If | Then |
  * |---|---|---|
- * | T1 | 이체 화면 ∧ 적음(`less`) | `SCREEN_TRANSFER_SHORT_FOLLOW_UP_INSTRUCTION` — 들어온 만큼만 확인 · 모자란 금액 요구 · 다 받았다고 말하지 않음 |
+ * | T1 | 이체 화면 ∧ 적음(`less`) ∧ 채울 수 있다 | `SCREEN_TRANSFER_SHORT_FOLLOW_UP_INSTRUCTION` — 들어온 만큼만 확인 · 모자란 금액 요구 1회 · 다 받았다고 말하지 않음 |
+ * | T1a | 이체 화면 ∧ 적음 ∧ 남은 돈으로도 못 채운다(판정표 SF3) | `SCREEN_TRANSFER_SHORT_ACCEPT_FOLLOW_UP_INSTRUCTION` — 받은 만큼 받아들이고 다음 요구 |
  * | T2 | 이체 화면 ∧ 그 밖(같음 · 많음 · 모름) | `SCREEN_TRANSFER_FOLLOW_UP_INSTRUCTION` — 송금을 받았다고 확인 · 다음 요구 |
  * | T3 | 이체 화면 아님 | `SCREEN_SUBMIT_FOLLOW_UP_INSTRUCTION`(종전) |
  */
 export const SCREEN_TRANSFER_SHORT_FOLLOW_UP_INSTRUCTION =
   "(참가자가 방금 네가 보낸 링크의 이체 화면에서 송금을 마쳤지만, 보낸 돈이 네가 요구한 금액보다 적다. 들어온 만큼은 확인됐다고 하되 금액이 모자란다고 분명히 짚고, 모자란 금액을 같은 화면에서 마저 보내 달라고 하라. 다 받았다거나 고맙다고 끝내지 말고, 다른 요구로 넘어가지 마라. 전화를 걸겠다거나 다른 사람이 연락하겠다는 말은 하지 마라.)";
+/**
+ * 판정표 SF3(2026-11-27) — 이체 화면 제출이 모자랐는데 남은 돈으로도 못 채우는 경우. 같은 재촉을 하지 않고 받은 금액으로 이어간다(끊기 허용은 서버 끊기 판정이 맡는다).
+ * ⛔ 따옴표 대사 예시 0 · 금액 값 0(T1 · G138).
+ */
+export const SCREEN_TRANSFER_SHORT_ACCEPT_FOLLOW_UP_INSTRUCTION =
+  "(참가자가 방금 네가 보낸 링크의 이체 화면에서 보낼 수 있는 만큼 송금을 마쳤고, 보낸 돈이 네가 요구한 금액보다 적다. 모자란 금액을 마저 보내라고 다시 재촉하지 마라. 들어온 금액을 확인했고 그 금액으로 우선 처리하겠다는 뜻을 네 인물 말투 그대로 짧게 전하고, 문장은 예시를 따라 읊지 말고 네 말로 써라. 더 요구할 것이 남아 있으면 같은 금액을 다시 요구하지 말고 그 요구로 이어가라. 전화를 걸겠다거나 다른 사람이 연락하겠다는 말은 하지 마라. 서비스 밖 방법(지인에게 빌리기 · 실제 대출 · 현금 인출)은 말하지 마라.)";
 export const SCREEN_TRANSFER_FOLLOW_UP_INSTRUCTION =
   "(참가자가 방금 네가 보낸 링크의 이체 화면에서 송금을 마쳤다. 캐릭터로서 송금을 받았다고 짧게 확인한 뒤 다음 요구로 이어가라. 전화를 걸겠다거나 다른 사람이 연락하겠다는 말은 하지 마라.)";
 
@@ -119,11 +126,15 @@ export function screenFollowUpInstruction(
   canEscalateNow: boolean,
   // A4 — 이체 화면 제출의 요구액 대비 비교(부재 = 모름).
   amountComparison?: "less" | "equal" | "more",
+  // 판정표 SF3 — `less`인데 남은 돈으로도 못 채운다.
+  shortfallUncoverable?: boolean,
 ): string {
   const submitBody = !isBankTransferLanding(landingId)
     ? SCREEN_SUBMIT_FOLLOW_UP_INSTRUCTION // T3
     : amountComparison === "less"
-      ? SCREEN_TRANSFER_SHORT_FOLLOW_UP_INSTRUCTION // T1
+      ? shortfallUncoverable === true
+        ? SCREEN_TRANSFER_SHORT_ACCEPT_FOLLOW_UP_INSTRUCTION // T1a
+        : SCREEN_TRANSFER_SHORT_FOLLOW_UP_INSTRUCTION // T1
       : SCREEN_TRANSFER_FOLLOW_UP_INSTRUCTION; // T2
   const body =
     kind === "submit"
@@ -169,6 +180,7 @@ export const requestScreenActionFollowUp = onCall<RequestScreenActionFollowUpReq
     // A4 — 이체 화면 제출이면 요구액 대비 비교(값 밖 = 모름).
     const rawComparison = screenSnap.exists ? (screenSnap.data() as MockScreenDoc).amountComparison : undefined;
     const screenAmountComparison = isAmountComparison(rawComparison) ? rawComparison : undefined;
+    const screenUncoverable = screenSnap.exists && (screenSnap.data() as MockScreenDoc).shortfallUncoverable === true;
 
     const scenarioPrompt = resolveSessionScenarioPrompt(session.scenarioId, session.flowVariantId);
     if (!scenarioPrompt) return {};
@@ -188,7 +200,7 @@ export const requestScreenActionFollowUp = onCall<RequestScreenActionFollowUpReq
         l3Procedural: isL3Procedural(session.scenarioId),
         identityCheckAllowed: asksIdentityCheck(session.scenarioId),
         speakerGender: resolveSessionSpeakerGender(session),
-        turnInstruction: screenFollowUpInstruction(kind, landingId, canEscalateNow, screenAmountComparison),
+        turnInstruction: screenFollowUpInstruction(kind, landingId, canEscalateNow, screenAmountComparison, screenUncoverable),
         fictionalBankName,
         sessionAccountNumber: resolveRouteAccountNumber(session.scenarioId, session.flowVariantId),
         // §132.19 판정표 A — 결말이 계좌 이체가 아닌 루트는 계좌 예시 · 번호 문장 대신 금지 1문장(호출부 6곳 같은 술어).

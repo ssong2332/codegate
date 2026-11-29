@@ -12,8 +12,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fictionalBalanceFor, spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
-import { availableBalance, enoughDemandBalance, resolveMyAccount, withdrawAccountsFor, withdrawError } from "./withdrawAccounts.ts";
+import { fictionalBalanceFor, recordTransferAndCompare, shortfallUncoverable, spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
+import { availableBalance, enoughDemandBalance, recordWithdrawal, remainingWithdrawable, resolveMyAccount, withdrawAccountsFor, withdrawError } from "./withdrawAccounts.ts";
 
 const scammer = (text: string) => ({ role: "scammer" as const, text });
 const user = (text: string) => ({ role: "user" as const, text });
@@ -101,4 +101,52 @@ test("[BS7] 배선 — 요구액 · 말한 잔액이 각 호출부에 실린다"
   assert.match(page, /getSpokenBalanceWon=\{getSpokenBalanceWon\}/);
   assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /trigger: "model_tool",\n\s+\.\.\.spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\)\),/, "Live 도구");
   assert.match(read("src/components/MessengerChatRoom.tsx"), /balance=\{enoughDemandBalance\(fictionalBalanceFor\(sessionId \?\? ""\), fakeLanding\.transferAmount\)\}/);
+});
+
+// ── W3(2026-11-27 · 판정표 SF3) — 모자란 금액을 남은 돈으로 못 채우면 그 사실 하나만 서버에 올린다 ──────────────────────────────
+// | # | 고정하는 것 |
+// |---|---|
+// | SU1 | 재현 — 요구 100만 원 · 가진 돈 40만 원 전부 송금 → less ∧ 남은 합계 0 → 못 채운다(true) |
+// | SU2 | 채울 수 있다 — 요구 100만 원 · 첫 계좌 60만 원 송금 · 다른 계좌에 40만 원 이상 남음 → 부재(SF1) |
+// | SU3 | 같음 · 많음 · 요구액 모름 → 부재 · 값은 true 하나뿐(금액 값 0 — G138) |
+// | SU4 | 배선 — 은행 앱 · 이체 화면이 출금 기록 뒤 남은 합계로 판정해 올리고, 대화방 · 문자 기록이 서버 요청에 싣는다 |
+test("[SU1] 재현 — 가진 돈을 다 보냈는데 모자라면 못 채운다", () => {
+  const ledger = "su1";
+  const accounts = [{ id: "main" as const, balance: 400_000 }];
+  const target = { accountNumber: "110-123-456789", requestedAmount: "1,000,000" };
+  assert.equal(recordTransferAndCompare(ledger, target, "400000"), "less");
+  recordWithdrawal(ledger, "main", "400000");
+  assert.equal(remainingWithdrawable(ledger, accounts), 0);
+  assert.equal(shortfallUncoverable(ledger, target, remainingWithdrawable(ledger, accounts)), true);
+});
+
+test("[SU2] 채울 수 있으면 부재 — 남은 합계가 모자란 금액 이상", () => {
+  const ledger = "su2";
+  const accounts = [{ id: "main" as const, balance: 600_000 }, { id: "other-1" as const, balance: 500_000 }];
+  const target = { accountNumber: "110-123-456789", requestedAmount: "1,000,000" };
+  assert.equal(recordTransferAndCompare(ledger, target, "600000"), "less");
+  recordWithdrawal(ledger, "main", "600000");
+  assert.equal(remainingWithdrawable(ledger, accounts), 500_000);
+  assert.equal(shortfallUncoverable(ledger, target, remainingWithdrawable(ledger, accounts)), undefined);
+});
+
+test("[SU3] 같음 · 많음 · 요구액 모름 = 부재", () => {
+  const target = { accountNumber: "110-123-456789", requestedAmount: "1,000,000" };
+  assert.equal(recordTransferAndCompare("su3a", target, "1000000"), "equal");
+  assert.equal(shortfallUncoverable("su3a", target, 0), undefined);
+  assert.equal(recordTransferAndCompare("su3b", target, "2000000"), "more");
+  assert.equal(shortfallUncoverable("su3b", target, 0), undefined);
+  const unknown = { accountNumber: "110-123-456789" };
+  recordTransferAndCompare("su3c", unknown, "1000");
+  assert.equal(shortfallUncoverable("su3c", unknown, 0), undefined);
+});
+
+test("[SU4] 배선 — 출금 기록 뒤 남은 합계로 판정 · 요청에 참 하나만", () => {
+  for (const file of ["src/components/BankAppOverlay.tsx", "src/components/MessengerFakeLanding.tsx"]) {
+    const src = read(file);
+    assert.ok(src.includes("shortfallUncoverable(") && src.includes("remainingWithdrawable(ledger, accounts)"), file);
+    assert.ok(src.indexOf("recordWithdrawal(ledger") < src.indexOf("remainingWithdrawable(ledger, accounts)"), `${file} — 출금 기록이 먼저`);
+  }
+  assert.ok(read("src/components/MessengerChatRoom.tsx").includes("...(shortfallUncoverable ? { shortfallUncoverable } : {})"));
+  assert.ok(read("src/app/session/play/page.tsx").includes("...(shortfallUncoverable ? { shortfallUncoverable } : {})"));
 });

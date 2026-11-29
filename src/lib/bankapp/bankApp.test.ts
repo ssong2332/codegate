@@ -128,9 +128,9 @@ test("[BA-1 A3] G138 — 금액이 오버레이 밖으로 나가지 않는다(�
   }
   // 위로 올리는 콜백은 둘뿐이다(닫기 무인자 · 송금 완료). N1(2026-11-01) — 송금 완료는 요구액 대비 비교 결과 하나만 싣는다(세 값 enum · 금액 값 0).
   assert.ok(overlayCode.includes("onClose: () => void;"));
-  assert.ok(overlayCode.includes("onSubmitted: (amountComparison: AmountComparison | undefined) => void;"));
+  assert.ok(overlayCode.includes("onSubmitted: (amountComparison: AmountComparison | undefined, shortfallUncoverable?: true) => void;"), "W3 SF3 — 비교 결과 + 못 채움 참 하나");
   assert.ok(!/onClose\([^)]/.test(overlayCode), "닫기 콜백에 값을 싣지 않는다");
-  assert.deepEqual(overlayCode.match(/onSubmitted\([^)]*\)?/g), ["onSubmitted(recordTransferAndCompare(ledgerKey ?? \"\", target, amount)"], "송금 완료 = 비교 결과 호출 한 곳");
+  assert.deepEqual(overlayCode.match(/onSubmitted\([^)]*\)?/g), ["onSubmitted(comparison, comparison === \"less\" ? shortfallUncoverable(ledgerKey ?? \"\", target, remainingWithdrawable(ledger, accounts)"], "송금 완료 = 비교 결과 + 못 채움 참 하나 호출 한 곳(W3 SF3)");
   for (const forbidden of ["fetch(", "localStorage", "sessionStorage", "callCallable"]) {
     assert.ok(!stripComments(lib).includes(forbidden), `순수 모듈에 있으면 안 되는 것: ${forbidden}`);
   }
@@ -213,11 +213,11 @@ test("[BA-1 A8] 기록 경로 — 통화 = landing_submitted(여는 순간 link_
   const open = between(page, "const handleOpenBankApp = (", "};");
   assert.ok(open.includes('handleRecordSmsEvent(smsId, "link_tapped")'));
   // N1 — 비교 결과를 같은 기록 경로로 함께 보낸다.
-  assert.ok(page.includes('onSubmitted={(amountComparison) => handleRecordSmsEvent(bankTransfer.smsId, "landing_submitted", amountComparison)}'));
+  assert.ok(page.includes('onSubmitted={(amountComparison, shortfallUncoverable) => handleRecordSmsEvent(bankTransfer.smsId, "landing_submitted", amountComparison, shortfallUncoverable)}'));
   const chip = between(messenger, "<BankAppOverlay", ") : fakeLanding && (");
-  assert.ok(chip.includes('recordMockScreen(fakeLanding.fakeLandingId, "submitted", amountComparison)') && chip.includes("setTransferReceipt("));
+  assert.ok(chip.includes('recordMockScreen(fakeLanding.fakeLandingId, "submitted", amountComparison, shortfallUncoverable)') && chip.includes("setTransferReceipt("));
   // 완료 기록은 인증 버튼 한 번뿐이다(완료 화면의 확인은 닫기).
   const auth = between(overlayCode, "const authenticate = () => {", "};");
-  assert.ok(auth.includes("onSubmitted(recordTransferAndCompare(") && auth.includes('go("authenticate")'));
+  assert.ok(auth.includes("const comparison = recordTransferAndCompare(") && auth.includes("onSubmitted(comparison,") && auth.includes('go("authenticate")'));
   assert.equal(overlayCode.split("onSubmitted(").length - 1, 1);
 });

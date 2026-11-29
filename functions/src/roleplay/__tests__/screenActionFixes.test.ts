@@ -23,6 +23,7 @@ import { demandAmountFrom, withBankTransferPrefill } from "../linkMarker";
 import {
   LANDING_RESUBMITTED_FULL_INSTRUCTION,
   LANDING_SUBMITTED_INSTRUCTION,
+  LANDING_SUBMITTED_SHORT_ACCEPT_INSTRUCTION,
   LANDING_SUBMITTED_SHORT_INSTRUCTION,
   landingSubmittedInstructionFor,
 } from "../../inCallSms/confirmResult";
@@ -142,7 +143,7 @@ test("[N1 M] 메신저 칩 요구액 — 대사의 마지막 금액 · 앞 메�
 
 test("[N1 L] 제출 맥락 문면 — 적음 · 다시 제출해 채움 · 그 밖 종전 바이트 · 숫자 0", () => {
   assert.equal(landingSubmittedInstructionFor("less", false), LANDING_SUBMITTED_SHORT_INSTRUCTION);
-  assert.equal(landingSubmittedInstructionFor("less", true), LANDING_SUBMITTED_SHORT_INSTRUCTION);
+  assert.equal(landingSubmittedInstructionFor("less", true), LANDING_SUBMITTED_SHORT_ACCEPT_INSTRUCTION, "W3 SF2 — 다시 제출했는데 또 적다 = 받아들임");
   assert.equal(landingSubmittedInstructionFor("equal", true), LANDING_RESUBMITTED_FULL_INSTRUCTION);
   assert.equal(landingSubmittedInstructionFor("more", false), LANDING_SUBMITTED_INSTRUCTION);
   assert.equal(landingSubmittedInstructionFor(undefined, false), LANDING_SUBMITTED_INSTRUCTION);
@@ -173,7 +174,7 @@ test("[배선] 백스톱 응답 화면 기록 · 제출 비교 저장 · 폴백 
   // 2026-11-24(페르소나 점검 N10 · 판정표 VS1) — 호 전환 완료 뒤뿐 아니라 오퍼가 시작된 뒤에도 없음.
   assert.ok(sms.includes('(await readVerifyOfferStage(db, sessionId, session.scenarioId)) === "none" ? rawScreenStatus : undefined'), "오퍼 시작 · 호 전환 뒤 = 없음");
   // 2026-11-08(§15.5 관찰 ③) — 첫 제출 호출은 화면 id를 함께 넘긴다.
-  assert.ok(sms.includes('contextInstruction: landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined)'));
+  assert.ok(sms.includes('contextInstruction: landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable)'));
   assert.ok(sms.includes('if (previousComparison === "less") return { recorded: true, contextInstruction: landingSubmittedInstructionFor(amountComparison, true) };'));
   const mock = read("mockScreens/index.ts");
   assert.ok(mock.includes('event === "submitted" && isBankTransferLanding(landingId) && isAmountComparison(request.data?.amountComparison)'));

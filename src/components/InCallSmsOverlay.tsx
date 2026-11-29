@@ -84,7 +84,7 @@ type InCallSmsOverlayProps = {
    * ⛔ 참가자 입력값은 이 경로에 실리지 않는다(G138/AC-045) — 인자는 `smsId`와 N1 비교 결과뿐이다.
    */
   /** N1 — 훈련용 이체 화면이면 요구액 대비 비교 결과 하나(금액 값 0 · G138)가 함께 온다. */
-  onLandingSubmitted: (smsId: string, amountComparison?: AmountComparison) => void;
+  onLandingSubmitted: (smsId: string, amountComparison?: AmountComparison, shortfallUncoverable?: true) => void;
   /**
    * §101 — 여러 화면 사이트에서 이체 전 단계 버튼을 누른 사실(인자 = 이 문자의 id + 고정 단계 값). 기록은 페이지가 한다.
    * 부재 = 중계 0(종전 동작).
@@ -871,7 +871,7 @@ export default function InCallSmsOverlay({
                 onClose={closeLanding}
                 // T123/AC-080 — 제출 **사실 하나**를 페이지로 중계한다. 인자는 이 문자의 id뿐이고
                 // 참가자 입력값은 콜백 자체가 무인자라 여기까지 오지 않는다(G138).
-                onCredentialSubmit={(amountComparison) => onLandingSubmitted(landing.smsId, amountComparison)}
+                onCredentialSubmit={(amountComparison, shortfallUncoverable) => onLandingSubmitted(landing.smsId, amountComparison, shortfallUncoverable)}
                 // §101 — 여러 화면 사이트의 단계 **사실 하나**(고정 값)를 페이지로 중계한다.
                 onLandingStep={(step) => onLandingStep?.(landing.smsId, step)}
                 // §101 추가 · D-115 — 이체 랜딩의 수취 계좌 칸(읽기 전용)을 이 문자의 계좌 줄로 채운다.

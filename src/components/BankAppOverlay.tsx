@@ -19,6 +19,7 @@ import {
   nextBankAppStage,
   recipientHolderFor,
   recordTransferAndCompare,
+  shortfallUncoverable,
   transferTimeText,
   wonText,
   type AmountComparison,
@@ -32,6 +33,7 @@ import {
   myBankAppName,
   myBankBrand,
   recordWithdrawal,
+  remainingWithdrawable,
   withdrawAccountsFor,
   withdrawError,
   type WithdrawAccount,
@@ -65,7 +67,7 @@ type Props = {
   /**
    * 인증 버튼(= 송금 완료) 사실 + N1 요구액 대비 비교 결과(요구액을 모르면 `undefined`). ⛔ 금액 값은 실리지 않는다(G138).
    */
-  onSubmitted: (amountComparison: AmountComparison | undefined) => void;
+  onSubmitted: (amountComparison: AmountComparison | undefined, shortfallUncoverable?: true) => void;
 };
 
 /** UA는 바뀌지 않는다 — 구독할 것이 없다. */
@@ -163,8 +165,10 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
   // 생체 인증 시트가 성공을 알린 순간(= 송금 완료).
   const authenticate = () => {
     // S3 — 송금 완료 기록은 이 한 번뿐이다(완료 화면에서 다시 누를 버튼 0). N1 — 비교 결과만 올린다.
-    onSubmitted(recordTransferAndCompare(ledgerKey ?? "", target, amount));
+    const comparison = recordTransferAndCompare(ledgerKey ?? "", target, amount);
     recordWithdrawal(ledger, fromAccount.id, amount);
+    // 판정표 SF3 — 모자란 금액을 남은 돈으로 못 채우면 그 사실 하나만 더 올린다(남은 합계 값은 올리지 않는다 — G138).
+    onSubmitted(comparison, comparison === "less" ? shortfallUncoverable(ledgerKey ?? "", target, remainingWithdrawable(ledger, accounts)) : undefined);
     setSentAt(new Date());
     setSheet(null);
     go("authenticate");

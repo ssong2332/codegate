@@ -147,6 +147,7 @@ function toDeliveredRecord(doc: FirebaseFirestore.QueryDocumentSnapshot): Delive
     ...(typeof doc.get("fakeLandingId") === "string" ? { fakeLandingId: doc.get("fakeLandingId") as string } : {}),
     // N1 — 이체 화면 제출의 요구액 대비 비교(값 밖 · 부재 = 키 없음).
     ...(isAmountComparison(doc.get("landingAmountComparison")) ? { landingAmountComparison: doc.get("landingAmountComparison") as AmountComparison } : {}),
+    ...(doc.get("landingShortfallUncoverable") === true ? { landingShortfallUncoverable: true as const } : {}),
     // 2026-11-08 판정표 L — 발신 라벨 · 도착 시각(게이트 판정은 보지 않는다).
     ...priorSenderLabelOf((field) => doc.get(field)),
   };
@@ -168,7 +169,7 @@ async function alignedSenderLabel(sessionRef: FirebaseFirestore.DocumentReferenc
  */
 export async function readMockScreenRecords(
   sessionRef: FirebaseFirestore.DocumentReference,
-): Promise<{ landingId: string; consented: boolean; submitted: boolean; amountComparison?: AmountComparison }[]> {
+): Promise<{ landingId: string; consented: boolean; submitted: boolean; amountComparison?: AmountComparison; shortfallUncoverable?: true }[]> {
   try {
     const snap = await sessionRef.collection("mockScreens").get();
     return snap.docs.map((doc) => ({
@@ -177,6 +178,7 @@ export async function readMockScreenRecords(
       submitted: Boolean(doc.get("submittedAt")),
       // N1 — 메신저 이체 화면 제출의 요구액 대비 비교(값 밖 · 부재 = 키 없음).
       ...(isAmountComparison(doc.get("amountComparison")) ? { amountComparison: doc.get("amountComparison") as AmountComparison } : {}),
+      ...(doc.get("shortfallUncoverable") === true ? { shortfallUncoverable: true as const } : {}),
     }));
   } catch {
     return [];

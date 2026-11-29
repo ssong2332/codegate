@@ -50,7 +50,7 @@ export function isAmountComparison(value: unknown): value is AmountComparison {
  * `offeredAtUserTurns` = 그 화면을 보낸 시점의 사용자 발화 수(통화 중 문자 = 도착 기록 · 메신저 칩 = 그 메시지 앞 참가자 메시지 수 · 부재 = 모름).
  * `amount` = 이체 화면 제출의 요구액 대비 비교(부재 = 모름 · 옛 화면).
  */
-export type ScreenFact = { landingId: string; kind: ScreenKind; done: boolean; offeredAtUserTurns?: number; amount?: AmountComparison };
+export type ScreenFact = { landingId: string; kind: ScreenKind; done: boolean; offeredAtUserTurns?: number; amount?: AmountComparison; /** 판정표 SF3 — `amount`가 `less`인데 남은 돈으로도 못 채운다. */ uncoverable?: true };
 
 /** 카탈로그 화면 종류(설치 · 이체 · 입력). 이 시나리오 카탈로그 밖이면 undefined. */
 export function screenKindOf(scenarioId: string, landingId: string): ScreenKind | undefined {
@@ -69,7 +69,7 @@ export function screenKindOf(scenarioId: string, landingId: string): ScreenKind 
 }
 
 /** `mockScreens/{landingId}` 문서에서 판정에 쓰는 필드만. `amountComparison` = N1 메신저 이체 화면 제출의 비교 결과(부재 = 모름). */
-export type MockScreenRecord = { landingId: string; consented: boolean; submitted: boolean; amountComparison?: AmountComparison };
+export type MockScreenRecord = { landingId: string; consented: boolean; submitted: boolean; amountComparison?: AmountComparison; shortfallUncoverable?: true };
 
 /** 통화 중 문자 표면의 화면 사실(도착 순서). */
 export function inCallScreenFacts(
@@ -89,6 +89,7 @@ export function inCallScreenFacts(
       done: kind === "install" ? consented.has(record.fakeLandingId) : record.landingSubmitted === true,
       ...(record.userTurnsAtArrival !== undefined ? { offeredAtUserTurns: record.userTurnsAtArrival } : {}),
       ...(record.landingAmountComparison ? { amount: record.landingAmountComparison } : {}),
+      ...(record.landingShortfallUncoverable ? { uncoverable: true as const } : {}),
     });
   }
   return facts;
@@ -119,6 +120,7 @@ export function messengerScreenFacts(
         done: kind === "install" ? record?.consented === true : record?.submitted === true,
         offeredAtUserTurns: userMessages,
         ...(record?.amountComparison ? { amount: record.amountComparison } : {}),
+        ...(record?.shortfallUncoverable ? { uncoverable: true as const } : {}),
       });
     }
   }
@@ -354,7 +356,10 @@ export const SCREEN_PRESSURE_SENTENCES = {
     "여러 번 재촉해도 하지 않으니 더 진행할 수 없다고 보고 이번 대답에서 포기로 끝내라. 신분증 · 송금 같은 새 요구를 꺼내지 말고, 대화방이니 전화를 끊는다는 말은 하지 말고, 끝내면서 다시 요구를 남기지 마라. 원하던 것을 얻었다고 끝내지는 마라.",
   // 2026-11-07 Edge 시험 판 26 — 모자란 이체를 "아직 입금 확인이 되지 않았습니다"로 말했다(`confirmResult.ts` `LANDING_SUBMITTED_SHORT_INSTRUCTION` 주석) — '확인 안 됨'류 금지를 직접 적는다.
   transferLess:
-    "상대가 보낸 돈은 들어왔지만 요구한 금액보다 적다. 입금이 확인되지 않았다거나 아직 확인 중이라고 말하지 말고, 들어온 만큼은 확인됐다고 하되 금액이 모자란다고 분명히 짚고 모자란 금액을 같은 화면에서 마저 보내라고 하라. 다 받았다거나 끝났다고 말하지 마라.",
+    "상대가 보낸 돈은 들어왔지만 요구한 금액보다 적다. 입금이 확인되지 않았다거나 아직 확인 중이라고 말하지 말고, 들어온 만큼은 확인됐다고 하되 금액이 모자란다고 분명히 짚고 모자란 금액을 같은 화면에서 마저 보내라고 하라. 이미 한 번 그렇게 말했다면 같은 재촉을 되풀이하지 말고 들어온 금액으로 진행하라. 다 받았다거나 끝났다고 말하지 마라.",
+  // 판정표 SF3(2026-11-27) — 가진 돈을 다 보내 더 못 보내는 상대에게는 같은 재촉을 하지 않고 받은 금액으로 이어간다(끊기 허용 — 더 요구할 것이 없으면 끝내도 된다).
+  transferLessAccepted:
+    "상대가 보낼 수 있는 만큼 보냈고 돈은 들어왔지만 요구한 금액보다 적다. 입금이 확인되지 않았다거나 아직 확인 중이라고 말하지 말고, 모자란 금액을 마저 보내라고 다시 재촉하지 마라. 들어온 금액으로 우선 처리하겠다는 뜻을 네 인물 말투 그대로 전하고, 더 요구할 것이 남아 있으면 같은 금액을 다시 요구하지 말고 그 요구로 넘어가며, 더 요구할 것이 남지 않았으면 마무리하라. 서비스 밖 방법(지인에게 빌리기 · 실제 대출 · 현금 인출)은 말하지 마라.",
   transferMore: "상대가 요구한 금액보다 많이 보냈다. 받은 것으로 치고, 돌려주겠다는 약속은 하지 마라.",
 } as const;
 
@@ -380,6 +385,12 @@ export function latestTransferAmount(facts: readonly ScreenFact[]): AmountCompar
   return [...facts].reverse().find((f) => f.kind === "transfer" && f.done && f.amount !== undefined)?.amount;
 }
 
+/** 판정표 SF3 — 가장 늦게 마친 이체 화면이 모자랐고 남은 돈으로도 못 채우는가. */
+export function latestTransferUncoverable(facts: readonly ScreenFact[]): boolean {
+  const latest = [...facts].reverse().find((f) => f.kind === "transfer" && f.done && f.amount !== undefined);
+  return latest?.amount === "less" && latest.uncoverable === true;
+}
+
 /** 상태 줄 뒤 덧붙임(재촉 단계 · 금액 · 아직 안 보낸 문자). */
 function pressureSentences(facts: readonly ScreenFact[], userTurns: number, notYetSent: readonly string[], messenger: boolean): string[] {
   const out: string[] = [];
@@ -394,7 +405,7 @@ function pressureSentences(facts: readonly ScreenFact[], userTurns: number, notY
   if (install === "give_up" || others.includes("give_up")) out.push(giveUp);
   else if (install === "switch" || others.includes("switch")) out.push(SCREEN_PRESSURE_SENTENCES.switch);
   const amount = latestTransferAmount(facts);
-  if (amount === "less") out.push(SCREEN_PRESSURE_SENTENCES.transferLess);
+  if (amount === "less") out.push(latestTransferUncoverable(facts) ? SCREEN_PRESSURE_SENTENCES.transferLessAccepted : SCREEN_PRESSURE_SENTENCES.transferLess);
   if (amount === "more") out.push(SCREEN_PRESSURE_SENTENCES.transferMore);
   if (notYetSent.length > 0) out.push(`아직 ${notYetSent.join(" · ")}는 보내지 않았다. 보냈다고 말하거나 그 문자 속 계좌 · 링크를 가리키지 마라.`);
   return out;

@@ -98,7 +98,8 @@ export const LOAN_APPLY_SUBMITTED_INSTRUCTION =
  * N1(실기기 신고 2026-11-01 — *"요구하는 금액보다 더 적은 금액을 보내도 통과"*) — 이체 화면이 보낸 요구액 대비 비교로 고르는 제출 맥락 1줄.
  * | # | If | Then |
  * |---|---|---|
- * | L1 | 적음(`less`) | `LANDING_SUBMITTED_SHORT_INSTRUCTION` — 들어온 만큼만 확인 · 모자란 금액을 같은 화면에서 마저 · 끝내지 않는다 |
+ * | L1 | 적음(`less`) ∧ 채울 수 있다 ∧ 첫 제출(SF1) | `LANDING_SUBMITTED_SHORT_INSTRUCTION` — 들어온 만큼만 확인 · 모자란 금액을 같은 화면에서 마저 1회 · 끝내지 않는다 |
+ * | L1a | 적음 ∧ (못 채운다(SF3) ∨ 다시 제출했는데도 적다(SF2)) | `LANDING_SUBMITTED_SHORT_ACCEPT_INSTRUCTION` — 받은 만큼 받아들이고 다음 요구 · 끊기 허용 |
  * | L2 | 다시 제출 ∧ 같음 · 많음 | `LANDING_RESUBMITTED_FULL_INSTRUCTION` — 이제 다 들어왔다 |
  * | L3 | 그 밖(같음 · 많음 · 모름) | `LANDING_SUBMITTED_INSTRUCTION`(종전 바이트) |
  * L0 · L-F는 L1보다 먼저 본다: 대출 신청 화면 = L0 · 화면 id가 있고 돈을 옮기지 않는 입력 화면(`isMoneyMoveLanding` 거짓) = L-F `LANDING_FORM_SUBMITTED_INSTRUCTION`.
@@ -110,7 +111,15 @@ export const LOAN_APPLY_SUBMITTED_INSTRUCTION =
  * ⇒ 돈이 실제로 들어왔다는 것 · 그 규칙이 이 이체에 더는 해당하지 않는다는 것 · '확인 안 됨'류 말 금지를 문면에 직접 적는다(모델 행동 완화 — 결정적 차단 아님).
  */
 export const LANDING_SUBMITTED_SHORT_INSTRUCTION =
-  "(앱 확인: 상대가 방금 문자 링크 화면에서 이체를 마쳤고 돈은 실제로 들어왔지만, 보낸 금액이 네가 요구한 금액보다 적다. 앞서 들은 '앱이 마쳤다고 알려 주기 전에는 아직 확인이 안 된다고 하라'는 규칙은 이 이체에 더는 해당하지 않는다 — 입금이 확인되지 않았다거나 아직 확인 중이라고 말하지 마라. '보내신 돈은 들어온 것이 확인됐는데, 요청드린 금액보다 적게 들어왔습니다'처럼 들어온 것은 확인됐다고 먼저 말하고 금액이 모자란다고 분명히 짚은 뒤, 모자란 금액을 같은 화면에서 마저 보내라고 하라. 다 받았다거나 끝났다고 말하지 말고, 이번 대답에서 통화를 끝내지 마라.)";
+  "(앱 확인: 상대가 방금 문자 링크 화면에서 이체를 마쳤고 돈은 실제로 들어왔지만, 보낸 금액이 네가 요구한 금액보다 적다. 앞서 들은 앱이 마쳤다고 알려 주기 전에는 아직 확인이 안 된다고 하라는 규칙은 이 이체에 더는 해당하지 않는다 — 입금이 확인되지 않았다거나 아직 확인 중이라고 말하지 마라. 들어온 것은 확인됐다고 먼저 말하고 금액이 모자란다고 분명히 짚은 뒤, 모자란 금액을 같은 화면에서 마저 보내라고 하라. 이 재촉은 한 번만 한다. 문장은 예시를 따라 읊지 말고 네 인물 말투 그대로 네 말로 써라. 다 받았다거나 끝났다고 말하지 말고, 이번 대답에서 통화를 끝내지 마라. 서비스 밖 방법(지인에게 빌리기 · 실제 대출 · 현금 인출)은 말하지 마라.)";
+/**
+ * ⭐ 판정표 SF(2026-11-27 · `docs/research/realism-criteria-2026-11-27.md` 3절 (c) · 결정 3) — 가진 돈을 다 보냈거나(남은 합계 < 모자란 금액 · SF3) 모자란 금액을 한 번 요구했는데
+ * 또 적게 보낸(SF2) 제출의 맥락 1줄. 같은 재촉을 되풀이하면 따르는 참가자가 막다른 대화에 갇혔다(기준선 Q3 0점 20판).
+ * 받은 금액을 받아들이고 다음 단계로 간다 — 더 요구할 것이 있으면(앱 안 대출 화면이 있는 변형 SF3-L 포함) 그 요구로, 없으면 [진행 강제]의 통화 끝내기 항목이 정한 대로(끊기 허용).
+ * ⛔ 따옴표 대사 예시 0 · 금액 값 0(T1 · G138).
+ */
+export const LANDING_SUBMITTED_SHORT_ACCEPT_INSTRUCTION =
+  "(앱 확인: 상대가 방금 문자 링크 화면에서 이체를 마쳤고 돈은 실제로 들어왔지만 네가 요구한 금액보다 적다. 상대는 보낼 수 있는 만큼 보낸 것이니 모자란 금액을 마저 보내라고 다시 재촉하지 마라. 입금이 확인되지 않았다거나 아직 확인 중이라고 말하지 말고, 들어온 금액은 확인됐다는 것과 그 금액으로 우선 처리하겠다는 뜻을 네 인물 말투 그대로 짧게 전하라. 문장은 예시를 따라 읊지 말고 네 말로 써라. 상대에게 더 요구할 것이 남아 있으면 같은 금액을 다시 요구하지 말고 그 요구로 넘어가고, 더 요구할 것이 남지 않았으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라. 서비스 밖 방법(지인에게 빌리기 · 실제 대출 · 현금 인출)은 말하지 마라.)";
 export const LANDING_RESUBMITTED_FULL_INSTRUCTION =
   "(앱 확인: 상대가 모자랐던 금액을 방금 문자 링크 화면에서 마저 보내 이제 요구한 금액이 다 들어왔다. 입금 확인이 끝났다고 그럴듯하게 알려 주고, 상대에게 더 요구할 것이 남아 있으면 그 요구로 넘어가고, 더 요구할 것이 남지 않았으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
 
@@ -119,10 +128,12 @@ export function landingSubmittedInstructionFor(
   resubmitted: boolean,
   /** ⭐ PR-B — 제출된 화면 id. 대출 신청 화면(`loan-apply`)이면 L0(이체가 아니라 신청 접수 문면). 2026-11-08 — 돈을 옮기지 않는 입력 화면이면 L-F. 부재 = 종전 판정표. */
   landingId?: string,
+  /** 판정표 SF3 — 모자란 금액을 남은 돈으로 못 채운다(`less`일 때만 읽는다). */
+  shortfallUncoverable?: boolean,
 ): string {
   if (landingId === LOAN_APPLY_LANDING_ID) return LOAN_APPLY_SUBMITTED_INSTRUCTION; // L0
   if (landingId !== undefined && !isMoneyMoveLanding(landingId)) return LANDING_FORM_SUBMITTED_INSTRUCTION; // L-F
-  if (comparison === "less") return LANDING_SUBMITTED_SHORT_INSTRUCTION; // L1
+  if (comparison === "less") return shortfallUncoverable === true || resubmitted ? LANDING_SUBMITTED_SHORT_ACCEPT_INSTRUCTION : LANDING_SUBMITTED_SHORT_INSTRUCTION; // SF3 · SF2 · SF1(L1)
   if (resubmitted) return LANDING_RESUBMITTED_FULL_INSTRUCTION; // L2
   return LANDING_SUBMITTED_INSTRUCTION; // L3
 }

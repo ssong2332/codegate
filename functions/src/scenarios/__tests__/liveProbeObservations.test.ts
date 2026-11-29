@@ -78,7 +78,7 @@ test("[O3] 화면 제출 맥락 — 돈을 옮기는 화면 = 이체 문면 · �
   assert.equal(landingSubmittedInstructionFor("less", false, "safe-account-transfer"), LANDING_SUBMITTED_SHORT_INSTRUCTION);
   assert.equal(landingSubmittedInstructionFor(undefined, false, LOAN_APPLY_LANDING_ID), LOAN_APPLY_SUBMITTED_INSTRUCTION);
   // 배선 — 서버가 처음 제출 기록에 화면 id를 넘긴다(넘기지 않으면 L3로 떨어져 관찰 ③이 되살아난다).
-  assert.ok(read("inCallSms/index.ts").includes('landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined)'));
+  assert.ok(read("inCallSms/index.ts").includes('landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable)'));
 });
 
 test("[O4] fv-q7cn 예탁 문면 = '저희 쪽에' · fv-k9ra 단계는 종전 문면 그대로", () => {

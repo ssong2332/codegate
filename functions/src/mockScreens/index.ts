@@ -10,7 +10,7 @@
 //   - 새 세션·새 리포트 생성              (§15.9.7 G51 — 세션은 **언제나 하나**다, AC-007)
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { ensureFirebaseAdminApp } from "../firebaseAdmin";
 import { readDocId } from "../shared/requestValidation";
 import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
@@ -172,6 +172,8 @@ export const recordMockScreenEvent = onCall<
     event === "submitted" && isBankTransferLanding(landingId) && isAmountComparison(request.data?.amountComparison)
       ? request.data.amountComparison
       : undefined;
+  // 판정표 SF3 — 모자란 금액을 남은 돈으로 못 채운다는 사실 하나(`less`일 때만 · 그 밖 = 무시).
+  const shortfallUncoverable = amountComparison === "less" && request.data?.shortfallUncoverable === true;
 
   const db = getFirestore();
   const ref = db.collection("sessions").doc(sessionId).collection("mockScreens").doc(landingId);
@@ -190,6 +192,7 @@ export const recordMockScreenEvent = onCall<
       ...(event === "consented" ? { consentedAt: now } : {}),
       ...(event === "submitted" ? { submittedAt: now } : {}),
       ...(amountComparison !== undefined ? { amountComparison } : {}),
+      ...(shortfallUncoverable ? { shortfallUncoverable: true as const } : {}),
     };
     await ref.create(doc);
     const createdInstruction = realtimeConsent ? await inCallConsentInstruction(sessionId, session.scenarioId) : undefined;
@@ -201,9 +204,11 @@ export const recordMockScreenEvent = onCall<
   const field =
     event === "shown" ? "shownAt" : event === "consented" ? "consentedAt" : "submittedAt";
   // N1 — 비교 결과는 제출마다 마지막 값으로 덮는다(모자란 금액을 마저 보낸 두 번째 제출 — 화면이 같은 계좌로 보낸 합계로 비교한다).
-  if (snap.get(field) && amountComparison !== undefined) await ref.update({ amountComparison });
+  // SF3 — 못 채운다는 사실도 마지막 제출 값으로 덮는다(`less`가 아닌 제출 = 지운다).
+  const shortfallUpdate = amountComparison !== undefined ? { shortfallUncoverable: shortfallUncoverable ? true : FieldValue.delete() } : {};
+  if (snap.get(field) && amountComparison !== undefined) await ref.update({ amountComparison, ...shortfallUpdate });
   if (!snap.get(field)) {
-    await ref.update({ [field]: now, ...(amountComparison !== undefined ? { amountComparison } : {}) });
+    await ref.update({ [field]: now, ...(amountComparison !== undefined ? { amountComparison, ...shortfallUpdate } : {}) });
     // U2 — 첫 응낙(최초 1회 세팅과 같은 조건)일 때만 실시간 지시를 돌려준다. 다시 눌러도 두 번 알리지 않는다.
     const firstInstruction = realtimeConsent ? await inCallConsentInstruction(sessionId, session.scenarioId) : undefined;
     if (firstInstruction) return { ok: true, contextInstruction: firstInstruction };
