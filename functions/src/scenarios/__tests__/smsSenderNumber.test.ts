@@ -3,12 +3,15 @@
 // 대표번호(15XX · 16XX · 18XX) · 휴대전화(01X) 금지. 같은 시나리오의 문자는 같은 번호(무작위 0).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARD_R1_SMS_SENDER, INSTITUTION_LOAN_SMS_SENDER, IN_CALL_SMS, SMS_SENDER_NUMBER } from "../inCallSms";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { CARD_R1_SMS_SENDER, INSTITUTION_LOAN_SMS_SENDER, IN_CALL_SMS, PERSONAL_CALL_NUMBER_SCENARIOS, SMS_SENDER_NUMBER } from "../inCallSms";
 
 const FICTIONAL_NUMBER = /^(?:02|0[3-6][1-5]|070)-0\d{3}-\d{4}$/;
 
-test("[§104.10] 발신번호 표 — 모든 번호가 지역번호/070 + 국번 첫 자리 0 · 대표번호 · 휴대전화 0 · 번호끼리 중복 0", () => {
-  const numbers = Object.values(SMS_SENDER_NUMBER);
+// W4(판정표 N1 · 결정 2): 개인 인물(가족 · 손주)은 문자 번호 = 통화 번호라 이 규칙(국번 첫 자리 0 · 휴대전화 꼴 금지) 밖이다 — 면제는 `PERSONAL_CALL_NUMBER_SCENARIOS` 한 곳.
+test("[§104.10] 발신번호 표 — 개인 인물 밖 모든 번호가 지역번호/070 + 국번 첫 자리 0 · 대표번호 · 휴대전화 0 · 번호끼리 중복 0", () => {
+  const numbers = Object.entries(SMS_SENDER_NUMBER).filter(([id]) => !PERSONAL_CALL_NUMBER_SCENARIOS.includes(id)).map(([, n]) => n);
   for (const n of numbers) {
     assert.match(n, FICTIONAL_NUMBER, n);
     assert.equal(/^1[5-8]\d{2}/.test(n.replace(/-/g, "")), false, `대표번호 꼴: ${n}`);
@@ -43,4 +46,44 @@ test("[§104.10] 카탈로그 전 문자 — 자리표시 0000-0000 0 · 발신�
   // 사용자 신고 문자(검찰 자산 검수) — 발신 이름은 무변경.
   const asset = IN_CALL_SMS["prosecution-cooperation-call"]!.find((i) => i.smsId === "prosecution-asset-site-link")!;
   assert.equal(asset.senderLabel, "02-0714-3826 (자산검수 안내)");
+});
+
+// ── W4 · 판정표 N (docs/research/realism-criteria-2026-11-27.md) ─────────────────────────────────
+const callNumberOf = (file: string): string =>
+  /callerLabel:\s*"([^"]+)"/.exec(readFileSync(resolve(__dirname, "../../../../src/content/scenarios", file), "utf8"))![1]!;
+
+test("[W4 N1 · 재현] 가족 · 손주 — 모든 문자 발신 번호 = 통화 화면 번호(종전 010 ↔ 070)", () => {
+  const cases: Array<[string, string]> = [
+    ["family-accident-deepvoice", "familyAccidentDeepvoice.ts"],
+    ["grandchild-impersonation", "grandchildImpersonation.ts"],
+  ];
+  for (const [id, file] of cases) {
+    const call = callNumberOf(file);
+    assert.match(call, /^010-\d{4}-\d{4}$/, `${id} 통화 번호 꼴`);
+    assert.equal(SMS_SENDER_NUMBER[id], call, id);
+    assert.ok(IN_CALL_SMS[id]!.length > 0);
+    for (const item of IN_CALL_SMS[id]!) assert.equal(item.senderLabel, call, item.smsId);
+  }
+});
+
+test("[W4 N2 · N3] 납치 = 다른 번호 설명 지시 · 기관 · 회사 문자 = '저희 번호' 지시 · 각 문자 1회", () => {
+  for (const item of IN_CALL_SMS["kidnapping-threat"]!) {
+    assert.equal(item.announceInstruction.split("번호 하나 따서").length - 1, 1, item.smsId);
+    assert.ok(item.announceInstruction.endsWith(")"));
+  }
+  const ids = ["institutional-impersonation", "prosecution-cooperation-call", "tax-refund-scam", "courier-customs-scam", "loan-refinance-scam"];
+  for (const id of ids) {
+    for (const item of IN_CALL_SMS[id]!) {
+      if (!item.senderLabel.startsWith(SMS_SENDER_NUMBER[id]!)) continue;
+      assert.equal(item.announceInstruction.split("저희 쪽 번호로 문자 나갔다").length - 1, 1, `${id}/${item.smsId}`);
+    }
+  }
+});
+
+test("[W4 N1 · N6 · N3 제외] 가족 · 손주 지시는 무변경 · 표 밖(협박 · 다른 발신처 문자)에는 설명을 얹지 않는다", () => {
+  for (const id of PERSONAL_CALL_NUMBER_SCENARIOS) for (const item of IN_CALL_SMS[id]!) assert.equal(/문자 번호|다른 번호/.test(item.announceInstruction), false, item.smsId);
+  for (const item of IN_CALL_SMS["reputation-blackmail-scam"]!) assert.equal(item.announceInstruction.includes("번호로 나갔"), false, item.smsId);
+  for (const item of IN_CALL_SMS["card-company-impersonation"]!) {
+    if (CARD_R1_SMS_SENDER[item.smsId] !== undefined) assert.equal(item.announceInstruction.includes("번호로 나갔"), false, item.smsId);
+  }
 });
