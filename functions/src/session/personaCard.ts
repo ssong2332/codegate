@@ -183,7 +183,7 @@ export function readPersonaCardInput(raw: unknown, nowYear: number = new Date().
 }
 
 /** 이름 칸(name · childName 공용) — 빈 값 = `undefined` · 규칙 밖 = `false`. */
-function readNameField(raw: unknown): string | undefined | false {
+export function readNameField(raw: unknown): string | undefined | false {
   if (raw === undefined || raw === null || raw === "") return undefined;
   if (typeof raw !== "string") return false;
   const normalized = normalizeName(raw);

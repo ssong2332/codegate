@@ -20,6 +20,7 @@
 // | courier-safe-account(국가 안전계좌) | 7,600,000원 |
 import { personaBalanceText, personaBalanceWon } from "../scenarios/personaCardCatalog";
 import type { PersonaCardItem } from "../shared/types";
+import { spokenWon } from "../scenarios/smsAmount";
 
 // ⭐ 2026-11-23 사용자 결정 2b(*"참가자가 말한 잔액에 맞춰 요구액과 문자 금액을 바꾼다"*) — 판정표 BL3′(맞춤 잔액의 원천 · 앞 행이 먼저).
 // | # | If | Then |
@@ -70,6 +71,40 @@ export function fitSmsBodyAmount(body: string, balanceWon: number | undefined): 
   return body.replace(/^금액: ([\d,]+)원$/m, (line, digits: string) =>
     BALANCE_FIT_SOURCE_AMOUNTS.includes(Number(digits.replace(/,/g, ""))) ? `금액: ${wonText(to)}` : line,
   );
+}
+
+// ⭐ W6+b(2026-11-29 · docs/research/challenge-customization-2026-11-27.md 판정표 K · C) — 세션 요구액 K1(챌린지 맞춤 `demandWon`). 원천 우선순위:
+// | # | If | Then |
+// |---|---|---|
+// | K1 | 챌린지 ∧ `challengeCustom.demandWon` 있음 | 그 값. 프롬프트(아래 `fitDemandPromptAmounts`) · 문자(`fitSmsBodyToDemand`) · 화면(문자 `transferAmount`)이 모두 이 값 |
+// | K2 | 카드 잔액 있음 | 종전 BL3(B1) |
+// | K3 | 말한 잔액(B2) | 종전 — 단 K1이 있으면 문자 금액을 바꾸지 않는다(B3 안내 줄도 없음 · C5) |
+// | K4 | 그 밖 | 카탈로그 금액(종전 · 바이트 무변경) |
+// C2 — K1 대상 시나리오(가족 사고 · 손주 · 납치)의 조립 결과에는 수수료류 고정 금액이 없으므로 원화 금액 표기를 **모두** 요구액으로 바꾼다(숫자 · 콤마 · 한글 수).
+const DEMAND_MANWON = /(?<![\d,])(\d+)만\s?원/g;
+const DEMAND_COMMA_WON = /(?<![\d,])(\d{1,3}(?:,\d{3})+)원/g;
+const KOREAN_NUMERAL = "일이삼사오육칠팔구십백천";
+
+/** 판정표 K1 — 프롬프트 속 원화 금액 표기를 전부 요구액으로(부재 = 입력 그대로). */
+export function fitDemandPromptAmounts(text: string, demandWon: number | undefined): string {
+  if (demandWon === undefined) return text;
+  const found = new Set<number>();
+  for (const m of text.matchAll(DEMAND_MANWON)) found.add(Number(m[1]) * 10_000);
+  for (const m of text.matchAll(DEMAND_COMMA_WON)) found.add(Number(m[1].replace(/,/g, "")));
+  let out = text.replace(DEMAND_MANWON, manwonText(demandWon)).replace(DEMAND_COMMA_WON, wonText(demandWon));
+  // 한글 수 표기(W1 요구 금액 줄의 "삼백만 원")는 숫자 표기로 찾은 금액만 · 한 번에(긴 것 먼저 · 다시 바꾸지 않는다).
+  const spoken = [...found].flatMap((won) => (won > 0 && won < 1e8 && won % 1000 === 0 ? [spokenWon(won)] : [])).sort((a, b) => b.length - a.length);
+  if (spoken.length > 0) {
+    const pattern = new RegExp(`(?<![${KOREAN_NUMERAL}])(?:${spoken.join("|")})`, "g");
+    out = out.replace(pattern, spokenWon(demandWon));
+  }
+  return out;
+}
+
+/** 판정표 K1 · C3 — 문자 본문 '금액:' 줄을 요구액으로(부재 = 입력 그대로). `transferAmount`는 본문에서 뽑으므로 같은 값이 된다. */
+export function fitSmsBodyToDemand(body: string, demandWon: number | undefined): string {
+  if (demandWon === undefined) return body;
+  return body.replace(/^금액: [\d,]+원$/m, `금액: ${wonText(demandWon)}`);
 }
 
 /** 프롬프트 속 잔액형 금액 표기("980만 원" · "9,800,000원")를 맞춘 금액으로(F1 = 그대로). */

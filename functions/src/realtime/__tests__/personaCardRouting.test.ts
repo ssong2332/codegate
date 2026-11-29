@@ -78,7 +78,8 @@ test("[T194-c-1 G610 · R-f] card-delivery-call 고급(카드 없음 · Q2 설�
 
 test("[T194-c-1 G610 배선] 술어는 함수 1개 · Q2 항은 variantPool의 단일 판별자를 쓴다(두 목록 금지 — 소스 스캔)", () => {
   const src = readFileSync(path.resolve(__dirname, "../../../src/realtime/provider.ts"), "utf8").replace(/\r\n/g, "\n");
-  assert.match(src, /return session\.personaCard !== undefined \|\| sessionDeclaresInCallInstall\(session\.scenarioId, session\.flowVariantId\);/);
+  // W6+b — 챌린지 맞춤 설정 항이 더해졌다(같은 술어 함수 1개 · Q2 항은 그대로 variantPool 판별자).
+  assert.match(src, /session\.personaCard !== undefined \|\|\s*session\.challengeCustom !== undefined \|\|\s*sessionDeclaresInCallInstall\(session\.scenarioId, session\.flowVariantId\)/);
   assert.equal((src.match(/export function requiresServerPromptProvider/g) ?? []).length, 1);
   const pool = readFileSync(path.resolve(__dirname, "../../../src/scenarios/variantPool.ts"), "utf8").replace(/\r\n/g, "\n");
   assert.match(pool, /return variant !== undefined && variant\.scenarioId === scenarioId && declaresInCallInstall\(variant\);/);

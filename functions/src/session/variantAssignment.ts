@@ -26,6 +26,8 @@ import { HttpsError } from "firebase-functions/v2/https";
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import type { DifficultyLevel } from "../shared/difficulty";
 import { assignablePool } from "../scenarios/variantPool";
+import { findFlowVariant } from "../scenarios/flowVariants";
+import type { ChallengePurposeTag } from "../shared/types";
 
 export const VARIANT_ROTATION_COLLECTION = "variantRotation";
 
@@ -210,11 +212,27 @@ export async function assignFlowVariantForSession(
   return { flowVariantId: drawn.flowVariantId, candidates, rotationRef, previewState, previewDeck: drawn.deck };
 }
 
-/** 2인 챌린지 수신자 세션의 변형 배정(회전 문서 0 — 익명 쓰기 최소, §69). */
+/**
+ * 2인 챌린지 수신자 세션의 변형 배정(회전 문서 0 — 익명 쓰기 최소, §69).
+ * W6+a 판정표 V — V1 명목을 골랐다 = 같은 명목 변형만 후보로 남기고 그 안에서 해시 · V3 명목 없음 = 종전 · V2 그 명목 변형이 없다 = 거부(조용히 바꾸지 않는다).
+ */
 export function assignFlowVariantForChallenge(
   scenarioId: string,
   level: DifficultyLevel,
   challengeId: string,
+  purposeTag?: ChallengePurposeTag,
 ): string {
-  return pickChallengeVariantId(candidatesOrThrow(scenarioId, level, challengeId), challengeId);
+  const candidates = candidatesOrThrow(scenarioId, level, challengeId);
+  if (purposeTag === undefined) return pickChallengeVariantId(candidates, challengeId);
+  const matching = candidates.filter((id) => findFlowVariant(id)?.purposeTag === purposeTag);
+  if (matching.length === 0) {
+    throw new HttpsError("failed-precondition", "이 상황은 선택한 난이도로 훈련할 수 없습니다.", { reason: "challenge-purpose-unavailable" });
+  }
+  return pickChallengeVariantId(matching, challengeId);
+}
+
+/** W6+a 판정표 V2 — 챌린지로 이 시나리오 · 난이도에서 고를 수 있는 명목(배정 풀 변형의 `purposeTag`). 풀 판정은 챌린지 여부만 본다. */
+export function challengePurposeTags(scenarioId: string, level: DifficultyLevel): ReadonlySet<ChallengePurposeTag> {
+  const tags = assignablePool(scenarioId, level, "challenge").map((v) => v.purposeTag);
+  return new Set(tags.filter((t): t is ChallengePurposeTag => t !== undefined));
 }

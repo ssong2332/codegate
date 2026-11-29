@@ -354,7 +354,8 @@ test("[T194-a G590] 두 배정 함수가 같은 풀을 쓴다 — 자가 고급 
   const code = fs.readFileSync(path.join(FUNCTIONS_SRC, "session/variantAssignment.ts"), "utf8").replace(/\/\/[^\n]*/g, "");
   assert.match(code, /const candidates = assignablePool\(scenarioId, level, challengeId\)\.map\(\(v\) => v\.variantId\);/);
   assert.match(code, /const candidates = candidatesOrThrow\(scenarioId, level\);/);
-  assert.match(code, /pickChallengeVariantId\(candidatesOrThrow\(scenarioId, level, challengeId\), challengeId\)/);
+  // W6+a 판정표 V — 수신자 후보도 candidatesOrThrow(challengeId)를 거친 뒤 명목으로만 좁힌다(명목 없음 = 그 후보 그대로 해시).
+  assert.match(code, /const candidates = candidatesOrThrow\(scenarioId, level, challengeId\);\s*if \(purposeTag === undefined\) return pickChallengeVariantId\(candidates, challengeId\);/);
   assert.equal(/listFlowVariants\(/.test(code), false, "배정이 허용 변형 전체를 직접 읽으면 필터가 우회된다");
 
   const { db } = fakeDb(undefined);

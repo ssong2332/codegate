@@ -230,6 +230,23 @@ export type SessionDoc = {
   // §110.5(실기 신고 14 · 2026-10-22 · 옵셔널, 하위호환 · 무백필) — 가족 사칭 시나리오에서 참가자가 고른 호칭(`scenarios/familyAddress.ts`).
   // 서버만 쓴다(`createSession`이 검증 뒤 1회). 부재 = 프롬프트 원문 호칭(종전). 프롬프트 조립 3곳이 이 필드 하나를 읽는다.
   familyAddress?: FamilyAddressTerm;
+  // W6+a(docs/research/challenge-customization-2026-11-27.md 4절) — 챌린지 맞춤 설정(`consentChallenge`가 챌린지 문서 값을 복사 · 옵셔널 · 부재 = 종전).
+  challengeCustom?: ChallengeCustom;
+};
+
+/** W6+a 판정표 R · V — 1차 관계 · 명목(문서 3-1 · 3-2 · D1 · D4). */
+export type ChallengeRelation = "son" | "daughter" | "grandson" | "granddaughter";
+export type ChallengePurposeTag = "settlement" | "repair" | "money" | "voucher";
+export const CHALLENGE_PLACE_KINDS = ["회사", "대학교", "고등학교", "학원", "군부대", "기타"] as const;
+export type ChallengePlaceKind = (typeof CHALLENGE_PLACE_KINDS)[number];
+/** W6+a 저장 모양(문서 4절) — 챌린지 문서 · 수신자 세션 문서 같은 모양. `demandWon`은 항상 있다(자동 포함). */
+export type ChallengeCustom = {
+  relation?: ChallengeRelation;
+  familyAddress?: FamilyAddressTerm;
+  purposeTag?: ChallengePurposeTag;
+  demandWon: number;
+  knownInfo?: { recipientName?: string; region?: string; placeKind?: ChallengePlaceKind };
+  autoFilled: ("relation" | "purposeTag" | "demandWon")[];
 };
 
 // --- users/{uid}/voices/{voiceId} (P-8·AC-046, ADR-0005·Database.md 1:1) ---
@@ -826,6 +843,8 @@ export type ChallengeDoc = {
   // §88(DECISIONS #199 · UX D-131) — 발신자가 넣은 받는 분 정보로 서버가 만든 카드(v2 · `inputBy: "sender"`). 부재 = 입력 없음.
   // `consentChallenge`가 수신자 세션에 복사하는 **같은 트랜잭션**에서 지운다 · 폐기(`purgeChallenge`)도 지운다.
   personaCard?: PersonaCard;
+  // W6+a — 맞춤 설정(`challenge/customization.ts`). 동의(소모) · 폐기 때 카드와 같이 지운다(문서 6절 S4). 부재 = 종전.
+  challengeCustom?: ChallengeCustom;
   // §144(DECISIONS #257) — 이 챌린지 클론의 소스 목소리 프로필. 프로필 삭제 · 만료 때 함께 폐기한다(VD2). 부재 = 프로필 이전 챌린지 · 메신저 · generic.
   voiceProfileId?: string;
   createdAt: FirebaseFirestore.Timestamp;

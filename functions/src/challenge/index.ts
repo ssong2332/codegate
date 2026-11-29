@@ -39,6 +39,9 @@ import { gsvKey } from "../voice/gsvKey";
 import { PUBLIC_SCENARIOS, isAdvancedOnlyScenario } from "../scenarios/publicMeta";
 import { assertDifficultyAllowed } from "../session/difficultyAllowance";
 import { resolvePersonaCardRequest } from "../session/personaCard";
+import { assignFlowVariantForChallenge, challengePurposeTags } from "../session/variantAssignment";
+import { findFlowVariant } from "../scenarios/flowVariants";
+import { finalizeChallengeCustom, readChallengeCustomRequest } from "./customization";
 import type { VoiceMode } from "../scenarios/publicMeta";
 import {
   CHALLENGE_DEFAULT_RETENTION_MS,
@@ -75,7 +78,7 @@ export const createChallenge = onCall<CreateChallengeRequest, Promise<CreateChal
       throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
     }
     denyAnonymous(request.auth);
-    const { scenarioId, displayName, difficultyLevel, personaCardInput, voiceProfileId } = request.data ?? {};
+    const { scenarioId, displayName, difficultyLevel, personaCardInput, voiceProfileId, challengeCustom: challengeCustomInput } = request.data ?? {};
     // SEC-07 — 숫자 · 객체 displayName은 `.trim()`에서 예외가 났다. 문자열 · 문서 ID 모양을 read 앞에서 판독한다.
     if (!isDocId(scenarioId) || typeof displayName !== "string" || !displayName.trim()) {
       throw new HttpsError("invalid-argument", "scenarioId와 displayName이 필요합니다.");
@@ -143,6 +146,12 @@ export const createChallenge = onCall<CreateChallengeRequest, Promise<CreateChal
       throw new HttpsError("invalid-argument", "받는 분 정보를 확인해 주세요.", { reason: personaCardResult.reason });
     }
     const personaCard = personaCardResult.personaCard;
+    // ⭐ W6+a(문서 3절 · 6절 S1 ~ S3) — 맞춤 설정 검증(⛔ 어떤 Firestore 읽기보다 앞 · 표 밖 값은 자르지 않고 거절).
+    const purposeTags = challengePurposeTags(scenarioId, resolvedDifficultyLevel);
+    const customRead = readChallengeCustomRequest(challengeCustomInput, scenarioId, (tag) => purposeTags.has(tag));
+    if (!customRead.ok) {
+      throw new HttpsError("invalid-argument", "맞춤 설정을 확인해 주세요.", { reason: customRead.reason });
+    }
 
     const uid = request.auth.uid;
     const db = getFirestore();
@@ -213,6 +222,17 @@ export const createChallenge = onCall<CreateChallengeRequest, Promise<CreateChal
     // 타지 않는다(AC-051/058, 유출 리스크 표면 자체가 없다). generic 보이스는 기존
     // GENERIC_VOICE_ID 폴백 합성으로 성립(consentChallenge §14.9.2가 처리).
 
+    // W6+a 판정표 AU3 · AU4 — 명목을 비웠으면 이 챌린지 id로 해시 배정될 변형의 명목(V3) · 금액은 판정표 A. 생성 때 1회 확정해 저장한다.
+    const challengeCustom = customRead.draft
+      ? finalizeChallengeCustom(
+          customRead.draft,
+          scenarioId,
+          customRead.draft.purposeTag
+            ? undefined
+            : findFlowVariant(assignFlowVariantForChallenge(scenarioId, resolvedDifficultyLevel, challengeRef.id))?.purposeTag,
+        )
+      : undefined;
+
     // (d) 토큰 — 평문은 이 응답에서만 반환, 해시만 저장(§14.4).
     const { token, tokenHash } = generateShareToken();
 
@@ -247,6 +267,8 @@ export const createChallenge = onCall<CreateChallengeRequest, Promise<CreateChal
       difficultyLevel: resolvedDifficultyLevel,
       // §88 — 입력이 있을 때만 필드가 생긴다(부재 = 카드 0).
       ...(personaCard ? { personaCard } : {}),
+      // W6+a — 맞춤 설정(부재 = 종전 문서 모양).
+      ...(challengeCustom ? { challengeCustom } : {}),
     };
     await challengeRef.set(challengeDoc);
 
@@ -360,7 +382,7 @@ export async function purgeChallenge(
   };
   await db.collection("deletionLogs").add(deletionLog);
   // §88 — 받는 분 정보(카드)는 폐기와 함께 지운다(동의 전에 만료 · 삭제된 링크에 남지 않게). 없는 필드 삭제는 무해하다.
-  await db.collection("challenges").doc(challengeId).update({ status: "deleted", personaCard: FieldValue.delete() });
+  await db.collection("challenges").doc(challengeId).update({ status: "deleted", personaCard: FieldValue.delete(), challengeCustom: FieldValue.delete() });
 }
 
 /**
@@ -383,6 +405,7 @@ async function purgeChallengeVoice(
   await db.collection("challenges").doc(challengeId).update({
     voiceId: FieldValue.delete(),
     personaCard: FieldValue.delete(),
+    challengeCustom: FieldValue.delete(),
     retentionPurgedAt: Timestamp.now(),
   });
 }
@@ -497,7 +520,9 @@ export async function markChallengeConsumed(
     // §88(DECISIONS #199) — 받는 분 정보(카드)는 동의 = 수신자 세션 복사 순간에 챌린지 문서에서 지운다(호출부 트랜잭션이 세션
     // 문서 쓰기와 함께 커밋한다). 없는 필드 삭제는 무해하다.
     personaCard: FieldValue.delete(),
-  } satisfies { linkConsumedAt: Timestamp; status: ChallengeDoc["status"]; personaCard: FieldValue };
+    // W6+a 문서 6절 S4 — 맞춤 설정도 소모 때 지운다(수신자 세션에 복사한 같은 트랜잭션).
+    challengeCustom: FieldValue.delete(),
+  } satisfies { linkConsumedAt: Timestamp; status: ChallengeDoc["status"]; personaCard: FieldValue; challengeCustom: FieldValue };
   if (tx) {
     tx.update(ref, payload);
     return;

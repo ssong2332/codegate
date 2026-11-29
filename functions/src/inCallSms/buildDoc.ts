@@ -14,7 +14,8 @@ import {
   extractTransferAmount,
   hasBankPlaceholder,
 } from "../shared/fictionalBank";
-import { fitSmsBodyAmount } from "../session/cardBalanceFit";
+import { fitSmsBodyAmount, fitSmsBodyToDemand } from "../session/cardBalanceFit";
+import { applyFamilyAddressText, type FamilyAddressPrompt } from "../scenarios/familyAddress";
 
 /**
  * ⚠️ **여기서 나가는 필드가 곧 클라가 볼 수 있는 전부다**(AC-060 구조적 금지의 마지막 관문).
@@ -33,8 +34,12 @@ export function buildInCallSmsDoc(
   fictionalBankName?: string,
   // ⭐ 2026-11-09 판정표 BL3(`session/cardBalanceFit.ts`) — 카드 잔액(원). 있으면 잔액형 문자의 '금액:' 줄 · `transferAmount`를 맞춘 금액으로. 부재 = 종전.
   cardBalanceWon?: number,
+  // ⭐ W6+b — 판정표 K1(챌린지 요구액 · 카드 잔액보다 먼저 · C3) · R7(문자 본문 호칭 — 자가 세션 호칭도 같은 통로). 부재 = 종전.
+  custom: { demandWon?: number; familyAddress?: FamilyAddressPrompt } = {},
 ): InCallSmsDoc {
-  if (cardBalanceWon !== undefined) item = { ...item, body: fitSmsBodyAmount(item.body, cardBalanceWon) };
+  if (custom.demandWon !== undefined) item = { ...item, body: fitSmsBodyToDemand(item.body, custom.demandWon) };
+  else if (cardBalanceWon !== undefined) item = { ...item, body: fitSmsBodyAmount(item.body, cardBalanceWon) };
+  if (custom.familyAddress) item = { ...item, body: applyFamilyAddressText(item.body, custom.familyAddress) };
   // §81.6 — 가상 은행 자리표시자 줄의 계좌번호(없으면 undefined). 아래 accountNumber 필드에서 한 번만 쓴다.
   const accountNumber = extractAccountNumber(item.body);
   const opensBankTransfer = item.fakeLandingId !== undefined && isBankTransferLanding(item.fakeLandingId);

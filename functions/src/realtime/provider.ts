@@ -107,8 +107,14 @@ export function requiresServerPromptProvider(session: {
   personaCard?: unknown;
   scenarioId: string;
   flowVariantId?: string;
+  challengeCustom?: unknown;
 }): boolean {
-  return session.personaCard !== undefined || sessionDeclaresInCallInstall(session.scenarioId, session.flowVariantId);
+  // W6+b — 챌린지 맞춤 설정도 서버 프롬프트에만 실린다(카드와 같은 이유 — ElevenLabs 에이전트 프롬프트에는 실을 지점이 없다).
+  return (
+    session.personaCard !== undefined ||
+    session.challengeCustom !== undefined ||
+    sessionDeclaresInCallInstall(session.scenarioId, session.flowVariantId)
+  );
 }
 
 export function getRealtimeProvider(

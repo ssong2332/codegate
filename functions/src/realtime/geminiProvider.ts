@@ -238,6 +238,8 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       liveSpeechStyle: true,
       // §110.5 — 호칭(호출부 3곳 같은 값 · 부재 = 블록 0).
       ...(familyAddressPrompt ? { familyAddress: familyAddressPrompt } : {}),
+      // W6+b — 챌린지 맞춤 설정(호출부 6곳 같은 값 · 부재 = 종전).
+      ...(input.challengeCustom ? { challengeCustom: input.challengeCustom } : {}),
       // §110.3 — 메신저에서 넘어온 통화의 앞선 대화. Live 토큰은 턴 지시를 따로 받지 않으므로 이 자리(가드레일 앞)를 쓴다.
       ...(input.priorChatContext ? { turnInstruction: input.priorChatContext } : {}),
     });

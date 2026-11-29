@@ -101,6 +101,8 @@ test("[SB4] 배선 — 두 콜러블 · 발송 통로 · 프롬프트는 카드 
   const fallback = read("roleplay/index.ts");
   assert.match(fallback, /spokenBalanceWon: spokenBalanceWonFrom\(request\.data\?\.spokenBalanceWon\)/);
   const delivery = read("inCallSms/smsDelivery.ts");
-  assert.match(delivery, /input\.cardBalanceWon === undefined \? input\.spokenBalanceWon : undefined/);
-  assert.match(read("roleplay/promptAssembly.ts"), /fitPromptAmounts\(withBank, cardBalanceWonFrom\(opts\.personaCard\)\)/, "프롬프트 = 카드만(바이트 고정 변형 무변경)");
+  // W6+b C5 — 챌린지 요구액(K1)이 있으면 말한 잔액을 쓰지 않는다(맞춤 없음 = 종전 B2).
+  assert.match(delivery, /input\.cardBalanceWon === undefined && input\.demandWon === undefined \? input\.spokenBalanceWon : undefined/);
+  // 프롬프트 = 카드 잔액(K2) — 그 위에 W6+b 챌린지 요구액(K1 · 부재 = 바이트 무변경)만 덮는다. 말한 잔액은 프롬프트에 없다.
+  assert.match(read("roleplay/promptAssembly.ts"), /fitDemandPromptAmounts\(fitPromptAmounts\(withBank, cardBalanceWonFrom\(opts\.personaCard\)\), opts\.challengeCustom\?\.demandWon\)/, "프롬프트 = 카드 + 챌린지 요구액만(바이트 고정 변형 무변경)");
 });

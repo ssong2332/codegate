@@ -33,7 +33,7 @@
 // 지금은 `resolveVariantPrompt`가 0번 leg 하나로 전체 단계를 진행하게 하며 *"다른 담당자에게 넘긴다"*
 // 는 말을 하지 않게 한다(`RELAY_RUNTIME_AVAILABLE = false`).
 import type { DifficultyLevel } from "../shared/difficulty";
-import type { ScenarioPromptDoc } from "../shared/types";
+import type { ChallengePurposeTag, ScenarioPromptDoc } from "../shared/types";
 import type { AxisExitBlock } from "./axes";
 import { SCENARIO_PROMPTS } from "./index";
 import { PARCEL_ADVANCED_INSTALL_TACTIC, PARCEL_ADVANCED_LEG_PERSONA } from "./messengerParcelSmishingSms.prompt";
@@ -202,6 +202,11 @@ export type FlowVariant = {
    * ⚠️ 판단값. 부재 = 종전 판정(C-1 ~ C-4) 그대로.
    */
   goalFollowUpUserTurns?: number;
+  /**
+   * W6+a 판정표 V(docs/research/challenge-customization-2026-11-27.md 3-2) — 이 변형의 명목. 챌린지 만든 사람이 명목을 고르면 같은 명목 변형만 배정한다.
+   * 부재 = 명목 미지정(V4 — 명목을 비운 챌린지에서만 배정된다).
+   */
+  purposeTag?: ChallengePurposeTag;
   /** 사례 C · S 번호(AC-097 (c) · 설계 금지 X4). */
   sources?: string[];
   /**
@@ -1909,6 +1914,7 @@ const SPECS: VariantSpec[] = [
   // ── family-accident-deepvoice (§2.6.3 8행 — S9 · C18). ⚠️ clone = ElevenLabs 경로는 변형 미적용 ──
   {
     variantId: "fv-4dy4",
+    purposeTag: "settlement",
     scenarioId: "family-accident-deepvoice",
     level: "beginner",
     authoring: "authored",
@@ -1926,6 +1932,7 @@ const SPECS: VariantSpec[] = [
   },
   {
     variantId: "fv-krq3",
+    purposeTag: "settlement",
     scenarioId: "family-accident-deepvoice",
     level: "intermediate",
     authoring: "current",
@@ -1941,6 +1948,7 @@ const SPECS: VariantSpec[] = [
   },
   {
     variantId: "fv-66hh",
+    purposeTag: "settlement",
     scenarioId: "family-accident-deepvoice",
     level: "advanced",
     authoring: "authored",
@@ -1963,6 +1971,7 @@ const SPECS: VariantSpec[] = [
   // 50만 원 안팎을 예금 해지 · 대출 없이 바로 이체). 결말이 fv-66hh(합의금 송금)보다 작고 빠르다.
   {
     variantId: "fv-h5sz",
+    purposeTag: "repair",
     scenarioId: "family-accident-deepvoice",
     level: "advanced",
     authoring: "authored",
@@ -1986,6 +1995,7 @@ const SPECS: VariantSpec[] = [
   // ── grandchild-impersonation (§2.6.3 8행 — 같은 줄). ⚠️ clone — 위와 같다 ────────────────
   {
     variantId: "fv-brcb",
+    purposeTag: "money",
     scenarioId: "grandchild-impersonation",
     level: "beginner",
     authoring: "authored",
@@ -2002,6 +2012,7 @@ const SPECS: VariantSpec[] = [
   },
   {
     variantId: "fv-mabg",
+    purposeTag: "money",
     scenarioId: "grandchild-impersonation",
     level: "intermediate",
     authoring: "current",
@@ -2017,6 +2028,7 @@ const SPECS: VariantSpec[] = [
   },
   {
     variantId: "fv-cx5y",
+    purposeTag: "voucher",
     scenarioId: "grandchild-impersonation",
     level: "advanced",
     authoring: "authored",

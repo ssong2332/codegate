@@ -37,6 +37,7 @@ import { maskPII } from "../guardrails";
 import { replaceRealFinancialNames } from "../guardrails/realFinancialNames";
 import { completeWithFallback, getLlmClient } from "../llm";
 import { applyFamilyAddressText, resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
+import { sessionChallengeCustom } from "../challenge/customization";
 import { normalizeDifficultyLevel } from "../shared/difficulty";
 import { MAX_SESSION_MS, MAX_USER_TURNS } from "../shared/constants";
 import { isSessionLimitReached } from "./sessionLimits";
@@ -208,6 +209,8 @@ export async function replyChatDuringCall(input: ChatDuringCallInput): Promise<S
       screenActionOnly: sessionScreenActionOnly(session.scenarioId, session.flowVariantId),
       personaCard: session.personaCard?.items,
       ...(familyAddressPrompt ? { familyAddress: familyAddressPrompt } : {}),
+      // W6+b — 챌린지 맞춤 설정(호출부 6곳 같은 값 · 부재 = 종전).
+      challengeCustom: sessionChallengeCustom(session),
       hangupMode,
     }),
     messages: llmHistory,

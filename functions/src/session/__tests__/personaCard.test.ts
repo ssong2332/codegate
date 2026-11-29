@@ -483,7 +483,7 @@ test("[G627] 검증 위치 — 두 콜러블 모두 조합 함수 1곳 · 첫 Fi
 test("[G627] consentChallenge — 챌린지 카드를 오프닝 · 수신자 세션에 같이 넘기고, 소모(같은 트랜잭션) · 폐기 때 챌린지 문서에서 지운다", () => {
   const access = readSrc("challenge/userAccess.ts");
   assert.match(access, /const personaCard = readStoredPersonaCard\(preChallenge\?\.personaCard\);/);
-  assert.match(access, /challengeId: resolved\.challengeId, personaCard: personaCard\?\.items, voiceSelectionSource: undefined, familyAddress: undefined \}/);
+  assert.match(access, /challengeId: resolved\.challengeId, personaCard: personaCard\?\.items, voiceSelectionSource: undefined, familyAddress: challengeCustom\?\.familyAddress, challengeCustom \}/); // W6+a C3 — 호칭 · 맞춤 설정도 같은 인자
   assert.match(access, /\.\.\.\(personaCard \? \{ personaCard \} : \{\}\),/);
   const txAt = access.indexOf("const claim = await db.runTransaction(");
   const consumeAt = access.indexOf("await markChallengeConsumed(resolved.challengeId, tx);");
@@ -492,7 +492,7 @@ test("[G627] consentChallenge — 챌린지 카드를 오프닝 · 수신자 세
   const index = readSrc("challenge/index.ts");
   const consumeFn = index.slice(index.indexOf("export async function markChallengeConsumed("));
   assert.match(consumeFn.slice(0, 900), /personaCard: FieldValue\.delete\(\),/, "소모 쓰기가 카드를 지운다");
-  assert.match(index, /update\(\{ status: "deleted", personaCard: FieldValue\.delete\(\) \}\)/, "폐기가 카드를 지운다");
+  assert.match(index, /update\(\{ status: "deleted", personaCard: FieldValue\.delete\(\), challengeCustom: FieldValue\.delete\(\) \}\)/, "폐기가 카드(+ W6+a 맞춤 설정)를 지운다");
   // 랜딩 응답(수신자 동의 전 화면)에는 카드가 없다.
   const landing = access.slice(access.indexOf("export const getChallengeLanding"), access.indexOf("export const consentChallenge"));
   assert.equal(/personaCard/.test(landing), false, "랜딩이 카드를 다룬다");

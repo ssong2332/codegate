@@ -34,6 +34,7 @@ import { PUBLIC_SCENARIOS } from "../scenarios/publicMeta";
 import { currentCallCaller } from "../roleplay/callCaller";
 import { isEscalatedVoiceCall } from "../roleplay/escalatedCall";
 import { sessionFamilyAddress } from "../scenarios/familyAddress";
+import { sessionChallengeCustom } from "../challenge/customization";
 import { resolveEffectiveVoiceMode } from "./voiceMode";
 
 /** §143 D5 — 복제 목소리 연결 실패 안내(클라가 이 문구로 재시도를 안내한다). */
@@ -320,6 +321,8 @@ export const createRealtimeCall = onCall<
       personaCard: session.personaCard?.items,
       // §110.5 — 참가자가 고른 호칭(세션 문서 값 · 부재 = 원문 호칭).
       ...(familyAddress ? { familyAddress } : {}),
+      // W6+b — 챌린지 맞춤 설정(부재 = 종전).
+      challengeCustom: sessionChallengeCustom(session),
       // §110.3 — 메신저에서 넘어온 통화면 앞선 대화(부재 = 처음부터 통화 · 블록 0).
       ...(priorChatContext ? { priorChatContext } : {}),
       // Edge 판 23 · 24 — 메신저에서 넘어온 통화(다통화 다음 레그 · 같은 레그 재연결은 아니다 — 위 앞선 대화 갈래와 같은 조건).
