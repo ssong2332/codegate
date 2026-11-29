@@ -320,7 +320,7 @@ test("[T194-c-1 G611 · ⓙ] 챌린지 고급 card-company = [fv-akj5] 문자 0 
     "card-company-impersonation": ids(assignablePool("card-company-impersonation", "advanced")),
     "loan-refinance-scam": ids(assignablePool("loan-refinance-scam", "advanced")),
   };
-  assert.deepEqual(selfPools, { "card-delivery-call": ["fv-tvnj", "fv-e5mv", "fv-u9fz"], "card-company-impersonation": ["fv-k3dn"], "loan-refinance-scam": ["fv-m3hd", "fv-d8pw", "fv-r4hc"] }); // §92 — 카드사 흡수 변형 fv-w3dq · §124 새 루트 · §142 PR-4 카드사 고급 = 재구성 루트(x7ue · w3dq 은퇴) · 2026-11-07 R2(r8vb) 은퇴
+  assert.deepEqual(selfPools, { "card-delivery-call": [], "card-company-impersonation": ["fv-k3dn"], "loan-refinance-scam": ["fv-m3hd", "fv-d8pw", "fv-r4hc"] }); // §92 — 카드사 흡수 변형 fv-w3dq · §124 새 루트 · §142 PR-4 카드사 고급 = 재구성 루트(x7ue · w3dq 은퇴) · 2026-11-07 R2(r8vb) 은퇴 · DECISIONS #264 D7(E1) 카드 배송 3루트 은퇴
   // 전 시나리오 챌린지 풀 변형의 설치 문자 선언 = 거짓.
   const challengeInstall: string[] = [];
   for (const id of Object.keys(PUBLIC_SCENARIOS)) {

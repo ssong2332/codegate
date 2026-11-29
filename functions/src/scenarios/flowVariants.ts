@@ -2324,6 +2324,8 @@ const SPECS: VariantSpec[] = [
     demandStages: 3,
     decisionMoment: CARD_DELIVERY_DECISION_MOMENT,
     sources: ["C03", "C04", "S4", "S22"],
+    // DECISIONS #264 D7(E1) — 시나리오가 목록에서 빠져 도달 불가. 배정 은퇴로 정리(옛 세션 · 리포트 해석은 그대로).
+    retired: true,
   },
   // §124(#239) — 카드 배송 고급 새 루트 2(상수 주석 참고). 설치 문자는 Q2 필수 항이라 둘 다 선언한다.
   {
@@ -2361,6 +2363,8 @@ const SPECS: VariantSpec[] = [
     demandStages: 3,
     decisionMoment: IN_APP_LOAN_ONE_CALL_DECISION_MOMENT,
     sources: ["S40", "S42", "C03"],
+    // DECISIONS #264 D7(E1) — 시나리오가 목록에서 빠져 도달 불가. 배정 은퇴로 정리(옛 세션 · 리포트 해석은 그대로).
+    retired: true,
   },
   {
     variantId: "fv-u9fz",
@@ -2378,6 +2382,8 @@ const SPECS: VariantSpec[] = [
     demandStages: 3,
     decisionMoment: CARD_DELIVERY_DECISION_MOMENT,
     sources: ["S41", "C03", "C04"],
+    // DECISIONS #264 D7(E1) — 시나리오가 목록에서 빠져 도달 불가. 배정 은퇴로 정리(옛 세션 · 리포트 해석은 그대로).
+    retired: true,
   },
   // ⭐ §92.3(docs/Architecture.md · DECISIONS #206) — 고급 전용 2종 보강. 옛 변형(fv-bmiq · fv-nss6)은 **내용 무변경 · 배정 은퇴**(`retired`)로
   // 남아 옛 세션 · 리포트를 원본대로 해석하고, 새 세션은 문자 → 입력 화면을 선언한 새 ID(fv-k9ra · fv-p4hz)를 받는다(내용이 바뀌는 쪽이 새 ID — §84.16.2).

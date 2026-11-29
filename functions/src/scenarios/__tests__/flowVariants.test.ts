@@ -26,7 +26,7 @@ import { SCENARIO_PROMPTS } from "../index";
 // T194-c-1(§84.16.1) — 배정 풀은 `variantPool.ts`로 옮겼다(순환 회피 — 정의 이동 · 단언 무변경).
 import { assignablePool } from "../variantPool";
 import { resolveScenarioEscalation, resolveSessionEscalation } from "../escalation";
-import { PUBLIC_SCENARIOS, isAdvancedOnlyScenario } from "../publicMeta";
+import { PUBLIC_SCENARIOS, isAdvancedOnlyScenario, isMergedScenario } from "../publicMeta";
 import { IN_CALL_SMS } from "../inCallSms";
 import { extractTacticLabel } from "../tacticFlavor";
 import type { AxisExitBlock } from "../axes";
@@ -161,6 +161,9 @@ test("[T191 S5 변형 데이터] 시나리오 17종 × 허용 난이도마다 �
       grid.push(`${id}/${level}=${n}`);
       if (isAdvancedOnlyScenario(id) && level !== "advanced") {
         assert.equal(n, 0, `${id}: 고급 전용인데 ${level} 변형이 있다(AC-097 (b))`);
+      } else if (isMergedScenario(id)) {
+        // DECISIONS #264 D7(E1) — 합쳐진 시나리오는 새 세션이 없다(`assertScenarioNotMerged`) · 활성 변형 0이 맞다.
+        assert.equal(n, 0, `${id}: 합쳐진 시나리오인데 배정 변형이 있다(D7)`);
       } else {
         assert.ok(n >= 1, `${id}/${level}: 허용 변형 0개 — createSession이 failed-precondition으로 막힌다(AC-096 (f))`);
       }
@@ -488,7 +491,8 @@ test("[T191 S5 고급 전용 · AC-097 · §124] 3종 — 고급 변형 1벌 이
     }
     const variants = FLOW_VARIANTS.filter((v) => v.scenarioId === id && v.retired !== true);
     // §124(DECISIONS #239 · PRD AC-097 갱신 고지) — 다중 루트로 고급 변형이 여러 벌일 수 있다. 각 루트가 아래 필수 항목을 갖는다.
-    assert.ok(variants.length >= 1, `${id}: 변형 수`);
+    // DECISIONS #264 D7(E1) — 합쳐진 시나리오는 활성 변형 0(전부 배정 은퇴).
+    assert.ok(isMergedScenario(id) ? variants.length === 0 : variants.length >= 1, `${id}: 변형 수`);
     for (const v of variants) {
       assert.equal(v.level, "advanced");
       assert.ok(v.decisionMoment && v.decisionMoment.length > 0, `${v.variantId}: 결정 순간 필수(AC-097 (e))`);

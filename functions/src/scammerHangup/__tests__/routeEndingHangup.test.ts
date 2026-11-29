@@ -16,7 +16,8 @@ import { hasVerifyIntercept } from "../../scenarios/verifyIntercept";
 import type { DeliveredSmsRecord } from "../../inCallSms/smsGate";
 
 /** 1a 7 + 1b 6. */
-const NEW_ROUTES = ["fv-q7cn", "fv-g2ld", "fv-d8pw", "fv-r4hc", "fv-y3ks", "fv-e5mv", "fv-u9fz", "fv-w7tb", "fv-h5sz", "fv-p3jx", "fv-t8ga", "fv-v2mk", "fv-a6lq"];
+// DECISIONS #264 D7(E1) — 카드 배송 fv-e5mv · fv-u9fz 배정 은퇴로 13 → 11벌.
+const NEW_ROUTES = ["fv-q7cn", "fv-g2ld", "fv-d8pw", "fv-r4hc", "fv-y3ks", "fv-w7tb", "fv-h5sz", "fv-p3jx", "fv-t8ga", "fv-v2mk", "fv-a6lq"];
 
 function input(over: Partial<ScammerHangupInput>): ScammerHangupInput {
   return {
@@ -52,7 +53,7 @@ function endingDone(variantId: string): { delivered: DeliveredSmsRecord[]; userT
   return { delivered, userTurns };
 }
 
-test("[§127] 새 루트 13벌 — 결말을 마치면 끊기 통과(확인 무력화 고급은 4행 할 일 완료 참 · 그 밖은 하한만) · 결말 전에는 4행이 막는다", () => {
+test("[§127] 새 루트 11벌 — 결말을 마치면 끊기 통과(확인 무력화 고급은 4행 할 일 완료 참 · 그 밖은 하한만) · 결말 전에는 4행이 막는다", () => {
   for (const id of NEW_ROUTES) {
     const v = findFlowVariant(id)!;
     assert.ok(v && v.level === "advanced" && v.retired !== true, id);
