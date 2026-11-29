@@ -213,7 +213,7 @@ const NAME_PATTERN = /^[가-힣A-Za-z]+(?: [가-힣A-Za-z]+)*$/;
 export type PersonaCardFormResult = { ok: true; input: PersonaCardInput | undefined } | { ok: false };
 
 /** 이름 칸 정리 · 검증(name · childName 공용) — 빈 값 = `""` · 규칙 밖 = `null`. */
-function readNameValue(raw: string): string | null {
+export function readNameValue(raw: string): string | null {
   const name = raw.normalize("NFC").trim().replace(/\s+/g, " ");
   if (!name) return "";
   const length = [...name].length;

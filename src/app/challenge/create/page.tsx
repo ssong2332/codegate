@@ -23,7 +23,7 @@
 // 전에 고지**한다(발신자가 지인에게 무엇을 보내는지 알고 보내게 하는 것 — AC-040 사전 동의 취지의
 // 발신 측 대응). ⚠️ 난이도는 활성 챌린지 상한(AC-049)·링크 토큰(AC-048)·결과 열람 범위(AC-043/055)를
 // 포함해 **어떤 안전·정책 판정도 바꾸지 않는다**(D-42) — 화면 골격·에러 분기 전부 무변경이다.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createChallenge, deleteVoiceProfile } from "@/lib/api";
 import { useCurrentUser } from "@/lib/auth";
@@ -46,9 +46,27 @@ import {
 import { scenarios } from "@/content/scenarios";
 import { Button, DisplayTitle, LoadingDots } from "@/components/ui";
 import PersonaCardInputFields from "@/components/PersonaCardInputFields";
+import ChallengeCustomFields, { CUSTOM_ADDRESS_ANCHOR_ID } from "@/components/ChallengeCustomFields";
 import VoiceProfileList from "@/components/VoiceProfileList";
 import {
+  EMPTY_CUSTOM_FORM,
+  buildChallengeCustomRequest,
+  clearDraft,
+  customBlocksSubmit,
+  customErrorFor,
+  customRowFor,
+  levelOrDefault,
+  loadDraft,
+  reconcileForm,
+  saveDraft,
+  shareConfirmLine,
+  type CustomErrorSlot,
+  type CustomForm,
+} from "@/lib/challenge/customization";
+import {
   EMPTY_PERSONA_CARD_FORM,
+  PERSONA_REGION_OPTIONS,
+  readNameValue,
   personaCardErrorLine,
   personaCardInputVisible,
   personaCardKindFor,
@@ -132,6 +150,57 @@ export default function ChallengeCreatePage() {
   // §88(UX D-131 (1)) — 받는 분 정보(선택 · 기본 비움). 고급 × 대상 4종일 때만 그린다.
   const [personaForm, setPersonaForm] = useState<PersonaCardForm>(EMPTY_PERSONA_CARD_FORM);
   const [personaError, setPersonaError] = useState<string | null>(null);
+  // W6+c — 통화 내용 맞추기(가족 사고 · 손주 · 자녀 납치만). 대상 밖 시나리오 = 묶음 0 · 요청 필드 부재(종전).
+  const customRow = customRowFor(scenarioId);
+  const customLevel = levelOrDefault(difficultyLevel);
+  const [custom, setCustom] = useState<CustomForm>(EMPTY_CUSTOM_FORM);
+  const [customErrors, setCustomErrors] = useState<Partial<Record<CustomErrorSlot, string>>>({});
+  const [purposeResetNote, setPurposeResetNote] = useState(false);
+  const [confirmLine, setConfirmLine] = useState<string | null>(null);
+  // 문서 8절 S1 ~ S5 — 녹음 화면을 다녀와도 표시 이름 · 받는 분 카드 · 맞춤 값을 이 탭에서 되살린다(복원 끝난 뒤에만 저장).
+  const [draftReady, setDraftReady] = useState(false);
+  const draftScenarioRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!scenarioId) return;
+    (async () => {
+      let storage: Storage | null = null;
+      try {
+        storage = window.sessionStorage;
+      } catch {
+        storage = null;
+      }
+      const saved = loadDraft(storage, scenarioId, PERSONA_REGION_OPTIONS, Object.keys(EMPTY_PERSONA_CARD_FORM));
+      draftScenarioRef.current = scenarioId;
+      if (saved) {
+        setDisplayName(saved.displayName);
+        setPersonaForm({ ...EMPTY_PERSONA_CARD_FORM, ...saved.persona });
+        const row = customRowFor(scenarioId);
+        if (row) {
+          const reconciled = reconcileForm(saved.custom, row, levelOrDefault(getSelectedDifficultyLevel()));
+          setCustom(reconciled.form);
+          setPurposeResetNote(reconciled.purposeReset);
+        }
+      }
+      setDraftReady(true);
+    })();
+  }, [scenarioId]);
+  useEffect(() => {
+    if (!draftReady || !scenarioId || draftScenarioRef.current !== scenarioId || state === "success") return;
+    let storage: Storage | null = null;
+    try {
+      storage = window.sessionStorage;
+    } catch {
+      storage = null;
+    }
+    saveDraft(storage, scenarioId, difficultyLevel, { displayName, persona: { ...personaForm }, custom });
+  }, [draftReady, scenarioId, difficultyLevel, displayName, personaForm, custom, state]);
+  const changeCustom = (next: CustomForm) => {
+    setCustom(next);
+    setCustomErrors({});
+    setPurposeResetNote(false);
+  };
+  const customBlocked = customRow ? customBlocksSubmit(custom, customRow, readNameValue) : false;
+  const addressMissing = Boolean(customRow && customRow.addresses.length > 0 && !custom.address);
 
   // §144(DECISIONS #257) 판정표 VI — 보낼 목소리 칸(보이스 clone만). 녹음에서 돌아오면 `?voiceProfileId=`가 골라져 있다.
   const { user } = useCurrentUser();
@@ -190,6 +259,7 @@ export default function ChallengeCreatePage() {
   const handleCreate = async () => {
     if (!scenarioId || !displayName.trim() || isSubmitting) return;
     if (needsVoice && !voiceSlot.selectedId) return;
+    if (customBlocked) return;
     // §88 — 입력 블록이 보일 때만 읽는다. 형식 오류면 만들지 않고 1줄로 알린다.
     let personaCardInput: PersonaCardInput | undefined;
     if (showPersonaInput) {
@@ -202,6 +272,8 @@ export default function ChallengeCreatePage() {
       personaCardInput = read.input;
     }
     setPersonaError(null);
+    setCustomErrors({});
+    const challengeCustom = buildChallengeCustomRequest(scenarioId, custom, customLevel, readNameValue);
     setState("submitting");
     try {
       const result = await createChallenge({
@@ -210,20 +282,47 @@ export default function ChallengeCreatePage() {
         ...(difficultyLevel ? { difficultyLevel } : {}),
         ...(personaCardInput ? { personaCardInput } : {}),
         ...(needsVoice && voiceSlot.selectedId ? { voiceProfileId: voiceSlot.selectedId } : {}),
+        ...(challengeCustom ? { challengeCustom } : {}),
       });
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       // T37이 실제 사용자2 진입 화면(UX-021)을 이 경로에 만들 예정이다 — 지금은 토큰 발급/공유
       // 메커니즘만 준비하고, 이 링크는 아직 존재하지 않는 페이지를 가리킨다(구현 보고서 참고).
       setShareUrl(`${origin}/challenge/join?token=${encodeURIComponent(result.shareToken)}`);
       setCopyLabel("복사");
+      // 문서 9절 C1 ~ C7 — 이 화면에만 · 저장하지 않는다. S5 — 성공하면 저장값(받는 분 이름 포함)을 지운다.
+      const known = challengeCustom?.knownInfo;
+      setConfirmLine(
+        shareConfirmLine(scenarioId, result.challengeCustom, known ? { recipientName: Boolean(known.recipientName), region: Boolean(known.region), placeKind: Boolean(known.placeKind) } : null),
+      );
+      try {
+        clearDraft(window.sessionStorage);
+      } catch {
+        // 비차단.
+      }
       setState("success");
     } catch (err) {
       const { code, reason } = getFunctionsErrorInfo(err);
       const personaLine = personaCardErrorLine(reason, personaKind);
+      const customError = customErrorFor(reason);
       if (personaLine) {
         // §88 — 서버의 받는 분 정보 거부(형식 · 대상 밖). 아래 failed-precondition 분기와 섞이지 않게 먼저 가른다.
         setPersonaError(personaLine);
         setState("error-persona");
+      } else if (customError) {
+        // W6+c 6절 E1 ~ E6 — 맞춤 거부. 폼은 유지하고 그 칸 아래에 줄을 엹는다(받는 분 카드 분기 뒤 · 다른 failed-precondition 분기 앞).
+        setCustomErrors({ [customError.slot]: customError.line });
+        if (customError.slot === "address") {
+          setCustom((c) => ({ ...c, address: null }));
+          window.requestAnimationFrame(() => document.getElementById(CUSTOM_ADDRESS_ANCHOR_ID)?.scrollIntoView({ block: "center" }));
+        } else if (customError.slot === "purpose") {
+          setCustom((c) => ({ ...c, purposeTag: null }));
+          setPurposeResetNote(true);
+        } else if (customError.slot === "relation") {
+          setCustom((c) => ({ ...c, relation: null }));
+        } else if (customError.slot === "name") {
+          setCustom((c) => ({ ...c, knownOpen: true }));
+        }
+        setState("form");
       } else if (code === "functions/resource-exhausted") {
         setState("error-cap");
       } else if (code === "functions/failed-precondition" && reason === "escalation_not_supported") {
@@ -411,6 +510,9 @@ export default function ChallengeCreatePage() {
           </div>
           {/* AC-048/PRD.md — 무료 티어 링크 만료는 3일 확정치(functions/src/shared/constants.ts
               CHALLENGE_FREE_LINK_EXPIRY_MS). 목업 초안의 "7일"은 PRD 확정 전 값이라 반영하지 않음. */}
+          {confirmLine && (
+            <p className="mt-3 rounded-[8px] bg-neutral-tint px-3 py-2 text-[15px] leading-relaxed text-ink">{confirmLine}</p>
+          )}
           <p className="mt-3 text-sm leading-relaxed text-ink-sub">
             링크는 3일 뒤 자동 만료돼요. 상대가 동의하기 전에는 아무 일도 일어나지 않아요.
           </p>
@@ -489,6 +591,20 @@ export default function ChallengeCreatePage() {
         />
       </label>
 
+      {/* W6+c — 통화 내용 맞추기(가족 사고 · 손주 · 자녀 납치). 표시 이름 바로 아래 · 받는 분 카드 · 목소리 칸보다 위. */}
+      {customRow && (
+        <ChallengeCustomFields
+          scenarioId={scenarioId as string}
+          level={customLevel}
+          value={custom}
+          onChange={changeCustom}
+          readName={readNameValue}
+          errors={customErrors}
+          purposeResetNote={purposeResetNote}
+          disabled={isSubmitting}
+        />
+      )}
+
       {/* §88(UX D-131 (1)) — 표시 이름 칸 아래. 처음부터 펼침 · 세 칸 모두 비움(선택). */}
       {showPersonaInput && (
         <PersonaCardInputFields
@@ -557,10 +673,19 @@ export default function ChallengeCreatePage() {
         </p>
       )}
 
+      {customErrors.form && (
+        <p role="alert" className="flex items-center gap-2 text-base text-danger">
+          <span aria-hidden="true">⚠</span>
+          <span>{customErrors.form}</span>
+        </p>
+      )}
+
+      {addressMissing && <p className="text-base text-ink-sub">받는 분을 부를 호칭을 골라 주세요.</p>}
+
       <Button
         type="button"
         onClick={() => void handleCreate()}
-        disabled={!displayName.trim() || isSubmitting || (needsVoice && !voiceSlot.selectedId)}
+        disabled={!displayName.trim() || isSubmitting || (needsVoice && !voiceSlot.selectedId) || customBlocked}
       >
         {isSubmitting ? (
           <span className="flex items-center justify-center gap-2" role="status">
