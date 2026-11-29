@@ -2,6 +2,7 @@
 // (Architecture.md §14, ADR-0005, T36). API.md에는 아직 반영 안 됨 — architect 확인/문서 갱신 권장
 // (createSession의 sessionId 필드 등 기존 선례와 동일한 "서버 코드가 문서보다 먼저 나간" 패턴).
 import type {
+  ChallengeCustom,
   ChallengePlaceKind,
   ChallengePurposeTag,
   ChallengeRelation,
@@ -64,6 +65,8 @@ export type CreateChallengeResponse = {
   shareToken: string;
   /** ISO 문자열 — Firestore Timestamp를 그대로 onCall 응답에 실을 수 없어 변환한다. */
   linkExpiresAt: string;
+  /** W6+c Q1 — 확정된 맞춤 요약(자동값 포함 · 만든 사람에게만 가는 응답). 맞춤 요청이 없으면 부재. 옛 화면은 무시한다. */
+  challengeCustom?: Pick<ChallengeCustom, "familyAddress" | "purposeTag" | "demandWon" | "autoFilled">;
 };
 
 // --- deleteChallenge (UX-020 수동 삭제 · AC-041) ---

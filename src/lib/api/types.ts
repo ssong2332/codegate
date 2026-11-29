@@ -577,11 +577,30 @@ export type CreateChallengeRequest = {
   personaCardInput?: PersonaCardInput;
   /** §144 — 보이스 clone 시나리오에서 필수(보낼 목소리 프로필). */
   voiceProfileId?: string;
+  /** W6+c — 맞춤 설정(가족 사고 · 손주 · 자녀 납치만 · 부재 = 종전). `autoFilled` · 표 밖 키는 싣지 않는다(서버가 거부). */
+  challengeCustom?: ChallengeCustomRequest;
+};
+export type ChallengeRelation = "son" | "daughter" | "grandson" | "granddaughter";
+export type ChallengePurposeTag = "settlement" | "repair" | "money" | "voucher";
+export type ChallengePlaceKind = "회사" | "대학교" | "고등학교" | "학원" | "군부대" | "기타";
+export type ChallengeCustomRequest = {
+  relation?: ChallengeRelation;
+  familyAddress?: "엄마" | "아빠" | "할머니" | "할아버지";
+  purposeTag?: ChallengePurposeTag;
+  demandWon?: number;
+  knownInfo?: { recipientName?: string; region?: string; placeKind?: ChallengePlaceKind };
 };
 export type CreateChallengeResponse = {
   challengeId: string;
   shareToken: string;
   linkExpiresAt: string;
+  /** W6+c Q1 — 서버가 확정한 맞춤 요약(자동값 포함). 부재 = 맞춤 요청 없음 · 옛 서버. */
+  challengeCustom?: {
+    familyAddress?: "엄마" | "아빠" | "할머니" | "할아버지";
+    purposeTag?: ChallengePurposeTag;
+    demandWon: number;
+    autoFilled: ("relation" | "purposeTag" | "demandWon")[];
+  };
 };
 export type DeleteChallengeRequest = { challengeId: string };
 // --- 목소리 프로필(§144 · DECISIONS #257) — functions/src/challenge/types.ts와 1:1 ---
