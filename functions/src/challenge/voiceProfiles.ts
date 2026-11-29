@@ -15,7 +15,7 @@ import { readDocId } from "../shared/requestValidation";
 import { GSV_TOKEN_KEY } from "../shared/config";
 import { voiceInputStoragePath } from "../voice";
 import { purgeSession } from "../guardrails";
-import { purgeChallenge } from "./index";
+import { purgeChallenge, purgeChallengeVoice } from "./index";
 import {
   VOICE_PROFILE_CAP,
   VOICE_PROFILE_CAP_REASON,
@@ -111,19 +111,22 @@ async function purgeVoiceProfile(uid: string, profileId: string): Promise<number
   const db = getFirestore();
   const bucket = getStorage().bucket();
 
-  // VD2 — 그 목소리로 만든 챌린지(링크도 무효 — purgeChallenge가 status "deleted").
+  // VD2′ — 그 목소리로 만든 챌린지. 완료된 것은 음성만(결과 남김 · F5), 나머지는 링크까지 무효(status "deleted").
   const challengeSnap = await db
     .collection("challenges")
     .where("creatorUid", "==", uid)
     .where("voiceProfileId", "==", profileId)
     .get();
-  const ids = selectChallengesForProfile(
-    challengeSnap.docs.map((d) => ({ id: d.id, status: (d.data() as ChallengeDoc).status })),
+  const { purge, voiceOnly } = selectChallengesForProfile(
+    challengeSnap.docs.map((d) => {
+      const c = d.data() as ChallengeDoc;
+      return { id: d.id, status: c.status, retentionPurged: c.retentionPurgedAt !== undefined };
+    }),
   );
-  for (const id of ids) {
-    const c = challengeSnap.docs.find((d) => d.id === id)?.data() as ChallengeDoc;
-    await purgeChallenge(id, uid, c.voiceId);
-  }
+  const voiceIdOf = (id: string) => (challengeSnap.docs.find((d) => d.id === id)?.data() as ChallengeDoc).voiceId;
+  for (const id of purge) await purgeChallenge(id, uid, voiceIdOf(id));
+  for (const id of voiceOnly) await purgeChallengeVoice(id, uid, voiceIdOf(id));
+  const ids = [...purge, ...voiceOnly];
 
   // VD1 — 녹음 사본(접두 전체).
   const targets: DeletionTarget[] = [];

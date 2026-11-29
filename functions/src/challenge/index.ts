@@ -389,8 +389,9 @@ export async function purgeChallenge(
  * DECISIONS #258 판정표 RT3 — 보존 만료는 **음성만** 폐기한다: 클론 삭제 · voiceId · 받는 분 정보(카드) 삭제 ·
  * `retentionPurgedAt` 표식. 상태(status)는 그대로라 목록 · 결과(resultSummary) · 신고가 남는다. 통화 재개는
  * consentGate · createRealtimeCall의 retentionDeleteAt 검사가 막는다(무변경). "deleted"는 사용자 삭제 · 프로필 삭제만.
+ * F5(VD2′) — 프로필 삭제 · 만료 때 완료된 챌린지도 이 함수로 음성만 폐기한다(voiceProfiles.ts).
  */
-async function purgeChallengeVoice(
+export async function purgeChallengeVoice(
   challengeId: string,
   creatorUid: string,
   voiceId: string | undefined,
@@ -511,10 +512,13 @@ export async function resolveChallengeByTokenHash(tokenHash: string): Promise<Re
 export async function markChallengeConsumed(
   challengeId: string,
   tx?: FirebaseFirestore.Transaction,
+  retentionDeleteAt?: Timestamp,
 ): Promise<void> {
   const db = getFirestore();
   const ref = db.collection("challenges").doc(challengeId);
   const payload = {
+    // F6 판정표 CR — 동의 뒤 최소 체험 시간을 위해 늘린 보존 시각(호출부가 계산 · 부재 = 그대로).
+    ...(retentionDeleteAt ? { retentionDeleteAt } : {}),
     linkConsumedAt: Timestamp.now(),
     status: "consented",
     // §88(DECISIONS #199) — 받는 분 정보(카드)는 동의 = 수신자 세션 복사 순간에 챌린지 문서에서 지운다(호출부 트랜잭션이 세션
@@ -522,7 +526,7 @@ export async function markChallengeConsumed(
     personaCard: FieldValue.delete(),
     // W6+a 문서 6절 S4 — 맞춤 설정도 소모 때 지운다(수신자 세션에 복사한 같은 트랜잭션).
     challengeCustom: FieldValue.delete(),
-  } satisfies { linkConsumedAt: Timestamp; status: ChallengeDoc["status"]; personaCard: FieldValue; challengeCustom: FieldValue };
+  } satisfies { retentionDeleteAt?: Timestamp; linkConsumedAt: Timestamp; status: ChallengeDoc["status"]; personaCard: FieldValue; challengeCustom: FieldValue };
   if (tx) {
     tx.update(ref, payload);
     return;

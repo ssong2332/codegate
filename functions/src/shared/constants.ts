@@ -47,6 +47,8 @@ export const CHALLENGE_FREE_LINK_EXPIRY_MS = 3 * 24 * 60 * 60 * 1000; // 공유 
 // 복제 음성 보존 = 링크 만료와 같은 3일(DECISIONS #258 · 사용자 결정 "3일로 맞춤" · §14.3). 같은 목소리 재사용은 목소리 프로필(7/30일 · §144)이 맡는다.
 // 기간이 끝나면 **음성만** 폐기한다(판정표 RT — purge.ts). 챌린지 상태 · 결과 · 신고는 남고 통화 재개만 막힌다.
 export const CHALLENGE_DEFAULT_RETENTION_MS = 3 * 24 * 60 * 60 * 1000; // = CHALLENGE_FREE_LINK_EXPIRY_MS(시험이 같음을 고정 · 개인정보처리방침 시험이 이 꼴을 읽는다)
+// F6(2026-11-29 사용자 결정 "동의 뒤 1시간 보장") — 받은 사람이 동의한 뒤 최소 이만큼은 체험할 수 있게 동의 때 retentionDeleteAt을 늘린다(판정표 CR · purge.ts).
+export const CHALLENGE_CONSENT_MIN_EXPERIENCE_MS = 60 * 60 * 1000;
 
 // 자체 감사 결함 5 — 자유 텍스트 상한(architect 설계 불요, 기존 선례 rewind/judge.ts의
 // REWIND_ANSWER_MAX_LENGTH=500 적용). 초과 시 조용히 자르지 않고 거절한다(AC-039와 동일 원칙).

@@ -486,7 +486,7 @@ test("[G627] consentChallenge — 챌린지 카드를 오프닝 · 수신자 세
   assert.match(access, /challengeId: resolved\.challengeId, personaCard: personaCard\?\.items, voiceSelectionSource: undefined, familyAddress: challengeCustom\?\.familyAddress, challengeCustom \}/); // W6+a C3 — 호칭 · 맞춤 설정도 같은 인자
   assert.match(access, /\.\.\.\(personaCard \? \{ personaCard \} : \{\}\),/);
   const txAt = access.indexOf("const claim = await db.runTransaction(");
-  const consumeAt = access.indexOf("await markChallengeConsumed(resolved.challengeId, tx);");
+  const consumeAt = access.search(/await markChallengeConsumed\(\s*resolved\.challengeId,\s*tx[,)]/); // F6 — 셋째 인자(늘린 보존 시각)가 붙을 수 있다
   const setAt = access.indexOf("tx.set(sessionRef, sessionDoc);");
   assert.ok(txAt > -1 && consumeAt > txAt && setAt > consumeAt, "소모 · 세션 쓰기가 같은 트랜잭션 안");
   const index = readSrc("challenge/index.ts");
