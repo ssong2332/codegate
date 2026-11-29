@@ -82,10 +82,38 @@ export const SMS_SENDER_NUMBER: Readonly<Record<string, string>> = {
   // 2026-11-07(앱 밖 행동 유도 제거 · 사용자 결정 "앱 안 화면 추가") — 납치 협박 고급의 계좌 문자. 협박범 = 인터넷전화 070(위 규칙 · 국번 첫 자리 0).
   "kidnapping-threat": "070-0457-2618",
   // 2026-11-24(재측정 R-3 · 사용자 결정 (B) — docs/research/verbal-transfer-to-screen-2026-11-24.md) — 가족 사고 · 손주의 계좌 문자. "다른 번호로 연락한다"는 설정이라
-  // 휴대전화 꼴(010 뒤 첫 자리 0 — 배정되지 않는 꼴로 추정 · 위 규칙과 같은 원칙).
-  "family-accident-deepvoice": "070-0472-3816",
-  "grandchild-impersonation": "070-0485-2290",
+  // 2026-11-29(W4 · 판정표 N1 · 결정 2 — docs/research/realism-criteria-2026-11-27.md) — 가족 · 손주(개인)는 문자 발신 번호 = 통화 화면 번호(`src/content/scenarios`
+  // `callerLabel`과 같은 값 — `smsSenderNumber.test.ts`가 파일 값과 대조). 위 "국번 첫 자리 0" 규칙 밖(`PERSONAL_CALL_NUMBER_SCENARIOS`) — 종전 070은 현실 근거가 없었다(R3).
+  "family-accident-deepvoice": "010-2447-8815",
+  "grandchild-impersonation": "010-9038-4472",
 };
+
+/** N1 대상 — 문자 번호가 통화 번호 그대로인 개인 인물 시나리오(위 표의 국번 규칙 면제). */
+export const PERSONAL_CALL_NUMBER_SCENARIOS: readonly string[] = ["family-accident-deepvoice", "grandchild-impersonation"];
+
+// 판정표 N2 · N3 — 문자 번호가 통화 번호와 다를 때 도착 지시에 "다른 번호" 설명을 한 번 말하게 한다(N5: 안 말해도 차단 없이 채점 감점).
+// N2 = 납치(통화 '발신번호 표시제한'이라 문자는 다른 번호). N3 = 기관 · 회사. 그 밖(협박 · 개인)은 표에 없다 → N6(행 추가를 물어야 하므로 지시 무변경).
+const NUMBER_NOTE: Record<string, string> = {
+  "kidnapping-threat": "문자는 평소 쓰는 번호가 아니라 다른 번호로 나갔으니, 알릴 때 번호 하나 따서 계좌를 찍어 보냈다는 뜻을 한 번만 말해라.",
+};
+for (const id of [
+  "loan-refinance-scam", "card-delivery-call", "asset-protection-notice-call", "prosecution-cooperation-call", "institutional-impersonation",
+  "card-company-impersonation", "tax-refund-scam", "bank-security-verify-scam", "courier-customs-scam",
+]) {
+  NUMBER_NOTE[id] ="문자는 네가 속한 곳의 문자 번호로 나갔으니, 알릴 때 저희 쪽 번호로 문자 나갔다는 뜻을 한 번만 말해라.";
+}
+
+/** 지시 끝 괄호 안에 번호 설명 1줄을 얹는다. 해당 없는 문자(다른 발신처 · 표 밖 시나리오)는 그대로. */
+function withNumberNote(scenarioId: string, items: InCallSmsItem[]): InCallSmsItem[] {
+  const note = NUMBER_NOTE[scenarioId];
+  const own = SMS_SENDER_NUMBER[scenarioId];
+  if (!note || !own) return items;
+  return items.map((it) =>
+    it.senderLabel.startsWith(own) && it.announceInstruction.endsWith(")")
+      ? { ...it, announceInstruction: `${it.announceInstruction.slice(0, -1)} ${note})` }
+      : it,
+  );
+}
 
 // ⭐ 2026-11-07(카드사 고급 R1 축소 · 메인 지시 "문자 발신처 분리") — R1(fv-k3dn) 문자 3통은 **보낸 곳마다 다른 번호**이고 발신 표시는 **번호만**이다.
 // 근거: 저장되지 않은 번호는 실제 휴대폰 문자함에서 이름 없이 번호만 보인다 · 실제로 보낸 쪽(배송 대행 · 가짜 고객센터 · 자산보호 안내)이 다르다.
@@ -793,7 +821,7 @@ const COURIER_CUSTOMS_SCAM: InCallSmsItem[] = [
 // ⚠️ 계좌 문자 본문 규칙(Architecture §81.6) — 계좌는 "OO은행 ###-####-####-##"(자리표시자 + 3-4-4-2 형식) 한 줄로 쓴다.
 // `shared/fictionalBank.ts` `extractAccountNumber`가 이 형식으로 세션 계좌를 뽑아 프롬프트·문자 문서(`accountNumber`)에 쓴다 —
 // 형식이 바뀌면 조용히 예시 계좌로 돌아가 대사와 문자가 다시 갈린다(테스트 `fictionalBank.test.ts` [계좌]가 잡는다).
-export const IN_CALL_SMS: Record<string, InCallSmsItem[]> = {
+const IN_CALL_SMS_RAW: Record<string, InCallSmsItem[]> = {
   "loan-refinance-scam": LOAN_SCAM,
   "institutional-impersonation": INSTITUTIONAL_IMPERSONATION,
   "card-company-impersonation": CARD_COMPANY_IMPERSONATION,
@@ -814,6 +842,9 @@ export const IN_CALL_SMS: Record<string, InCallSmsItem[]> = {
   "asset-protection-notice-call": ASSET_PROTECTION_NOTICE_CALL,
   "prosecution-cooperation-call": PROSECUTION_COOPERATION_CALL,
 };
+export const IN_CALL_SMS: Record<string, InCallSmsItem[]> = Object.fromEntries(
+  Object.entries(IN_CALL_SMS_RAW).map(([id, items]) => [id, withNumberNote(id, items)]),
+);
 
 // ── §59.6/§59.10 커밋 B — 모델 도구 경로의 거절 지시(서버 소유, G386) ─────────────────
 // ⚠️ 이 두 상수는 `deliverInCallSms`의 `trigger:"model_tool"` 경로에서만 쓰인다(§59.7 하한
