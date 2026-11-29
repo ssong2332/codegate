@@ -60,14 +60,14 @@ test("[VU1] 챌린지에 쓸 프로필 — 없음 · 만료면 거절", () => {
   assert.notEqual(checkProfileForChallenge({ retentionDeleteAtMs: 1 }, 1), null);
 });
 
-test("[VD2] 함께 폐기할 챌린지 = 이미 지운 것 제외", () => {
+test("[VD2] 함께 폐기할 챌린지 = 이미 지운 것 제외 · 완료는 음성만(F5 · VD2′)", () => {
   assert.deepEqual(
     selectChallengesForProfile([
       { id: "a", status: "pending" },
       { id: "b", status: "deleted" },
       { id: "c", status: "completed" },
     ]),
-    ["a", "c"],
+    { purge: ["a"], voiceOnly: ["c"] },
   );
 });
 
@@ -106,7 +106,8 @@ test("[VD 배선] 수동 · 자동 삭제 모두 같은 폐기 함수 → 챌린
   assert.equal(src.split("purgeVoiceProfile(uid, profileId)").length - 1, 1, "수동 삭제");
   assert.match(src, /purgeVoiceProfile\(uid, doc\.id\)/, "자동 삭제");
   assert.match(src, /where\("voiceProfileId", "==", profileId\)/);
-  assert.match(src, /purgeChallenge\(id, uid, c\.voiceId\)/);
+  assert.match(src, /purgeChallenge\(id, uid, voiceIdOf\(id\)\)/);
+  assert.match(src, /purgeChallengeVoice\(id, uid, voiceIdOf\(id\)\)/); // F5 VD2-b
   const indexes = JSON.parse(readFileSync(path.resolve(__dirname, "../../../../firestore.indexes.json"), "utf-8"));
   assert.ok(
     indexes.fieldOverrides.some(
