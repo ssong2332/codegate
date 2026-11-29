@@ -19,3 +19,4 @@ export { default as CtaPanel } from "./CtaPanel";
 export { default as BottomSheet } from "./BottomSheet";
 export { default as BoundaryPanel } from "./BoundaryPanel";
 export { default as BigClock } from "./BigClock";
+export { default as ChoiceChip } from "./ChoiceChip";

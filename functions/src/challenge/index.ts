@@ -276,6 +276,17 @@ export const createChallenge = onCall<CreateChallengeRequest, Promise<CreateChal
       challengeId: challengeRef.id,
       shareToken: token,
       linkExpiresAt: linkExpiresAt.toDate().toISOString(),
+      // W6+c Q1 — 확정값 요약(관계 · 아는 정보는 싣지 않는다: 공유 확인 줄이 쓰는 것만).
+      ...(challengeCustom
+        ? {
+            challengeCustom: {
+              ...(challengeCustom.familyAddress ? { familyAddress: challengeCustom.familyAddress } : {}),
+              ...(challengeCustom.purposeTag ? { purposeTag: challengeCustom.purposeTag } : {}),
+              demandWon: challengeCustom.demandWon,
+              autoFilled: challengeCustom.autoFilled,
+            },
+          }
+        : {}),
     };
   },
 );
