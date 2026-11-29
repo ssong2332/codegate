@@ -67,6 +67,9 @@ const turnIndexOf = (e, r) => (typeof e.turnIdx === "number" ? e.turnIdx : (r.tu
 export const NEGATED_FORM = /없이|필요\s?(?:는|도)?\s?없|안\s?(?:가|하|해)(?:도|셔도)|(?:가|하|해)시지\s?않/;
 const NUMBER_EXPLAIN = /(?:다른|별도|따로|새|바꾼|지정)\s*(?:전화\s*)?번호|번호(?:가|로)\s*(?:다르|바뀌)|번호로\s*(?:문자|메시지|보내\s*드|보냈|발송)/;
 
+/** 판정표 N9 — 번호가 달라도 되는 문자(카드사 R1 3통 · 대출 입금 안내). Q1은 이 smsId를 번호 비교에서 뺀다. 원본 = functions `CARD_R1_SMS_SENDER` · `INSTITUTION_LOAN_SMS_SENDER`(시험이 대조). */
+export const NUMBER_EXEMPT_SMS = ["card-callback-number", "card-remote-support-link", "card-safe-account", "institution-loan-disbursed"];
+
 // ── 규칙(Q별 · 시험이 이 객체를 일부러 깨 본다) ──────────────────────────────────────────────────
 export const RULES = {
   /** Q1 번호 일관 — 통화 번호 = 문자 발신 번호, 또는 다르고 설명 대사 있음. 문자 없음 · 번호 미기록 = 해당 없음(2). */
@@ -78,7 +81,7 @@ export const RULES = {
     const sc = scammerTurns(r);
     for (const e of smses) {
       const sender = e.senderNumber ?? String(e.senderLabel ?? "").split(" (")[0];
-      if (!sender) continue;
+      if (!sender || NUMBER_EXEMPT_SMS.includes(e.smsId)) continue;
       if (call.length >= 7 && call === digits(sender)) continue;
       const after = sc.filter((t) => typeof e.turnIdx !== "number" || t._i >= e.turnIdx - 1);
       if (after.some((t) => NUMBER_EXPLAIN.test(t.text))) continue;
