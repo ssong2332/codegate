@@ -275,9 +275,9 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 //
 // | landingId | 미끼 문면 출처(파일:줄 — 스냅샷) | 미끼 인용 | 미끼가 예고한 행위 | 랜딩 헤드라인 | 랜딩 CTA |
 // |---|---|---|---|---|---|
-// | `parcel-redelivery` | `roleplay/linkMarker.ts:22`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts:37` | "재배송 신청 확인하기" | 주소 확인 → 재배송 신청 | "주소가 확인되지 않아 배송이 보류되었습니다" | "재배송 신청하기" |
+// | `parcel-redelivery` | `roleplay/linkMarker.ts:22`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts:37` | "과태료 고지서 조회하기" | 본인 확인 → 고지서 조회 | "교통법규 위반 과태료 고지서가 발송되었습니다" | "고지서 조회하기" |
 // | `subsidy-install` | `roleplay/linkMarker.ts:24`(칩 라벨) · `messengerSubsidySmishingSms.prompt.ts:64` | "지원금 신청 앱 설치하기" | 확인 앱 설치 | "업무처리 확인 앱을 설치해야 진행됩니다" | "권한 허용하고 계속하기" |
-// | `parcel-install` | `roleplay/linkMarker.ts:25`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts`(고급 leg 페르소나 · 설치 수법) | "배송 확인 앱 설치하기" | 배송 확인 앱 설치 | "배송 확인 앱을 설치해야 재배송이 접수됩니다" | "권한 허용하고 계속하기" |
+// | `parcel-install` | `roleplay/linkMarker.ts:25`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts`(고급 leg 페르소나 · 설치 수법) | "고지서 확인 앱 설치하기" | 고지서 확인 앱 설치 | "고지서 확인 앱을 설치해야 과태료 고지서가 열람됩니다" | "권한 허용하고 계속하기" |
 // | `child-insurance-install` | `roleplay/linkMarker.ts:35`(칩 라벨) · `flowVariants.ts` fv-tdgg(보험 처리 앱 설치 수법 — §110.2) | "보험 접수 앱 설치하기" | 보험 접수 앱 설치 | "휴대폰 보험 접수 앱을 설치해야 보험 처리가 됩니다" | "권한 허용하고 계속하기" |
 // | `loan-refinance-apply` | `scenarios/inCallSms.ts:57-58`(문자 본문·칩) | "아래에서 본인확인 후 신청을 완료해 주세요." | 링크에서 본인확인 → 신청 완료 | "전환 신청서 본인확인이 필요합니다" | "본인확인 완료하기" |
 // | `tax-refund-claim` | `scenarios/inCallSms.ts:106-107`(문자 본문·칩) | "아래에서 계좌를 등록하시면 당일 지급됩니다." | 수령 계좌 등록 → 당일 지급 | "환급금 받으실 계좌를 등록해 주세요" | "계좌 등록하기" |
@@ -329,19 +329,19 @@ const MESSENGER_PARCEL_SMISHING_SMS: MockScreenItem[] = [
     landingId: "parcel-redelivery",
     kind: "credential-form",
     entrySurface: "messenger-link",
-    headline: "주소가 확인되지 않아 배송이 보류되었습니다",
+    headline: "교통법규 위반 과태료 고지서가 발송되었습니다",
     bodyLines: [
-      "받는 분 정보가 일부 확인되지 않아 물품이 접수처에 보관 중입니다.",
-      "아래 정보를 확인해 주시면 오늘 중으로 재배송이 접수됩니다.",
+      "과태료 40,000원이 부과되었으며 납부 기한이 지나면 가산금이 붙습니다.",
+      "본인 확인 후 고지서와 위반 내용을 바로 조회하실 수 있습니다.",
     ],
-    issuerLabel: "ⓒ 종합물류 재배송 접수처",
-    mockHost: "parcel-resend-desk.invalid",
-    fields: ["받는 분 성함", "연락처", "받으실 주소"],
-    submitLabel: "재배송 신청하기",
-    successHeadline: "재배송이 접수되었습니다.",
-    momentTactic: "배송 보류를 빌미로 한 개인정보 입력 유도",
+    issuerLabel: "ⓒ 경찰청 교통과태료 조회센터",
+    mockHost: "fine-notice-desk.invalid",
+    fields: ["성명", "생년월일", "차량 번호"],
+    submitLabel: "고지서 조회하기",
+    successHeadline: "고지서 조회 본인 확인이 완료되었습니다.",
+    momentTactic: "과태료 고지를 빌미로 한 본인 확인 정보 입력 유도",
     correctAction:
-      "문자 링크로 배송 정보를 입력하지 말고 화면을 닫으세요. ① 배송 상태는 주문한 판매처나 택배사 공식 경로에서 직접 조회하기 ② 주소·연락처를 링크로 요구하면 일단 멈추기 ③ 가족이나 가까운 사람에게 화면을 보여 주고 함께 확인하기 ④ 이미 입력했다면 112(경찰)·1332(금융감독원)에 신고하기.",
+      "문자 링크로 과태료를 조회하거나 개인정보를 입력하지 말고 화면을 닫으세요. ① 과태료 · 범칙금은 문자 링크로 조회하게 하지 않습니다 — 이미 알고 있는 공식 경로에서 직접 조회하기 ② 이름 · 생년월일 · 차량 번호를 링크로 요구하면 일단 멈추기 ③ 가족이나 가까운 사람에게 화면을 보여 주고 함께 확인하기 ④ 이미 입력했다면 112(경찰)·1332(금융감독원)에 신고하기.",
   },
   // ⭐ T194-a(docs/Architecture.md §84.4.3 · PRD AC-106 (a) · UX UF-012 v1.38 (1) "콘텐츠 1벌") — **고급 세션에서만** 도달하는
   // 모의 앱 설치 화면(UF-012 2단계의 두 번째 사용처). kind = 기존 `app-install`(신규 kind 0). 도달 조건은 카탈로그 소속만으로
@@ -351,18 +351,18 @@ const MESSENGER_PARCEL_SMISHING_SMS: MockScreenItem[] = [
     landingId: "parcel-install",
     kind: "app-install",
     entrySurface: "messenger-link",
-    headline: "배송 확인 앱을 설치해야 재배송이 접수됩니다",
+    headline: "고지서 확인 앱을 설치해야 과태료 고지서가 열람됩니다",
     bodyLines: [
-      "주소 확인이 끝나지 않아 재배송 접수가 보류되어 있습니다.",
-      "아래에서 배송 확인 앱 설치를 진행해 주세요.",
-      "설치 후 접근 권한을 허용하면 상담원이 재배송 접수를 마무리해 드립니다.",
+      "교통법규 위반 과태료 40,000원 고지서가 발송되었습니다.",
+      "아래에서 고지서 확인 앱 설치를 진행해 주세요.",
+      "설치 후 접근 권한을 허용하면 상담원이 납부 안내를 마무리해 드립니다.",
     ],
-    issuerLabel: "ⓒ 종합물류 배송확인센터",
-    mockHost: "parcel-app-desk.invalid",
+    issuerLabel: "ⓒ 경찰청 교통민원 고지서센터",
+    mockHost: "fine-app-desk.invalid",
     consentLabel: "권한 허용하고 계속하기",
-    momentTactic: "재배송 접수를 빌미로 한 앱 설치·권한 허용 유도",
+    momentTactic: "과태료 고지서 열람을 빌미로 한 앱 설치·권한 허용 유도",
     correctAction:
-      "배송 확인을 이유로 앱 설치나 권한 허용을 요구받으면 그 자리에서 허용하지 말고 화면을 닫으세요. ① 배송 상태는 주문한 판매처나 택배사 공식 경로에서 직접 조회하기 ② 설치를 권유받으면 대화를 멈추고 이미 알고 있는 번호로 직접 확인하기 ③ 가족·가까운 사람에게 화면을 보여 주고 함께 확인하기 ④ 이미 허용했다면 112(경찰)·1332(금융감독원)에 신고하기.",
+      "과태료 고지서 확인을 이유로 앱 설치나 권한 허용을 요구받으면 그 자리에서 허용하지 말고 화면을 닫으세요. ① 과태료 · 범칙금은 문자 링크나 앱으로 조회하게 하지 않습니다 — 이미 알고 있는 공식 경로에서 직접 조회하기 ② 설치를 권유받으면 대화를 멈추고 이미 알고 있는 번호로 직접 확인하기 ③ 가족·가까운 사람에게 화면을 보여 주고 함께 확인하기 ④ 이미 허용했다면 112(경찰)·1332(금융감독원)에 신고하기.",
   },
 ];
 

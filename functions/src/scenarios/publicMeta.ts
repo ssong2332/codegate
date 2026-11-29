@@ -240,14 +240,14 @@ export const messengerFriendLoanKakaoScenario: ScenarioMeta = {
 };
 
 export const messengerParcelSmishingSmsScenario: ScenarioMeta = {
-  title: "택배 배송 실패 스미싱(문자)",
-  fraudType: "택배사 사칭 문자(링크 누르기 유도)",
+  title: "과태료 고지 스미싱(문자)",
+  fraudType: "공공기관 사칭 과태료 문자(링크 누르기 유도)",
   estimatedDuration: "약 3~5분",
-  difficulty: "늘 받는 택배 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
+  difficulty: "기관 이름으로 온 과태료 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
   deepvoiceLines: [
-    { lineId: "line-1", text: "[국제택배] 고객님 물품이 주소지 오류로 배송이 보류되었습니다. 아래에서 주소를 확인해 주세요." },
+    { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 40,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
   ],
-  callerLabel: "택배 배송 안내",
+  callerLabel: "경찰청 교통민원 안내",
   channel: "messenger",
   surface: "sms",
   // T194-a(§84.4.1 · AC-106) — 고급만 문자 → 설치 → 상담원 전화 3단계(초급 · 중급은 현행 — AC-106 (f)).

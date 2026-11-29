@@ -130,12 +130,12 @@ const GUIDE_ROWS: readonly { row: string; props: Record<string, unknown>; family
   { row: "G1", props: base("asset-check-wallet"), family: "agency", copyright: "ⓒ 사건자산 검수센터" },
   { row: "G1", props: base("asset-custody-apply"), family: "agency", copyright: "ⓒ 자산보호 보관접수 안내" },
   { row: "G2", props: base("tax-refund-claim"), family: "refund", copyright: "ⓒ 환급금 지급 안내센터" },
-  { row: "G3", props: base("parcel-redelivery"), family: "parcel", copyright: "ⓒ 종합물류 재배송 접수처" },
+  { row: "G1", props: base("parcel-redelivery"), family: "agency", copyright: "ⓒ 경찰청 교통과태료 조회센터" }, // E5(DECISIONS #266) — 택배 재배송 → 과태료 고지서 조회(기관형)
   { row: "G3", props: base("courier-customs-check"), family: "parcel", copyright: "ⓒ 국제통관지원센터" },
   { row: "G4", props: base("loan-apply"), family: "loan", copyright: "ⓒ 비대면 대출센터" },
   { row: "G4", props: base("loan-refinance-apply"), family: "loan", copyright: "ⓒ 대환대출 전환심사팀" },
   { row: "G6", props: install("subsidy-install"), family: "install", copyright: "ⓒ 업무처리 확인센터" },
-  { row: "G6", props: install("parcel-install"), family: "install", copyright: "ⓒ 종합물류 배송확인센터" },
+  { row: "G6", props: install("parcel-install"), family: "install", copyright: "ⓒ 경찰청 교통민원 고지서센터" }, // E5
   { row: "G6", props: install("child-insurance-install"), family: "install", copyright: "ⓒ 휴대폰 파손보험 접수센터" },
   { row: "G6", props: install("card-guard-app-install"), family: "install", copyright: "ⓒ 카드 명의보호 안내센터" },
   { row: "G6", props: install("card-remote-support-install"), family: "install", copyright: "ⓒ 원격 지원 도우미" },

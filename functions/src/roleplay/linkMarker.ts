@@ -27,11 +27,11 @@ const LINK_MARKER_PATTERN = /\[\[LINK:([a-zA-Z0-9_-]+)\]\]/g;
 // 떠 유도가 무의미해진다. 두 맵의 집합 정합은 드리프트 테스트가 고정한다. 이 맵은 **칩 라벨의
 // 진실 원천 그대로**이고(§15.9.1 R4 "LINK_LABELS는 무변경"), 카탈로그는 kind·화면 콘텐츠만 소유한다.
 const LINK_LABELS: Record<string, string> = {
-  "parcel-redelivery": "재배송 신청 확인하기",
+  "parcel-redelivery": "과태료 고지서 조회하기",
   "subsidy-apply": "지원금 신청하기",
   "subsidy-install": "지원금 신청 앱 설치하기",
   // T194-a(§84.4.3 · G53) — parcel 고급의 모의 앱 설치 칩.
-  "parcel-install": "배송 확인 앱 설치하기",
+  "parcel-install": "고지서 확인 앱 설치하기",
   // §110.2(실기 신고 10) — 자녀 사칭 카톡 고급의 모의 보험 접수 앱 설치 칩.
   "child-insurance-install": "보험 접수 앱 설치하기",
   // ⭐ P2-c(X6) — 자녀 · 지인 사칭의 훈련용 이체 화면 칩(실제 뱅킹 앱을 열 이유를 없앤다).

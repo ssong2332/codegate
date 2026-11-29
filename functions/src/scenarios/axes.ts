@@ -315,7 +315,7 @@ export const SCENARIO_AXES: Record<string, ScenarioAxes> = {
     exitBlock: ["D0_none"],
     demand: ["E1_transfer_demand"],
   },
-  // A2 스미싱 문자 · B3 "[국제택배]"(line-1) · C3 "긴급성 조성"
+  // A2 스미싱 문자 · B3 "[경찰청]"(line-1 · E5) · C3 "긴급성 조성"
   // · D2 "확인 절차 차단"(messengerParcelSmishingSms.prompt.ts:39) · E6 "링크 클릭 유도"
   //
   // ⚠️ **T102 정정 — `D0_none`이 사실과 달랐다**(§17.1.1). D5는 없다(문자 채널이라 "전화 끊음

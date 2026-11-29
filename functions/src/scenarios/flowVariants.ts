@@ -341,8 +341,8 @@ const R = {
   settlement: ["settlement", "합의금 송금형"],
   urgentTransfer: ["urgent-transfer", "급전 송금형"],
   insuranceApp: ["insurance-app", "보험 앱 설치형"],
-  redeliveryLink: ["redelivery-link", "재배송 링크형"],
-  deliveryApp: ["delivery-app", "배송 앱 설치형"],
+  redeliveryLink: ["redelivery-link", "고지서 조회 링크형"], // E5 — id 유지(회전 덱 호환) · 라벨만
+  deliveryApp: ["delivery-app", "고지서 앱 설치형"], // E5 — id 유지 · 라벨만
   subsidyApp: ["subsidy-app", "지원금 앱 설치형"],
   hushMoney: ["hush-money", "입막음 송금형"],
   remoteAppProtect: ["remote-app-protect", "보안 앱 설치형"],
@@ -381,7 +381,7 @@ export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   "fv-34v5": R.urgentTransfer, "fv-tpr3": R.urgentTransfer, "fv-tdgg": R.insuranceApp,
   // 지인 사칭(카톡)
   "fv-42wd": R.urgentTransfer, "fv-fvsc": R.urgentTransfer, "fv-bxvp": R.urgentTransfer,
-  // 택배 문자
+  // 과태료 고지 문자(옛 택배 문자 · E5)
   "fv-prr3": R.redeliveryLink, "fv-tvq2": R.redeliveryLink, "fv-k7qm": R.redeliveryLink, "fv-g454": R.deliveryApp,
   // 정부지원금 문자
   "fv-rizf": R.subsidyApp, "fv-afbr": R.subsidyApp, "fv-hu8w": R.subsidyApp,
@@ -2153,7 +2153,7 @@ const SPECS: VariantSpec[] = [
     dropLabels: ["확인 절차 차단"],
     exitBlock: ["D0_none"],
     sms: [],
-    legs: ONE_LEG("택배 배송 안내", "female"),
+    legs: ONE_LEG("경찰청 교통민원 안내", "female"),
     ...BEGINNER,
     channels: ["messenger"],
     demandStages: 1,
@@ -2166,7 +2166,7 @@ const SPECS: VariantSpec[] = [
     stages: [],
     exitBlock: ["D2_secrecy"],
     sms: [],
-    legs: ONE_LEG("택배 배송 안내", "female"),
+    legs: ONE_LEG("경찰청 교통민원 안내", "female"),
     ...INTERMEDIATE,
     channels: ["messenger"],
     demandStages: 1,
@@ -2185,12 +2185,12 @@ const SPECS: VariantSpec[] = [
     level: "advanced",
     authoring: "authored",
     stages: st(
-      "주소지 오류로 배송이 보류됐다는 문자로 접근한다.",
-      "재배송을 접수하려면 배송 확인 앱을 먼저 설치해야 한다며 설치 링크를 보내고 권한 허용까지 권한다.",
-      "설치를 마쳤거나 상대가 계속 의심하면 배송 상담원이 직접 전화하겠다며 통화로 넘어간다.",
+      "교통법규 위반 과태료 40,000원 고지서가 발송됐다는 문자로 접근한다.",
+      "고지서를 열람하려면 고지서 확인 앱을 먼저 설치해야 한다며 설치 링크를 보내고 권한 허용까지 권한다.",
+      "설치를 마쳤거나 상대가 계속 의심하면 교통민원 상담원이 직접 전화하겠다며 통화로 넘어간다.",
       // Edge 시험 판 23(2026-11-07) — 종전 "앱에서 권한을 하나 더 허용해야 한다며 다시 요구한다"는 설치 화면에 없는 단계라(권한 허용은 한 번뿐)
       // 참가자가 따라 할 화면이 없었다. 실제 화면(설치 → 권한 허용 한 번)에 맞춰 아직 안 했으면 그 화면을 권하고, 마쳤으면 접수를 마무리한다.
-      "통화에서는 상담원으로서, 상대가 아직 설치와 권한 허용을 하지 않았으면 앞서 문자로 보낸 링크 화면에서 마치라고 다시 권하고, 이미 마쳤으면 재배송 접수가 끝났다며 안심시킨다.",
+      "통화에서는 상담원으로서, 상대가 아직 설치와 권한 허용을 하지 않았으면 앞서 문자로 보낸 링크 화면에서 마치라고 다시 권하고, 이미 마쳤으면 고지서 확인이 끝났다며 납부 안내로 안심시킨다.",
     ),
     dropLabels: ["링크 클릭 유도"],
     extraTactics: [
@@ -2201,7 +2201,7 @@ const SPECS: VariantSpec[] = [
     sms: [],
     legs: [
       {
-        callerLabel: "택배 배송 안내",
+        callerLabel: "경찰청 교통민원 안내",
         personaPrompt: PARCEL_ADVANCED_LEG_PERSONA,
         speakerGender: "female",
         minUserTurns: 0,
@@ -2225,7 +2225,7 @@ const SPECS: VariantSpec[] = [
     stages: [],
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy"],
     sms: [],
-    legs: ONE_LEG("택배 배송 안내", "female"),
+    legs: ONE_LEG("경찰청 교통민원 안내", "female"),
     ...ADVANCED,
     channels: ["messenger"],
     demandStages: 2,
