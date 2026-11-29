@@ -10,7 +10,9 @@ import { personaCardPromptValue } from "../scenarios/personaCardCatalog";
 import { resolveChildGenderRule } from "../scenarios/messengerChildImpersonationKakao.prompt";
 import { applyFamilyAddressText, buildFamilyAddressBlock, type FamilyAddressPrompt } from "../scenarios/familyAddress";
 import { EXAMPLE_ACCOUNT_NUMBER } from "../shared/fictionalBank";
-import { cardBalanceWonFrom, fitPromptAmounts } from "../session/cardBalanceFit";
+import { cardBalanceWonFrom, fitDemandPromptAmounts, fitPromptAmounts } from "../session/cardBalanceFit";
+import { buildDemandBlock, buildKnownInfoBlock, buildRelationBlock } from "../challenge/customization";
+import type { ChallengeCustom } from "../shared/types";
 import { applySessionBankText, cardBankUnnamed } from "../session/cardBankDesk";
 import { applyPersonaCardIdentityConfirm } from "./personaCardIdentity";
 
@@ -1193,6 +1195,12 @@ export type BuildSystemPromptOptions = {
    * 부재 = 블록 0 · 문면 그대로(조립 결과 바이트 동일). ⚠️ 호출부 3곳(sendMessage · 오프닝 · Gemini Live 토큰)에 같은 값으로 넘긴다.
    */
   familyAddress?: FamilyAddressPrompt;
+  /**
+   * ⭐ W6+b(판정표 R3 · K1 · C1 · C2) — 챌린지 수신자 세션의 맞춤 설정(`challenge/customization.ts` `sessionChallengeCustom`로 호출부가 읽는다).
+   * 값이 있으면 [관계](딸 · 손녀만) · [아는 정보] · [요구 금액] 블록이 [호칭] 뒤에 들어가고, 조립 끝에서 원화 금액 표기를 전부 요구액으로 바꾼다.
+   * 부재 = 블록 0 · 문면 그대로(조립 결과 바이트 동일). ⚠️ 호출부 6곳(sendMessage · 오프닝 · Live 토큰 · 통화 중 채팅 · 통화 복귀 · 화면 후속)에 같은 값으로 넘긴다.
+   */
+  challengeCustom?: ChallengeCustom;
 };
 
 /**
@@ -1252,6 +1260,8 @@ export function buildSystemPrompt(
     ...(opts.speakerGender ? [buildSpeakerGenderBlock(opts.speakerGender), ""] : []),
     // §110.5 — [호칭](조건형). 부재 = 블록 0.
     ...(opts.familyAddress ? [buildFamilyAddressBlock(opts.familyAddress.term), ""] : []),
+    // W6+b — 맞춤 설정 블록(조건형 · 부재 = 블록 0).
+    ...customBlocks(opts.challengeCustom),
     CONVERSATION_STYLE,
     "",
     // §90 — Live 전용 [말투](조건형). 부재 = 블록 0 = 종전 바이트 동일.
@@ -1304,7 +1314,16 @@ export function buildSystemPrompt(
   // 2026-11-09 판정표 BD(`session/cardBankDesk.ts`) — 카드 거래 은행 = 실제 은행이면 은행 창구 이름을 이름 없는 표기로(텍스트 경로 넘김 지시 포함 · 그 밖 = 종전).
   const withBank = applySessionBankText(withAccount, opts.fictionalBankName, cardBankUnnamed(opts.personaCard));
   // ⭐ 2026-11-09 판정표 BL3 — 카드 잔액이 있으면 잔액형 금액 표기(수법 · 단계의 "980만 원" 등)를 문자와 같은 맞춘 금액으로(부재 = 바이트 무변경).
-  return fitPromptAmounts(withBank, cardBalanceWonFrom(opts.personaCard));
+  // ⭐ W6+b 판정표 K1 — 챌린지 요구액이 있으면 원화 금액 표기를 전부 그 값으로(C2 · 부재 = 바이트 무변경). K1이 먼저라 카드 잔액(K2)보다 뒤에 덮는다.
+  return fitDemandPromptAmounts(fitPromptAmounts(withBank, cardBalanceWonFrom(opts.personaCard)), opts.challengeCustom?.demandWon);
+}
+
+/** W6+b — [관계] · [아는 정보] · [요구 금액](각 블록 뒤 빈 줄). */
+function customBlocks(custom: ChallengeCustom | undefined): string[] {
+  if (!custom) return [];
+  return [buildRelationBlock(custom.relation), buildKnownInfoBlock(custom.knownInfo), buildDemandBlock(custom.demandWon)].flatMap((b) =>
+    b ? [b, ""] : [],
+  );
 }
 
 const USER_INPUT_OPEN = "[훈련참가자입력:데이터시작]";

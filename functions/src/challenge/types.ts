@@ -1,7 +1,16 @@
 // challenge 모듈 요청/응답 타입 — src/lib/api/types.ts(클라 계약)와 1:1 대응
 // (Architecture.md §14, ADR-0005, T36). API.md에는 아직 반영 안 됨 — architect 확인/문서 갱신 권장
 // (createSession의 sessionId 필드 등 기존 선례와 동일한 "서버 코드가 문서보다 먼저 나간" 패턴).
-import type { ChallengeReportReason, ChallengeResultSummary, ChallengeStatus, MessengerChannel } from "../shared/types";
+import type {
+  ChallengePlaceKind,
+  ChallengePurposeTag,
+  ChallengeRelation,
+  ChallengeReportReason,
+  ChallengeResultSummary,
+  ChallengeStatus,
+  MessengerChannel,
+} from "../shared/types";
+import type { FamilyAddressTerm } from "../scenarios/familyAddress";
 import type { DifficultyLevel } from "../shared/difficulty";
 import type { VoiceMode } from "../scenarios/publicMeta";
 
@@ -19,6 +28,22 @@ export type CreateChallengeRequest = {
   personaCardInput?: { name?: string; birthYear?: number; birthMonth?: number; birthDay?: number; region?: string };
   /** §144 — 보이스 clone 시나리오에서 필수(판정표 VU). 메신저 · generic은 무시한다. */
   voiceProfileId?: string;
+  /**
+   * W6+a(docs/research/challenge-customization-2026-11-27.md 3절 · 4절) — 맞춤 설정(선택 · 부재 = 종전 동작 바이트 동일). 화면은 W6+c.
+   * 대상: 가족 사고 · 손주(호칭 필수 · 관계 · 명목 · 금액 · 아는 정보) · 자녀 납치(금액만). 그 밖 시나리오 · 표 밖 값 = `invalid-argument`(`details.reason`).
+   * 비운 칸은 서버가 자동값(판정표 AU)으로 채워 챌린지 문서에 1회 저장한다.
+   */
+  challengeCustom?: ChallengeCustomInput;
+};
+
+/** W6+a — 맞춤 설정 요청(모든 칸 선택 · 호칭만 가족 사고 · 손주에서 필수). */
+export type ChallengeCustomInput = {
+  relation?: ChallengeRelation;
+  familyAddress?: FamilyAddressTerm;
+  purposeTag?: ChallengePurposeTag;
+  /** 정수 · 300,000 ~ 3,000,000 · 100,000원 단위. */
+  demandWon?: number;
+  knownInfo?: { recipientName?: string; region?: string; placeKind?: ChallengePlaceKind };
 };
 
 // --- 목소리 프로필(§144 · DECISIONS #257) ---

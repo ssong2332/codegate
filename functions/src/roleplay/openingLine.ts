@@ -25,11 +25,12 @@ import { extractSmsMarker } from "./smsMarker";
 import { resolveSessionSpeakerGender } from "../realtime/scenarioVoice";
 import type { DifficultyLevel } from "../shared/difficulty";
 import type { ScammerMessage } from "./types";
-import type { MessengerAttachment, PersonaCardItem } from "../shared/types";
+import type { ChallengeCustom, MessengerAttachment, PersonaCardItem } from "../shared/types";
 import { sessionReachableLandingIds } from "../scenarios/reachability";
 import { findMockScreenItem } from "../scenarios/mockScreens";
 import { applyFictionalBank } from "../shared/fictionalBank";
 import { applyFamilyAddressText, resolveFamilyAddressPrompt, type FamilyAddressTerm } from "../scenarios/familyAddress";
+import { fitDemandPromptAmounts } from "../session/cardBalanceFit";
 
 // 사용자 신고(2026-07-25) — 오프닝 대사가 다짜고짜 요구·압박부터 들어가 시나리오 배경이 없다는
 // 피드백. buildSystemPrompt는 모든 턴에 공통으로 쓰이므로(sendMessage도 재사용), "이번이 첫 마디다"
@@ -123,6 +124,8 @@ export type OpeningSessionContext = {
   voiceSelectionSource: string | undefined;
   /** §110.5(실기 신고 14) — 참가자가 고른 호칭(호출부가 검증한 값). 고르지 않았거나 챌린지 = `undefined`(원문 호칭). */
   familyAddress: FamilyAddressTerm | undefined;
+  /** W6+b 판정표 C4 — 챌린지 맞춤 설정(호출부 `consentChallenge`가 챌린지 문서에서 읽은 값 · 세션 문서에 같은 값을 쓴다). 자가 · 맞춤 없음 = 부재. */
+  challengeCustom?: ChallengeCustom;
 };
 
 const NO_SESSION_CONTEXT: OpeningSessionContext = {
@@ -177,7 +180,7 @@ export async function generateOpeningLine(
   // 필요한 것(TS1016)이고, 단위 테스트의 1인자 호출만 쓴다.
   sessionContext: OpeningSessionContext = NO_SESSION_CONTEXT,
 ): Promise<OpeningLineResult> {
-  const { fictionalBankName, challengeId, personaCard, voiceSelectionSource, familyAddress } = sessionContext;
+  const { fictionalBankName, challengeId, personaCard, voiceSelectionSource, familyAddress, challengeCustom } = sessionContext;
   const familyAddressPrompt = resolveFamilyAddressPrompt(scenarioId, familyAddress);
   // 세션 문서가 아직 없으므로 세션 술어 입력을 호출부 값으로 조립한다(sendMessage는 세션 문서를 그대로 넘긴다).
   const sessionView = {
@@ -241,9 +244,13 @@ export async function generateOpeningLine(
       ...(personaCard ? { personaCard } : {}),
       // §110.5 — 호칭(호출부 3곳 같은 값 · 부재 = 블록 0).
       ...(familyAddressPrompt ? { familyAddress: familyAddressPrompt } : {}),
+      // W6+b 판정표 C4 — 첫마디도 같은 요구액 · 관계 · 아는 정보(부재 = 블록 0).
+      ...(challengeCustom ? { challengeCustom } : {}),
     }),
     messages: [], // 오프닝 대사에는 아직 사용자 입력이 없다.
-    mockTacticHints: scenarioPrompt.weakenedTactics.map((tactic) => applyFamilyAddressText(tactic, familyAddressPrompt)),
+    mockTacticHints: scenarioPrompt.weakenedTactics.map((tactic) =>
+      fitDemandPromptAmounts(applyFamilyAddressText(tactic, familyAddressPrompt), challengeCustom?.demandWon),
+    ),
     // §129 에뮬 D13 — 메신저 첫 말풍선에는 전화 인사를 붙이지 않는다(Mock 전용 힌트).
     ...(PUBLIC_SCENARIOS[scenarioId]?.channel === "messenger"
       ? { mockChannel: "messenger" as const }

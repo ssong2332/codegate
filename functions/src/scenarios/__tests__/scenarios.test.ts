@@ -1519,6 +1519,23 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
       });
     }
   }
+  // W6+b — `challengeCustom`([관계] · [아는 정보] · [요구 금액] 블록 + 금액 치환)도 대상 3종마다 한 번씩 더한다.
+  for (const scenarioId of [...Object.keys(FAMILY_ADDRESS_SCENARIOS), "kidnapping-threat"]) {
+    if (!SCENARIO_PROMPTS[scenarioId]) continue;
+    out.push({
+      label: `${scenarioId}[맞춤]`,
+      text: buildSystemPrompt(SCENARIO_PROMPTS[scenarioId], {
+        difficultyLevel: "advanced",
+        identityCheckAllowed: asksIdentityCheck(scenarioId),
+        challengeCustom: {
+          relation: "daughter",
+          demandWon: 1_200_000,
+          knownInfo: { recipientName: "김민수", region: "부산광역시", placeKind: "회사" },
+          autoFilled: [],
+        },
+      }),
+    });
+  }
   return out;
 }
 

@@ -48,6 +48,9 @@ import type {
 } from "./types";
 import { pickSessionBankName } from "../inCallSms/smsGate";
 import { readStoredPersonaCard } from "../session/personaCard";
+import { readStoredChallengeCustom } from "./customization";
+import { startCallerLabelFor } from "../callLegs/legPlan";
+import { findFlowVariant } from "../scenarios/flowVariants";
 
 ensureFirebaseAdminApp();
 
@@ -179,10 +182,14 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
     // 않으면 이후 턴(sendMessage)·통화(createRealtimeCall)에서 발신자 선택이 소실된다).
     // T191 S5(AC-096 (e) · 설계 "2인 챌린지 수신자") — 수신자는 익명 · 이력 없음이라 회전 문서를 쓰지
     // 않고 `hash(challengeId) mod n`으로 결정론 배정한다(같은 링크의 재시도 · 재개가 같은 변형).
+    // ⭐ W6+a — 맞춤 설정(챌린지 문서 사전 읽기 값 하나를 변형 배정 · 오프닝 · 세션 문서에 같이 쓴다 · 부재 = 종전).
+    // 판정표 V1 — 명목이 있으면 같은 명목 변형 안에서 해시. C3 — 호칭은 세션 `familyAddress`로 복사(조립 · Live · 메신저 호출부 무변경).
+    const challengeCustom = readStoredChallengeCustom(preChallenge?.challengeCustom);
     const flowVariantId = assignFlowVariantForChallenge(
       scenarioId,
       resolved.difficultyLevel,
       resolved.challengeId,
+      challengeCustom?.purposeTag,
     );
     // §81 — 세션 가상 은행명을 오프닝 전에 고른다(오프닝 대사와 세션 문서가 같은 이름을 쓴다).
     // U3 — 변형 배정 뒤로 옮겼다: 예금주가 보이는 계좌면 그 묶음의 고정 은행(`smsGate.ts` `pickSessionBankName`).
@@ -195,8 +202,10 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
       scenarioId,
       resolved.difficultyLevel,
       flowVariantId,
-      { fictionalBankName, challengeId: resolved.challengeId, personaCard: personaCard?.items, voiceSelectionSource: undefined, familyAddress: undefined },
+      { fictionalBankName, challengeId: resolved.challengeId, personaCard: personaCard?.items, voiceSelectionSource: undefined, familyAddress: challengeCustom?.familyAddress, challengeCustom },
     );
+
+    const startCallerLabel = startCallerLabelFor(findFlowVariant(flowVariantId), scenarioId);
 
     const challengeRef = db.collection("challenges").doc(resolved.challengeId);
     const sessionsQuery = db.collection("sessions").where("challengeId", "==", resolved.challengeId).limit(1);
@@ -260,6 +269,11 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
         ...(isMock ? { llmProvider: "mock" as const } : {}),
         // §88 — 오프닝에 넘긴 것과 같은 카드(부재 = 필드 부재). 수신자 화면은 `inputBy: "sender"` 카드를 통화 전에 그리지 않는다.
         ...(personaCard ? { personaCard } : {}),
+        // W6+a — 오프닝에 넘긴 것과 같은 맞춤 설정 · 호칭(C3 · 부재 = 필드 부재).
+        ...(challengeCustom ? { challengeCustom } : {}),
+        ...(challengeCustom?.familyAddress ? { familyAddress: challengeCustom.familyAddress } : {}),
+        // W6+a C4 — 수신 통화로 시작하는 다통화 변형이면 벨 화면 첫 레그 번호(자가 `createSession`과 같은 함수).
+        ...(startCallerLabel ? { startCallerLabel } : {}),
       };
       // T36 primitive 재사용(파일 상단 지시) — tx를 넘기면 즉시 write하지 않고 이 트랜잭션에
       // 큐잉만 한다(functions/src/challenge/index.ts 참고). QA 지적(2026-07-24): await 없이

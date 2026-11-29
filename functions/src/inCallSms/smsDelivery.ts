@@ -11,6 +11,7 @@ import type { InCallSmsItem } from "../scenarios/inCallSms";
 import { findInCallSmsItem } from "../scenarios/inCallSms";
 import { withSessionOtp } from "../scenarios/sessionOtp";
 import type { FlowVariantSms, SmsPurpose } from "../scenarios/flowVariants";
+import type { FamilyAddressPrompt } from "../scenarios/familyAddress";
 import type { InCallSmsDoc, InCallSmsTriggerKind } from "../shared/types";
 import { buildInCallSmsDoc } from "./buildDoc";
 import { fitSmsBodyAmount, spokenFitAnnounceLine } from "../session/cardBalanceFit";
@@ -50,6 +51,10 @@ export type SmsDeliveryInput = {
   cardBalanceWon?: number;
   /** ⭐ 2026-11-23 판정표 BL3′ B2 — 참가자가 말한 잔액(원 · `spokenBalanceWonFrom`으로 검증한 값). 카드 잔액이 없을 때만 쓴다. */
   spokenBalanceWon?: number;
+  /** ⭐ W6+b 판정표 K1 — 챌린지 맞춤 요구액(`sessionChallengeCustom`). 있으면 문자 금액 = 이 값 · 말한 잔액(K3)으로 바꾸지 않는다(C5). 부재 = 종전. */
+  demandWon?: number;
+  /** ⭐ W6+b 판정표 R7 — 세션 호칭(`resolveFamilyAddressPrompt`). 문자 본문의 호칭 낱말도 맞바꾼다(손주 상품권 '할머니'). 부재 = 종전. */
+  familyAddress?: FamilyAddressPrompt;
   /** 테스트 주입용(기본 `Timestamp.now()`). */
   now?: () => FirebaseFirestore.Timestamp;
 };
@@ -89,11 +94,15 @@ export async function deliverSmsThroughGate(
     let item = withSessionOtp(catalogItem, input.sessionId);
     const arrivedAt = (input.now ?? Timestamp.now)();
     // 판정표 BL3′ — 카드 잔액(B1)이 먼저 · 없으면 말한 잔액(B2). B3 — 말한 잔액으로 금액이 바뀌면 도착 지시에 새 금액 1줄(두 경로 같은 item을 돌려받는다).
-    const spoken = input.cardBalanceWon === undefined ? input.spokenBalanceWon : undefined;
+    // W6+b C5 — 챌린지 요구액(K1)이 있으면 말한 잔액으로 문자 금액을 바꾸지 않는다(B3 안내 줄도 없음).
+    const spoken = input.cardBalanceWon === undefined && input.demandWon === undefined ? input.spokenBalanceWon : undefined;
     if (spoken !== undefined && fitSmsBodyAmount(item.body, spoken) !== item.body) {
       item = { ...item, announceInstruction: `${item.announceInstruction} ${spokenFitAnnounceLine(spoken)}` };
     }
-    const doc = buildInCallSmsDoc(item, arrivedAt, input.anchorScammerTurn, input.scenarioId, input.fictionalBankName, input.cardBalanceWon ?? spoken);
+    const doc = buildInCallSmsDoc(item, arrivedAt, input.anchorScammerTurn, input.scenarioId, input.fictionalBankName, input.cardBalanceWon ?? spoken, {
+      demandWon: input.demandWon,
+      familyAddress: input.familyAddress,
+    });
     tx.create(item.smsId, {
       ...doc,
       // 2026-11-08 판정표 L — 같은 번호로 먼저 온 문자가 있으면 그 이름(트랜잭션 안에서 읽은 목록 — 동시 발송도 같은 판정).

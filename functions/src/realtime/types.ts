@@ -22,7 +22,7 @@
 //   서명 URL만 발급한다. 클라가 보내는 오버라이드는 민감하지 않은 voice_id(본인 클론 id)뿐이다.
 
 import type { DifficultyLevel } from "../shared/difficulty";
-import type { MessengerChannel, PersonaCardItem } from "../shared/types";
+import type { ChallengeCustom, MessengerChannel, PersonaCardItem } from "../shared/types";
 import type { HangupRelayContext } from "../scammerHangup/decide";
 import type { LiveToolNames } from "./liveTools";
 import type { FamilyAddressTerm } from "../scenarios/familyAddress";
@@ -79,6 +79,8 @@ export type RealtimeCallInput = {
   personaCard?: readonly PersonaCardItem[];
   /** §110.5(실기 신고 14) — 세션 문서 `familyAddress`(호출부가 검증해 읽은 값). 부재 = 원문 호칭. Gemini 경로만 반영한다. */
   familyAddress?: FamilyAddressTerm;
+  /** W6+b — 챌린지 맞춤 설정(호출부가 `sessionChallengeCustom`로 읽은 값). 부재 = 종전. Gemini 경로만 반영한다(카드처럼 ElevenLabs로 보내지 않는다 — `provider.ts`). */
+  challengeCustom?: ChallengeCustom;
   /**
    * §110.3(실기 신고 12) — 메신저에서 넘어온 통화의 앞선 대화 블록(`realtime/priorChatContext.ts` — 호출부가 `messages`를 읽어 1회 만든다).
    * 부재 = 처음부터 통화인 세션(블록 0 · 바이트 동일). Gemini 경로만 반영한다.

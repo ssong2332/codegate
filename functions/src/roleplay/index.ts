@@ -132,6 +132,7 @@ import {
 } from "./callCaller";
 import { isGoalBeforePhotoFollowUp, sessionVariantStageSummaries } from "./photoFollowUp";
 import { applyFamilyAddressText, resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
+import { sessionChallengeCustom } from "../challenge/customization";
 import { asksIdentityCheck } from "./personaAuthority";
 import { extractSmsMarker } from "./smsMarker";
 import { buildSystemPrompt, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
@@ -396,6 +397,9 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       cardBalanceWon: cardBalanceWonFrom(session.personaCard?.items),
       // 2026-11-23 판정표 BL3′ B2 — 카드 잔액이 없으면 참가자가 말한 잔액(클라 값 · 서버 검증).
       spokenBalanceWon: spokenBalanceWonFrom(request.data?.spokenBalanceWon),
+      // W6+b 판정표 K1 · R7 — 챌린지 요구액 · 세션 호칭(부재 = 종전).
+      demandWon: sessionChallengeCustom(session)?.demandWon,
+      familyAddress: resolveFamilyAddressPrompt(session.scenarioId, sessionFamilyAddress(session)),
     };
     let smsDelivered: DeliveredSmsRecord[] = [];
     let smsDeliveredLoaded = false;
@@ -960,6 +964,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         personaCard: session.personaCard?.items,
         // §110.5 — 호칭(호출부 3곳 같은 값 · 부재 = 블록 0 · 바이트 동일).
         ...(familyAddressPrompt ? { familyAddress: familyAddressPrompt } : {}),
+        // W6+b — 챌린지 맞춤 설정(호출부 6곳 같은 값 · 부재 = 종전).
+        challengeCustom: sessionChallengeCustom(session),
         // T192 C3 — 사전 판정이 `accepted`인 턴만 "signal"(§79.6 ②). 그 밖 = "none"(종전 문면 바이트 동일 · G505).
         hangupMode,
       }),
