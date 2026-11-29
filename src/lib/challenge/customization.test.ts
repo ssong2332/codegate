@@ -147,7 +147,7 @@ test("[T10 S1~S5] 녹음 왕복 복원 — 저장 · 복원 · 다른 시나리�
   const got = loadDraft(st, FAMILY, regions, keys)!;
   assert.equal(got.displayName, "민수");
   assert.deepEqual(got.persona, { name: "홍길동", birthYear: "1980" });
-  assert.deepEqual(got.custom, custom, "S2");
+  assert.deepEqual(got.custom, { ...custom, knownOpen: false }, "S2 · F3 복원하면 아는 정보는 접힘");
   // S3 — 다른 시나리오면 지우고 빈 폼.
   assert.equal(loadDraft(st, GRAND, regions, keys), null);
   assert.equal(st.m.has(CUSTOM_DRAFT_KEY), false);

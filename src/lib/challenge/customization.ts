@@ -320,7 +320,7 @@ function sanitizeCustom(raw: unknown, row: CustomRow | undefined, regions: reado
   else if (typeof r.demand === "number" && DEMAND_CHIP_MAN.includes(r.demand)) f.demand = r.demand;
   if (isStr(r.demandInput)) f.demandInput = digitsOnly(r.demandInput).slice(0, 4);
   if (row.knownInfo) {
-    if (r.knownOpen === true) f.knownOpen = true;
+    // F3 — 복원하면 접힘 + 요약 머리줄(펼침은 저장하지 않는다 · 오류 때만 자동 펼침).
     if (isStr(r.recipientName)) f.recipientName = r.recipientName.slice(0, 20);
     if (isStr(r.region) && regions.includes(r.region)) f.region = r.region;
     if (CHALLENGE_PLACE_KINDS.includes(r.placeKind as ChallengePlaceKind)) f.placeKind = r.placeKind as ChallengePlaceKind;
