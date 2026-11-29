@@ -1,4 +1,4 @@
-// 시나리오 "기관 사칭(검찰·금융감독원)" 공개 메타 (Phase B, 2026-07-22 사용자 결정, AC-001/AC-002).
+// 시나리오 "기관 사칭(중대범죄수사청·금융감독원)" 공개 메타 (Phase B, 2026-07-22 사용자 결정, AC-001/AC-002).
 // PRD Out of Scope였던 "다국어·다수 시나리오"의 "여유 시 기관사칭 1종" 제안을 이번에 채택했다 —
 // familyAccidentDeepvoice.ts와 동일한 구조·주석 관례를 따른다.
 //
@@ -11,8 +11,8 @@ export const INSTITUTIONAL_IMPERSONATION_SCENARIO_ID = "institutional-impersonat
 // 대사는 권위·긴급성 압박만 재현한다 — 실제 기관명·사건번호·계좌번호·URL 등 운영 가능한 사기
 // 정보는 절대 포함하지 않는다(AC-005, PRD Constraints "법적/윤리").
 export const institutionalImpersonationScenario: ScenarioDoc = {
-  title: "기관 사칭(검찰·금융감독원)",
-  fraudType: "검찰·금융감독원 직원 사칭",
+  title: "기관 사칭(중대범죄수사청·금융감독원)",
+  fraudType: "중대범죄수사청·금융감독원 직원 사칭",
   estimatedDuration: "약 3~5분",
   difficulty: "권위와 처벌 위협으로 겁을 주는 편입니다",
   deepvoiceLines: [

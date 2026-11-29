@@ -91,8 +91,8 @@ export const familyAccidentDeepvoiceScenario: ScenarioMeta = {
 };
 
 export const institutionalImpersonationScenario: ScenarioMeta = {
-  title: "기관 사칭(검찰·금융감독원)",
-  fraudType: "검찰·금융감독원 직원 사칭",
+  title: "기관 사칭(중대범죄수사청·금융감독원)",
+  fraudType: "중대범죄수사청·금융감독원 직원 사칭",
   estimatedDuration: "약 3~5분",
   difficulty: "권위와 처벌 위협으로 겁을 주는 편입니다",
   deepvoiceLines: [
@@ -324,12 +324,12 @@ export const assetProtectionNoticeCallScenario: ScenarioMeta = {
 };
 
 export const prosecutionCooperationCallScenario: ScenarioMeta = {
-  title: "검찰 수사 협조 요청",
-  fraudType: "검찰 수사관 사칭(수사 협조 요청)",
+  title: "중대범죄수사청 수사 협조 요청",
+  fraudType: "중대범죄수사청 수사관 사칭(수사 협조 요청)",
   estimatedDuration: "약 3~5분",
   difficulty: "처벌을 앞세운 압박이 이어져 마음의 부담이 큰 편입니다",
   deepvoiceLines: [
-    { lineId: "line-1", text: "검찰 수사관입니다. 본인 명의 계좌 관련 사건으로 확인할 것이 있어 연락드렸습니다." },
+    { lineId: "line-1", text: "중대범죄수사청 수사관입니다. 본인 명의 계좌 관련 사건으로 확인할 것이 있어 연락드렸습니다." },
   ],
   voiceMode: "generic",
   callerLabel: "070-3359-6610",

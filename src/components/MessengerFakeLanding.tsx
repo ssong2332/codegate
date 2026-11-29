@@ -1227,15 +1227,15 @@ type RecordDocumentCopy = {
  */
 const RECORD_DOCUMENT_COPY: Record<string, RecordDocumentCopy> = {
   "case-record-view": {
-    issuer: "한빛지방검찰청",
+    issuer: "중대범죄수사청",
     title: "사건기록 열람본",
-    documentNumber: "제2026-금조-3318호",
+    documentNumber: "제2026-명수-3318호",
     caseRows: [
-      { label: "사건번호", value: "2026형제3318호", half: true },
+      { label: "사건번호", value: "2026중수제3318호", half: true },
       { label: "진행 상태", value: "수사 중", half: true },
       { label: "죄명", value: "금융실명법 위반 · 명의 도용 계좌 연루" },
-      { label: "담당 부서", value: "금융범죄조사부" },
-      { label: "담당 검사", value: "윤서진", half: true },
+      { label: "담당 부서", value: "명의도용수사팀" },
+      { label: "담당 수사팀장", value: "윤서진", half: true },
       { label: "담당 수사관", value: "정하람", half: true },
     ],
     subjectHeading: "피의자 인적 사항",
@@ -1245,8 +1245,8 @@ const RECORD_DOCUMENT_COPY: Record<string, RecordDocumentCopy> = {
     ],
     approvalRows: [
       { label: "수사관", value: "정" },
-      { label: "검사", value: "윤" },
-      { label: "부장검사", value: "전결" },
+      { label: "수사팀장", value: "윤" },
+      { label: "수사단장", value: "전결" },
     ],
     noticeLines: [
       "본인 명의 계좌 2건에서 범죄 자금 경유 정황이 확인되어 자산 검수 대상으로 분류되었습니다.",

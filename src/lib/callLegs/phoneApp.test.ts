@@ -53,11 +53,11 @@ test("[R1 미러] 공식 번호 검색 결과 = 서버 번호부의 진짜 안�
   const listings = OFFICIAL_LISTINGS[CARD];
   assert.equal(listings.length, 3);
   for (const listing of listings) assert.ok(server.includes(`number: "${listing.number}"`), `서버 번호부에 ${listing.number}가 없다`);
-  assert.ok(names.includes('cardCompany: "윤슬카드"') && names.includes('supervisor: "금융감독기관"') && names.includes('office: "한빛지방검찰청"'));
+  assert.ok(names.includes('cardCompany: "윤슬카드"') && names.includes('supervisor: "금융감독원"') && names.includes('office: "중대범죄수사청"'));
   assert.ok(server.includes("`${CARD} 고객센터`") && server.includes("`${SUPERVISOR} 대표번호`") && server.includes("`${PROSECUTION} 대표번호`"));
   assert.deepEqual(
     listings.map((l) => l.title),
-    ["윤슬카드 고객센터", "금융감독기관 대표번호", "한빛지방검찰청 대표번호"],
+    ["윤슬카드 고객센터", "금융감독원 대표번호", "중대범죄수사청 대표번호"], // DECISIONS #265 판정표 PN1 · PN9
   );
   // 문자로 받은 가짜 카드사 번호는 검색에 나오지 않는다(그 번호로 다시 거는 것이 사기 수법).
   assert.ok(server.includes('{ numberId: CARD_FAKE_CALLBACK_NUMBER_ID, number: "02-0762-5513" }'));
@@ -69,8 +69,11 @@ test("[R1 미러] 공식 번호 검색 결과 = 서버 번호부의 진짜 안�
 
 test("[R1 검색] 기관 이름으로 찾는다 · 빈 검색어 = 0 · 엉뚱한 검색어 = 0 · 추천어는 2자부터", () => {
   assert.deepEqual(searchOfficialListings(CARD, "윤슬카드 고객센터").map((l) => l.number), ["02-0715-8800"]);
-  assert.deepEqual(searchOfficialListings(CARD, "금융감독기관 전화번호").map((l) => l.number), ["02-0700-3324"]);
-  assert.deepEqual(searchOfficialListings(CARD, "한빛 지방 검찰청").map((l) => l.number), ["02-0746-2108"]);
+  assert.deepEqual(searchOfficialListings(CARD, "금융감독원 전화번호").map((l) => l.number), ["02-0700-3324"]);
+  assert.deepEqual(searchOfficialListings(CARD, "중대범죄 수사청").map((l) => l.number), ["02-0746-2108"]);
+  assert.deepEqual(searchOfficialListings(CARD, "중수청").map((l) => l.number), ["02-0746-2108"]);
+  // 폐지된 검찰청은 검색에 나오지 않는다(PN2 — 현실과 같다).
+  assert.deepEqual(searchOfficialListings(CARD, "검찰청"), []);
   assert.deepEqual(searchOfficialListings(CARD, "   "), []);
   assert.deepEqual(searchOfficialListings(CARD, "날씨"), []);
   assert.deepEqual(searchOfficialListings("unknown", "윤슬"), []);
@@ -79,11 +82,11 @@ test("[R1 검색] 기관 이름으로 찾는다 · 빈 검색어 = 0 · 엉뚱�
 });
 
 test("[R1 번호 표시] 연락처가 없으니 번호가 보인다 — 건 번호 · 번호 라벨 · 기관 라벨 → 공식 번호", () => {
-  assert.equal(callDisplayNumber({ label: "금융감독기관 대표번호", dialed: "0207003324" }), "02-0700-3324");
+  assert.equal(callDisplayNumber({ label: "금융감독원 대표번호", dialed: "0207003324" }), "02-0700-3324");
   assert.equal(callDisplayNumber({ label: "02-0762-5513" }), "02-0762-5513");
-  const official = officialNumberForTitle(CARD, "금융감독기관 대표번호");
+  const official = officialNumberForTitle(CARD, "금융감독원 대표번호");
   assert.equal(official, "02-0700-3324");
-  assert.equal(callDisplayNumber({ label: "금융감독기관 대표번호", officialNumber: official }), "02-0700-3324");
+  assert.equal(callDisplayNumber({ label: "금융감독원 대표번호", officialNumber: official }), "02-0700-3324");
   assert.equal(callDisplayNumber({ label: "카드 배송 안내", officialNumber: officialNumberForTitle(CARD, "카드 배송 안내") }), "카드 배송 안내");
 });
 

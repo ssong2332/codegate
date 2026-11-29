@@ -56,7 +56,7 @@ test("[B1] fv-c5fj = 3통화 · 나감 incoming · 상담원 = 정당한 제3자
   assert.notEqual(c5fj.legs[1].callerLabel, c5fj.legs[0].callerLabel);
   // 통화 1 프롬프트 끝 규칙 = 다른 사람이 따로 걸어 온다(넘기기 아님).
   assert.ok(resolveSessionScenarioPrompt(SCENARIO, "fv-c5fj", 0)!.personaPrompt.includes(MULTI_CALL_LEG_END_INCOMING));
-  assert.ok(c5fj.reportLessons && c5fj.reportLessons.length === 4);
+  assert.ok(c5fj.reportLessons && c5fj.reportLessons.length === 5); // 4 + E4 수사기관 교육점(DECISIONS #264 D1)
 });
 
 test("[B2] 확인 전화는 대출 신청 화면 제출 뒤에만 — 미제출 = screen_pending · 참가자 끊기 뒤 callback도 같은 조건", () => {

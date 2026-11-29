@@ -58,7 +58,7 @@ const CIRCLE_LEAD_SURNAME = `(?:(^|[^가-힣])(?:${CIRCLE_SURNAME})(?=[○◯●
 const CIRCLE_HONORIFIC = new RegExp(`${CIRCLE_LEAD_SURNAME}[○◯●]{2,3}\\s*님`, "g");
 const CIRCLE_SSI = new RegExp(`${CIRCLE_LEAD_SURNAME}[○◯●]{2,3}\\s*씨(는|가|를)?\\s*(?:본인\\s*)?`, "g");
 const CIRCLE_SSI_PARTICLE: Record<string, string> = { 는: "은", 가: "이", 를: "을" };
-const CIRCLE_ORG = /[○◯●]{2,3}\s*(?=(?:지방)?(?:경찰서|경찰청|검찰청|지검|지청|법원|은행|카드|병원|구청|시청|군청|센터|본부|금융감독원|금감원))/g;
+const CIRCLE_ORG = /[○◯●]{2,3}\s*(?=(?:지방)?(?:경찰서|경찰청|검찰청|중대범죄수사청|수사청|지검|지청|법원|은행|카드|병원|구청|시청|군청|센터|본부|금융감독원|금감원))/g;
 const CIRCLE_TITLE = new RegExp(
   `(?:(${CIRCLE_SURNAME})(?=[○◯●]))?[○◯●]{2,3}\\s*(?=(?:수사관|검사|형사|팀장|과장|대리|주임|경위|경사|경장|순경|변호사|실장|부장))`,
   "g",

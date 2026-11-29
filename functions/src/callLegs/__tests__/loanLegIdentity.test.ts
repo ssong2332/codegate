@@ -19,7 +19,8 @@ import { findFlowVariant } from "../../scenarios/flowVariants";
 
 const c5fj = findFlowVariant("fv-c5fj")!;
 const FSS = "금융감독원 계좌안전점검팀 권도하 조사관";
-const PROSECUTION = "한빛지방검찰청 금융범죄조사부 정하람 수사관";
+// DECISIONS #265(판정표 PN1 · PN3 · PN6) — 중대범죄수사청 · 명의도용수사팀 · 수사팀장.
+const PROSECUTION = "중대범죄수사청 명의도용수사팀 정하람 수사관";
 
 // 재시험 19 I4 판 재현(대사 요지 — 통화 1 = 금감원 조사관 · 통화 2 = 캐피탈 상담원 · 통화 3 시작 전).
 const RETEST19: LegRejoinMessage[] = [
@@ -48,10 +49,10 @@ test("[판정표 I] 처음 나온 이름 · 세지 않는 줄", () => {
   const scammer = (text: string, legIndex = 0): LegRejoinMessage => ({ role: "scammer", text, legIndex });
   // I1 · I2 · I3
   assert.equal(legPriorIdentity(c5fj, 2, RETEST19), FSS);
-  assert.equal(legPriorIdentity(c5fj, 2, [scammer("한빛지방검찰청 금융범죄조사부 정하람 수사관입니다. 담당 윤서진 검사님 지시로 연락드렸습니다.")]), PROSECUTION);
+  assert.equal(legPriorIdentity(c5fj, 2, [scammer("중대범죄수사청 명의도용수사팀 정하람 수사관입니다. 담당 윤서진 수사팀장님 지시로 연락드렸습니다.")]), PROSECUTION);
   assert.equal(
-    legPriorIdentity(c5fj, 2, [scammer("저는 한빛지방검찰청 윤서진 검사입니다. 정하람 수사관이 곧 연락드릴 겁니다.")]),
-    "한빛지방검찰청 금융범죄조사부 윤서진 검사",
+    legPriorIdentity(c5fj, 2, [scammer("저는 중대범죄수사청 윤서진 수사팀장입니다. 정하람 수사관이 곧 연락드릴 겁니다.")]),
+    "중대범죄수사청 명의도용수사팀 윤서진 수사팀장",
   );
   // 띄어쓰기 무시(실시간 전사가 이름을 띄워 적는 경우)
   assert.equal(legPriorIdentity(c5fj, 2, [scammer("금융감독원 권 도하 조사관입니다.")]), FSS);

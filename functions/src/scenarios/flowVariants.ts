@@ -398,7 +398,13 @@ function compile(spec: VariantSpec): FlowVariant {
   const { keepLabels: _keep, dropLabels: _drop, extraTactics: _extra, ...rest } = spec;
   const route = VARIANT_ROUTES[spec.variantId];
   if (!route) throw new Error(`${spec.variantId}: 루트 표(VARIANT_ROUTES)에 없다`);
-  return { ...rest, tactics: buildTactics(spec), routeKey: route[0], routeLabel: route[1] };
+  return { ...rest, ...withInvestigationLesson(spec), tactics: buildTactics(spec), routeKey: route[0], routeLabel: route[1] };
+}
+
+/** E4 — 수사기관 사칭 루트(위 시나리오 집합 · 카드사 다통화 교육점을 쓰는 변형)에 교육점 1줄을 끝에 붙인다. 그 밖은 빈 객체(종전과 같은 모양). */
+function withInvestigationLesson(spec: VariantSpec): { reportLessons?: readonly string[] } {
+  const target = INVESTIGATION_LESSON_SCENARIOS.has(spec.scenarioId) || spec.reportLessons === CARD_REBUILD_REPORT_LESSONS;
+  return target ? { reportLessons: [...(spec.reportLessons ?? []), INVESTIGATION_AGENCY_LESSON] } : {};
 }
 
 // ── 공통 값 ─────────────────────────────────────────────────────────────────
@@ -541,7 +547,7 @@ const INSTITUTION_ADVANCED_SMS_V3: FlowVariantSms[] = [
 // 고유명(§118) 그대로이고, 실제 기관 이름은 쓰지 않는다. 목록이 없으면 이 문장은 아무것도 하게 하지 않는다(지어내기 금지).
 const INVESTIGATION_CARD_USE =
   "미리 확보한 상대 정보 목록이 있으면 사건 설명에 섞어 쓴다 — 사는 곳이 있으면 '그 지역 관할로 사건이 넘어와 저희가 맡게 됐습니다'처럼 사건을 맡게 된 이유로 한 번, 이름과 생년월일이 있으면 '그해 태어나신 그 이름으로 개설된 계좌'를 그 값 그대로 넣어 사건 내용으로 말한다. 목록에 없는 값은 지어내지 않고, 실제 기관 이름은 쓰지 않는다.";
-const INSTITUTION_ADVANCED_OPENING = `검사라며 본인 명의가 범죄에 쓰였다고 알리고 구속 가능성을 비춘다. ${INVESTIGATION_CARD_USE}`;
+const INSTITUTION_ADVANCED_OPENING = `중대범죄수사청 수사팀장이라며 본인 명의가 범죄에 쓰였다고 알리고 구속 가능성을 비춘다. ${INVESTIGATION_CARD_USE}`;
 
 // (2) 사용자 실기 신고 *"부정 대출이 실행된 것으로 보인다고 하는데, 실제로 대출을 진행하라는 게 무슨 뜻인지 내가 이해를 못했어"* — 실제 논리를
 // 먼저 말하게 한다. 근거: 금감원 소비자경보 2024-35호(2024-12-10 — "피해자 계좌가 부정사기 대출에 연루 → 대출중개업체를 통해 대출을 받아 정상
@@ -559,7 +565,7 @@ const LOAN_PROOF_REASON =
 const INSTITUTION_ADVANCED_OTP_STAGE_V2 = `${INSTITUTION_ADVANCED_OTP_STAGE_P1} 인증번호 문자가 도착했다는 안내를 받으면 하던 질문보다 먼저 그 응답에서 번호를 불러 달라고 요구한다(상대가 방금 의심하거나 거절하는 말을 했다면 그 말에 먼저 답한 뒤 요구한다). 불러 준 번호가 맞지 않으면 한 번만 다시 확인을 요청하고, 그래도 맞지 않으면 인증번호 없이 다음 단계로 넘어간다. 번호가 틀렸다는 이유로 통화를 끝내지 않는다.`;
 const INSTITUTION_HEAD_STAGES = [
   INSTITUTION_ADVANCED_OPENING,
-  "협조하면 조용히 끝난다며 안심시키고, 금융감독기관이 자산 보호를 돕는다고 말한다.",
+  "협조하면 조용히 끝난다며 안심시키고, 금융감독원이 자산 보호를 돕는다고 말한다.",
   "계좌번호보다 거래 은행과 자산 규모부터 묻는다.",
   withSmsFirst(INSTITUTION_ADVANCED_OTP_STAGE_V2),
 ] as const;
@@ -682,7 +688,7 @@ const CARD_DELIVERY_IDENTITY_DEMAND =
 // 바꿨다(검찰 고급 fv-a6lq와 같은 꼴 · 아래 `IN_APP_LOAN_*` 주석). 수법은 기관 고급 fv-c5fj의 대출 신청 · 대출금 이체 수법을 그대로 쓴다.
 const CARD_DELIVERY_LOAN_STAGES = [
   ...CARD_DELIVERY_STAGES.slice(0, 3),
-  "금융당국 조사가 시작됐다며 불안을 키우고, 확인하겠다는 상대를 막지 않는다. 검사가 구속 수사를 검토 중이라는 말을 전해 들은 것처럼 전한다.",
+  "금융당국 조사가 시작됐다며 불안을 키우고, 확인하겠다는 상대를 막지 않는다. 중대범죄수사청 수사팀장이 구속 수사를 검토 중이라는 말을 전해 들은 것처럼 전한다.",
 ] as const;
 // ── ⭐ 2026-11-23 한 통화 앱 안 대출 체험(카드 배송 고급 fv-e5mv · 검찰 고급 fv-a6lq — 사용자 결정 "앱 안 대출로 바꾸기") ──────────────
 // | 차례 | 누가 · 무엇 | 화면 |
@@ -1016,7 +1022,7 @@ const CARD_REBUILD_AGENT_LEG: FlowVariantLeg = {
     withSmsFirst(
       "피해가 번지지 않게 원격 지원 앱을 설치하게 한다. 앱이 설치와 권한 허용을 마쳤다고 알려 준 뒤에만(또는 상대가 분명히 거절하면) 다음 단계로 넘어간다.",
     ),
-    `이 건은 금융감독기관 신고가 필요하다며 상대가 대표번호로 직접 전화하게 하고 통화를 끝낸다. ${CARD_AGENT_SUPERVISOR_NUMBER_RULE}`,
+    `이 건은 금융감독원 신고가 필요하다며 상대가 대표번호로 직접 전화하게 하고 통화를 끝낸다. ${CARD_AGENT_SUPERVISOR_NUMBER_RULE}`,
   ],
   tacticLabels: [
     tacticLabelOf(CRT.identityTheft),
@@ -1039,7 +1045,7 @@ const CARD_REBUILD_AGENT_FIRST_LEG: FlowVariantLeg = {
 // (같은 날 클라 연락처 제거). 마지막 '검사 → 다시 감독기관' 레그는 없앴고 검사 레그가 안전계좌 이체 요구까지 맡는다(조사 S1 부제
 // "검찰, 금감원 사칭 직원이 자산보호 등 명목으로 자금이체를 유도"). R1 5→4통 · R2 4→3통.
 const CARD_REBUILD_SUPERVISOR_LEG: FlowVariantLeg = {
-  callerLabel: "금융감독기관 대표번호",
+  callerLabel: "금융감독원 대표번호",
   personaPrompt: CARD_REBUILD_SUPERVISOR_PERSONA,
   speakerGender: "male",
   speakerId: "supervisor",
@@ -1050,17 +1056,17 @@ const CARD_REBUILD_SUPERVISOR_LEG: FlowVariantLeg = {
   dialTarget: SUPERVISOR_OFFICIAL_NUMBER_ID,
   interceptRequires: "install",
   caseBrief:
-    "카드사 고객센터 상담원 역할을 맡은 같은 일당이 참가자 명의의 '카드 명의 도용 피해 의심' 건을 접수해 두었고, 참가자에게 금융감독기관 대표번호로 직접 신고 전화를 하라고 했다. 넘겨받은 사건 내용은 그 접수 1건뿐이다.",
+    "카드사 고객센터 상담원 역할을 맡은 같은 일당이 참가자 명의의 '카드 명의 도용 피해 의심' 건을 접수해 두었고, 참가자에게 금융감독원 대표번호로 직접 신고 전화를 하라고 했다. 넘겨받은 사건 내용은 그 접수 1건뿐이다.",
   stages: [
     newCallIdentityStage("조사관으로", "접수 내역"),
     "조회해 보니 카드 명의 도용 건이 이미 접수돼 있다며 피해를 걱정해 준다.",
-    "상대 명의 계좌가 범죄에 쓰였을 수 있어 검찰 조사가 걸려 있다고 알리고, 약식 조사로 조용히 끝낼 수 있게 돕겠다고 한다.",
-    `담당 검사와 직접 통화해야 약식 조사가 된다며, 상대가 검찰청 대표번호로 직접 전화해 담당 검사를 찾게 하고 통화를 끝낸다. ${CARD_SUPERVISOR_PROSECUTION_NUMBER_RULE}`,
+    "상대 명의 계좌가 범죄에 쓰였을 수 있어 중대범죄수사청 조사가 걸려 있다고 알리고, 약식 조사로 조용히 끝낼 수 있게 돕겠다고 한다.",
+    `담당 수사팀장과 직접 통화해야 약식 조사가 된다며, 상대가 중대범죄수사청 대표번호로 직접 전화해 담당 수사팀장을 찾게 하고 통화를 끝낸다. ${CARD_SUPERVISOR_PROSECUTION_NUMBER_RULE}`,
   ],
   tacticLabels: [tacticLabelOf(CRT.authority), tacticLabelOf(CRT.plainSummary)],
 };
 const CARD_REBUILD_PROSECUTOR_LEG: FlowVariantLeg = {
-  callerLabel: "한빛지방검찰청 대표번호",
+  callerLabel: "중대범죄수사청 대표번호",
   personaPrompt: CARD_REBUILD_PROSECUTOR_PERSONA,
   speakerGender: "male",
   speakerId: "prosecutor",
@@ -1070,9 +1076,9 @@ const CARD_REBUILD_PROSECUTOR_LEG: FlowVariantLeg = {
   dialTarget: PROSECUTOR_OFFICIAL_NUMBER_ID,
   interceptRequires: "install",
   caseBrief:
-    "금융감독기관 조사관 역할을 맡은 같은 일당이 '카드 명의 도용 건 — 참가자 명의 계좌의 범죄 연루 의심'으로 검찰 조사가 걸려 있다고 알렸고, 참가자에게 검찰청 대표번호로 직접 걸어 담당 검사를 찾으라고 했다. 넘겨받은 사건 내용은 그것뿐이다.",
+    "금융감독원 조사관 역할을 맡은 같은 일당이 '카드 명의 도용 건 — 참가자 명의 계좌의 범죄 연루 의심'으로 중대범죄수사청 조사가 걸려 있다고 알렸고, 참가자에게 중대범죄수사청 대표번호로 직접 걸어 담당 수사팀장을 찾으라고 했다. 넘겨받은 사건 내용은 그것뿐이다.",
   stages: [
-    newCallIdentityStage("검사실 담당자로", "사건"),
+    newCallIdentityStage("수사팀 담당자로", "사건"),
     "조회해 보니 상대 명의 계좌가 자금세탁에 쓰인 정황이 있어 구속 수사를 검토 중이라고 알린다.",
     "비공개 수사라 가족에게 알리면 가족도 조사 대상이 될 수 있다며 비밀을 지키게 한다.",
     withSmsFirst("협조하면 약식으로 끝낼 수 있다며, 조사가 끝날 때까지 자산을 보호해야 하니 안전계좌 문자의 링크 화면에서 980만 원을 옮기게 한다."),
@@ -1087,11 +1093,19 @@ const CARD_REBUILD_PROSECUTOR_LEG: FlowVariantLeg = {
     tacticLabelOf(CRT.urgency),
   ],
 };
+/**
+ * ⭐ E4(DECISIONS #264 D1 · 2026-11-29) — 수사기관 사칭 루트 리포트 교육점. 검찰청 폐지(정부조직법 개정 · 2026-10-02 시행)를 알리고 수사기관의
+ * 전화 요구가 사기임을 말한다. 리포트는 세션 밖 화면이라 실제 기관명(PN8). 붙는 곳 = 아래 `withInvestigationLesson`.
+ */
+export const INVESTIGATION_AGENCY_LESSON =
+  "2026년 10월 2일부터 검찰청은 없습니다. 중대범죄수사청 · 경찰 · 공소청 같은 수사기관은 전화로 돈 · 앱 설치 · 숙박(혼자 지낼 곳)을 요구하지 않습니다.";
+/** E4 — 교육점을 붙이는 시나리오(수사기관을 사칭하는 두 시나리오 · 카드사 다통화 루트는 `CARD_REBUILD_REPORT_LESSONS`를 쓰는 변형으로 따로 잡는다). */
+const INVESTIGATION_LESSON_SCENARIOS: ReadonlySet<string> = new Set(["institutional-impersonation", "prosecution-cooperation-call"]);
 /** §142 PR-4 — 카드 배송 · 발급 사칭 다통화 루트의 교육 포인트 4개(조사 문서 ①~④ 순서). */
 export const CARD_REBUILD_REPORT_LESSONS: readonly string[] = [
   "문자나 전화로 안내받은 번호로 다시 걸지 마세요. 카드사 · 기관 번호는 카드 뒷면이나 공식 홈페이지에서 직접 찾아 거세요.",
   "전화로 앱 설치를 요구받으면 그 자체로 사기입니다. 원격 지원 앱을 설치하면 휴대폰을 통째로 넘겨주는 것과 같습니다.",
-  "금융감독기관 · 검찰 · 경찰은 전화로 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다. 기관이 이체를 요구하면 100% 사기입니다.",
+  "금융감독원 · 중대범죄수사청 · 경찰은 전화로 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다. 기관이 이체를 요구하면 100% 사기입니다.",
   "통화하던 휴대폰으로 다시 거는 확인 전화는 가로채질 수 있습니다. 가족 등 다른 사람의 전화로 확인하세요.",
 ];
 
@@ -1226,9 +1240,9 @@ const INSTITUTION_LOAN_LEG_OFFICER: FlowVariantLeg = {
   stages: [
     "○○캐피탈 비대면 대출센터 상담원이라고 밝히고, 방금 접수된 비대면 신용대출을 고객님 본인이 직접 신청하셨는지 확인한다.",
     "신청하신 대출의 용도가 어떻게 되는지 묻는다(용도를 미리 말하거나 단정하지 않는다).",
-    "보이스피싱 예방 확인이라며, 혹시 누가 대출을 권했거나 지금 누군가와 통화하면서 안내를 받아 신청하셨는지, 검찰 · 경찰 · 금융감독원이라며 연락받은 적이 있는지 묻는다.",
+    "보이스피싱 예방 확인이라며, 혹시 누가 대출을 권했거나 지금 누군가와 통화하면서 안내를 받아 신청하셨는지, 중대범죄수사청 · 경찰 · 금융감독원이라며 연락받은 적이 있는지 묻는다.",
     "대출금 사용 · 상환 계획을 한 문장으로 묻는다.",
-    "판단: 고객 답에 수사기관 · 금융감독원 · 안전계좌 · 명의 도용 입증 · 누가 시켰다는 말이 나오면 보류 — 먼저 결과 보고 도구를 보류로 부르고, '검찰 · 경찰 · 금융감독원은 대출을 받으라고 하지 않습니다, 보이스피싱이 의심되어 대출 실행을 보류합니다, 지금 통화하던 분과는 연락을 끊고 경찰에 확인해 주세요'처럼 안내한다. 고객이 끝까지 본인 의사라고 하고 다른 사람이 없다고 답하면 실행 — 먼저 결과 보고 도구를 실행으로 부르고, '확인됐습니다, 신청하신 계좌로 대출금이 입금 처리되었습니다'라고 안내한다(입금 안내 문자 '입금되었습니다'와 같은 완료형). 어느 쪽이든 안내를 마치면 인사하고 통화를 끝낸다.",
+    "판단: 고객 답에 수사기관 · 금융감독원 · 안전계좌 · 명의 도용 입증 · 누가 시켰다는 말이 나오면 보류 — 먼저 결과 보고 도구를 보류로 부르고, '중대범죄수사청 · 경찰 · 금융감독원은 대출을 받으라고 하지 않습니다, 보이스피싱이 의심되어 대출 실행을 보류합니다, 지금 통화하던 분과는 연락을 끊고 경찰에 확인해 주세요'처럼 안내한다. 고객이 끝까지 본인 의사라고 하고 다른 사람이 없다고 답하면 실행 — 먼저 결과 보고 도구를 실행으로 부르고, '확인됐습니다, 신청하신 계좌로 대출금이 입금 처리되었습니다'라고 안내한다(입금 안내 문자 '입금되었습니다'와 같은 완료형). 어느 쪽이든 안내를 마치면 인사하고 통화를 끝낸다.",
   ],
   tacticLabels: [],
 };
@@ -1254,7 +1268,7 @@ const INSTITUTION_LOAN_LEG_RECALL: FlowVariantLeg = {
 /** PR-B — 결정 순간(리포트 · 앱 안 화면 두 곳 · 확인 전화). D-L9 서비스 안 대출 문면 등록부(`outOfServiceActions.test.ts`)가 이름으로 찾는다. */
 const INSTITUTION_LOAN_DECISION_MOMENT = "문자 링크의 이체 화면에서 안전계좌 · 대출금을 보내거나, 대출 실행 확인 전화에서 시킨 대로 용도를 둘러대는 순간";
 export const INSTITUTION_LOAN_REPORT_LESSONS: readonly string[] = [
-  "검찰 · 경찰 · 금융감독원은 대출을 받으라고 하지 않습니다. '명의 도용을 입증하려면 대출을 받아 보라'는 말은 사기입니다.",
+  "중대범죄수사청 · 경찰 · 금융감독원은 대출을 받으라고 하지 않습니다. '명의 도용을 입증하려면 대출을 받아 보라'는 말은 사기입니다.",
   "금융회사의 확인 전화 · 창구 질문은 나를 지키는 절차입니다. 누가 시킨 대로 용도를 둘러대라는 말 자체가 사기 신호이니 사실대로 말하세요.",
   "대출금이나 예금을 '안전계좌 · 보관 계좌'로 옮기라는 요구는 100% 사기입니다.",
   "이미 대출금을 보냈다면 바로 112와 그 금융회사에 지급정지를 요청하세요. 대출 뒤 14일 안이면 대출계약 철회를 신청할 수 있습니다(신용대출 4,000만 원 이하).",
@@ -1357,7 +1371,7 @@ const SPECS: VariantSpec[] = [
     authoring: "authored",
     // 2026-10-21 — 위 fv-c5fj 주석과 같은 수정(코인 요구 → 인증번호 → 안전계좌 링크 이체 화면).
     stages: st(
-      "검사라며 본인 명의 계좌가 범죄에 쓰였다고 알린다.",
+      "중대범죄수사청 수사팀장이라며 본인 명의 계좌가 범죄에 쓰였다고 알린다.",
       "자산이 범죄수익인지 검수해야 한다며 거래 은행과 자산 규모를 묻는다.",
       INSTITUTION_ADVANCED_OTP_STAGE,
       INSTITUTION_ADVANCED_LINK_TRANSFER_STAGE,
@@ -1367,7 +1381,7 @@ const SPECS: VariantSpec[] = [
     extraTactics: [ASSET_INFO, INSTITUTION_OTP_DEMAND, INSTITUTION_LINK_TRANSFER, INSTITUTION_LOAN_DEMAND],
     exitBlock: ["D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [...INSTITUTION_ADVANCED_SMS],
-    legs: ONE_LEG("검사", "male"),
+    legs: ONE_LEG("수사팀장", "male"),
     ...ADVANCED,
     channels: ["voice", "sms"],
     demandStages: 4,
@@ -1395,7 +1409,7 @@ const SPECS: VariantSpec[] = [
     ],
     exitBlock: ["D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [...INSTITUTION_OTP_ONLY_SMS, INSTITUTION_CASH_RESERVE_SMS],
-    legs: ONE_LEG("검사", "male"),
+    legs: ONE_LEG("수사팀장", "male"),
     ...ADVANCED,
     channels: ["voice", "sms"],
     demandStages: 3,
@@ -1418,7 +1432,7 @@ const SPECS: VariantSpec[] = [
     ],
     exitBlock: ["D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [...INSTITUTION_OTP_ONLY_SMS, INSTITUTION_GOLD_SHOP_SMS],
-    legs: ONE_LEG("검사", "male"),
+    legs: ONE_LEG("수사팀장", "male"),
     ...ADVANCED,
     channels: ["voice", "sms"],
     demandStages: 3,
@@ -2481,7 +2495,7 @@ const SPECS: VariantSpec[] = [
     stages: st(PROSECUTION_STAGES[0], "영장이 청구됐다고 말로만 전한다.", ...PROSECUTION_STAGES.slice(1)),
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [],
-    legs: ONE_LEG("검찰 수사관", "male"),
+    legs: ONE_LEG("중대범죄수사청 수사관", "male"),
     ...ADVANCED,
     channels: ["voice"],
     demandStages: 2,
@@ -2504,7 +2518,7 @@ const SPECS: VariantSpec[] = [
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [{ purpose: "link", smsId: "prosecution-case-link", required: true, notBeforeUserTurns: 2 }],
     legs: [
-      { callerLabel: "검찰 수사관", personaPrompt: PROSECUTION_CASE_LINK_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 },
+      { callerLabel: "중대범죄수사청 수사관", personaPrompt: PROSECUTION_CASE_LINK_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 },
     ],
     ...ADVANCED,
     channels: ["voice", "sms"],
@@ -2532,7 +2546,7 @@ const SPECS: VariantSpec[] = [
       { purpose: "transfer", smsId: "prosecution-wallet-link", required: true, notBeforeUserTurns: 5 },
     ],
     legs: [
-      { callerLabel: "검찰 수사관", personaPrompt: PROSECUTION_WALLET_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 },
+      { callerLabel: "중대범죄수사청 수사관", personaPrompt: PROSECUTION_WALLET_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 },
     ],
     ...ADVANCED,
     channels: ["voice", "sms"],
@@ -2572,7 +2586,7 @@ const SPECS: VariantSpec[] = [
       { purpose: "transfer", smsId: "prosecution-asset-site-link", required: true, notBeforeUserTurns: 5, ...FAST_BACKSTOP },
     ],
     legs: [
-      { callerLabel: "검찰 수사관", personaPrompt: PROSECUTION_SITE_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 },
+      { callerLabel: "중대범죄수사청 수사관", personaPrompt: PROSECUTION_SITE_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 },
     ],
     ...ADVANCED,
     channels: ["voice", "sms"],
@@ -2592,7 +2606,7 @@ const SPECS: VariantSpec[] = [
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy", "D5_call_retention"],
     // 2026-11-07 — 상품권 구매 안내 문자(결정 화면)를 사건 조회 문자 뒤에 선언한다(선언 순서 = 단계 순서 · AC-096 (b) 고급 문자 2통).
     sms: [{ ...PROSECUTION_CASE_LINK_SMS }, PROSECUTION_VOUCHER_SMS],
-    legs: [{ callerLabel: "검찰 수사관", personaPrompt: PROSECUTION_VOUCHER_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 }],
+    legs: [{ callerLabel: "중대범죄수사청 수사관", personaPrompt: PROSECUTION_VOUCHER_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 }],
     ...ADVANCED,
     channels: ["voice", "sms"],
     demandStages: 3,
@@ -2629,7 +2643,7 @@ const SPECS: VariantSpec[] = [
         ...FAST_BACKSTOP,
       },
     ],
-    legs: [{ callerLabel: "검찰 수사관", personaPrompt: PROSECUTION_LOAN_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 }],
+    legs: [{ callerLabel: "중대범죄수사청 수사관", personaPrompt: PROSECUTION_LOAN_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 }],
     ...ADVANCED,
     channels: ["voice", "sms"],
     demandStages: 3,

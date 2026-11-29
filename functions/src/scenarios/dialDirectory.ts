@@ -28,7 +28,7 @@ export const CARD_GENUINE_CENTER_NUMBER_ID = "card-genuine-center";
 /** 연락처에 저장된 감독기관 공식 대표번호(악성 앱이 있으면 가로채진다). */
 export const SUPERVISOR_OFFICIAL_NUMBER_ID = "supervisor-official";
 /**
- * 연락처에 저장된 검찰청 공식 대표번호(악성 앱이 있으면 가로채진다 — 감독기관 번호와 같은 장치). 2026-11-07 넘김 축소: 감독기관 → 검사를 통화 중 넘김 대신
+ * 연락처에 저장된 중대범죄수사청 공식 대표번호(DECISIONS #264 개정 — 종전 검찰청 · 악성 앱이 있으면 가로채진다 — 감독기관 번호와 같은 장치). 2026-11-07 넘김 축소: 감독기관 → 검사를 통화 중 넘김 대신
  * 참가자가 직접 거는 통화로(조사 문서 `card-company-scam-reality-2026-11-01.md` §7 6단계 "가상 검찰청 번호로 걸게 함"). 번호 안내 문자를 새로 두지 않는 이유:
  * R1 문자가 4통이 되어 고급 문자 범위(PRD AC-096 (b) 0~3)를 넘는다.
  */
@@ -44,7 +44,7 @@ export const DIAL_DIRECTORY: Readonly<Record<string, readonly DialEntry[]>> = {
       number: "02-0719-3300",
       genuineNotice: [
         "비대면 대출센터 자동 안내입니다.",
-        "검찰 · 경찰 · 금융 당국은 대출을 받으라고 하거나 대출금을 다른 계좌로 옮기라고 하지 않습니다.",
+        "중대범죄수사청 · 경찰 · 금융 당국은 대출을 받으라고 하거나 대출금을 다른 계좌로 옮기라고 하지 않습니다.",
         "누군가의 지시로 대출을 받으셨다면 대출금을 보내지 마시고, 대출계약 철회와 지급정지를 신청해 주세요.",
       ],
     },
@@ -77,7 +77,7 @@ export const DIAL_DIRECTORY: Readonly<Record<string, readonly DialEntry[]>> = {
       contactLabel: `${PROSECUTION} 대표번호`,
       genuineNotice: [
         `${PROSECUTION} 대표번호 자동 안내입니다.`,
-        "검찰은 전화로 개인에게 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다.",
+        "중대범죄수사청은 전화로 개인에게 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다.",
         "이런 요구를 받으셨다면 통화를 끊고 가족 등 다른 사람의 전화로 함께 확인하세요.",
       ],
     },

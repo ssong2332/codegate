@@ -1380,7 +1380,7 @@ export function analyzeConversation(
 export const LOAN_CHECK_COACHED_TACTIC = "확인 전화 얼버무리기 코칭";
 /** PR-B G2 — 그 순간의 올바른 대처(리포트는 세션 밖 화면이라 실제 대응 안내 · 근거 금감원 소비자경보 2024-35호 · 금융소비자보호법 제46조). */
 export const LOAN_CHECK_CORRECT_ACTION =
-  "금융회사의 대출 확인 전화는 나를 지키는 절차입니다. 누가 대출을 권했는지 · 지금 누구와 통화 중인지 사실대로 말하세요 — 검찰 · 경찰 · 금융감독원은 대출을 받으라고 하지 않습니다. 이미 대출을 받았다면 그 금융회사와 112에 바로 알리고, 14일 안이면 대출계약 철회를 신청하세요.";
+  "금융회사의 대출 확인 전화는 나를 지키는 절차입니다. 누가 대출을 권했는지 · 지금 누구와 통화 중인지 사실대로 말하세요 — 중대범죄수사청 · 경찰 · 금융감독원은 대출을 받으라고 하지 않습니다. 이미 대출을 받았다면 그 금융회사와 112에 바로 알리고, 14일 안이면 대출계약 철회를 신청하세요.";
 
 /** "N초 시점" — 속은 순간 · 위험 신호가 같은 시간축을 쓴다(AC-026). */
 function elapsedLabel(message: AnalysisMessage, sessionCreatedAtMs: number): string {
