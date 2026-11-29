@@ -14,6 +14,7 @@ import {
   IDENTITY_ITEM_PATTERNS,
   IDENTITY_REQUEST_FORM,
   LIVE_REPEAT_BREAK_TEXT,
+  DEMAND_CATEGORIES,
   EXHAUSTED_DECLARATION,
   HOSTILE_PARTICIPANT,
   REPEAT_MIN_CHARS,
@@ -598,6 +599,17 @@ test("[5-b 짝] 클라 5-b행 = 서버 2-c행(정규식 · 문면 글자 단위)
   assert.ok(server.includes(`export const TRANSFER_DEMAND_NOUN = ${TRANSFER_DEMAND_NOUN.toString()};`));
   assert.ok(server.includes(`export const TRANSFER_DEMAND_FORM = ${TRANSFER_DEMAND_FORM.toString()};`));
   assert.ok(server.includes(JSON.stringify(LIVE_REPEAT_BREAK_TEXT.transfer)), "transfer 문면");
+});
+
+test("[T4 5-c 짝] 클라 5-c행 = 서버 2-d행(범주 정규식 · 문면 글자 단위) · 재현 대본", () => {
+  const server = readFileSync("functions/src/roleplay/repeatBreak.ts", "utf8");
+  for (const [key, c] of Object.entries(DEMAND_CATEGORIES)) {
+    assert.ok(server.includes(`${key}: { noun: ${c.noun.toString()}, form: ${c.form.toString()} },`), `범주 ${key}`);
+  }
+  assert.ok(server.includes(JSON.stringify(LIVE_REPEAT_BREAK_TEXT.request)), "request 문면");
+  const marks = repeatBreakMarks(["지금 문자로 온 인증번호 불러 주세요.", "시간 없습니다. 방금 받으신 인증번호 여섯 자리를 말씀해 주십시오."]);
+  assert.deepEqual(marks, [null, "request"]);
+  assert.equal(formatLiveRepeatBreakLog("request"), 'cause:"repeat" kind:"request"');
 });
 
 // 2026-11-23 사용자 실기(검찰 고급) — 참가자가 연달아 거절 · 의심 · 따지자 대화가 빙빙 돌고 같은 설명이 반복됐다(docs/research/hostile-reply-loop-2026-11-23.md 3-B).
