@@ -74,6 +74,7 @@ const SESSION_SURFACE_REGISTRY: Record<string, SurfaceRole> = {
   "src/components/PageToc.tsx": "not-in-session", // 긴 페이지 "목록" 토글(UX D-140) — 시나리오 선택 · 리포트 · 고지 화면(세션 밖). 훈련 화면 금지는 G-TOC7
   "src/components/CardAccountFields.tsx": "not-in-session", // 2026-11-08 "내 정보" 블록 안 거래 은행 · 잔액 칸(난이도 화면 — 세션 전)
   "src/components/PersonaCardInputFields.tsx": "not-in-session", // §88 UX D-131 "내 정보" 선택 입력(난이도 · 챌린지 만들기 — 세션 전)
+  "src/components/ChallengeCustomFields.tsx": "not-in-session", // W6+c 챌린지 만들기 '통화 내용 맞추기'(세션 전)
   "src/components/CallExtraSheets.tsx": "in-session", // 2026-10-27 통화 부가 기능 시트(통화 셸)
   "src/components/IosCallControls.tsx": "in-session", // 2026-10-27 iOS 26 통화 버튼 묶음(통화 셸)
   "src/components/OneUiCallControls.tsx": "in-session", // 2026-10-27 One UI 9 통화 버튼 묶음 · 더 보기 시트(통화 셸)
@@ -118,8 +119,8 @@ test("[T187/G436] 세션 표면 등록부 = src/components/*.tsx ∪ src/app/ses
   // → 2026-10-27 33(+OneUiCallControls — One UI 9 통화 버튼 묶음) → 35(+CallExtraSheets · IosCallControls — 통화 부가 기능 · iOS 26)
   // → BA-1 2026-11-01 36(+BankAppOverlay — 통화 중 훈련용 홈 · 내 은행 앱) → 2026-11-01 37(+LogoutButton — 훈련 유형 선택 하단 로그아웃) → §142 38(+CallLegScreens — 통화 사이 화면)
   // → 2026-11-07 40(+BankAuthSheet · WithdrawAccountSheet — 이체 생체 인증 · 출금 계좌 선택 시트) → 2026-11-08 41(+CardAccountFields — 카드 거래 은행 · 잔액 칸)
-  // → §144 42(+VoiceProfileList — 저장한 목소리 목록) → §143.22 43(+CloneWarmWait — 목소리 준비 대기 화면)
-  assert.equal(Object.keys(SESSION_SURFACE_REGISTRY).length, 43);
+  // → §144 42(+VoiceProfileList — 저장한 목소리 목록) → §143.22 43(+CloneWarmWait — 목소리 준비 대기 화면) → W6+c 44(+ChallengeCustomFields)
+  assert.equal(Object.keys(SESSION_SURFACE_REGISTRY).length, 44);
 });
 
 // ── G451 — 등록부 2벌(G436 · T86)이 최상위 `src/components/*.tsx`만 훑으므로, 하위 디렉터리에 컴포넌트를 두면
