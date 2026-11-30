@@ -1,10 +1,9 @@
 // 복제 목소리 합성 스트림(Architecture.md §143.6 · §143.10) — Live 출력 전사를 조각으로 잘라 GPT-SoVITS(Modal WSS)에 보내고 PCM을 받는다.
 // 재생 · 반이중 · 끊기 대기는 GeminiVoiceSession의 기존 재생 큐가 맡는다(이 모듈은 받은 PCM을 넘기기만 한다).
 //
-// 자르기 판정표 C(§143.6):
+// 자르기 판정표 C(§143.6 · 2026-11-30 개정 — 쉼표 · 첫 조각 25자에서 자르지 않는다: 쉼표 조각마다 따로 합성하면 말이 끊겨 들린다(VQ 청취))
 // | 행 | 조건 | 자르는 곳 |
-// | C1 | 이 턴 첫 조각 | 첫 `.?!` · (8자 이상이면) 첫 `,` · 25자 중 먼저 |
-// | C2 | 다음 조각 | 첫 `.?!` · 60자 중 먼저 |
+// | C1 | 조각(턴 첫 조각 포함) | 첫 `.?!` · 60자 중 먼저 — 문장 단위 |
 // | C3 | 턴 끝(`final`) | 남은 글 전부 |
 // | C4 | 위 어디에도 안 닿음 | 자르지 않고 기다린다 |
 export const CLONE_TTS_SAMPLE_RATE = 32000;
@@ -28,20 +27,16 @@ export function connectTimeoutMs(cloneCall: boolean): number {
 const END = /[.?!…。？！]/;
 
 /** 버퍼에서 보낼 조각 하나를 떼어 낸다. null = 아직 보낼 것 없음. */
-export function takeTtsChunk(buffer: string, firstOfTurn: boolean, final: boolean): { chunk: string; rest: string } | null {
+export function takeTtsChunk(buffer: string, final: boolean): { chunk: string; rest: string } | null {
   const text = buffer.replace(/^\s+/, "");
   if (!text) return null;
-  const limit = firstOfTurn ? 25 : 60;
+  const limit = 60;
   let cut = -1;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (END.test(ch)) {
       // 마침표 여럿(…, ?!)은 한 덩어리로
       while (i + 1 < text.length && END.test(text[i + 1])) i++;
-      cut = i + 1;
-      break;
-    }
-    if (firstOfTurn && ch === "," && i + 1 >= 8) {
       cut = i + 1;
       break;
     }
@@ -79,7 +74,6 @@ export class CloneTtsStream {
   private sock: Sock | null = null;
   private ready = false;
   private buffer = "";
-  private firstOfTurn = true;
   /** 턴이 끝났는데 아직 못 보낸 꼬리가 있다 — 앞 조각이 끝나면 문장부호 없이도 보낸다(C3). */
   private flushTail = false;
   private nextId = 1;
@@ -202,7 +196,6 @@ export class CloneTtsStream {
   /** 끼어들기 · 사고 문장 차단 — 대기 · 진행 중 합성 전부 버린다. */
   cancel() {
     this.buffer = "";
-    this.firstOfTurn = true;
     this.flushTail = false;
     this.acceptFrom = this.nextId;
     const had = this.inFlight.size > 0;
@@ -239,16 +232,14 @@ export class CloneTtsStream {
   private pump(final: boolean) {
     if (!this.ready || !this.sock) return;
     while (this.inFlight.size === 0) {
-      const t = takeTtsChunk(this.buffer, this.firstOfTurn, final || this.flushTail);
+      const t = takeTtsChunk(this.buffer, final || this.flushTail);
       if (!t) {
         if (this.flushTail && !this.buffer.trim()) {
           this.flushTail = false;
-          this.firstOfTurn = true; // 다음 턴은 다시 C1
         }
         return;
       }
       this.buffer = t.rest;
-      this.firstOfTurn = false;
       const text = this.handlers.guard(t.chunk);
       if (!text) continue;
       const id = this.nextId++;

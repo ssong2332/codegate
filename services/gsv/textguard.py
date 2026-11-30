@@ -39,3 +39,14 @@ def gen_params(raw) -> dict:
             v = min(hi, max(lo, v))
             out[k] = int(v) if k == "top_k" else float(v)
     return out
+
+
+# ⛔ GPT-SoVITS가 참조 글 · 합성 글을 print로 찍는다(2026-11-30 VQ 실측 — 운영 로그에 표시 줄 54 · 108건) — 그 두 모듈의 print만 끈다.
+# 전역 stdout 돌리기는 다른 스레드의 우리 _log까지 삼켜서 쓰지 않는다.
+LIBRARY_PRINT_MODULES = ("TTS_infer_pack.TTS", "TTS_infer_pack.TextPreprocessor")
+
+
+def mute_library_print():
+    import importlib
+    for name in LIBRARY_PRINT_MODULES:
+        importlib.import_module(name).print = lambda *a, **k: None
