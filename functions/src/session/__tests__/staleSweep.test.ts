@@ -30,7 +30,7 @@ test("[재현] createSession 뒤 버려진 세션(3시간 전 생성 · 대화 0
   assert.ok((END_SESSION_ALLOWED_REASONS as readonly string[]).includes(STALE_SESSION_END_REASON));
 });
 
-test("[S1] 이미 끝난 세션 · 클론 대기(created) · 상태 부재는 건드리지 않는다", () => {
+test("[S1] 이미 끝난 세션 · 사전 세션(created — 판정표 C가 따로 본다) · 상태 부재는 active 판정표가 건드리지 않는다", () => {
   const old = NOW - 24 * 60 * MIN;
   for (const status of ["ended", "created", undefined, "ACTIVE"]) {
     assert.deepEqual(judgeStaleSession({ status, createdAtMs: old }, NOW), { action: "keep", row: "S1" }, String(status));
@@ -84,10 +84,12 @@ test("[배선] 예약 함수 export · 쿼리 limit · 트랜잭션 재판정 ·
   assert.match(readRepo("functions/src/index.ts"), /export \{ endStaleSessions \} from "\.\/session\/staleSweepSchedule";/);
   const src = readRepo("functions/src/session/staleSweepSchedule.ts");
   assert.match(src, /onSchedule\("every 60 minutes"/);
-  assert.match(src, /\.where\("status", "==", "active"\)/);
+  assert.match(src, /\.where\("status", "==", status\)/);
+  assert.match(src, /sweep\("active", staleSessionCreatedBeforeMs\(nowMs\), judgeActive\)/);
+  assert.match(src, /const judgeActive: Judge =[^;]*judgeStaleSession\(/);
   assert.match(src, /\.orderBy\("createdAt", "asc"\)/);
   assert.match(src, /\.limit\(STALE_SESSION_SWEEP_LIMIT\)/);
-  assert.match(src, /runTransaction[\s\S]*tx\.get\(doc\.ref\)[\s\S]*judgeStaleSession[\s\S]*tx\.update/);
+  assert.match(src, /runTransaction[\s\S]*tx\.get\(doc\.ref\)[\s\S]*judge\(data, fresh\.updateTime\?\.toMillis\(\), Date\.now\(\)\)[\s\S]*tx\.update/);
   assert.doesNotMatch(src, /^import .*(\.\.\/report|\.\.\/llm|\.\.\/roleplay|\.\.\/voice|\.\/index)/m);
   assert.ok(STALE_SESSION_SWEEP_LIMIT > 0 && STALE_SESSION_SWEEP_LIMIT <= 500);
   const indexes = JSON.parse(readRepo("firestore.indexes.json")) as {
