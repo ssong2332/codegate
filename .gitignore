@@ -37,3 +37,6 @@ functions/.secret.local
 
 # Python 바이트코드(services/gsv 시험)
 __pycache__/
+
+# 오케스트레이터 현황판·인수인계 메모(로컬 전용)
+.artifacts/
