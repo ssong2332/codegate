@@ -76,6 +76,8 @@ class Gsv:
         sys.path[:0] = [GSV, os.path.join(GSV, "GPT_SoVITS")]
         from TTS_infer_pack.TTS import TTS, TTS_Config
         from faster_whisper import WhisperModel
+        from textguard import mute_library_print
+        mute_library_print()  # ⛔ 라이브러리가 녹음 글을 로그에 찍지 않게
         cfg = TTS_Config("GPT_SoVITS/configs/tts_infer.yaml")
         cfg.device, cfg.is_half = "cuda", True  # fp16 확정(2026-11-26 사용자 결정)
         cfg.update_version("v2Pro")

@@ -151,3 +151,38 @@ class BootStateTest(unittest.TestCase):  # §143.22 판정표 BS — 기동 단�
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MuteLibraryPrintTest(unittest.TestCase):  # ⛔ 라이브러리가 녹음 글을 로그에 찍지 않는다(2026-11-30 VQ 발견)
+    def test_mutes_module_print_only(self):
+        import contextlib, io, sys, types
+        from textguard import LIBRARY_PRINT_MODULES, mute_library_print
+        fakes = {}
+        for name in ("TTS_infer_pack", *LIBRARY_PRINT_MODULES):
+            m = types.ModuleType(name)
+            exec("def say(t):\n    print('참조 글:', t)\n", m.__dict__)  # 라이브러리처럼 모듈 전역 print를 부른다
+            fakes[name] = m
+        saved = {k: sys.modules.get(k) for k in fakes}
+        sys.modules.update(fakes)
+        try:
+            mute_library_print()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                for name in LIBRARY_PRINT_MODULES:
+                    fakes[name].say("안녕하세요")
+                print("ours")  # 우리 print(_log)는 그대로
+            self.assertEqual(out.getvalue(), "ours\n")
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
+
+    def test_wiring(self):  # 운영 · 실측 앱 모두 TTS를 읽자마자 끈다
+        here = os.path.dirname(os.path.abspath(__file__))
+        for f in [f for f in ("app.py", "bench_app.py") if os.path.exists(os.path.join(here, f))]:  # bench_app = 실측 브랜치에만
+            src = open(os.path.join(here, f), encoding="utf-8").read()
+            i, j = src.index("from TTS_infer_pack.TTS import"), src.index("mute_library_print()")
+            self.assertLess(j - i, 200, f)
+            self.assertLess(j, src.index("TTS(cfg)"), f)
