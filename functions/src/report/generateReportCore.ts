@@ -54,6 +54,7 @@ import { personaCardKind } from "../scenarios/personaCardCatalog";
 import { findDialEntry } from "../scenarios/dialDirectory";
 import { buildTacticPremiseText } from "./tacticPremise";
 import { isAmountComparison } from "../roleplay/screenAction";
+import { dropVerbalTransferMoments } from "./verbalTransferClaim";
 import { resolveParticipantHangup } from "./participantHangup";
 import { resolveScreenHeld } from "./screenHeld";
 import { replayCallLegs } from "./replayCallLegs";
@@ -327,7 +328,20 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     mockSources,
     // T123 — 경로 A 승격이 이미 병합된 배열을 넘긴다(제출 0건이면 `verify.deceivedMoments`와
     // 동일한 값이라 이 기능 도입 전 산출과 한 바이트도 다르지 않다).
-    smsLandingSubmits.deceivedMoments,
+    // 2026-11-30 판정표 VT(`verbalTransferClaim.ts`) — 이체 화면을 보냈는데 제출 0이면 말로만 보낸 답은 속은 순간이 아니다.
+    dropVerbalTransferMoments({
+      scenarioId: session.scenarioId,
+      moments: smsLandingSubmits.deceivedMoments,
+      replies: messages,
+      offeredLandingIds: [
+        ...smsSources.flatMap((s) => (s.fakeLandingId ? [s.fakeLandingId] : [])),
+        ...mockScreenMessages.flatMap((m) => (m.role === "scammer" ? (m.landingIds ?? []) : [])),
+      ],
+      submittedLandingIds: [
+        ...smsSources.flatMap((s) => (s.fakeLandingId && s.landingSubmittedAtMs !== undefined ? [s.fakeLandingId] : [])),
+        ...mockSources.flatMap((m) => (m.submittedAtMs !== undefined ? [m.landingId] : [])),
+      ],
+    }),
     mockScreenMessages,
     reportTimeBaseMs,
     MOCK_SCREENS[session.scenarioId] ?? [],
