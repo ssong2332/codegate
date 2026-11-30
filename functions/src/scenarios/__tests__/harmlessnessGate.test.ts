@@ -718,6 +718,7 @@ const SCENARIO_MODULE_INVENTORY: Record<string, string> = {
   "personaCardCatalog.ts": "scanned (personaCard 도메인 — 라벨 · 시 · 도 선택지 · 대출 프롬프트 일반명)",
   // §142 — 카드사 고급 재구성 레그 페르소나 · 수법(FLOW_VARIANTS의 legs · tactics · 레그별 합성 페르소나 경유) · 다이얼 번호부(dialDirectory 도메인).
   "cardRebuildLegs.prompt.ts": "scanned (FLOW_VARIANTS 경유 — 다통화 레그 페르소나 · 수법 · 레그별 합성 페르소나)",
+  "chainImpersonationLegs.prompt.ts": "scanned (FLOW_VARIANTS 경유 — E6(DECISIONS #267) 연쇄 사칭 레그 페르소나 · 수법)",
   "dialDirectory.ts": "scanned (dialDirectory 도메인 — 연락처 이름 · 진짜 기관 자동 안내 문구)",
 };
 

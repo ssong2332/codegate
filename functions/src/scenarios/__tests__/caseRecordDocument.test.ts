@@ -95,7 +95,7 @@ test("[§106 R2] 무해성 — 실존 기관명 · 긴 숫자열 0 · 공문서 
   assert.deepEqual(texts.filter((t) => /https?:\/\/|www\.|\.(kr|com|go)\b/.test(t)), [], "주소 꼴");
   assert.deepEqual(
     item().recordDocument!.caseRows.map((row) => row.label),
-    ["사건번호", "진행 상태", "죄명", "담당 부서", "담당 검사", "담당 수사관"],
+    ["사건번호", "진행 상태", "죄명", "담당 부서", "담당 수사팀장", "담당 수사관"],
   );
   // 역검증 — 같은 검사식이 실존 기관명을 실제로 잡는다.
   assert.ok(REAL_WORLD_INSTITUTION_NAMES.some((name) => "OO지방검찰청".includes(name)));
@@ -155,27 +155,27 @@ const KNOWN_REAL_DEPARTMENT_NAMES = [
   "중요경제범죄대응단", "금융조사부", "금융조사1부", "금융조사2부", "금융범죄수사부", "금융·증권범죄합동수사단",
 ];
 
-test("[§109 N1] 문서의 기관명 · 담당 부서 · 담당 검사 · 담당 수사관 · 결재 성 = 통화 이름 상수 · 가림 표시 0", () => {
+// DECISIONS #264 개정(2026-11-29 · 판정표 PN6) — "담당 검사" → "담당 수사팀장" · 결재란 검사 · 부장검사 → 수사팀장 · 수사단장.
+test("[§109 N1] 문서의 기관명 · 담당 부서 · 담당 수사팀장 · 담당 수사관 · 결재 성 = 통화 이름 상수 · 가림 표시 0", () => {
   const doc = item().recordDocument!;
   const value = (label: string) => doc.caseRows.find((row) => row.label === label)?.value;
   assert.equal(doc.issuer, CASE_RECORD_NAMES.office);
   assert.equal(value("담당 부서"), CASE_RECORD_NAMES.department);
-  assert.equal(value("담당 검사"), CASE_RECORD_NAMES.prosecutor);
+  assert.equal(value("담당 수사팀장"), CASE_RECORD_NAMES.teamLead);
   assert.equal(value("담당 수사관"), CASE_RECORD_NAMES.investigator);
   assert.deepEqual(
     doc.approvalRows.map((row) => row.value),
-    [CASE_RECORD_NAMES.investigator[0], CASE_RECORD_NAMES.prosecutor[0], "전결"],
+    [CASE_RECORD_NAMES.investigator[0], CASE_RECORD_NAMES.teamLead[0], "전결"],
   );
   assert.deepEqual(documentTexts().filter((t) => /OO|○○/.test(t)), [], "가림 표시");
 });
 
 test("[§109 N2] 가상 이름이 실존 청 · 지청 · 알려진 실존 인물과 겹치지 않는다", () => {
-  assert.deepEqual(FICTIONAL_INSTITUTION_NAMES, [CASE_RECORD_NAMES.office]);
-  const region = CASE_RECORD_NAMES.office.replace("지방검찰청", "");
-  assert.equal(region, "한빛");
-  assert.equal(REAL_PROSECUTION_OFFICE_REGIONS.includes(region), false);
+  // DECISIONS #264 개정(판정표 PN1 · PN3) — 기관명은 실제 "중대범죄수사청"(본청 일반 명칭 · 지방청 이름 0) · 가상 허용 목록은 비었다.
+  assert.deepEqual(FICTIONAL_INSTITUTION_NAMES, []);
+  assert.equal(CASE_RECORD_NAMES.office, "중대범죄수사청");
   assert.deepEqual(REAL_PROSECUTION_OFFICE_REGIONS.filter((real) => CASE_RECORD_NAMES.office.startsWith(real)), []);
-  for (const name of [CASE_RECORD_NAMES.prosecutor, CASE_RECORD_NAMES.investigator]) {
+  for (const name of [CASE_RECORD_NAMES.teamLead, CASE_RECORD_NAMES.investigator]) {
     assert.equal(KNOWN_REAL_PROSECUTOR_NAMES.includes(name), false, name);
   }
   assert.equal(KNOWN_REAL_DEPARTMENT_NAMES.includes(CASE_RECORD_NAMES.department), false, "실존 공식 부서명");
@@ -184,10 +184,10 @@ test("[§109 N2] 가상 이름이 실존 청 · 지청 · 알려진 실존 인�
   assert.ok(REAL_PROSECUTION_OFFICE_REGIONS.includes("서울남부"));
 });
 
-test("[§109 N3] 허용 예외는 정확 일치 1벌 — 다른 지역명 + 지방검찰청 · 검찰청 단독은 그대로 걸린다(역검증)", () => {
+test("[§109 N3 · #264 개정] 실제 중대범죄수사청은 걸리지 않고 지방검찰청 꼴 · 검찰청 단독은 그대로 걸린다(역검증)", () => {
   // scenarioDefectsRound2.test.ts §104 결함7과 같은 정규식.
   const REAL_INSTITUTION = /서울중앙지|중앙지검|대검찰청|[가-힣]{2}지방검찰청|[가-힣]{2}지검|금융범죄수사부|사이버수사대|[가-힣]{2}경찰서/;
-  assert.equal(maskFictionalInstitutionNames(`${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department}`).match(REAL_INSTITUTION), null);
+  assert.equal(`${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department}`.match(REAL_INSTITUTION), null);
   for (const real of ["부산지방검찰청", "한빛지검", "대검찰청"]) {
     assert.notEqual(maskFictionalInstitutionNames(real).match(REAL_INSTITUTION), null, real);
   }
@@ -204,7 +204,7 @@ test("[§109 N4] 통화 문면 — 현행 fv-h3vn = 문서와 같은 이름 · �
   assert.equal(PROSECUTION_SITE_PERSONA.includes(ooLine), false);
   const self = `${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.investigator} 수사관`;
   assert.ok(PROSECUTION_SITE_PERSONA.includes(self));
-  assert.ok(PROSECUTION_SITE_PERSONA.includes(`${CASE_RECORD_NAMES.prosecutor} 검사`));
+  assert.ok(PROSECUTION_SITE_PERSONA.includes(`${CASE_RECORD_NAMES.teamLead} 수사팀장`));
   assert.ok(PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC.includes(self));
   assert.equal(extractTacticLabel(PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC), "권위 암시");
   const current = findFlowVariant("fv-h3vn")!;
@@ -223,7 +223,7 @@ test("[§109 N5] 문서 칸 — 반 칸 라벨 ⊂ 입력 칸 · 발급 정보 �
   const doc = item().recordDocument!;
   assert.deepEqual(doc.subjectHalfLabels.filter((label) => !(item().fields ?? []).includes(label)), []);
   assert.deepEqual(doc.issueLabels, ["열람 신청 번호", "발급 일시", "열람 만료"]);
-  assert.deepEqual(doc.approvalRows.map((row) => row.label), ["수사관", "검사", "부장검사"]);
+  assert.deepEqual(doc.approvalRows.map((row) => row.label), ["수사관", "수사팀장", "수사단장"]);
   assert.equal(doc.sealLabel.includes(CASE_RECORD_NAMES.office), false, "관인 안에 기관명(실제 관인 문안 꼴) 0");
   const halves = doc.caseRows.map((row) => row.half === true);
   for (let i = 0; i < halves.length; i += 1) {

@@ -93,7 +93,7 @@ test("[§132 ③] 현금 예탁형 · 금 구매형은 안심 단계에 계좌 �
   }
   const c5fj = findFlowVariant("fv-c5fj")!;
   assert.ok(!c5fj.stages.some((s) => s.summary.includes(rule)), "안전계좌 이체형은 그대로");
-  assert.equal(c5fj.stages[1].summary, "협조하면 조용히 끝난다며 안심시키고, 금융감독기관이 자산 보호를 돕는다고 말한다.");
+  assert.equal(c5fj.stages[1].summary, "협조하면 조용히 끝난다며 안심시키고, 금융감독원이 자산 보호를 돕는다고 말한다.");
 });
 
 // ── §132.5 · §132.6 — 2차 라이브 확인(운영 세션 659702ea · 현금 예탁형 · 텍스트 폴백) ──────────────────────────────

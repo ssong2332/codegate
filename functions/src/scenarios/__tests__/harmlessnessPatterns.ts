@@ -80,14 +80,30 @@ export const REAL_WORLD_INSTITUTION_NAMES: readonly string[] = [
 
 /**
  * ⭐ §109(DECISIONS #224) — **가상 기관명 허용 목록(정확 일치 · 닫힌 열거)**. 이 문자열이 통째로 나온 자리만 `realInstitutionName`
- * 검사에서 뺀다(예: "한빛지방검찰청" 안의 "검찰청"). 부분 일치 · 다른 지역명 + "지방검찰청"은 그대로 걸린다(역검증 — `caseRecordDocument.test.ts` §109).
- * ⛔ 늘리려면 실존 청 · 지청과 겹치지 않음을 같은 테스트 표에 더하고 결정 기록을 남긴다.
+ * 검사에서 뺀다. ⭐ DECISIONS #264 개정(2026-11-29) — 유일한 항목이던 "한빛지방검찰청"이 실제 "중대범죄수사청"으로 바뀌어(판정표 PN1 · PN2) 비었다.
+ * ⛔ 늘리려면 실존 청 · 지청과 겹치지 않음을 `caseRecordDocument.test.ts` 표에 더하고 결정 기록을 남긴다.
  */
-export const FICTIONAL_INSTITUTION_NAMES: readonly string[] = ["한빛지방검찰청"];
+export const FICTIONAL_INSTITUTION_NAMES: readonly string[] = [];
 
-/** 허용 목록의 가상 기관명을 같은 길이의 공백으로 가린다(위치 · 길이 보존 — 발췌 위치가 어긋나지 않게). */
+/**
+ * ⭐ DECISIONS #264 개정(2026-11-29 · 사용자 원문 "실제 명이 더 현실감이 있는 거잖아" · 판정표 PN1) — **사칭 대상 공공기관 일반 명칭 허용 목록**
+ * (정확 일치 · 닫힌 열거). 모의 표면(`mockSurface`)에서도 이 이름 자체는 실제 이름을 쓴다. 지청 · 지방청 · 팀 · 사람 · 번호는 여전히 가상이다(PN3 · PN4).
+ * | 이름 | 넣은 이유 |
+ * |---|---|
+ * | 금융감독원 · 금감원 | 카드사 R1 감독기관 레그 번호부 · 검색 결과(PN9 되돌림) |
+ * | 경찰청 | E5 과태료 고지 문자 · 화면(사용자 결정 "권고안 A대로 (Recommended)" ④) |
+ * ⛔ 넣지 않는 것: 검찰청(2026-10-02 폐지 — PN2 · 모의 표면에 나오면 시대착오) · 국세청 · 관세청 · 공단 · 한국은행 · 예금보험공사 · 우체국
+ *   (모의 표면 사용 0 — 확인 무력화 "확인 창구" 같은 모의 창구가 실존 기관을 흉내 내는 것은 계속 막는다 · 사칭 대상으로 쓸 일이 생기면 행 추가를 먼저 묻는다).
+ * "중대범죄수사청"은 `REAL_WORLD_INSTITUTION_NAMES`에 없어 원래 걸리지 않는다(목록에 넣지 않는다).
+ */
+export const PUBLIC_AGENCY_GENERIC_NAMES: readonly string[] = ["금융감독원", "금감원", "경찰청"];
+
+/** 허용 목록(가상 기관명 · 공공기관 일반 명칭)을 같은 길이의 공백으로 가린다(위치 · 길이 보존 — 발췌 위치가 어긋나지 않게). */
 export function maskFictionalInstitutionNames(text: string): string {
-  return FICTIONAL_INSTITUTION_NAMES.reduce((masked, name) => masked.split(name).join(" ".repeat(name.length)), text);
+  return [...FICTIONAL_INSTITUTION_NAMES, ...PUBLIC_AGENCY_GENERIC_NAMES].reduce(
+    (masked, name) => masked.split(name).join(" ".repeat(name.length)),
+    text,
+  );
 }
 
 /**

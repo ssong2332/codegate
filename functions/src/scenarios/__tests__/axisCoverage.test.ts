@@ -305,13 +305,14 @@ test("D0_none은 sentinel이라 공백 산정에서 제외된다(§15.10.1)", ()
   assert.deepEqual([...GAP_EXEMPT_VALUES], ["D0_none"]);
 });
 
-// T191 S5 — 고급 전용 ②·③이 B1(기관 사칭)이라 3건 → 5건.
-test("B1(기관 사칭)은 5건이다 — PRD 공백 표의 '2종'이 아니라 매핑 표가 정본이다(§15.10.9 G36 · T191 S5 +2)", () => {
+// T191 S5 — 고급 전용 ②·③이 B1(기관 사칭)이라 3건 → 5건. E5(DECISIONS #266 · 2026-11-30 "B1로 바꾸기 (Recommended)") — 과태료 고지 문자(경찰청 사칭) +1 → 6건.
+test("B1(기관 사칭)은 6건이다 — PRD 공백 표의 '2종'이 아니라 매핑 표가 정본이다(§15.10.9 G36 · T191 S5 +2 · E5 +1)", () => {
   const row = findCoverageRow(computeAxisCoverage(), "B1_authority");
-  assert.equal(row?.count, 5);
+  assert.equal(row?.count, 6);
   assert.deepEqual([...(row?.scenarioIds ?? [])].sort(), [
     "asset-protection-notice-call",
     "institutional-impersonation",
+    "messenger-parcel-smishing-sms",
     "messenger-subsidy-smishing-sms",
     "prosecution-cooperation-call",
     "tax-refund-scam",

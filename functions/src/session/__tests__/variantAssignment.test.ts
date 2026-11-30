@@ -188,7 +188,7 @@ test("[T191 S5 인덱스 0 · 설계 금지 X6] 배정 모듈에 쿼리 0 · fir
   assert.ok(/randomInt\(maxExclusive\)/.test(code));
   assert.equal(/Math\.random\(/.test(code), false);
   // §119 D-11 — 기관 사칭 고급은 fv-pgqt 은퇴 뒤 1벌(옛 세션 해석은 유지).
-  assert.deepEqual(listFlowVariants("institutional-impersonation", "advanced").map((v) => v.variantId), ["fv-c5fj", "fv-q7cn", "fv-g2ld"]); // §124 새 루트 2
+  assert.deepEqual(listFlowVariants("institutional-impersonation", "advanced").map((v) => v.variantId), ["fv-c5fj", "fv-q7cn", "fv-g2ld", "fv-j7cr"]); // §124 새 루트 2 · E6(DECISIONS #267) +1
   assert.equal(FLOW_VARIANTS.find((v) => v.variantId === "fv-pgqt")?.retired, true);
 });
 
@@ -320,7 +320,7 @@ test("[T194-c-1 G611 · ⓙ] 챌린지 고급 card-company = [fv-akj5] 문자 0 
     "card-company-impersonation": ids(assignablePool("card-company-impersonation", "advanced")),
     "loan-refinance-scam": ids(assignablePool("loan-refinance-scam", "advanced")),
   };
-  assert.deepEqual(selfPools, { "card-delivery-call": ["fv-tvnj", "fv-e5mv", "fv-u9fz"], "card-company-impersonation": ["fv-k3dn"], "loan-refinance-scam": ["fv-m3hd", "fv-d8pw", "fv-r4hc"] }); // §92 — 카드사 흡수 변형 fv-w3dq · §124 새 루트 · §142 PR-4 카드사 고급 = 재구성 루트(x7ue · w3dq 은퇴) · 2026-11-07 R2(r8vb) 은퇴
+  assert.deepEqual(selfPools, { "card-delivery-call": [], "card-company-impersonation": ["fv-k3dn"], "loan-refinance-scam": ["fv-m3hd", "fv-d8pw", "fv-r4hc"] }); // §92 — 카드사 흡수 변형 fv-w3dq · §124 새 루트 · §142 PR-4 카드사 고급 = 재구성 루트(x7ue · w3dq 은퇴) · 2026-11-07 R2(r8vb) 은퇴 · DECISIONS #264 D7(E1) 카드 배송 3루트 은퇴
   // 전 시나리오 챌린지 풀 변형의 설치 문자 선언 = 거짓.
   const challengeInstall: string[] = [];
   for (const id of Object.keys(PUBLIC_SCENARIOS)) {

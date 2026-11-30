@@ -73,8 +73,8 @@ test("[PR-1 판정표 LC 역검증] 행 하나를 뺀 사본은 기대값과 어
 // ── ② 렌더 — 틀 종류 · 틀 안 단추 집합(동작하는 단추만 — O1 b) · 자물쇠 · ⚠ 0 ───────────────────────────────────
 
 const LANDING_ID = "parcel-redelivery";
-const HOST = "parcel-resend-desk.invalid";
-const SITE_NAME = "종합물류 재배송 접수처";
+const HOST = "fine-notice-desk.invalid"; // E5(DECISIONS #266) — 과태료 고지서 조회 화면
+const SITE_NAME = "경찰청 교통과태료 조회센터";
 const TUNE_GLYPH = '<circle cx="16" cy="7" r="2"';
 const GLOBE_GLYPH = '<circle cx="12" cy="12" r="8.5"';
 const G437_WORDS = ["모의", "훈련용", "AI 훈련용", "가상", "재현"];

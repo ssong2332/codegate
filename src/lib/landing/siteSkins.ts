@@ -269,7 +269,7 @@ export const SITE_SKINS: Readonly<Record<SiteFamilyId, SiteSkin>> = {
  * `siteSkins.test.ts`가 양방향(빠짐 0 · 남는 키 0)으로 대조한다.
  */
 export const SITE_FAMILY_BY_LANDING: Readonly<Record<string, SiteFamilyId>> = {
-  "parcel-redelivery": "parcel",
+  "parcel-redelivery": "agency", // E5 — 과태료 고지서 조회(기관형)
   "parcel-install": "install",
   "subsidy-install": "install",
   "loan-refinance-apply": "loan",

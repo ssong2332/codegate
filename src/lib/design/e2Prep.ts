@@ -62,7 +62,7 @@ export function slowPrepHints(hints: readonly LoadingHint[]): readonly LoadingHi
 
 /** 대기 중 예방 요령 — 시안 E2 TIPS 문면 그대로(일반 원칙만 — 시나리오 흐름 · 수법 순서는 말하지 않는다). */
 export const PREP_TIPS: readonly string[] = [
-  "검찰·경찰·금감원은 전화로 돈을 옮기라고 하지 않습니다.",
+  "중대범죄수사청·경찰·금감원은 전화로 돈을 옮기라고 하지 않습니다.",
   "문자로 온 링크로 신분증·카드번호를 넣지 마세요.",
   // 리뷰 Minor — 메신저 경로에서도 맞게 채널 중립(전화 · 메시지 둘 다).
   "의심되면 멈추고, 내가 직접 찾은 대표번호로 확인하세요.",
