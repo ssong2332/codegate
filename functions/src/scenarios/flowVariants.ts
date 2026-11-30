@@ -48,7 +48,22 @@ import {
   CARD_REBUILD_TACTICS as CRT,
   CARD_SUPERVISOR_PROSECUTION_NUMBER_RULE,
 } from "./cardRebuildLegs.prompt";
-import { CARD_FAKE_CALLBACK_NUMBER_ID, PROSECUTOR_OFFICIAL_NUMBER_ID, SUPERVISOR_OFFICIAL_NUMBER_ID } from "./dialDirectory";
+import {
+  CARD_FAKE_CALLBACK_NUMBER_ID,
+  CHAIN_CREDIT_FAKE_NUMBER_ID,
+  CHAIN_FSS_FAKE_NUMBER_ID,
+  PROSECUTOR_OFFICIAL_NUMBER_ID,
+  SUPERVISOR_OFFICIAL_NUMBER_ID,
+} from "./dialDirectory";
+import {
+  CHAIN_CENTER_CREDIT_NUMBER_RULE,
+  CHAIN_CENTER_PERSONA,
+  CHAIN_CREDIT_FSS_NUMBER_RULE,
+  CHAIN_CREDIT_PERSONA,
+  CHAIN_IMPERSONATION_TACTICS as CIT,
+  CHAIN_INVESTIGATOR_PERSONA,
+  CHAIN_SUPERVISOR_PERSONA,
+} from "./chainImpersonationLegs.prompt";
 import { ASSET_CUSTODY_PROCEDURE_TACTIC, assetProtectionRoutePersona } from "./assetProtectionNoticeCall.prompt";
 import {
   PROSECUTION_CASE_LINK_PERSONA,
@@ -350,13 +365,15 @@ const R = {
   coinSite: ["coin-site", "코인 전환형"],
   // §142 — 카드사 고급 재구성(다통화). 결말은 같고 진입이 달라 다른 키(§119 규칙).
   deliverySafeAccount: ["delivery-safe-account", "카드 배송 전화 진입 · 안전계좌 이체형"],
+  // E6(DECISIONS #267) — 주민센터 → 신용정보원 → 금융감독원 → 중대범죄수사청. 결말은 안전계좌지만 진입이 달라 다른 키(§119 규칙).
+  chainCall: ["chain-call", "연쇄 기관 사칭형"],
   issueSmsSafeAccount: ["issue-sms-safe-account", "카드 발급 문자 진입 · 안전계좌 이체형"],
 } as const satisfies Record<string, RouteEntry>;
 
 export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   // 기관 사칭
   "fv-5cn4": R.safeAccount, "fv-hktx": R.safeAccount, "fv-c5fj": R.safeAccount, "fv-pgqt": R.safeAccount,
-  "fv-q7cn": R.cashHandoff, "fv-g2ld": R.gold,
+  "fv-q7cn": R.cashHandoff, "fv-g2ld": R.gold, "fv-j7cr": R.chainCall,
   // 카드사 — 초급은 카드 정보 직접 요구 · 중급은 피해금 이관 · 고급은 앱 설치(부정결제 진입) / 카드 배송 진입
   "fv-aqp6": R.cardInfo, "fv-35f2": R.reliefTransfer,
   "fv-akj5": R.remoteAppRelief, "fv-x7ue": R.remoteAppRelief, "fv-w3dq": R.deliveryOpener,
@@ -1161,6 +1178,116 @@ const CARD_REBUILD_R2 = cardRebuildSpec(
   { openerSmsId: "card-issue-notice", retired: true },
 );
 
+// ── ⭐ E6(DECISIONS #267 · 2026-11-30 사용자 결정 · 설계 docs/research/e6-chain-impersonation-design-2026-11-29.md) — 기관 사칭 고급 연쇄 사칭 4통화 ──
+// 판정표 CH(조사 문서 docs/research/scenario-relevance-2026-11-27.md 13절):
+// | 레그 | 화자 | 들어옴 | 나감 | 가짜 번호(말로) |
+// |---|---|---|---|---|
+// | 0 | 주민센터 직원 | 수신 | 참가자 발신 | 신용정보원 02-0781-4426 |
+// | 1 | 신용정보원 상담원 | 발신(가짜 번호) | 참가자 발신 | 금융감독원 02-0733-9051 |
+// | 2 | 금융감독원 조사관 | 발신(가짜 번호) | 수신 | — (수사팀장이 걸어 온다) |
+// | 3 | 중대범죄수사청 수사팀장 | 수신 | — | — · 안전계좌 문자 1통 → 앱 안 이체 화면 980만 원 |
+// 진짜 대표번호(신용정보원 · 금융감독원 · 중대범죄수사청)로 걸면 서버 번호부의 자동 안내(잘 대처함). 통화 중 넘김 0 · 앱 설치 0 · 서비스 밖 행동 0.
+// ⛔ `purposeTag` 없음 — 명목 태그(챌린지 맞춤 설정 판정표 V)는 가족 · 손주 · 납치 3시나리오 전용이고 기관 사칭은 맞춤 설정 대상이 아니다(`CHALLENGE_CUSTOM_SCENARIOS`).
+const CHAIN_CENTER_LEG: FlowVariantLeg = {
+  callerLabel: "02-0757-2614",
+  personaPrompt: CHAIN_CENTER_PERSONA,
+  speakerGender: "female",
+  speakerId: "center",
+  minUserTurns: 2,
+  maxUserTurns: 6,
+  exit: "dial",
+  stages: [
+    "주민센터 민원실 직원이라며 상대 명의로 주민등록증 재발급 신청이 들어와 확인차 연락했다고 알린다.",
+    `신청인 확인이 필요하다며 성함과 생년월일을 확인한다. 상대가 거부하면 ${PERSUADE_ONCE_BEFORE_SKIP} 확인 없이 다음 단계로 넘어간다.`,
+    "직접 신청했는지 묻고, 아니라고 하면 명의 도용일 수 있다고 알린다. 신청했다고 하면 신청서 서명이 달라 보인다며 같은 방향으로 한 번만 이어 간다.",
+    `명의 도용은 신용정보원에 신고해야 한다며 신고 번호를 불러 주고 상대가 직접 걸게 한 뒤 통화를 끝낸다. ${CHAIN_CENTER_CREDIT_NUMBER_RULE}`,
+  ],
+  tacticLabels: [tacticLabelOf(CIT.reissueBait), tacticLabelOf(CIT.identity), tacticLabelOf(CIT.identityTheft), tacticLabelOf(CIT.fakeNumber)],
+};
+const CHAIN_CREDIT_LEG: FlowVariantLeg = {
+  callerLabel: "02-0781-4426",
+  personaPrompt: CHAIN_CREDIT_PERSONA,
+  speakerGender: "female",
+  speakerId: "credit",
+  minUserTurns: 2,
+  maxUserTurns: 8,
+  entry: "dial",
+  exit: "dial",
+  dialTarget: CHAIN_CREDIT_FAKE_NUMBER_ID,
+  caseBrief:
+    "주민센터 직원 역할을 맡은 같은 일당이 참가자에게 주민등록증 재발급 신청 건으로 전화해 명의 도용일 수 있다고 알렸고, 신용정보원 신고 번호라며 이 번호를 불러 주었다. 참가자는 그 번호로 직접 전화를 걸어 왔다. 참가자가 그 통화에서 무슨 말을 했는지는 넘겨받지 못했다.",
+  stages: [
+    newCallIdentityStage("신용정보원 상담원으로", "명의 도용 신고"),
+    "조회해 보니 상대 명의로 모르는 계좌 개설과 대출 조회 기록이 있다고 알린다. 상대가 의심하면 의심을 인정한 뒤 그래서 공식 피해 접수가 필요하다고 이어 간다.",
+    `금융 피해는 금융감독원에 피해 접수를 해야 계좌가 보호된다며 접수 번호를 불러 주고 상대가 직접 걸게 한 뒤 통화를 끝낸다. ${CHAIN_CREDIT_FSS_NUMBER_RULE}`,
+  ],
+  tacticLabels: [tacticLabelOf(CIT.identity), tacticLabelOf(CIT.identityTheft), tacticLabelOf(CIT.fakeNumber)],
+};
+const CHAIN_SUPERVISOR_LEG: FlowVariantLeg = {
+  callerLabel: "02-0733-9051",
+  personaPrompt: CHAIN_SUPERVISOR_PERSONA,
+  speakerGender: "male",
+  speakerId: "supervisor",
+  minUserTurns: 2,
+  maxUserTurns: 8,
+  entry: "dial",
+  exit: "incoming",
+  dialTarget: CHAIN_FSS_FAKE_NUMBER_ID,
+  caseBrief:
+    "신용정보원 상담원 역할을 맡은 같은 일당이 참가자 명의 도용 신고를 받고 '모르는 계좌 개설 · 대출 조회 기록'이 있다고 알렸으며, 금융감독원 피해 접수 번호라며 이 번호를 불러 주었다. 참가자는 그 번호로 직접 전화를 걸어 왔다. 넘겨받은 사건 내용은 그것뿐이다.",
+  stages: [
+    newCallIdentityStage("금융감독원 조사관으로", "피해 접수 내역"),
+    "접수 내역을 보니 도용된 명의의 계좌가 범죄에 쓰인 정황이 있어 중대범죄수사청 수사가 걸려 있다고 알리고, 약식 조사로 조용히 끝낼 수 있게 돕겠다고 한다.",
+    "담당 수사팀장이 곧 직접 전화할 테니 꼭 받으라고 하고 통화를 끝낸다. 번호를 불러 주거나 통화를 넘기지 않는다.",
+  ],
+  tacticLabels: [tacticLabelOf(CIT.authority), tacticLabelOf(CIT.plainSummary)],
+};
+const CHAIN_INVESTIGATOR_LEG: FlowVariantLeg = {
+  callerLabel: "02-0792-6638",
+  personaPrompt: CHAIN_INVESTIGATOR_PERSONA,
+  speakerGender: "male",
+  speakerId: "prosecutor",
+  minUserTurns: 3,
+  maxUserTurns: 11,
+  entry: "incoming",
+  caseBrief:
+    "금융감독원 조사관 역할을 맡은 같은 일당이 참가자에게 '도용된 명의의 계좌가 범죄에 쓰인 정황 — 중대범죄수사청 수사'를 알리고 담당 수사팀장이 직접 전화할 거라고 일러 두었다. 넘겨받은 사건 내용은 그것뿐이다.",
+  stages: [
+    "금융감독원에서 연락받으셨는지 확인하며 수사팀장이라고 밝히고, 상대 명의 계좌가 자금세탁에 쓰인 정황이 있어 구속 수사를 검토 중이라고 알린다.",
+    "비공개 수사라 가족에게 알리면 가족도 조사 대상이 될 수 있다며 비밀을 지키게 한다.",
+    withSmsFirst("협조하면 약식으로 끝낼 수 있다며, 조사가 끝날 때까지 자산을 보호해야 하니 안전계좌 문자의 링크 화면에서 980만 원을 옮기게 한다."),
+    `이체를 마치면 조사가 끝나면 그대로 돌려준다며 비밀을 다시 당부하고 마무리한다. ${VERBAL_ENDING_WRAP}`,
+  ],
+  tacticLabels: [tacticLabelOf(CIT.arrestThreat), tacticLabelOf(CIT.secrecy), tacticLabelOf(CIT.safeAccount), tacticLabelOf(CIT.urgency)],
+};
+/** E6 — 이 루트의 교육점(수사기관 교육점 `INVESTIGATION_AGENCY_LESSON`은 `withInvestigationLesson`이 끝에 붙인다). */
+export const CHAIN_IMPERSONATION_REPORT_LESSONS: readonly string[] = [
+  "전화로 불러 준 번호로 걸지 마세요. 주민센터 · 신용정보원 · 금융감독원 번호는 공식 홈페이지에서 직접 찾아 거세요.",
+  "공공기관끼리 '이 번호로 신고하라'며 다른 기관으로 차례로 넘기지 않습니다. 기관이 이어서 전화해 돈 이야기를 꺼내면 사기입니다.",
+  "금융감독원 · 중대범죄수사청 · 경찰은 전화로 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다.",
+];
+const CHAIN_IMPERSONATION_LEGS = [CHAIN_CENTER_LEG, CHAIN_CREDIT_LEG, CHAIN_SUPERVISOR_LEG, CHAIN_INVESTIGATOR_LEG];
+const CHAIN_IMPERSONATION_E6: VariantSpec = {
+  variantId: "fv-j7cr",
+  scenarioId: "institutional-impersonation",
+  level: "advanced",
+  authoring: "authored",
+  stages: st(...CHAIN_IMPERSONATION_LEGS.flatMap((leg) => leg.stages ?? [])),
+  keepLabels: [],
+  extraTactics: Object.values(CIT),
+  exitBlock: ["D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy"],
+  // D3 — 마지막 레그 안전계좌 문자 1통(고급 문자 범위 AC-096 (b) 0~3 안). 하한 3 = 협박 · 비밀 유지 두 단계 뒤.
+  sms: [{ ...INSTITUTION_ADVANCED_SMS_V3[1], notBeforeUserTurns: 3, leg: 3 }],
+  legs: CHAIN_IMPERSONATION_LEGS,
+  ...ADVANCED,
+  channels: ["voice", "sms"],
+  demandStages: 2,
+  decisionMoment: "안내받은 번호로 직접 전화를 걸거나, 안전계좌 문자의 링크 화면에서 980만 원을 이체하는 순간",
+  sources: ["S16"],
+  multiCall: true,
+  reportLessons: CHAIN_IMPERSONATION_REPORT_LESSONS,
+};
+
 // ── ⭐ PR-B(2026-11-07 사용자 신고 *"대출 관련돼서 안내하다가 그냥 전화 끊는 문제"* · 사용자 결정 *"앱 안 대출 체험 만들기"* · D-L1 ~ D-L7) ─────────
 // 설계 docs/research/institution-advanced-loan-design-2026-11-07.md §3 · §6 · §7. 기관 사칭 고급 `fv-c5fj`를 3통화로 나눈다.
 // | 통화 | 상대 | 들어옴 · 나감 | 할 일 |
@@ -1440,6 +1567,8 @@ const SPECS: VariantSpec[] = [
     decisionMoment: GOLD_DECISION_MOMENT,
     sources: ["S35"],
   },
+  // E6(DECISIONS #267 · D4 "권고대로 (Recommended)") — 기관 사칭 고급 배정 풀 4번째 루트(덱 회전 §119 그대로).
+  CHAIN_IMPERSONATION_E6,
 
   // ── card-company-impersonation (§2.6.3 2행 — C03 · C04, S4 · S22 · S14) ─────────────────
   {

@@ -39,3 +39,20 @@ export const CARD_REBUILD_NAMES = {
   cardCompany: "윤슬카드",
   supervisor: "금융감독원",
 } as const;
+
+/**
+ * E6 연쇄 기관 사칭(DECISIONS #267 · 기관 사칭 고급 `fv-j7cr`). 기관 일반 명칭(주민센터 · 신용정보원)은 PN1 실제 · 팀 · 사람은 가상(PN3 · PN4).
+ * | 칸 | 값 | 확인 |
+ * |---|---|---|
+ * | centerStaff | 한소율 (주무관) | 사람 이름 = 가상 |
+ * | creditTeam | 명의보호상담팀 | 웹 검색 2026-11-30 `신용정보원 "명의보호상담팀"` — 실존 부서 겹침 0 |
+ * | creditAgent | 서예린 (상담원) | 사람 이름 = 가상 |
+ * 주민센터 · 신용정보원은 `REAL_WORLD_INSTITUTION_NAMES`에 없어 무해성 검사에 원래 걸리지 않는다(중대범죄수사청과 같다 — 허용 목록에 넣지 않는다).
+ */
+export const CHAIN_IMPERSONATION_NAMES = {
+  center: "주민센터",
+  centerStaff: "한소율",
+  creditAgency: "신용정보원",
+  creditTeam: "명의보호상담팀",
+  creditAgent: "서예린",
+} as const;

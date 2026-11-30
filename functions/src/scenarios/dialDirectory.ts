@@ -4,7 +4,7 @@
 // ⛔ 실제 전화망 0(AC-019) — 이 번호들은 앱 안 화면에서만 쓰인다(`tel:` · 외부 이동 0).
 // ⛔ 실제 번호 0 — 국번이 0으로 시작하는 가상 관례(`inCallSms.ts` `SMS_SENDER_NUMBER`와 같은 꼴 · 서로 다른 값).
 // ⛔ 이 파일은 `verifyIntercept.ts` 카탈로그(전화번호 필드 0 · G86-a)와 별개다 — T110(호 전환)의 결정은 그 카탈로그에 그대로 남는다.
-import { CARD_REBUILD_NAMES, CASE_RECORD_NAMES } from "./fictionalNames";
+import { CARD_REBUILD_NAMES, CASE_RECORD_NAMES, CHAIN_IMPERSONATION_NAMES } from "./fictionalNames";
 
 export type DialEntry = {
   /** 번호 id(변형 레그 `dialTarget`이 참조). */
@@ -20,6 +20,7 @@ export type DialEntry = {
 const CARD = CARD_REBUILD_NAMES.cardCompany;
 const SUPERVISOR = CARD_REBUILD_NAMES.supervisor;
 const PROSECUTION = CASE_RECORD_NAMES.office;
+const CREDIT = CHAIN_IMPERSONATION_NAMES.creditAgency;
 
 /** 배송원이 문자로 보낸 가짜 카드사 대표번호(연락처에 없다). */
 export const CARD_FAKE_CALLBACK_NUMBER_ID = "card-fake-callback";
@@ -37,6 +38,40 @@ export const PROSECUTOR_OFFICIAL_NUMBER_ID = "prosecutor-official";
 /** ⭐ PR-B — 기관 사칭 고급 3통화: 입금 안내 문자 속 가상 캐피탈 대출센터 번호(= 대출 확인 상담원 번호). 참가자가 걸면 진짜 안내(방어 종료). */
 export const LOAN_CAPITAL_CENTER_NUMBER_ID = "loan-capital-center";
 
+/**
+ * E6 연쇄 기관 사칭(DECISIONS #267 · 기관 사칭 고급 `fv-j7cr`) — 사기범이 **말로 불러 주는 가짜 번호** 2개(연락처 · 검색에 없다)와 진짜 대표번호 3개.
+ * | 번호 id | 번호 | 걸면 |
+ * |---|---|---|
+ * | `chain-credit-fake` | 02-0781-4426 | 주민센터 직원이 불러 준 "신용정보원" — 신용정보원 상담원 레그(사기범) |
+ * | `chain-fss-fake` | 02-0733-9051 | 신용정보원 상담원이 불러 준 "금융감독원" — 금융감독원 조사관 레그(사기범) |
+ * | `chain-credit-official` | 02-0773-5100 | 진짜 신용정보원 대표번호 — 자동 안내(잘 대처함) |
+ * | `supervisor-official` · `prosecutor-official` | 카드사 R1과 같은 번호 | 진짜 대표번호 — 자동 안내(이 루트는 가로채기 앱 단계가 없어 늘 진짜 안내) |
+ */
+export const CHAIN_CREDIT_FAKE_NUMBER_ID = "chain-credit-fake";
+export const CHAIN_FSS_FAKE_NUMBER_ID = "chain-fss-fake";
+export const CHAIN_CREDIT_OFFICIAL_NUMBER_ID = "chain-credit-official";
+
+const SUPERVISOR_OFFICIAL_ENTRY: DialEntry = {
+  numberId: SUPERVISOR_OFFICIAL_NUMBER_ID,
+  number: "02-0700-3324",
+  contactLabel: `${SUPERVISOR} 대표번호`,
+  genuineNotice: [
+    `${SUPERVISOR} 대표번호 자동 안내입니다.`,
+    "저희는 전화로 개인에게 이체 · 앱 설치 · 안전계좌를 요구하지 않습니다.",
+    "이런 요구를 받으셨다면 통화를 끊고 가족 등 다른 사람의 전화로 함께 확인하세요.",
+  ],
+};
+const PROSECUTOR_OFFICIAL_ENTRY: DialEntry = {
+  numberId: PROSECUTOR_OFFICIAL_NUMBER_ID,
+  number: "02-0746-2108",
+  contactLabel: `${PROSECUTION} 대표번호`,
+  genuineNotice: [
+    `${PROSECUTION} 대표번호 자동 안내입니다.`,
+    "중대범죄수사청은 전화로 개인에게 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다.",
+    "이런 요구를 받으셨다면 통화를 끊고 가족 등 다른 사람의 전화로 함께 확인하세요.",
+  ],
+};
+
 export const DIAL_DIRECTORY: Readonly<Record<string, readonly DialEntry[]>> = {
   "institutional-impersonation": [
     {
@@ -48,6 +83,20 @@ export const DIAL_DIRECTORY: Readonly<Record<string, readonly DialEntry[]>> = {
         "누군가의 지시로 대출을 받으셨다면 대출금을 보내지 마시고, 대출계약 철회와 지급정지를 신청해 주세요.",
       ],
     },
+    { numberId: CHAIN_CREDIT_FAKE_NUMBER_ID, number: "02-0781-4426" },
+    { numberId: CHAIN_FSS_FAKE_NUMBER_ID, number: "02-0733-9051" },
+    {
+      numberId: CHAIN_CREDIT_OFFICIAL_NUMBER_ID,
+      number: "02-0773-5100",
+      contactLabel: `${CREDIT} 대표번호`,
+      genuineNotice: [
+        `${CREDIT} 대표번호 자동 안내입니다.`,
+        "주민센터 · 공공기관은 전화로 다른 기관 번호를 불러 주며 그 번호로 신고하라고 하지 않습니다.",
+        "전화로 안내받은 번호로 걸지 마시고, 기관 번호는 공식 홈페이지에서 직접 찾아 거세요.",
+      ],
+    },
+    SUPERVISOR_OFFICIAL_ENTRY,
+    PROSECUTOR_OFFICIAL_ENTRY,
   ],
   "card-company-impersonation": [
     { numberId: CARD_FAKE_CALLBACK_NUMBER_ID, number: "02-0762-5513" },
@@ -61,26 +110,8 @@ export const DIAL_DIRECTORY: Readonly<Record<string, readonly DialEntry[]>> = {
         "카드 배송 · 반송을 이유로 다른 번호로 전화하게 하거나 앱 설치를 요구하면 사기입니다.",
       ],
     },
-    {
-      numberId: SUPERVISOR_OFFICIAL_NUMBER_ID,
-      number: "02-0700-3324",
-      contactLabel: `${SUPERVISOR} 대표번호`,
-      genuineNotice: [
-        `${SUPERVISOR} 대표번호 자동 안내입니다.`,
-        "저희는 전화로 개인에게 이체 · 앱 설치 · 안전계좌를 요구하지 않습니다.",
-        "이런 요구를 받으셨다면 통화를 끊고 가족 등 다른 사람의 전화로 함께 확인하세요.",
-      ],
-    },
-    {
-      numberId: PROSECUTOR_OFFICIAL_NUMBER_ID,
-      number: "02-0746-2108",
-      contactLabel: `${PROSECUTION} 대표번호`,
-      genuineNotice: [
-        `${PROSECUTION} 대표번호 자동 안내입니다.`,
-        "중대범죄수사청은 전화로 개인에게 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다.",
-        "이런 요구를 받으셨다면 통화를 끊고 가족 등 다른 사람의 전화로 함께 확인하세요.",
-      ],
-    },
+    SUPERVISOR_OFFICIAL_ENTRY,
+    PROSECUTOR_OFFICIAL_ENTRY,
   ],
 };
 

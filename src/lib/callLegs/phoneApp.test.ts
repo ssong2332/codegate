@@ -67,6 +67,25 @@ test("[R1 미러] 공식 번호 검색 결과 = 서버 번호부의 진짜 안�
   }
 });
 
+// E6(DECISIONS #267 · 판정표 CH3) — 기관 사칭 고급 연쇄 사칭: 진짜 대표번호 3개만 검색에 나오고, 사기범이 말로 불러 준 가짜 번호는 없다.
+test("[CH3 미러] 기관 사칭 검색 결과 = 서버 번호부 진짜 안내 3개 · 가짜 번호 0", () => {
+  const server = read("functions/src/scenarios/dialDirectory.ts");
+  const INST = "institutional-impersonation";
+  const listings = OFFICIAL_LISTINGS[INST];
+  assert.deepEqual(listings.map((l) => [l.title, l.number]), [
+    ["신용정보원 대표번호", "02-0773-5100"],
+    ["금융감독원 대표번호", "02-0700-3324"],
+    ["중대범죄수사청 대표번호", "02-0746-2108"],
+  ]);
+  for (const { number } of listings) assert.ok(server.includes(`number: "${number}"`), number);
+  for (const fake of ["02-0781-4426", "02-0733-9051"]) {
+    assert.ok(server.includes(`number: "${fake}" }`), `서버 가짜 번호 ${fake}(안내 없음)`);
+    assert.ok(!listings.some((l) => l.number === fake), fake);
+  }
+  assert.deepEqual(searchOfficialListings(INST, "신용정보원").map((l) => l.number), ["02-0773-5100"]);
+  assert.deepEqual(searchOfficialListings(INST, "주민센터"), []);
+});
+
 test("[R1 검색] 기관 이름으로 찾는다 · 빈 검색어 = 0 · 엉뚱한 검색어 = 0 · 추천어는 2자부터", () => {
   assert.deepEqual(searchOfficialListings(CARD, "윤슬카드 고객센터").map((l) => l.number), ["02-0715-8800"]);
   assert.deepEqual(searchOfficialListings(CARD, "금융감독원 전화번호").map((l) => l.number), ["02-0700-3324"]);
