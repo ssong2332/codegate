@@ -4,8 +4,9 @@
 // |---|---|---|
 // | VT1 | 이 세션에 이체 화면(`screenKindOf` = transfer)을 보낸 적 없다(통화 중 문자 · 메신저 칩 — 예: 말로 계좌를 부르는 루트) | 종전 |
 // | VT2 | 보낸 이체 화면 중 하나라도 제출됐다 | 종전(제출 승격 순간이 따로 생긴다) |
-// | VT3 | VT1 · VT2 아님 ∧ 대화 추정 순간의 답에 송금 말(이행 보고 · 약속) ∧ 다른 제공 내용(4자리 이상 숫자 · 가림 표지 · 말로 읽은 번호 · 잔액 공개) 없음 ∧ 사진 턴 아님 ∧ 순간 범주가 개인정보 · 링크 · 설치 아님 | 그 순간을 지운다 |
-// | VT4 | 그 밖(예: "알겠어"만 · 잔액 공개 · 사진을 보냈어요) | 종전 |
+// | VT3 | VT1 · VT2 아님 ∧ 대화 추정 순간의 답에 송금 말(이행 보고 · 약속) ∧ 다른 제공 내용(4자리 이상 숫자 · 가림 표지 · 말로 읽은 번호 · 잔액 공개) 없음 ∧ 사진 턴 아님 ∧ 순간 라벨이 송금 범주(`payment_demand` — 예: '합의금 송금 요구') | 그 순간을 지운다 |
+// | VT4 | 그 밖(예: "알겠어"만 · 잔액 공개 · 사진을 보냈어요 · 송금 말이 섞여도 라벨이 송금 아님 — '확인 전화 차단 유도') | 종전 |
+// 사용자 결정 2026-11-30 "송금 라벨만 지우기 (Recommended)" · 지운 답을 위험 신호로 남기지 않는다(추천대로).
 // 순수 함수(Firestore 0 — 호출부가 이미 읽은 문자 · 화면 · 메시지를 넘긴다). 수법 목록 · 위험 신호는 바꾸지 않는다.
 import { screenKindOf } from "../roleplay/screenAction";
 import { extractSpokenCodes } from "../shared/spokenDigits";
@@ -20,8 +21,8 @@ export function isVerbalTransferOnlyReply(text: string): boolean {
   return TRANSFER_TALK.test(text) && !OTHER_DISCLOSURE.test(text) && extractSpokenCodes(text).length === 0;
 }
 
-/** 송금 말로 지울 수 없는 순간 범주(무엇을 '보냈다'가 송금이 아닐 수 있다 — 사진 · 정보 · 링크). */
-const KEEP_CATEGORIES: readonly string[] = ["personal_info_demand", "link_or_install"];
+/** 지울 수 있는 순간 범주 — 송금 자체가 라벨인 순간뿐(사용자 결정 "송금 라벨만 지우기"). */
+const DROPPABLE_CATEGORY = "payment_demand";
 
 export function dropVerbalTransferMoments<M extends { turnIndex: number; landingId?: string; tacticCategory?: string }>(input: {
   scenarioId: string;
@@ -38,7 +39,7 @@ export function dropVerbalTransferMoments<M extends { turnIndex: number; landing
   );
   return input.moments.filter((moment) => {
     if (moment.landingId) return true; // 화면 승격 순간은 대화 추정이 아니다
-    if (moment.tacticCategory && KEEP_CATEGORIES.includes(moment.tacticCategory)) return true;
+    if (moment.tacticCategory !== DROPPABLE_CATEGORY) return true;
     const text = replyAt.get(moment.turnIndex); // 사진 턴은 없음 = 종전
     return !(text !== undefined && isVerbalTransferOnlyReply(text)); // VT3 · VT4
   });

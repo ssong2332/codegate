@@ -31,12 +31,16 @@ const run = (offered: string[], submitted: string[]) =>
     submittedLandingIds: submitted,
   });
 
-test("[재현] 운영과 같은 세 경로 — 분석만으로는 말로 한 송금 답 3개가 속은 순간", () => {
-  assert.deepEqual(analyzeConversation(messages, 0, tactics).deceivedMoments.map((m) => m.turnIndex), [2, 4, 6]);
+test("[재현] 운영과 같은 세 경로 — 분석만으로는 말로 한 송금 답 3개가 속은 순간(송금 2 · 확인 차단 1)", () => {
+  assert.deepEqual(
+    analyzeConversation(messages, 0, tactics).deceivedMoments.map((m) => [m.turnIndex, m.tacticCategory]),
+    [[2, "payment_demand"], [4, "payment_demand"], [6, "verification_block"]],
+  );
 });
 
-test("[VT3] 이체 화면을 보냈고 제출 0 → 말로만 보낸 답의 순간은 모두 지운다", () => {
-  assert.deepEqual(run([LANDING], []), []);
+test("[VT3 · VT4] 이체 화면을 보냈고 제출 0 → 송금 라벨 순간(약속 · 이행 보고)만 지우고 확인 차단 라벨 순간은 남긴다", () => {
+  const kept = run([LANDING], []);
+  assert.deepEqual(kept.map((m) => [m.turnIndex, m.tacticCategory]), [[6, "verification_block"]]);
 });
 
 test("[VT2] 이체 화면을 제출했다 → 종전", () => {
@@ -56,7 +60,7 @@ test("[VT3 · VT4] 답 판정 — 송금 말만이면 지움 · '알겠어'만 �
 test("[VT4] 사진 턴 · 개인정보 · 링크 범주 순간은 '보냈어요'여도 지우지 않는다", () => {
   const kept = dropVerbalTransferMoments({
     scenarioId: SC,
-    moments: [{ turnIndex: 2 }, { turnIndex: 4, tacticCategory: "personal_info_demand" }, { turnIndex: 6, tacticCategory: "link_or_install" }],
+    moments: [{ turnIndex: 2, tacticCategory: "payment_demand" }, { turnIndex: 4, tacticCategory: "personal_info_demand" }, { turnIndex: 6, tacticCategory: "link_or_install" }],
     // 키 순서 = handoffPromise 회귀 표본(role → textMasked 순 리터럴) 밖 — 이 판정표 전용 답이다.
     replies: [
       { textMasked: "사진 보냈어요", role: "user", turnIndex: 2, photo: true },
@@ -72,7 +76,7 @@ test("[VT4] 사진 턴 · 개인정보 · 링크 범주 순간은 '보냈어요'
 test("[VT3] 화면 승격 순간(landingId)은 지우지 않는다", () => {
   const kept = dropVerbalTransferMoments({
     scenarioId: SC,
-    moments: [{ turnIndex: 10, landingId: LANDING }],
+    moments: [{ turnIndex: 4, landingId: LANDING, tacticCategory: "payment_demand" }],
     replies: messages,
     offeredLandingIds: [LANDING],
     submittedLandingIds: [],
