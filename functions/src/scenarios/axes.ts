@@ -315,14 +315,14 @@ export const SCENARIO_AXES: Record<string, ScenarioAxes> = {
     exitBlock: ["D0_none"],
     demand: ["E1_transfer_demand"],
   },
-  // A2 스미싱 문자 · B3 "[국제택배]"(line-1) · C3 "긴급성 조성"
+  // A2 스미싱 문자 · B1 "[경찰청]"(line-1 · E5 — 택배 B3 → 공공기관 B1 · 2026-11-30 사용자 결정 "B1로 바꾸기 (Recommended)") · C3 "긴급성 조성"
   // · D2 "확인 절차 차단"(messengerParcelSmishingSms.prompt.ts:39) · E6 "링크 클릭 유도"
   //
   // ⚠️ **T102 정정 — `D0_none`이 사실과 달랐다**(§17.1.1). D5는 없다(문자 채널이라 "전화 끊음
   // 저지" 라벨 자체가 없다) — 정정은 콘텐츠에 실재하는 D2 하나뿐이다.
   [MESSENGER_PARCEL_SMISHING_SMS_SCENARIO_ID]: {
     access: ["A2_smishing_lure"],
-    impersonation: ["B3_service"],
+    impersonation: ["B1_authority"],
     pressure: ["C3_urgency_time"],
     exitBlock: ["D2_secrecy"],
     demand: ["E6_link_entry_demand"],

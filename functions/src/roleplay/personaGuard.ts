@@ -17,7 +17,7 @@ export const PERSONA_GUARDED_SCENARIOS: Readonly<Record<string, string>> = {
   "messenger-child-impersonation-kakao": "자녀",
 };
 
-const INSTITUTION_NOUNS = "은행|카드사|캐피탈|저축은행|금융감독원|금감원|금융위원회|검찰청?|경찰청?|경찰서|수사관|여신|대출\\s*상담|고객\\s*센터|콜\\s*센터|상담원|보험사|통신사";
+const INSTITUTION_NOUNS = "은행|카드사|캐피탈|저축은행|금융감독원|금감원|금융위원회|검찰청?|중대범죄수사청|수사청|경찰청?|경찰서|수사관|여신|대출\\s*상담|고객\\s*센터|콜\\s*센터|상담원|보험사|통신사";
 /** P2 — 기관 직원 자기소개 · "고객님" 호칭. */
 export const INSTITUTION_PERSONA = new RegExp(
   `(?:저는|제가|여기는)\\s*[^.?!\\n]{0,20}(?:${INSTITUTION_NOUNS})[^.?!\\n]{0,15}(?:직원|팀장|과장|대리|주임|담당자?|상담원|입니다|이에요|예요|인데요)` +

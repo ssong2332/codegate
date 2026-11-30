@@ -188,7 +188,7 @@ test("[T191 S5 인덱스 0 · 설계 금지 X6] 배정 모듈에 쿼리 0 · fir
   assert.ok(/randomInt\(maxExclusive\)/.test(code));
   assert.equal(/Math\.random\(/.test(code), false);
   // §119 D-11 — 기관 사칭 고급은 fv-pgqt 은퇴 뒤 1벌(옛 세션 해석은 유지).
-  assert.deepEqual(listFlowVariants("institutional-impersonation", "advanced").map((v) => v.variantId), ["fv-c5fj", "fv-q7cn", "fv-g2ld"]); // §124 새 루트 2
+  assert.deepEqual(listFlowVariants("institutional-impersonation", "advanced").map((v) => v.variantId), ["fv-c5fj", "fv-q7cn", "fv-g2ld", "fv-j7cr"]); // §124 새 루트 2 · E6(DECISIONS #267) +1
   assert.equal(FLOW_VARIANTS.find((v) => v.variantId === "fv-pgqt")?.retired, true);
 });
 

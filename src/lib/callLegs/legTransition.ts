@@ -242,7 +242,7 @@ export function formatDialDigits(digits: string): string {
  * |---|---|---|
  * | 1 | 참가자가 키패드로 건 통화(번호 있음) | 건 번호(하이픈 표기) |
  * | 2 | 라벨이 이미 번호 모양 | 그대로 |
- * | 3 | 라벨이 공식 번호 검색 결과 제목과 같다(`officialNumber` — 서버 레그 라벨 "금융감독기관 대표번호" 등) | 그 공식 번호 |
+ * | 3 | 라벨이 공식 번호 검색 결과 제목과 같다(`officialNumber` — 서버 레그 라벨 "금융감독원 대표번호" 등) | 그 공식 번호 |
  * | 4 | 그 밖 | 라벨 그대로 |
  */
 export function callDisplayNumber(input: { label: string; dialed?: string; officialNumber?: string | null }): string {

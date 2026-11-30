@@ -38,16 +38,37 @@ export const OFFICIAL_LISTINGS: Readonly<Record<string, readonly OfficialListing
       keywords: ["윤슬", "카드사", "카드고객센터", "카드배송", "카드발급"],
     },
     {
-      title: "금융감독기관 대표번호",
+      title: "금융감독원 대표번호",
       snippet: "금융 민원 · 불법 금융 신고 상담",
       number: "02-0700-3324",
       keywords: ["금융감독", "감독기관", "금감", "금융민원"],
     },
     {
-      title: "한빛지방검찰청 대표번호",
+      title: "중대범죄수사청 대표번호",
       snippet: "민원실 · 사건 조회 안내",
       number: "02-0746-2108",
-      keywords: ["한빛", "검찰", "검사", "지검"],
+      keywords: ["중대범죄", "중수청", "수사청", "수사팀"],
+    },
+  ],
+  // E6(DECISIONS #267) — 기관 사칭 고급 연쇄 사칭(fv-j7cr). 사기범이 말로 불러 준 가짜 번호(02-0781-4426 · 02-0733-9051)는 검색에 없다.
+  "institutional-impersonation": [
+    {
+      title: "신용정보원 대표번호",
+      snippet: "명의 도용 · 신용정보 조회 상담",
+      number: "02-0773-5100",
+      keywords: ["신용정보", "신정원", "명의도용"],
+    },
+    {
+      title: "금융감독원 대표번호",
+      snippet: "금융 민원 · 불법 금융 신고 상담",
+      number: "02-0700-3324",
+      keywords: ["금융감독", "감독기관", "금감", "금융민원"],
+    },
+    {
+      title: "중대범죄수사청 대표번호",
+      snippet: "민원실 · 사건 조회 안내",
+      number: "02-0746-2108",
+      keywords: ["중대범죄", "중수청", "수사청", "수사팀"],
     },
   ],
 };
@@ -72,7 +93,7 @@ export function searchSuggestions(scenarioId: string, typed: string): readonly s
     .map((listing) => listing.title);
 }
 
-/** 공식 번호 검색 결과 제목 → 번호(서버 레그 라벨 "금융감독기관 대표번호" 등을 번호로 — `callDisplayNumber` 3행). 없으면 null. */
+/** 공식 번호 검색 결과 제목 → 번호(서버 레그 라벨 "금융감독원 대표번호" 등을 번호로 — `callDisplayNumber` 3행). 없으면 null. */
 export function officialNumberForTitle(scenarioId: string, title: string): string | null {
   return (OFFICIAL_LISTINGS[scenarioId] ?? []).find((item) => item.title === title)?.number ?? null;
 }

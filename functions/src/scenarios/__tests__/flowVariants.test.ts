@@ -102,7 +102,8 @@ const INTERMEDIATE_SMS_EXEMPT = [
  * §142 — 다통화 변형의 인원 = 서로 다른 인물(`speakerId`) 수(같은 인물이 다시 나오는 레그는 한 명). 고급 1~3명 범위(AC-096 (b))를 넘는 것은
  * 아래 명시 예외뿐이다 — ⚠️ PRD 문면과 충돌하므로 메인 보고 대상(설계 #470 §3.2 · 사용자 승인 "권고대로" — 배송원 · 상담원 · 감독기관 · 검사 4인).
  */
-const ADVANCED_MULTI_CALL_PEOPLE_EXEMPT: Readonly<Record<string, number>> = { "fv-k3dn": 4 };
+// E6(DECISIONS #267) — 연쇄 사칭 4인(주민센터 · 신용정보원 · 금융감독원 · 수사팀장) · 사용자 결정 D2 "4통화·마지막만 걸려 옴 (Recommended)". 같은 PRD 충돌 — 메인 보고 대상.
+const ADVANCED_MULTI_CALL_PEOPLE_EXEMPT: Readonly<Record<string, number>> = { "fv-k3dn": 4, "fv-j7cr": 4 };
 function peopleCount(v: FlowVariant): number {
   return v.multiCall ? new Set(v.legs.map((leg, i) => leg.speakerId ?? `#${i}`)).size : v.legs.length;
 }

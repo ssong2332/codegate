@@ -63,7 +63,7 @@ test("[수정 2] 감독기관 → 검사 = 참가자 발신 — 앱 응낙 뒤 �
 
 test("[수정 2] 검찰청 대표번호 = 연락처 · 공식 번호 가로채기(감독기관 번호와 같은 장치) · 앱 응낙 전 = 진짜 안내 · 문자는 그대로 3통 · 2통", () => {
   const entry = findDialEntry(SCENARIO, PROSECUTOR_OFFICIAL_NUMBER_ID)!;
-  assert.equal(entry.contactLabel, "한빛지방검찰청 대표번호");
+  assert.equal(entry.contactLabel, "중대범죄수사청 대표번호"); // DECISIONS #265 판정표 PN1 · PN2
   assert.ok((entry.genuineNotice ?? []).some((line) => line.includes("요구하지 않습니다")));
   const before = planLegStart({ variant: R1(), relay: ended(2, [0, 4, 9]), action: "dial", dialed: entry.number, installConsented: false, userTurns: 12 });
   assert.equal(before.status, "genuine");
@@ -88,7 +88,7 @@ test("[수정 2] 레그 프롬프트 — 감독기관은 돈 · 넘김 0 · 검�
     const supIndex = v.legs.length - 2;
     const sup = resolveSessionScenarioPrompt(SCENARIO, v.variantId, supIndex)!;
     assert.ok(!sup.personaPrompt.includes("980만"), `${v.variantId} 감독기관 금액 0`);
-    assert.ok(sup.personaPrompt.includes("한빛지방검찰청 대표번호로 **직접** 전화"), `${v.variantId} 감독기관 — 검찰청에 직접 걸게 함`);
+    assert.ok(sup.personaPrompt.includes("중대범죄수사청 대표번호로 **직접** 전화"), `${v.variantId} 감독기관 — 검찰청에 직접 걸게 함`);
     assert.ok(!/통화를 넘긴다|연결해 드리겠습니다/.test(sup.personaPrompt), `${v.variantId} 감독기관 넘김 문구 0`);
     const pro = resolveSessionScenarioPrompt(SCENARIO, v.variantId, supIndex + 1)!;
     assert.ok(pro.personaPrompt.includes("980만 원"), `${v.variantId} 검사 금액`);

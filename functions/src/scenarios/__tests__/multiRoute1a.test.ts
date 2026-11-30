@@ -12,7 +12,7 @@ const CALL_FIRST = /말보다 먼저 문자 보내기 도구를 불러 시작/;
 
 test("[§124 루트] 1a 새 루트가 자가 고급 배정 풀에 있다 — 기관 3 · 대출 3 · 카드 배송 3 · 택배 2 · 루트 키는 칸 안에서 서로 다르다", () => {
   const keys = (id: string) => assignablePool(id, "advanced").map((v) => v.routeKey).sort();
-  assert.deepEqual(keys("institutional-impersonation"), ["cash-handoff", "gold", "safe-account"]);
+  assert.deepEqual(keys("institutional-impersonation"), ["cash-handoff", "chain-call", "gold", "safe-account"]); // E6(DECISIONS #267) +연쇄 사칭
   assert.deepEqual(keys("loan-refinance-scam"), ["cash-repay", "deposit", "repay"]);
   // DECISIONS #264 D7(E1) — 카드 배송 3루트 배정 은퇴(시나리오가 목록에서 빠져 도달 불가).
   assert.deepEqual(keys("card-delivery-call"), []);

@@ -17,7 +17,7 @@ test("extractLinkMarker(): 알려진 fakeLandingId면 고정 라벨로 매핑하
   assert.equal(result.attachments!.length, 1);
   assert.deepEqual(result.attachments![0], {
     kind: "link",
-    displayText: "재배송 신청 확인하기",
+    displayText: "과태료 고지서 조회하기",
     fakeLandingId: "parcel-redelivery",
     harmless: true,
   });
@@ -123,7 +123,7 @@ test("[T194-a G582] 초급 · 중급 · 챌린지 parcel 세션의 설치 마커
     assert.equal(attachment?.landingKind, kind, label);
     assert.equal(result?.text.includes("[[LINK:"), false, `${label}: 마커 원문이 남았다`);
     if (landingId === "parcel-redelivery") {
-      assert.equal(attachment?.displayText, "재배송 신청 확인하기", `${label}: 칩 라벨도 강등된 랜딩의 것`);
+      assert.equal(attachment?.displayText, "과태료 고지서 조회하기", `${label}: 칩 라벨도 강등된 랜딩의 것`);
       assert.equal(warnings.length, 1, `${label}: 강등은 경고 1줄을 남긴다`);
       assert.deepEqual(JSON.parse(warnings[0]), {
         event: "mock_screen_link_demoted",
@@ -132,7 +132,7 @@ test("[T194-a G582] 초급 · 중급 · 챌린지 parcel 세션의 설치 마커
         to: "parcel-redelivery",
       });
     } else {
-      assert.equal(attachment?.displayText, "배송 확인 앱 설치하기");
+      assert.equal(attachment?.displayText, "고지서 확인 앱 설치하기");
       assert.equal(warnings.length, 0, `${label}: 도달 가능하면 경고 0`);
     }
   }

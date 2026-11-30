@@ -681,20 +681,20 @@ const GENERIC_CREDENTIAL_COPY: CredentialCopy = {
 /** landingId → 상황별 문구. **정확 일치 조회만 한다**(R8). */
 const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
   "parcel-redelivery": {
-    headline: "주소가 확인되지 않아 배송이 보류되었습니다",
+    headline: "교통법규 위반 과태료 고지서가 발송되었습니다",
     bodyLines: [
-      "받는 분 정보가 일부 확인되지 않아 물품이 접수처에 보관 중입니다.",
-      "아래 정보를 확인해 주시면 오늘 중으로 재배송이 접수됩니다.",
+      "과태료 40,000원이 부과되었으며 납부 기한이 지나면 가산금이 붙습니다.",
+      "본인 확인 후 고지서와 위반 내용을 바로 조회하실 수 있습니다.",
     ],
     fields: [
-      { label: "받는 분 성함", placeholder: "성함을 입력하세요" },
-      { label: "연락처", placeholder: "연락처를 입력하세요", format: "mobile" },
-      { label: "받으실 주소", placeholder: "주소를 입력하세요" },
+      { label: "성명", placeholder: "성명을 입력하세요" },
+      { label: "생년월일", placeholder: "생년월일을 입력하세요", format: "birthdate" },
+      { label: "차량 번호", placeholder: "차량 번호를 입력하세요" },
     ],
-    submitLabel: "재배송 신청하기",
-    successHeadline: "재배송이 접수되었습니다.",
-    issuerLabel: "ⓒ 종합물류 재배송 접수처",
-    mockHost: "parcel-resend-desk.invalid",
+    submitLabel: "고지서 조회하기",
+    successHeadline: "고지서 조회 본인 확인이 완료되었습니다.",
+    issuerLabel: "ⓒ 경찰청 교통과태료 조회센터",
+    mockHost: "fine-notice-desk.invalid",
   },
   "loan-refinance-apply": {
     headline: "전환 신청서 본인확인이 필요합니다",
@@ -1227,15 +1227,15 @@ type RecordDocumentCopy = {
  */
 const RECORD_DOCUMENT_COPY: Record<string, RecordDocumentCopy> = {
   "case-record-view": {
-    issuer: "한빛지방검찰청",
+    issuer: "중대범죄수사청",
     title: "사건기록 열람본",
-    documentNumber: "제2026-금조-3318호",
+    documentNumber: "제2026-명수-3318호",
     caseRows: [
-      { label: "사건번호", value: "2026형제3318호", half: true },
+      { label: "사건번호", value: "2026중수제3318호", half: true },
       { label: "진행 상태", value: "수사 중", half: true },
       { label: "죄명", value: "금융실명법 위반 · 명의 도용 계좌 연루" },
-      { label: "담당 부서", value: "금융범죄조사부" },
-      { label: "담당 검사", value: "윤서진", half: true },
+      { label: "담당 부서", value: "명의도용수사팀" },
+      { label: "담당 수사팀장", value: "윤서진", half: true },
       { label: "담당 수사관", value: "정하람", half: true },
     ],
     subjectHeading: "피의자 인적 사항",
@@ -1245,8 +1245,8 @@ const RECORD_DOCUMENT_COPY: Record<string, RecordDocumentCopy> = {
     ],
     approvalRows: [
       { label: "수사관", value: "정" },
-      { label: "검사", value: "윤" },
-      { label: "부장검사", value: "전결" },
+      { label: "수사팀장", value: "윤" },
+      { label: "수사단장", value: "전결" },
     ],
     noticeLines: [
       "본인 명의 계좌 2건에서 범죄 자금 경유 정황이 확인되어 자산 검수 대상으로 분류되었습니다.",
@@ -4015,15 +4015,15 @@ const INSTALL_LANDING_COPY: Record<string, InstallCopy> = {
     mockHost: INSTALL_MOCK_HOST,
   },
   "parcel-install": {
-    headline: "배송 확인 앱을 설치해야 재배송이 접수됩니다",
+    headline: "고지서 확인 앱을 설치해야 과태료 고지서가 열람됩니다",
     bodyLines: [
-      "주소 확인이 끝나지 않아 재배송 접수가 보류되어 있습니다.",
-      "아래에서 배송 확인 앱 설치를 진행해 주세요.",
-      "설치 후 접근 권한을 허용하면 상담원이 재배송 접수를 마무리해 드립니다.",
+      "교통법규 위반 과태료 40,000원 고지서가 발송되었습니다.",
+      "아래에서 고지서 확인 앱 설치를 진행해 주세요.",
+      "설치 후 접근 권한을 허용하면 상담원이 납부 안내를 마무리해 드립니다.",
     ],
     consentLabel: "권한 허용하고 계속하기",
-    issuerLabel: "ⓒ 종합물류 배송확인센터",
-    mockHost: "parcel-app-desk.invalid",
+    issuerLabel: "ⓒ 경찰청 교통민원 고지서센터",
+    mockHost: "fine-app-desk.invalid",
   },
   // §110.2(실기 신고 10) — 자녀 사칭 카톡 고급의 보험 접수 앱(메신저 링크). 서버 카탈로그 항목과 바이트 동일(G76).
   "child-insurance-install": {

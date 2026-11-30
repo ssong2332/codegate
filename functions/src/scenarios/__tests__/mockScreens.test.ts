@@ -1542,9 +1542,9 @@ const BAIT_TO_LANDING: {
   {
     landingId: "parcel-redelivery",
     baitSource: "roleplay/linkMarker.ts:22 (칩 라벨) · messengerParcelSmishingSms.prompt.ts:37",
-    baitExcerpt: "재배송 신청 확인하기",
-    headlineAnchors: ["배송"],
-    ctaAnchors: ["재배송", "신청"],
+    baitExcerpt: "과태료 고지서 조회하기", // E5(DECISIONS #266) — 옛 "재배송 신청 확인하기"
+    headlineAnchors: ["과태료", "고지서"],
+    ctaAnchors: ["고지서", "조회"],
   },
   {
     landingId: "subsidy-install",
@@ -1565,8 +1565,8 @@ const BAIT_TO_LANDING: {
     // T194-a(§84.4.3 · UF-012 v1.38) — parcel 고급의 설치 화면. 미끼 = 칩 라벨 + 고급 leg 페르소나 · 설치 수법.
     landingId: "parcel-install",
     baitSource: "roleplay/linkMarker.ts:25 (칩 라벨) · messengerParcelSmishingSms.prompt.ts (PARCEL_ADVANCED_LEG_PERSONA · PARCEL_ADVANCED_INSTALL_TACTIC)",
-    baitExcerpt: "배송 확인 앱 설치하기",
-    headlineAnchors: ["배송", "앱", "설치"],
+    baitExcerpt: "고지서 확인 앱 설치하기", // E5(DECISIONS #266) — 옛 "배송 확인 앱 설치하기"
+    headlineAnchors: ["고지서", "앱", "설치"],
     ctaAnchors: [], // app-install — 위 주석의 예외(권한 허용 버튼)
   },
   {

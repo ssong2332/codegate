@@ -11,6 +11,8 @@ export const AGENCY_SITE_COPY: Readonly<Record<string, AgencySiteCopy>> = {
   "asset-check-site": { band: "사건 자산 검수 서비스", sub: "자산 검수 · 본인 확인" },
   "asset-check-wallet": { band: "사건 자산 검수 서비스", sub: "검수 전용 보관 지갑 전송" },
   "asset-custody-apply": { band: "자산 보관 신청 서비스", sub: "보호 조치 · 보관 신청" },
+  // E5(DECISIONS #264 D6 · #265) — 옛 택배 재배송 화면 → 경찰청 사칭 과태료 고지서 조회(기관형 계열).
+  "parcel-redelivery": { band: "교통 과태료 조회 서비스", sub: "과태료 고지서 조회 · 본인 확인" },
 };
 
 /** G5 — 기관형 이체(D2) 7종 공통 머리 띠 · 작은 줄(이름 · 엠블럼 · 꼬리말 주소만 계열 값으로 다르다 — 시안 D2 메모). */
@@ -39,16 +41,6 @@ export type ParcelStep = { label: string; sub: string; state: "done" | "hold" };
 export type ParcelSiteCopy = { invoiceLabel: string; invoice: string; status: string; steps: ParcelStep[] };
 
 export const PARCEL_SITE_COPY: Readonly<Record<string, ParcelSiteCopy>> = {
-  "parcel-redelivery": {
-    invoiceLabel: "운송장 번호",
-    invoice: "5207-3318-6042",
-    status: "배송 보류",
-    steps: [
-      { label: "집하 완료", sub: "누리달 집배센터", state: "done" },
-      { label: "간선 이동", sub: "누리달 허브", state: "done" },
-      { label: "배송 보류", sub: "받는 분 정보 확인 필요", state: "hold" },
-    ],
-  },
   "courier-customs-check": {
     invoiceLabel: "운송장 번호",
     invoice: "5207-3318-6042",
@@ -64,7 +56,7 @@ export const PARCEL_SITE_COPY: Readonly<Record<string, ParcelSiteCopy>> = {
 /** G6 — 설치 화면 앱 이름(각 화면 헤드라인에 이미 있는 이름 그대로). */
 export const INSTALL_APP_NAMES: Readonly<Record<string, string>> = {
   "subsidy-install": "업무처리 확인 앱",
-  "parcel-install": "배송 확인 앱",
+  "parcel-install": "고지서 확인 앱",
   "child-insurance-install": "휴대폰 보험 접수 앱",
   "card-guard-app-install": "피해 차단용 보안 앱",
   "card-remote-support-install": "원격 지원 도우미",
