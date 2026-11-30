@@ -21,7 +21,7 @@ export const courierCustomsScamScenario: ScenarioDoc = {
   difficulty: "늘 받는 택배 이야기라 의심하기 어려운 편입니다",
   deepvoiceLines,
   voiceMode: "generic",
-  callerLabel: "070-4218-9930",
+  callerLabel: "070-0218-9930",
   // §92.4(DECISIONS #206) — 보고서 R6 "유지(우선순위 낮음)": 목록 맨 뒤.
   lowPriority: true,
 };

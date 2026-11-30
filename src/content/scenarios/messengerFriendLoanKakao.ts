@@ -16,7 +16,7 @@ export const messengerFriendLoanKakaoScenario: ScenarioDoc = {
   estimatedDuration: "약 5~8분",
   difficulty: "친한 사이의 부탁처럼 다가와 의심하기 어려운 편입니다",
   deepvoiceLines,
-  callerLabel: "010-3320-7714",
+  callerLabel: "010-0320-7714",
   channel: "messenger",
   surface: "kakao",
   // §95(UX D-138 · 실기 신고 11) — 카톡형 대화방에 번호 대신 보이는 상대 이름(친구 이름을 단 새 계정 근사). 실존 인물 아님.

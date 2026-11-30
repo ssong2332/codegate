@@ -31,5 +31,5 @@ export const bankSecurityVerifyScamScenario: ScenarioDoc = {
   difficulty: "상대가 먼저 확인해 보라고 해서 의심이 풀리기 쉽습니다",
   deepvoiceLines,
   voiceMode: "generic",
-  callerLabel: "070-4133-2085",
+  callerLabel: "070-0133-2085",
 };

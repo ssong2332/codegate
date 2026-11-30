@@ -1298,7 +1298,7 @@ const CHAIN_IMPERSONATION_E6: VariantSpec = {
 // ⛔ 앱 밖 행동 0 — 대출은 문자 링크의 앱 안 신청 화면에서만, 대출금 이체는 문자 링크의 이체 화면에서만. 실제 금융회사 이름 0(가상 캐피탈 — §83).
 // 근거: 금감원 소비자경보 2024-35호("정상 대출임을 입증해야 한다며 대출금 요구" · "국가기관은 대출을 권유하지 않는다") · 2025-1호(가족 · 금융회사에 알리지 말라).
 // 대출 실행 확인 전화 자체는 공개 사례 미확인 — D10 근거 수준 '중'(설계 §3 F7).
-const INSTITUTION_LOAN_CALLER_NUMBER = "02-6478-2718"; // 통화 1 · 3 = 시나리오 발신 번호(`src/content/scenarios/institutionalImpersonation.ts` callerLabel과 같다)
+const INSTITUTION_LOAN_CALLER_NUMBER = "02-0678-2718"; // 통화 1 · 3 = 시나리오 발신 번호(`src/content/scenarios/institutionalImpersonation.ts` callerLabel과 같다)
 const INSTITUTION_LOAN_OFFICER_NUMBER = "02-0719-3300"; // 통화 2 = 가상 캐피탈 대출센터(국번 0 — 실제로 없는 번호 형식)
 const INSTITUTION_LOAN_APPLY_STAGE = withSmsFirst(
   `이체가 끝났다고 하면 ${LOAN_PROOF_REASON}. 그다음 대출 안내 문자를 보내고, 그 문자 속 링크의 비대면 대출 신청 화면에서 본인 확인 · 한도 조회 · 신청까지 마치게 한다. 대출 용도는 '생활비'로 고르라고 미리 일러 준다. 은행 · 금융회사 창구나 다른 앱에서 따로 대출을 받으라고 하지 않는다. 상대가 대출을 거절하거나 망설이면 ${PERSUADE_ONCE_BEFORE_SKIP} 그래도 거절하면 불이익을 한 번 암시한 뒤 더 조르지 않고 마무리한다(포기 끝내기).`,

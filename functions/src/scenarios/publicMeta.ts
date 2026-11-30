@@ -283,7 +283,7 @@ export const bankSecurityVerifyScamScenario: ScenarioMeta = {
     { lineId: "line-3", text: "확인되시는 대로 이어서 진행하시죠. 그 사이에 출금이 나가지 않도록 저희가 붙잡아 두겠습니다." },
   ],
   voiceMode: "generic",
-  callerLabel: "070-4133-2085",
+  callerLabel: "070-0133-2085",
 };
 
 // ── T191 S5 — 고급 전용 3종(PRD AC-097 (a) · D2) — §92 이후 목록에 보이는 것은 2종(카드 배송 = `mergedInto`) ──
@@ -304,7 +304,7 @@ export const cardDeliveryCallScenario: ScenarioMeta = {
     { lineId: "line-1", text: "안녕하세요, 고객님. 카드 배송 안내 드리려고 연락드렸습니다. 오늘 받으실 수 있으세요?" },
   ],
   voiceMode: "generic",
-  callerLabel: "070-5217-3364",
+  callerLabel: "070-0217-3364",
   advancedOnly: true,
   // §92(DECISIONS #206) — 카드사 부정결제 고급의 흐름 변형으로 흡수됐다(목록 제외 · 새 세션 거부 · 재훈련은 흡수처로).
   mergedInto: "card-company-impersonation",
@@ -319,7 +319,7 @@ export const assetProtectionNoticeCallScenario: ScenarioMeta = {
     { lineId: "line-1", text: "안녕하십니까, 금융감독원입니다. 고객님 명의 계좌 관련해서 안내드릴 사항이 있어 연락드렸습니다." },
   ],
   voiceMode: "generic",
-  callerLabel: "070-8842-1907",
+  callerLabel: "070-0842-1907",
   advancedOnly: true,
 };
 
@@ -332,7 +332,7 @@ export const prosecutionCooperationCallScenario: ScenarioMeta = {
     { lineId: "line-1", text: "중대범죄수사청 수사관입니다. 본인 명의 계좌 관련 사건으로 확인할 것이 있어 연락드렸습니다." },
   ],
   voiceMode: "generic",
-  callerLabel: "070-3359-6610",
+  callerLabel: "070-0359-6610",
   advancedOnly: true,
   preSessionBurdenNotice: true,
 };

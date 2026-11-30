@@ -9,9 +9,9 @@ import { findFlowVariant, listFlowVariants } from "../../scenarios/flowVariants"
 
 test("[재시험 19 ② 재현 · C2] fv-c5fj = 통화 1 · 3 사칭 번호 · 통화 2 캐피탈 상담원 번호 + genuine", () => {
   assert.deepEqual(replayCallLegs(findFlowVariant("fv-c5fj")), [
-    { callerLabel: "02-6478-2718" },
+    { callerLabel: "02-0678-2718" },
     { callerLabel: "02-0719-3300", genuine: true },
-    { callerLabel: "02-6478-2718" },
+    { callerLabel: "02-0678-2718" },
   ]);
 });
 

@@ -14,6 +14,6 @@ export const assetProtectionNoticeCallScenario: ScenarioDoc = {
   difficulty: "도와주겠다는 말로 믿음을 얻어 의심이 풀리기 쉽습니다",
   deepvoiceLines: [{ lineId: "line-1", text: "안녕하십니까, 금융감독원입니다. 고객님 명의 계좌 관련해서 안내드릴 사항이 있어 연락드렸습니다." }],
   voiceMode: "generic",
-  callerLabel: "070-8842-1907",
+  callerLabel: "070-0842-1907",
   advancedOnly: true,
 };

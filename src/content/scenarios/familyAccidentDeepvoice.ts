@@ -94,5 +94,5 @@ export const familyAccidentDeepvoiceScenario: ScenarioDoc = {
     },
   ],
   voiceMode: "clone",
-  callerLabel: "010-2447-8815",
+  callerLabel: "010-0447-8815",
 };
