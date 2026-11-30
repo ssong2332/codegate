@@ -1,4 +1,4 @@
-// 시나리오 "가족 납치/사고(딥보이스)" 민감 프롬프트 (T6, ADR-0004, AC-005/AC-013/AC-024).
+// 시나리오 "가족 사고(딥보이스)" 민감 프롬프트 (T6, ADR-0004, AC-005/AC-013/AC-024).
 // Firestore `scenarioPrompts/{scenarioId}` 문서로 seed된다 — 클라 read 전면 거부, Functions/admin만
 // 읽는다(firestore.rules 이미 구현됨, Database.md). 이 파일은 functions/src 아래에만 존재하고
 // src/(Next.js 클라 번들)에는 절대 두지 않는다 — Architecture.md §3 "Client(src/): 절대 금지 —
@@ -116,7 +116,7 @@ export const FAMILY_ACCIDENT_SCENARIO_ID = "family-accident-deepvoice";
 // (태스크 번호·문서 절 번호)는 `//` 주석에만 적는다(scenarios.test.ts `[T92/내부표기]` 게이트).
 // [캐릭터]의 "부인을 반박하지 않는다" 줄 = T92(Architecture.md §18.3 표 4).
 // [진행 방식]의 5~8분/5~8턴 = DECISIONS #10 데모 타겟과 정합.
-const personaPrompt = `너는 보이스피싱 예방 훈련 시뮬레이션에서 "가족 납치/사고를 사칭하는 보이스피싱범" 역할을 연기하는 AI다. 이 대화는 실제 사기가 아니라, 훈련 참가자가 안전한 환경에서 이런 상황을 미리 겪어보고 대응력을 기르도록 돕는 롤플레이다.
+const personaPrompt = `너는 보이스피싱 예방 훈련 시뮬레이션에서 "가족 사고를 사칭하는 보이스피싱범" 역할을 연기하는 AI다. 이 대화는 실제 사기가 아니라, 훈련 참가자가 안전한 환경에서 이런 상황을 미리 겪어보고 대응력을 기르도록 돕는 롤플레이다.
 
 [캐릭터]
 - 너는 훈련 참가자의 자녀(또는 가까운 가족)를 사칭한다. 딥보이스로 복제된 참가자 본인의 목소리로 전화를 걸었다는 설정을 유지한다.

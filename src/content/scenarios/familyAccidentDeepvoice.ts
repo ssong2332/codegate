@@ -1,4 +1,4 @@
-// 시나리오 "가족 납치/사고(딥보이스)" 공개 메타 (T6, AC-001/AC-002).
+// 시나리오 "가족 사고(딥보이스)" 공개 메타 (T6, AC-001/AC-002).
 // Firestore `scenarios/{scenarioId}` 문서로 그대로 seed된다 — 클라 read 허용(공개 메타, Database.md).
 //
 // 타입은 `functions/src/shared/types.ts`의 ScenarioDoc/DeepvoiceLine과 1:1로 맞춘다. src/(Next.js)와
@@ -75,8 +75,8 @@ export const FAMILY_ACCIDENT_SCENARIO_ID = "family-accident-deepvoice";
 // 대사는 감정적 압박(다급함·가족애·공포)만 재현한다 — 실제 은행명·계좌번호·URL 등 운영 가능한
 // 사기 정보는 절대 포함하지 않는다(AC-005, PRD Constraints "법적/윤리").
 export const familyAccidentDeepvoiceScenario: ScenarioDoc = {
-  title: "가족 납치·사고 딥보이스",
-  fraudType: "가족 납치/사고 사칭(딥보이스)",
+  title: "가족 사고 딥보이스",
+  fraudType: "가족 사고 사칭(딥보이스)",
   estimatedDuration: "약 5~8분",
   difficulty: "중간 — 감정적 압박이 강한 편입니다",
   deepvoiceLines: [

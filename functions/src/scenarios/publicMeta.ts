@@ -68,8 +68,8 @@ export const MESSENGER_SUBSIDY_SMISHING_SMS_SCENARIO_ID = "messenger-subsidy-smi
 export const BANK_SECURITY_VERIFY_SCAM_SCENARIO_ID = "bank-security-verify-scam";
 
 export const familyAccidentDeepvoiceScenario: ScenarioMeta = {
-  title: "가족 납치·사고 딥보이스",
-  fraudType: "가족 납치/사고 사칭(딥보이스)",
+  title: "가족 사고 딥보이스",
+  fraudType: "가족 사고 사칭(딥보이스)",
   estimatedDuration: "약 5~8분",
   difficulty: "중간 — 감정적 압박이 강한 편입니다",
   deepvoiceLines: [

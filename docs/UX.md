@@ -1243,7 +1243,7 @@ Flow IDs and Screen IDs are immutable once assigned — never renumber existing 
 | Item | Value |
 |---|---|
 | Priority | Critical |
-| Business Rules | 최소 한국어 "가족 납치/사고(딥보이스)" 1종 포함(AC-001). 각 시나리오는 제목·유형·예상 소요·난이도 라벨 표시(AC-002). "기관사칭"은 여유 시 추가. |
+| Business Rules | 최소 한국어 "가족 사고(딥보이스)" 1종 포함(AC-001). 각 시나리오는 제목·유형·예상 소요·난이도 라벨 표시(AC-002). "기관사칭"은 여유 시 추가. |
 | Data Required | 시나리오 메타데이터(id·제목·사기 유형·예상 소요·난이도 라벨). |
 | Data Operations | Read(시나리오 목록), Create(generic 시나리오는 이 화면에서 `createSession`) |
 | External Dependencies | Firestore 또는 정적 콘텐츠(시나리오 대본/메타데이터, T6 산출물). generic 경로는 `createSession` 콜러블. |
