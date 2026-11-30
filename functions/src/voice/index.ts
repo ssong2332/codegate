@@ -25,6 +25,7 @@ import { denyAnonymous } from "../shared/anonymousGate";
 import { CLONE_SCRIPT_UNREADABLE_REASON, getVoiceProvider } from "./provider";
 import { GSV_TOKEN_KEY } from "../shared/config";
 import { gsvKey } from "./gsvKey";
+import { isEndedPresession } from "../session/staleSweep";
 import type { CreateVoiceCloneRequest, CreateVoiceCloneResponse } from "./types";
 
 ensureFirebaseAdminApp();
@@ -84,12 +85,14 @@ export const createVoiceClone = onCall<CreateVoiceCloneRequest, Promise<CreateVo
       // (createSession의 동일 가정 패턴, functions/src/session/index.ts NOTE 참고).
       identitySelfConfirmed: true,
     };
-    if (existingSnap.exists) {
+    // 판정표 C5(docs/research/stale-recording-sweep-2026-11-30.md) — endStaleSessions가 끝낸 사전 세션(ended ∧ 시나리오 없음)을
+    // 같은 탭에서 다시 녹음하면 새 사전 세션으로 다시 쓴다(merge 없음 — purgeClaimedAt · endReason이 사라져 다음 정리가 다시 폐기한다).
+    if (existingSnap.exists && !isEndedPresession(existingSnap.data())) {
       await sessionRef.set(patch, { merge: true });
     } else {
       await sessionRef.set(
         { sessionId, status: "created", createdAt: Timestamp.now(), ...patch },
-        { merge: true },
+        { merge: !existingSnap.exists },
       );
     }
 

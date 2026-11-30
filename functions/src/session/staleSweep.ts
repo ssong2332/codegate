@@ -12,7 +12,7 @@
 // 판정표(한 세션 · 트랜잭션 안에서 다시 읽은 값으로 판정):
 // | # | If | Then |
 // |---|---|---|
-// | S1 | `status` ≠ "active"(ended · created · 부재) | 유지 — ended = 이미 끝남(재작성 0 · 트리거 중복 0) · created = 클론 대기 문서(범위 밖) |
+// | S1 | `status` ≠ "active"(ended · created · 부재) | 유지 — ended = 이미 끝남(재작성 0 · 트리거 중복 0) · created = 사전 세션(아래 판정표 C가 따로 본다) |
 // | S2 | active ∧ 기점이 숫자 아님(깨진 문서) | 유지(fail-closed — 지우는 쪽으로 추측하지 않는다) |
 // | S3 | active ∧ 지금 < 기점 + 한도 + 유예 | 유지 — 정상 진행 중(20분 통화 · 다통화 레그 · 재연결 · 메신저 → 통화 모두 이 안) |
 // | S4 | active ∧ 지금 ≥ 기점 + 한도 + 유예 | 종료 — `status: "ended"` · `endReason: "limit_reached"`(기존 허용 사유 · 세션 시간 한도와 같은 뜻) · `endedAt` |
@@ -53,4 +53,48 @@ export function judgeStaleSession(session: StaleSessionInput, nowMs: number): St
  */
 export function staleSessionCreatedBeforeMs(nowMs: number): number {
   return nowMs - MAX_SESSION_MS - STALE_SESSION_GRACE_MS;
+}
+
+// 2026-11-30 운영 DB 점검 S1 — 통화를 시작하지 않은 사전 세션(`created` · `createVoiceClone`만 만든다)의 녹음이 영구 잔존.
+// 판정표 C(docs/research/stale-recording-sweep-2026-11-30.md · 사용자 결정 C3 "24시간"). 종료 = S4와 같은 쓰기 → onSessionEnded가 폐기.
+// 기점 = max(createdAt, 문서 updateTime) — 같은 사전 id로 다시 녹음하면 createdAt은 그대로지만 문서가 다시 쓰인다.
+// | # | If | Then |
+// | C1 | `status` ≠ "created" | 이 표 밖(keep) |
+// | C2 | created ∧ (uid 문자열 아님 ∨ 기점 숫자 아님) | 유지(fail-closed — 잘못된 Storage 접두를 지우지 않는다) |
+// | C3 | created ∧ 지금 < 기점 + 24시간 | 유지 — 클론 대기(≤ 240초) · 시나리오 고르기 · 프로필 저장 전 |
+// | C4 | created ∧ 지금 ≥ 기점 + 24시간 | 종료(`ended` · `limit_reached`) |
+export const STALE_PRESESSION_MS = 24 * 60 * 60 * 1000;
+
+export type StalePresessionInput = {
+  status?: unknown;
+  uid?: unknown;
+  createdAtMs?: number;
+  updateTimeMs?: number;
+};
+
+export type StalePresessionVerdict =
+  | { action: "end"; row: "C4" }
+  | { action: "keep"; row: "C1" | "C2" | "C3" };
+
+export function judgeStalePresession(session: StalePresessionInput, nowMs: number): StalePresessionVerdict {
+  if (session.status !== "created") return { action: "keep", row: "C1" };
+  const times = [session.createdAtMs, session.updateTimeMs].filter(
+    (t): t is number => typeof t === "number" && Number.isFinite(t),
+  );
+  if (typeof session.uid !== "string" || session.uid === "" || times.length === 0) return { action: "keep", row: "C2" };
+  if (nowMs < Math.max(...times) + STALE_PRESESSION_MS) return { action: "keep", row: "C3" };
+  return { action: "end", row: "C4" };
+}
+
+/** 쿼리 1차 필터 — 기점 ≥ createdAt이라 이보다 늦게 만든 문서는 C4가 될 수 없다. */
+export function stalePresessionCreatedBeforeMs(nowMs: number): number {
+  return nowMs - STALE_PRESESSION_MS;
+}
+
+/**
+ * 판정표 C5 — C4로 끝난 사전 세션(ended ∧ 시나리오 없음)을 같은 탭에서 다시 녹음하면 `createVoiceClone`이 새 `created` 문서로 다시 쓴다.
+ * 시나리오가 있는 ended(실제 훈련 세션)는 false — 종전 동작.
+ */
+export function isEndedPresession(session: { status?: unknown; scenarioId?: unknown } | undefined): boolean {
+  return session?.status === "ended" && (session.scenarioId === undefined || session.scenarioId === null || session.scenarioId === "");
 }
