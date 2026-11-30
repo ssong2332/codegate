@@ -163,7 +163,7 @@ Based on PRD Version: v1.1 · Based on UX Version: 1.7
 | Field | Type | Constraints | Description |
 |---|---|---|---|
 | title | string | required | 제목 |
-| fraudType | string | required | 사기 유형(예: 가족 납치/사고) |
+| fraudType | string | required | 사기 유형(예: 가족 사고) |
 | estimatedDuration | string | required | 예상 소요 |
 | difficulty | string | required | 난이도(강도) 라벨 |
 | deepvoiceLines | array<{lineId,text}> | | 딥보이스 재생 대사(UX-005) |
@@ -173,7 +173,7 @@ Based on PRD Version: v1.1 · Based on UX Version: 1.7
 | surface | string? | `kakao`\|`sms` | **T26 증분** — 메신저 표면(AC-030). 메신저 전용 |
 | escalation | {toChannel:"voice",voiceScenarioId?,voiceMode:"clone"\|"generic"}? | | **T26 증분** — 메신저→보이스 전이 가능 표기 + 음성 모드(AC-046 조건부 clone 판정 입력) |
 
-> 클라이언트 read 허용(공개 메타). 최소 한국어 "가족 납치/사고" 1종 필수(AC-001). T6 산출. 메신저 시나리오 콘텐츠는 T27, 표면=콘텐츠와 분리된 프레젠테이션 레이어(Architecture.md §13.4).
+> 클라이언트 read 허용(공개 메타). 최소 한국어 "가족 사고" 1종 필수(AC-001). T6 산출. 메신저 시나리오 콘텐츠는 T27, 표면=콘텐츠와 분리된 프레젠테이션 레이어(Architecture.md §13.4).
 
 ### `scenarioPrompts/{scenarioId}`  — 시나리오 민감 프롬프트 (ADR-0004, 클라 read 거부)
 | Field | Type | Constraints | Description |

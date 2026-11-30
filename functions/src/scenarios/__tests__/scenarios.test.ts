@@ -57,7 +57,7 @@ function assertNoOperationalFraudInfo(label: string, text: string): void {
   );
 }
 
-test("PUBLIC_SCENARIOS: 가족 납치/사고 시나리오가 최소 1종 존재한다(AC-001)", () => {
+test("PUBLIC_SCENARIOS: 가족 사고 시나리오가 최소 1종 존재한다(AC-001)", () => {
   assert.ok(PUBLIC_SCENARIOS[FAMILY_ACCIDENT_SCENARIO_ID]);
 });
 

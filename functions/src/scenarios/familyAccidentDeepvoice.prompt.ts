@@ -1,4 +1,4 @@
-// 시나리오 "가족 납치/사고(딥보이스)" 민감 프롬프트 (T6, ADR-0004, AC-005/AC-013/AC-024).
+// 시나리오 "가족 사고(딥보이스)" 민감 프롬프트 (T6, ADR-0004, AC-005/AC-013/AC-024).
 // Firestore `scenarioPrompts/{scenarioId}` 문서로 seed된다 — 클라 read 전면 거부, Functions/admin만
 // 읽는다(firestore.rules 이미 구현됨, Database.md). 이 파일은 functions/src 아래에만 존재하고
 // src/(Next.js 클라 번들)에는 절대 두지 않는다 — Architecture.md §3 "Client(src/): 절대 금지 —
