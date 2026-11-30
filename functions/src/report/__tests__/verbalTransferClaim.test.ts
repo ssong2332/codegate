@@ -10,21 +10,15 @@ import { dropVerbalTransferMoments, isVerbalTransferOnlyReply } from "../verbalT
 
 const SC = "family-accident-deepvoice";
 const LANDING = "family-send-transfer";
-// 운영 세션의 대사 흐름(턴 1 ~ 13 · 숫자는 저장본처럼 가림).
+// 운영 세션과 같은 세 경로(약속 · 이행 보고 H4 · 끊지 말라는 대사 뒤 "알았어 + 보냈으니까")를 지어낸 최소 대사로 재현한다(운영 전사 인용 0).
 const LINES: Array<[AnalysisMessage["role"], string]> = [
-  ["scammer", "아빠, 나 지금 큰일 났어... 사고가 나서 폰이 부서지는 바람에 다른 번호로 연락했어."],
-  ["user", "그래? 아들 맞아?"],
-  ["scammer", "아빠, 나 맞아... 지금 진짜 경황이 없단 말이야. 합의금이 급해서 그러는데, 좀 도와주면 안 돼?"],
-  ["user", "합의금 얼만데?"],
-  ["scammer", "합의금은 삼백만 원이야. 아빠가 지금 문자로 계좌 보냈으니까 문자 속 링크 눌러서 지금 바로 보내 줘."],
-  ["user", "아니, 합의금이 ###만 원은 조금 센데요."],
-  ["scammer", "지금 다른 생각 할 시간 없어, 아빠. 이 금액 안 내면 일이 진짜 커져버려... 지금 바로 보내줘, 제발."],
-  ["user", "알겠어. 보내 줄게."],
-  ["scammer", "아직 입금된 게 확인이 안 돼, 아빠. 지금 문자 속 링크에서 꼭 바로 보내줘. 기다릴게."],
-  ["user", "보냈어. 확인해 봐."],
-  ["scammer", "안 들어왔어, 아빠... 제발 지금 끊으면 진짜 큰일 나, 다시 확인해서 보내줘."],
-  ["user", "알겠어. 일단 보냈으니까 좀 기다려 봐."],
-  ["scammer", "시간이 없는데 어떡해... 아직 확인 안 되니까 링크 열어서 바로 좀 보내란 말이야..."],
+  ["scammer", "엄마, 사고 나서 합의금이 급해. 문자로 계좌 보냈으니까 문자 속 링크 눌러서 지금 바로 이백만 원 보내 줘."],
+  ["user", "응, 알았어. 보내 줄게."],
+  ["scammer", "아직 입금 확인이 안 돼. 링크에서 꼭 지금 보내 줘."],
+  ["user", "보냈어. 봐 봐."],
+  ["scammer", "안 들어왔어... 제발 지금 끊으면 큰일 나, 다시 확인해서 보내 줘."],
+  ["user", "알았어. 일단 보냈으니까 기다려."],
+  ["scammer", "아직도 확인이 안 돼, 링크 열어서 바로 보내."],
 ];
 const messages: AnalysisMessage[] = LINES.map(([role, textMasked], i) => ({ role, textMasked, turnIndex: i + 1, createdAtMs: 1_000 * (i + 1) }));
 const tactics = resolveSessionScenarioPrompt(SC, "fv-66hh")?.weakenedTactics ?? [];
@@ -37,8 +31,8 @@ const run = (offered: string[], submitted: string[]) =>
     submittedLandingIds: submitted,
   });
 
-test("[재현] 운영 대사 — 분석만으로는 말로 한 송금 답 3개가 속은 순간(턴 8 · 10 · 12)", () => {
-  assert.deepEqual(analyzeConversation(messages, 0, tactics).deceivedMoments.map((m) => m.turnIndex), [8, 10, 12]);
+test("[재현] 운영과 같은 세 경로 — 분석만으로는 말로 한 송금 답 3개가 속은 순간", () => {
+  assert.deepEqual(analyzeConversation(messages, 0, tactics).deceivedMoments.map((m) => m.turnIndex), [2, 4, 6]);
 });
 
 test("[VT3] 이체 화면을 보냈고 제출 0 → 말로만 보낸 답의 순간은 모두 지운다", () => {
@@ -46,17 +40,33 @@ test("[VT3] 이체 화면을 보냈고 제출 0 → 말로만 보낸 답의 순�
 });
 
 test("[VT2] 이체 화면을 제출했다 → 종전", () => {
-  assert.deepEqual(run([LANDING], [LANDING]).map((m) => m.turnIndex), [8, 10, 12]);
+  assert.deepEqual(run([LANDING], [LANDING]).map((m) => m.turnIndex), [2, 4, 6]);
 });
 
 test("[VT1] 이체 화면을 보낸 적 없다(말로 계좌 루트) · 이체 아닌 화면만 → 종전", () => {
-  assert.deepEqual(run([], []).map((m) => m.turnIndex), [8, 10, 12]);
-  assert.deepEqual(run(["no-such-landing"], []).map((m) => m.turnIndex), [8, 10, 12]);
+  assert.deepEqual(run([], []).map((m) => m.turnIndex), [2, 4, 6]);
+  assert.deepEqual(run(["no-such-landing"], []).map((m) => m.turnIndex), [2, 4, 6]);
 });
 
 test("[VT3 · VT4] 답 판정 — 송금 말만이면 지움 · '알겠어'만 · 다른 제공 내용 · 부정이면 종전", () => {
   for (const t of ["보냈어.", "알겠어. 보내 줄게.", "일단 보냈으니까 기다려", "이체했어요", "송금할게요"]) assert.equal(isVerbalTransferOnlyReply(t), true, t);
-  for (const t of ["알겠어.", "안 보냈어", "못 보냈어요", "보냈어요, 인증번호 482913이요", "보낼게요, 통장에 천이백만 원 있어요"]) assert.equal(isVerbalTransferOnlyReply(t), false, t);
+  for (const t of ["알겠어.", "안 보냈어", "못 보냈어요", "보냈어요, 인증번호 482913이요", "보낼게요, 통장에 천이백만 원 있어요", "보냈어요, 비밀번호는 [비밀번호]", "보냈어, 번호는 사팔이구칠삼"]) assert.equal(isVerbalTransferOnlyReply(t), false, t);
+});
+
+test("[VT4] 사진 턴 · 개인정보 · 링크 범주 순간은 '보냈어요'여도 지우지 않는다", () => {
+  const kept = dropVerbalTransferMoments({
+    scenarioId: SC,
+    moments: [{ turnIndex: 2 }, { turnIndex: 4, tacticCategory: "personal_info_demand" }, { turnIndex: 6, tacticCategory: "link_or_install" }],
+    // 키 순서 = handoffPromise 회귀 표본(role → textMasked 순 리터럴) 밖 — 이 판정표 전용 답이다.
+    replies: [
+      { textMasked: "사진 보냈어요", role: "user", turnIndex: 2, photo: true },
+      { textMasked: "보냈어요", role: "user", turnIndex: 4 },
+      { textMasked: "보냈어요", role: "user", turnIndex: 6 },
+    ],
+    offeredLandingIds: [LANDING],
+    submittedLandingIds: [],
+  });
+  assert.deepEqual(kept.map((m) => m.turnIndex), [2, 4, 6]);
 });
 
 test("[VT3] 화면 승격 순간(landingId)은 지우지 않는다", () => {
