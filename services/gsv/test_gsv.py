@@ -82,6 +82,13 @@ class GenParamsTest(unittest.TestCase):
         self.assertIn('**gen_params(t.get("gen"))}', src)
 
 
+class SpeedFactorTest(unittest.TestCase):
+    def test_speed_factor_115_on_every_synthesis(self):  # 말 속도 1.15배 — 준비(warmup) · ws 두 경로 모두, 상수 한 곳
+        src = open(os.path.join(os.path.dirname(__file__), "app.py"), encoding="utf-8").read()
+        self.assertIn("SPEED_FACTOR = 1.15", src)
+        self.assertEqual(src.count('"speed_factor": SPEED_FACTOR'), 2)
+
+
 class BudgetTest(unittest.TestCase):
     def test_budget_and_banned(self):
         b = Budget(10, ["국민 은행"])

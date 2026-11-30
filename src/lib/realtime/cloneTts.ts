@@ -1,9 +1,10 @@
 // 복제 목소리 합성 스트림(Architecture.md §143.6 · §143.10) — Live 출력 전사를 조각으로 잘라 GPT-SoVITS(Modal WSS)에 보내고 PCM을 받는다.
 // 재생 · 반이중 · 끊기 대기는 GeminiVoiceSession의 기존 재생 큐가 맡는다(이 모듈은 받은 PCM을 넘기기만 한다).
 //
-// 자르기 판정표 C(§143.6 · 2026-11-30 개정 — 쉼표 · 첫 조각 25자에서 자르지 않는다: 쉼표 조각마다 따로 합성하면 말이 끊겨 들린다(VQ 청취))
+// 자르기 판정표 C(§143.6 · 2026-11-30 개정 — 쉼표 조각마다 따로 합성하면 말이 끊겨 들린다(VQ 청취) · 같은 날 C2 부활: 첫 소리가 조각 길이에 비례해 늦다 — 운영 실통화 24발화, 31~43자 조각 2.4~2.8초)
 // | 행 | 조건 | 자르는 곳 |
-// | C1 | 조각(턴 첫 조각 포함) | 첫 `.?!` · 60자 중 먼저 — 문장 단위 |
+// | C1 | 턴의 둘째 조각부터 | 첫 `.?!` · 60자 중 먼저 — 문장 단위 |
+// | C2 | 턴의 첫 조각만 | 첫 `.?!` · 쉼표 · 25자 중 먼저 — 말을 일찍 시작한다 |
 // | C3 | 턴 끝(`final`) | 남은 글 전부 |
 // | C4 | 위 어디에도 안 닿음 | 자르지 않고 기다린다 |
 export const CLONE_TTS_SAMPLE_RATE = 32000;
@@ -25,18 +26,20 @@ export function connectTimeoutMs(cloneCall: boolean): number {
 }
 
 const END = /[.?!…。？！]/;
+const END_OR_COMMA = /[.?!…。？！,，]/;
 
-/** 버퍼에서 보낼 조각 하나를 떼어 낸다. null = 아직 보낼 것 없음. */
-export function takeTtsChunk(buffer: string, final: boolean): { chunk: string; rest: string } | null {
+/** 버퍼에서 보낼 조각 하나를 떼어 낸다. null = 아직 보낼 것 없음. `first` = 턴의 첫 조각(C2). */
+export function takeTtsChunk(buffer: string, final: boolean, first = false): { chunk: string; rest: string } | null {
   const text = buffer.replace(/^\s+/, "");
   if (!text) return null;
-  const limit = 60;
+  const limit = first ? 25 : 60;
+  const end = first ? END_OR_COMMA : END;
   let cut = -1;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (END.test(ch)) {
+    if (end.test(ch)) {
       // 마침표 여럿(…, ?!)은 한 덩어리로
-      while (i + 1 < text.length && END.test(text[i + 1])) i++;
+      while (i + 1 < text.length && end.test(text[i + 1])) i++;
       cut = i + 1;
       break;
     }
@@ -76,6 +79,8 @@ export class CloneTtsStream {
   private buffer = "";
   /** 턴이 끝났는데 아직 못 보낸 꼬리가 있다 — 앞 조각이 끝나면 문장부호 없이도 보낸다(C3). */
   private flushTail = false;
+  /** 다음에 뗄 조각이 턴의 첫 조각이다(C2) — 새 통화 · 턴 꼬리까지 다 보냄 · cancel 뒤. */
+  private turnFirst = true;
   private nextId = 1;
   /** 보냈지만 `done`이 안 온 조각 id. */
   private inFlight = new Set<number>();
@@ -197,6 +202,7 @@ export class CloneTtsStream {
   cancel() {
     this.buffer = "";
     this.flushTail = false;
+    this.turnFirst = true;
     this.acceptFrom = this.nextId;
     const had = this.inFlight.size > 0;
     this.inFlight.clear();
@@ -232,14 +238,16 @@ export class CloneTtsStream {
   private pump(final: boolean) {
     if (!this.ready || !this.sock) return;
     while (this.inFlight.size === 0) {
-      const t = takeTtsChunk(this.buffer, final || this.flushTail);
+      const t = takeTtsChunk(this.buffer, final || this.flushTail, this.turnFirst);
       if (!t) {
         if (this.flushTail && !this.buffer.trim()) {
           this.flushTail = false;
+          this.turnFirst = true;
         }
         return;
       }
       this.buffer = t.rest;
+      this.turnFirst = false;
       const text = this.handlers.guard(t.chunk);
       if (!text) continue;
       const id = this.nextId++;

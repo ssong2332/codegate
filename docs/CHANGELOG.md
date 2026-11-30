@@ -4,6 +4,9 @@ Owner: docs agent (see AGENTS.md). Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Changed
+- **가족 사고 딥보이스 제목에서 "납치" 제거**: 이 시나리오(`family-accident-deepvoice`)의 실제 루트 4개는 모두 사고 합의금 · 수리비라 제목과 내용이 맞지 않았다. 표시 제목 "가족 납치·사고 딥보이스" → "가족 사고 딥보이스", 사기 유형 → "가족 사고 사칭(딥보이스)". 프롬프트 본문 · 루트 무변경. 납치 루트는 나중에 추가.
+
 > ⚠️ **이 블록(2026-11-26 추가분, 브랜치 `claude/send-record-return`)**: 아직 main에 병합되지 않았고 배포 0회. 배포 = **Hosting만**(functions 변경 0).
 
 ### Fixed

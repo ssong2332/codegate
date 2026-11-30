@@ -18,6 +18,33 @@ test("[§143 판정표 C] 문장 단위 · 턴 끝 · 기다림(2026-11-30 개�
   assert.equal(takeTtsChunk("   ", true), null);
 });
 
+test("[§143 판정표 C2] 턴의 첫 조각만 첫 쉼표 · 25자에서 자른다(문장 부호가 먼저면 그곳)", () => {
+  assert.deepEqual(takeTtsChunk("어머니 저 지금 경찰서에요, 사고가 나서", false, true), { chunk: "어머니 저 지금 경찰서에요,", rest: " 사고가 나서" });
+  assert.equal(takeTtsChunk("가나다 라마바 사아자 차카타 파하가 나다라 마바사", false, true)?.chunk, "가나다 라마바 사아자 차카타 파하가 나다라"); // 25자째 · 낱말 경계로 물림
+  assert.equal(takeTtsChunk("가나다 라마바", false, true), null); // 쉼표 · 25자 전 = 기다림
+  assert.equal(takeTtsChunk("엄마. 나야, 지금", false, true)?.chunk, "엄마."); // 부호가 쉼표보다 먼저
+  assert.equal(takeTtsChunk("어머니 저 지금 경찰서에요, 사고가 나서", false, false), null); // 둘째 조각부터 = C1(쉼표 무시)
+});
+
+test("[§143 판정표 C2 · 스트림] 첫 조각 = 쉼표 · 둘째부터 문장 · 새 턴(꼬리까지 보낸 뒤)에 다시 첫 조각", async () => {
+  const { s } = make();
+  const opened = s.open(1000);
+  const sock = FakeSock.all[0];
+  sock.onopen?.({} as Event);
+  sock.msg({ type: "ready", sr: 32000 });
+  await opened;
+  s.push("어머니 저 지금 경찰서에요, 사고가 나서, 돈이 필요해요. 빨리");
+  assert.deepEqual(sock.says().map((m) => m.text), ["어머니 저 지금 경찰서에요,"]);
+  sock.msg({ type: "done", id: 1 });
+  assert.deepEqual(sock.says().map((m) => m.text).at(-1), "사고가 나서, 돈이 필요해요."); // 쉼표에서 자르지 않는다
+  s.endTurn();
+  sock.msg({ type: "done", id: 2 });
+  assert.deepEqual(sock.says().map((m) => m.text).at(-1), "빨리");
+  sock.msg({ type: "done", id: 3 });
+  s.push("네, 알겠어요. 그럼");
+  assert.deepEqual(sock.says().map((m) => m.text).at(-1), "네,"); // 새 턴 첫 조각
+});
+
 class FakeSock {
   static all: FakeSock[] = [];
   sent: string[] = [];
