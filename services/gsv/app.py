@@ -76,6 +76,8 @@ class Gsv:
         sys.path[:0] = [GSV, os.path.join(GSV, "GPT_SoVITS")]
         from TTS_infer_pack.TTS import TTS, TTS_Config
         from faster_whisper import WhisperModel
+        from textguard import mute_library_print
+        mute_library_print()  # ⛔ 라이브러리가 녹음 글을 로그에 찍지 않게
         cfg = TTS_Config("GPT_SoVITS/configs/tts_infer.yaml")
         cfg.device, cfg.is_half = "cuda", True  # fp16 확정(2026-11-26 사용자 결정)
         cfg.update_version("v2Pro")
@@ -99,7 +101,7 @@ class Gsv:
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=4",
                             "-ar", str(SR_OUT), "-ac", "1", ref], check=True)
             base = {"text_lang": "ko", "ref_audio_path": ref, "prompt_text": "안녕하세요. 반갑습니다.", "prompt_lang": "ko",
-                    "text_split_method": "cut5", "batch_size": 1, "seed": 1234, **gen_params(None)}
+                    "text_split_method": "cut1", "batch_size": 1, "seed": 1234, **gen_params(None)}
             with self.lock:
                 for streaming in (False, True):  # 준비(prime)는 비스트리밍 · 통화 합성은 스트리밍 — 둘 다 한 번씩
                     for _ in self.tts.run({**base, "text": "네, 알겠습니다.", "streaming_mode": streaming}):
@@ -180,8 +182,8 @@ class Gsv:
                 await asyncio.gather(*(asyncio.to_thread(_fetch, ref["url"], p) for ref, p in zip(t["refs"], paths)))
                 fetched = time.time()
                 base = {"text_lang": "ko", "ref_audio_path": paths[0], "prompt_text": t["refs"][0]["text"], "prompt_lang": "ko",
-                        "aux_ref_audio_paths": paths[1:], "text_split_method": "cut5", "batch_size": 1, "seed": 1234,
-                        "streaming_mode": True, **gen_params(t.get("gen"))}  # §143.20 판정표 G — 운영 토큰엔 gen 없음 = 조합 C
+                        "aux_ref_audio_paths": paths[1:], "text_split_method": "cut1", "batch_size": 1, "seed": 1234,
+                        "streaming_mode": True, **gen_params(t.get("gen"))}  # cut1 = 받은 조각(클라가 문장 단위로 자름)을 쉼표에서 더 자르지 않는다(VQ 2026-11-30) · §143.20 판정표 G — 운영 토큰엔 gen 없음 = 조합 C
                 asr = bool(t.get("asr"))  # §143.19 시험 전용(실측 클라이언트가 봉인) — 합성 결과 받아쓰기를 done에 싣는다
                 budget = Budget(int(t.get("charBudget", 3000)), t.get("banned", []))
 

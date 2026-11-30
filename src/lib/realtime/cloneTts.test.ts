@@ -6,15 +6,16 @@ import { CALL_CONNECT_TIMEOUT_MS, CLONE_TTS_READY_TIMEOUT_MS, CLONE_TTS_RETRY_MS
 import { buildCloneSetupRecord } from "./liveLatency.ts";
 import { CLONE_CALL_FAILED_MESSAGE, isCloneCallFailedError } from "./cloneCallFailed.ts";
 
-test("[§143 판정표 C] 첫 조각 · 다음 조각 · 턴 끝 · 기다림", () => {
-  assert.deepEqual(takeTtsChunk("엄마, 나 지금 급해. 빨리", true, false), { chunk: "엄마, 나 지금 급해.", rest: " 빨리" }); // 쉼표가 8자 전 → 마침표
-  assert.deepEqual(takeTtsChunk("어머니 저 지금 경찰서에요, 사고가 나서", true, false)?.chunk, "어머니 저 지금 경찰서에요,"); // C1 8자 이상 쉼표
-  assert.equal(takeTtsChunk("어머니 저 지금", true, false), null); // C4
-  assert.deepEqual(takeTtsChunk("어머니 저 지금", true, true), { chunk: "어머니 저 지금", rest: "" }); // C3
-  const long = "가나다 라마바 사아자 차카타 파하가 나다라 마바사";
-  assert.equal(takeTtsChunk(long, true, false)?.chunk, "가나다 라마바 사아자 차카타 파하가 나다라"); // C1 25자째(마)에서 · 낱말 경계로 물림
-  assert.equal(takeTtsChunk("정말이요?! 그러면", false, false)?.chunk, "정말이요?!"); // 부호 여럿은 한 덩어리
-  assert.equal(takeTtsChunk("   ", false, true), null);
+test("[§143 판정표 C] 문장 단위 · 턴 끝 · 기다림(2026-11-30 개정 — 쉼표에서 자르지 않음)", () => {
+  assert.deepEqual(takeTtsChunk("엄마, 나 지금 급해. 빨리", false), { chunk: "엄마, 나 지금 급해.", rest: " 빨리" });
+  assert.equal(takeTtsChunk("어머니 저 지금 경찰서에요, 사고가 나서", false), null); // 쉼표는 자르는 곳이 아니다(옛 C1 행 — 이제 기다림)
+  assert.equal(takeTtsChunk("어머니 저 지금", false), null); // C4
+  assert.deepEqual(takeTtsChunk("어머니 저 지금", true), { chunk: "어머니 저 지금", rest: "" }); // C3
+  const long = "가나다 라마바 사아자 차카타 파하가 나다라 마바사 아자차 카타파 하가나 다라마 바사아 자차카 타파하 가나다 라마바";
+  assert.equal(takeTtsChunk(long, false)?.chunk, "가나다 라마바 사아자 차카타 파하가 나다라 마바사 아자차 카타파 하가나 다라마 바사아 자차카 타파하 가나다"); // C1 60자째에서 · 낱말 경계로 물림
+  assert.equal(takeTtsChunk("가나다 라마바 사아자 차카타 파하가 나다라 마바사", false), null); // 25자를 넘어도 60자 전이면 기다림
+  assert.equal(takeTtsChunk("정말이요?! 그러면", false)?.chunk, "정말이요?!"); // 부호 여럿은 한 덩어리
+  assert.equal(takeTtsChunk("   ", true), null);
 });
 
 class FakeSock {
