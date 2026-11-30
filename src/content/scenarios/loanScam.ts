@@ -20,5 +20,5 @@ export const loanScamScenario: ScenarioDoc = {
   difficulty: "낮은 이자로 바꿔 준다는 이득으로 끌어들이는 편입니다",
   deepvoiceLines,
   voiceMode: "generic",
-  callerLabel: "070-8842-1176",
+  callerLabel: "070-0842-1176",
 };

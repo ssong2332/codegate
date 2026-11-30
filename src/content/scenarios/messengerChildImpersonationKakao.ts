@@ -18,7 +18,7 @@ export const messengerChildImpersonationKakaoScenario: ScenarioDoc = {
   estimatedDuration: "약 5~8분",
   difficulty: "가족 걱정을 건드리고, 폰이 고장 났다며 채팅으로 송금을 재촉합니다",
   deepvoiceLines,
-  callerLabel: "010-4471-2298",
+  callerLabel: "010-0471-2298",
   channel: "messenger",
   surface: "kakao",
   // §95(UX D-138 · 실기 신고 11) — 카톡형 대화방에 번호 대신 보이는 상대 이름. "친구 폰을 빌려 보낸다"는 첫 말과 맞게

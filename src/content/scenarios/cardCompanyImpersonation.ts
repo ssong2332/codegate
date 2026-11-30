@@ -21,5 +21,5 @@ export const cardCompanyImpersonationScenario: ScenarioDoc = {
   difficulty: "결제됐다는 말로 놀라게 한 뒤 빨리 확인하라고 재촉합니다",
   deepvoiceLines,
   voiceMode: "generic",
-  callerLabel: "1588-7742",
+  callerLabel: "1770-7742",
 };

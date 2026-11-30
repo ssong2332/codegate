@@ -23,5 +23,5 @@ export const reputationBlackmailScamScenario: ScenarioDoc = {
   difficulty: "부끄러움과 두려움을 건드리는 협박이라 마음의 부담이 클 수 있습니다",
   deepvoiceLines,
   voiceMode: "generic",
-  callerLabel: "+86 131-8842-0067",
+  callerLabel: "+86 10-0842-0067",
 };

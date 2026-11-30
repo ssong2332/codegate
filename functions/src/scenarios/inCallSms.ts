@@ -65,8 +65,8 @@ export type InCallSmsItem = {
 
 // ⭐ §104.10(2026-10-22 사용자 결정 "지금 전체 변경" — DECISIONS #219 · UX W-11 갱신) — 발신번호 자리표시 "0000-0000"을 시나리오별 **고정**
 // 가상 번호로 바꿨다(무작위 0 · 같은 시나리오의 문자는 같은 발신번호). 규칙 = **지역번호 · 070 뒤 국번 첫 자리가 0**: 국내 시내전화 국번은 2~9로
-// 시작하고 0 · 1로 시작하는 번호는 국번이 아니라 식별 · 특수번호로 쓰인다(⚠️ **추정** — 2차 자료(위키백과 "대한민국의 전화번호 체계")만 확인,
-// 전기통신번호관리세칙 원문 미확인. 확인 방법: 국가법령정보센터 세칙 별표 번호체계). 대표번호(15XX · 16XX · 18XX)는 실존과 겹칠 위험이 커 쓰지 않는다.
+// 시작하고 0 · 1로 시작하는 번호는 국번이 아니라 식별 · 특수번호로 쓰인다(2026-11-30 원문 확인 — 전기통신번호관리세칙 제7조② 국번 첫자리 2~9 · 제20조⑤ 070-ABYY(A=2～9) · docs/research/unassignable-caller-numbers-2026-11-30.md. 종전 "추정 — 2차 자료만 확인,
+// 전기통신번호관리세칙 원문 미확인. 확인 방법: 국가법령정보센터 세칙 별표 번호체계"). 대표번호(15XX · 16XX · 18XX)는 실존과 겹칠 위험이 커 쓰지 않는다.
 // 기관 · 수사 = 서울 02 · 국세 = 세종 044 · 통관 = 인천 032 · 협박범 = 인터넷전화 070. 테스트 `smsSenderNumber.test.ts`가 국번 첫 자리 0을 고정한다.
 export const SMS_SENDER_NUMBER: Readonly<Record<string, string>> = {
   "loan-refinance-scam": "02-0785-6043",
@@ -84,8 +84,8 @@ export const SMS_SENDER_NUMBER: Readonly<Record<string, string>> = {
   // 2026-11-24(재측정 R-3 · 사용자 결정 (B) — docs/research/verbal-transfer-to-screen-2026-11-24.md) — 가족 사고 · 손주의 계좌 문자. "다른 번호로 연락한다"는 설정이라
   // 2026-11-29(W4 · 판정표 N1 · 결정 2 — docs/research/realism-criteria-2026-11-27.md) — 가족 · 손주(개인)는 문자 발신 번호 = 통화 화면 번호(`src/content/scenarios`
   // `callerLabel`과 같은 값 — `smsSenderNumber.test.ts`가 파일 값과 대조). 위 "국번 첫 자리 0" 규칙 밖(`PERSONAL_CALL_NUMBER_SCENARIOS`) — 종전 070은 현실 근거가 없었다(R3).
-  "family-accident-deepvoice": "010-2447-8815",
-  "grandchild-impersonation": "010-9038-4472",
+  "family-accident-deepvoice": "010-0447-8815",
+  "grandchild-impersonation": "010-1038-4472",
 };
 
 /** N1 대상 — 문자 번호가 통화 번호 그대로인 개인 인물 시나리오(위 표의 국번 규칙 면제). */

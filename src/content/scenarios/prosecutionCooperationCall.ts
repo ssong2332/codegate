@@ -14,7 +14,7 @@ export const prosecutionCooperationCallScenario: ScenarioDoc = {
   difficulty: "처벌을 앞세운 압박이 이어져 마음의 부담이 큰 편입니다",
   deepvoiceLines: [{ lineId: "line-1", text: "중대범죄수사청 수사관입니다. 본인 명의 계좌 관련 사건으로 확인할 것이 있어 연락드렸습니다." }],
   voiceMode: "generic",
-  callerLabel: "070-3359-6610",
+  callerLabel: "070-0359-6610",
   advancedOnly: true,
   preSessionBurdenNotice: true,
 };

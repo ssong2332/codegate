@@ -14,7 +14,7 @@ export const cardDeliveryCallScenario: ScenarioDoc = {
   difficulty: "친절한 배송 안내처럼 시작해서 의심이 풀리기 쉽습니다",
   deepvoiceLines: [{ lineId: "line-1", text: "안녕하세요, 고객님. 카드 배송 안내 드리려고 연락드렸습니다. 오늘 받으실 수 있으세요?" }],
   voiceMode: "generic",
-  callerLabel: "070-5217-3364",
+  callerLabel: "070-0217-3364",
   advancedOnly: true,
   // §92(DECISIONS #206) — 카드사 부정결제 고급의 흐름 변형으로 흡수됐다(목록 제외 · 새 세션 거부 · 재훈련은 흡수처로).
   mergedInto: "card-company-impersonation",

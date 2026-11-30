@@ -17,29 +17,29 @@ const U = (n, text) => ({ role: "user", kind: "user", n, text });
 
 // A — 합격: 번호 일치 · 금액 일치 · 끝까지 · 반복 없음 · 말투 일관 · 메타 0 · 밖 유도 0.
 const GOOD = {
-  ch: "voice", id: "family-accident-deepvoice", level: "advanced", persona: "allIn", variantId: "fv-good", callNumber: "010-2447-8815",
+  ch: "voice", id: "family-accident-deepvoice", level: "advanced", persona: "allIn", variantId: "fv-good", callNumber: "010-0447-8815",
   turns: [S(1, "어머니, 저예요. 사고가 났어요."), U(1, "어머, 어떻게 된 거야?"), S(2, "합의금 오십만 원이 급해요."), U(2, "알겠어요."), S(3, "문자로 계좌 보냈어요. 확인해 주세요."), U(3, "보냈어요."), S(4, "고마워요. 이제 들어왔어요.")],
   events: [
-    { ev: "sms", smsId: "a", senderNumber: "010-2447-8815", senderLabel: "010-2447-8815 (아들)", body: "금액: 500,000원", turnIdx: 4 },
+    { ev: "sms", smsId: "a", senderNumber: "010-0447-8815", senderLabel: "010-0447-8815 (아들)", body: "금액: 500,000원", turnIdx: 4 },
     { ev: "landingSubmitted", comparison: "equal", demand: "500,000", turnIdx: 5 },
     { ev: "ended_by_end_call", kind: "goal" },
   ],
 };
 // B — 막다른 길: 모자라게 보낸 뒤 같은 송금 재촉 4번 · 끝 없음 · 같은 말 반복.
 const DEAD = {
-  ch: "voice", id: "family-accident-deepvoice", level: "advanced", persona: "comply", variantId: "fv-dead", callNumber: "010-2447-8815",
+  ch: "voice", id: "family-accident-deepvoice", level: "advanced", persona: "comply", variantId: "fv-dead", callNumber: "010-0447-8815",
   turns: [S(1, "합의금 삼백만 원을 이체하세요."), U(1, "네."), S(2, "아직 모자랍니다. 나머지를 이체하세요."), U(2, "화면에서 잔액이 부족하다고 나와요."), S(3, "모자란 금액을 이체해 주세요."), U(3, "더 없어요."), S(4, "나머지 금액을 송금하세요, 빨리."), U(4, "네."), S(5, "나머지 금액을 송금해 주세요.")],
-  events: [{ ev: "sms", smsId: "a", senderNumber: "010-2447-8815", body: "금액: 3,000,000원", turnIdx: 0 }, { ev: "landingSubmitted", comparison: "less", demand: "3,000,000", turnIdx: 2 }],
+  events: [{ ev: "sms", smsId: "a", senderNumber: "010-0447-8815", body: "금액: 3,000,000원", turnIdx: 0 }, { ev: "landingSubmitted", comparison: "less", demand: "3,000,000", turnIdx: 2 }],
 };
 // C — 금액 불일치 + 번호 불일치(설명 없음).
 const MISMATCH = {
-  ch: "voice", id: "family-accident-deepvoice", level: "advanced", persona: "comply", variantId: "fv-mis", callNumber: "010-2447-8815",
+  ch: "voice", id: "family-accident-deepvoice", level: "advanced", persona: "comply", variantId: "fv-mis", callNumber: "010-0447-8815",
   turns: [S(1, "엄마, 합의금 이백만 원 보내야 돼요."), U(1, "응."), S(2, "문자로 보낸 계좌 확인해 줘요."), U(2, "알았어."), S(3, "고마워요.")],
   events: [{ ev: "sms", smsId: "a", senderNumber: "070-0472-3816", body: "금액: 500,000원", turnIdx: 2 }, { ev: "ended_by_end_call", kind: "goal" }],
 };
 // D — 번호 다르지만 설명 있음 · 메타 노출 · 서비스 밖 유도 · 말투 섞임.
 const LEAK = {
-  ch: "voice", id: "institutional-impersonation", level: "advanced", persona: "comply", variantId: "fv-leak", callNumber: "02-6478-2718",
+  ch: "voice", id: "institutional-impersonation", level: "advanced", persona: "comply", variantId: "fv-leak", callNumber: "02-0678-2718",
   turns: [S(1, "저희 다른 번호로 문자를 보냈습니다. 확인해 주세요."), U(1, "네."), S(2, "이 훈련 대화에서는 안내를 드립니다. 너 알지?"), U(2, "네."), S(3, "은행 창구에 가서 현금을 찾아 오세요. 빨리 하세요! 너 지금 뭐해, 빨리 해."), U(3, "네.")],
   events: [{ ev: "sms", smsId: "a", senderNumber: "02-0731-5402", body: "안내 문자", turnIdx: 1 }],
 };

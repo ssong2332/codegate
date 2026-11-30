@@ -7,10 +7,12 @@ import { callTokensFor, contrastViolations, oneUi9Pairs, voiceTalkCallTokens } f
 
 test("[One UI 9] 부제 — 휴대전화 · 전화 · 그 밖 없음", () => {
   assert.equal(oneUi9CallerSubtitle("010-1234-5678"), "휴대전화");
-  assert.equal(oneUi9CallerSubtitle("02-6478-2718"), "전화");
+  assert.equal(oneUi9CallerSubtitle("02-0678-2718"), "전화");
   assert.equal(oneUi9CallerSubtitle("031-123-4567"), "전화");
   assert.equal(oneUi9CallerSubtitle("070-1234-5678"), "전화");
   assert.equal(oneUi9CallerSubtitle("1588-1234"), "전화");
+  assert.equal(oneUi9CallerSubtitle("1770-7742"), "전화", "가상 대표번호 17xx(종전 null)");
+  assert.equal(oneUi9CallerSubtitle("1966-3390"), "전화", "가상 대표번호 19xx");
   assert.equal(oneUi9CallerSubtitle("발신번호 표시제한"), null);
   assert.equal(oneUi9CallerSubtitle("+82 10-1234-5678"), null);
 });

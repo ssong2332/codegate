@@ -17,7 +17,7 @@ export const messengerParcelSmishingSmsScenario: ScenarioDoc = {
   estimatedDuration: "약 3~5분",
   difficulty: "기관 이름으로 온 과태료 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
   deepvoiceLines,
-  callerLabel: "070-7731-4408",
+  callerLabel: "070-0731-4408",
   channel: "messenger",
   surface: "sms",
   advancedEscalation: { toChannel: "voice", voiceMode: "generic" },

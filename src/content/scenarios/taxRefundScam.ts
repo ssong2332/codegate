@@ -19,7 +19,7 @@ export const taxRefundScamScenario: ScenarioDoc = {
   difficulty: "돌려받을 돈이 있다는 말과 공공기관 이름으로 믿게 만드는 편입니다",
   deepvoiceLines,
   voiceMode: "generic",
-  callerLabel: "02-3187-9041",
+  callerLabel: "02-0187-9041",
   // §92.4(DECISIONS #206) — 보고서 R6 "유지(우선순위 낮음)": 목록 맨 뒤.
   lowPriority: true,
 };
