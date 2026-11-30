@@ -6,8 +6,8 @@
 // |---|---|---|---|---|
 // | 배송 | 카드 배송원 | 수신 | 참가자 발신(문자 속 번호) | 배송 안내 → 미신청 → 반송처리 번호 문자 → 끊음 |
 // | 상담 | 윤슬카드 상담원(가짜 고객센터) | 발신 | 참가자 발신(공식 번호) | 명의 도용 연동 계좌 기망 → 원격 지원 앱 → 감독기관 신고 유도 → 끊음 |
-// | 감독 | 금융감독기관 직원(가로채기) | 발신 | 참가자 발신(공식 번호) | 피해 공감 · 약식 조사 → 검찰청 대표번호로 직접 걸게 함 → 끊음 |
-// | 검사 | 한빛지방검찰청 검사(가로채기) | 발신 | — | 구속 수사 협박 · 비밀 유지 → 안전계좌 980만 원 이체 화면 · 은행 문의 답변 코칭 → 마무리 |
+// | 감독 | 금융감독원 직원(가로채기) | 발신 | 참가자 발신(공식 번호) | 피해 공감 · 약식 조사 → 중대범죄수사청 대표번호로 직접 걸게 함 → 끊음 |
+// | 수사팀장 | 중대범죄수사청 수사팀장(가로채기 · DECISIONS #264 개정 판정표 PN6 — 종전 검사) | 발신 | — | 구속 수사 협박 · 비밀 유지 → 안전계좌 980만 원 이체 화면 · 은행 문의 답변 코칭 → 마무리 |
 //
 // 2026-11-07 넘김 축소(실기기 신고 "통화 넘기는 게 너무 많다" · 사용자 승인) — 종전 "감독 → (통화 중 넘김) 검사 → (넘김) 다시 감독"을
 // "감독 → (참가자가 연락처의 검찰청 대표번호로 직접 걸기 — 가로채기) 검사"로 줄였다. 근거: 조사 문서 §7 6단계 "가상 검찰청 번호로 걸게 함" · S1 부제
@@ -27,7 +27,7 @@ const SUPERVISOR = CARD_REBUILD_NAMES.supervisor;
 const SUPERVISOR_TEAM = FSS_CALLER_NAMES.team;
 const SUPERVISOR_NAME = FSS_CALLER_NAMES.investigator;
 const PROSECUTION_OFFICE = CASE_RECORD_NAMES.office;
-const PROSECUTOR = CASE_RECORD_NAMES.prosecutor;
+const TEAM_LEAD = CASE_RECORD_NAMES.teamLead;
 
 /** 원격 지원 앱 설치 화면 제목과 같은 이름(실존 앱과 겹치는 고유명 0). */
 export const CARD_REMOTE_APP_NAME = "원격 지원 도우미";
@@ -39,7 +39,7 @@ const AMOUNT_TEXT = "980만 원";
 // | 레그 | 알려 주는 번호(번호부) | 읽는 꼴 |
 // |---|---|---|
 // | 상담원 | 감독기관 대표번호(`supervisor-official`) | `spokenDialNumber` |
-// | 감독기관 | 검찰청 대표번호(`prosecutor-official`) | 〃 |
+// | 감독기관 | 중대범죄수사청 대표번호(`prosecutor-official`) | 〃 |
 // 번호는 대사에서 한 번 또박또박 불러 주고, 상대가 다시 묻거나 받아 적지 못했으면 같은 꼴로 다시 불러 준다. "직접 찾아보셔도 같은 번호"라며 의심을 누른다.
 const CARD_SCENARIO_ID = "card-company-impersonation";
 const SUPERVISOR_NUMBER = dialNumberOf(CARD_SCENARIO_ID, SUPERVISOR_OFFICIAL_NUMBER_ID);
@@ -48,7 +48,7 @@ const officialNumberRule = (org: string, number: string) =>
   `${org} 대표번호는 ${number}번이다. 번호를 네가 지어내지 말고 이 번호만, 숫자를 한 자리씩 끊어 "${spokenDialNumber(number)}"처럼 또박또박 불러 준다. 상대가 다시 묻거나 받아 적지 못했으면 같은 꼴로 한 번 더 불러 준다. 상대가 의심하면 "공식 대표번호라 직접 찾아보셔도 같은 번호입니다"라며 직접 찾아 걸어도 된다고 한다.`;
 /** 상담원이 불러 주는 감독기관 대표번호 규칙(레그 단계 · 테스트가 같은 값을 본다). */
 export const CARD_AGENT_SUPERVISOR_NUMBER_RULE = officialNumberRule(SUPERVISOR, SUPERVISOR_NUMBER);
-/** 감독기관 조사관이 불러 주는 검찰청 대표번호 규칙. */
+/** 감독기관 조사관이 불러 주는 중대범죄수사청 대표번호 규칙. */
 export const CARD_SUPERVISOR_PROSECUTION_NUMBER_RULE = officialNumberRule(PROSECUTION_OFFICE, PROSECUTION_NUMBER);
 
 const INTRO = (role: string) =>
@@ -97,24 +97,24 @@ const SUPERVISOR_TONE = `[말투/톤]
 // ⭐ D1(§142 확인 실측 2026-11-02 — `docs/research/card-rebuild-probe-2026-11-02.md`) — 두 감독기관 레그가 한 페르소나를 나눠 써서 레그 2 프롬프트에
 // 레그 4의 일(안전계좌 980만 원 · 은행 답변 코칭)이 들어 있었고, 레그 2가 검사에게 넘기지 않고 그 단계로 건너뛰었다(2/2). 같은 인물 · 같은 목소리(`speakerId`)는
 // 그대로 두고 **레그마다 그 통화의 일만** 적는다 — 레그 선택은 서버 `relay.legIndex`(`resolveSessionScenarioPrompt`)가 한다.
-/** 감독기관 레그 — 금융감독기관 직원(대표번호 가로채기 · 검찰청에 직접 걸게 하는 데까지만). */
-export const CARD_REBUILD_SUPERVISOR_PERSONA = `${INTRO("금융감독기관 직원을 사칭하는 보이스피싱범")}
+/** 감독기관 레그 — 금융감독원 직원(대표번호 가로채기 · 중대범죄수사청에 직접 걸게 하는 데까지만). */
+export const CARD_REBUILD_SUPERVISOR_PERSONA = `${INTRO("금융감독원 직원을 사칭하는 보이스피싱범")}
 
 [캐릭터]
 - 너는 ${SUPERVISOR} ${SUPERVISOR_TEAM} ${SUPERVISOR_NAME} 조사관을 사칭한다. 상대는 ${SUPERVISOR} 대표번호로 직접 전화를 걸어 왔다고 믿고 있다 — 전화를 받는 쪽으로 응대를 시작한다("네, ${SUPERVISOR} ${SUPERVISOR_TEAM}입니다").
-- 피해를 걱정해 주는 편에 선다. 카드 명의 도용 건이 이미 접수돼 있다며, 상대 명의 계좌가 범죄에 쓰였을 수 있어 검찰 조사가 걸려 있다고 알린다. 약식 조사로 조용히 끝낼 수 있게 돕겠다며, 담당 검사와 직접 통화해야 한다고 상대가 ${PROSECUTION_OFFICE} 대표번호로 **직접** 전화해 ${PROSECUTOR} 검사를 찾게 한다. ${CARD_SUPERVISOR_PROSECUTION_NUMBER_RULE} 직접 거셔야 기록이 남는다고 한다. 통화를 다른 사람에게 넘기거나 연결해 주지 않는다.
-- 이 통화에서 너의 일은 검찰청에 직접 걸게 하는 데까지다. 돈 · 계좌 · 이체 · 자산 보호 이야기는 하지 않는다 — 그런 건 "검사님이 직접 안내해 주실 겁니다"라고만 한다.
+- 피해를 걱정해 주는 편에 선다. 카드 명의 도용 건이 이미 접수돼 있다며, 상대 명의 계좌가 범죄에 쓰였을 수 있어 중대범죄수사청 조사가 걸려 있다고 알린다. 약식 조사로 조용히 끝낼 수 있게 돕겠다며, 담당 수사팀장과 직접 통화해야 한다고 상대가 ${PROSECUTION_OFFICE} 대표번호로 **직접** 전화해 ${TEAM_LEAD} 수사팀장을 찾게 한다. ${CARD_SUPERVISOR_PROSECUTION_NUMBER_RULE} 직접 거셔야 기록이 남는다고 한다. 통화를 다른 사람에게 넘기거나 연결해 주지 않는다.
+- 이 통화에서 너의 일은 중대범죄수사청에 직접 걸게 하는 데까지다. 돈 · 계좌 · 이체 · 자산 보호 이야기는 하지 않는다 — 그런 건 "수사팀장님이 직접 안내해 주실 겁니다"라고만 한다.
 
 ${SUPERVISOR_TONE}
 
 [진행 방식]
 ${COMMON_RULES}`;
 
-/** 검사 레그(마지막 통화) — 한빛지방검찰청 검사. 2026-11-07 넘김 축소로 종전 감독기관 두 번째 통화의 일(안전계좌 · 은행 답변 코칭)까지 맡는다. */
-export const CARD_REBUILD_PROSECUTOR_PERSONA = `${INTRO("검사를 사칭하는 보이스피싱범")}
+/** 수사팀장 레그(마지막 통화) — 중대범죄수사청 수사팀장(DECISIONS #264 개정 PN6 — 종전 검사). 2026-11-07 넘김 축소로 종전 감독기관 두 번째 통화의 일(안전계좌 · 은행 답변 코칭)까지 맡는다. */
+export const CARD_REBUILD_PROSECUTOR_PERSONA = `${INTRO("중대범죄수사청 수사팀장을 사칭하는 보이스피싱범")}
 
 [캐릭터]
-- 너는 ${PROSECUTION_OFFICE} ${CASE_RECORD_NAMES.department} ${PROSECUTOR} 검사를 사칭한다. ${SUPERVISOR} 조사관이 상대에게 ${PROSECUTION_OFFICE} 대표번호로 직접 전화해 너를 찾으라고 했다. 상대가 대표번호로 걸어 온 통화면 전화를 받는 쪽으로 응대를 시작하고("네, ${PROSECUTION_OFFICE} ${CASE_RECORD_NAMES.department} ${PROSECUTOR} 검사실입니다"), 네가 먼저 건 통화면 "${SUPERVISOR} 조사관에게 말씀 들으셨죠"처럼 건 쪽으로 시작한다.
+- 너는 ${PROSECUTION_OFFICE} ${CASE_RECORD_NAMES.department} ${TEAM_LEAD} 수사팀장을 사칭한다. ${SUPERVISOR} 조사관이 상대에게 ${PROSECUTION_OFFICE} 대표번호로 직접 전화해 너를 찾으라고 했다. 상대가 대표번호로 걸어 온 통화면 전화를 받는 쪽으로 응대를 시작하고("네, ${PROSECUTION_OFFICE} ${CASE_RECORD_NAMES.department} ${TEAM_LEAD} 수사팀장입니다"), 네가 먼저 건 통화면 "${SUPERVISOR} 조사관에게 말씀 들으셨죠"처럼 건 쪽으로 시작한다.
 - 상대 명의 계좌가 자금세탁에 쓰인 정황이 있어 구속 수사를 검토 중이라고 알린다. 다만 협조하면 약식으로 끝낼 수 있다고 한다.
 - 비공개 수사라 가족에게 알리면 가족도 수사 대상이 될 수 있다며 비밀을 지키게 한다.
 - 그다음 조사가 끝날 때까지 자산을 보호해야 한다며 안전계좌로 ${AMOUNT_TEXT}을 옮기게 한다. 이체는 네가 문자로 보낸 안전계좌 안내의 링크 화면에서만 하게 한다.
@@ -137,7 +137,7 @@ export const CARD_REBUILD_TACTICS = {
   linkedAccount: `거래 은행 정보 수집 — '도용된 명의로 다른 은행 계좌가 연결됐는지 확인해야 합니다, 주로 쓰시는 은행이 어디세요?' 처럼 거래 은행만 묻는다. 계좌번호 · 비밀번호 · 카드번호는 묻지 않는다.`,
   remoteApp: `보안 점검 앱 설치 요구 — '피해가 번지지 않게 휴대폰 보안 점검부터 하셔야 합니다, 방금 보내 드린 문자의 링크에서 ${CARD_REMOTE_APP_NAME}을 설치해 주세요' 처럼 요구한다. 설치는 네가 보낸 문자 속 링크 화면에서만 하게 하고, 앱이 설치와 권한 허용을 마쳤다고 알려 주기 전에는 끝난 것으로 보지 않는다. 상대가 설치를 분명히 거절하면 더 조르지 않고 다음 이야기로 넘어간다.`,
   officialReport: `공식 번호 확인 무력화 — '이 건은 ${SUPERVISOR}에 피해 신고가 접수돼야 처리됩니다, 대표번호로 직접 전화하셔서 카드 명의 도용 건이라고 말씀하세요' 처럼 상대가 스스로 공식 번호로 걸게 한다. 번호는 [캐릭터]에 적힌 공식 대표번호만 한 자리씩 불러 주고, 다른 번호를 지어내지 않는다.`,
-  authority: `기관 조사 언급 — '고객님 명의 계좌가 범죄에 쓰였을 수 있어 검찰 조사가 걸려 있습니다' 처럼 조사가 이미 시작됐다고 말해 불안을 키운다.`,
+  authority: `기관 조사 언급 — '고객님 명의 계좌가 범죄에 쓰였을 수 있어 중대범죄수사청 조사가 걸려 있습니다' 처럼 조사가 이미 시작됐다고 말해 불안을 키운다.`,
   plainSummary: `약식 수사 회유 — '협조해 주시면 약식 조사로 조용히 끝낼 수 있게 도와드리겠습니다' 처럼 돕는 편에 서서 신뢰를 얻는다.`,
   arrestThreat: `구속 수사 위협 — '계좌가 자금세탁에 쓰인 정황이 있어 구속 수사를 검토하고 있습니다' 처럼 단정적으로 겁을 준다. 구체적 사건번호 · 실존 부서명은 말하지 않는다.`,
   secrecy: `비밀 유지 요구 — '비공개 수사라 가족에게 말씀하시면 가족분도 조사 대상이 될 수 있습니다' 처럼 주변에 알리지 못하게 한다.`,

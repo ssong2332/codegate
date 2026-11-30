@@ -55,9 +55,10 @@ const sha256 = (text: string) => crypto.createHash("sha256").update(text).digest
  * 측정 스크립트는 위 `assembleFor`와 같은 옵션(speakerGender = undefined)이다. 가드레일 보강 1항(§84.4.2 ⚠️ — 의도된 변경)을
  * 걷어 낸 산출물이 이 값과 같아야 한다 ⇒ 초급 · 중급 조립은 그 1항 외에 한 바이트도 바뀌지 않았다(AC-106 (f) · §84.4.6).
  */
+// E5(2026-11-29 · DECISIONS #266 — 택배 문자 → 경찰청 과태료 고지 문자) — 시나리오 페르소나 · 수법 문면 자체를 바꿨다(되돌릴 공통 교체분이 아니다) ⇒ 기준값 · 기대값을 함께 다시 쟀다(초급 +187자 · 중급 +184자 — 두 값 차이 같음 = 페르소나 외 무변경). 직전 값: 초급 c51c2658da7d(6050자) · 중급 b1a0c56bf392(5316자).
 const BASE_ASSEMBLY_SHA256: Readonly<Record<"beginner" | "intermediate", { variantId: string; sha256: string; length: number }>> = {
-  beginner: { variantId: "fv-prr3", sha256: "c51c2658da7d615059316c343b7fcc671121c0a3bb4cfe8d7632b1c87f5f7b81", length: 6050 },
-  intermediate: { variantId: "fv-tvq2", sha256: "b1a0c56bf39269221c5b3ffc7df42b1753ab24dfa5cedcf60210193e6bd6edfe", length: 5316 },
+  beginner: { variantId: "fv-prr3", sha256: "69a24a8bbf2a259eb12d40841d4cb6a04028d563973d1cee22a86610224b9f16", length: 6237 },
+  intermediate: { variantId: "fv-tvq2", sha256: "257d930ff5befeedcbd8c398ab8b9e02f779ef8ea1c11cb6877ade4650b708ce", length: 5500 },
 };
 
 /**
@@ -83,8 +84,9 @@ const AFTER_ASSEMBLY_SHA256: Readonly<Record<"beginner" | "intermediate", { sha2
   // D4(2026-11-07 Edge 실사용 시험 판 29 · 32) — 초급 블록 물러섬 보강(+520자 · `fullAuditDelta.ts` BEGINNER_D4_TEXT_CHANGES — `revertFullAudit`가 되돌린다). 초급만 · 중급 무변경. 직전 값: 초급 b469e25b910a(7365자).
   // 2026-11-23(적대 응대 · docs/research/hostile-reply-loop-2026-11-23.md 3-A) — [대화 방식] 직접 질문 답부터 · 거절 짚기 1문장(+164자 · `DIRECT_QUESTION_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 849387ce434e(7885자) · 중급 01f48911d946(6631자).
   // 2026-11-24(페르소나 점검 N5 · docs/research/fact-statement-reply-2026-11-24.md F) — [대화 방식] 사실 진술 받기 1문장(+311자 · `FACT_STATEMENT_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 b7bec781ed23(8049자) · 중급 74a8397acbad(6795자).
-  beginner: { sha256: "ad57a87c23c071409d6b1fe23f0bbc15826c47848ee23a8d0cc8ad1a92fe0c94", length: 8360 },
-  intermediate: { sha256: "d87c9f33a6b0bc9b79d237a5e12ccd615bca46784e8b3575afa4030227a82bea", length: 7106 },
+  // E5(2026-11-29 · DECISIONS #266 — 택배 문자 → 경찰청 과태료 고지 문자) — 시나리오 페르소나 · 수법 문면 자체를 바꿨다(되돌릴 공통 교체분이 아니다) ⇒ 기준값 · 기대값을 함께 다시 쟀다(초급 +187자 · 중급 +184자 — 두 값 차이 같음 = 페르소나 외 무변경). 직전 값: 초급 ad57a87c23c0(8360자) · 중급 d87c9f33a6b0(7106자).
+  beginner: { sha256: "49565157e68032e8995739a3aef07a240610b98784898aa9e8025542a06fe93f", length: 8547 },
+  intermediate: { sha256: "e31f1e432c1411ea63620234da6e706697480de192f9ead06365a523f8743eaf", length: 7290 },
 };
 
 test("[T194-a G586 · §84.13.3 ④] parcel 초급 · 중급 조립 = 갱신 기대값(가드레일 (5)항 포함) · 가드레일 최후미", () => {

@@ -50,7 +50,7 @@ export const L3_DEPTH_TABLE: Record<string, "procedural" | "reduced"> = {
   "kidnapping-threat": "procedural", // 협박범도 "처리 기한·입금 확인" 형식은 쓴다
   "reputation-blackmail-scam": "procedural", // 동일. 이미 "노골적 시간 압박"이 절차형 기한 압박이다
   // 메신저 스미싱 2종 — 통화 셸이 없어 메커닉이 성립하지 않는다(d4_only).
-  "messenger-parcel-smishing-sms": "procedural", // 국제택배: 운송장·반송 처리 절차
+  "messenger-parcel-smishing-sms": "procedural", // 경찰청 교통민원 안내: 과태료 고지 · 납부 절차(E5)
   "messenger-subsidy-smishing-sms": "procedural", // 지원금 안내: 신청 접수 절차(§17.6.2 G64 특례 대상)
   // ── reduced 4종 — 가족·지인 사칭 ─────────────────────────────────────────────
   // ⚠️ 아들·손주·친구가 접수번호를 부르면 **페르소나가 무너진다.** 이 4종의 고급은 L1·L2·L4만
@@ -64,8 +64,8 @@ export const L3_DEPTH_TABLE: Record<string, "procedural" | "reduced"> = {
   // 판정 질문(§17.5)에 대한 답: 셋 다 기관·카드사 직원 사칭이라 접수번호·처리 단계·기한을 말해도
   // 캐릭터가 무너지지 않는다.
   "card-delivery-call": "procedural", // 카드 사고 접수 상담원(+ 확인 무력화 카탈로그 → d3_and_d4)
-  "asset-protection-notice-call": "procedural", // 금융감독기관 직원: 보관 조치 접수 절차
-  "prosecution-cooperation-call": "procedural", // 검찰 수사관: 수사 절차·영장 언급
+  "asset-protection-notice-call": "procedural", // 금융감독원 직원: 보관 조치 접수 절차
+  "prosecution-cooperation-call": "procedural", // 중대범죄수사청 수사관: 수사 절차·영장 언급
 };
 
 /**

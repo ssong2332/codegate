@@ -320,7 +320,7 @@ export function buildLegLoanReviewContext(
 const LEG_IDENTITY_TABLE: readonly { name: string; identity: string }[] = [
   { name: FSS_CALLER_NAMES.investigator, identity: `금융감독원 ${FSS_CALLER_NAMES.team} ${FSS_CALLER_NAMES.investigator} 조사관` },
   { name: CASE_RECORD_NAMES.investigator, identity: `${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.investigator} 수사관` },
-  { name: CASE_RECORD_NAMES.prosecutor, identity: `${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.prosecutor} 검사` },
+  { name: CASE_RECORD_NAMES.teamLead, identity: `${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.teamLead} 수사팀장` },
 ];
 
 /**

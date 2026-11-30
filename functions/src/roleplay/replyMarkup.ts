@@ -111,7 +111,7 @@ const PLACEHOLDER_CIRCLE_CASUAL = new RegExp(`(?:나\\s*)?(?:(?:${SURNAME})(?=[�
 // 4-f — "씨" 호칭은 성째 "본인"으로 바꾼다(뒤에 "본인"이 이미 있으면 그것 하나만 · 조사는 받침에 맞춘다 — "김○○ 씨는" → "본인은").
 const PLACEHOLDER_CIRCLE_SSI = new RegExp(`(?:(^|[^가-힣])(?:${SURNAME})(?=[○◯●]))?[○◯●]{2,3}\\s*씨(는|가|를)?\\s*(?:본인\\s*)?`, "g");
 const SSI_PARTICLE: Record<string, string> = { 는: "은", 가: "이", 를: "을" };
-const PLACEHOLDER_CIRCLE_ORG = /[○◯●]{2,3}\s*(?=(?:지방)?(?:경찰서|경찰청|검찰청|지검|지청|법원|은행|카드|병원|구청|시청|군청|센터|본부|금융감독원|금감원))/g;
+const PLACEHOLDER_CIRCLE_ORG = /[○◯●]{2,3}\s*(?=(?:지방)?(?:경찰서|경찰청|검찰청|중대범죄수사청|수사청|지검|지청|법원|은행|카드|병원|구청|시청|군청|센터|본부|금융감독원|금감원))/g;
 const PLACEHOLDER_CIRCLE_TITLE = new RegExp(
   `(\\s*)(?:(${SURNAME})(?=[○◯●]))?[○◯●]{2,3}\\s*(?=(?:수사관|검사|형사|팀장|과장|대리|주임|경위|경사|경장|순경|변호사|실장|부장))`,
   "g",

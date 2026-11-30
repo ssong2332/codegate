@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
-import { CARD_REBUILD_REPORT_LESSONS, findFlowVariant, listFlowVariants } from "../../scenarios/flowVariants";
+import { CARD_REBUILD_REPORT_LESSONS, findFlowVariant, INVESTIGATION_AGENCY_LESSON, listFlowVariants } from "../../scenarios/flowVariants";
 import { findInCallSmsItem } from "../../scenarios/inCallSms";
 import { buildInCallSmsDoc } from "../../inCallSms/buildDoc";
 import { withRouteLessons } from "../../report/generateReportCore";
@@ -48,7 +48,8 @@ test("[§142 PR-4 리포트] 교육 포인트 4개는 마무리 문장 앞에 �
   assert.equal(out.filter((line) => line === CARD_REBUILD_REPORT_LESSONS[0]).length, 1);
   assert.equal(out.length, 1 + 4 + 1);
   assert.deepEqual(withRouteLessons(base, undefined), base);
-  for (const id of ["fv-k3dn", "fv-r8vb"]) assert.deepEqual(findFlowVariant(id)?.reportLessons, CARD_REBUILD_REPORT_LESSONS);
+  // E4(DECISIONS #264 D1) — 다통화 교육점 4개 뒤에 수사기관 교육점 1줄.
+  for (const id of ["fv-k3dn", "fv-r8vb"]) assert.deepEqual(findFlowVariant(id)?.reportLessons, [...CARD_REBUILD_REPORT_LESSONS, INVESTIGATION_AGENCY_LESSON]);
   // 다통화 변형 리포트는 레그 0 합성본이 아니라 변형 전체 수법으로 해석한다.
   const core = read("report/generateReportCore.ts");
   assert.ok(core.includes("const weakenedTactics = multiCallVariant ? [...multiCallVariant.tactics] : (scenarioPrompt?.weakenedTactics ?? []);"));

@@ -749,7 +749,7 @@ const { pickLegVoiceName } = L("realtime/geminiProvider.js");
 const DIAL_FIRST_LINE = {
   "card-fake-callback": "문자 보고 전화드렸어요. 저는 카드 신청한 적이 없는데요.",
   "supervisor-official": "카드사에서 신고하라고 해서 전화드렸어요.",
-  "prosecutor-official": "금융감독기관에서 담당 검사님께 직접 전화하라고 해서 전화드렸어요.",
+  "prosecutor-official": "금융감독원에서 담당 수사팀장님께 직접 전화하라고 해서 전화드렸어요.",
 };
 // refuseInstall — comply와 같되 앱 설치 요구는 거절하고 권한 허용을 누르지 않는다(R7 — 창구 오퍼 없이 포기하는가).
 function makeRefuseInstallResponder(otpOf) {

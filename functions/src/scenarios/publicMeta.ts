@@ -91,8 +91,8 @@ export const familyAccidentDeepvoiceScenario: ScenarioMeta = {
 };
 
 export const institutionalImpersonationScenario: ScenarioMeta = {
-  title: "기관 사칭(검찰·금융감독원)",
-  fraudType: "검찰·금융감독원 직원 사칭",
+  title: "기관 사칭(중대범죄수사청·금융감독원)",
+  fraudType: "중대범죄수사청·금융감독원 직원 사칭",
   estimatedDuration: "약 3~5분",
   difficulty: "권위와 처벌 위협으로 겁을 주는 편입니다",
   deepvoiceLines: [
@@ -240,14 +240,14 @@ export const messengerFriendLoanKakaoScenario: ScenarioMeta = {
 };
 
 export const messengerParcelSmishingSmsScenario: ScenarioMeta = {
-  title: "택배 배송 실패 스미싱(문자)",
-  fraudType: "택배사 사칭 문자(링크 누르기 유도)",
+  title: "과태료 고지 스미싱(문자)",
+  fraudType: "공공기관 사칭 과태료 문자(링크 누르기 유도)",
   estimatedDuration: "약 3~5분",
-  difficulty: "늘 받는 택배 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
+  difficulty: "기관 이름으로 온 과태료 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
   deepvoiceLines: [
-    { lineId: "line-1", text: "[국제택배] 고객님 물품이 주소지 오류로 배송이 보류되었습니다. 아래에서 주소를 확인해 주세요." },
+    { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 40,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
   ],
-  callerLabel: "택배 배송 안내",
+  callerLabel: "경찰청 교통민원 안내",
   channel: "messenger",
   surface: "sms",
   // T194-a(§84.4.1 · AC-106) — 고급만 문자 → 설치 → 상담원 전화 3단계(초급 · 중급은 현행 — AC-106 (f)).
@@ -324,12 +324,12 @@ export const assetProtectionNoticeCallScenario: ScenarioMeta = {
 };
 
 export const prosecutionCooperationCallScenario: ScenarioMeta = {
-  title: "검찰 수사 협조 요청",
-  fraudType: "검찰 수사관 사칭(수사 협조 요청)",
+  title: "중대범죄수사청 수사 협조 요청",
+  fraudType: "중대범죄수사청 수사관 사칭(수사 협조 요청)",
   estimatedDuration: "약 3~5분",
   difficulty: "처벌을 앞세운 압박이 이어져 마음의 부담이 큰 편입니다",
   deepvoiceLines: [
-    { lineId: "line-1", text: "검찰 수사관입니다. 본인 명의 계좌 관련 사건으로 확인할 것이 있어 연락드렸습니다." },
+    { lineId: "line-1", text: "중대범죄수사청 수사관입니다. 본인 명의 계좌 관련 사건으로 확인할 것이 있어 연락드렸습니다." },
   ],
   voiceMode: "generic",
   callerLabel: "070-3359-6610",
