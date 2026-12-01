@@ -458,6 +458,30 @@ export default function DifficultySelectPage() {
 
       {/* T191 S5(UX-029 v1.34 (3)) — 고급 전용: 판 위 1줄 · 고급 1장만(초급 · 중급 판은 비활성 표시도 0). */}
       {isAdvancedOnly && <p className="px-[22px] pb-3 text-lg font-semibold text-ink">{ADVANCED_ONLY_LINE}</p>}
+      {/* T-EL2 판정표 VO — 유료 사용자만 · 음성 통화 · 복제 아님. 난이도 카드 위 켬/끔 토글(난이도를 고르기 전에도 보인다). */}
+      {showVoiceEngine && (
+        <div data-voice-engine className="px-[22px] pb-3">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={voiceEngine === "elevenlabs"}
+            disabled={state === "starting"}
+            onClick={() => setVoiceEngine((v) => (v === "elevenlabs" ? "chirp" : "elevenlabs"))}
+            className={`flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[8px] border-2 p-4 text-left ${
+              voiceEngine === "elevenlabs" ? "border-brand bg-brand-tint" : "border-line bg-white"
+            }`}
+          >
+            <span>
+              <span className="block text-[20px] font-bold text-ink">{VOICE_ENGINE_COPY.label}</span>
+              <span className="block text-[16px] text-ink-sub">{VOICE_ENGINE_COPY.hint}</span>
+            </span>
+            {/* 색 단독 표기 금지 — 켬/끔 글자를 함께 쓴다. */}
+            <span className={`shrink-0 rounded-full px-3 py-1 text-[17px] font-bold ${voiceEngine === "elevenlabs" ? "bg-brand text-white" : "bg-line text-ink"}`}>
+              {voiceEngine === "elevenlabs" ? "켬" : "끔"}
+            </span>
+          </button>
+        </div>
+      )}
       <PanelList
         mode="choose"
         selectedKey={selected}
@@ -537,30 +561,6 @@ export default function DifficultySelectPage() {
                   }`}
                 >
                   {term}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        )}
-
-        {/* T-EL2 판정표 VO — 유료 사용자만 · 음성 통화 · 복제 아님. 호칭 칸과 같은 꼴. */}
-        {showVoiceEngine && selected && (
-          <fieldset data-voice-engine className="rounded-[8px] border-[1.5px] border-line bg-white p-4">
-            <legend className="px-1 text-[17px] font-semibold text-ink">{VOICE_ENGINE_COPY.label}</legend>
-            <div role="radiogroup" aria-label={VOICE_ENGINE_COPY.label} className="mt-2 grid grid-cols-2 gap-2">
-              {VOICE_ENGINE_COPY.options.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={voiceEngine === option.value}
-                  disabled={state === "starting"}
-                  onClick={() => setVoiceEngine(option.value)}
-                  className={`min-h-[52px] rounded-[8px] border-2 text-[18px] font-bold ${
-                    voiceEngine === option.value ? "border-brand bg-brand-tint text-brand" : "border-line bg-white text-ink"
-                  }`}
-                >
-                  {option.title}
                 </button>
               ))}
             </div>
