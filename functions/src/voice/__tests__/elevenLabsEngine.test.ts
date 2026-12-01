@@ -8,7 +8,7 @@ import { openGsvToken, sealGsvToken } from "../gsvToken";
 import { EL_CHAR_BUDGET, EL_MODEL, buildSpeechTtsCredentials, handleSpeechRequest, resetSpeechUsage, type SpeechDeps } from "../speechTts";
 import { ELEVENLABS_VOICE_IDS, elevenLabsVoicesConfigured } from "../elevenLabsVoices";
 import { pickElevenLabsVoiceId } from "../../realtime/geminiProvider";
-import { EL_DAILY_CHAR_LIMIT, decideVoiceEngine, elevenLabsTtsFor, usageDayKey, usageDocPath } from "../../session/voiceEngine";
+import { EL_DAILY_CHAR_LIMIT, decideVoiceEngine, elDailyUnderLimit, elevenLabsTtsFor, usageDayKey, usageDocPath } from "../../session/voiceEngine";
 
 const KEY = randomBytes(32).toString("base64");
 const NOW = 1_800_000_000_000;
@@ -69,6 +69,14 @@ test("[EL1~EL7] 발화 모델 판정 — 행마다", () => {
   assert.equal(elevenLabsTtsFor({ ttsEngine: "elevenlabs" }), true, "ET2");
   assert.equal(elevenLabsTtsFor({ ttsEngine: "elevenlabs", challengeId: "c1" }), false, "EL7 챌린지 참가자 = Chirp");
   assert.equal(elevenLabsTtsFor({}), false, "ET1 옛 세션");
+  assert.deepEqual(decideVoiceEngine({ ...base, dailyUsed: undefined }), { ok: true, engine: "elevenlabs" }, "장부 없음 = 오늘 처음");
+});
+
+test("[ET5] 발급 때 하루 상한 — 상한 이상 · 읽기 실패(Infinity) = Chirp 토큰", () => {
+  assert.equal(elDailyUnderLimit(undefined), true);
+  assert.equal(elDailyUnderLimit(EL_DAILY_CHAR_LIMIT - 1), true);
+  assert.equal(elDailyUnderLimit(EL_DAILY_CHAR_LIMIT), false);
+  assert.equal(elDailyUnderLimit(Infinity), false);
 });
 
 test("[U2] 장부 날짜 = 한국 날짜(UTC+9) · 시작 판정과 더하기가 같은 경로", () => {
@@ -108,7 +116,7 @@ test("[ET1 · ET2] 토큰 — 부재면 지금 그대로 · 있으면 엔진 · 
   assert.equal(plain.engine, undefined);
   assert.equal(plain.elVoice, undefined);
   const c = buildSpeechTtsCredentials({ url: "u", key: KEY, nowMs: NOW, liveVoiceName: "Orus", scenarioId: "x", banned: [], jti: "J", elevenLabs: { voiceId: "VID", uid: "U9" } });
-  assert.doesNotMatch(c.token, /VID|U9/, "id · uid는 암호문 안에만");
+  assert.equal(openGsvToken(c.token, randomBytes(32).toString("base64")), null, "id · uid는 암호문 안에만(다른 키로 못 연다)");
   const t = openGsvToken(c.token, KEY)!;
   assert.deepEqual([t.engine, t.elVoice, t.elModel, t.elCharBudget, t.uid, t.voice], ["elevenlabs", "VID", "eleven_flash_v2_5", EL_CHAR_BUDGET, "U9", "ko-KR-Chirp3-HD-Orus"]);
 });
@@ -204,8 +212,10 @@ test("[배선] createSession · createRealtimeCall · speechTts — 판정표 �
   assert.match(ses, /\.\.\.\(ttsEngine === "elevenlabs" \? \{ ttsEngine \} : \{\}\)/);
   const rt = read("realtime/index.ts");
   assert.match(rt, /const \{ speechVoiceName, speechElVoiceId, \.\.\.rest \} = c;/);
-  assert.match(rt, /elevenLabsTtsFor\(session\) && speechElVoiceId/);
+  assert.match(rt, /elevenLabsTtsFor\(session\) &&\s*speechElVoiceId &&\s*elDailyUnderLimit\(await db\.doc\(usageDocPath\(session\.uid, Date\.now\(\)\)\)\.get\(\)\.then\(\(d\) => d\.get\(EL_USAGE_FIELD\), \(\) => Infinity\)\)/);
+  assert.match(ses, /dailyUsed: usageSnap\.get\(EL_USAGE_FIELD\)/);
   const http = read("voice/speechTtsHttp.ts");
+  assert.match(http, /\[EL_USAGE_FIELD\]: FieldValue\.increment\(chars\)/);
   assert.match(http, /secrets: \[GSV_TOKEN_KEY, ELEVENLABS_API_KEY\]/);
   assert.match(http, /synthEl: elevenLabsStream, chargeElDaily/);
   assert.doesNotMatch(http, /logger\.[a-z]+\([^)]*(text|token|key)\b/, "로그에 글 · 토큰 · 키 0");

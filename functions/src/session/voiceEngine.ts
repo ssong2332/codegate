@@ -25,12 +25,12 @@ export function decideVoiceEngine(input: {
   channel: unknown;
   cloneScenario: boolean;
   voiceIdsConfigured: boolean;
-  dailyUsed: number;
+  dailyUsed: unknown;
 }): VoiceEngineDecision {
   if (input.requested !== "elevenlabs") return { ok: true, engine: "chirp" }; // EL1
   if (!input.premium) return { ok: false, reason: "voice_engine_not_allowed" }; // EL2
   if (input.channel === "messenger" || input.cloneScenario || !input.voiceIdsConfigured) return { ok: true, engine: "chirp" }; // EL3 · EL4 · EL0
-  if (input.dailyUsed >= EL_DAILY_CHAR_LIMIT) return { ok: false, reason: "voice_engine_quota" }; // EL5
+  if (!elDailyUnderLimit(input.dailyUsed)) return { ok: false, reason: "voice_engine_quota" }; // EL5
   return { ok: true, engine: "elevenlabs" }; // EL6
 }
 
@@ -38,8 +38,20 @@ export function decideVoiceEngine(input: {
 export function usageDayKey(nowMs: number): string {
   return new Date(nowMs + 9 * 3600_000).toISOString().slice(0, 10).replace(/-/g, "");
 }
+/** U2 장부 필드 이름(시작 판정 · 발급 판정 · 더하기가 같은 상수를 쓴다 — 오타가 상한을 조용히 끄지 않게). */
+export const EL_USAGE_FIELD = "elChars";
+/** EL5 · ET5 — 오늘 사용(장부 값)이 상한 미만인가. 숫자가 아니면 0으로 본다(문서 없음 = 오늘 처음). */
+export function elDailyUnderLimit(used: unknown): boolean {
+  const n = typeof used === "number" ? used : 0;
+  return n < EL_DAILY_CHAR_LIMIT;
+}
 export const usageDocPath = (uid: string, nowMs: number): string => `users/${uid}/usage/${usageDayKey(nowMs)}`;
 
+// 통화 자격(`createRealtimeCall`) 판정표 ET:
+// | ET1 | 세션 `ttsEngine` 부재 · chirp                 | 지금 그대로(토큰 engine 0) |
+// | ET2 | elevenlabs ∧ 이 통화 · 레그 voice_id 있음(EV) ∧ 오늘 사용 < 상한 | 토큰에 엔진 필드 봉인 |
+// | ET5 | elevenlabs인데 오늘 사용 ≥ 상한 · 장부 읽기 실패        | Chirp 토큰(통화는 그대로) |
+// | EL7 | 챌린지 참가자 세션                             | Chirp |
 /** ET1 · ET2 · EL7 — 통화 자격에서 ElevenLabs를 쓰는가(세션 문서만 읽는다 · 클라 요청값 0). */
 export function elevenLabsTtsFor(session: { ttsEngine?: unknown; challengeId?: unknown }): boolean {
   return session.ttsEngine === "elevenlabs" && !session.challengeId;

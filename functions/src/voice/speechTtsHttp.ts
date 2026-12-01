@@ -5,7 +5,7 @@ import { logger } from "firebase-functions";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { ELEVENLABS_API_KEY, GSV_TOKEN_KEY } from "../shared/config";
 import { ensureFirebaseAdminApp } from "../firebaseAdmin";
-import { usageDocPath } from "../session/voiceEngine";
+import { EL_USAGE_FIELD, usageDocPath } from "../session/voiceEngine";
 import { gsvKey } from "./gsvKey";
 import { handleSpeechRequest, SPEECH_TTS_SAMPLE_RATE, type SpeechDeps } from "./speechTts";
 
@@ -61,7 +61,7 @@ async function* elevenLabsStream(voiceId: string, model: string, text: string, s
 // U2 — uid 일일 ElevenLabs 글자(서버만 씀 · 규칙상 클라 쓰기 0). `createSession` EL5가 같은 문서를 읽는다.
 const chargeElDaily = async (uid: string, chars: number): Promise<void> => {
   ensureFirebaseAdminApp();
-  await getFirestore().doc(usageDocPath(uid, Date.now())).set({ elChars: FieldValue.increment(chars) }, { merge: true });
+  await getFirestore().doc(usageDocPath(uid, Date.now())).set({ [EL_USAGE_FIELD]: FieldValue.increment(chars) }, { merge: true });
 };
 
 export const speechTts = onRequest({ secrets: [GSV_TOKEN_KEY, ELEVENLABS_API_KEY], cors: true, timeoutSeconds: 60 }, async (req, res) => {

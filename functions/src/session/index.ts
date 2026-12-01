@@ -58,7 +58,7 @@ import { resolvePersonaCardRequest, sessionBankNameForCard } from "./personaCard
 import { FAMILY_ADDRESS_INVALID_REASON, readFamilyAddress } from "../scenarios/familyAddress";
 import { emitPrepStage, type CreateSessionPrepChunk } from "./prepStages";
 import { readDocId } from "../shared/requestValidation";
-import { VOICE_ENGINES, decideVoiceEngine, usageDocPath, type TtsEngine } from "./voiceEngine";
+import { EL_USAGE_FIELD, VOICE_ENGINES, decideVoiceEngine, usageDocPath, type TtsEngine } from "./voiceEngine";
 import { elevenLabsVoicesConfigured } from "../voice/elevenLabsVoices";
 
 ensureFirebaseAdminApp();
@@ -233,7 +233,7 @@ export const createSession = onCall<CreateSessionRequest, Promise<CreateSessionR
         channel,
         cloneScenario: PUBLIC_SCENARIOS[scenarioId]?.voiceMode === "clone",
         voiceIdsConfigured: elevenLabsVoicesConfigured(),
-        dailyUsed: Number(usageSnap.get("elChars") ?? 0) || 0,
+        dailyUsed: usageSnap.get(EL_USAGE_FIELD),
       });
       if (!decision.ok) throw new HttpsError("failed-precondition", "프리미엄 목소리를 쓸 수 없어요.", { reason: decision.reason });
       ttsEngine = decision.engine;
