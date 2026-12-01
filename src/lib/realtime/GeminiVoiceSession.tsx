@@ -66,8 +66,8 @@ import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_REPLY_TEXT, stepUnheardReply } fro
 import { appendScammerChunk, claimedScammerTranscriptTurns, shouldMarkToolBoundary } from "./toolTurnTranscript";
 import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate, stripLeakedThought, type LiveContentPart } from "./thoughtLeak";
 import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
-import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, takeTtsChunk, type TtsStreamLike } from "./cloneTts";
-import { SpeechTtsStream } from "./speechTts";
+import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
+import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
 import {
@@ -114,6 +114,7 @@ import {
   noteToolCall,
   noteToolResponseSent,
   noteTurnEnd,
+  createTtsLatencyTimer,
   readCallSetupMarks,
   summarizeLatency,
   type LiveLatencyTurnRecord,
@@ -621,6 +622,7 @@ export default function GeminiVoiceSession({
     // ⭐ §143 — 복제 목소리 통화(`credentials.cloneTts`)면 Live 오디오는 재생하지 않고 출력 전사를 GPT-SoVITS로 보내 받은 PCM을 재생한다.
     // T-TTS2 — 일반 통화(`credentials.speechTts`)도 같은 변수 · 같은 재생 경로를 쓴다(Chirp 3 HD). 실패하면 이 변수를 비워 Live 음성으로 이어간다(판정표 F).
     let cloneTts: TtsStreamLike | null = null;
+    const ttsTimer = createTtsLatencyTimer(); // T-TTS3 ③ — 첫 자막 → 첫 합성 소리(판정표 TL)
     let ttsSampleRate = CLONE_TTS_SAMPLE_RATE;
     /** 판정표 CW — 복제 통화의 합성 준비(true = 준비 · false = 상한 실패). 복제 아닌 통화는 즉시 true. */
     let cloneReady: Promise<boolean> = Promise.resolve(true);
@@ -645,6 +647,7 @@ export default function GeminiVoiceSession({
       });
       scheduledSources.clear();
       nextPlayTime = 0;
+      ttsTimer.cancel(); // TL3
       cloneTts?.cancel(); // §143 — 끼어들기 · 사고 문장 차단 · 정리 = 대기 · 진행 중 합성도 버린다
     };
     // §137 E2 ~ E4 — 최종 노드 → 스트림 목적지 → 숨긴 `<audio>`. 재생 실패 · 상한 초과면 함수 안에서 즉시 `ctx.destination`으로 되돌린다.
@@ -1308,6 +1311,8 @@ export default function GeminiVoiceSession({
     let cloneFirstAudioLogged = false;
     const scheduleClonePcm = (samples: Float32Array) => {
       if (!outputContext || cancelled || samples.length === 0) return;
+      const ttsRec = ttsTimer.noteSound(performance.now()); // TL2
+      if (ttsRec) logLatency(formatLatencyLine(credentials.geminiModel, ttsRec));
       if (!cloneFirstAudioLogged) {
         // §143.21 — 실제 첫 소리(복제 음성) 시각 · 준비 구간 한 줄(숫자만)
         cloneFirstAudioLogged = true;
@@ -1547,7 +1552,7 @@ export default function GeminiVoiceSession({
             guard: guardScammer,
           };
           const handed = speechTtsHandoff.claim(sp.token);
-          speech = handed?.stream ?? new SpeechTtsStream(sp.url, sp.token, speechHandlers, takeTtsChunk);
+          speech = handed?.stream ?? new SpeechTtsStream(sp.url, sp.token, speechHandlers, takeSentenceChunk);
           if (handed) speech.setHandlers(speechHandlers);
           cloneTts = speech;
           markCallSetup(handed ? "clonePrewarmed" : "cloneOpen", performance.now());
@@ -1693,7 +1698,10 @@ export default function GeminiVoiceSession({
             console.info("[gemini-thought-leak]", JSON.stringify({ suppressed: true }));
           }
           // §143 UI2 — 사고 문장 구간이 아닌 대사만 복제 합성으로 보낸다(실존 기관명 가드는 보내기 직전 `guardScammer`).
-          if (cloneTts && !thoughtGate.suppressing) cloneTts.push(sc.outputTranscription.text);
+          if (cloneTts && !thoughtGate.suppressing) {
+            ttsTimer.noteCaption(performance.now()); // TL1
+            cloneTts.push(sc.outputTranscription.text);
+          }
         }
 
         // 사용자가 말을 끊으면 예약된 재생을 전부 멈춰 새 응답과 겹치지 않게 한다.

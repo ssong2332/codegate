@@ -61,6 +61,7 @@ import {
   sendMessage,
   startCallLeg,
   submitRealtimeTranscript,
+  wakeCallBackend,
 } from "@/lib/api";
 import type { AmountComparison, CallLegEnd, InCallSmsEvent, TranscriptTurn } from "@/lib/api";
 import {
@@ -2349,6 +2350,10 @@ export default function SessionCallPage() {
   // "준비됐어요" 뒤 정적이 생겨 `incoming`이 늦게 시작되자, 받기를 빨리 누르면 미리 받기가 끝나기 전에 받기가 와서
   // 같은 자격증명이 두 번 발급됐다. `incoming` 조건도 남긴다(새로고침으로 벨에 바로 들어오는 경로 · 에스컬레이션 경로).
   // 고지→벨 전이로 다시 불려도 진행 중·신선한 결과가 있으면 훅이 다시 걸지 않는다(`shouldStartPrefetch`).
+  // T-TTS3 ② 판정표 PW2 — 통화 화면에 직접 들어온 경우(새로고침 · 링크)도 깨운다(4분 안 중복은 건너뜀).
+  useEffect(() => {
+    wakeCallBackend();
+  }, []);
   useEffect(() => {
     if (pageState !== "ready" || !sessionId) return;
     if (phase !== "pre-call-notice" && phase !== "incoming") return;
