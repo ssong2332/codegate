@@ -1,173 +1,183 @@
-# 일반 통화 사기범 음성 → Gemini TTS 전환 설계 (T-TTS1 · 2026-12-01)
+# 일반 통화 사기범 음성 → Cloud TTS Chirp 3 HD 전환 설계 (T-TTS1 · 2026-12-01 · 개정 1)
 
 > 상태: **설계만**(코드 · 배포 · 실 키 호출 0). 결정 질문 §9 승인 전 구현 금지.
-> 근거 표기: `파일:줄` = 이 브랜치(main `7717df1c`) 코드 · [문서] = Google 공식 문서(2026-12-01 열람) · **추정** = 확인 안 한 값(확인 방법 함께 적음).
+> 개정 1(같은 날 · 오케스트레이터 요청): 대상 엔진을 Gemini TTS → **Cloud Text-to-Speech Chirp 3 HD**로 바꿈. Gemini TTS 탈락 사유는 §1-2.
+> 근거 표기: `파일:줄` = 이 브랜치 코드 · [문서] = Google 공식 문서(2026-12-01 열람) · [메인 실측] = 오케스트레이터 세션 실측(12-01) · **추정** = 확인 안 한 값(확인 방법 함께).
+> 파일 이름은 PR 링크를 지키려고 그대로 둔다(내용은 Chirp 3 HD).
 
 ## 0. 금지 · 범위
 
 - ⛔ 복제(clone) 통화 경로(§143 GSV)는 바꾸지 않는다 — 이 설계는 `voiceMode: "generic"` 통화만.
-- ⛔ API 키를 브라우저로 보내지 않는다(§1).
-- ⛔ 실 키 측정은 매번 사용자 승인(§8 측정 계획의 세션 수 = 승인 단위).
-- ⛔ TTS 실패 시 "조용히" 다른 목소리로 바꾸지 않는다 — 폴백 규칙(§5 판정표 F)대로만, 진단 로그 남김.
-- 범위 밖: ElevenLabs(보류) · 메신저 텍스트 경로 · 리포트 채점 규칙.
+- ⛔ 키 · 서비스 계정 자격을 브라우저로 보내지 않는다(§2).
+- ⛔ 실 키 측정은 매번 사용자 승인.
+- ⛔ TTS 실패 시 조용히 다른 목소리로 바꾸지 않는다 — 판정표 F(§5)대로만, 진단 로그 남김.
+- 범위 밖: ElevenLabs · 메신저 텍스트 경로 · 리포트 채점 규칙.
 
-## 1. 전제와 기준선 (먼저 읽을 것)
+## 1. 전제와 기준선
 
 | 항목 | 값 | 근거 |
 |---|---|---|
-| 지금 일반 통화 소리 | Gemini Live(`gemini-3.8-live`) 네이티브 오디오를 그대로 재생 | `functions/src/realtime/geminiProvider.ts:350` · `src/lib/realtime/GeminiVoiceSession.tsx` `if (!cloneTts)` 재생 분기 |
-| 복제 통화 구조(재사용 대상) | Live는 그대로 오디오를 만들지만 재생 안 함 → 출력 전사를 문장 조각으로 잘라 Modal GSV WS로 → 받은 PCM 재생 | `src/lib/realtime/cloneTts.ts` 전체 · `GeminiVoiceSession.tsx`(push · endTurn · cancel) |
-| Live 첫 자막 조각 | 참가자 말 끝 → 0.57~0.67초 · **Live 첫 오디오와 거의 같은 때** | `docs/Architecture.md` §143.17 M2 |
-| TTS 첫 소리(실측 · Puck · 12초 간격) | 0.70 · 0.94 · 1.13초(13~49자) · lite 0.73~1.10초 · lite 503 1회 | 메인 보드 `.artifacts/handoff/ORCHESTRATOR/board.md` 120행 |
-| 간격 없는 연속 요청 | 7번째에 429 | 같은 보드 121행 |
-
-⚠️ **지연은 나빠진다(회귀).** 비교 대상은 GSV가 아니라 *지금의 Live 직접 재생*이다.
-- 지금: 참가자 말 끝 → Live 첫 오디오 ≈ 0.6초(자막과 같은 때 — §143.17).
-- TTS 경로(**추정**): 첫 자막 0.6 + 첫 조각 자를 때까지 대기(C2: 쉼표 · 25자 중 먼저 — 0.2~0.8) + 중계 왕복(§2 — 0.1~0.3) + TTS 첫 조각 0.7~1.1 ≈ **1.6~2.8초**. 즉 턴마다 **약 1~2초 늦어진다**.
-- 확인 방법: §8 측정 M-T1(실통화에서 `[gemini-latency]` 줄 — 복제 통화의 `cloneSetup`과 같은 계측을 붙여 Live 방식과 나란히).
-- 이 회귀를 받아들일지가 결정 질문 Q1이다.
-
-⚠️ 보드의 TTS 실측이 어느 엔드포인트였는지(아래 Interactions API인지 `streamGenerateContent`인지) 이 세션에서 확인 못 했다 — 메인 세션이 측정 스크립트를 보면 된다. 설계는 공식 문서의 스트리밍 방식(§1-1)을 기준으로 한다.
+| 지금 일반 통화 소리 | Gemini Live(`gemini-3.8-live`) 네이티브 오디오 직접 재생 | `functions/src/realtime/geminiProvider.ts:350` · `GeminiVoiceSession.tsx` `if (!cloneTts)` 재생 분기 |
+| 재사용할 구조 | 복제 통화: Live는 오디오를 만들되 재생 안 함 → 출력 전사를 조각으로 잘라 합성 서버로 → 받은 PCM 재생 | `src/lib/realtime/cloneTts.ts` · `GeminiVoiceSession.tsx`(push · endTurn · cancel) |
+| Live 말 끝 → 첫 오디오 | 중앙값 **0.64초**(0.52~0.80 · 10발화) · 첫 자막 = 첫 오디오 시각 · C2 첫 조각까지 +0.01~0.03초 | [메인 실측] M-T1 |
+| Chirp 3 HD 스트리밍 첫 소리 | 데워진 연결 **153~187ms**(16요청 · 429 0) · **첫 연결 약 14.8초(콜드)** · 일반(비스트리밍) 합성 1.0~1.35초 | [메인 실측] `prototypes/voice-cascade/chirp-voices.mjs` |
+| 스트림 무입력 끊김 | 입력 5초 없으면 스트림이 끊김 | 10-20 프로토타입 기록([메인 실측] 전달) · ⚠️ 공식 문서에는 시간 제한 언급 없음 |
+| 혼합안(Live 자막 → Chirp) | 중앙값 약 1.3초(6/6) | 같은 프로토타입 기록 |
+| 사용자 청취 | Chirp 3 HD ≥ Gemini TTS ≫ Live | [메인 실측] 사용자 판정 |
 
 ### 1-1. 공식 문서 확인 결과 [문서]
 
 | 질문 | 답 | 출처 |
 |---|---|---|
-| 모델 | `gemini-3.8-flash-tts` · `gemini-3.8-flash-lite-tts`(옛: 3.1 preview · 2.5 preview) | aistudio.google.com/docs/speech-generation · /docs/models |
-| 스트리밍 | Interactions API `/v1beta/interactions` + `stream: true` → `step.delta` 이벤트로 오디오 조각 | speech-generation "Streaming speech generation" |
-| 출력 형식 | 스트리밍 = 헤더 없는 16비트 PCM **24kHz** 모노(`audio/l16`) · `sample_rate` 지정 가능 | 같음 |
-| 한국어 | 두 모델 모두 지원 표에 Korean ✔ | 같음 "Supported languages" |
-| 목소리 | 프리셋 30종(Puck · Charon · Kore …) + 확장 목소리 목록(`GET /v1beta/voices`) | 같음 "Prebuilt voices" |
-| 말투 지시 | `speech_metadata.style`(예 "whispered urgently") + 본문 안 꺾쇠 태그(`<short pause>` · `<sigh>` · `<gasp>` 등) · **본문은 그대로 읽을 글만**(무대 지시 금지) | 같음 "Control speech style with metadata and tags" |
-| 브라우저용 임시 토큰 | "ephemeral tokens are only compatible with Live API" — **TTS에 못 씀** | aistudio.google.com/docs/live-api/ephemeral-tokens |
-| 요청 한도(RPM · RPD) | **문서 표에 TTS 행 없음** — "View your active rate limits in AI Studio" · "Rate limits are applied per project, not per API key" | aistudio.google.com/docs/rate-limits |
-| 단가(유료 · 1M 토큰) | 3.8 flash-tts: 입력 $0.50 · **출력 오디오 $9.00(2026-12-31까지) → $18.00(2027-01-01부터)** · lite: 출력 $6.00 → $12.00 · 무료 등급 "Free of charge" | aistudio.google.com/docs/pricing(원문 확인) |
-| 오디오 토큰 | "25 tokens per second of audio" · flash-tts = "$0.00225 per 10s audio"(2026년) | 같음 |
-| Live 단가(참고) | 무료 등급 Free · 유료 출력 오디오 $0.018/분 · 입력 오디오 $0.005/분 | 같음 |
+| 한국어 | 언어 표에 "Korean (South Korea) \| ko-KR" | docs.cloud.google.com/text-to-speech/docs/chirp3-hd |
+| 목소리 이름 | 형식 `<locale>-<model>-<voice>`(예 `en-US-Chirp3-HD-Kore`) → `ko-KR-Chirp3-HD-<이름>` | 같음 |
+| 남성(표 기준) | Achird · Algenib · Algieba · Alnilam · **Charon** · Enceladus · **Fenrir** · Iapetus · Orus · **Puck** · Rasalgethi · Sadachbia · Sadaltager · Schedar · Umbriel · Zubenelgenubi | 같음 |
+| 여성(표 기준) | Achernar · **Aoede** · Autonoe · Callirrhoe · Despina · Erinome · Gacrux · **Kore** · Laomedeia · **Leda** · Pulcherrima · Sulafat · Vindemiatrix · Zephyr | 같음 |
+| 스트리밍 | 양방향 스트리밍(`StreamingSynthesize` · 첫 메시지 = 설정, 다음 = 글) · "only compatible with Chirp 3: HD voices" · 출력 ALAW · MULAW · OGG_OPUS · PCM | docs/create-audio-text-streaming |
+| SSML | "SSML tags are not currently supported for streaming requests" | chirp3-hd |
+| 말 속도 | `speaking_rate` 0.25~2.0 · 스트리밍 설정(`streaming_audio_config`)에서도 됨 | 같음 |
+| 쉼 | `markup` 필드의 `[pause short]` · `[pause]` · `[pause long]` — 스트리밍 입력에서도 됨 · "might occasionally disregard" · Preview | 같음 |
+| 발음 지정 | `custom_pronunciations`(IPA · X-SAMPA) · 스트리밍 예시에 있음 · ko-KR 제외 목록에 없음 | 같음 |
+| 말투(감정) 지시문 | **없음** — Gemini TTS의 `style` 같은 자연어 지시 항목이 문서에 없다 | 같음(항목 부재) |
+| 할당량 | `Chirp3RequestsPerMinutePerProject` **200** · `ConcurrentStreamingSessionsPerProject` **100** · 요청당 5,000바이트(늘릴 수 없음) · 요청 수 한도만 콘솔에서 올릴 수 있음 | docs.cloud.google.com/text-to-speech/quotas |
+| 인증 | 문서 = ADC(서비스 계정) · gcloud 자격. "attaching a service account … preferred" for Google Cloud 컴퓨트. API 키는 이 페이지에 언급 없음(단 프로토타입이 API 키로 동작 — `chirp-voices.mjs` `new TextToSpeechClient({ apiKey })`) | docs/authentication |
+| 단가 | Chirp 3 HD **$30 / 100만 글자**(0~100만 구간 · 글자 = 공백 · 줄바꿈 포함) · 결제 계정 필수 · Chirp 3 HD 월 무료 글자 수는 **확인 못 함** | cloud.google.com/text-to-speech/pricing — ⚠️ 원문 페이지 추출 실패 · 검색 결과 요약 값(현지화 페이지 여러 개 같은 값). 확인: 콘솔 가격 페이지 직접 열기 |
 
-## 2. API 키 보호 — 중계 위치 (질문 1)
-
-TTS에는 임시 토큰이 없으므로 **키를 가진 서버가 중계**해야 한다. 브라우저 ↔ 중계는 복제 경로와 같은 WS 규약(auth → ready → say/cancel · 바이너리 = id(uint32 LE) + PCM16)을 쓰면 클라 `CloneTtsStream`을 거의 그대로 쓸 수 있다(`cloneTts.ts` 134~305줄).
-
-| 안 | 내용 | 장점 | 단점 · 위험 |
-|---|---|---|---|
-| A. Cloud Functions 스트리밍 HTTP | 문장마다 `onRequest`(또는 스트리밍 콜러블) → Gemini 스트림을 그대로 흘려보냄 | 키가 이미 Functions 시크릿(`functions/src/shared/config.ts:13 · 24`) · 새 서비스 0 · 자동 확장 | 문장마다 HTTP 1회(통화당 25~30회 함수 호출) · WS가 아니라 클라 스트림 계층을 새로 써야 함 · cancel = 요청 abort · **Functions의 응답 스트리밍 지원 여부 · 버퍼링은 확인 필요**(추정 — 확인: 에뮬레이터에서 청크 도착 시각 측정) · 진입점 +1 → `anonymousGate` · `secretDeclarationGate` 시험 갱신 |
-| B. 기존 Modal 서비스에 모드 추가 | `services/` 안 **새 CPU 클래스**(GPU 없음 · `@modal.concurrent(max_inputs` 수십)) · 같은 `/ws` 규약 · 토큰 봉인(`gsvtoken`) · `Budget`/금지어(`textguard`) 재사용 | 클라 스트림 · 토큰 · 금지어 백스톱 그대로 · 연결 1개로 cancel 즉시 | ⛔ `Gsv` 클래스 재사용 금지(T4 · `max_inputs=1` · 콜드 134초 — `services/gsv/app.py` §143.17) · **Gemini 키를 Modal Secret에 하나 더 둔다**(키 위치 2곳) · CPU 컨테이너도 콜드 스타트 있음(추정 수 초 — 확인: /warm 측정) · Modal 비용 소액 |
-| C. 새 서비스(Cloud Run WS) | Functions와 같은 프로젝트에 WS 서버 | 키가 GCP 안에 머묾 · WS | 새 배포 경로 · 운영 대상 +1 · 이 저장소에 Cloud Run 배포 절차 없음 |
-
-**권고: B(별도 CPU 클래스)** — 클라 재사용이 가장 크고(규약 · 넘겨받기 HO · 끊기 대기 UI3 전부 그대로) cancel이 즉시 된다. 키 위치가 하나 늘어나는 것이 대가다. 키 위치를 늘리기 싫으면 A(단, 스트리밍 확인 PR을 먼저). → 결정 Q2.
-
-토큰 봉인 내용(서버 `createRealtimeCall`이 만든다 — 클라 값 0): `kind:"tts"` · 만료 25분 · 목소리 이름 · 말투 문구 · 글자 예산 · 금지어. 프롬프트처럼 클라가 바꿀 수 없게(ADR-0004와 같은 원칙).
-
-## 3. 요청 한도 · 비용 (질문 2)
+### 1-2. Gemini TTS 탈락 사유(개정 전 대상)
 
 | 항목 | 값 | 근거 |
 |---|---|---|
-| 통화당 TTS 요청 | 25~30회(사기범 턴 × 조각 수) | 과업 전제 |
-| 공식 RPM/RPD | **문서에 없음** — AI Studio 콘솔 "Rate limits"에서 프로젝트별로 봐야 함 | §1-1 |
-| 실측 | 무간격 7번째 429 → 무료 등급 분당 한도가 낮은 것으로 **추정**(정확한 값 = 콘솔) | 보드 121행 |
-| 키 여러 개 | **한도는 프로젝트 단위** — 같은 프로젝트의 키 2개는 효과 0. `GEMINI_API_KEY2`가 다른 프로젝트인지 확인 필요(이 세션 미확인) | [문서] rate-limits |
+| 무료 등급 Flash TTS | RPM 3 · RPD 10 | [메인 실측] AI Studio 콘솔(프로젝트 voicefishing) |
+| Tier 1 | RPM 10 · RPD 100 · TPM 10K | 같음 |
+| 결론 | 통화당 15~30요청 → 하루 약 5통화 — 운영 불가. Lite도 같음 | 같음 |
+| 첫 소리 | 0.81~0.98초(`streamGenerateContent` · n=3) 뒤 429 | [메인 실측] M-T1 |
+비교: Live는 무료 등급 RPM · RPD 무제한([메인 실측] 콘솔) · Chirp 3 HD는 RPM 200 · 동시 스트림 100([문서]).
 
-통화 1건 비용(**추정** — 유료 등급일 때): 사기범이 말하는 시간 4~8분 가정 → 240~480초 × 25토큰 = 6,000~12,000토큰 × $9/1M ≈ **$0.05~0.11**(2026년) · **$0.11~0.22**(2027년부터 2배). 입력 글 토큰은 무시할 만함. 확인: §8 M-T3에서 통화 1건 실제 사기범 발화 초 합계.
-⚠️ Live 오디오는 계속 생성되고 버려진다(복제 경로와 같음) — 유료 전환 시 비용 = Live + TTS. 같은 프로젝트에서 결제를 켜면 Live도 유료 단가가 되는지는 문서 원문으로 확인 못 함(**추정** 위험 — 확인: AI Studio 결제 화면 / 프로젝트 등급 표시).
+## 2. 키 보호 · 중계 위치 (질문 1)
 
-대응(우선순위):
-1. **문장 묶기** — 첫 조각만 짧게(C2) · 둘째부터 문장 단위 60자(C1)는 이미 있음. TTS는 GSV보다 빠르므로 둘째 조각부터 **턴 끝까지 한 번에** 보내는 행(C1′)을 두면 턴당 2회로 줄어 통화당 약 2×턴 수(추정 15~20회).
-2. 한도 넘음(429) → §5 판정표 F의 F3(그 턴은 Live 음성).
-3. 동시 통화 늘면 유료 등급(Tier 1) — 결정 Q3.
-4. 여러 키 = 여러 프로젝트일 때만 의미 — 권고 안 함(운영 · 약관 확인 부담).
+Cloud TTS 스트리밍은 gRPC 양방향 스트림이다(클라이언트 라이브러리 `@google-cloud/text-to-speech` `streamingSynthesize()`) — 브라우저에서 직접 부르지 않는다(브라우저 gRPC 불가 · 자격 노출). **서버 중계**가 필요하다.
+
+자격 선택:
+- **서비스 계정(ADC) — 권고.** Functions는 같은 GCP 프로젝트 기본 서비스 계정으로 부를 수 있어 **키 이동 0 · 새 시크릿 0**(문서의 "preferred" 방법). 필요 조건: 그 프로젝트에 Text-to-Speech API 사용 설정 · 결제 연결(**확인 필요** — 콘솔 API 목록). ⚠️ `GOOGLE_TTS_API_KEY`가 어느 프로젝트 키인지 확인 못 함 — 할당량 · 과금이 그 프로젝트에 붙는다.
+- API 키 — 프로토타입에서 동작 확인. Modal 등 GCP 밖 중계면 이것뿐. 키를 TTS API 전용으로 제한(프로토타입 주석에 이미 제한했다고 적힘).
+
+| 안 | 내용 | 장점 | 단점 · 위험 |
+|---|---|---|---|
+| **A. Cloud Functions(권고)** | 조각마다 HTTP 요청(텍스트 + 봉인 토큰) → 함수가 Chirp 스트림을 열어 PCM을 응답 본문으로 흘려보냄. TTS 클라이언트는 모듈 전역(같은 인스턴스에서 gRPC 채널 재사용) | 서비스 계정 = 키 이동 0 · 같은 프로젝트 · 새 서비스 0 · 동시 실행 인스턴스가 채널 공유 | ① **HTTP 응답 스트리밍이 실제로 청크 단위로 브라우저에 오는지 확인 필요**(추정 — Functions v2 = Cloud Run이라 될 것으로 보나 미측정 · 안 되면 조각 전체 합성 뒤 한 번에 = 짧은 조각은 수백 ms 손해 추정) ② WS가 아니라 클라 스트림 계층을 조금 새로 씀(cancel = `AbortController`) ③ 함수 콜드 + 채널 콜드(14.8초) — §3 데우기 ④ 진입점 +1 → `anonymousGate` · 시크릿 선언 시험 갱신 |
+| B. Modal CPU 클래스 | `services/` 새 클래스(GPU 0 · `@modal.concurrent(max_inputs` 수십)) · 같은 `/ws` 규약 · 토큰 봉인(`gsvtoken`) · `Budget`/금지어(`textguard`) 재사용 | 클라 `CloneTtsStream` · 넘겨받기 HO · 끊기 대기 UI3 그대로 · 연결 1개 · cancel 즉시 | API 키를 Modal Secret에 둠(키 위치 +1) · Modal us-east ↔ 한국 왕복 · Modal 콜드 + 채널 콜드 · 운영 서비스 +1 · ⛔ 기존 `Gsv` 클래스(T4 · `max_inputs=1`) 재사용 금지 |
+| C. Cloud Run WS | 같은 프로젝트에 WS 서버 | 서비스 계정 · WS | 새 배포 절차 · 운영 대상 +1 |
+
+**권고 A**(키 이동 0이 가장 큰 이유). 단 P0에서 응답 스트리밍 확인이 실패하면 B로. → 결정 Q2.
+토큰: `createRealtimeCall`이 봉인 토큰(만료 25분 · 목소리 이름 · 말 속도 · 글자 예산 · 금지어)을 내려주고, 함수는 토큰만 믿는다(클라가 목소리 · 예산을 바꿀 수 없게 — ADR-0004와 같은 원칙). 키 봉인 방식은 `functions/src/voice/gsvToken.ts` 재사용.
+
+## 3. 콜드 14.8초 · 5초 무입력 끊김 대응
+
+| 행 | 상황 | 대응 |
+|---|---|---|
+| K1 | 채널 콜드(첫 연결 14.8초) | 벨이 울리는 동안(클라가 자격 미리 받기 직후 — §143.21 HO1과 같은 자리) **데우기 요청 1회**: 함수가 TTS 클라이언트를 만들고 아주 짧은 글(예 "네.")을 합성해 버림 → 같은 인스턴스 채널이 따뜻해짐. ⚠️ 데우기 요청과 통화 요청이 **같은 인스턴스**에 간다는 보장 없음(추정 위험 — 확인: P0에서 데우기 뒤 첫 조각 지연 측정). 보장하려면 `minInstances: 1`(상시 과금) — 결정 Q8 |
+| K2 | 14.8초 중 무엇이 콜드인지 | 라이브러리 로드 · 인증 토큰 · TLS · gRPC 채널 중 어디인지 **모름**(확인: P0에서 단계별 시각) |
+| K3 | 5초 무입력 끊김 | **조각마다 새 스트림**(설정 1 + 글 1 + 닫기) — 무입력 구간이 생기지 않는다. 데워진 채널 위 새 스트림 = 153~187ms 실측(프로토타입은 요청마다 새 `streamingSynthesize()` 호출). 통화 내내 스트림 하나를 유지하는 안은 무입력 5초 때문에 keep-alive가 필요하고 이득이 없다 → 탈락 |
+| K4 | 통화 중 인스턴스 교체(스케일 · 재시작) | 그 조각만 콜드 → 판정표 F의 F3(조각 시간 초과) |
 
 ## 4. 억양 · 목소리 (질문 3 · 4)
 
 ### 4-1. 억양
-- `speech_metadata.style`에 시나리오별 고정 문구(서버 표 · 토큰에 봉인). 예(초안 — 청취로 정함): 기관 사칭 "calm, firm, bureaucratic, slightly hurried" · 납치 협박 "low, cold, threatening" · 카드사 상담 "polite but urgent".
-- 본문은 Live 자막 그대로(무대 지시 금지 — [문서]). 꺾쇠 태그는 1차 범위 밖(모델이 자막에 태그를 내지 않으므로).
-- ⚠️ 잃는 것: Live는 턴마다 감정이 따라 변했지만 TTS는 고정 스타일 + 글에서 추론한 억양만. 턴 단위로 스타일을 바꾸는 것(예: 참가자 거절 뒤 "더 다급하게")은 2차 후보 — 결정 Q4.
+- Chirp 3 HD는 **자연어 말투 지시가 없다**([문서] 항목 부재). 스트리밍에서는 SSML도 안 된다.
+- 쓸 수 있는 것: ① 목소리 고르기 ② `speaking_rate`(시나리오별 값 — 예 협박 1.0 · 기관 1.1 · 상담원 1.05 — 청취로 정함) ③ `markup` 쉼 태그(1차 범위 밖 — 모델 자막에 태그가 없음) ④ `custom_pronunciations`(가상 기관명 · 숫자 읽기 문제 생기면).
+- 감정은 **글에서 모델이 추론하는 억양뿐**(Live의 턴별 감정 표현은 잃는다). 사용자 청취(Chirp ≥ Gemini TTS)는 이 조건에서 나온 판정이다.
 
-### 4-2. 목소리 고르기
-- 원천은 지금과 같다: `pickGeminiVoiceName`(`geminiProvider.ts:392`) · 다통화 레그 `pickLegVoiceName`(같은 파일 376줄) · 성별 표 `SCENARIO_SPEAKER_GENDER`(`scenarioVoice.ts`). 서버가 이름을 골라 **TTS 토큰과 Live 설정에 같은 이름**을 넣는다 → 폴백(Live 음성)으로 넘어가도 같은 이름의 목소리.
-- 다통화 레그: 레그마다 `createRealtimeCall`을 새로 부르므로 레그 토큰에 그 레그 목소리 자리가 들어간다(추가 구조 0).
-- 풀 교체(예: 남 Puck → Charon)는 사용자 청취 결과로 — 결정 Q5. 샘플 `.artifacts/voice-samples-2026-12-01/G0*`.
+### 4-2. 목소리
+- 지금 풀의 이름이 Chirp 3 HD 목록에 **모두 있다**: 남 Puck(`geminiProvider.ts:369`) · 레그 Puck · Charon · Fenrir(374줄) / 여 Aoede(368줄) · 레그 Aoede · Kore · Leda(375줄) — 성별도 문서 표와 일치. 원천 함수 `pickGeminiVoiceName` · `pickLegVoiceName` · 성별 표 `SCENARIO_SPEAKER_GENDER`(`scenarioVoice.ts`)를 그대로 쓰고 `ko-KR-Chirp3-HD-` 앞붙이기만 → **폴백(Live 음성)으로 넘어가도 같은 이름**.
+- 다통화 레그: 레그마다 `createRealtimeCall`이 새 토큰 → 그 레그 목소리 자리가 들어감(구조 변경 0).
+- 풀 교체(예: 남 Charon · Orus · Iapetus 청취 비교 — 프로토타입 기본 목록)는 결정 Q5.
 
 ## 5. 실패 · 끼어들기 · 전사 · 판정표 영향 (질문 5)
 
 ### 판정표 F — TTS 실패 시
 | 행 | 조건 | 동작 |
 |---|---|---|
-| F1 | 통화 시작 때 TTS 연결 준비가 상한(일반 통화 8초 — 추정값, 측정으로 정함) 안에 안 됨 | 이 통화는 Live 음성(종전)으로 시작 · 진단 로그 `ttsFallback:"connect"` |
-| F2 | 통화 중 연결 끊김(재연결 1회 뒤) | 남은 통화는 Live 음성 · 로그 `"closed"` |
-| F3 | 한 조각 429 · 503 · 시간 초과 | 그 턴 남은 부분은 Live 오디오를 재생(이미 받고 있음) · 다음 턴부터 다시 TTS · 연속 3회면 F2처럼 전환 |
-| F4 | 복제 통화 | 종전 D5(통화 종료 · 재시도 안내) 그대로 |
-⚠️ F2 · F3은 **통화 중 목소리 결이 바뀐다**(같은 이름이라도 Live와 TTS 소리가 다름 — 사용자 청취로 "압도적" 차이 확인됨). 대안은 "실패하면 통화 종료"(복제와 같음) — 결정 Q6.
-⚠️ F3을 하려면 Live 오디오를 턴 동안 버퍼에 들고 있어야 하고, TTS가 일부 말한 뒤 Live로 이어 붙이면 문장이 겹치거나 빠진다 → 1차는 **F3 없이 F1 · F2만** 권고(조각 실패 = 그 조각 건너뜀 + 로그), F3은 측정 뒤.
+| F1 | 통화 시작 때 데우기 · 첫 조각이 상한(8초 — 추정값, P0 측정으로 정함) 안에 안 됨 | 이 통화는 Live 음성(종전)으로 · 로그 `ttsFallback:"connect"` |
+| F2 | 통화 중 연속 3조각 실패 | 남은 통화 Live 음성 · 로그 `"failing"` |
+| F3 | 한 조각 실패(429 · 시간 초과 · 5xx) | 그 조각 건너뜀 + 로그(1차) — 그 턴을 Live 오디오로 메우는 것은 문장 겹침 · 빠짐 위험이라 측정 뒤(P5) |
+| F4 | 복제 통화 | 종전 D5 그대로 |
+⚠️ F1 · F2는 통화 중 목소리 결이 바뀐다(같은 이름이라도 Live와 Chirp 소리가 다름). 대안 = 실패하면 통화 종료(복제 D5와 같음) — 결정 Q6.
 
 ### 끼어들기 · 끊기
-- 끼어들기: `stopAllPlayback` → `cloneTts.cancel()`(`GeminiVoiceSession.tsx` 644줄 부근) 그대로 — 서버가 `cancel`을 받으면 Gemini 스트림을 끊는다(B안) / 요청 abort(A안).
-- 사기범 끊기 대기: UI3 `if (cloneTts?.busy()) return`(같은 파일 722줄)이 TTS에도 그대로 적용 — 합성 남은 조각을 다 말한 뒤 끊는다.
-- 반이중 · 마이크 게이트: `onIdle → scheduleGateClose`(1505줄) 그대로.
+- 끼어들기: `stopAllPlayback` → `cancel()`(`GeminiVoiceSession.tsx` 644줄 부근) → A안 = 진행 중 요청 abort(함수는 클라 연결 끊김을 보고 Chirp 스트림 `cancel`) · B안 = WS `cancel`.
+- 사기범 끊기 대기 UI3 `if (cloneTts?.busy()) return`(722줄) · 반이중 `onIdle → scheduleGateClose`(1505줄) 그대로.
 
 ### 자막 · 리포트 전사
-- 화면 자막 · 저장 전사 = Live 출력 전사(종전과 같음) — 바뀌지 않는다.
-- ⚠️ 들리는 말 = 자막 글. 그래서 (a) 음성 인식식 숫자 표기(계좌 · 금액 · 전화번호)가 TTS에서 다르게 읽힐 수 있다 — 예 "010-1234" 읽기 방식(추정 — 확인: M-T2 청취 대본에 숫자 문장 넣기). (b) `guardScammer`가 바꾼 글("OO은행" 등)이 **소리로도** 들린다(지금 Live는 원래 말을 소리 내고 자막만 가림). (c) 사고 문장 차단(§116)은 지금보다 확실해진다(글이 안 가면 소리도 없음).
+- 화면 자막 · 저장 전사 = Live 출력 전사(무변경).
+- ⚠️ 들리는 말 = 자막 글: (a) 숫자 · 계좌 · 금액 표기를 Chirp가 다르게 읽을 수 있음(확인: M-T2 대본에 숫자 문장) (b) `guardScammer`가 바꾼 글("OO은행")이 소리로도 들림 (c) 사고 문장 차단(§116)은 더 확실해짐 (d) 요청당 5,000바이트 — 한국어 1글자 3바이트(UTF-8)라 조각 약 1,600자 상한(C1 60자라 문제 없음).
 
-### 바뀌는 · 깨지는 곳 목록 (구현 PR 체크리스트)
+### 바뀌는 · 깨지는 곳 (구현 체크리스트)
 | 곳 | 지금 | 바꿀 것 |
 |---|---|---|
-| `cloneTts.ts:10` `CLONE_TTS_SAMPLE_RATE = 32000` · `GeminiVoiceSession.tsx:1315` 버퍼 생성 | 32kHz 고정 | `ready` 메시지의 `sr`(app.py는 이미 보냄)을 쓰거나 24kHz 상수 분기 |
-| `gsvProvider.ts` `CLONE_TTS_CHAR_BUDGET = 3000` | 통화당 3000자 | 20분 일반 통화엔 모자람(추정 — 사기범 발화 분당 200~300자 × 10분 ≈ 3000) → TTS 예산 별도(예 8000) |
-| `cloneTts.ts` `connectTimeoutMs(Boolean(credentials.cloneTts))` · CW 판정표 | 복제면 150초 대기 | TTS는 일반 상한(F1) — 필드 이름을 `cloneTts`와 분리(`speechTts` 등)해 CW가 안 걸리게 |
-| `useRealtimeCall.ts:402` `handleCloneTtsFailed` | 통화 종료(D5) | TTS는 판정표 F — 별도 처리기 |
-| 음량 정규화 `normalizeChunk`(§114) | Live 기준 목표 RMS | TTS 원본 크기 측정 뒤 목표 확인(M-T2) |
-| §140 10분 무음 재연결 | Live만 다시 연결 | TTS 연결은 유지되는지 · 25분 토큰과 맞는지 확인 |
-| `functions/src/realtime/provider.ts:142` 분기 · `index.ts:251` `cloneTts` 부착 | 복제만 | generic + TTS 설정 있음 → TTS 자격 부착 |
-| 시험 게이트 | — | `anonymousGate`(진입점 수 — A안이면 +1) · `secretDeclarationGate`(키 읽는 진입점) · 판정표 C · CW · HO · UI 시험 · `cloneTts.test.ts` |
-| 진단 | `cloneSetup` 줄 | 같은 계측을 TTS에 — `ttsFirstAudio` |
+| `cloneTts.ts:10` `CLONE_TTS_SAMPLE_RATE = 32000` · `GeminiVoiceSession.tsx:1315` | 32kHz 고정 | Chirp PCM 24kHz 분기(프로토타입: 스트림 앞에 WAV 헤더가 붙어 올 때가 있어 떼는 처리 필요 — `chirp-voices.mjs` "RIFF" 검사) |
+| `gsvProvider.ts` `CLONE_TTS_CHAR_BUDGET = 3000` | 통화당 3000자 | 20분 일반 통화엔 모자람(추정) → 별도 예산(예 8000) |
+| `connectTimeoutMs(Boolean(credentials.cloneTts))` · CW 판정표 | 복제면 150초 대기 | 필드를 `cloneTts`와 분리(`speechTts` 등) — CW · D5가 안 걸리게 |
+| `useRealtimeCall.ts:402` `handleCloneTtsFailed` | 통화 종료(D5) | TTS는 판정표 F 처리기 따로 |
+| 음량 정규화 `normalizeChunk`(§114) | Live 기준 RMS | Chirp 원본 크기 측정 뒤(M-T2) |
+| §140 10분 무음 재연결 | Live만 | 조각마다 새 요청이라 영향 없음(추정) · 토큰 25분 만료와 맞음 |
+| `provider.ts:142` · `index.ts:251` | 복제만 자격 부착 | generic + TTS 설정 있음 → TTS 자격 |
+| 시험 게이트 | — | `anonymousGate`(진입점 +1) · `secretDeclarationGate` · 판정표 C · CW · HO · UI · `cloneTts.test.ts` |
+| 진단 | `cloneSetup` 줄 | `ttsFirstAudio` 같은 계측 |
 
-## 6. 작업 단위(PR) — 차례대로
+## 6. 지연 추정(갱신)
+
+- 지금: 0.64초(중앙값).
+- Chirp 경로(**추정**): 첫 자막 0.64 + C2 첫 조각 0.02 + 중계 왕복(한국 ↔ Functions 지역 — 지역 확인 못 함 · 0.15~0.3) + Chirp 첫 소리 0.15~0.19 ≈ **0.96~1.15초** → 턴마다 **약 0.3~0.5초 늘어남**.
+- 프로토타입 혼합안 실측 중앙값 약 1.3초와 대체로 맞음(혼합안은 중계 없이 PC에서 직접 — 조건 다름).
+- A안에서 응답 스트리밍이 안 되면 조각 전체 합성 시간이 더해짐(추정 +0.2~0.5초).
+- 확인: P4 실통화 `ttsFirstAudio`.
+
+## 7. 요청 한도 · 비용
+
+| 항목 | 값 | 근거 |
+|---|---|---|
+| RPM | 프로젝트당 200 | [문서] quotas |
+| 동시 스트림 | 프로젝트당 100(조각마다 짧게 열고 닫으므로 동시 통화 수보다 작게 잡힘) | 같음 |
+| 동시 통화 상한(추정) | 통화당 분당 조각 3~5 → 200 RPM ÷ 4 ≈ **약 50통화 동시** | 계산 · 추정 |
+| 통화 1건 비용(추정) | 사기범 발화 4~8분 × 분당 250~300자 ≈ 1,000~2,400자 × $30/100만 ≈ **$0.03~0.07** | 단가 = 검색 요약 값 |
+| 월 무료 글자 | Chirp 3 HD는 확인 못 함(Standard 음성 400만 자 무료라는 언급만) | 확인: 가격 페이지 · 콘솔 |
+⚠️ Live 오디오는 계속 생성되고 버려진다(Live 무료 등급 · 비용 0 — [메인 실측] 콘솔).
+
+## 8. 작업 단위(PR) · 측정 계획
 
 | PR | 내용 | 의존 | 끝 기준 |
 |---|---|---|---|
-| P0 측정(코드 0) | §8 M-T1(스크립트) · 콘솔 한도 확인 · `GEMINI_API_KEY2` 프로젝트 확인 | 승인 | 숫자 표 |
-| P1 중계 서비스 | B안: `services/` CPU 클래스 · `kind:"tts"` 토큰 · Gemini 스트림 → id+PCM · cancel · Budget/금지어 · 단위 시험(GPU · 네트워크 0) | Q2 | Python 시험 통과 · 실 키 1세션(승인) |
-| P2 서버 자격 | `createRealtimeCall`이 generic + 설정 있으면 TTS 토큰(목소리 · 스타일 봉인) · 스타일 표 · 시험 | P1 | functions 시험 통과 |
-| P3 클라 | 스트림 일반화(sr · 필드 분리 · 예산) · 판정표 F(F1 · F2) · 계측 · 시험 | P2 | 루트 시험 통과 |
-| P4 실통화 확인 | 배포(Hosting → Functions → Modal) · M-T1 · M-T2 | 사용자 승인 | 지연 · 청취 결과 |
-| P5(선택) | C1′ 묶기 · F3 · 턴별 스타일 | 측정 결과 | — |
-
-## 7. 남은 위험
-
-- 지연 회귀 1~2초(§1) — 사기범이 "생각하는" 틈이 길어져 통화 현실감이 떨어질 수 있다.
-- 무료 등급 한도(값 모름) · 동시 통화 2~3건에서 429 가능성(추정).
-- 2027-01-01 단가 2배.
-- TTS 모델 이름 변경 · 폐기(3.1 preview가 이미 "옛" 표기) — 모델 이름은 서버 상수 1곳.
-
-## 8. 측정 계획 (⛔ 실 키 = 매번 승인)
+| P0 확인(코드 거의 0) | ① 프로젝트 TTS API 사용 설정 · 서비스 계정 호출 가능 ② `GOOGLE_TTS_API_KEY` 프로젝트 ③ Functions HTTP 응답 스트리밍 청크 도착 시각(에뮬레이터 + 배포 1회) ④ 콜드 14.8초 단계 분해 · 데우기 효과 | 승인 | 숫자 표 |
+| P1 서버 중계 | A안 함수 · 봉인 토큰 검사 · Chirp 스트림 → PCM 응답 · abort → cancel · 예산 · 금지어 · 데우기 경로 · 시험 | Q2 · P0 | functions 시험 통과 |
+| P2 서버 자격 | `createRealtimeCall`이 generic이면 TTS 토큰(목소리 · 말 속도 봉인) · 시나리오별 속도 표 · 시험 | P1 | 시험 통과 |
+| P3 클라 | 스트림 계층(조각 요청 · 24kHz · 헤더 떼기 · abort) · 판정표 F · 데우기 호출(벨 울릴 때) · 계측 · 시험 | P2 | 루트 시험 통과 |
+| P4 실통화 | 배포(Hosting → Functions) · M-T4 · 청취 | 사용자 승인 | 지연 · 청취 |
+| P5(선택) | F3 Live 메우기 · 쉼 태그 · 발음 사전 | 결과 | — |
 
 | ID | 무엇 | 방법 | 세션 |
 |---|---|---|---|
-| M-T1 | 참가자 말 끝 → 첫 소리: Live 직접 vs 자막→TTS | `live-mic-probe.mjs`(Heami 클립)에 TTS 호출을 붙인 시험판 · 같은 클립 5발화 | Live 2 + TTS 2 |
-| M-T2 | 사용자 청취 | 같은 대본(숫자 · 금액 · 계좌 문장 포함)을 Live 자막 → TTS로 합성한 파일 vs Live 원음 · 스타일 문구 2~3종 | TTS 약 15요청(간격 12초) |
-| M-T3 | 분당 한도 | AI Studio 콘솔 값 읽기(호출 0) · 필요하면 간격 2초 연속 10요청 1회 | 0~1 |
-| M-T4 | 배포 뒤 실통화 | `[gemini-latency]` `ttsFirstAudio` 줄 · 사용자 실기 | 사용자 |
+| M-T1 | ✅ 끝([메인 실측]) | — | — |
+| M-T2 | 청취 · 음량 · 숫자 읽기 | 같은 대본(숫자 · 금액 · 계좌 포함)을 목소리 3~4개 × 속도 2개로 | 약 2,000자 |
+| M-T3 | 중계 경유 첫 소리 · 콜드 분해 | P0 ③ ④ | 데우기 포함 10요청 |
+| M-T4 | 배포 뒤 실통화 | `[gemini-latency]` `ttsFirstAudio` | 사용자 |
 
 ## 9. 사용자 결정 질문 (if/then)
 
 | # | 질문 | 선택지 → 그러면 | 권고 |
 |---|---|---|---|
-| Q1 | 턴마다 약 1~2초 늦어지는 것(§1)을 받아들이나? | 예 → P1부터 진행 · 아니오 → 보류(또는 M-T1 실측 뒤 다시 결정) | **M-T1 실측 뒤 결정** |
-| Q2 | 중계 위치 | B(Modal CPU 클래스 · 키 Modal에 추가) → P1을 B로 · A(Functions · 키 이동 0) → 스트리밍 확인 PR 먼저 · C → Cloud Run 절차 추가 | **B** |
-| Q3 | 결제 등급 | 무료 유지 → 동시 통화 적을 때만 · Tier 1 결제 → 한도 상향(Live도 유료 단가 될 수 있음 — 확인 필요) | **무료로 시작 · 429 로그 보고 결정** |
-| Q4 | 억양 | 시나리오별 고정 스타일만 → P2 범위 · 턴별 감정 바꾸기도 → P5 | **고정만(1차)** |
-| Q5 | 목소리 풀 | 지금 이름 유지(Puck · Aoede · 레그 Charon 등) → 변경 0 · 청취로 교체 → 표 한 줄 | **M-T2 청취 뒤** |
-| Q6 | 통화 중 TTS 실패 | Live 음성으로 이어감(목소리 결 바뀜 · F2) → 판정표 F · 통화 종료(복제 D5와 같음) → 재시도 안내 | **Live로 이어감** |
-| Q7 | 모델 | flash-tts($9) → 기본 · flash-lite-tts($6 · 503 1회 관찰) → 비용 우선 | **flash-tts** |
+| Q1 | 턴마다 약 0.3~0.5초(추정) 늦어지는 것을 받아들이나? | 예 → P0부터 · 아니오 → 보류 | **예**(청취 차이가 큼 · 혼합안 실측 1.3초) |
+| Q2 | 중계 위치 | A Functions(서비스 계정 · 키 이동 0) → P0 ③ 확인 뒤 P1 · B Modal CPU(API 키를 Modal에) → 클라 재사용 최대 · C Cloud Run | **A**(P0 ③ 실패하면 B) |
+| Q3 | 결제 · 무료 글자 | 결제 연결된 프로젝트에서 쓰기(통화당 추정 $0.03~0.07) → 진행 · 무료 안에서만 → 월 글자 상한 가드 추가 | **진행 + 월 사용량 알림(콘솔 예산 알림)** |
+| Q4 | 억양 | 목소리 + 시나리오별 말 속도만(감정 지시 불가) → P2 · 속도도 고정 1.0 → 표 0 | **시나리오별 속도(청취로 값 결정)** |
+| Q5 | 목소리 풀 | 지금 이름 유지(Puck · Aoede · 레그 Charon · Fenrir · Kore · Leda — 전부 Chirp 목록에 있음) → 변경 0 · 청취로 교체 → 표 한 줄 | **M-T2 청취 뒤** |
+| Q6 | 통화 중 TTS 실패 | Live 음성으로 이어감(목소리 결 바뀜) → 판정표 F · 통화 종료(복제 D5와 같음) | **Live로 이어감** |
+| Q7 | 스트림 방식 | 조각마다 새 스트림(K3 · 5초 끊김 없음) · 통화 내내 하나 유지(keep-alive 필요) | **조각마다 새 스트림** |
+| Q8 | 콜드 14.8초 | 벨 울릴 때 데우기 요청만(같은 인스턴스 보장 없음) · `minInstances: 1`(상시 과금 · 확실) | **데우기만 먼저 · P0 ④ 결과로 재결정** |
 
 ## 10. 확인 안 한 것
 
-- 보드 TTS 실측의 엔드포인트(Interactions vs streamGenerateContent).
-- AI Studio 콘솔의 실제 TTS RPM · RPD.
-- `GEMINI_API_KEY2`의 프로젝트(한도 분리 여부).
-- 결제 켜면 Live 무료 사용이 바뀌는지.
-- Functions 응답 스트리밍(A안 성립 여부).
-- Modal CPU 컨테이너 콜드 스타트 시간.
-- TTS 출력 음량 · 숫자 읽기 품질.
+- Chirp 3 HD 가격 원문(검색 요약 $30/100만 자) · 월 무료 글자 수.
+- 5초 무입력 끊김 — 공식 문서에 없음(프로토타입 기록만).
+- `GOOGLE_TTS_API_KEY`의 프로젝트 · 운영 프로젝트의 TTS API 사용 설정 · 서비스 계정 호출 가능 여부.
+- Functions HTTP 응답 스트리밍(A안 성립) · Functions 지역과 한국 왕복 시간.
+- 콜드 14.8초의 구성 · 데우기가 같은 인스턴스에 닿는지.
+- Chirp 출력 음량 · 숫자 · 가상 기관명 읽기 품질.
