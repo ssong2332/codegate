@@ -11,12 +11,12 @@
  */
 export const ELEVENLABS_VOICE_IDS: ElevenLabsVoiceIds = {
   male: [
-    "Qth9SqHuJ1puUgByMJBP", // "codegate-남-수사관" — 목소리 디자인 · 계정 소유 · 사용자 선택(첫 소리 중앙 0.19초)
+    "O0vfNb89mnHJ9WzjevXh", // "codegate-남-검찰수사관" — 목소리 디자인(40대) · 계정 소유 · 사용자 선택 2026-12-01 (옛 수사관은 부자연스러워 교체)
     "IKne3meq5aSn9XLyUdCD", // Charlie — premade
     "cjVigY5qzO86Huf0OWal", // Eric — premade
   ],
   female: [
-    "A62JosFZ7SuIuedWZbbv", // "codegate-여-상담원" — 목소리 디자인 · 계정 소유 · 사용자 선택
+    "vlK30ZM4lnS1CH5cPiJp", // "codegate-여-공무원" — 목소리 디자인(30대) · 계정 소유 · 사용자 선택 2026-12-01 (옛 상담원은 부자연스러워 교체)
     "EXAVITQu4vr4xnSDxMaL", // Sarah — premade
     "Xb7hH8MSUJpSbSDYk0k2", // Alice — premade
     "cgSgspJ2msm6clMCkdW9", // Jessica — premade
