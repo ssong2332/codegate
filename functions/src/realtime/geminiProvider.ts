@@ -31,6 +31,7 @@ import {
   type EndCallScope,
 } from "./liveTools";
 import { SCENARIO_SPEAKER_GENDER, speakerGenderFor } from "./scenarioVoice";
+import { ELEVENLABS_VOICE_IDS, type ElevenLabsVoiceIds } from "../voice/elevenLabsVoices";
 import type { RealtimeCallCredentials, RealtimeCallInput, RealtimeVoiceProvider } from "./types";
 import { resolveFamilyAddressPrompt } from "../scenarios/familyAddress";
 
@@ -106,6 +107,47 @@ function pickVoice(scenarioId: string, sessionId: string, gender: "male" | "fema
   const start = hashOf(sessionId) % cell.length;
   const order = [...cell.slice(start), ...cell.slice(0, start), ...union.filter((v) => !cell.includes(v))];
   return order[Math.min(Math.max(0, Math.floor(slot)), order.length - 1)];
+}
+
+/**
+ * T-EL2(설계 §3) — ElevenLabs 목소리(유료 · 훈련 전 고름). 위 Chirp 칸과 **같은 시나리오 키** · 같은 회전(sessionId 해시) · 같은 slot.
+ * 목소리 id 표는 잎 모듈 `voice/elevenLabsVoices.ts`(`createSession` EL0도 읽는다 — 이 파일의 무거운 import를 끌지 않게).
+ */
+type ElName = keyof ElevenLabsVoiceIds;
+const EL_MALE_BY_SCENARIO: Readonly<Record<string, readonly ElName[]>> = {
+  "institutional-impersonation": ["yohanKoo", "harryKim"],
+  "prosecution-cooperation-call": ["yohanKoo", "harryKim"],
+  "bank-security-verify-scam": ["harryKim", "yohanKoo"],
+  "asset-protection-notice-call": ["harryKim", "yohanKoo"],
+  "kidnapping-threat": ["yohanKoo", "harryKim"],
+  "reputation-blackmail-scam": ["yohanKoo", "harryKim"],
+};
+const EL_MALE_UNION: readonly ElName[] = ["yohanKoo", "harryKim"];
+const EL_FEMALE_UNION: readonly ElName[] = ["hanaIm"];
+
+/**
+ * 판정표 EV — ElevenLabs 목소리 id 또는 null(= 그 통화 · 레그는 Chirp).
+ * | EV0 | 빈 id(미설정)                         | 후보에서 뺀다(회전 전) — 다 비면 null |
+ * | EV1 | 칸 후보 있음 · slot < 후보 수           | 칸 후보를 sessionId 해시로 돌린 순서의 slot 번째 |
+ * | EV2 | slot ≥ 후보 수(다통화 · 남 2 · 여 1)      | null — 그 레그만 Chirp(Q6 ⭐) |
+ * | EV3 | 성별 없음(notApplicable)               | null |
+ * | EV4 | 표 밖 시나리오                          | 그 성별 합집합 |
+ */
+export function pickElevenLabsVoiceId(
+  scenarioId: string,
+  sessionId: string,
+  gender: string | undefined,
+  slot: number,
+  ids: ElevenLabsVoiceIds = ELEVENLABS_VOICE_IDS,
+): string | null {
+  if (gender !== "male" && gender !== "female") return null; // EV3
+  const names = gender === "male" ? (EL_MALE_BY_SCENARIO[scenarioId] ?? EL_MALE_UNION) : EL_FEMALE_UNION; // 여성 칸은 모두 한 목소리(EV4 포함)
+  const cell = names.map((n) => ids[n]).filter(Boolean); // EV0
+  if (!cell.length) return null;
+  const s = Math.max(0, Math.floor(slot));
+  if (s >= cell.length) return null; // EV2
+  const start = hashOf(sessionId) % cell.length;
+  return [...cell.slice(start), ...cell.slice(0, start)][s]; // EV1
 }
 
 /** §142(D5 · 다통화 레그) — 레그 화자 목소리. slot 0 = 첫 인물 · 1~ = 같은 성별의 다른 인물(앞 통화 목소리를 뺀다). */
@@ -406,6 +448,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       voiceId: "",
       // T-TTS2 — 호출부(createRealtimeCall)가 Chirp 합성 토큰을 만들 때만 쓴다(클라 응답에는 싣지 않는다).
       speechVoiceName: voiceName,
+      speechElVoiceId: pickElevenLabsVoiceId(input.scenarioId, input.sessionId, speakerGender, input.callLeg?.voiceSlot ?? 0) ?? undefined,
       language: "ko",
       isMock: false,
       // T72(§15.3.3) — 이 경로는 서버가 시스템 프롬프트를 토큰에 고정하므로 난이도가 실제로 반영된다.

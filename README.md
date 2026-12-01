@@ -162,6 +162,7 @@ cp functions/.env.example functions/.env
 | `GSV_ENDPOINT_URL` | (선택) 복제 목소리 통화 합성 서비스 주소(Modal GPT-SoVITS · `https://…modal.run`, 끝 `/` 없이) — 아래 "복제 목소리 통화" 참조. 비우면 종전 동작 |
 | `GSV_TOKEN_KEY` | (선택) 합성 서비스 토큰 키(32바이트 base64). Modal Secret `gsv-token`과 같은 값. 운영은 `firebase functions:secrets:set GSV_TOKEN_KEY` — ⛔ 선언된 시크릿이라 **배포 전에 값이 있어야 한다** |
 | `SPEECH_TTS_URL` | (선택) 일반 통화 목소리를 Cloud TTS Chirp 3 HD로 합성하는 `speechTts` 함수의 공개 주소(`https://…/speechTts`). 비우면 종전 Live 음성. 켜려면 운영 프로젝트에 **Cloud Text-to-Speech API 사용 설정 + 결제 연결**이 필요하다(Functions 서비스 계정으로 호출 · 새 시크릿 없음 — 토큰은 `GSV_TOKEN_KEY` 재사용). 비용 감시: 콘솔 월 예산 알림. 설계 `docs/research/gemini-tts-call-voice-design-2026-12-01.md` |
+| (설정 아님) 프리미엄 목소리 — ElevenLabs | 새 환경 변수 0. 켜는 법: ① `ELEVENLABS_API_KEY`를 Secret Manager에 등록(`firebase functions:secrets:set ELEVENLABS_API_KEY` — `functions/.env`에 두면 배포 400) · `speechTts`가 이제 이 시크릿을 선언한다 ② `functions/src/voice/elevenLabsVoices.ts`의 voice_id 세 칸(TODO) 채우기 — 비면 늘 기본 목소리 ③ 유료 사용자는 Firestore 콘솔에서 `users/{uid}`에 `voicePremium: true`(boolean)를 직접 넣는다(클라는 못 씀) ④ ElevenLabs 대시보드에서 사용량 상한 · 알림(GCP 예산 알림에 안 잡힘). 서버 상한: 통화당 6,000자 · uid당 하루 20,000자(`users/{uid}/usage/{yyyymmdd}`). 실패하면 Chirp로 이어감. 설계 `docs/research/elevenlabs-premium-voice-design-2026-12-01.md`(PR #667) |
 | `LLM_API_KEY` | 사기범 역할극/리포트 생성용 LLM API 키 |
 | `LLM_PROVIDER` | `claude` 또는 `gemini` (DECISIONS #11 어댑터 선택) |
 | `FALLBACK_VOICE_ID` | 클론/합성 타임아웃 시 폴백용 사전 준비 voiceId(OQ-U3, DECISIONS #9) |

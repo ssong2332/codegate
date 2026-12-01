@@ -129,10 +129,10 @@ test("[배선] index.ts가 speechTts를 export · createRealtimeCall이 복제�
   const idx = fs.readFileSync(path.join(root, "index.ts"), "utf8");
   assert.match(idx, /export \{ speechTts \} from "\.\/voice\/speechTtsHttp"/);
   const rt = fs.readFileSync(path.join(root, "realtime/index.ts"), "utf8").replace(/\r\n/g, "\n");
-  assert.match(rt, /const \{ speechVoiceName, \.\.\.rest \} = c;/);
+  assert.match(rt, /const \{ speechVoiceName, speechElVoiceId, \.\.\.rest \} = c;/); // T-EL2 — ElevenLabs id도 뺀다
   assert.match(rt, /if \(cloneTts && c\.provider === "gemini"\) return \{ \.\.\.rest, cloneTts \};/);
   assert.match(rt, /speechTts: buildSpeechTtsCredentials\(/);
   const http = fs.readFileSync(path.join(root, "voice/speechTtsHttp.ts"), "utf8");
-  assert.match(http, /secrets: \[GSV_TOKEN_KEY\]/);
+  assert.match(http, /secrets: \[GSV_TOKEN_KEY, ELEVENLABS_API_KEY\]/); // T-EL2 — ElevenLabs 키 +1
   assert.match(http, /res\.on\("close", \(\) => ac\.abort\(\)\)/);
 });

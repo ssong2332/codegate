@@ -15,6 +15,7 @@ import { ELEVENLABS_API_KEY, GEMINI_KEY_SECRETS, GSV_TOKEN_KEY } from "../shared
 import { buildCloneTtsCredentials } from "../voice/gsvProvider";
 import { GSV_BANNED_TERMS, gsvDeps, gsvEndpoint, speechTtsUrl } from "../voice/gsvRuntime";
 import { buildSpeechTtsCredentials } from "../voice/speechTts";
+import { elevenLabsTtsFor } from "../session/voiceEngine";
 import { gsvKey } from "../voice/gsvKey";
 import { randomUUID } from "node:crypto";
 import { normalizeDifficultyLevel } from "../shared/difficulty";
@@ -332,14 +333,16 @@ export const createRealtimeCall = onCall<
       // §142 — 다통화 레그(부재 = 종전).
       ...(callLeg ? { callLeg: { legIndex: callLeg.legIndex, voiceSlot: callLeg.voiceSlot } } : {}),
     }).then((c) => {
-      const { speechVoiceName, ...rest } = c; // 서버 내부 값은 응답에 싣지 않는다
+      const { speechVoiceName, speechElVoiceId, ...rest } = c; // 서버 내부 값은 응답에 싣지 않는다
       if (cloneTts && c.provider === "gemini") return { ...rest, cloneTts };
       // T-TTS2 — 일반 통화(복제 아님)는 Live 자막 → Chirp 3 HD. 중계 주소 · 키가 없으면 종전 Live 음성. 토큰 봉인 실패도 종전(통화를 막지 않는다).
       const url = speechTtsUrl();
       const key = gsvKey();
       if (!(c.provider === "gemini" && !c.isMock && speechVoiceName && url && key)) return rest;
       try {
-        return { ...rest, speechTts: buildSpeechTtsCredentials({ url, key, nowMs: Date.now(), liveVoiceName: speechVoiceName, scenarioId: session.scenarioId, banned: GSV_BANNED_TERMS, jti: randomUUID() }) };
+        // T-EL2 ET2 — 세션이 ElevenLabs(유료 · 훈련 전 고름)이고 이 통화 · 레그에 목소리가 있으면 엔진 필드를 봉인(Chirp 목소리는 폴백으로 그대로).
+        const elevenLabs = elevenLabsTtsFor(session) && speechElVoiceId ? { voiceId: speechElVoiceId, uid: session.uid } : undefined;
+        return { ...rest, speechTts: buildSpeechTtsCredentials({ url, key, nowMs: Date.now(), liveVoiceName: speechVoiceName, scenarioId: session.scenarioId, banned: GSV_BANNED_TERMS, jti: randomUUID(), elevenLabs }) };
       } catch {
         return rest;
       }

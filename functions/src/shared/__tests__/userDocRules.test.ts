@@ -79,3 +79,14 @@ test("[SEC-03] 클라 쓰기 경로 전수 — users/{uid} 최상위 문서를 �
   const age = fs.readFileSync(path.join(REPO_ROOT, "src/lib/age/verifyAge.ts"), "utf-8");
   assert.match(age, /setDoc\(doc\(db, "users", uid\), \{ ageVerified: true \}, \{ merge: true \}\)/);
 });
+
+test("[T-EL2 Q1] 서버 전용 voicePremium(유료 목소리 자격)은 어떤 클라 허용 목록에도 없다 = 클라 쓰기 거부", () => {
+  assert.doesNotMatch(usersBlock(), /voicePremium/);
+});
+
+test("[T-EL2 U2] users/{uid}/usage(일일 사용량 장부)를 여는 규칙 0 · users 아래 와일드카드 0 = 기본 거부(서버만 씀)", () => {
+  const rules = fs.readFileSync(path.join(REPO_ROOT, "firestore.rules"), "utf-8").replace(/\/\/[^\n]*/g, "");
+  assert.doesNotMatch(rules, /match \/usage\//);
+  assert.doesNotMatch(rules, /match \/users\/\{uid\}\/\{[^}]*=\*\*\}/);
+  assert.match(rules, /match \/\{document=\*\*\} \{\s*allow read, write: if false;/, "남은 경로는 기본 거부");
+});

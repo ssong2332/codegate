@@ -76,6 +76,8 @@ export type CreateSessionRequest = {
   personaCardInput?: PersonaCardInput;
   /** §110.5(실기 신고 14) — 가족 사칭 시나리오에서 사기범이 참가자를 부를 호칭(`@/lib/familyAddress`). 부재 = 종전(원문 호칭). */
   familyAddress?: string;
+  /** T-EL2 판정표 EL — 훈련 전 고른 발화 모델(부재 = 기본 Chirp). "elevenlabs"는 서버가 `voicePremium` 사용자만 허용. */
+  voiceEngine?: "chirp" | "elevenlabs";
   /** 개발 단계 루트 강제 지정(`@/lib/devroute/devRouteOverride`) — 서버 `DEV_ROUTE_OVERRIDE=true` ∧ 풀에 있을 때만 적용. */
   forceVariantId?: string;
 };

@@ -148,6 +148,8 @@ export type RealtimeCallCredentials = {
   cloneTts?: { url: string; token: string };
   /** T-TTS2 — Live 프리셋 목소리 이름(Puck · Aoede …). 서버 내부용 — `createRealtimeCall`이 쓰고 응답에서 뺀다. */
   speechVoiceName?: string;
+  /** T-EL2 — 이 통화 · 레그의 ElevenLabs 목소리 id(판정표 EV · 없으면 Chirp). 서버 내부용 — `createRealtimeCall`이 응답에서 뺀다. */
+  speechElVoiceId?: string;
   /**
    * T-TTS2(docs/research/gemini-tts-call-voice-design-2026-12-01.md) — 일반 통화 목소리를 Cloud TTS Chirp 3 HD로.
    * 있으면 클라는 Live 오디오 대신 출력 전사를 `url`(HTTP · 응답 스트림 PCM)로 보내 받은 소리를 재생한다. 실패하면 Live 음성(판정표 F).
