@@ -10,6 +10,17 @@
 // | SP4 | 글에 금지어(실존 금융기관 이름)                      | 422 `banned` |
 // | SP5 | 이 토큰의 누적 글자 + 이번 글자 > 예산                | 429 `budget` |
 // | SP6 | 그 밖                                           | 200 · PCM 스트림 |
+//
+// T-EL2(docs/research/elevenlabs-premium-voice-design-2026-12-01.md §2-3 · §5-3) — 토큰 `engine:"elevenlabs"`면 합성만 갈래(위 SP 판정은 엔진 무관 · AC-050):
+// | 행  | 조건                                                        | 동작 |
+// | EF0 | 끼어들기(클라 abort)로 실패                                    | ElevenLabs 실패로 치지 않는다 — 폴백 0 · 그 통화 엔진 유지 |
+// | EF1 | ElevenLabs가 첫 소리 전에 실패(4xx · 5xx · 첫 바이트 시한 초과 · 키 없음) | 같은 요청 안에서 토큰의 Chirp 목소리로 다시 합성 |
+// | EF2 | EF1 · EF3 뒤 같은 jti                                         | 통화 끝까지 Chirp(Q5 ⭐ (가)) |
+// | EF3 | 소리 일부 나간 뒤 끊김                                         | 그 조각은 거기서 끝 · 다음 조각은 EF2 |
+// | EF5 | `warm`                                                     | Chirp만 데운다(ElevenLabs 0원) |
+// | EF7 | 계정 한도 계열 실패(401 quota · 402 · 429 — 무료 요금제 월 10,000크레딧 소진 · 동시 요청 한도) | EF1 · EF2 + 이 인스턴스 10분간 모든 통화 ElevenLabs 시도 0(그 통화부터 Chirp · 헛요청 지연 0) |
+// | U1  | 이 jti의 ElevenLabs 누적 + 이번 글자 > `elCharBudget`(3,000)       | 그 조각부터 Chirp(429 아님 · 통화를 끊지 않는다) |
+// | U2  | ElevenLabs 첫 소리가 나간 조각                                  | uid 일일 사용량에 글자 수 더함(요청당 1회 · 폴백 조각 0) |
 // ⚠️ shortcut: 예산은 인스턴스 메모리 합계다 — 인스턴스가 여럿이면 인스턴스 수만큼 늘 수 있다(상한은 토큰 수명 25분 · 요청당 400자). 정확한 합계가 필요해지면 Firestore 카운터로.
 import { openGsvToken, gsvExp, sealGsvToken } from "./gsvToken";
 
@@ -18,6 +29,15 @@ export const SPEECH_TTS_TOKEN_TTL_MS = 25 * 60_000; // 통화 20분 + 여유(클
 export const SPEECH_TTS_CHAR_BUDGET = 8000; // 20분 통화의 사기범 발화(추정 분당 250~300자 × 절반) 위로 넉넉히
 export const SPEECH_TTS_MAX_CHARS = 400; // 클라 조각은 60자 이하 — 오작동 · 악용 상한
 export const SPEECH_TTS_WARM_TEXT = "네.";
+/** U1 — 통화(토큰)당 ElevenLabs 글자 예산. Q10 무료 요금제(월 10,000크레딧 · Flash v2.5 글자당 0.5 = 월 약 20,000자 · 추정)라 하루 상한(U2)과 같게 작게 · 넘으면 Chirp로 이어감. */
+export const EL_CHAR_BUDGET = 3000;
+/** EF7 — 계정 한도 계열 상태 코드 · 그 뒤 이 인스턴스가 ElevenLabs를 쉬는 시간. */
+export const EL_ACCOUNT_LIMIT_STATUSES: readonly number[] = [401, 402, 429];
+export const EL_ACCOUNT_COOLDOWN_MS = 10 * 60_000;
+/** ⭐ 사용자가 들은 모델(설계 §3) — 다른 모델은 소리 · 단가 · 지연이 다르다. */
+export const EL_MODEL = "eleven_flash_v2_5";
+/** EF1 — ElevenLabs 첫 바이트 시한. 넘으면 Chirp로(클라 조각 시한 12초 · 연속 3회 → Live 음성보다 훨씬 앞). ⚠️ 추정값 — 측정 M-E1 뒤 조정. */
+export const EL_FIRST_BYTE_TIMEOUT_MS = 2500;
 const VOICE_PREFIX = "ko-KR-Chirp3-HD-";
 
 /** Q4 — 시나리오별 말 속도(부재 = 1.0). 2026-12-01 사용자 승인: 전 시나리오 1.0이라 비워 둔다(예외가 생기면 여기에만 넣는다). */
@@ -34,6 +54,8 @@ export function buildSpeechTtsCredentials(input: {
   scenarioId: string;
   banned: readonly string[];
   jti: string;
+  /** T-EL2 ET2 — 있으면 ElevenLabs 엔진(`voice`는 Chirp 폴백으로 그대로 봉인). 부재 = 지금 그대로(ET1). */
+  elevenLabs?: { voiceId: string; uid: string };
 }): { url: string; token: string; sampleRate: number } {
   const token = sealGsvToken(
     {
@@ -44,6 +66,9 @@ export function buildSpeechTtsCredentials(input: {
       rate: speechRate(input.scenarioId),
       charBudget: SPEECH_TTS_CHAR_BUDGET,
       banned: [...input.banned],
+      ...(input.elevenLabs
+        ? { engine: "elevenlabs", elVoice: input.elevenLabs.voiceId, elModel: EL_MODEL, elCharBudget: EL_CHAR_BUDGET, uid: input.elevenLabs.uid }
+        : {}),
     },
     input.key,
   );
@@ -65,9 +90,16 @@ function chargeBudget(jti: string, exp: number, chars: number, budget: number, n
   usage.set(jti, cur);
   return true;
 }
+// T-EL2 — jti별 ElevenLabs 누적 글자(U1) · Chirp로 굳은 통화(EF2). 같은 인스턴스 메모리 shortcut(위와 같은 한계 · 일일 상한 U2가 메운다).
+const elUsage = new Map<string, number>();
+const elPinnedChirp = new Set<string>();
+let elAccountCooldownUntil = 0; // EF7
 /** 시험용 — 예산 장부 비우기. */
 export function resetSpeechUsage(): void {
   usage.clear();
+  elUsage.clear();
+  elPinnedChirp.clear();
+  elAccountCooldownUntil = 0;
 }
 
 export type SpeechDeps = {
@@ -75,6 +107,12 @@ export type SpeechDeps = {
   nowMs: () => number;
   /** 한 조각 합성 스트림(PCM 청크). `signal`이 중단되면 멈춘다. */
   synth: (voice: string, rate: number, text: string, signal: AbortSignal) => AsyncIterable<Uint8Array>;
+  /** T-EL2 — ElevenLabs 한 조각 스트림(PCM 24kHz). 실패는 던진다(`status` 숫자가 있으면 로그에). 부재 = ElevenLabs 끔(늘 Chirp). */
+  synthEl?: (voiceId: string, model: string, text: string, signal: AbortSignal) => AsyncIterable<Uint8Array>;
+  /** U2 — uid 일일 ElevenLabs 글자 더하기. 응답을 끝내기 전에 기다린다. */
+  chargeElDaily?: (uid: string, chars: number) => Promise<void>;
+  /** 시험용 — 첫 바이트 시한(기본 `EL_FIRST_BYTE_TIMEOUT_MS`). */
+  elFirstByteTimeoutMs?: number;
 };
 export type SpeechSink = {
   head(status: number, json?: Record<string, unknown>): void;
@@ -83,7 +121,7 @@ export type SpeechSink = {
 };
 
 /** 판정표 SP — 결과를 sink에 쓴다. 던지지 않는다(합성 실패는 아직 머리글을 안 보냈으면 502 · 보냈으면 그냥 끊는다). */
-export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signal: AbortSignal, sink: SpeechSink): Promise<{ status: number; chars: number; firstByteMs: number | null }> {
+export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signal: AbortSignal, sink: SpeechSink): Promise<{ status: number; chars: number; firstByteMs: number | null; engine?: "chirp" | "elevenlabs"; elFallback?: number | null }> {
   const t0 = deps.nowMs();
   const fail = (status: number, reason: string) => {
     sink.head(status, { reason });
@@ -107,31 +145,77 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
   let first = true;
   let firstByteMs: number | null = null;
   let headSent = false;
-  try {
-    for await (const chunk of deps.synth(p.voice, p.rate, text, signal)) {
-      if (signal.aborted) break;
-      if (warm) continue; // SP2 — 버린다
-      let out = chunk;
-      if (first) {
-        out = stripWavHeader(chunk);
-        first = false;
+  let lastStatus = 0;
+  /** 한 스트림을 흘린다. 'ok' · 첫 소리 전 실패 'before' · 소리 낸 뒤 실패 'after'. */
+  const pump = async (it: AsyncIterable<Uint8Array>, onFirst?: () => void): Promise<"ok" | "before" | "after"> => {
+    try {
+      for await (const chunk of it) {
+        if (signal.aborted) break;
+        if (warm) continue; // SP2 — 버린다
+        let out = chunk;
+        if (first) {
+          out = stripWavHeader(chunk);
+          first = false;
+        }
+        if (!out.length) continue;
+        if (!headSent) {
+          sink.head(200);
+          headSent = true;
+          firstByteMs = deps.nowMs() - t0;
+          onFirst?.();
+        }
+        sink.write(out);
       }
-      if (!out.length) continue;
-      if (!headSent) {
-        sink.head(200);
-        headSent = true;
-        firstByteMs = deps.nowMs() - t0;
-      }
-      sink.write(out);
+      return "ok";
+    } catch (e) {
+      lastStatus = typeof (e as { status?: unknown })?.status === "number" ? (e as { status: number }).status : 0;
+      return headSent ? "after" : "before";
     }
-  } catch {
-    if (!headSent) return fail(502, "synth");
+  };
+  let engine: "chirp" | "elevenlabs" = "chirp";
+  let elFallback: number | null = null;
+  const daily: { p?: Promise<void> } = {};
+  const jti = typeof p.jti === "string" ? p.jti : "-";
+  const elVoice = p.engine === "elevenlabs" && typeof p.elVoice === "string" ? p.elVoice : null;
+  const elBudget = typeof p.elCharBudget === "number" ? p.elCharBudget : EL_CHAR_BUDGET;
+  // EF5 · EF2 · U1 — 데우기 · 굳은 통화 · 예산 초과는 Chirp.
+  const useEl =
+    !warm && elVoice !== null && deps.synthEl !== undefined && !elPinnedChirp.has(jti) && deps.nowMs() >= elAccountCooldownUntil && (elUsage.get(jti) ?? 0) + text.length <= elBudget;
+  let res: "ok" | "before" | "after" = "before";
+  if (useEl) {
+    engine = "elevenlabs";
+    const timeout = new AbortController();
+    const onAbort = () => timeout.abort();
+    signal.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => timeout.abort(), deps.elFirstByteTimeoutMs ?? EL_FIRST_BYTE_TIMEOUT_MS);
+    const model = typeof p.elModel === "string" ? p.elModel : EL_MODEL;
+    res = await pump(deps.synthEl!(elVoice, model, text, timeout.signal), () => {
+      clearTimeout(timer);
+      elUsage.set(jti, (elUsage.get(jti) ?? 0) + text.length);
+      if (typeof p.uid === "string" && deps.chargeElDaily) daily.p = deps.chargeElDaily(p.uid, text.length).catch(() => undefined); // U2
+    });
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+    if (res === "ok" && !headSent && !signal.aborted) res = "before"; // 빈 스트림도 실패
+    if (signal.aborted) res = "ok"; // EF0 — 끼어들기는 실패가 아니다(폴백 · 고정 0)
+    else if (res !== "ok") {
+      elPinnedChirp.add(jti); // EF2
+      elFallback = lastStatus;
+      if (EL_ACCOUNT_LIMIT_STATUSES.includes(lastStatus)) elAccountCooldownUntil = deps.nowMs() + EL_ACCOUNT_COOLDOWN_MS; // EF7
+    }
+    if (res === "before") engine = "chirp"; // EF1 — 같은 요청 안에서 Chirp로
+  }
+  if (!useEl || res === "before") {
+    first = true;
+    res = await pump(deps.synth(p.voice, p.rate, text, signal));
+    if (res === "before") return fail(502, "synth");
   }
   if (warm) {
     sink.head(204);
   } else if (!headSent && !signal.aborted) {
     return fail(502, "empty");
   }
+  if (daily.p) await daily.p;
   sink.end();
-  return { status: warm ? 204 : headSent ? 200 : 499, chars: warm ? 0 : text.length, firstByteMs };
+  return { status: warm ? 204 : headSent ? 200 : 499, chars: warm ? 0 : text.length, firstByteMs, engine, elFallback };
 }

@@ -29,6 +29,12 @@ Based on PRD Version: v1.1 · Based on UX Version: 1.7
 | defenseGrade | string? | P1 | 방어 등급(UX-010, AC-010/011) |
 | sessionCount | number? | P1 | 누적 세션 수 |
 | ageVerified | bool? | P1 | age-gate 통과(UX-011, AC-014) |
+| voicePremium | bool? | **서버 전용**(firestore.rules 클라 쓰기 허용 목록 밖 · 관리자가 콘솔에서 켬) | T-EL2 — 프리미엄 목소리(ElevenLabs) 자격 |
+
+### `users/{uid}/usage/{yyyymmdd}` — 프리미엄 목소리 일일 사용량 (T-EL2 · U2)
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| elChars | number | 서버만 씀(`speechTts` · `FieldValue.increment`) · 클라 규칙 없음 = 기본 거부 | 그날(한국 날짜) ElevenLabs로 합성한 글자 수. `createSession` · `createRealtimeCall`이 3,000 이상이면 ElevenLabs를 안 쓴다 |
 
 ### `users/{uid}/consents/{consentId}`  — 동의 로그 (UX-001, AC-012/017)
 | Field | Type | Constraints | Description |
@@ -66,6 +72,7 @@ Based on PRD Version: v1.1 · Based on UX Version: 1.7
 | messengerSkin | string? | `ios`\|`samsung`\|`default` | UA 자동 감지 결과(프레젠테이션 전용, 안전 미게이팅, §13.5) |
 | skinSource | string? | `auto`\|`manual`\|`fallback` | 스킨 결정 출처 |
 | voiceSelectionSource | string? | `recorded`\|`reused`\|`fallback_male`\|`fallback_female` | 조건부 clone/목소리 선택 결과(AC-046, §13.6). 결정된 voiceId는 기존 `voiceId` 필드 재사용 |
+| ttsEngine | string? | `chirp`\|`elevenlabs` · 부재 = chirp | T-EL2 — 훈련 전 고른 발화 모델(판정표 EL). `createSession`만 쓴다 · 챌린지 참가자 세션은 늘 부재 |
 | challengeId | string? | indexed | 2인 소셜 사용자2 체험 세션이면 소속 챌린지(§14.1). 이 세션의 `uid`는 **동의 시 발급된 임시 익명 uid**(§14.7/ADR-0006) — 사용자1(실 uid) 접근 규칙·콜러블 거부. 챌린지 clone `voiceId`는 이 세션에 **미저장**(A1) — `createRealtimeCall`이 challenge 문서에서 발급 시 해석(AC-041·폐기 격리). **T47(#20)**: 메신저 챌린지 체험 세션은 `channel:"messenger"`·`surface`·`entryChannel:"messenger"`로 생성되고 voiceId가 애초에 부재(통화·`createRealtimeCall` 미사용) — `onSessionEnded`의 voiceId 삭제는 안전 no-op(Architecture.md §14.8.2) |
 | maxUserTurns | number | (에스컬레이션 세션은 상향, 예 14) | 교차채널 총 한도(§13.3, 잠정) |
 

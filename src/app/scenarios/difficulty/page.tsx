@@ -22,6 +22,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSession, getBeginnerBriefing, wakeCallBackend } from "@/lib/api";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useCurrentUser } from "@/lib/auth/useCurrentUser";
+import { VOICE_ENGINE_COPY, voiceEngineErrorLine, voiceEngineOptionVisible, type VoiceEngineChoice } from "@/lib/voiceEngine/voiceEngine";
 import {
   clearPendingSession,
   getExperienceMode,
@@ -148,6 +152,26 @@ export default function DifficultySelectPage() {
   // §110.5(실기 신고 14 · UX D-150 (5)) — 가족 사칭 시나리오의 호칭(self만 · 고르기 전에는 시작 불가 — 성별을 짐작하지 않는다).
   const familyAddressOptions = isSendMode ? undefined : familyAddressOptionsFor(scenarioId);
   const [familyAddress, setFamilyAddress] = useState<FamilyAddressTerm | null>(null);
+  // T-EL2 판정표 VO — 유료(`users/{uid}.voicePremium` · 서버 전용 필드 · 읽기만) 사용자에게만 "사기범 목소리" 선택지. 기본 = 기본 목소리.
+  const { user } = useCurrentUser();
+  const [voicePremium, setVoicePremium] = useState(false);
+  const [voiceEngine, setVoiceEngine] = useState<VoiceEngineChoice>("chirp");
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (!cancelled) setVoicePremium(snap.get("voicePremium") === true);
+      } catch {
+        // 읽기 실패 = 선택지 숨김(기본 목소리 · 비차단)
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+  const showVoiceEngine = voiceEngineOptionVisible({ premium: voicePremium, channel: scenario?.channel, voiceMode: scenario?.voiceMode, isSendMode });
   // T-TTS3 ② 판정표 PW1 — 난이도를 고르는 동안 통화 서버 인스턴스를 깨운다(음성 통화 시나리오만).
   useEffect(() => {
     if (scenario && scenario.channel !== "messenger") wakeCallBackend();
@@ -235,6 +259,8 @@ export default function DifficultySelectPage() {
         ...(personaRequest ? { personaCardInput: personaRequest } : {}),
         // §110.5 — 호칭(대상 시나리오만 · 부재 = 종전 문면).
         ...(familyAddressOptions && familyAddress ? { familyAddress } : {}),
+        // T-EL2 — 프리미엄을 고른 때만(부재 = 기본 Chirp · 옛 서버와 같다).
+        ...(showVoiceEngine && voiceEngine === "elevenlabs" ? { voiceEngine } : {}),
       },
       (stage) => setPrepDone((done) => advancePrepDone(done, stage)),
     );
@@ -312,6 +338,14 @@ export default function DifficultySelectPage() {
       // 재시도는 그대로 같은 버튼이다(P-4).
       // §88 — 서버의 내 정보 거부(형식 · 대상 밖)는 D-131 (3) 문면으로 알린다.
       const reason = readFunctionsErrorReason(err);
+      // T-EL2 EL2 · EL5 — 프리미엄 거절은 선택을 기본으로 되돌리고 1줄로 알린다(같은 버튼으로 다시 시작).
+      const voiceEngineLine = voiceEngineErrorLine(reason ?? undefined);
+      if (voiceEngineLine) {
+        setVoiceEngine("chirp");
+        setStartError(voiceEngineLine);
+        setState("ready");
+        return;
+      }
       // §92(UX D-135) — 합쳐진 시나리오(옛 화면 캐시에서 고른 경우)는 서버가 `scenario-merged`로 거부한다.
       setStartError(
         reason === DIFFICULTY_NOT_ALLOWED_REASON
@@ -503,6 +537,30 @@ export default function DifficultySelectPage() {
                   }`}
                 >
                   {term}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {/* T-EL2 판정표 VO — 유료 사용자만 · 음성 통화 · 복제 아님. 호칭 칸과 같은 꼴. */}
+        {showVoiceEngine && selected && (
+          <fieldset data-voice-engine className="rounded-[8px] border-[1.5px] border-line bg-white p-4">
+            <legend className="px-1 text-[17px] font-semibold text-ink">{VOICE_ENGINE_COPY.label}</legend>
+            <div role="radiogroup" aria-label={VOICE_ENGINE_COPY.label} className="mt-2 grid grid-cols-2 gap-2">
+              {VOICE_ENGINE_COPY.options.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={voiceEngine === option.value}
+                  disabled={state === "starting"}
+                  onClick={() => setVoiceEngine(option.value)}
+                  className={`min-h-[52px] rounded-[8px] border-2 text-[18px] font-bold ${
+                    voiceEngine === option.value ? "border-brand bg-brand-tint text-brand" : "border-line bg-white text-ink"
+                  }`}
+                >
+                  {option.title}
                 </button>
               ))}
             </div>

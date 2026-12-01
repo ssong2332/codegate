@@ -35,6 +35,8 @@ export type CreateSessionRequest = {
   skinSource?: MessengerSkinSource;
   voiceSelectionSource?: VoiceSelectionSource;
   difficultyLevel?: DifficultyLevel;
+  /** T-EL2 판정표 EL — 훈련 전 고른 발화 모델(부재 = chirp). "elevenlabs"는 `users/{uid}.voicePremium`(서버 전용)인 사용자만. */
+  voiceEngine?: "chirp" | "elevenlabs";
   /**
    * §88(DECISIONS #199 · UX D-131) — 참가자가 넣은 "이번 훈련 속 내 정보" 원값(선택 · 부재 = 카드 0). 서버 `readPersonaCardInput`이
    * 검증하고 카드로 만든다. 고급 × 대상 4종 × 통화가 아니면 입력이 있을 때 거부된다.

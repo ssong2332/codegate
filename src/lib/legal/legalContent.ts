@@ -115,6 +115,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Google LLC (Gemini API): AI 대화 생성, 실시간 통화 음성 처리, 리포트 작성 — 통화 중 음성과 대화 내용, '내 정보' 카드가 전달됩니다",
         "Groq, Inc.: Gemini가 응답하지 않을 때 AI 대화 예비 처리",
         "ElevenLabs: 운영자가 설정한 경우 일부 실시간 통화 음성 처리",
+        // T-EL2 Q9 ⭐ (가) — 프리미엄 목소리(유료 · 훈련 전 고름). 보내는 것은 사기범 대사 글뿐(참가자 음성 0).
+        "ElevenLabs, Inc.(미국): 프리미엄 목소리를 고른 통화에서 사기범 대사를 음성으로 바꾸기 — 사기범 대사 글이 전달되며, 대사에 '내 정보' 카드에 넣은 이름 등이 섞일 수 있습니다",
       ],
       reviewNeeded: true,
     },

@@ -58,6 +58,8 @@ import { resolvePersonaCardRequest, sessionBankNameForCard } from "./personaCard
 import { FAMILY_ADDRESS_INVALID_REASON, readFamilyAddress } from "../scenarios/familyAddress";
 import { emitPrepStage, type CreateSessionPrepChunk } from "./prepStages";
 import { readDocId } from "../shared/requestValidation";
+import { EL_USAGE_FIELD, VOICE_ENGINES, decideVoiceEngine, usageDocPath, type TtsEngine } from "./voiceEngine";
+import { elevenLabsVoicesConfigured } from "../voice/elevenLabsVoices";
 
 ensureFirebaseAdminApp();
 
@@ -119,6 +121,7 @@ export const createSession = onCall<CreateSessionRequest, Promise<CreateSessionR
       difficultyLevel,
       familyAddress: familyAddressRaw,
       forceVariantId,
+      voiceEngine,
       personaCardInput,
     } = request.data ?? {};
     if (!scenarioId || !voiceId) {
@@ -135,6 +138,7 @@ export const createSession = onCall<CreateSessionRequest, Promise<CreateSessionR
     if (messengerSkin !== undefined && messengerSkin !== null) readMessengerSkin(messengerSkin);
     if (skinSource !== undefined && skinSource !== null) readSkinSource(skinSource);
     readOptionalEnum(voiceSelectionSource, "voiceSelectionSource", ["recorded", "reused", "fallback_male", "fallback_female"]);
+    readOptionalEnum(voiceEngine, "voiceEngine", VOICE_ENGINES);
     if (!Object.prototype.hasOwnProperty.call(SCENARIO_PROMPTS, scenarioId) || !SCENARIO_PROMPTS[scenarioId]) {
       throw new HttpsError("invalid-argument", `존재하지 않는 scenarioId입니다: ${scenarioId}`);
     }
@@ -213,6 +217,26 @@ export const createSession = onCall<CreateSessionRequest, Promise<CreateSessionR
       .get();
     if (consentSnap.empty) {
       throw new HttpsError("failed-precondition", "훈련 참여 동의가 필요합니다.");
+    }
+
+    // T-EL2 판정표 EL(`voiceEngine.ts`) — 훈련 전 고른 발화 모델. ElevenLabs를 고른 요청만 사용자 문서 · 오늘 사용량을 읽는다(기본 경로 읽기 0).
+    // ⛔ 위치가 설계다: 거절이 슬롯 예약 · 오프닝 LLM · 세션 쓰기 앞(거절 = 그 호출 0회).
+    let ttsEngine: TtsEngine = "chirp";
+    if (voiceEngine === "elevenlabs") {
+      const [userSnap, usageSnap] = await Promise.all([
+        db.collection("users").doc(request.auth.uid).get(),
+        db.doc(usageDocPath(request.auth.uid, Date.now())).get(),
+      ]);
+      const decision = decideVoiceEngine({
+        requested: voiceEngine,
+        premium: userSnap.get("voicePremium") === true,
+        channel,
+        cloneScenario: PUBLIC_SCENARIOS[scenarioId]?.voiceMode === "clone",
+        voiceIdsConfigured: elevenLabsVoicesConfigured(),
+        dailyUsed: usageSnap.get(EL_USAGE_FIELD),
+      });
+      if (!decision.ok) throw new HttpsError("failed-precondition", "프리미엄 목소리를 쓸 수 없어요.", { reason: decision.reason });
+      ttsEngine = decision.engine;
     }
 
     // T4: sessionId(온보딩 "사전 세션 id")가 넘어오면 createVoiceClone이 만들어 둔 pending
@@ -325,6 +349,8 @@ export const createSession = onCall<CreateSessionRequest, Promise<CreateSessionR
         ...(skinSource ? { skinSource } : {}),
         // UX-025(§13.6) — 에스컬레이션 가능 메신저 시나리오에서만 채워진다.
         ...(voiceSelectionSource ? { voiceSelectionSource } : {}),
+        // T-EL2 — ElevenLabs일 때만 기록(부재 = chirp · 옛 세션과 같다).
+        ...(ttsEngine === "elevenlabs" ? { ttsEngine } : {}),
         // T72(§15.3.2) — 항상 확정값을 기록한다(부재 문서는 하위호환 읽기로만 처리하고, 새 문서는
         // 명시 필드를 남긴다 — "값이 없으니 기본이겠지"를 판정 근거로 삼지 않는다는 §15.0-4 원칙).
         difficultyLevel: resolvedDifficultyLevel,

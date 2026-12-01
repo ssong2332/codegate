@@ -17,6 +17,8 @@ export type UserDoc = {
   defenseGrade?: string; // P1
   sessionCount?: number; // P1
   ageVerified?: boolean; // P1
+  /** T-EL2(Q1) — 유료 목소리(ElevenLabs) 자격. 서버 전용(firestore.rules 클라 쓰기 허용 목록 밖) · 관리자가 켠다. */
+  voicePremium?: boolean;
 };
 
 // --- users/{uid}/consents/{consentId} (UX-001, AC-012/017) ---
@@ -159,6 +161,8 @@ export type SessionDoc = {
   channelHistory?: ChannelTransitionEntry[];
   // UX-025(§13.6) 확정된 목소리 결정 경로. 에스컬레이션 가능 메신저 시나리오에서만 채워진다.
   voiceSelectionSource?: VoiceSelectionSource;
+  /** T-EL2 판정표 EL — 훈련 전 고른 발화 모델. 부재 = chirp(옛 세션 · 기본). `createSession`만 쓴다. */
+  ttsEngine?: "chirp" | "elevenlabs";
   // T37 추가(옵셔널, 하위호환 — Migration Policy) — 2인 소셜 사용자2 체험 세션이면 소속 챌린지
   // (§14.1, Database.md `sessions.challengeId`). 이 세션의 uid는 동의 시 발급된 임시 익명 uid다
   // (§14.7/ADR-0006). ⚠️ 챌린지 clone voiceId는 이 세션에 절대 저장하지 않는다(A1 — 유출·폐기
