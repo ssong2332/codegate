@@ -86,28 +86,32 @@ test("[U2] 장부 날짜 = 한국 날짜(UTC+9) · 시작 판정과 더하기가
 });
 
 // --- 판정표 EV(목소리) ---
-const IDS = { harryKim: "H", yohanKoo: "Y", hanaIm: "F" };
+const IDS = { male: ["M1", "M2"], female: ["F"] };
 test("[EV0~EV4] ElevenLabs 목소리 고르기", () => {
-  assert.equal(elevenLabsVoicesConfigured(ELEVENLABS_VOICE_IDS), false, "TODO(메인 확인) — 지금 상수는 모두 빈 값 → 늘 Chirp");
-  assert.equal(pickElevenLabsVoiceId("institutional-impersonation", "s", "male", 0), null, "EV0 기본 표(빈 값) = null");
-  assert.equal(elevenLabsVoicesConfigured(IDS), true);
-  // EV1 — 같은 sessionId는 같은 목소리 · slot 0과 1은 다르다(남 2)
-  const a = pickElevenLabsVoiceId("institutional-impersonation", "sess-1", "male", 0, IDS);
-  const b = pickElevenLabsVoiceId("institutional-impersonation", "sess-1", "male", 1, IDS);
+  // 2026-12-01 메인 확인 값 — 무료 요금제(Q10)에서 쓸 수 있는 남 premade 1 · 여 계정 소유 1. 라이브러리 목소리 0.
+  assert.deepEqual(ELEVENLABS_VOICE_IDS, { male: ["cjVigY5qzO86Huf0OWal"], female: ["A62JosFZ7SuIuedWZbbv"] });
+  assert.equal(elevenLabsVoicesConfigured(), true);
+  assert.equal(elevenLabsVoicesConfigured({ male: [], female: [""] }), false, "EV0 · EL0 — 다 비면 늘 Chirp");
+  // 지금 표 — 모든 칸이 같은 목소리 · 다통화 2번째 인물(slot 1)부터 Chirp(EV2 · Q6)
+  for (const sc of ["institutional-impersonation", "kidnapping-threat", "bank-security-verify-scam", "표-밖"]) {
+    assert.equal(pickElevenLabsVoiceId(sc, "s1", "male", 0), "cjVigY5qzO86Huf0OWal", sc);
+    assert.equal(pickElevenLabsVoiceId(sc, "s1", "male", 1), null, sc);
+  }
+  assert.equal(pickElevenLabsVoiceId("card-company-impersonation", "s1", "female", 0), "A62JosFZ7SuIuedWZbbv");
+  assert.equal(pickElevenLabsVoiceId("card-company-impersonation", "s1", "female", 1), null);
+  // EV1 — 후보가 늘면 같은 sessionId는 같은 목소리 · slot 0과 1은 다르고 칸 안에서 회전
+  const a = pickElevenLabsVoiceId("x", "sess-1", "male", 0, IDS);
+  const b = pickElevenLabsVoiceId("x", "sess-1", "male", 1, IDS);
   assert.ok(a && b && a !== b);
-  assert.equal(pickElevenLabsVoiceId("institutional-impersonation", "sess-1", "male", 0, IDS), a);
-  assert.deepEqual(new Set(["s1", "s2", "s3", "s4", "s5", "s6"].map((s) => pickElevenLabsVoiceId("kidnapping-threat", s, "male", 0, IDS))), new Set(["H", "Y"]), "칸 안 회전");
-  // EV2 — 후보 수 이상 slot = null(그 레그만 Chirp)
-  assert.equal(pickElevenLabsVoiceId("institutional-impersonation", "sess-1", "male", 2, IDS), null);
-  assert.equal(pickElevenLabsVoiceId("card-company-impersonation", "sess-1", "female", 1, IDS), null);
-  assert.equal(pickElevenLabsVoiceId("card-company-impersonation", "sess-1", "female", 0, IDS), "F");
+  assert.equal(pickElevenLabsVoiceId("x", "sess-1", "male", 0, IDS), a);
+  assert.deepEqual(new Set(["s1", "s2", "s3", "s4", "s5", "s6"].map((s) => pickElevenLabsVoiceId("x", s, "male", 0, IDS))), new Set(["M1", "M2"]));
+  assert.equal(pickElevenLabsVoiceId("x", "sess-1", "male", 2, IDS), null, "EV2");
   // EV0 — 빈 id는 회전 전에 뺀다
-  for (const s of ["s1", "s2", "s3", "s4"]) assert.equal(pickElevenLabsVoiceId("bank-security-verify-scam", s, "male", 0, { ...IDS, yohanKoo: "" }), "H");
-  assert.equal(pickElevenLabsVoiceId("bank-security-verify-scam", "s1", "male", 1, { ...IDS, yohanKoo: "" }), null);
-  // EV3 · EV4
-  assert.equal(pickElevenLabsVoiceId("family-accident-deepvoice", "s1", "notApplicable", 0, IDS), null);
-  assert.equal(pickElevenLabsVoiceId("family-accident-deepvoice", "s1", undefined, 0, IDS), null);
-  assert.ok(["H", "Y"].includes(pickElevenLabsVoiceId("표-밖", "s1", "male", 0, IDS)!));
+  for (const s of ["s1", "s2", "s3", "s4"]) assert.equal(pickElevenLabsVoiceId("x", s, "male", 0, { male: ["M1", ""], female: [] }), "M1");
+  assert.equal(pickElevenLabsVoiceId("x", "s1", "female", 0, { male: ["M1"], female: [] }), null);
+  // EV3
+  assert.equal(pickElevenLabsVoiceId("family-accident-deepvoice", "s1", "notApplicable", 0), null);
+  assert.equal(pickElevenLabsVoiceId("family-accident-deepvoice", "s1", undefined, 0), null);
 });
 
 // --- 토큰 ET ---
@@ -135,17 +139,17 @@ test("[EF6] ElevenLabs 성공 = ElevenLabs 소리만 · Chirp 0 · 일일 사용
 test("[EF1 · EF2] 첫 소리 전 실패 = 같은 요청에서 Chirp · 그 통화 끝까지 Chirp · 일일 사용량 0", async () => {
   resetSpeechUsage();
   const tok = elToken();
-  const first = await run({ token: tok, text: "안녕" }, { el: "throwBefore", elStatus: 401 });
+  const first = await run({ token: tok, text: "안녕" }, { el: "throwBefore", elStatus: 503 });
   assert.equal(first.r.status, 200);
   assert.equal(first.r.engine, "chirp");
-  assert.equal(first.r.elFallback, 401);
+  assert.equal(first.r.elFallback, 503);
   assert.deepEqual(first.log.written, [[1, 1]]);
   assert.deepEqual(first.log.daily, []);
   const next = await run({ token: tok, text: "다음" });
   assert.equal(next.log.el, 0, "EF2 — 다시 시도하지 않는다");
   assert.equal(next.r.engine, "chirp");
   const other = await run({ token: elToken({ jti: "e2" }), text: "다른 통화" });
-  assert.equal(other.r.engine, "elevenlabs", "다른 통화는 영향 없음");
+  assert.equal(other.r.engine, "elevenlabs", "다른 통화는 영향 없음(계정 한도 아닌 실패 — EF7과 대조)");
 });
 
 test("[EF1] 첫 바이트 시한 초과 · 빈 스트림도 Chirp로", async () => {
@@ -177,6 +181,20 @@ test("[EF0] 끼어들기(클라 abort)는 실패가 아니다 — Chirp 합성 0
   assert.equal(cut.r.elFallback, null);
   const next = await run({ token: tok, text: "다음" });
   assert.equal(next.r.engine, "elevenlabs");
+});
+
+test("[EF7] 계정 한도 계열(401 · 402 · 429) = 그 통화 Chirp + 이 인스턴스 10분간 다른 통화도 ElevenLabs 시도 0 · 그 밖 상태(500)는 그 통화만", async () => {
+  for (const status of [401, 402, 429]) {
+    resetSpeechUsage();
+    const first = await run({ token: elToken(), text: "안녕" }, { el: "throwBefore", elStatus: status });
+    assert.equal(first.r.engine, "chirp", String(status));
+    const other = await run({ token: elToken({ jti: "다른 통화" }), text: "안녕" });
+    assert.equal(other.log.el, 0, `${status} — 다른 통화도 시도 0`);
+    assert.equal(other.r.engine, "chirp");
+  }
+  resetSpeechUsage();
+  await run({ token: elToken(), text: "안녕" }, { el: "throwBefore", elStatus: 500 });
+  assert.equal((await run({ token: elToken({ jti: "다른 통화" }), text: "안녕" })).r.engine, "elevenlabs", "500은 계정 한도 아님");
 });
 
 test("[EF5] warm = Chirp만 데운다(ElevenLabs 0회)", async () => {
@@ -218,5 +236,6 @@ test("[배선] createSession · createRealtimeCall · speechTts — 판정표 �
   assert.match(http, /\[EL_USAGE_FIELD\]: FieldValue\.increment\(chars\)/);
   assert.match(http, /secrets: \[GSV_TOKEN_KEY, ELEVENLABS_API_KEY\]/);
   assert.match(http, /synthEl: elevenLabsStream, chargeElDaily/);
+  assert.match(http, /JSON\.stringify\(\{ text, model_id: model, language_code: "ko" \}\)/, "premade 목소리도 한국어로");
   assert.doesNotMatch(http, /logger\.[a-z]+\([^)]*(text|token|key)\b/, "로그에 글 · 토큰 · 키 0");
 });

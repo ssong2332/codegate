@@ -39,7 +39,7 @@ async function* elevenLabsStream(voiceId: string, model: string, text: string, s
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream?output_format=pcm_${SPEECH_TTS_SAMPLE_RATE}`, {
     method: "POST",
     headers: { "xi-api-key": key, "content-type": "application/json" },
-    body: JSON.stringify({ text, model_id: model }),
+    body: JSON.stringify({ text, model_id: model, language_code: "ko" }), // 영어권 premade 목소리도 한국어로 읽게(2026-12-01 메인 확인)
     signal,
   });
   if (!res.ok || !res.body) {

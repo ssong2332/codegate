@@ -18,7 +18,8 @@
 // | EF2 | EF1 · EF3 뒤 같은 jti                                         | 통화 끝까지 Chirp(Q5 ⭐ (가)) |
 // | EF3 | 소리 일부 나간 뒤 끊김                                         | 그 조각은 거기서 끝 · 다음 조각은 EF2 |
 // | EF5 | `warm`                                                     | Chirp만 데운다(ElevenLabs 0원) |
-// | U1  | 이 jti의 ElevenLabs 누적 + 이번 글자 > `elCharBudget`(6,000)       | 그 조각부터 Chirp(429 아님 · 통화를 끊지 않는다) |
+// | EF7 | 계정 한도 계열 실패(401 quota · 402 · 429 — 무료 요금제 월 10,000크레딧 소진 · 동시 요청 한도) | EF1 · EF2 + 이 인스턴스 10분간 모든 통화 ElevenLabs 시도 0(그 통화부터 Chirp · 헛요청 지연 0) |
+// | U1  | 이 jti의 ElevenLabs 누적 + 이번 글자 > `elCharBudget`(3,000)       | 그 조각부터 Chirp(429 아님 · 통화를 끊지 않는다) |
 // | U2  | ElevenLabs 첫 소리가 나간 조각                                  | uid 일일 사용량에 글자 수 더함(요청당 1회 · 폴백 조각 0) |
 // ⚠️ shortcut: 예산은 인스턴스 메모리 합계다 — 인스턴스가 여럿이면 인스턴스 수만큼 늘 수 있다(상한은 토큰 수명 25분 · 요청당 400자). 정확한 합계가 필요해지면 Firestore 카운터로.
 import { openGsvToken, gsvExp, sealGsvToken } from "./gsvToken";
@@ -28,8 +29,11 @@ export const SPEECH_TTS_TOKEN_TTL_MS = 25 * 60_000; // 통화 20분 + 여유(클
 export const SPEECH_TTS_CHAR_BUDGET = 8000; // 20분 통화의 사기범 발화(추정 분당 250~300자 × 절반) 위로 넉넉히
 export const SPEECH_TTS_MAX_CHARS = 400; // 클라 조각은 60자 이하 — 오작동 · 악용 상한
 export const SPEECH_TTS_WARM_TEXT = "네.";
-/** U1 — 통화(토큰)당 ElevenLabs 글자 예산(Chirp 전체 예산 8,000보다 작게 · 넘으면 Chirp로 이어감). */
-export const EL_CHAR_BUDGET = 6000;
+/** U1 — 통화(토큰)당 ElevenLabs 글자 예산. Q10 무료 요금제(월 10,000크레딧 · Flash v2.5 글자당 0.5 = 월 약 20,000자 · 추정)라 하루 상한(U2)과 같게 작게 · 넘으면 Chirp로 이어감. */
+export const EL_CHAR_BUDGET = 3000;
+/** EF7 — 계정 한도 계열 상태 코드 · 그 뒤 이 인스턴스가 ElevenLabs를 쉬는 시간. */
+export const EL_ACCOUNT_LIMIT_STATUSES: readonly number[] = [401, 402, 429];
+export const EL_ACCOUNT_COOLDOWN_MS = 10 * 60_000;
 /** ⭐ 사용자가 들은 모델(설계 §3) — 다른 모델은 소리 · 단가 · 지연이 다르다. */
 export const EL_MODEL = "eleven_flash_v2_5";
 /** EF1 — ElevenLabs 첫 바이트 시한. 넘으면 Chirp로(클라 조각 시한 12초 · 연속 3회 → Live 음성보다 훨씬 앞). ⚠️ 추정값 — 측정 M-E1 뒤 조정. */
@@ -89,11 +93,13 @@ function chargeBudget(jti: string, exp: number, chars: number, budget: number, n
 // T-EL2 — jti별 ElevenLabs 누적 글자(U1) · Chirp로 굳은 통화(EF2). 같은 인스턴스 메모리 shortcut(위와 같은 한계 · 일일 상한 U2가 메운다).
 const elUsage = new Map<string, number>();
 const elPinnedChirp = new Set<string>();
+let elAccountCooldownUntil = 0; // EF7
 /** 시험용 — 예산 장부 비우기. */
 export function resetSpeechUsage(): void {
   usage.clear();
   elUsage.clear();
   elPinnedChirp.clear();
+  elAccountCooldownUntil = 0;
 }
 
 export type SpeechDeps = {
@@ -173,7 +179,8 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
   const elVoice = p.engine === "elevenlabs" && typeof p.elVoice === "string" ? p.elVoice : null;
   const elBudget = typeof p.elCharBudget === "number" ? p.elCharBudget : EL_CHAR_BUDGET;
   // EF5 · EF2 · U1 — 데우기 · 굳은 통화 · 예산 초과는 Chirp.
-  const useEl = !warm && elVoice !== null && deps.synthEl !== undefined && !elPinnedChirp.has(jti) && (elUsage.get(jti) ?? 0) + text.length <= elBudget;
+  const useEl =
+    !warm && elVoice !== null && deps.synthEl !== undefined && !elPinnedChirp.has(jti) && deps.nowMs() >= elAccountCooldownUntil && (elUsage.get(jti) ?? 0) + text.length <= elBudget;
   let res: "ok" | "before" | "after" = "before";
   if (useEl) {
     engine = "elevenlabs";
@@ -194,6 +201,7 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
     else if (res !== "ok") {
       elPinnedChirp.add(jti); // EF2
       elFallback = lastStatus;
+      if (EL_ACCOUNT_LIMIT_STATUSES.includes(lastStatus)) elAccountCooldownUntil = deps.nowMs() + EL_ACCOUNT_COOLDOWN_MS; // EF7
     }
     if (res === "before") engine = "chirp"; // EF1 — 같은 요청 안에서 Chirp로
   }

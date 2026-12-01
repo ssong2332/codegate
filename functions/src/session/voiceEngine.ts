@@ -14,8 +14,11 @@
 
 export type TtsEngine = "chirp" | "elevenlabs";
 export const VOICE_ENGINES: readonly TtsEngine[] = ["chirp", "elevenlabs"];
-/** U2 — uid별 하루 ElevenLabs 글자 상한(Q12 ⭐ · 통화 8~20건 추정). */
-export const EL_DAILY_CHAR_LIMIT = 20_000;
+/**
+ * U2 — uid별 하루 ElevenLabs 글자 상한. Q10 무료 요금제 = 계정 전체 월 10,000크레딧 · Flash v2.5 글자당 0.5크레딧 → 월 약 20,000자
+ * (통화 8~20건 · 추정)라 한 사람이 하루에 계정 한도를 다 쓰지 않게 작게(통화 1~3건). 계정 한도 소진은 speechTts EF7이 Chirp로 메운다.
+ */
+export const EL_DAILY_CHAR_LIMIT = 3_000;
 
 export type VoiceEngineDecision = { ok: true; engine: TtsEngine } | { ok: false; reason: "voice_engine_not_allowed" | "voice_engine_quota" };
 

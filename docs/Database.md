@@ -34,7 +34,7 @@ Based on PRD Version: v1.1 · Based on UX Version: 1.7
 ### `users/{uid}/usage/{yyyymmdd}` — 프리미엄 목소리 일일 사용량 (T-EL2 · U2)
 | Field | Type | Constraints | Description |
 |---|---|---|---|
-| elChars | number | 서버만 씀(`speechTts` · `FieldValue.increment`) · 클라 규칙 없음 = 기본 거부 | 그날(한국 날짜) ElevenLabs로 합성한 글자 수. `createSession` · `createRealtimeCall`이 20,000 이상이면 ElevenLabs를 안 쓴다 |
+| elChars | number | 서버만 씀(`speechTts` · `FieldValue.increment`) · 클라 규칙 없음 = 기본 거부 | 그날(한국 날짜) ElevenLabs로 합성한 글자 수. `createSession` · `createRealtimeCall`이 3,000 이상이면 ElevenLabs를 안 쓴다 |
 
 ### `users/{uid}/consents/{consentId}`  — 동의 로그 (UX-001, AC-012/017)
 | Field | Type | Constraints | Description |
