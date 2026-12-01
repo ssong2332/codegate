@@ -238,6 +238,8 @@ import { TRAINING_INPUT_NO_SUGGEST } from "@/lib/messenger/keyboardViewport";
 import { clearVoiceTalkDial, peekVoiceTalkDial, RINGBACK_TONE, VOICE_TALK_CONNECT_MS } from "@/lib/messenger/voiceTalkDial";
 import { startRingback } from "@/lib/phone/ringbackPlayer";
 import MessengerChatRoom from "@/components/MessengerChatRoom";
+import LeaveTrainingDialog from "@/components/LeaveTrainingDialog";
+import { useBackGuard, useBackLayer } from "@/lib/session/useBackGuard";
 import VoiceTalkDialScreen from "@/components/VoiceTalkDialScreen";
 import { chatDuringCallContextText } from "@/lib/realtime/chatDuringCall";
 
@@ -1665,6 +1667,22 @@ export default function SessionCallPage() {
       start(finish);
     });
 
+  // T-BACK1(판정표 BK · `backGuard.ts`) — 뒤로가기: 겹친 화면 하나 닫기 → 없으면 확인 창 → [끝내기]는 훈련 종료 버튼과 같은 경로.
+  // 결과로 나갈 때는 `goToEnd`가 가드 항목을 걷고 replace한다(BK5). 아래 핸들러들은 이 줄 뒤에 정의돼 있어도 호출 시점엔 모두 준비돼 있다.
+  const backGuard = useBackGuard({
+    active: pageState === "ready" && scenario !== null,
+    callEnded: phase === "ended",
+    onLeave: () => (multiCallSession ? endTrainingFromLeg() : void handleEndTraining()),
+    onProceed: () => {
+      if (callEndedBy === "remote") void handleEndedShellProceed();
+    },
+  });
+  const goToEnd = async () => {
+    await backGuard.release();
+    if (endCallMountedRef.current) router.replace("/session/end");
+  };
+  const leaveDialog = <LeaveTrainingDialog open={backGuard.confirmOpen} onKeepGoing={backGuard.keepGoing} onLeave={backGuard.leave} />;
+
   const endCall = async (
     by: CallEndedBy,
     opts?: {
@@ -1754,7 +1772,7 @@ export default function SessionCallPage() {
       if (noticeWait) await Promise.all([flushDone, noticeWait]);
     } finally {
       // m2 — 언마운트 뒤 이동 0회.
-      if (endCallMountedRef.current) router.push("/session/end");
+      void goToEnd();
     }
   };
 
@@ -1809,7 +1827,7 @@ export default function SessionCallPage() {
     // 2026-10-21 — 상시 종료와 같이 제출은 종료 화면에 넘기고 곧바로 이동한다(`transcriptFlushHandoff.ts`).
     const flushDone = flushTranscript();
     if (sessionId) handOffTranscriptFlush(sessionId, flushDone);
-    router.push("/session/end");
+    void goToEnd();
   };
 
   // §112 — 메신저발 통화의 사기범 끊기 뒤 대화방 복귀(`endCall` scammer 분기가 끊김 안내를 그린 뒤 부른다). 순서: 전사 제출 · 안내 시간 →
@@ -2746,7 +2764,7 @@ export default function SessionCallPage() {
       void handleRequestReverseEscalation("hangup");
       return;
     }
-    router.push("/session/end");
+    void goToEnd();
   };
 
   // 발신 effect의 타이머가 최신 받기 처리를 부르게 한다(렌더 뒤 갱신).
@@ -3145,6 +3163,14 @@ export default function SessionCallPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callMode, speech.status, speech.transcript]);
 
+  // T-BACK1 BK1 — 겹친 화면은 열린 순서대로 쌓이고 뒤로가기가 가장 위 하나만 닫는다.
+  useBackLayer(callPanel !== null, () => setCallPanel(null));
+  useBackLayer(showTextInput, () => setShowTextInput(false));
+  useBackLayer(chatOpen && phase !== "ended" && !switchingToMessenger && !localHangup, () => setChatOpen(false));
+  useBackLayer(smsOverlayOpen, handleCloseSmsOverlay);
+  useBackLayer(bankAppEnabled && bankAppOpen && bankTransfer !== null, () => setBankAppOpen(false));
+  useBackLayer(verifyOverlayOpen && verifyOffer !== null, handleCloseVerifyOverlay);
+
   if (pageState === "no-session" || pageState === "scenario-not-found" || pageState === "load-error") {
     const message =
       pageState === "no-session"
@@ -3194,17 +3220,21 @@ export default function SessionCallPage() {
           <div className="flex justify-end px-4 py-2.5">
             <EndTrainingButton onClick={() => void handleEndTraining()} />
           </div>
+          {leaveDialog}
         </main>
       );
     }
     return (
-      <CallStartNotice
-        onConfirm={handleConfirmPreCallNotice}
-        onEndTraining={() => void handleEndTraining()}
-        skinPicker={{ value: deviceSkin.skin, source: deviceSkin.source, onChange: handleChooseCallSkin }}
-        personaCard={personaCard}
-        smsStart={smsStart}
-      />
+      <>
+        <CallStartNotice
+          onConfirm={handleConfirmPreCallNotice}
+          onEndTraining={() => void handleEndTraining()}
+          skinPicker={{ value: deviceSkin.skin, source: deviceSkin.source, onChange: handleChooseCallSkin }}
+          personaCard={personaCard}
+          smsStart={smsStart}
+        />
+        {leaveDialog}
+      </>
     );
   }
 
@@ -4632,6 +4662,7 @@ export default function SessionCallPage() {
           onEndTraining={() => void handleEndTraining()}
         />
       )}
+      {leaveDialog}
     </main>
   );
 }

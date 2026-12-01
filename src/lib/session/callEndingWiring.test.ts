@@ -124,7 +124,7 @@ test("[§79.9 E1~E7] 공통 종료 함수 순서 — 래치 → 오버레이 →
     "const flushDone = flushTranscript();",
     "if (sessionId) setPendingEndReason(sessionId, ending.reason);",
     "if (noticeWait) await Promise.all([flushDone, noticeWait]);",
-    'router.push("/session/end");',
+    "void goToEnd();",
   ];
   let last = -1;
   for (const token of order) {
@@ -265,8 +265,10 @@ test("[C5 리뷰 m2 · m3] endCall — 타이머는 endTimeout 하나(언마운�
   assert.match(unmount, /timers\.forEach\(\(id\) => window\.clearTimeout\(id\)\);/);
   assert.match(unmount, /skipEndWaitRef\.current\?\.\(\);/);
   // 이동은 finally 안 · 마운트 가드 뒤 1곳.
-  assert.equal((body.match(/router\.push\(/g) ?? []).length, 1);
-  assert.match(body, /\} finally \{\s*if \(endCallMountedRef\.current\) router\.push\("\/session\/end"\);\s*\}/);
+  // T-BACK1 — 이동은 `goToEnd`(가드 항목을 걷고 replace)가 하고, 마운트 가드는 그 안에 있다.
+  assert.equal((body.match(/goToEnd\(/g) ?? []).length, 1);
+  assert.match(pageCode, /const goToEnd = async \(\) => \{\s*await backGuard\.release\(\);\s*if \(endCallMountedRef\.current\) router\.replace\("\/session\/end"\);/);
+  assert.match(body, /\} finally \{\s*void goToEnd\(\);\s*\}/);
   const tryAt = body.indexOf("try {");
   assert.ok(tryAt >= 0 && tryAt < body.indexOf("const flushDone = flushTranscript();"), "flush가 try 밖이다");
   // E3 대기 뒤 · E4 앞의 마운트 가드(대기 중 화면이 사라지면 아무것도 안 한다).
@@ -275,6 +277,6 @@ test("[C5 리뷰 m2 · m3] endCall — 타이머는 endTimeout 하나(언마운�
 });
 
 test("[C5 리뷰 m2 역검증] 마운트 가드를 지운 사본은 같은 검사식에 걸린다", () => {
-  const poisoned = endCallBody().replace("if (endCallMountedRef.current) router.push", "router.push");
-  assert.equal(/\} finally \{\s*if \(endCallMountedRef\.current\) router\.push\("\/session\/end"\);\s*\}/.test(poisoned), false);
+  const poisoned = pageCode.replace("if (endCallMountedRef.current) router.replace", "router.replace");
+  assert.equal(/await backGuard\.release\(\);\s*if \(endCallMountedRef\.current\) router\.replace\("\/session\/end"\);/.test(poisoned), false);
 });

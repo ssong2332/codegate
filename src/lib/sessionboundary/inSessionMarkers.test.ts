@@ -67,6 +67,7 @@ const SESSION_SURFACE_REGISTRY: Record<string, SurfaceRole> = {
   "src/components/VoiceProfileList.tsx": "not-in-session", // §144 저장한 목소리 목록(챌린지 만들기 · 내 정보 허브 — 세션 밖)
   "src/components/MessengerFakeLanding.tsx": "in-session", // UX-023 가짜 랜딩
   "src/components/MessengerProfileSheet.tsx": "in-session", // §95 카톡형 상대 프로필 시트(UX D-138)
+  "src/components/LeaveTrainingDialog.tsx": "in-session", // T-BACK1 뒤로가기 확인 창
   "src/components/MessengerStartNotice.tsx": "pre-session", // UX-022 start-notice(T187)
   "src/components/ScenarioPanelGroups.tsx": "not-in-session", // 시나리오 선택 판 묶음(UX D-141) — 세션 전
   "src/components/TrainingPrepScreen.tsx": "not-in-session", // 훈련 준비 대기 화면(UX D-141 · §97.7) — 세션 전
@@ -119,8 +120,8 @@ test("[T187/G436] 세션 표면 등록부 = src/components/*.tsx ∪ src/app/ses
   // → 2026-10-27 33(+OneUiCallControls — One UI 9 통화 버튼 묶음) → 35(+CallExtraSheets · IosCallControls — 통화 부가 기능 · iOS 26)
   // → BA-1 2026-11-01 36(+BankAppOverlay — 통화 중 훈련용 홈 · 내 은행 앱) → 2026-11-01 37(+LogoutButton — 훈련 유형 선택 하단 로그아웃) → §142 38(+CallLegScreens — 통화 사이 화면)
   // → 2026-11-07 40(+BankAuthSheet · WithdrawAccountSheet — 이체 생체 인증 · 출금 계좌 선택 시트) → 2026-11-08 41(+CardAccountFields — 카드 거래 은행 · 잔액 칸)
-  // → §144 42(+VoiceProfileList — 저장한 목소리 목록) → §143.22 43(+CloneWarmWait — 목소리 준비 대기 화면) → W6+c 44(+ChallengeCustomFields)
-  assert.equal(Object.keys(SESSION_SURFACE_REGISTRY).length, 44);
+  // → §144 42(+VoiceProfileList — 저장한 목소리 목록) → §143.22 43(+CloneWarmWait — 목소리 준비 대기 화면) → W6+c 44(+ChallengeCustomFields) → T-BACK1 45(+LeaveTrainingDialog — 뒤로가기 확인 창)
+  assert.equal(Object.keys(SESSION_SURFACE_REGISTRY).length, 45);
 });
 
 // ── G451 — 등록부 2벌(G436 · T86)이 최상위 `src/components/*.tsx`만 훑으므로, 하위 디렉터리에 컴포넌트를 두면
@@ -231,7 +232,7 @@ function allInSessionViolations(file: string, code: string): string[] {
 // ── G437 · G439 · G440 본 게이트 ───────────────────────────────────────────────────────────
 test("[T187/G437] 세션 중 파일·문면 모듈의 렌더 가능 텍스트에 표식 낱말 0 · 표식 컴포넌트 import 0", () => {
   const files = scopeFiles();
-  assert.equal(files.length, 25, "범위 = in-session 18(2026-11-07 +BankAuthSheet · WithdrawAccountSheet · +CallExtraSheets · IosCallControls 2026-10-27 · T190-1 +PhoneIcon · 2026-10-18 +AudioDebugPanel · §94 +ThemeDebugPanel · §95 +MessengerProfileSheet · §123 +VoiceTalkDialScreen · 2026-10-27 +OneUiCallControls · BA-1 +BankAppOverlay · §142 +CallLegScreens) + mixed 3(§121.4 +MessengerChatRoom) + 문면 모듈 4");
+  assert.equal(files.length, 26, "범위 = in-session 19(T-BACK1 +LeaveTrainingDialog ·2026-11-07 +BankAuthSheet · WithdrawAccountSheet · +CallExtraSheets · IosCallControls 2026-10-27 · T190-1 +PhoneIcon · 2026-10-18 +AudioDebugPanel · §94 +ThemeDebugPanel · §95 +MessengerProfileSheet · §123 +VoiceTalkDialScreen · 2026-10-27 +OneUiCallControls · BA-1 +BankAppOverlay · §142 +CallLegScreens) + mixed 3(§121.4 +MessengerChatRoom) + 문면 모듈 4");
   assert.deepEqual(files.flatMap((f) => markerViolations(f, read(f))), []);
 });
 

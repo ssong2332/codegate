@@ -60,6 +60,8 @@ import { fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFo
 import { enoughDemandBalance } from "@/lib/bankapp/withdrawAccounts";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import MessengerProfileSheet from "@/components/MessengerProfileSheet";
+import LeaveTrainingDialog from "@/components/LeaveTrainingDialog";
+import { useBackGuard, useBackLayer } from "@/lib/session/useBackGuard";
 import VoiceTalkDialScreen from "@/components/VoiceTalkDialScreen";
 import MessengerStartNotice from "@/components/MessengerStartNotice";
 import { closePrimedCallAudio, primeCallAudio } from "@/lib/realtime/callAudio";
@@ -640,13 +642,31 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
     }
   };
 
+  // T-BACK1(판정표 BK6) — 단독 대화방의 뒤로가기: 겹친 화면 하나 닫기 → 확인 창 → [끝내기] = 훈련 종료 버튼과 같은 경로.
+  // 통화 위에 겹친 대화방(`inCall`)은 통화 화면의 가드가 맡는다(가드 꺼짐). 결과로 나갈 때는 가드 항목을 걷고 replace한다(BK5).
+  const chatGuard = useBackGuard({
+    active: !inCall && pageState === "ready" && scenario !== null,
+    callEnded: chatEnded || startNotice === "ended-footer",
+    onLeave: () => handleEndTraining(),
+    onProceed: () => void goToEnd(),
+  });
+  const goToEnd = async () => {
+    await chatGuard.release();
+    router.replace("/session/end");
+  };
+  const leaveDialog = <LeaveTrainingDialog open={chatGuard.confirmOpen} onKeepGoing={chatGuard.keepGoing} onLeave={chatGuard.leave} />;
+  // BK1 — 대화방 안의 겹친 화면(프로필 · 사진 고르기 · 가짜 사이트/이체 화면)은 뒤로가기가 하나씩 닫는다.
+  useBackLayer(profileOpen, () => setProfileOpen(false));
+  useBackLayer(plusSheetOpen, () => setPlusSheetOpen(false));
+  useBackLayer(fakeLanding !== null, () => setFakeLanding(null));
+
   const handleEndTraining = () => {
     // §121.7 — 통화 위 대화방이면 통화 화면의 종료 순서(전사 제출 → 종료)를 탄다.
     if (duringCall) {
       duringCall.onEndTraining();
       return;
     }
-    router.push("/session/end");
+    void goToEnd();
   };
 
   // T187(§72.5 D2) — 시작 전 고지 확인. 기록은 새 키(`markStartNoticeAcknowledged`)에만 쓴다 —
@@ -823,6 +843,7 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
   // (구독도 아직 0). ⛔ 아래 채팅 return 안에 고지·축약판을 두지 않는다(AC-088 (e) · G444 ③).
   if (startNotice === "show") {
     return (
+      <>
       <MessengerStartNotice
         surface={surface}
         // T190-8a(§74.22 (2) · OQ-52 (ㄴ)) — "전화로 확인" 버튼과 같은 술어. T194-a(§84.4.1 C-2 · D-124 ②) — 세션 단위 값.
@@ -831,6 +852,8 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
         onEndTraining={handleEndTraining}
         skinPicker={{ value: messengerSkin, source: skinSource, onChange: handleChooseSkin }}
       />
+      {leaveDialog}
+      </>
     );
   }
 
@@ -843,7 +866,7 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
           대화가 종료되었습니다.
         </p>
         <div className="w-full max-w-xs">
-          <Button type="button" onClick={() => router.push("/session/end")}>
+          <Button type="button" onClick={() => void goToEnd()}>
             결과 확인하러 가기
           </Button>
         </div>
@@ -1230,7 +1253,7 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
                   ? scammerLeftDuringCall
                     ? duringCall.onScammerLeft()
                     : duringCall.onEndTraining()
-                  : router.push("/session/end")
+                  : void goToEnd()
               }
             >
               결과 확인하러 가기
@@ -1542,6 +1565,7 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
           {...(voiceTalkCall === "ringing" ? { onEnd: () => setVoiceTalkCall(null) } : {})}
         />
       )}
+      {leaveDialog}
     </main>
     </div>
   );

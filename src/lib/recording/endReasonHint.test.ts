@@ -103,7 +103,7 @@ test("[G512 · C4-3 → C5] 힌트는 공통 종료 함수 E6 한 곳 — 래치
   const hintAt = body.indexOf("if (sessionId) setPendingEndReason(sessionId, ending.reason);");
   assert.ok(hintAt >= 0, "공통 종료 함수에 래치 사유 힌트가 없다");
   assert.ok(body.indexOf("await flushTranscript();") < hintAt, "힌트가 전사 flush 앞이다(§79.9 E5 → E6)");
-  assert.ok(hintAt < body.lastIndexOf('router.push("/session/end")'), "힌트가 이동 뒤다 — 종료 화면이 못 읽는다");
+  assert.ok(hintAt < body.lastIndexOf("void goToEnd();"), "힌트가 이동 뒤다 — 종료 화면이 못 읽는다");
   const effectStart = src.indexOf("autoEndedRef.current = true;");
   const effectEnd = src.indexOf("}, [callMode, phase, elapsedSec, maxSessionMs]);");
   assert.ok(effectStart > 0 && effectEnd > effectStart, "실시간 한도 effect를 찾지 못했다");
