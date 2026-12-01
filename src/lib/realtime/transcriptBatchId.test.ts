@@ -20,11 +20,11 @@ test("[전사 재전송] 제출마다 새 batch ID(서버 허용 형식) · 이�
   assert.match(read("src/lib/api/submitRealtimeTranscript.ts"), /withTranscriptBatchId\(request\)/);
 });
 
-test("[SEC-08] 10분 재연결 · 이어받기는 새 발급을 쓰지 않는다 — 발급 호출부는 useRealtimeCall 5곳뿐(미리 받기 · 받기 · 폴백 보관 · 화면 복귀 · 다음 레그)", () => {
+test("[SEC-08] 10분 재연결 · 이어받기는 새 발급을 쓰지 않는다 — 발급 호출부는 useRealtimeCall 6곳뿐(미리 받기 · 받기 · 폴백 보관 · 화면 복귀 · 다음 레그 · 다음 레그 미리 받기 T-TTS4 LP1)", () => {
   for (const p of ["src/lib/realtime/GeminiVoiceSession.tsx", "src/lib/realtime/liveResume.ts"]) {
     // 주석 언급은 제외 — import · 호출만 본다.
     assert.equal(/createRealtimeCall\(|import \{[^}]*createRealtimeCall/.test(read(p)), false, `${p}가 발급을 부른다`);
   }
   const hook = read("src/lib/realtime/useRealtimeCall.ts");
-  assert.equal(hook.match(/createRealtimeCall\(\{ sessionId \}\)/g)?.length, 5);
+  assert.equal(hook.match(/createRealtimeCall\(\{ sessionId \}\)/g)?.length, 6);
 });

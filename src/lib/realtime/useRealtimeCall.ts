@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRealtimeCall } from "@/lib/api";
 import type { CreateRealtimeCallResponse } from "@/lib/api";
-import { createPrefetchSlot, type PrefetchSlot } from "./prefetchFreshness";
+import { createLegPrefetchSlot, createPrefetchSlot, type PrefetchSlot } from "./prefetchFreshness";
 import { toFallbackCredentials } from "./fallbackCredentials";
 import { LIVE_MIC_CONSTRAINTS, liveMicHandoff, requestMicrophone, stopStream } from "./micHandoff";
 import { markCallSetup, markCredentialsPrefetched, resetCallSetupMarks } from "./liveLatency";
@@ -76,6 +76,8 @@ export type RealtimeCallControls = {
    * 새 세션이 마운트되자마자 그 신호로 닫히기 때문). 상태는 `reconnecting`(화면 phase 유지 · 종료 셸 0).
    */
   suspendForLeg: () => void;
+  /** T-TTS4 결함 B(판정표 LP1) — 서버가 다음 통화를 연 직후(`startCallLeg` connected) 벨 · 연결음 동안 그 통화의 자격을 받아 두고 Chirp를 데운다. 상태 무변경. */
+  prefetchLeg: (sessionId: string) => void;
   /** §142 — 서버가 다음 통화를 연 뒤(`startCallLeg` connected) 새 자격증명으로 다음 인물의 Live 세션을 띄운다. 실패 = `error`(텍스트로 이어감). */
   startLeg: (sessionId: string) => Promise<void>;
   /** RealtimeVoiceSession이 올려주는 콜백들. */
@@ -146,6 +148,21 @@ export function useRealtimeCall(): RealtimeCallState & RealtimeCallControls {
       });
     }
     return prefetchSlotRef.current;
+  }, []);
+  // T-TTS4 결함 B(판정표 LP · `prefetchFreshness.ts`) — 다통화 다음 통화 전용 슬롯(레그마다 새 키). 복제 통화 데우기는 하지 않는다(종전 그대로).
+  const legSlotRef = useRef<PrefetchSlot<CreateRealtimeCallResponse> | null>(null);
+  const getLegSlot = useCallback((): PrefetchSlot<CreateRealtimeCallResponse> => {
+    legSlotRef.current ??= createLegPrefetchSlot<CreateRealtimeCallResponse>({
+      mint: (sessionId) =>
+        createRealtimeCall({ sessionId }).then((issued) => {
+          if (issued.speechTts && mountedRef.current) speechTtsHandoff.start(issued.speechTts);
+          return issued;
+        }),
+      now: () => Date.now(),
+      staleMs: PREFETCH_STALE_MS,
+      isAlive: () => mountedRef.current,
+    });
+    return legSlotRef.current;
   }, []);
   // 안정적인 콜백(useCallback [])에서 현재 status를 읽기 위한 미러 — setState 업데이터 안에서
   // 다른 setState를 호출하는(순수하지 않은) 패턴을 피하려고 둔다. 렌더 중이 아니라 effect에서
@@ -363,10 +380,14 @@ export function useRealtimeCall(): RealtimeCallState & RealtimeCallControls {
     setIsUserSpeaking(false);
   }, []);
 
+  const prefetchLeg = useCallback((sessionId: string) => getLegSlot().prefetch(sessionId), [getLegSlot]);
+
   const startLeg = useCallback(async (sessionId: string) => {
     if (statusRef.current !== "reconnecting") return;
     try {
-      const issued = await createRealtimeCall({ sessionId });
+      const taken = await getLegSlot().take(sessionId); // LP2 · LP3
+      if (!mountedRef.current || statusRef.current !== "reconnecting") return;
+      const issued = taken.issued ?? (await createRealtimeCall({ sessionId }));
       if (!mountedRef.current || statusRef.current !== "reconnecting") return;
       if (issued.isMock || issued.provider !== "gemini" || !issued.geminiToken) {
         setCredentials(toFallbackCredentials(issued));
@@ -381,7 +402,7 @@ export function useRealtimeCall(): RealtimeCallState & RealtimeCallControls {
       setStatus("error");
       setErrorMessage(SCREEN_OFF_COPY.reconnectFailed);
     }
-  }, []);
+  }, [getLegSlot]);
 
   const handleActive = useCallback(() => {
     if (mountedRef.current) setStatus("active");
@@ -436,6 +457,7 @@ export function useRealtimeCall(): RealtimeCallState & RealtimeCallControls {
     stop,
     reconnect,
     suspendForLeg,
+    prefetchLeg,
     startLeg,
     handleActive,
     handleEnded,

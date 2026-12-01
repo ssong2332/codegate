@@ -136,3 +136,55 @@ test("[SC] 문장 단위 자르기 — 쉼표 · 25자로 안 자르고 문장 �
   assert.ok(t && t.chunk.length <= 200 && t.chunk.length > 150 && !t.chunk.endsWith(" "));
   assert.equal(takeSentenceChunk("   ", true), null);
 });
+
+// T-TTS4 결함 A 판정표 SC5 — 문장 끝 없는 꼬리가 턴 끝(endTurn) 없이 남으면(Live가 turnComplete 없이 멈춤 · 꼬리 자막이 turnComplete 뒤에 옴)
+// 종전엔 busy()가 영영 true → 세션 게이트 타이머가 `if (cloneTts?.busy()) return`에서 멈춰 stall이 안 나가고 마이크도 닫힌 채,
+// 타이핑은 큐(`clientTurnQueue` modelTurnActive)에 쌓였다가 나중에 한꺼번에 답을 받았다. 이제 새 글이 IDLE ms 동안 없으면 남은 글을 보낸다.
+test("[SC5] 문장 끝 없는 꼬리 + 턴 끝 없음 = 새 글이 끊긴 뒤 보낸다(busy가 풀리고 onIdle)", async () => {
+  const calls: string[] = [];
+  const ev = { idle: 0 };
+  const s = new SpeechTtsStream(
+    "https://x/speechTts",
+    "tok",
+    { onPcm: () => {}, onFatal: () => {}, onIdle: () => ev.idle++, guard: (t) => t },
+    takeSentenceChunk,
+    async (_u, init) => {
+      calls.push(JSON.parse(String(init.body)).text);
+      return pcmResponse([[0, 0]]);
+    },
+    20,
+  );
+  s.push("네 고객님 말씀하세요");
+  assert.deepEqual(calls, []); // SC4 — 아직은 기다린다
+  await new Promise((r) => setTimeout(r, 60));
+  await tick(); await tick(); await tick();
+  assert.deepEqual(calls, ["네 고객님 말씀하세요"]);
+  assert.equal(s.busy(), false);
+  assert.equal(ev.idle, 1);
+});
+
+test("[SC5] 자막 조각 사이(IDLE 미만)에는 자르지 않는다 · cancel 뒤엔 보내지 않는다", async () => {
+  const calls: string[] = [];
+  const s = new SpeechTtsStream(
+    "https://x/speechTts",
+    "tok",
+    { onPcm: () => {}, onFatal: () => {}, onIdle: () => {}, guard: (t) => t },
+    takeSentenceChunk,
+    async (_u, init) => {
+      calls.push(JSON.parse(String(init.body)).text);
+      return pcmResponse([[0, 0]]);
+    },
+    40,
+  );
+  s.push("네 고객");
+  await new Promise((r) => setTimeout(r, 10));
+  s.push("님 말씀하세요");
+  await new Promise((r) => setTimeout(r, 15));
+  assert.deepEqual(calls, []);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(calls, ["네 고객님 말씀하세요"]);
+  s.push("남은 말");
+  s.cancel();
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(calls, ["네 고객님 말씀하세요"]);
+});

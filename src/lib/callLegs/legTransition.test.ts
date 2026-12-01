@@ -270,3 +270,23 @@ test("[CS 재현] 통화 사이 화면이 셸을 덮으면 셸은 inert(가려�
   const page = read("src/app/session/play/page.tsx");
   assert.ok(page.includes("inert={chatOpen || smsOverlayOpen || bankAppOpen || legScreenCoversCallShell(legScreen.kind) ? true : undefined}"));
 });
+
+// T-TTS4 결함 B 판정표 LP(`prefetchFreshness.ts` createLegPrefetchSlot) — 다음 통화도 벨 · 연결음 동안 자격을 받아 둔다.
+test("[LP 배선] 서버가 다음 통화를 열면 바로 미리 받기 · 받기(startLeg)는 레그 슬롯에서 꺼내고 없을 때만 발급 · 복제 데우기 0", () => {
+  const page = read("src/app/session/play/page.tsx");
+  const open = page.slice(page.indexOf("const openNextLeg = async"), page.indexOf("const beginLegTransition = async"));
+  const connected = open.indexOf('if (result.status === "connected") {');
+  const pre = open.indexOf("realtime.prefetchLeg(sessionId);");
+  assert.ok(connected >= 0 && pre > connected, "connected 직후 미리 받기");
+  // 받기 화면(incoming) · 연결음(dial) · 넘김(transfer) 어느 갈래보다 먼저다.
+  for (const anchor of ['if (action === "callback") {', 'if (action === "dial") {', 'connectLeg(labelAfterLegConnect(']) {
+    assert.ok(pre < open.indexOf(anchor), anchor);
+  }
+  const hook = read("src/lib/realtime/useRealtimeCall.ts");
+  const startLeg = hook.slice(hook.indexOf("const startLeg = useCallback"), hook.indexOf("const handleActive"));
+  assert.ok(startLeg.indexOf("await getLegSlot().take(sessionId)") >= 0);
+  assert.ok(startLeg.indexOf("await getLegSlot().take(sessionId)") < startLeg.indexOf("taken.issued ?? (await createRealtimeCall({ sessionId }))"));
+  const legSlot = hook.slice(hook.indexOf("const getLegSlot = useCallback"), hook.indexOf("const statusRef"));
+  assert.ok(legSlot.includes("speechTtsHandoff.start(issued.speechTts)"));
+  assert.ok(!legSlot.includes("cloneTtsHandoff"), "복제 통화 데우기는 레그 경로에 넣지 않는다");
+});

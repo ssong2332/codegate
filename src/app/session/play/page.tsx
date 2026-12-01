@@ -1961,6 +1961,8 @@ export default function SessionCallPage() {
       if (!endCallMountedRef.current) return;
       if (result.status === "connected") {
         setLegRejoin(result.rejoin ?? null);
+        // T-TTS4 결함 B(판정표 LP1) — 벨 · 연결음 동안 이 통화의 자격을 받아 둔다(첫 통화의 `realtime.prefetch`와 같은 이유 — 받기 뒤 발급 왕복 제거).
+        if (callMode === "realtime") realtime.prefetchLeg(sessionId);
         // 2026-11-07 — 연락처가 없으니 화면에는 번호가 보인다(`callDisplayNumber` 표 — 건 통화 = 건 번호).
         const shownNumber = callDisplayNumber({
           label: result.callerLabel,
