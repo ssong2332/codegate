@@ -118,9 +118,9 @@ test("[토큰] 봉인 → 열기 왕복 · 자격 모양 · 목소리 이름 · 
   const body = openGsvToken(c.token, KEY)!;
   assert.equal(body.kind, "tts");
   assert.equal(body.voice, chirpVoiceName("Aoede"));
-  assert.equal(body.rate, speechRate("card-company-impersonation"));
+  assert.equal(body.rate, 1.0, "T-VOICE1 — 전 시나리오 말 속도 1.0");
   assert.equal(body.charBudget, SPEECH_TTS_CHAR_BUDGET);
-  assert.equal(speechRate("kidnapping-threat"), 1.0);
+  for (const id of ["institutional-impersonation", "card-company-impersonation", "kidnapping-threat"]) assert.equal(speechRate(id), 1.0, id);
   assert.equal(openGsvToken(c.token, randomBytes(32).toString("base64")), null);
 });
 

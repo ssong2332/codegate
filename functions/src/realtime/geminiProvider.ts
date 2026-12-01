@@ -63,43 +63,66 @@ export const INPUT_TRANSCRIPTION_CONFIG = { languageHints: { languageCodes: ["ko
 // 성별 배정표**(`./scenarioVoice.ts`의 `SCENARIO_SPEAKER_GENDER`)가 풀을 먼저 고르고, sessionId
 // 해시는 그 풀 **안에서만** 결정론적으로 고른다. ⛔ 오늘은 각 풀이 1개뿐이라 해시가 사실상
 // 무의미해도 배열 구조를 유지한다 — 풀이 늘어도 호출부가 무변경이어야 한다.
-const FEMALE_VOICES = ["Aoede"] as const;
-const MALE_VOICES = ["Puck"] as const;
-/**
- * §142(D5 · 다통화 변형 전용) — 레그 화자 목소리 자리. 자리 0 = 위 기본 목소리(종전과 같다) · 자리 1~ = 같은 성별의 다른 인물.
- * ⚠️ 자리 1 이후 목소리의 한국어 품질은 실측 전이다(추정 — 확인: 확인 실측 세션 청취). 자리가 풀을 넘으면 끝 목소리로 둔다.
- */
-export const LEG_MALE_VOICES = ["Puck", "Charon", "Fenrir"] as const;
-export const LEG_FEMALE_VOICES = ["Aoede", "Kore", "Leda"] as const;
-export function pickLegVoiceName(gender: "male" | "female", slot: number): string {
-  const pool = gender === "male" ? LEG_MALE_VOICES : LEG_FEMALE_VOICES;
-  return pool[Math.min(Math.max(0, Math.floor(slot)), pool.length - 1)];
-}
-/** `notApplicable` 폴백 — 두 풀의 합집합이라 **오늘 동작과 바이트 단위로 동일**하다(회귀 0). */
-const GEMINI_VOICE_POOL = [...FEMALE_VOICES, ...MALE_VOICES] as const;
+// 2026-12-01 사용자 승인 판정표(T-VOICE1) — 시나리오 × 성별 → 후보 칸. 일반 통화는 Live 자막을 Chirp 3 HD가 읽으므로 같은 이름이 Chirp 이름이다.
+// ⛔ 절대 쓰지 않음: Puck · Fenrir · Sadachbia · Autonoe · Laomedeia · Leda · Zephyr · Pulcherrima(`voicePool.test.ts`가 고정).
+const MALE_POOL_BY_SCENARIO: Readonly<Record<string, readonly string[]>> = {
+  "institutional-impersonation": ["Alnilam", "Orus", "Charon"],
+  "prosecution-cooperation-call": ["Alnilam", "Orus", "Charon"],
+  "bank-security-verify-scam": ["Algieba", "Iapetus", "Schedar", "Sadaltager"],
+  "asset-protection-notice-call": ["Algieba", "Iapetus", "Schedar", "Sadaltager"],
+  "kidnapping-threat": ["Algenib", "Orus", "Charon"],
+  "reputation-blackmail-scam": ["Algenib", "Orus", "Charon"],
+};
+const FEMALE_POOL_BY_SCENARIO: Readonly<Record<string, readonly string[]>> = {
+  "loan-refinance-scam": ["Despina", "Erinome", "Gacrux", "Kore"],
+  "card-company-impersonation": ["Despina", "Erinome", "Gacrux", "Kore"],
+  "card-delivery-call": ["Despina", "Erinome", "Gacrux", "Kore"],
+  "tax-refund-scam": ["Erinome", "Gacrux", "Vindemiatrix", "Sulafat"],
+  "messenger-subsidy-smishing-sms": ["Erinome", "Gacrux", "Vindemiatrix", "Sulafat"],
+  "courier-customs-scam": ["Aoede", "Callirrhoe", "Sulafat", "Achernar"],
+};
+/** 표에 없는 화자 = 그 성별 후보의 합집합(남 8 · 여 9). */
+const MALE_UNION = ["Alnilam", "Orus", "Charon", "Algieba", "Iapetus", "Schedar", "Sadaltager", "Algenib"] as const;
+const FEMALE_UNION = ["Despina", "Erinome", "Gacrux", "Kore", "Vindemiatrix", "Sulafat", "Aoede", "Callirrhoe", "Achernar"] as const;
 
-/**
- * scenarioId(성별 배정) + sessionId(같은 풀 안에서 결정론적 선택)로 음성을 고른다(진짜
- * Math.random이 아님) — 같은 통화는 dev Strict Mode 이중 mount나 재연결로 이 함수가 여러 번
- * 불려도 항상 같은 목소리를 유지해야 한다(통화 중간에 상대 목소리가 바뀌면 몰입이 깨진다).
- *
- * ⚠️ `scenarioId`가 `notApplicable`이거나 표에 없으면 **두 풀의 합집합에서 고른다**(throw하지
- * 않는다 — 배선이 바뀌어 도달해도 통화를 죽이지 않는다, P-4 비차단 관례). 이 폴백은 도입 전
- * `pickGeminiVoiceName(sessionId)`의 동작과 바이트 단위로 동일하다.
- */
-export function pickGeminiVoiceName(
-  scenarioId: string,
-  sessionId: string,
-  // T194-a(§84.4.3) — 세션 단위로 이미 해석된 성별(`RealtimeCallInput.speakerGender`). 있으면 그 풀, 없으면 표(오늘 동작 그대로).
-  sessionSpeakerGender?: "male" | "female",
-): string {
-  const gender = sessionSpeakerGender ?? SCENARIO_SPEAKER_GENDER[scenarioId];
-  const pool = gender === "male" ? MALE_VOICES : gender === "female" ? FEMALE_VOICES : GEMINI_VOICE_POOL;
+function hashOf(sessionId: string): number {
   let hash = 0;
   for (let i = 0; i < sessionId.length; i++) {
     hash = (hash * 31 + sessionId.charCodeAt(i)) | 0;
   }
-  return pool[Math.abs(hash) % pool.length];
+  return Math.abs(hash);
+}
+
+/**
+ * 목소리 선택 — 칸 후보를 sessionId 해시로 돌려 놓은 순서([칸 후보(회전) → 같은 성별 합집합의 남은 것])에서 `slot` 번째.
+ * 같은 통화(같은 sessionId)는 재연결 · Strict Mode 이중 mount에도 같은 순서라 같은 목소리다(진짜 Math.random이 아님).
+ * 다통화(`callLeg.voiceSlot` = 같은 성별에서 처음 나온 인물 순서 · 같은 인물은 같은 slot)는 순서의 slot 번째라 **앞 통화와 겹치지 않는다**
+ * — 칸을 다 쓰면 합집합의 아직 안 쓴 것으로 넘어가고, 합집합도 넘으면 끝 목소리로 둔다(throw 없음).
+ * 성별이 없으면(`notApplicable` · 선택 부재) 두 성별 합집합에서 고른다(throw하지 않는다 — P-4 비차단 관례).
+ */
+function pickVoice(scenarioId: string, sessionId: string, gender: "male" | "female" | undefined, slot: number): string {
+  const union: readonly string[] = gender === "male" ? MALE_UNION : gender === "female" ? FEMALE_UNION : [...FEMALE_UNION, ...MALE_UNION];
+  const cell = (gender === "male" ? MALE_POOL_BY_SCENARIO : gender === "female" ? FEMALE_POOL_BY_SCENARIO : {})[scenarioId] ?? union;
+  const start = hashOf(sessionId) % cell.length;
+  const order = [...cell.slice(start), ...cell.slice(0, start), ...union.filter((v) => !cell.includes(v))];
+  return order[Math.min(Math.max(0, Math.floor(slot)), order.length - 1)];
+}
+
+/** §142(D5 · 다통화 레그) — 레그 화자 목소리. slot 0 = 첫 인물 · 1~ = 같은 성별의 다른 인물(앞 통화 목소리를 뺀다). */
+export function pickLegVoiceName(scenarioId: string, sessionId: string, gender: "male" | "female", slot: number): string {
+  return pickVoice(scenarioId, sessionId, gender, slot);
+}
+
+/** 1번째 통화(또는 다통화가 아닌 통화)의 목소리 = slot 0. */
+export function pickGeminiVoiceName(
+  scenarioId: string,
+  sessionId: string,
+  // T194-a(§84.4.3) — 세션 단위로 이미 해석된 성별(`RealtimeCallInput.speakerGender`). 있으면 그 성별, 없으면 표.
+  sessionSpeakerGender?: "male" | "female",
+): string {
+  const assigned = SCENARIO_SPEAKER_GENDER[scenarioId];
+  const gender = sessionSpeakerGender ?? (assigned === "male" || assigned === "female" ? assigned : undefined);
+  return pickVoice(scenarioId, sessionId, gender, 0);
 }
 
 /**
@@ -246,7 +269,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
 
     // §142(D5) — 다통화 레그는 레그 목소리 자리(같은 인물 = 같은 목소리). 부재 = 종전. T-TTS2: 같은 이름이 Chirp 합성 목소리 이름이 된다.
     const voiceName = input.callLeg && speakerGender
-      ? pickLegVoiceName(speakerGender, input.callLeg.voiceSlot)
+      ? pickLegVoiceName(input.scenarioId, input.sessionId, speakerGender, input.callLeg.voiceSlot)
       : pickGeminiVoiceName(input.scenarioId, input.sessionId, speakerGender);
     const client = new GoogleGenAI({ apiKey: this.apiKey });
     const now = Date.now();

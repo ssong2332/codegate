@@ -380,28 +380,28 @@ test("pickGeminiVoiceName: notApplicable 시나리오는 서로 다른 sessionId
 });
 
 // ── [P-5] §50.10 프로브 — 라이브 0회, 순수 함수만으로 완료 증거를 만든다 ──────────────────────
-test("[P-5] pickGeminiVoiceName: 남성 배정 시나리오는 sessionId 100개 전부 같은 음성이다(§50.10 P-5)", () => {
+test("[P-5] pickGeminiVoiceName: 남성 배정 시나리오는 sessionId 100개가 판정표 칸(Algenib · Orus · Charon) 안에서만 나온다(T-VOICE1)", () => {
   const results = new Set<string>();
   for (let i = 0; i < 100; i++) {
     results.add(pickGeminiVoiceName("kidnapping-threat", `p5-${i}`));
   }
-  assert.deepEqual([...results], ["Puck"], `100개 세션 중 Puck 아닌 값이 섞였다: ${[...results]}`);
+  assert.deepEqual([...results].sort(), ["Algenib", "Charon", "Orus"]);
 });
 
-test("[P-5] pickGeminiVoiceName: 여성 배정 시나리오는 sessionId 100개 전부 같은 음성이다(§50.10 P-5)", () => {
+test("[P-5] pickGeminiVoiceName: 여성 배정 시나리오는 sessionId 100개가 판정표 칸(Erinome · Gacrux · Vindemiatrix · Sulafat) 안에서만 나온다(T-VOICE1)", () => {
   const results = new Set<string>();
   for (let i = 0; i < 100; i++) {
     results.add(pickGeminiVoiceName("tax-refund-scam", `p5-${i}`));
   }
-  assert.deepEqual([...results], ["Aoede"], `100개 세션 중 Aoede 아닌 값이 섞였다: ${[...results]}`);
+  assert.deepEqual([...results].sort(), ["Erinome", "Gacrux", "Sulafat", "Vindemiatrix"]);
 });
 
-test("[P-5] pickGeminiVoiceName: notApplicable 시나리오는 sessionId 100개에서 두 후보가 모두 나온다(§50.10 P-5, 오늘 동작 보존)", () => {
+test("[P-5] pickGeminiVoiceName: notApplicable 시나리오(성별 없음)는 남녀 합집합 17개에서 고른다(T-VOICE1)", () => {
   const results = new Set<string>();
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 400; i++) {
     results.add(pickGeminiVoiceName("family-accident-deepvoice", `p5-na-${i}`));
   }
-  assert.deepEqual([...results].sort(), ["Aoede", "Puck"]);
+  assert.ok(results.size >= 2 && !results.has("Puck"), `${[...results]}`);
 });
 
 // §59.6 — createRealtimeCall 응답 liveTools 필드(도구 이름의 하향 전달, G385/G386).
