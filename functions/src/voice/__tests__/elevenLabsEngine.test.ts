@@ -89,8 +89,8 @@ test("[U2] 장부 날짜 = 한국 날짜(UTC+9) · 시작 판정과 더하기가
 const IDS = { male: ["M1", "M2"], female: ["F"] };
 test("[EV0~EV4] ElevenLabs 목소리 고르기", () => {
   // 2026-12-01 메인 확인 값 — 무료 요금제(Q10) 후보 풀: 계정 소유(목소리 디자인) + premade. 라이브러리 목소리 0.
-  const M = ["Qth9SqHuJ1puUgByMJBP", "IKne3meq5aSn9XLyUdCD", "cjVigY5qzO86Huf0OWal"];
-  const F = ["A62JosFZ7SuIuedWZbbv", "EXAVITQu4vr4xnSDxMaL", "Xb7hH8MSUJpSbSDYk0k2", "cgSgspJ2msm6clMCkdW9"];
+  const M = ["O0vfNb89mnHJ9WzjevXh", "IKne3meq5aSn9XLyUdCD", "cjVigY5qzO86Huf0OWal"];
+  const F = ["vlK30ZM4lnS1CH5cPiJp", "EXAVITQu4vr4xnSDxMaL", "Xb7hH8MSUJpSbSDYk0k2", "cgSgspJ2msm6clMCkdW9"];
   assert.deepEqual(ELEVENLABS_VOICE_IDS, { male: M, female: F });
   assert.equal(elevenLabsVoicesConfigured(), true);
   assert.equal(elevenLabsVoicesConfigured({ male: [], female: [""] }), false, "EV0 · EL0 — 다 비면 늘 Chirp");
