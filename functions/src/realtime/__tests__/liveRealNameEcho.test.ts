@@ -123,3 +123,13 @@ test("[L4] Live 프롬프트 — 상대가 말한 이름을 되풀이하지 않�
     assert.ok(!base.includes(LIVE_CALL_USER_NAME_RULE), `${id}: 폴백 · 오프닝 · 메신저에는 없다`);
   }
 });
+
+test("[L4 판정표 G] 거래 은행 답이 은행 이름이 아니거나 처음 듣는 이름이면 이름 없이 한 번만 되묻고, 그 뒤엔 넘어간다", () => {
+  const rule = LIVE_CALL_USER_NAME_RULE;
+  assert.match(rule, /은행 이름이 아니거나[^.]*처음 듣는 은행 이름이면/, "G2 · G3 조건");
+  assert.match(rule, /되풀이하지 말고[^.]*한 번만 되묻는다/, "G2 · G3 — 이름 없이 1회");
+  assert.match(rule, /되묻기 줄의 예외/, "L5 '알아들었으면 되묻지 말라'보다 앞선다");
+  assert.match(rule, /더 캐묻지 말고[^.]*다음 단계로 넘어간다/, "G4 — 막다른 대화 0");
+  assert.match(rule, /거부하거나 의심하는 말은 이 되묻기의 대상이 아니다/, "G5");
+  assert.deepEqual(realNamesIn(rule), [], "되묻기 예시에도 실제 이름 0");
+});
