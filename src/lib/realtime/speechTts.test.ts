@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SpeechTtsStream } from "./speechTts.ts";
-import { createCloneTtsHandoff, takeTtsChunk } from "./cloneTts.ts";
+import { SpeechTtsStream, takeSentenceChunk } from "./speechTts.ts";
+import { createCloneTtsHandoff } from "./cloneTts.ts";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -25,7 +25,7 @@ function make(respond: (body: { text?: string; warm?: boolean }, signal: AbortSi
     "https://x/speechTts",
     "tok",
     { onPcm: (p) => pcm.push(p), onFatal: (w) => ev.fatal.push(w), onIdle: () => ev.idle++, guard: (t) => t },
-    takeTtsChunk,
+    takeSentenceChunk,
     async (_u, init) => {
       const b = JSON.parse(String(init.body));
       calls.push(b);
@@ -100,7 +100,7 @@ test("[F3 · F2] 한 조각 실패는 건너뜀 · 연속 3조각 실패 = onFat
 });
 
 test("넘겨받기(판정표 HO)가 일반 스트림에도 같은 모양으로 돈다", async () => {
-  const h = createCloneTtsHandoff((url, token, hh) => new SpeechTtsStream(url, token, hh, takeTtsChunk, async () => new Response(null, { status: 204 })));
+  const h = createCloneTtsHandoff((url, token, hh) => new SpeechTtsStream(url, token, hh, takeSentenceChunk, async () => new Response(null, { status: 204 })));
   h.start({ url: "u", token: "t" });
   const got = h.claim("t");
   assert.ok(got);
@@ -115,7 +115,24 @@ test("[배선] 세션 · 훅 · 타입이 speechTts를 같은 변수로 · 실�
   assert.match(sess, /outputContext\.createBuffer\(1, samples\.length, ttsSampleRate\)/);
   assert.match(sess, /if \(!ok\) fallbackToLive\("connect"\); \/\/ F1/);
   assert.match(sess, /cloneTts = null;\n\s+scheduleGateClose\(\);/);
-  assert.match(norm("./speechTtsHandoff.ts"), /new SpeechTtsStream\(url, token, h, takeTtsChunk\)/);
+  assert.match(norm("./speechTtsHandoff.ts"), /new SpeechTtsStream\(url, token, h, takeSentenceChunk\)/);
   assert.match(norm("./useRealtimeCall.ts"), /speechTtsHandoff\.start\(issued\.speechTts\)/);
   assert.match(norm("../api/types.ts"), /speechTts\?: \{ url: string; token: string; sampleRate: number \}/);
+});
+
+test("[SC] 문장 단위 자르기 — 쉼표 · 25자로 안 자르고 문장 끝까지(표 SC1~SC4)", () => {
+  // SC1 — 첫 조각도 쉼표에서 안 자른다(실통화 2~7자 조각의 재현)
+  assert.deepEqual(takeSentenceChunk("네, 맞습니다, 확인해 드릴게요. 잠시만요", false), { chunk: "네, 맞습니다, 확인해 드릴게요.", rest: " 잠시만요" });
+  // 숫자 사이 점은 문장 끝이 아니다
+  assert.deepEqual(takeSentenceChunk("이율은 3.5퍼센트입니다. 다음", false), { chunk: "이율은 3.5퍼센트입니다.", rest: " 다음" });
+  // …?! 한 덩어리
+  assert.equal(takeSentenceChunk("정말요?! 네", false)?.chunk, "정말요?!");
+  // SC4 — 문장 끝 없음 = 기다림 · SC2 — 턴 끝이면 전부
+  assert.equal(takeSentenceChunk("아직 말하는 중이고", false), null);
+  assert.deepEqual(takeSentenceChunk("아직 말하는 중이고", true), { chunk: "아직 말하는 중이고", rest: "" });
+  // SC3 — 200자 넘으면 마지막 공백 앞에서
+  const long = "가나다 ".repeat(80);
+  const t = takeSentenceChunk(long, false);
+  assert.ok(t && t.chunk.length <= 200 && t.chunk.length > 150 && !t.chunk.endsWith(" "));
+  assert.equal(takeSentenceChunk("   ", true), null);
 });

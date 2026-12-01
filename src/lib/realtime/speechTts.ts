@@ -9,7 +9,39 @@
 // | F3 | 한 조각 실패(429 · 시간 초과 · 5xx · 네트워크)    | 그 조각만 건너뜀(실패 연속 수 +1) · 다음 조각 진행 |
 // 조각 성공 = 첫 PCM을 받음. 끼어들기(cancel)로 끊긴 요청은 실패로 세지 않는다.
 // 값 import 0 — 루트 시험이 Node 타입 지우기로 이 파일을 직접 읽는다(상대 값 import는 확장자 없이 못 푼다). 자르기 함수는 생성자로 받는다.
-import type { CloneTtsHandlers, takeTtsChunk as TakeTtsChunk } from "./cloneTts.ts";
+import type { CloneTtsHandlers } from "./cloneTts.ts";
+
+// T-TTS3 ① 자르기 판정표 SC(일반 통화 Chirp 전용 — 복제 GSV의 표 C `takeTtsChunk`는 무변경). 조각마다 억양이 새로 시작해 어색하다(실통화 조각 2~7자 다수) →
+// 문장이 끝날 때까지 모아 한 번에 합성한다.
+// | 행  | 조건                                    | 자르는 곳 |
+// | SC1 | `.?!…` 또는 줄바꿈(숫자 사이 `.`은 제외)       | 그 문장 끝까지(첫 조각도 같다 — 쉼표 · 25자 자르기 없음) |
+// | SC2 | 턴 끝(`final`)                            | 남은 글 전부 |
+// | SC3 | 문장 끝이 없이 200자 넘음(서버 상한 400자 · Chirp 5,000바이트 안) | 200자 앞 마지막 공백(없으면 200자) |
+// | SC4 | 위 어디에도 안 닿음                          | 자르지 않고 기다린다 |
+export const SPEECH_SENTENCE_MAX_CHARS = 200;
+const SENTENCE_END = /[.?!…。？！\n]/;
+export function takeSentenceChunk(buffer: string, final: boolean): { chunk: string; rest: string } | null {
+  const text = buffer.replace(/^\s+/, "");
+  if (!text) return null;
+  let cut = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (SENTENCE_END.test(ch)) {
+      if (ch === "." && /\d/.test(text[i - 1] ?? "") && /\d/.test(text[i + 1] ?? "")) continue; // 3.5 · 1.2
+      while (i + 1 < text.length && SENTENCE_END.test(text[i + 1])) i++; // …, ?! 한 덩어리
+      cut = i + 1;
+      break;
+    }
+    if (i + 1 >= SPEECH_SENTENCE_MAX_CHARS) {
+      const sp = text.lastIndexOf(" ", i);
+      cut = sp > 0 ? sp : i + 1;
+      break;
+    }
+  }
+  if (cut < 0) return final ? { chunk: text.trim(), rest: "" } : null;
+  const chunk = text.slice(0, cut).trim();
+  return chunk ? { chunk, rest: text.slice(cut) } : null;
+}
 
 export const SPEECH_TTS_OPEN_TIMEOUT_MS = 8_000; // F1(추정값 — P4 실통화 측정으로 재결정)
 export const SPEECH_TTS_MAX_FAILS = 3; // F2
@@ -31,10 +63,10 @@ export class SpeechTtsStream {
   private readonly url: string;
   private readonly token: string;
   private readonly doFetch: FetchLike;
-  private readonly take: typeof TakeTtsChunk;
+  private readonly take: (buffer: string, final: boolean, first: boolean) => { chunk: string; rest: string } | null;
 
   // 매개변수 속성은 쓰지 않는다 — 루트 시험이 Node 타입 지우기(--experimental-strip-types)로 돈다.
-  constructor(url: string, token: string, handlers: CloneTtsHandlers, take: typeof TakeTtsChunk, doFetch?: FetchLike) {
+  constructor(url: string, token: string, handlers: CloneTtsHandlers, take: (buffer: string, final: boolean, first: boolean) => { chunk: string; rest: string } | null, doFetch?: FetchLike) {
     this.take = take;
     this.url = url;
     this.token = token;

@@ -1,5 +1,6 @@
 export * from "./types";
 export { createVoiceClone } from "./createVoiceClone";
+export { wakeCallBackend } from "./wakeCallBackend";
 export { warmCloneEngine, warmCloneEngineByLink, type CloneWarmPhase } from "./warmCloneEngine";
 export { createSession } from "./createSession";
 export { sendMessage } from "./sendMessage";

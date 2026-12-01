@@ -21,7 +21,7 @@
 // 뿐**(아래 ADVANCED_*_NOTICE) 어떤 컨트롤도 숨기거나 완화하지 않는다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createSession, getBeginnerBriefing } from "@/lib/api";
+import { createSession, getBeginnerBriefing, wakeCallBackend } from "@/lib/api";
 import {
   clearPendingSession,
   getExperienceMode,
@@ -148,6 +148,10 @@ export default function DifficultySelectPage() {
   // §110.5(실기 신고 14 · UX D-150 (5)) — 가족 사칭 시나리오의 호칭(self만 · 고르기 전에는 시작 불가 — 성별을 짐작하지 않는다).
   const familyAddressOptions = isSendMode ? undefined : familyAddressOptionsFor(scenarioId);
   const [familyAddress, setFamilyAddress] = useState<FamilyAddressTerm | null>(null);
+  // T-TTS3 ② 판정표 PW1 — 난이도를 고르는 동안 통화 서버 인스턴스를 깨운다(음성 통화 시나리오만).
+  useEffect(() => {
+    if (scenario && scenario.channel !== "messenger") wakeCallBackend();
+  }, [scenario]);
   useEffect(() => {
     // UX 계약 C-10 — 이벤트는 종류만(시나리오 ID · 수법 0).
     if (showBurdenNotice) console.info(JSON.stringify({ event: "burden_notice_shown" }));

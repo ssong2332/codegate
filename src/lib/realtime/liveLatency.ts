@@ -305,12 +305,38 @@ export function buildCloneSetupRecord(marks: CallSetupMarks): CloneSetupRecord {
   };
 }
 
+// ── T-TTS3 ③ Chirp 일반 통화 — "Live 첫 자막 → Chirp 첫 소리" 계측(숫자만).
+// 판정표 TL | 행 | 조건 | 동작 |
+// | TL1 | 첫 자막 도착(측정 중 아님) | 시각을 잡는다 |
+// | TL2 | 첫 소리 재생 예약(측정 중) | 차이(ms)를 돌려주고 비운다 — 한 측정 = 자막 하나 → 소리 하나 |
+// | TL3 | 끼어들기 · 사고 문장 차단(cancel) | 비운다(그 자막의 소리는 안 난다) |
+// Live `turnComplete`는 첫 소리보다 먼저일 수 있어(문장 단위 합성) 턴 경계로 비우지 않는다.
+export type TtsLatencyRecord = { type: "ttsTurn"; seq: number; captionToSoundMs: number };
+export function createTtsLatencyTimer() {
+  let captionAt: number | null = null;
+  let seq = 0;
+  return {
+    noteCaption(nowMs: number) {
+      if (captionAt === null) captionAt = nowMs;
+    },
+    noteSound(nowMs: number): TtsLatencyRecord | null {
+      if (captionAt === null) return null;
+      const ms = Math.max(0, Math.round(nowMs - captionAt));
+      captionAt = null;
+      return { type: "ttsTurn", seq: ++seq, captionToSoundMs: ms };
+    },
+    cancel() {
+      captionAt = null;
+    },
+  };
+}
+
 /** 로그 1줄 본문. 호출부는 `console.info(LIVE_LATENCY_LOG_PREFIX, formatLatencyLine(...))`로 남긴다. */
 export const LIVE_LATENCY_LOG_PREFIX = "[gemini-latency]";
 
 export function formatLatencyLine(
   model: string,
-  record: LiveLatencyTurnRecord | LatencySummary | CallSetupRecord | CloneSetupRecord,
+  record: LiveLatencyTurnRecord | LatencySummary | CallSetupRecord | CloneSetupRecord | TtsLatencyRecord,
 ): string {
   return JSON.stringify({ v: 1, model, ...record });
 }
