@@ -158,3 +158,54 @@ test("언마운트 뒤 도착한 미리 받기 결과는 보관하지 않는다"
   const taken = await slot.take("s1");
   assert.equal(taken.issued, null);
 });
+
+// ── T-TTS4 결함 B 판정표 LP — 다통화 다음 통화 미리 받기 ─────────────────────────────────────────────
+import { createLegPrefetchSlot } from "./prefetchFreshness.ts";
+
+function legSlot() {
+  let t = 1_000_000;
+  const minted: string[] = [];
+  let n = 0;
+  const slot = createLegPrefetchSlot<string>({
+    mint: async (sid) => {
+      minted.push(sid);
+      return `cred${++n}`;
+    },
+    now: () => t,
+    staleMs: 90_000,
+    isAlive: () => true,
+  });
+  return { slot, minted, advance: (ms: number) => (t += ms) };
+}
+
+test("[LP1 · LP2] 벨 동안 받아 둔 자격을 받기 때 쓴다 · 발급 1회 · 세션 id 그대로 넘긴다", async () => {
+  const { slot, minted } = legSlot();
+  slot.prefetch("s1");
+  const got = await slot.take("s1");
+  assert.deepEqual(got, { issued: "cred1", source: "inflight" });
+  assert.deepEqual(minted, ["s1"]);
+});
+
+test("[LP4] 거절한 벨의 자격은 다음 통화에 나가지 않는다(같은 세션 · 90초 안이어도)", async () => {
+  const { slot } = legSlot();
+  slot.prefetch("s1"); // 레그 2 벨 — 거절
+  await new Promise((r) => setTimeout(r, 0));
+  slot.prefetch("s1"); // 참가자가 다른 번호로 걸었다 — 서버가 새 레그를 열었다
+  assert.deepEqual(await slot.take("s1"), { issued: "cred2", source: "inflight" });
+});
+
+test("[LP3] 미리 받기 없이 받기 · 한 번 쓴 뒤 다시 받기 = 새로 발급(issued null)", async () => {
+  const { slot } = legSlot();
+  assert.deepEqual(await slot.take("s1"), { issued: null, source: "mint" });
+  slot.prefetch("s1");
+  await slot.take("s1");
+  assert.deepEqual(await slot.take("s1"), { issued: null, source: "mint" });
+});
+
+test("[LP3] 90초 넘게 울린 벨의 자격은 쓰지 않는다", async () => {
+  const { slot, advance } = legSlot();
+  slot.prefetch("s1");
+  await new Promise((r) => setTimeout(r, 0));
+  advance(90_000);
+  assert.deepEqual(await slot.take("s1"), { issued: null, source: "mint" });
+});

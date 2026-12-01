@@ -18,7 +18,10 @@ import type { CloneTtsHandlers } from "./cloneTts.ts";
 // | SC2 | 턴 끝(`final`)                            | 남은 글 전부 |
 // | SC3 | 문장 끝이 없이 200자 넘음(서버 상한 400자 · Chirp 5,000바이트 안) | 200자 앞 마지막 공백(없으면 200자) |
 // | SC4 | 위 어디에도 안 닿음                          | 자르지 않고 기다린다 |
+// | SC5 | SC4로 기다리는데 새 글이 `SPEECH_TAIL_IDLE_MS` 동안 없음 | 남은 글 전부(T-TTS4 결함 A — 턴 끝 없이 남은 꼬리가 busy()를 영영 잡아 세션 stall · 마이크 · 타이핑 큐가 멈췄다) |
 export const SPEECH_SENTENCE_MAX_CHARS = 200;
+/** SC5 판단값 — Live 자막 조각은 말하는 동안 0.1~0.3초 간격(실측 이벤트 기록)이라 1.5초 공백 = 그 말은 끝났다. */
+export const SPEECH_TAIL_IDLE_MS = 1_500;
 const SENTENCE_END = /[.?!…。？！\n]/;
 export function takeSentenceChunk(buffer: string, final: boolean): { chunk: string; rest: string } | null {
   const text = buffer.replace(/^\s+/, "");
@@ -59,6 +62,8 @@ export class SpeechTtsStream {
   private abort: AbortController | null = null;
   private fails = 0;
   private closed = false;
+  private tailTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly tailIdleMs: number;
   private handlers: CloneTtsHandlers;
   private readonly url: string;
   private readonly token: string;
@@ -66,8 +71,9 @@ export class SpeechTtsStream {
   private readonly take: (buffer: string, final: boolean, first: boolean) => { chunk: string; rest: string } | null;
 
   // 매개변수 속성은 쓰지 않는다 — 루트 시험이 Node 타입 지우기(--experimental-strip-types)로 돈다.
-  constructor(url: string, token: string, handlers: CloneTtsHandlers, take: (buffer: string, final: boolean, first: boolean) => { chunk: string; rest: string } | null, doFetch?: FetchLike) {
+  constructor(url: string, token: string, handlers: CloneTtsHandlers, take: (buffer: string, final: boolean, first: boolean) => { chunk: string; rest: string } | null, doFetch?: FetchLike, tailIdleMs = SPEECH_TAIL_IDLE_MS) {
     this.take = take;
+    this.tailIdleMs = tailIdleMs;
     this.url = url;
     this.token = token;
     this.handlers = handlers;
@@ -90,7 +96,24 @@ export class SpeechTtsStream {
 
   push(text: string) {
     this.buffer += text;
+    this.armTail();
     this.pump();
+  }
+
+  // SC5 — 새 글이 끊긴 채 꼬리가 남으면 턴 끝처럼 비운다.
+  private armTail() {
+    if (this.tailTimer) clearTimeout(this.tailTimer);
+    this.tailTimer = setTimeout(() => {
+      this.tailTimer = null;
+      if (this.closed || !this.buffer.trim()) return;
+      this.flushTail = true;
+      this.pump();
+    }, this.tailIdleMs);
+  }
+
+  private clearTail() {
+    if (this.tailTimer) clearTimeout(this.tailTimer);
+    this.tailTimer = null;
   }
 
   endTurn() {
@@ -100,6 +123,7 @@ export class SpeechTtsStream {
 
   /** 끼어들기 · 사고 문장 차단 — 대기 · 진행 중 합성 전부 버린다. */
   cancel() {
+    this.clearTail();
     this.buffer = "";
     this.flushTail = false;
     this.turnFirst = true;
@@ -124,6 +148,7 @@ export class SpeechTtsStream {
   }
 
   close() {
+    this.clearTail();
     this.closed = true;
     this.gen++;
     this.abort?.abort();

@@ -124,3 +124,34 @@ export function createPrefetchSlot<T>(deps: {
 
   return { prefetch, take };
 }
+
+// ── T-TTS4 결함 B — 다통화 다음 통화(레그)도 벨이 울리는 동안 자격을 받아 둔다 ──────────────────────────────
+// 전: 첫 통화만 벨 동안 미리 받았고(`createPrefetchSlot`), 다음 통화는 받은 뒤에야 `createRealtimeCall` · Chirp 데우기를 시작했다
+// (실통화 받기 → 첫 소리 약 7초 vs 첫 통화 약 4초 — 차이는 사용자 보고에서 역산한 **추정**).
+// 레그는 모두 같은 세션이라 sessionId만으로 묶으면 거절한 벨의 자격이 다른 번호 · 다른 레그에 나간다 → 레그를 열 때마다 새 키.
+// 판정표 LP:
+// | 행  | 언제                                       | 동작 |
+// | LP1 | 서버가 다음 통화를 열었다(`startCallLeg` connected) | 키 +1 · 그 키로 미리 받기(벨 · 연결음 · 넘김 대기 동안) |
+// | LP2 | 받기(`startLeg`)                             | 지금 키로 꺼냄(완료 · 진행 중이면 기다림) · 키 +1(한 번만 쓴다) |
+// | LP3 | 꺼낼 것 없음 · 상함(90초) · 앞 키의 결과            | 지금 새로 발급(종전과 같다) |
+// | LP4 | 거절 · 끊기로 안 받은 벨                         | 결과는 버려진다(다음 LP1이 키를 넘긴다) · 서버 발급 예산(레그당 6회 · 25분)에서 1회 |
+export function createLegPrefetchSlot<T>(deps: {
+  mint: (sessionId: string) => Promise<T>;
+  now: () => number;
+  staleMs: number;
+  isAlive: () => boolean;
+}): PrefetchSlot<T> {
+  let epoch = 0;
+  const slot = createPrefetchSlot<T>({ ...deps, mint: (key) => deps.mint(key.slice(0, key.lastIndexOf("#"))) });
+  return {
+    prefetch: (sessionId) => {
+      epoch++;
+      slot.prefetch(`${sessionId}#${epoch}`);
+    },
+    take: (sessionId) => {
+      const key = `${sessionId}#${epoch}`;
+      epoch++;
+      return slot.take(key);
+    },
+  };
+}
