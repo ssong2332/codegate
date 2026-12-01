@@ -88,17 +88,24 @@ test("[U2] 장부 날짜 = 한국 날짜(UTC+9) · 시작 판정과 더하기가
 // --- 판정표 EV(목소리) ---
 const IDS = { male: ["M1", "M2"], female: ["F"] };
 test("[EV0~EV4] ElevenLabs 목소리 고르기", () => {
-  // 2026-12-01 메인 확인 값 — 무료 요금제(Q10)에서 쓸 수 있는 남 premade 1 · 여 계정 소유 1. 라이브러리 목소리 0.
-  assert.deepEqual(ELEVENLABS_VOICE_IDS, { male: ["Qth9SqHuJ1puUgByMJBP"], female: ["A62JosFZ7SuIuedWZbbv"] });
+  // 2026-12-01 메인 확인 값 — 무료 요금제(Q10) 후보 풀: 계정 소유(목소리 디자인) + premade. 라이브러리 목소리 0.
+  const M = ["Qth9SqHuJ1puUgByMJBP", "IKne3meq5aSn9XLyUdCD", "cjVigY5qzO86Huf0OWal"];
+  const F = ["A62JosFZ7SuIuedWZbbv", "EXAVITQu4vr4xnSDxMaL", "Xb7hH8MSUJpSbSDYk0k2", "cgSgspJ2msm6clMCkdW9"];
+  assert.deepEqual(ELEVENLABS_VOICE_IDS, { male: M, female: F });
   assert.equal(elevenLabsVoicesConfigured(), true);
   assert.equal(elevenLabsVoicesConfigured({ male: [], female: [""] }), false, "EV0 · EL0 — 다 비면 늘 Chirp");
-  // 지금 표 — 모든 칸이 같은 목소리 · 다통화 2번째 인물(slot 1)부터 Chirp(EV2 · Q6)
-  for (const sc of ["institutional-impersonation", "kidnapping-threat", "bank-security-verify-scam", "표-밖"]) {
-    assert.equal(pickElevenLabsVoiceId(sc, "s1", "male", 0), "Qth9SqHuJ1puUgByMJBP", sc);
-    assert.equal(pickElevenLabsVoiceId(sc, "s1", "male", 1), null, sc);
+  // 지금 표 — 세션마다 풀에서 회전 · 다통화 인물끼리 안 겹침 · 후보 수 넘는 인물부터 Chirp(EV1 · EV2 · Q6)
+  const sessions = Array.from({ length: 40 }, (_, i) => `sess-${i}`);
+  for (const [g, pool] of [["male", M], ["female", F]] as const) {
+    for (const sc of ["institutional-impersonation", "kidnapping-threat", "card-company-impersonation", "표-밖"]) {
+      for (const s of sessions) {
+        const legs = pool.map((_, slot) => pickElevenLabsVoiceId(sc, s, g, slot));
+        assert.deepEqual([...legs].sort(), [...pool].sort(), `${g} ${sc} ${s} — 인물끼리 겹치지 않고 풀 전부`);
+        assert.equal(pickElevenLabsVoiceId(sc, s, g, pool.length), null, `${g} EV2`);
+      }
+    }
+    assert.deepEqual(new Set(sessions.map((s) => pickElevenLabsVoiceId("x", s, g, 0))), new Set(pool), `${g} — 첫 인물이 세션마다 풀 전부에 걸친다`);
   }
-  assert.equal(pickElevenLabsVoiceId("card-company-impersonation", "s1", "female", 0), "A62JosFZ7SuIuedWZbbv");
-  assert.equal(pickElevenLabsVoiceId("card-company-impersonation", "s1", "female", 1), null);
   // EV1 — 후보가 늘면 같은 sessionId는 같은 목소리 · slot 0과 1은 다르고 칸 안에서 회전
   const a = pickElevenLabsVoiceId("x", "sess-1", "male", 0, IDS);
   const b = pickElevenLabsVoiceId("x", "sess-1", "male", 1, IDS);

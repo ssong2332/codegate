@@ -110,17 +110,17 @@ function pickVoice(scenarioId: string, sessionId: string, gender: "male" | "fema
 }
 
 /**
- * T-EL2(설계 §3) — ElevenLabs 목소리(유료 · 훈련 전 고름). Chirp 칸과 같은 회전(sessionId 해시) · 같은 slot. 무료 요금제(Q10)라 후보가 남녀 각 1개 →
- * 지금은 모든 시나리오 칸이 그 성별 목록 하나를 쓴다(후보가 늘어 칸을 나누면 위 Chirp 표와 같은 시나리오 키로).
+ * T-EL2(설계 §3) — ElevenLabs 목소리(유료 · 훈련 전 고름). Chirp 칸과 같은 회전(sessionId 해시) · 같은 slot. 무료 요금제(Q10) 후보 풀 남 3 · 여 4 →
+ * 지금은 모든 시나리오 칸이 그 성별 풀 하나를 쓴다(칸을 나누면 위 Chirp 표와 같은 시나리오 키로).
  * 목소리 id 표는 잎 모듈 `voice/elevenLabsVoices.ts`(`createSession` EL0도 읽는다 — 이 파일의 무거운 import를 끌지 않게).
  */
 /**
  * 판정표 EV — ElevenLabs 목소리 id 또는 null(= 그 통화 · 레그는 Chirp).
  * | EV0 | 빈 id(미설정)                         | 후보에서 뺀다(회전 전) — 다 비면 null |
  * | EV1 | 칸 후보 있음 · slot < 후보 수           | 칸 후보를 sessionId 해시로 돌린 순서의 slot 번째 |
- * | EV2 | slot ≥ 후보 수(다통화 · 지금 남 1 · 여 1)      | null — 그 레그만 Chirp(Q6 ⭐) |
+ * | EV2 | slot ≥ 후보 수(다통화 · 지금 남 3 · 여 4)      | null — 그 레그만 Chirp(Q6 ⭐) |
  * | EV3 | 성별 없음(notApplicable)               | null |
- * | EV4 | 시나리오 무관(무료 요금제 · 남녀 각 1개)       | 그 성별 목록 |
+ * | EV4 | 시나리오 무관(무료 요금제 · 성별 풀 하나)      | 그 성별 목록 |
  */
 export function pickElevenLabsVoiceId(
   scenarioId: string,
