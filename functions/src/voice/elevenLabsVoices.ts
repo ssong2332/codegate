@@ -8,7 +8,7 @@
  * 빈 목록 = 그 성별 후보 없음(`pickElevenLabsVoiceId` 판정표 EV0 — 모두 비면 서버가 늘 Chirp · `createSession` EL0).
  */
 export const ELEVENLABS_VOICE_IDS: ElevenLabsVoiceIds = {
-  male: ["cjVigY5qzO86Huf0OWal"], // Eric — 계정 기본 premade · 사용자 청취 승인(2026-12-01 메인 확인)
+  male: ["Qth9SqHuJ1puUgByMJBP"], // "codegate-남-수사관" — 목소리 디자인 · 계정 소유 · 사용자 선택(2026-12-01 메인 확인 · 무료 API Flash v2.5 pcm_24000 첫 소리 중앙 0.19초)
   female: ["A62JosFZ7SuIuedWZbbv"], // "codegate-여-상담원" — 목소리 디자인으로 만든 계정 소유 목소리 · 사용자 선택(2026-12-01 메인 확인)
 };
 export type ElevenLabsVoiceIds = { male: readonly string[]; female: readonly string[] };

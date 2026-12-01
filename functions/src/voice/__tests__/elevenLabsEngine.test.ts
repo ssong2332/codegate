@@ -89,12 +89,12 @@ test("[U2] 장부 날짜 = 한국 날짜(UTC+9) · 시작 판정과 더하기가
 const IDS = { male: ["M1", "M2"], female: ["F"] };
 test("[EV0~EV4] ElevenLabs 목소리 고르기", () => {
   // 2026-12-01 메인 확인 값 — 무료 요금제(Q10)에서 쓸 수 있는 남 premade 1 · 여 계정 소유 1. 라이브러리 목소리 0.
-  assert.deepEqual(ELEVENLABS_VOICE_IDS, { male: ["cjVigY5qzO86Huf0OWal"], female: ["A62JosFZ7SuIuedWZbbv"] });
+  assert.deepEqual(ELEVENLABS_VOICE_IDS, { male: ["Qth9SqHuJ1puUgByMJBP"], female: ["A62JosFZ7SuIuedWZbbv"] });
   assert.equal(elevenLabsVoicesConfigured(), true);
   assert.equal(elevenLabsVoicesConfigured({ male: [], female: [""] }), false, "EV0 · EL0 — 다 비면 늘 Chirp");
   // 지금 표 — 모든 칸이 같은 목소리 · 다통화 2번째 인물(slot 1)부터 Chirp(EV2 · Q6)
   for (const sc of ["institutional-impersonation", "kidnapping-threat", "bank-security-verify-scam", "표-밖"]) {
-    assert.equal(pickElevenLabsVoiceId(sc, "s1", "male", 0), "cjVigY5qzO86Huf0OWal", sc);
+    assert.equal(pickElevenLabsVoiceId(sc, "s1", "male", 0), "Qth9SqHuJ1puUgByMJBP", sc);
     assert.equal(pickElevenLabsVoiceId(sc, "s1", "male", 1), null, sc);
   }
   assert.equal(pickElevenLabsVoiceId("card-company-impersonation", "s1", "female", 0), "A62JosFZ7SuIuedWZbbv");
