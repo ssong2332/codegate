@@ -1,0 +1,121 @@
+// T-TTS2 — 일반 통화 Chirp 합성 스트림: 조각 순서 · PCM 변환(홀수 바이트 경계) · 취소 · 실패 판정표 F(F1 · F2 · F3) · 배선.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { SpeechTtsStream } from "./speechTts.ts";
+import { createCloneTtsHandoff, takeTtsChunk } from "./cloneTts.ts";
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+function pcmResponse(parts: number[][], status = 200): Response {
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      for (const p of parts) c.enqueue(new Uint8Array(p));
+      c.close();
+    },
+  });
+  return new Response(body, { status });
+}
+
+function make(respond: (body: { text?: string; warm?: boolean }, signal: AbortSignal) => Promise<Response>) {
+  const calls: { text?: string; warm?: boolean }[] = [];
+  const pcm: Float32Array[] = [];
+  const ev = { idle: 0, fatal: [] as string[] };
+  const s = new SpeechTtsStream(
+    "https://x/speechTts",
+    "tok",
+    { onPcm: (p) => pcm.push(p), onFatal: (w) => ev.fatal.push(w), onIdle: () => ev.idle++, guard: (t) => t },
+    takeTtsChunk,
+    async (_u, init) => {
+      const b = JSON.parse(String(init.body));
+      calls.push(b);
+      return respond(b, init.signal as AbortSignal);
+    },
+  );
+  return { s, calls, pcm, ev };
+}
+
+test("[F1] 데우기 = warm 요청 · 204면 true · 오류 · 상한 초과면 false", async () => {
+  const a = make(async () => new Response(null, { status: 204 }));
+  assert.equal(await a.s.open(1000), true);
+  assert.deepEqual(a.calls, [{ token: "tok", warm: true }]);
+  const b = make(async () => new Response("{}", { status: 503 }));
+  assert.equal(await b.s.open(1000), false);
+  const c = make((_b, sig) => new Promise((_r, rej) => sig.addEventListener("abort", () => rej(new Error("abort")))));
+  assert.equal(await c.s.open(20), false);
+});
+
+test("조각은 한 번에 하나 · 앞 조각이 끝나야 다음 · 홀수 바이트 경계도 샘플로 맞춘다", async () => {
+  const { s, calls, pcm, ev } = make(async (b) => (b.text === "엄마." ? pcmResponse([[0x00, 0x40, 0x00], [0xc0]]) : pcmResponse([[0, 0]])));
+  s.push("엄마. 나야. 빨리");
+  assert.deepEqual(calls.map((c) => c.text), ["엄마."]); // 둘째 조각은 첫 조각 뒤
+  await tick();
+  await tick();
+  await tick();
+  assert.deepEqual(calls.map((c) => c.text), ["엄마.", "나야."]);
+  // 0x4000 = 0.5 · 0xc000(음수) = -0.5 — 청크 경계(3바이트 + 1바이트)에서 쪼개진 샘플
+  assert.equal(pcm[0][0], 0.5);
+  assert.equal(pcm[1][0], -0.5);
+  s.endTurn();
+  await tick(); await tick(); await tick(); await tick();
+  assert.deepEqual(calls.map((c) => c.text), ["엄마.", "나야.", "빨리"]);
+  assert.equal(s.busy(), false);
+  assert.ok(ev.idle >= 1);
+});
+
+test("cancel = 진행 요청 abort · 대기 글 버림 · 늦게 온 PCM 무시 · 실패로 세지 않는다", async () => {
+  let release: (() => void) | null = null;
+  const { s, pcm, ev } = make(
+    (_b, sig) =>
+      new Promise((resolve, reject) => {
+        sig.addEventListener("abort", () => reject(new Error("abort")));
+        release = () => resolve(pcmResponse([[0, 64]]));
+      }),
+  );
+  s.push("엄마. 나야.");
+  assert.equal(s.busy(), true);
+  s.cancel();
+  assert.equal(s.busy(), false);
+  release?.();
+  await tick(); await tick();
+  assert.equal(pcm.length, 0);
+  assert.deepEqual(ev.fatal, []);
+});
+
+test("[F3 · F2] 한 조각 실패는 건너뜀 · 연속 3조각 실패 = onFatal(failing) · 성공이 끼면 연속이 끊긴다", async () => {
+  let n = 0;
+  const { s, calls, ev } = make(async () => {
+    n++;
+    if (n === 2) return pcmResponse([[0, 0]]); // 성공 1번이 끼어 연속 수를 0으로
+    return new Response("x", { status: 429 });
+  });
+  for (const t of ["가.", "나.", "다.", "라.", "마.", "바."]) {
+    s.push(t);
+    for (let i = 0; i < 6; i++) await tick();
+  }
+  // 429(1) · 성공 · 429 · 429 · 429 → 3연속에서 멈춘다(바. 는 보내지 않음)
+  assert.deepEqual(ev.fatal, ["failing"]);
+  assert.equal(calls.length, 5);
+  assert.equal(s.isClosed(), true);
+});
+
+test("넘겨받기(판정표 HO)가 일반 스트림에도 같은 모양으로 돈다", async () => {
+  const h = createCloneTtsHandoff((url, token, hh) => new SpeechTtsStream(url, token, hh, takeTtsChunk, async () => new Response(null, { status: 204 })));
+  h.start({ url: "u", token: "t" });
+  const got = h.claim("t");
+  assert.ok(got);
+  assert.equal(await got.ready, true);
+  assert.equal(h.claim("t"), null);
+});
+
+test("[배선] 세션 · 훅 · 타입이 speechTts를 같은 변수로 · 실패하면 Live로", () => {
+  const norm = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const sess = norm("./GeminiVoiceSession.tsx");
+  assert.match(sess, /else if \(credentials\.speechTts\) \{/);
+  assert.match(sess, /outputContext\.createBuffer\(1, samples\.length, ttsSampleRate\)/);
+  assert.match(sess, /if \(!ok\) fallbackToLive\("connect"\); \/\/ F1/);
+  assert.match(sess, /cloneTts = null;\n\s+scheduleGateClose\(\);/);
+  assert.match(norm("./speechTtsHandoff.ts"), /new SpeechTtsStream\(url, token, h, takeTtsChunk\)/);
+  assert.match(norm("./useRealtimeCall.ts"), /speechTtsHandoff\.start\(issued\.speechTts\)/);
+  assert.match(norm("../api/types.ts"), /speechTts\?: \{ url: string; token: string; sampleRate: number \}/);
+});

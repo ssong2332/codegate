@@ -1,6 +1,6 @@
 // GsvVoiceProvider의 운영 배선(Firebase Storage · fetch · 설정). 순수 로직은 gsvProvider.ts.
 import { getStorage } from "firebase-admin/storage";
-import { GSV_ENDPOINT_URL } from "../shared/config";
+import { GSV_ENDPOINT_URL, SPEECH_TTS_URL } from "../shared/config";
 import { REAL_FINANCIAL_NAME_RULES } from "../guardrails/realFinancialNames";
 import type { GsvDeps } from "./gsvProvider";
 
@@ -15,6 +15,11 @@ function read(param: { value: () => string }): string {
 
 export function gsvEndpoint(): string {
   return read(GSV_ENDPOINT_URL).replace(/\/+$/, "");
+}
+
+/** T-TTS2 — Chirp 중계 함수 주소(빈 값 = 꺼짐). */
+export function speechTtsUrl(): string {
+  return read(SPEECH_TTS_URL);
 }
 
 // ⛔ 키 판독(`gsvKey`)은 이 파일에 두지 않는다 — `getVoiceProvider`가 이 파일을 가져오므로, 여기서 시크릿을 읽으면

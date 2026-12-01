@@ -8,6 +8,8 @@
 export { createVoiceClone } from "./voice";
 // §143 — 복제 합성 서비스 미리 띄우기(녹음 화면 · 챌린지 입장).
 export { warmCloneEngine } from "./voice/warm";
+// T-TTS2 — 일반 통화 목소리 Cloud TTS Chirp 3 HD 중계(HTTP · 봉인 토큰만 믿는다 — Firebase 로그인 없음).
+export { speechTts } from "./voice/speechTtsHttp";
 export { createSession, endSession, updateMessengerSkin, requestEscalation } from "./session";
 // 보이스→메신저 역방향 전이(T40 fast-follow, AC-039) — session 모듈에 함수 자체는 이미 있으므로
 // export만 추가한다(기존 줄은 건드리지 않음, 다른 태스크와의 diff 충돌 회피).

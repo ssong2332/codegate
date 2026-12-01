@@ -244,6 +244,10 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       ...(input.priorChatContext ? { turnInstruction: input.priorChatContext } : {}),
     });
 
+    // §142(D5) — 다통화 레그는 레그 목소리 자리(같은 인물 = 같은 목소리). 부재 = 종전. T-TTS2: 같은 이름이 Chirp 합성 목소리 이름이 된다.
+    const voiceName = input.callLeg && speakerGender
+      ? pickLegVoiceName(speakerGender, input.callLeg.voiceSlot)
+      : pickGeminiVoiceName(input.scenarioId, input.sessionId, speakerGender);
     const client = new GoogleGenAI({ apiKey: this.apiKey });
     const now = Date.now();
     const token = await client.authTokens.create({
@@ -267,10 +271,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
               languageCode: "ko-KR",
               voiceConfig: {
                 prebuiltVoiceConfig: {
-                  // §142(D5) — 다통화 레그는 레그 목소리 자리(같은 인물 = 같은 목소리). 부재 = 종전.
-                  voiceName: input.callLeg && speakerGender
-                    ? pickLegVoiceName(speakerGender, input.callLeg.voiceSlot)
-                    : pickGeminiVoiceName(input.scenarioId, input.sessionId, speakerGender),
+                  voiceName,
                 },
               },
             },
@@ -380,6 +381,8 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       // Gemini는 고정 프리셋 음성만 쓴다 — 클론 voiceId를 넘겨도 반영되지 않으므로 빈 값으로 둔다
       // (호출부가 "본인 목소리로 합성됐다"고 잘못 표기하지 않게 하려는 의도, 근거 없는 표기 금지).
       voiceId: "",
+      // T-TTS2 — 호출부(createRealtimeCall)가 Chirp 합성 토큰을 만들 때만 쓴다(클라 응답에는 싣지 않는다).
+      speechVoiceName: voiceName,
       language: "ko",
       isMock: false,
       // T72(§15.3.3) — 이 경로는 서버가 시스템 프롬프트를 토큰에 고정하므로 난이도가 실제로 반영된다.

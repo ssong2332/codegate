@@ -193,6 +193,8 @@ export type CreateRealtimeCallResponse = {
   liveTools?: LiveTools;
   /** §143 — 복제 목소리 통화(gemini 경로만). 있으면 Live 음성 대신 출력 전사를 이 WSS(GPT-SoVITS)로 합성해 재생한다. token은 암호문. */
   cloneTts?: { url: string; token: string };
+  /** T-TTS2 — 일반 통화 Chirp 3 HD 합성(gemini 경로 · 복제 아님). 있으면 Live 음성 대신 출력 전사를 이 HTTP 중계로 합성해 재생하고, 실패하면 Live 음성으로 이어간다. token은 암호문. */
+  speechTts?: { url: string; token: string; sampleRate: number };
   /** §142 — 다통화 변형이면 이 토큰이 맡은 통화(서버 `relay`가 정한다 · functions/src/realtime/callTypes.ts와 1:1). 부재 = 종전. */
   /** §142 D2 — `entry`: 이 통화가 실제로 열린 방식(서버 `relay.entry`) — `dial`이면 참가자가 건 통화다. */
   callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming" };
