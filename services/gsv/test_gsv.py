@@ -83,9 +83,10 @@ class GenParamsTest(unittest.TestCase):
 
 
 class SpeedFactorTest(unittest.TestCase):
-    def test_no_speed_factor(self):  # 1.15는 split_bucket을 꺼 첫 소리가 1.3 → 2.4초로 느려졌다(2026-12-01 실측) — 다시 넣지 말 것
+    def test_speed_factor_115_on_every_synthesis(self):  # 말 속도 1.15배 — 준비(warmup) · ws 두 경로 모두, 상수 한 곳
         src = open(os.path.join(os.path.dirname(__file__), "app.py"), encoding="utf-8").read()
-        self.assertNotIn("speed_factor", src)
+        self.assertIn("SPEED_FACTOR = 1.15", src)
+        self.assertEqual(src.count('"speed_factor": SPEED_FACTOR'), 2)
 
 
 class BudgetTest(unittest.TestCase):
