@@ -28,3 +28,12 @@ test("[배선] 난이도 화면 — 고른 때만 voiceEngine 요청 · 표시 �
   assert.match(page, /voiceEngineErrorLine\(reason \?\? undefined\)/);
   assert.match(page, /useState<VoiceEngineChoice>\("chirp"\)/);
 });
+
+test("[토글 위치] 사기범 목소리 토글은 난이도 카드(PanelList) 위 · 난이도 선택 조건 없음 · 켬/끔 switch", () => {
+  const page = fs.readFileSync(fileURLToPath(new URL("../../app/scenarios/difficulty/page.tsx", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
+  const toggle = page.indexOf("data-voice-engine");
+  assert.ok(toggle > 0 && toggle < page.indexOf('<PanelList\n        mode="choose"'), "토글이 카드 목록보다 앞");
+  assert.match(page, /\{showVoiceEngine && \(\n\s+<div data-voice-engine/, "selected 조건 없음");
+  assert.match(page, /role="switch"/);
+  assert.equal(VOICE_ENGINE_COPY.label, "프리미엄 목소리");
+});

@@ -16,11 +16,9 @@ export function voiceEngineOptionVisible(input: { premium: boolean; channel?: st
 }
 
 export const VOICE_ENGINE_COPY = {
-  label: "사기범 목소리",
-  options: [
-    { value: "chirp", title: "기본 목소리" },
-    { value: "elevenlabs", title: "프리미엄 목소리" },
-  ] as const,
+  // 난이도 카드 위 켬/끔 토글(꺼짐 = 기본 목소리 chirp · 켬 = elevenlabs).
+  label: "프리미엄 목소리",
+  hint: "사기범 목소리를 더 자연스러운 목소리로 바꿉니다.",
   /** EL5 — 오늘 한도. 선택을 기본으로 되돌리고 다시 시작하게 한다. */
   quotaLine: "오늘 프리미엄 목소리 한도를 다 썼어요. 기본 목소리로 다시 시작해 주세요.",
   /** EL2 — 자격이 없어졌다(관리자가 끔 등). */
