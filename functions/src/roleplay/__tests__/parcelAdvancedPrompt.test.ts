@@ -207,8 +207,10 @@ test("[T194-a G586 · §84.4.3] 화자 성별 세션 해석 — 표 값이 있�
     female.add(pickGeminiVoiceName(PARCEL, `sid-${i}`, "female"));
     union.add(pickGeminiVoiceName(PARCEL, `sid-${i}`));
   }
-  assert.equal(female.size, 1, "세션 성별을 넘기면 그 성별 풀 하나에서만 고른다");
-  assert.ok(union.size >= 2, "넘기지 않으면 종전(notApplicable = 합집합) 그대로");
+  // T-VOICE1 — 택배 문자는 표 밖(notApplicable) → 세션 성별을 넘기면 여성 합집합(9)에서만, 넘기지 않으면 남녀 합집합에서 고른다.
+  const femaleUnion = ["Despina", "Erinome", "Gacrux", "Kore", "Vindemiatrix", "Sulafat", "Aoede", "Callirrhoe", "Achernar"];
+  assert.ok([...female].every((v) => femaleUnion.includes(v)), "세션 성별을 넘기면 그 성별 후보에서만 고른다");
+  assert.ok([...union].some((v) => !femaleUnion.includes(v)), "넘기지 않으면 종전(notApplicable = 합집합) 그대로 — 남성도 섞인다");
 });
 
 test("[T194-a G586] 호출부 — 프롬프트 3곳이 세션 단위 성별을 쓰고 createRealtimeCall이 그 값을 1회 해석해 넘긴다(소스 스캔)", () => {

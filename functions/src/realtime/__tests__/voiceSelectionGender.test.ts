@@ -26,11 +26,14 @@ test("[신고 재현] child-kakao · 기본 남성 목소리 선택 → 세션 �
     voices.add(pickGeminiVoiceName(CHILD, session.sessionId, gender));
     femaleVoices.add(pickGeminiVoiceName(CHILD, session.sessionId, resolveSessionSpeakerGender({ ...session, voiceSelectionSource: "fallback_female" })));
   }
-  assert.deepEqual([...voices], ["Puck"]);
-  assert.deepEqual([...femaleVoices], ["Aoede"]);
+  // T-VOICE1 — 표에 없는 화자 = 그 성별 합집합(남 8 · 여 9). 성별이 섞이지 않는 것이 이 신고의 핵심이다.
+  const MALE_UNION = ["Alnilam", "Orus", "Charon", "Algieba", "Iapetus", "Schedar", "Sadaltager", "Algenib"];
+  const FEMALE_UNION = ["Despina", "Erinome", "Gacrux", "Kore", "Vindemiatrix", "Sulafat", "Aoede", "Callirrhoe", "Achernar"];
+  assert.ok([...voices].every((v) => MALE_UNION.includes(v)), [...voices].join());
+  assert.ok([...femaleVoices].every((v) => FEMALE_UNION.includes(v)), [...femaleVoices].join());
   // 고치기 전 동작(성별 없음)은 같은 세션들에서 두 성별이 섞인다 — 이 검사가 신고를 실제로 재현한다는 대조군.
   const before = new Set(Array.from({ length: 50 }, (_, i) => pickGeminiVoiceName(CHILD, `sess-${i}`, undefined)));
-  assert.equal(before.size, 2);
+  assert.ok([...before].some((v) => MALE_UNION.includes(v)) && [...before].some((v) => FEMALE_UNION.includes(v)));
 });
 
 test("[회귀 0] 클론(recorded · reused) · 선택 부재 · 챌린지는 종전 그대로(성별 없음) · 표에 값이 있는 시나리오는 표 값 우선", () => {
@@ -89,7 +92,7 @@ test("[배선] 세션 원천 하나 — createRealtimeCall · sendMessage는 세
   // §142(D5) — 다통화 레그만 레그 목소리 자리로 갈린다(부재 = 종전 식 그대로).
   assert.match(
     src("realtime/geminiProvider.ts"),
-    /const voiceName = input\.callLeg && speakerGender\s+\? pickLegVoiceName\(speakerGender, input\.callLeg\.voiceSlot\)\s+: pickGeminiVoiceName\(input\.scenarioId, input\.sessionId, speakerGender\)/,
+    /const voiceName = input\.callLeg && speakerGender\s+\? pickLegVoiceName\(input\.scenarioId, input\.sessionId, speakerGender, input\.callLeg\.voiceSlot\)\s+: pickGeminiVoiceName\(input\.scenarioId, input\.sessionId, speakerGender\)/,
   );
   assert.match(src("roleplay/index.ts"), /speakerGender: resolveSessionSpeakerGender\(session\),/);
   assert.match(src("session/index.ts"), /personaCard: personaCard\?\.items, voiceSelectionSource, familyAddress \}/);

@@ -20,11 +20,8 @@ export const SPEECH_TTS_MAX_CHARS = 400; // 클라 조각은 60자 이하 — �
 export const SPEECH_TTS_WARM_TEXT = "네.";
 const VOICE_PREFIX = "ko-KR-Chirp3-HD-";
 
-/** Q4 — 시나리오별 말 속도(잠정 — 청취로 정한다 · 부재 = 1.0). 문서 §4-1 예시 값. */
-export const SPEECH_RATE_BY_SCENARIO: Readonly<Record<string, number>> = {
-  "institutional-impersonation": 1.1,
-  "card-company-impersonation": 1.05,
-};
+/** Q4 — 시나리오별 말 속도(부재 = 1.0). 2026-12-01 사용자 승인: 전 시나리오 1.0이라 비워 둔다(예외가 생기면 여기에만 넣는다). */
+export const SPEECH_RATE_BY_SCENARIO: Readonly<Record<string, number>> = {};
 export const speechRate = (scenarioId: string): number => SPEECH_RATE_BY_SCENARIO[scenarioId] ?? 1.0;
 export const chirpVoiceName = (liveVoiceName: string): string => `${VOICE_PREFIX}${liveVoiceName}`;
 
