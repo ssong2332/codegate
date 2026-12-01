@@ -103,7 +103,7 @@ test("[통화 화면] 즉시 이동 경로는 제출을 기다리지 않는다 �
     "if (sessionId) handOffTranscriptFlush(sessionId, flushDone);",
     "if (sessionId) setPendingEndReason(sessionId, ending.reason);",
     "if (noticeWait) await Promise.all([flushDone, noticeWait]);",
-    'router.push("/session/end");',
+    "void goToEnd();",
   ];
   let last = -1;
   for (const token of order) {
