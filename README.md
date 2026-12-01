@@ -161,6 +161,7 @@ cp functions/.env.example functions/.env
 | `ELEVENLABS_AGENT_IDS` | 실시간 음성 통화용 `scenarioId:agentId` 매핑(쉼표 구분) — 아래 설명 참조 |
 | `GSV_ENDPOINT_URL` | (선택) 복제 목소리 통화 합성 서비스 주소(Modal GPT-SoVITS · `https://…modal.run`, 끝 `/` 없이) — 아래 "복제 목소리 통화" 참조. 비우면 종전 동작 |
 | `GSV_TOKEN_KEY` | (선택) 합성 서비스 토큰 키(32바이트 base64). Modal Secret `gsv-token`과 같은 값. 운영은 `firebase functions:secrets:set GSV_TOKEN_KEY` — ⛔ 선언된 시크릿이라 **배포 전에 값이 있어야 한다** |
+| `SPEECH_TTS_URL` | (선택) 일반 통화 목소리를 Cloud TTS Chirp 3 HD로 합성하는 `speechTts` 함수의 공개 주소(`https://…/speechTts`). 비우면 종전 Live 음성. 켜려면 운영 프로젝트에 **Cloud Text-to-Speech API 사용 설정 + 결제 연결**이 필요하다(Functions 서비스 계정으로 호출 · 새 시크릿 없음 — 토큰은 `GSV_TOKEN_KEY` 재사용). 비용 감시: 콘솔 월 예산 알림. 설계 `docs/research/gemini-tts-call-voice-design-2026-12-01.md` |
 | `LLM_API_KEY` | 사기범 역할극/리포트 생성용 LLM API 키 |
 | `LLM_PROVIDER` | `claude` 또는 `gemini` (DECISIONS #11 어댑터 선택) |
 | `FALLBACK_VOICE_ID` | 클론/합성 타임아웃 시 폴백용 사전 준비 voiceId(OQ-U3, DECISIONS #9) |

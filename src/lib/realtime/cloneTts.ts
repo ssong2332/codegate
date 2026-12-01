@@ -268,12 +268,17 @@ export class CloneTtsStream {
 // | HO4 | 미리 연 스트림이 닫힘(실패 · 상한) | null — 세션이 새로 연다 |
 // | HO5 | 통화 화면이 내려감(받지 않고 떠남) | 닫는다(GPU 연결을 붙잡아 두지 않는다) |
 
-type Slot = { token: string; stream: CloneTtsStream; ready: Promise<boolean> };
+/** 세션이 같은 변수로 다루는 합성 스트림의 겉모양 — 복제(`CloneTtsStream`)와 일반 통화(`SpeechTtsStream` · T-TTS2)가 함께 맞춘다. */
+export type TtsStreamLike = Pick<CloneTtsStream, "push" | "endTurn" | "cancel" | "busy" | "close" | "setHandlers" | "isClosed"> & {
+  open(timeoutMs?: number): Promise<boolean>;
+};
+
+type Slot<S extends TtsStreamLike> = { token: string; stream: S; ready: Promise<boolean> };
 
 const NOOP: CloneTtsHandlers = { onPcm: () => {}, onFatal: () => {}, onIdle: () => {}, guard: (t) => t };
 
-export function createCloneTtsHandoff(make: (url: string, token: string, h: CloneTtsHandlers) => CloneTtsStream) {
-  let slot: Slot | null = null;
+export function createCloneTtsHandoff<S extends TtsStreamLike = CloneTtsStream>(make: (url: string, token: string, h: CloneTtsHandlers) => S) {
+  let slot: Slot<S> | null = null;
   const release = () => {
     slot?.stream.close();
     slot = null;
@@ -287,7 +292,7 @@ export function createCloneTtsHandoff(make: (url: string, token: string, h: Clon
       slot = { token: creds.token, stream, ready: stream.open() };
     },
     /** HO2 ~ HO4 */
-    claim(token: string): { stream: CloneTtsStream; ready: Promise<boolean> } | null {
+    claim(token: string): { stream: S; ready: Promise<boolean> } | null {
       const s = slot;
       slot = null;
       if (!s) return null;

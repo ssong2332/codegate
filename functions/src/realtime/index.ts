@@ -13,8 +13,10 @@ import { realtimeIssueLegKey, realtimeSessionTimeExceeded, reserveRealtimeIssue 
 import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
 import { ELEVENLABS_API_KEY, GEMINI_KEY_SECRETS, GSV_TOKEN_KEY } from "../shared/config";
 import { buildCloneTtsCredentials } from "../voice/gsvProvider";
-import { GSV_BANNED_TERMS, gsvDeps, gsvEndpoint } from "../voice/gsvRuntime";
+import { GSV_BANNED_TERMS, gsvDeps, gsvEndpoint, speechTtsUrl } from "../voice/gsvRuntime";
+import { buildSpeechTtsCredentials } from "../voice/speechTts";
 import { gsvKey } from "../voice/gsvKey";
+import { randomUUID } from "node:crypto";
 import { normalizeDifficultyLevel } from "../shared/difficulty";
 import { sessionDeclaresInCallSms } from "../inCallSms/smsGate";
 import { getVerifyOfferTrigger } from "../scenarios/verifyIntercept";
@@ -329,7 +331,19 @@ export const createRealtimeCall = onCall<
       ...(!callLeg && isEscalatedVoiceCall(session.channel, session.channelHistory) ? { escalatedCall: true } : {}),
       // §142 — 다통화 레그(부재 = 종전).
       ...(callLeg ? { callLeg: { legIndex: callLeg.legIndex, voiceSlot: callLeg.voiceSlot } } : {}),
-    }).then((c) => (cloneTts && c.provider === "gemini" ? { ...c, cloneTts } : c));
+    }).then((c) => {
+      const { speechVoiceName, ...rest } = c; // 서버 내부 값은 응답에 싣지 않는다
+      if (cloneTts && c.provider === "gemini") return { ...rest, cloneTts };
+      // T-TTS2 — 일반 통화(복제 아님)는 Live 자막 → Chirp 3 HD. 중계 주소 · 키가 없으면 종전 Live 음성. 토큰 봉인 실패도 종전(통화를 막지 않는다).
+      const url = speechTtsUrl();
+      const key = gsvKey();
+      if (!(c.provider === "gemini" && !c.isMock && speechVoiceName && url && key)) return rest;
+      try {
+        return { ...rest, speechTts: buildSpeechTtsCredentials({ url, key, nowMs: Date.now(), liveVoiceName: speechVoiceName, scenarioId: session.scenarioId, banned: GSV_BANNED_TERMS, jti: randomUUID() }) };
+      } catch {
+        return rest;
+      }
+    });
     timing.mark("credentials");
     logger.info(REALTIME_SETUP_LOG_MESSAGE, timing.finish({ provider: credentials.provider, isMock: credentials.isMock }));
     // T38 QA NO-GO 수정, architect 판정(ADR-0006 Addendum A2, 2026-07-24) — §14.2 "추출 차단"은

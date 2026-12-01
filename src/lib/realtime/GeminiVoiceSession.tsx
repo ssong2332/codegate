@@ -66,7 +66,9 @@ import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_REPLY_TEXT, stepUnheardReply } fro
 import { appendScammerChunk, claimedScammerTranscriptTurns, shouldMarkToolBoundary } from "./toolTurnTranscript";
 import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate, stripLeakedThought, type LiveContentPart } from "./thoughtLeak";
 import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
-import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff } from "./cloneTts";
+import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, takeTtsChunk, type TtsStreamLike } from "./cloneTts";
+import { SpeechTtsStream } from "./speechTts";
+import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
 import {
   AWAIT_RESPONSE_TIMEOUT_MS,
@@ -617,7 +619,9 @@ export default function GeminiVoiceSession({
     // goAway 재판정(아래 IIFE가 채운다 — turnComplete에서 부른다).
     let recheckGoAway: () => void = () => {};
     // ⭐ §143 — 복제 목소리 통화(`credentials.cloneTts`)면 Live 오디오는 재생하지 않고 출력 전사를 GPT-SoVITS로 보내 받은 PCM을 재생한다.
-    let cloneTts: CloneTtsStream | null = null;
+    // T-TTS2 — 일반 통화(`credentials.speechTts`)도 같은 변수 · 같은 재생 경로를 쓴다(Chirp 3 HD). 실패하면 이 변수를 비워 Live 음성으로 이어간다(판정표 F).
+    let cloneTts: TtsStreamLike | null = null;
+    let ttsSampleRate = CLONE_TTS_SAMPLE_RATE;
     /** 판정표 CW — 복제 통화의 합성 준비(true = 준비 · false = 상한 실패). 복제 아닌 통화는 즉시 true. */
     let cloneReady: Promise<boolean> = Promise.resolve(true);
     let cloneFailedReported = false;
@@ -1312,7 +1316,7 @@ export default function GeminiVoiceSession({
       }
       const scaled = normalizeChunk(samples, loudness);
       loudness = scaled.state;
-      const clip = outputContext.createBuffer(1, samples.length, CLONE_TTS_SAMPLE_RATE);
+      const clip = outputContext.createBuffer(1, samples.length, ttsSampleRate);
       clip.copyToChannel(scaled.out, 0);
       const node = outputContext.createBufferSource();
       node.buffer = clip;
@@ -1499,13 +1503,15 @@ export default function GeminiVoiceSession({
         pendingMic = micRequest;
         // ⭐ §143 — 복제 목소리 합성 연결(콜드 스타트면 최대 150초 · 판정표 CW). 실패 = 기본 음성으로 넘어가지 않는다(D5).
         // CW1 · CW2 — 준비될 때까지 화면은 "연결 중"(onActive 보류) · 오프닝 · 마이크 전송도 보류(아래 `cloneReady`).
+        // 합성 대기 조각이 0이 됐다 — 복제 · 일반(Chirp) 통화 공통.
+        const onTtsIdle = () => {
+          scheduleGateClose();
+          beginHangupDrain();
+        };
         if (credentials.cloneTts) {
           const cloneHandlers = {
             onPcm: scheduleClonePcm,
-            onIdle: () => {
-              scheduleGateClose();
-              beginHangupDrain();
-            },
+            onIdle: onTtsIdle,
             onFatal: reportCloneFailed,
             guard: guardScammer,
           };
@@ -1520,6 +1526,35 @@ export default function GeminiVoiceSession({
             markCallSetup("cloneReady", performance.now());
             if (!ok) reportCloneFailed(); // CW3
             return ok;
+          });
+        } else if (credentials.speechTts) {
+          // T-TTS2 판정표 F — 일반 통화 Chirp 목소리. 데우기(F1 · 8초)나 통화 중 연속 실패(F2)면 Live 음성으로 이어간다(통화를 끝내지 않는다 · 사유는 진단 로그).
+          const sp = credentials.speechTts;
+          ttsSampleRate = sp.sampleRate;
+          let speech: SpeechTtsStream | null = null;
+          const fallbackToLive = (why: string) => {
+            if (!speech || cloneTts !== speech) return;
+            log("speechTts → Live 음성:", why);
+            logLatency(`[speech-tts] fallback=${why}`);
+            speech.close();
+            cloneTts = null;
+            scheduleGateClose();
+          };
+          const speechHandlers = {
+            onPcm: scheduleClonePcm,
+            onIdle: onTtsIdle,
+            onFatal: fallbackToLive,
+            guard: guardScammer,
+          };
+          const handed = speechTtsHandoff.claim(sp.token);
+          speech = handed?.stream ?? new SpeechTtsStream(sp.url, sp.token, speechHandlers, takeTtsChunk);
+          if (handed) speech.setHandlers(speechHandlers);
+          cloneTts = speech;
+          markCallSetup(handed ? "clonePrewarmed" : "cloneOpen", performance.now());
+          cloneReady = (handed ? handed.ready : speech.open()).then((ok) => {
+            markCallSetup("cloneReady", performance.now());
+            if (!ok) fallbackToLive("connect"); // F1
+            return true; // 어느 쪽이든 통화는 이어진다
           });
         }
 

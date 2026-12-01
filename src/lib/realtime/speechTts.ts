@@ -1,0 +1,183 @@
+// T-TTS2(docs/research/gemini-tts-call-voice-design-2026-12-01.md) — 일반 통화 목소리: Live 출력 전사를 조각으로 잘라 조각마다 HTTP 요청 →
+// 서버 중계(`functions/src/voice/speechTts.ts` 판정표 SP · Cloud TTS Chirp 3 HD) → 응답 본문 PCM(16bit · 24kHz)을 받아 재생한다.
+// 조각 자르기(`takeTtsChunk` 판정표 C) · 재생 · 반이중 · 끊기 대기는 복제 통화와 같다 — 이 클래스는 `CloneTtsStream`과 같은 겉모양(session이 같은 변수로 다룬다).
+//
+// 실패 판정표 F(설계 §5 · Q6 = Live 음성으로 이어감 · 조용히 바꾸지 않고 `onFatal` 사유 + 진단 로그):
+// | 행 | 조건                                     | 동작 |
+// | F1 | 통화 시작 데우기(`open`)가 상한(8초) 안에 안 됨 | open = false → 세션이 이 통화를 Live 음성으로(사유 "connect") |
+// | F2 | 통화 중 연속 3조각 실패                       | onFatal("failing") → 세션이 남은 통화를 Live 음성으로 |
+// | F3 | 한 조각 실패(429 · 시간 초과 · 5xx · 네트워크)    | 그 조각만 건너뜀(실패 연속 수 +1) · 다음 조각 진행 |
+// 조각 성공 = 첫 PCM을 받음. 끼어들기(cancel)로 끊긴 요청은 실패로 세지 않는다.
+// 값 import 0 — 루트 시험이 Node 타입 지우기로 이 파일을 직접 읽는다(상대 값 import는 확장자 없이 못 푼다). 자르기 함수는 생성자로 받는다.
+import type { CloneTtsHandlers, takeTtsChunk as TakeTtsChunk } from "./cloneTts.ts";
+
+export const SPEECH_TTS_OPEN_TIMEOUT_MS = 8_000; // F1(추정값 — P4 실통화 측정으로 재결정)
+export const SPEECH_TTS_MAX_FAILS = 3; // F2
+const CHUNK_TIMEOUT_MS = 12_000; // F3 — 한 조각이 이 안에 첫 소리를 못 내면 실패
+
+type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+
+export class SpeechTtsStream {
+  private buffer = "";
+  private flushTail = false;
+  private turnFirst = true;
+  private inFlight = false;
+  /** cancel마다 +1 — 취소 전 요청의 늦은 결과(PCM · 완료)를 버린다. */
+  private gen = 0;
+  private abort: AbortController | null = null;
+  private fails = 0;
+  private closed = false;
+  private handlers: CloneTtsHandlers;
+  private readonly url: string;
+  private readonly token: string;
+  private readonly doFetch: FetchLike;
+  private readonly take: typeof TakeTtsChunk;
+
+  // 매개변수 속성은 쓰지 않는다 — 루트 시험이 Node 타입 지우기(--experimental-strip-types)로 돈다.
+  constructor(url: string, token: string, handlers: CloneTtsHandlers, take: typeof TakeTtsChunk, doFetch?: FetchLike) {
+    this.take = take;
+    this.url = url;
+    this.token = token;
+    this.handlers = handlers;
+    this.doFetch = doFetch ?? ((u, init) => fetch(u, init));
+  }
+
+  /** F1 — 데우기 요청(서버가 TTS 채널을 만들고 짧은 글을 합성해 버림). 상한 안에 204가 오면 true. */
+  async open(timeoutMs = SPEECH_TTS_OPEN_TIMEOUT_MS): Promise<boolean> {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), timeoutMs);
+    try {
+      const res = await this.doFetch(this.url, this.post({ token: this.token, warm: true }, ac.signal));
+      return res.ok;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  push(text: string) {
+    this.buffer += text;
+    this.pump();
+  }
+
+  endTurn() {
+    this.flushTail = true;
+    this.pump();
+  }
+
+  /** 끼어들기 · 사고 문장 차단 — 대기 · 진행 중 합성 전부 버린다. */
+  cancel() {
+    this.buffer = "";
+    this.flushTail = false;
+    this.turnFirst = true;
+    this.gen++;
+    this.abort?.abort();
+    this.abort = null;
+    const had = this.inFlight;
+    this.inFlight = false;
+    if (had) this.handlers.onIdle();
+  }
+
+  busy(): boolean {
+    return this.inFlight || this.buffer.trim() !== "";
+  }
+
+  setHandlers(handlers: CloneTtsHandlers) {
+    this.handlers = handlers;
+  }
+
+  isClosed(): boolean {
+    return this.closed;
+  }
+
+  close() {
+    this.closed = true;
+    this.gen++;
+    this.abort?.abort();
+    this.abort = null;
+  }
+
+  private post(body: unknown, signal: AbortSignal): RequestInit {
+    return { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal, cache: "no-store" };
+  }
+
+  // 한 번에 한 조각(복제와 같다) — 앞 조각 재생 대기가 끝나면 다음.
+  private pump() {
+    if (this.closed) return;
+    while (!this.inFlight) {
+      const t = this.take(this.buffer, this.flushTail, this.turnFirst);
+      if (!t) {
+        if (this.flushTail && !this.buffer.trim()) {
+          this.flushTail = false;
+          this.turnFirst = true;
+        }
+        return;
+      }
+      this.buffer = t.rest;
+      this.turnFirst = false;
+      const text = this.handlers.guard(t.chunk);
+      if (!text) continue;
+      this.inFlight = true;
+      void this.say(text, this.gen);
+      return;
+    }
+  }
+
+  private async say(text: string, gen: number) {
+    const ac = new AbortController();
+    this.abort = ac;
+    const timer = setTimeout(() => ac.abort(), CHUNK_TIMEOUT_MS);
+    let ok = false;
+    try {
+      const res = await this.doFetch(this.url, this.post({ token: this.token, text }, ac.signal));
+      if (!res.ok || !res.body) throw new Error(`speech ${res.status}`);
+      const reader = res.body.getReader();
+      let odd: number | null = null; // 16bit 샘플이 청크 경계에서 쪼개졌을 때의 앞 바이트
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (gen !== this.gen) return;
+        if (!ok) {
+          ok = true;
+          clearTimeout(timer); // 첫 소리 이후엔 시간 상한을 걸지 않는다(스트림은 끼어들기가 끊는다)
+        }
+        let bytes = value;
+        if (odd !== null) {
+          const merged = new Uint8Array(bytes.length + 1);
+          merged[0] = odd;
+          merged.set(bytes, 1);
+          bytes = merged;
+          odd = null;
+        }
+        if (bytes.length % 2 === 1) {
+          odd = bytes[bytes.length - 1];
+          bytes = bytes.subarray(0, bytes.length - 1);
+        }
+        if (bytes.length === 0) continue;
+        const pcm = new Int16Array(bytes.slice().buffer); // 복사 — 바이트 오프셋이 홀수여도 안전
+        const out = new Float32Array(pcm.length);
+        for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+        this.handlers.onPcm(out);
+      }
+    } catch {
+      if (gen !== this.gen) return; // 끼어들기 · 닫힘 = 실패 아님
+      ok = false;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (gen !== this.gen) return;
+    this.inFlight = false;
+    this.abort = null;
+    this.fails = ok ? 0 : this.fails + 1; // F3
+    if (this.fails >= SPEECH_TTS_MAX_FAILS) {
+      this.closed = true;
+      this.buffer = "";
+      this.handlers.onFatal("failing"); // F2
+      return;
+    }
+    this.pump();
+    if (!this.busy()) this.handlers.onIdle();
+  }
+}
+

@@ -128,3 +128,9 @@ export function isDevRouteOverrideEnabled(): boolean {
  */
 export const GSV_ENDPOINT_URL = defineString("GSV_ENDPOINT_URL", { default: "" });
 export const GSV_TOKEN_KEY = defineSecret("GSV_TOKEN_KEY");
+
+/**
+ * T-TTS2 — 일반 통화 목소리를 Cloud TTS Chirp 3 HD로 바꾸는 중계 함수(`speechTts`)의 공개 주소(`https://…/speechTts` · 배포 뒤 함수 URL).
+ * 빈 값 = 꺼짐(종전 Live 음성 · `createRealtimeCall`이 speechTts 자격을 내리지 않는다). 토큰 봉인 키는 `GSV_TOKEN_KEY`를 함께 쓴다(새 시크릿 0).
+ */
+export const SPEECH_TTS_URL = defineString("SPEECH_TTS_URL", { default: "" });
