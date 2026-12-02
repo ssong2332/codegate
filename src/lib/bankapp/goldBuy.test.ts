@@ -16,6 +16,7 @@ import {
   GOLD_PRICE_PER_GRAM,
   GOLD_PRODUCTS,
   GOLD_SHOP_NAME,
+  goldCheckCopy,
   goldCheckResult,
   goldOrderError,
   goldProductPrice,
@@ -61,6 +62,15 @@ test("[GB2] 고액 구매 확인 — 둘 다 골라야 진행 · 수사기관 �
   assert.equal(goldCheckResult("모름", false), "incomplete", "목록 밖 목적");
   assert.equal(goldCheckResult("개인 투자", false), "proceed");
   assert.equal(goldCheckResult("자산 보관", true), "held");
+});
+
+test("[GB7] 확인 칸 문구 — 100만 원 미만은 '구매 확인' · 이상은 '고액 구매 확인' · 질문은 같음", () => {
+  assert.equal(goldCheckCopy(190_000).heading, "구매 확인", "1g 19만 원 = 소액");
+  assert.equal(goldCheckCopy(999_999).heading, "구매 확인");
+  assert.equal(goldCheckCopy(1_000_000).heading, "고액 구매 확인");
+  assert.equal(goldCheckCopy(7_125_000).heading, "고액 구매 확인");
+  assert.doesNotMatch(goldCheckCopy(712_500).lead + goldCheckCopy(712_500).error, /고액/);
+  assert.doesNotMatch(LANDING_SOURCE, /\{GOLD_COPY\.check(Heading|Lead)\}|GOLD_COPY\.checkError\)/, "화면이 금액 무관 고정 문구를 직접 쓰지 않는다");
 });
 
 test("[GB3] 보증서 번호 결정적 · 마지막 구매 다시 보기 · 다른 세션 0", () => {
