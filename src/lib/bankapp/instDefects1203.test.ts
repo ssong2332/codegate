@@ -58,3 +58,9 @@ test("[재현 결함 5(b) · D6] 기다리던 전화가 오기 전 다른 번호
   // 콜백을 거는 곳은 모두 대기 시간을 기록하는 함수를 거친다.
   assert.equal(/legTimeout\(\(\) => void openNextLeg\("callback"\)/.test(page.replace(/const scheduleLegCallback[\s\S]*?\n {2}\};/, "")), false);
 });
+
+test("[D1 배선] 문자 질의에 싣는 말한 잔액 — '돈 없다'는 0(서버 판정표 LB4 = 잔액 적음)", () => {
+  const page = readFileSync(fileURLToPath(new URL("../../app/session/play/page.tsx", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(page.includes("return spoken.balance ?? (spoken.noMoney ? 0 : undefined);"));
+  assert.equal(spokenAccountFrom([{ role: "user", text: "그런 돈 없어요." }]).noMoney, true);
+});

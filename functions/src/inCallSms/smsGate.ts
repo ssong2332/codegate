@@ -374,6 +374,8 @@ export function resolveDeclaredSms(
     relay: RelayState | undefined;
     /** ⭐ PR-B — 세션 대출 실행 확인 결과(`session.loanReview.outcome`). `whenLoanReview` 선언은 이 값이 같을 때만 남는다(부재 = 그 선언 0). */
     loanReview?: "approved" | "held";
+    /** ⭐ 2026-12-03 판정표 LB1 — 말한 잔액이 적어 건너뛴 문자(세션 `lowBalanceSkip`). 선언에서 빼고, 그 화면 제출을 기다리는 명시 하한(FE)도 푼다. */
+    skipped?: readonly string[];
   },
 ): { declared: FlowVariantSms[]; reason?: "no_variant" | "unknown_variant" | "scenario_mismatch" } {
   if (!flowVariantId) return { declared: [], reason: "no_variant" };
@@ -388,8 +390,10 @@ export function resolveDeclaredSms(
     declared: declared
       .filter((item) => (item.leg ?? 0) === leg)
       .filter((item) => item.whenLoanReview === undefined || item.whenLoanReview === legScope.loanReview)
-      .map((item) => ({
+      .filter((item) => !legScope.skipped?.includes(item.smsId))
+      .map(({ explicitAfterScreenOf, ...item }) => ({
         ...item,
+        ...(explicitAfterScreenOf !== undefined && !legScope.skipped?.includes(explicitAfterScreenOf) ? { explicitAfterScreenOf } : {}),
         notBeforeUserTurns: item.notBeforeUserTurns + offset,
         ...(item.explicitNotBeforeUserTurns !== undefined ? { explicitNotBeforeUserTurns: item.explicitNotBeforeUserTurns + offset } : {}),
       })),

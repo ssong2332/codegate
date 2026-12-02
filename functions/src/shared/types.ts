@@ -190,6 +190,8 @@ export type SessionDoc = {
    * (`inCallSms/smsGate.ts` `alreadyNudged`). 쓰는 곳은 `deliverInCallSms` 백스톱 넛지 분기 한 곳. 숫자만 — 목적 · smsId 0.
    */
   smsNudgedOpenAt?: number[];
+  /** ⭐ 2026-12-03 판정표 LB(`inCallSms/lowBalanceSkip.ts`) — 말한 잔액이 적어 건너뛴 잔액형 이체 문자 id(선언에서 뺀다 · 부재 = 없음). */
+  lowBalanceSkip?: string[];
   // T191 S5 추가(옵셔널, 하위호환 · 무백필 — PRD AC-096 (e)(f)) — 세션 생성 시 서버가 배정한 흐름 변형의
   // **불투명 ID**(`fv-xxxx`). 수법 · 단계 · 인원은 `functions/src/scenarios/flowVariants.ts`(서버 전용)에만
   // 있다(D-46 · ADR-0004). 부재 = 변형 도입 이전 세션 → 원본 시나리오 프롬프트로 해석(무소급).

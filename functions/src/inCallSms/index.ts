@@ -74,6 +74,7 @@ export {
   resolveInCallSmsPlan,
 } from "./buildDoc";
 import { cardBalanceWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
+import { isLowSpokenBalance, lowBalanceSkipTarget, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
 import { resolveFictionalBankName } from "../shared/fictionalBank";
@@ -201,12 +202,29 @@ export const deliverInCallSms = onCall<
 
   // ⭐ T191 — 판정 원천은 세션의 흐름 변형 선언이다(카탈로그 고정 턴 폐기). 선언 밖 목적은 보내지 않는다.
   // §142 — 다통화 변형은 현재 레그 문자만 · 하한은 레그 시작 기준(`legScope`).
-  const { declared, reason: declaredReason } = resolveDeclaredSms(session.scenarioId, session.flowVariantId, { relay: session.relay, loanReview: session.loanReview?.outcome });
+  const { declared, reason: declaredReason } = resolveDeclaredSms(session.scenarioId, session.flowVariantId, { relay: session.relay, loanReview: session.loanReview?.outcome, skipped: session.lowBalanceSkip });
   // §142 D1 — 다통화 변형의 레그 넘김 판정 입력(서버 `relay`만 · 다른 시나리오의 변형 = 없음).
   const sessionVariant = findFlowVariant(session.flowVariantId);
   const legVariant = sessionVariant && sessionVariant.scenarioId === session.scenarioId ? sessionVariant : undefined;
   const db = getFirestore();
   const sessionRef = db.collection("sessions").doc(sessionId);
+
+  // ⭐ 2026-12-03 판정표 LB(`lowBalanceSkip.ts` · 사용자 결정 D1 (나)) — 말한 잔액이 적으면 잔액형 이체 문자를 건너뛰고 대출 단계로 넘어가게 한다(세션 기록 1회).
+  if (
+    !session.lowBalanceSkip?.length && // LB1
+    cardBalanceWonFrom(session.personaCard?.items) === undefined &&
+    sessionChallengeCustom(session)?.demandWon === undefined && // LB2
+    isLowSpokenBalance(request.data?.spokenBalanceWon) // LB3
+  ) {
+    const skip = lowBalanceSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId)); // LB4 · LB5
+    if (skip !== undefined) {
+      await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
+      logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀 · 대출 단계 지시", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
+      return trigger === "backstop"
+        ? { status: "nudge", nudgeInstruction: LOW_BALANCE_LOAN_PIVOT_INSTRUCTION }
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, trigger) };
+    }
+  }
 
   // 백스톱(목적 없음) — 필수 목적만 강제 · 선택 목적은 건너뛴다. 계획은 트랜잭션 밖 조회로 세우고, 발송은
   // 아래 단일 통로가 같은 게이트를 다시 통과시킨다.
