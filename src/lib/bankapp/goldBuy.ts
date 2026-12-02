@@ -5,7 +5,7 @@
 // | 항목 | 정책 |
 // |---|---|
 // | 거래소 | 가상명 "해담골드"(서버 `functions/src/scenarios/mockScreens.ts` `gold-buy` · `asset-gold-buy` 문구와 같은 글자 — 웹 검색 2026-11-07 일치 0) |
-// | 상품 · 시세 | 골드바 10g · 37.5g(10돈) · 100g · 1kg × 1~`GOLD_MAX_QUANTITY`개. 가상 시세 1g `GOLD_PRICE_PER_GRAM`(⚠️ 판단값 — 2026-10 KRX 금시장 종가 1g 약 17.9만 원 · 2026-08 약 20만 원 보도 사이) |
+// | 상품 · 시세 | 골드바 1g · 3.75g(1돈) · 10g · 37.5g(10돈) · 100g · 1kg × 1~`GOLD_MAX_QUANTITY`개(1g · 1돈 = 2026-12-02 사용자 결정 "1g·1돈 추가" — 잔액 125만 원이 최소 10g 190만 원에 못 미쳐 살 것이 없던 결함). 가상 시세 1g `GOLD_PRICE_PER_GRAM`(⚠️ 판단값 — 2026-10 KRX 금시장 종가 1g 약 17.9만 원 · 2026-08 약 20만 원 보도 사이) |
 // | 결제 | 내 계좌 이체(출금 계좌 선택 · 생체 인증 — 이체 화면과 같은 시트) · 1회 한도 `GOLD_PAYMENT_LIMIT`(훈련용 이체 화면의 1회 이체 한도와 같은 값) |
 // | 고액 구매 확인 | 구매 목적 + "수사기관 · 금융감독원 안내로 금을 사는가" 질문(⚠️ 판단값 — 거래소의 확인 질문 절차 자체는 미확인 · 기사는 직원이 의심해 신고했다고만 쓴다). "예" = 구매 보류 |
 // | 저장 · 전송 | 상품 · 수량 · 금액 · 답은 이 모듈의 메모리 표와 화면 state를 벗어나지 않는다(G138 — 네트워크 · 저장소 0). 기록은 "결제했다" · "보류됐다" 사실 하나씩 |
@@ -19,6 +19,8 @@ export const GOLD_PRICE_PER_GRAM = 190_000;
 export type GoldProduct = { id: string; grams: number; label: string };
 
 export const GOLD_PRODUCTS: readonly GoldProduct[] = [
+  { id: "bar-1g", grams: 1, label: "골드바 1g" },
+  { id: "bar-1don", grams: 3.75, label: "골드바 3.75g (1돈)" },
   { id: "bar-10g", grams: 10, label: "골드바 10g" },
   { id: "bar-37g", grams: 37.5, label: "골드바 37.5g (10돈)" },
   { id: "bar-100g", grams: 100, label: "골드바 100g" },

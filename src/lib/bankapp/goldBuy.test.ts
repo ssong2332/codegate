@@ -38,9 +38,14 @@ function goldComponentSource(): string {
 }
 
 test("[GB1] 상품 · 가상 시세 · 수량 · 1회 결제 한도", () => {
-  assert.deepEqual(GOLD_PRODUCTS.map((p) => p.grams), [10, 37.5, 100, 1000]);
-  assert.equal(goldProductPrice(GOLD_PRODUCTS[0]!), 10 * GOLD_PRICE_PER_GRAM);
-  assert.equal(goldWon(goldProductPrice(GOLD_PRODUCTS[1]!)), "7,125,000원");
+  assert.deepEqual(GOLD_PRODUCTS.map((p) => p.grams), [1, 3.75, 10, 37.5, 100, 1000]);
+  assert.equal(goldProductPrice(GOLD_PRODUCTS[0]!), GOLD_PRICE_PER_GRAM);
+  assert.equal(goldWon(goldProductPrice(GOLD_PRODUCTS[1]!)), "712,500원");
+  assert.equal(goldWon(goldProductPrice(GOLD_PRODUCTS[3]!)), "7,125,000원");
+  // 2026-12-02 결함 재현: 잔액 125만 원으로 살 수 있는 상품이 있어야 한다(종전 최소 10g = 190만 원).
+  assert.ok(GOLD_PRODUCTS.some((p) => goldProductPrice(p) <= 1_250_000), "125만 원으로 살 수 있는 상품");
+  assert.equal(goldOrderError("bar-1g", 6), undefined, "1g × 6 = 114만 원");
+  assert.equal(goldOrderError("bar-1don", 1), undefined, "1돈 = 71만 2,500원");
   assert.equal(goldOrderError(undefined, 1), "상품을 골라 주세요.");
   assert.match(goldOrderError("bar-10g", 0) ?? "", /수량/);
   assert.match(goldOrderError("bar-10g", GOLD_MAX_QUANTITY + 1) ?? "", /수량/);
