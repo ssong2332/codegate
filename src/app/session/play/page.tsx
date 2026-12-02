@@ -601,6 +601,8 @@ export default function SessionCallPage() {
   const currentCallRef = useRef<{ number: string; direction: "in" | "out"; atMs: number } | null>(null);
   // 참가자가 끊은 뒤 상대가 다시 걸어 오는 예약 — 다시 걸려 온 전화를 거절하면 더 걸어 오지 않는다(끝없는 재발신 0).
   const callbackAfterHangupRef = useRef(true);
+  // ⭐ 2026-12-03(사용자 결정 D6) — 상대가 다시 걸어 오기를 기다리는 중의 대기 시간(0 = 기다리지 않음). 그사이 다른 번호를 걸어 '없는 번호'가 나오면 이 대기를 다시 건다.
+  const awaitingCallbackMsRef = useRef(0);
   // 2026-11-08 재시험 9(`legTransition.ts` 표 H5) — 참가자 끊기의 서버 기록(전사 제출 → `startCallLeg hangup`)이 끝나기 전 건 번호는 그 뒤에 서버로 간다.
   const legHangupPendingRef = useRef<Promise<unknown> | null>(null);
   // §142 PR-4(R2) — 세션이 수신 벨이 아니라 시작 문자 · 전화 앱 화면에서 시작한다(세션 문서 `startSurface` — 서버 값). 첫 통화는 참가자가 건다.
@@ -1906,6 +1908,10 @@ export default function SessionCallPage() {
   const legTimeout = (fn: () => void, ms: number) => {
     legTimersRef.current.push(window.setTimeout(fn, ms));
   };
+  const scheduleLegCallback = (ms: number) => {
+    awaitingCallbackMsRef.current = ms;
+    legTimeout(() => void openNextLeg("callback"), ms);
+  };
   const playLegRingback = () => {
     ringbackStopRef.current?.();
     ringbackStopRef.current = startRingback(primedCallAudioRef.current?.output ?? null, RINGBACK_TONE);
@@ -1949,6 +1955,7 @@ export default function SessionCallPage() {
   };
   const openNextLeg = async (action: "dial" | "transfer" | "callback", dialed?: string) => {
     if (!sessionId) return;
+    if (action === "callback") awaitingCallbackMsRef.current = 0;
     setLegDialing(true);
     try {
       // 2026-11-08 재시험 9(표 H5) — 방금 끊은 통화의 서버 기록이 먼저(아직이면 서버가 진행 중 통화로 보고 훈련을 끝낸다).
@@ -1961,6 +1968,7 @@ export default function SessionCallPage() {
       if (!endCallMountedRef.current) return;
       if (result.status === "connected") {
         setLegRejoin(result.rejoin ?? null);
+        awaitingCallbackMsRef.current = 0;
         // T-TTS4 결함 B(판정표 LP1) — 벨 · 연결음 동안 이 통화의 자격을 받아 둔다(첫 통화의 `realtime.prefetch`와 같은 이유 — 받기 뒤 발급 왕복 제거).
         if (callMode === "realtime") realtime.prefetchLeg(sessionId);
         // 2026-11-07 — 연락처가 없으니 화면에는 번호가 보인다(`callDisplayNumber` 표 — 건 통화 = 건 번호).
@@ -1996,6 +2004,8 @@ export default function SessionCallPage() {
       }
       if (result.status === "unknown_number") {
         setLegScreen({ kind: "dialer", digits: digitsOf(dialed ?? ""), notice: "unknown_number" });
+        // D6 — 다이얼이 지운 콜백 대기를 다시 건다(기다리던 전화는 그대로 온다 · 훈련 유지).
+        if (awaitingCallbackMsRef.current > 0) scheduleLegCallback(awaitingCallbackMsRef.current);
         return;
       }
       // not_ready — 다통화 흐름 밖(서버 상태와 어긋남) · 종전 사기범 끊기 종료로 간다.
@@ -2042,11 +2052,11 @@ export default function SessionCallPage() {
     // ⭐ PR-B — 다른 사람이 따로 걸어 오는 통화(대출 실행 확인 전화 · 검사 재통화). 조건 화면(대출 신청)을 마치지 않았으면 서버가 `not_ready`를
     // 돌려주고 아래 `openNextLeg` 종전 갈래대로 훈련이 끝난다(대출을 신청하지 않았으면 확인 전화는 오지 않는다).
     if (legEnd.exit === "incoming") {
-      legTimeout(() => void openNextLeg("callback"), LEG_INCOMING_CALL_DELAY_MS);
+      scheduleLegCallback(LEG_INCOMING_CALL_DELAY_MS);
       return;
     }
     // D4 — 참가자가 다시 걸지 않으면 상대가 다시 걸어 온다.
-    legTimeout(() => void openNextLeg("callback"), LEG_CALLBACK_DELAY_MS);
+    scheduleLegCallback(LEG_CALLBACK_DELAY_MS);
   };
   // §142 PR-4(R2) — 시작 문자 세션의 첫 다이얼 탭: 받기와 같은 오디오 준비를 **이 탭 핸들러 안에서 동기로** 한다(iOS 자동재생 · `callAudio.test.ts`).
   const primeSmsStartDial = () => {
@@ -2133,7 +2143,7 @@ export default function SessionCallPage() {
     // 끊기(hangup)는 위 예약이 전화 앱으로 옮긴다 · 경과 자리 "통화 종료"는 다음 통화 연결(`connectLeg`)까지 둔다(표 H6).
     if (kind !== "hangup") setLegScreen(screenAfterParticipantHangup());
     // 실제 사기범처럼 상대가 다시 걸어 온다(D4와 같은 시간) — 걸려 온 전화를 거절했으면 더 걸지 않는다.
-    if (callbackAfterHangupRef.current) legTimeout(() => void openNextLeg("callback"), LEG_CALLBACK_DELAY_MS);
+    if (callbackAfterHangupRef.current) scheduleLegCallback(LEG_CALLBACK_DELAY_MS);
   };
   // 최근 기록 한 줄 누름 = 그 번호로 바로 건다.
   const callNumberFromPhoneApp = (digits: string) => {

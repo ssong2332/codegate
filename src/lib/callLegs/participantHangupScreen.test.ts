@@ -66,7 +66,7 @@ test("[재시험 9 c 재현 · 표 H 배선] 참가자 끊기 — 전화 앱 전
   // 응답 뒤 전환은 다시 걸려 온 전화 거절 · 발신 취소만(끊기는 위 예약이 맡는다).
   assert.ok(leg.includes('if (kind !== "hangup") setLegScreen(screenAfterParticipantHangup());'));
   // H3 · H4 종전.
-  assert.ok(leg.includes('if (callbackAfterHangupRef.current) legTimeout(() => void openNextLeg("callback"), LEG_CALLBACK_DELAY_MS);'));
+  assert.ok(leg.includes('if (callbackAfterHangupRef.current) scheduleLegCallback(LEG_CALLBACK_DELAY_MS);'));
   assert.ok(leg.includes("endTrainingFromLeg();"));
   // H6 — 가려진 통화 화면의 경과 시간이 다시 흐르지 않는다(응답 뒤 "통화 종료" 표시를 내리지 않는다).
   assert.ok(!leg.includes("setLocalHangup(false);"), "H6");

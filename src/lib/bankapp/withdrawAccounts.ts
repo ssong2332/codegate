@@ -334,7 +334,9 @@ export function resolveMyAccount(input: {
         : undefined;
   const namelessBank = spoken?.realBank ? NAMELESS_BANK_NAME : undefined; // A3b
   const cardBalance = validBalance(card?.balance); // A5
-  const spokenBalance = validBalance(spoken?.balance); // A6
+  // A6 · S8′(2026-12-03 D2) — 말한 잔액은 1원부터(카드 잔액 하한 1만 원은 그대로 — 카드 칸 K4).
+  const spokenBalance =
+    spoken?.balance !== undefined && Number.isSafeInteger(spoken.balance) && spoken.balance >= 1 && spoken.balance <= MY_ACCOUNT_BALANCE_MAX ? spoken.balance : undefined;
   const bankName = cardBank ?? spokenBank ?? namelessBank ?? fixedBankName; // A4
   const noMoney = cardBalance === undefined && spokenBalance === undefined && spoken?.noMoney === true ? 0 : undefined; // Z3
   const balance = cardBalance ?? spokenBalance ?? noMoney ?? enoughDemandBalance(fixedBalance, demand); // Z1 · Z2 · Z3 · M5 · Z4′

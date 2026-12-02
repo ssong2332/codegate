@@ -87,6 +87,7 @@ export function legNextReady(leg: Pick<FlowVariantLeg, "opensNextAfterLanding">,
  * | 3 | 현재 레그가 끝나지 않았다(`legEnded !== legIndex`) | not_ready(leg_in_progress) |
  * | 4 | 다음 레그 없음 | not_ready(no_next_leg) |
  * | 4-b | ⭐ PR-B — dial · 현재 레그 나감이 incoming · 건 번호에 진짜 안내가 있다 | genuine(기다리는 사이 진짜 번호 확인 = 방어 종료) |
+ * | 4-c | ⭐ 2026-12-03 D6 — dial · 현재 레그 나감이 incoming · 그 밖 번호 | unknown_number(종전 5행 wrong_action → 화면이 훈련 종료) |
  * | 5 | 행동이 그 레그의 나가는 방식과 맞지 않는다(callback은 dial · incoming 자리에서만 — D4 · PR-B) | not_ready(wrong_action) |
  * | 5-b | ⭐ PR-B — 나감 `incoming`인데 조건 화면(`opensNextAfterLanding`)을 제출하지 않았다 | not_ready(screen_pending) |
  * | 6 | callback · transfer | 연결(가로채기 판정 없음 — 상대가 건다 · 넘긴다) |
@@ -162,6 +163,8 @@ export function planLegStart(input: {
     if (action === "dial" && exit === "incoming") {
       const dialedEntry = lookupDialedNumber(variant.scenarioId, input.dialed ?? "");
       if (dialedEntry?.genuineNotice) return { status: "genuine", entry: dialedEntry };
+      // 4-c ⭐ 2026-12-03(사용자 결정 D6 · 운영 세션 fv-c5fj — 확인 전화를 기다리는 중 다른 번호를 걸자 not_ready → 화면이 훈련을 끝냄) — 없는 번호(훈련 유지 · 화면이 콜백을 다시 건다).
+      return { status: "unknown_number" };
     }
     const ok = action === exit || (action === "callback" && (exit === "dial" || exit === "incoming"));
     if (!ok) return { status: "not_ready", reason: "wrong_action" };
