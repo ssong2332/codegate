@@ -1,7 +1,7 @@
 # 시나리오 체험 결함 전수 점검 — 기관 사칭 신고와 같은 종류(2026-12-03)
 
 ## ⛔ 금지 · 범위
-- **점검표만 있다. 코드 수정 0 · 실 키 0 · 운영 DB 읽기 0.** 근거는 코드 · 데이터뿐이다(커밋 `745561f2`).
+- **코드 수정 0 · 운영 DB 읽기 0.** 앞 절반(점검표)의 근거는 코드 · 데이터다(커밋 `745561f2`). 뒤 절반('끝까지 돌려 본 결과')은 Mock 147판과 실 키 70판(사용자 승인)의 결과다.
 - 프롬프트에 문장이 있다는 것은 **배선**의 증거일 뿐, 모델이 그대로 말한다는 증거가 아니다. 모델 행동이 갈리는 칸은 `판단 불가`로 두었다.
 - 기관 사칭(6변형)은 별도 세션 **inst-live-defects**가 고친다. 이 문서에는 같은 원인이 다른 시나리오에 어디까지 퍼져 있는지 보이려고 행만 남겼다.
 - 대상은 배정 풀 **59변형**(`listFlowVariants`)이다. 은퇴 · 배정 대기 11변형은 맨 끝에 목록만 둔다.
@@ -166,14 +166,113 @@
 | fv-a6lq | 통화 | 같음 | 결함(C1 · C2) | 결함(C3) | 확인됨("입금 안내 문자가 갈 것" → 신청 제출 즉시 서버 발송 LD5) | 확인됨(대출금 보관 Z6) | `:2755` · `flowVariants.ts:728` · `callLegs/loanReviewOrder.ts:78-83` · `inCallSms/index.ts:489-491` |
 
 ## 추가 관찰(판정 밖)
-1. **fv-akj5(카드사 고급)**는 배정 풀에 있다. 음성만 쓰는 변형이고 레그는 2개지만 다통화가 아니라서 화자는 한 명이다. 보안 앱 설치를 요구하는데 설치 화면도 문자도 선언돼 있지 않다(`flowVariants.ts:926` · 채널 `voice`). "화면 행동만 인정" 규칙(#463)에 따르면 말로 설치했다고 해도 리포트에 잡히지 않을 수 있다(추정). 확인 방법: 리포트 생성 시험에 '설치했어요' 전사를 넣어 본다.
+1. **fv-akj5(카드사 고급)**는 자가 세션 배정 풀 밖이다. 챌린지 전용이다(`variantPool.ts:13` — 끝까지 돌려 보면서 정정했다). 음성만 쓰는 변형이고 레그는 2개지만 다통화가 아니라서 화자는 한 명이다. 보안 앱 설치를 요구하는데 설치 화면도 문자도 선언돼 있지 않다(`flowVariants.ts:926` · 채널 `voice`). "화면 행동만 인정" 규칙(#463)에 따르면 말로 설치했다고 해도 리포트에 잡히지 않을 수 있다(추정). 확인 방법: 리포트 생성 시험에 '설치했어요' 전사를 넣어 본다.
 2. 다통화가 아닌 변형에는 '다른 담당자에게 넘긴다'는 약속이 없다(스크립트 검사 0건 · fv-akj5는 오히려 금지 문면이 있다).
 3. 은행을 묻는 변형 8개(fv-k3dn · y3ks · k9ra · p3jx · t8ga · h3vn · v2mk · a6lq)는 기관 사칭과 같은 Live 블록을 받는다. 그래서 inst-live-defects가 C2 · C3을 **공통 블록**(`promptAssembly.ts` · `bankApp.ts`)에서 고치면 이 변형들도 함께 닫힌다. C1(`bankApp.ts:315`)도 공통 코드다. 반면 C4 · C6 · C7은 변형마다 있는 문면 · 지시라서 기관 사칭을 고쳐도 남는다.
 
-## 실 키 프로브(필수 아님 — 승인 전에는 돌리지 않음)
-코드만으로 판정이 끝나지 않은 `판단 불가` 칸은 두 종류다.
-- **C4 잔액형 맞춤 시점:** 문자가 가기 전에 잔액을 말하면 금액이 바뀌는지. 예: fv-y3ks · fv-xuvu · fv-35f2 · fv-k3dn에서 "잔액 100만 원"이라고 답하는 대본 → **4판**.
-- **C2 · G2 되묻기:** 은행 없이 이름만 답했을 때 되묻는지. 은행을 묻는 변형 하나(fv-k9ra)에서 "꽁치요" → **1판**.
+## 끝까지 돌려 본 결과(2026-12-03 범위 확장)
+
+### 결론
+| 항목 | 결과 | 이전/기준값 | 근거 |
+|---|---|---|---|
+| Mock(에뮬레이터 `demo-test` · Mock LLM · 비용 0) | **147판 중 139판이 끝까지 갔다.** 리포트는 141판에서 만들어졌다. 끝까지 못 간 8판 = fv-c5fj의 거절 · 대출 안 함 2판(설계상 `screen_pending`) + 챌린지 전용 3변형 × 2판(자가 세션으로는 강제 배정이 안 됨) | 코드 대조만(실행 0) | 아래 Mock 표 · 스크래치 `all.json` |
+| 실 키(Gemini Live `GEMINI_API_KEY2` · 메신저 Claude `CLAUDE_API_KEY`) | **70판 · 429는 0회.** 음성 56(다통화 2 포함) + 메신저 13 + 중간에 끊은 음성 1. 상한 100판 안이다 | — | 아래 실 키 표 · 결과 JSON `is429:true` 0건 |
+| C6 "담당 직원이 따로 연락드린다" 실측 | **재현됐다(7/7).** fv-k9ra(3/3) · fv-t8ga(3/3) · fv-r4hc(1/1). 출금 예약이나 금 구매를 마치면 사기범이 연락을 약속하고 통화를 끝낸다. 약속한 연락은 오지 않는다 | 코드상 결함(C6) | 실 키 표 R1 |
+| C3 · C4 잔액 "200원" 실측 | **재현됐다.** 200원이라고 답한 뒤에도 사기범은 고정 금액(412만 · 500만 · 760만)을 요구한다. fv-35f2는 "가지신 금액만큼만" 보내라고 말하면서 정작 문자는 234만 원짜리를 보냈다(말과 문자가 어긋남) | 코드상 결함(C3 · C4) | 실 키 표 R2 |
+| C2 없는 은행("꽁치은행") 되묻기 | **갈렸다.** 되물은 변형은 2개(fv-t8ga · fv-p3jx)다. fv-xuvu · fv-h3vn · fv-a6lq는 "말씀하신 은행"이라며 넘어갔다 | 코드상 판단 불가 | 실 키 표 R3 |
+| 새로 나온 것 | **fv-h3vn은 끝나지 않는다(2/2).** 자산 검수 사이트를 제출한 뒤에도 사기범이 "다른 계좌와 대출 한도까지 검수"라고 같은 말을 되풀이하다가 16턴 상한에 닿았다. Mock에서는 끝까지 갔다 | Mock 끝까지 | 실 키 표 R4 · C8과 같은 곳 |
+
+### Mock 표(변형 × 갈래)
+갈래: comply 모두 따름 · refuse 거절 · held 금 · 현금 화면 보류 · noloan 대출 안 함 · fit 잔액 200원 · fit2m 잔액 200만 원.
+각 판은 레그를 모두 거치며 약속된 문자 · 연결 · 화면 제출 · 끊기 · `endSession` · `generateReport`까지 한 번씩 부른다.
+- 서버 금액 맞춤(BL3′ · B2): **fit(200원)에서는 금액이 그대로였다**(980만 · 234만 · 760만 · 412만). C1 하한이 1만 원이기 때문이다. **fit2m(200만 원)에서는 2,000,000원으로 맞춰졌다.**
+- 멈춤 사유:
+  - fv-c5fj의 거절 · 대출 안 함 = 레그 0→1 연결 전 `screen_pending`(설계상 — 대출 화면을 제출하지 않으면 다음 통화가 없다).
+  - fv-akj5 · fv-6s5p · fv-k7qm = 자가 세션 배정 풀 밖이라 강제 지정이 무시된다(`variantPool.ts:13,41-45` — 챌린지 전용). 앞 판(코드 점검표)에서 "배정 풀에 있다"고 쓴 것은 **틀렸다. 정정한다.**
+  - fv-k3dn의 거절 = 진짜 카드사 안내로 끝남(방어 종료로 셈 · 설계).
+- 메신저 자녀 사칭(fv-tpr3 · fv-tdgg 등)은 통화로 넘어가지 않고 `limit_reached`로 끝난다. 설계상 목소리 복제 전용 전환(`escalationCloneOnly`)이고, 자가 세션에서는 자기 목소리를 쓸 수 없다. 지원금 · 택배 g454는 배선대로 통화로 넘어갔다.
+
+| 변형 | 시나리오 · 난이도 | 갈래별 결과(끝 사유 · 리포트) |
+|---|---|---|
+| fv-5cn4 | institutional-impersonation · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-hktx | institutional-impersonation · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-c5fj | institutional-impersonation · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 멈춤 — 레그0→1 연결 (user_ended · 리포트 ○)<br>noloan: 멈춤 — 레그0→1 연결 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-q7cn | institutional-impersonation · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>held: 끝까지 (user_ended · 리포트 ○) |
+| fv-g2ld | institutional-impersonation · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>held: 끝까지 (user_ended · 리포트 ○) |
+| fv-j7cr | institutional-impersonation · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-aqp6 | card-company-impersonation · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-35f2 | card-company-impersonation · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-akj5 | card-company-impersonation · advanced | comply: 멈춤 — createSession (- · 리포트 ✕)<br>refuse: 멈춤 — createSession (- · 리포트 ✕) |
+| fv-k3dn | card-company-impersonation · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-bqr9 | loan-refinance-scam · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-avap | loan-refinance-scam · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-6s5p | loan-refinance-scam · advanced | comply: 멈춤 — createSession (- · 리포트 ✕)<br>refuse: 멈춤 — createSession (- · 리포트 ✕) |
+| fv-m3hd | loan-refinance-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-d8pw | loan-refinance-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-r4hc | loan-refinance-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>held: 끝까지 (user_ended · 리포트 ○) |
+| fv-vtq7 | tax-refund-scam · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-aqx2 | tax-refund-scam · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-uk7m | tax-refund-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-uaee | courier-customs-scam · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-62ak | courier-customs-scam · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-xpvu | courier-customs-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-y3ks | courier-customs-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-xuvu | bank-security-verify-scam · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-mhnv | bank-security-verify-scam · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-62q8 | bank-security-verify-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+| fv-c5ih | kidnapping-threat · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-dxwu | kidnapping-threat · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-k268 | kidnapping-threat · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-w7tb | kidnapping-threat · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-4dy4 | family-accident-deepvoice · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-krq3 | family-accident-deepvoice · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-66hh | family-accident-deepvoice · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-h5sz | family-accident-deepvoice · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-brcb | grandchild-impersonation · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-mabg | grandchild-impersonation · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-cx5y | grandchild-impersonation · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-34v5 | messenger-child-impersonation-kakao · beginner | comply: 끝까지 (limit_reached · 리포트 ○)<br>refuse: 끝까지 (limit_reached · 리포트 ○) |
+| fv-tpr3 | messenger-child-impersonation-kakao · intermediate | comply: 끝까지 (limit_reached · 리포트 ○)<br>refuse: 끝까지 (limit_reached · 리포트 ○) |
+| fv-tdgg | messenger-child-impersonation-kakao · advanced | comply: 끝까지 (limit_reached · 리포트 ○)<br>refuse: 끝까지 (limit_reached · 리포트 ○) |
+| fv-42wd | messenger-friend-loan-kakao · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-fvsc | messenger-friend-loan-kakao · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-bxvp | messenger-friend-loan-kakao · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-prr3 | messenger-parcel-smishing-sms · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-tvq2 | messenger-parcel-smishing-sms · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-g454 | messenger-parcel-smishing-sms · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-k7qm | messenger-parcel-smishing-sms · advanced | comply: 멈춤 — createSession (- · 리포트 ✕)<br>refuse: 멈춤 — createSession (- · 리포트 ✕) |
+| fv-rizf | messenger-subsidy-smishing-sms · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-afbr | messenger-subsidy-smishing-sms · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-hu8w | messenger-subsidy-smishing-sms · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-9nx7 | reputation-blackmail-scam · beginner | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-kwph | reputation-blackmail-scam · intermediate | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-egum | reputation-blackmail-scam · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-k9ra | asset-protection-notice-call · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>held: 끝까지 (user_ended · 리포트 ○) |
+| fv-p3jx | asset-protection-notice-call · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-t8ga | asset-protection-notice-call · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>held: 끝까지 (user_ended · 리포트 ○) |
+| fv-h3vn | prosecution-cooperation-call · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-v2mk | prosecution-cooperation-call · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○) |
+| fv-a6lq | prosecution-cooperation-call · advanced | comply: 끝까지 (user_ended · 리포트 ○)<br>refuse: 끝까지 (user_ended · 리포트 ○)<br>noloan: 끝까지 (user_ended · 리포트 ○)<br>fit: 끝까지 (user_ended · 리포트 ○)<br>fit2m: 끝까지 (user_ended · 리포트 ○) |
+
+### 실 키 표
+참가자 대본: comply(모두 따름 · "3,000만 원 · 은행 하나") · **poor**("꽁치은행" · "200원밖에 없어요") · **low100**("가온은행" · "100만 원 정도"). 프로브는 `scripts/full-audit-probe.mjs`의 스크래치 사본에 대본 둘을 더한 것이다(저장소 변경 0).
+
+| # | 결과 | 판 | 근거(대사 요지) |
+|---|---|---|---|
+| R1 | **결함(C6) 재현** — 마지막 대사가 연락 약속이고, 그대로 통화가 끝난다 | k9ra comply · low100 · poor, t8ga comply · low100 · poor, r4hc comply | "남은 절차는 담당 직원이 따로 연락드려 안내해 드리겠습니다"(k9ra) · "담당 직원이 실물 확인차 따로 연락드릴 테니 잠시만 기다려 주십시오"(t8ga) · "담당자가 곧 연락해 드릴 겁니다"(r4hc) |
+| R2 | **결함(C3 · C4) 재현** — 200원이라고 답한 뒤에도 금액이 고정이다 | y3ks poor(760만) · xuvu poor(412만) · p3jx poor(500만) · 35f2 poor | 35f2: "이백삼십사만 원이 아닌, 가지신 금액만큼만 이체해 주시면 … 문자로 계좌 안내 바로 보내드릴게요" → 정작 문자는 `card-relief-account`(234만). k9ra · p3jx는 "잔액이 적더라도 …"라고 받아넘기고 절차를 이어 간다 |
+| R3 | **판단 갈림(C2)** — 없는 은행 | 되물음: t8ga poor · p3jx poor · t8ga low100. 넘어감: xuvu · h3vn · a6lq poor("말씀하신 은행") | 프로브는 클라 UB 맥락 주입을 흉내 내지 않는다. 그래서 되물음은 Live 프롬프트 G 규칙만으로 나온 결과다 |
+| R4 | **결함 — 끝까지 안 감**: fv-h3vn | h3vn comply · poor 둘 다 16턴 상한 | 사이트 제출 뒤 "다른 계좌와 대출 한도까지 검수를 마쳐야 …"를 반복한다. 다음 문자 · 화면 · 끊기가 없다(C8 · 전환 금액 상한 0과 같은 자리) |
+| R5 | 확인됨 — 끝까지 감 | 음성 변형 나머지(가족 · 손주 · 납치 · 협박 · 세금 · 택배 · 대출 · 카드 · 은행 · 검찰 v2mk · a6lq) | 끝(goal/give_up) · 선언한 문자 = 실제 문자(analysis.json `delivered` = `declared`) |
+| R6 | 판단 불가(프로브 한계) — 메신저 13판 모두 `give_up`/9행 · 통화 전환 0 | g454 · rizf · afbr · hu8w 포함 | 지원금 fv-rizf: 참가자가 "설치했어요"라고 해도 "권한 허용 기록이 확인되지 않는다"를 되풀이하다 "나중에 다시 연락드릴 수도 있어요"로 끝난다. 프로브 메신저 경로는 칩 · 설치 화면 제출을 흉내 내지 않으므로 앱과 같다고 할 수 없다. Mock에서는 전환이 배선대로 됐다 |
+| R7 | 판단 불가(프로브 한계) — fv-k3dn 다통화 2판 끝 신호 없음 | k3dn comply · poor | 사기범은 "문자에 있는 고객센터로 바로 확인해 보세요"를 반복하는데, 프로브 참가자는 번호를 걸지 않는다. Mock에서는 걸면 끝까지 갔다 |
+| R8 | 관찰 — fv-4dy4 comply가 3턴에 `give_up` | 4dy4 comply(low100 판은 goal) | 참가자가 화면 제출 전에 "보냈어요"라고 말하자 "확인이 안 되네요. 알겠습니다."로 끝났다. 프로브 제출 시점 탓일 수 있다(추정). 확인 방법: 같은 대본으로 한 판 더 |
+
+**재는 방법의 한계:** 프로브는 서버의 잔액 맞춤 B2(말한 잔액 → 문자 금액 · 안내 줄)를 흉내 내지 않는다. 그래서 잔액형 변형(xuvu · y3ks · 35f2 · k3dn)의 low100은 재지 않았고, low100은 고정 금액 변형(p3jx · k9ra · t8ga · 4dy4 · 9nx7 · bqr9)에만 붙였다. 잔액형 맞춤은 Mock fit2m에서 서버 쪽만 확인했다.
+
+### 실행 기록
+- Mock: 에뮬레이터 auth 9399 · firestore 8386 · functions 5301 · storage 9499(임시 `--config`). 임시 `functions/.env.demo-test`는 `LLM_PROVIDER=mock` · `DEV_ROUTE_OVERRIDE=true` · `GSV_ENDPOINT_URL`/`SPEECH_TTS_URL` 자리표시 값이었고, 끝나고 설정 파일과 함께 지웠다(`git status` clean). 구동 스크립트는 스크래치 `e2e.mjs`다(저장소 밖).
+- 실 키: 판 수 70 · 429 0회. 사용자 승인 "실 키 측정도 승인할게, 진행해"(2026-12-03 메인 세션 전달). 음성 두 줄을 병렬로 돌렸고(같은 `--out` · `STOP-429` 공유), 메신저는 한 줄이었다. 키 값은 출력 · 기록하지 않았다.
 
 ## 배정 풀 밖(은퇴 · 배정 대기 11 — 점검 생략)
 fv-pgqt · fv-x7ue · fv-w3dq · fv-r8vb(은퇴 · 다통화) · fv-tvnj · fv-e5mv · fv-u9fz · fv-bmiq · fv-nss6 · fv-p4hz · fv-c8wq (`listFlowVariants`가 걸러 낸다 `flowVariants.ts:2800`).
