@@ -32,6 +32,17 @@
 /** 잔여 재생이 끝난 뒤 마이크를 열기까지의 여유 — 스피커 꼬리 소리가 빠져나갈 시간. */
 export const TAIL_GRACE_MS = 250;
 
+// 2026-12-01 신고(ElevenLabs · 스피커폰 · 참가자 침묵인데 사기범이 혼자 계속 말함) — 판정표 EG(반향 게이트).
+// 게이트가 열린 사이 보낸 마이크 프레임 최고 음량 0 dBFS · Live 입력 인식 10 / 5회(`[call-diag]` 14:18:51 · 14:24:15).
+// | 행  | 조건                               | 마이크를 여는 시각 |
+// | EG1 | 모든 통화                           | 재생 예약 끝 + 출력 지연(`outputLatency + baseLatency` · 모르면 0) — 소리가 실제로 스피커에서 나오는 끝 |
+// | EG2 | 합성 목소리 통화(Chirp · ElevenLabs · 복제) | EG1 + `TTS_TAIL_GRACE_MS` |
+// | EG3 | Live 음성 통화                       | EG1 + `TAIL_GRACE_MS`(종전) |
+// | EG4 | 턴 진행 중(turnComplete 전)             | EG1 + `STALL_GRACE_MS`(종전) |
+// | EG5 | 침묵 · 대기 넛지 점검(`GeminiVoiceSession` runSilenceNudgeCheck · runStallNudgeCheck) | 사기범 소리가 재생 중(`agentSpeaking`)이면 모델 유휴 아님 — 합성 목소리는 Live 턴 뒤에도 재생된다 |
+/** EG2 판단값(측정으로 고른 값 아님) — 스피커폰 잔향이 Live VAD 문턱 아래로 떨어질 시간. 같은 기기 실통화로 재결정한다. */
+export const TTS_TAIL_GRACE_MS = 700;
+
 /**
  * 턴이 아직 진행 중일 때(turnComplete 미수신) 재생이 비어도 기다려 주는 시간.
  *
@@ -88,6 +99,8 @@ export type GateCloseInput = {
   turnInProgress: boolean;
   tailGraceMs?: number;
   stallGraceMs?: number;
+  /** EG1 — 예약 끝에서 스피커로 소리가 나오기까지(ms). 음수 · 없음 = 0. */
+  outputLatencyMs?: number;
 };
 
 /**
@@ -101,7 +114,8 @@ export function computeGateCloseDelayMs({
   turnInProgress,
   tailGraceMs = TAIL_GRACE_MS,
   stallGraceMs = STALL_GRACE_MS,
+  outputLatencyMs = 0,
 }: GateCloseInput): number {
-  const remaining = Math.max(0, remainingPlaybackMs);
+  const remaining = Math.max(0, remainingPlaybackMs) + Math.max(0, outputLatencyMs);
   return remaining + (turnInProgress ? stallGraceMs : tailGraceMs);
 }

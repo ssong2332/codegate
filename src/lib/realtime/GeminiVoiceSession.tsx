@@ -37,7 +37,7 @@ import {
   computeRmsFromByteTimeDomain,
   nextUserSpeechDebounceState,
 } from "./userSpeechLevel";
-import { computeGateCloseDelayMs, resolveTurnInProgress } from "./agentSpeechGate";
+import { computeGateCloseDelayMs, resolveTurnInProgress, TAIL_GRACE_MS, TTS_TAIL_GRACE_MS } from "./agentSpeechGate";
 import {
   buildAlreadyAnnouncedToolResponse,
   buildUnsupportedToolResponses,
@@ -1109,7 +1109,9 @@ export default function GeminiVoiceSession({
         modelIdle:
           !clientTurnState.modelTurnActive &&
           clientTurnState.awaitingSince === null &&
-          !clientTurnState.toolPending,
+          !clientTurnState.toolPending &&
+          // EG5 — 합성 목소리는 Live 턴이 끝난 뒤에도 재생 중일 수 있다 — 사기범이 말하는 동안은 침묵이 아니다.
+          !agentSpeaking,
         // 리뷰 M3 — 참가자가 말하는 중(로컬 입력 레벨 임계 초과)이면 보류한다. 반이중 게이트와 같은 신호다.
         userSpeakingLocally: userSpeechDebounceState.speaking,
       });
@@ -1181,7 +1183,9 @@ export default function GeminiVoiceSession({
         modelIdle:
           !clientTurnState.modelTurnActive &&
           clientTurnState.awaitingSince === null &&
-          !clientTurnState.toolPending,
+          !clientTurnState.toolPending &&
+          // EG5 — 합성 목소리는 Live 턴이 끝난 뒤에도 재생 중일 수 있다 — 사기범이 말하는 동안은 침묵이 아니다.
+          !agentSpeaking,
         userSpeakingLocally: userSpeechDebounceState.speaking,
         otherNudgeArmed: silenceNudgeState.armedAt !== null,
       });
@@ -1274,9 +1278,14 @@ export default function GeminiVoiceSession({
         overrides?.remainingPlaybackMs ??
         (outputContext ? (nextPlayTime - outputContext.currentTime) * 1000 : 0);
       const turnInProgressForDelay = overrides?.turnInProgress ?? turnInProgress;
+      // 판정표 EG(`agentSpeechGate.ts`) — EG1 출력 지연 · EG2 합성 목소리 통화는 꼬리 여유를 늘린다(스피커폰 반향).
       const delay = computeGateCloseDelayMs({
         remainingPlaybackMs,
         turnInProgress: turnInProgressForDelay,
+        outputLatencyMs: outputContext
+          ? (((outputContext as AudioContext & { outputLatency?: number }).outputLatency || 0) + (outputContext.baseLatency || 0)) * 1000
+          : 0,
+        tailGraceMs: cloneTts ? TTS_TAIL_GRACE_MS : TAIL_GRACE_MS,
       });
       speakingTimer = setTimeout(() => {
         // §143 UI3 — Live 턴이 끝나도 복제 합성이 남았으면 사기범은 아직 말하는 중이다(마이크 막음 유지 · onIdle이 다시 잡는다).
