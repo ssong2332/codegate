@@ -46,6 +46,23 @@ export function takeSentenceChunk(buffer: string, final: boolean): { chunk: stri
   return chunk ? { chunk, rest: text.slice(cut) } : null;
 }
 
+// 판정표 NR(2026-12-02 사용자 신고 "번호를 왜 이리 빨리 불러" — 기관 사칭 고급 fv-j7cr · ElevenLabs Flash v2.5). 합성 서버로 보내기 직전 사기범 조각만 바꾼다
+// (자막 · 저장 전사는 그대로). ElevenLabs 문서: Flash v2.5는 숫자 읽기를 일반화하지 못한다 · 권장 = 숫자를 낱말로 · 묶음 사이 쉼표.
+// 꼴 결정 = 합성 3회 비교(`.artifacts/el-number-compare` — 아라비아 / 한글 붙임 / 한글 띄움) → 한 자리마다 띄운 꼴(문서 권장 꼴과 같다).
+// | 행  | If | Then |
+// | NR2 | 전화번호 꼴(숫자 2~4 - 숫자 3~4 - 숫자 4) | 한 자리씩 한글 낱말 · 자리 사이 공백 · 묶음 사이 ", " ("02-0781-4426" → "공 이, 공 칠 팔 일, 사 사 이 육") |
+// | NR3 | 한글 숫자 낱말 묶음 3개가 쉼표로 이어짐(첫 묶음 "공"으로 시작 · 각 2~4자 — "공이, 공칠팔일, 사사이육") | 같은 띄운 꼴 |
+// | NR4 | 그 밖(금액 · 시각 · 인증번호 · 일반 낱말 "이사" · "사이") | 그대로 |
+const DIGIT_WORD = ["공", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
+const PHONE_DIGITS = /(?<![\d-])(\d{2,4})-(\d{3,4})-(\d{4})(?![\d-])/g;
+const SPOKEN_PHONE = /(?<![가-힣])(공[공영일이삼사오육칠팔구]{1,3}), ?([공영일이삼사오육칠팔구]{2,4}), ?([공영일이삼사오육칠팔구]{2,4})(?=[^가-힣]|번|입|이|으|$)/g;
+export function spellPhoneNumbersForTts(text: string): string {
+  const spaced = (groups: string[]) => groups.map((g) => [...g].join(" ")).join(", ");
+  return text
+    .replace(PHONE_DIGITS, (_m, a: string, b: string, c: string) => spaced([a, b, c].map((g) => [...g].map((d) => DIGIT_WORD[Number(d)]).join(""))))
+    .replace(SPOKEN_PHONE, (_m, a: string, b: string, c: string) => spaced([a, b, c]));
+}
+
 export const SPEECH_TTS_OPEN_TIMEOUT_MS = 8_000; // F1(추정값 — P4 실통화 측정으로 재결정)
 export const SPEECH_TTS_MAX_FAILS = 3; // F2
 const CHUNK_TIMEOUT_MS = 12_000; // F3 — 한 조각이 이 안에 첫 소리를 못 내면 실패
@@ -173,7 +190,7 @@ export class SpeechTtsStream {
       }
       this.buffer = t.rest;
       this.turnFirst = false;
-      const text = this.handlers.guard(t.chunk);
+      const text = spellPhoneNumbersForTts(this.handlers.guard(t.chunk)); // NR2 · NR3 — 소리로만(자막 · 저장은 guard 그대로)
       if (!text) continue;
       this.inFlight = true;
       void this.say(text, this.gen);

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SpeechTtsStream, takeSentenceChunk } from "./speechTts.ts";
+import { SpeechTtsStream, spellPhoneNumbersForTts, takeSentenceChunk } from "./speechTts.ts";
 import { createCloneTtsHandoff } from "./cloneTts.ts";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -187,4 +187,39 @@ test("[SC5] 자막 조각 사이(IDLE 미만)에는 자르지 않는다 · cance
   s.cancel();
   await new Promise((r) => setTimeout(r, 60));
   assert.deepEqual(calls, ["네 고객님 말씀하세요"]);
+});
+
+// 판정표 NR(2026-12-02 사용자 신고 — 기관 사칭 고급 fv-j7cr ElevenLabs 통화 #9 "신고 번호는 02-0781-4426번입니다"가 너무 빨리 읽힘 · #11 한글 붙임 꼴도 되물음).
+test("[NR2 · NR3] 합성으로 보내는 번호 = 한 자리씩 띄운 한글 · 묶음 사이 쉼표", () => {
+  const spaced = "공 이, 공 칠 팔 일, 사 사 이 육";
+  // 재현 — 실통화 #9 · #11 대사.
+  assert.equal(spellPhoneNumbersForTts("신고 번호는 02-0781-4426번입니다."), `신고 번호는 ${spaced}번입니다.`);
+  assert.equal(spellPhoneNumbersForTts("천천히 다시 불러 드릴게요. 공이, 공칠팔일, 사사이육입니다."), `천천히 다시 불러 드릴게요. ${spaced}입니다.`);
+  assert.equal(spellPhoneNumbersForTts("번호는 공이,공칠삼삼,구공오일번"), "번호는 공 이, 공 칠 삼 삼, 구 공 오 일번");
+  assert.equal(spellPhoneNumbersForTts("010-1234-5678"), "공 일 공, 일 이 삼 사, 오 육 칠 팔");
+  // NR4 — 그대로.
+  for (const keep of ["980만 원을 이체해 주세요.", "인증번호 785136 불러 주세요.", "2026-12-02에 접수됐습니다.", "이사, 사이, 일이 많아서요.", "오늘 3시에 연락드릴게요."]) {
+    assert.equal(spellPhoneNumbersForTts(keep), keep, keep);
+  }
+});
+
+test("[NR 배선] 합성 직전에만 변환 — 자막 · 저장(guard)은 그대로", () => {
+  const src = readFileSync(new URL("./speechTts.ts", import.meta.url), "utf8");
+  assert.match(src, /spellPhoneNumbersForTts\(this\.handlers\.guard\(t\.chunk\)\)/);
+  const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.ok(!session.includes("spellPhoneNumbersForTts"), "자막 경로에 번호 변환 0");
+});
+
+test("[NR 역검증] 변환을 빼면 실통화 #9가 아라비아 숫자 그대로 합성으로 간다", async () => {
+  const sent: string[] = [];
+  const fetchImpl = async (_u: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)).text);
+    return pcmResponse([[0, 0]]);
+  };
+  const s = new SpeechTtsStream("u", "t", { onPcm: () => {}, onIdle: () => {}, onFatal: () => {}, guard: (x: string) => x }, takeSentenceChunk, fetchImpl as never);
+  s.push("신고 번호는 02-0781-4426번입니다.");
+  s.endTurn();
+  for (let i = 0; i < 20 && sent.length === 0; i++) await tick();
+  assert.equal(sent.length, 1);
+  assert.ok(!/\d/.test(sent[0]!), sent[0]);
 });
