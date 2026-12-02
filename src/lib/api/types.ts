@@ -485,6 +485,8 @@ export type RequestScammerHangupRequest = {
   kind?: string;
   // 판정표 VD(2026-11-24) — 이 통화의 참가자 줄에 송금 이행 보고("보냈어요")가 있는가. 부재 = 모름(서버 종전 판정).
   participantSaidSent?: boolean;
+  // 2026-12-02 판정표 QC7(장난 참가자 결정 D4) — 클라 침묵 확인이 끝내기 신호까지 갔고 그 뒤 참가자 발화가 없다(클라 주장값). 참이면 `give_up` 끊기의 5행 하한 예외. 부재 = 종전.
+  participantSilent?: boolean;
 };
 export type RequestScammerHangupResponse = {
   status: ScammerHangupStatus;

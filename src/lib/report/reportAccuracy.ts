@@ -144,6 +144,22 @@ export function readScreenHeld(raw: unknown): ScreenHeldView | null {
   return typeof timeLabel === "string" && parseSeconds(timeLabel) !== null ? { timeLabel } : null;
 }
 
+// 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말(서버 `noticedScam` · `functions/src/report/noticedScam.ts` N1 ~ N3).
+export type NoticedScamView = { timeLabel: string };
+
+/** N2 — 서버 값 읽기(모양이 다르면 `null` = 칸 0). */
+export function readNoticedScam(raw: unknown): NoticedScamView | null {
+  return readScreenHeld(raw);
+}
+
+export const NOTICED_SCAM_TITLE = "잘 대처함 · 사기임을 알아챔";
+
+/** N2 — 문장 + 조언(알아챘으면 대화를 이어 가지 말고 끊기 — `fake_info` 조언과 같은 축). */
+export function noticedScamText(momentLabel: string | null): string {
+  const when = momentLabel ? `${momentLabel}에 ` : "";
+  return `${when}상대가 사기범이라는 것을 알아채고 요구에 응하지 않았습니다. 다만 알아챈 뒤에도 대화를 이어 가면 설득당하기 쉬우니, 알아챈 순간 바로 전화를 끊는 것이 가장 안전합니다.`;
+}
+
 export const SCREEN_HELD_TITLE = "잘 대처함 · 확인 질문에 사실대로 답함";
 
 /** Q1 — 문장(시각 표기는 화면의 `formatMomentLabel` 결과를 받는다 · 없으면 시각 없이). 금 구매 확인 · 출금 문진표 공통. */

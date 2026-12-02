@@ -661,3 +661,42 @@ test("[HB 클라] 직전 두 참가자 발화가 둘 다 적대면 백스톱 요
   assert.match(pageCode, /participantHostileStreak\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\]\)/);
   assert.match(pageCode, /participantHostileNowRef\.current\(\) \? \{ participantHostile: true \} : \{\}/);
 });
+
+// ⭐ 2026-12-02 장난 참가자 결정 D4 (나) · 판정표 QC(침묵 확인) — 재현: 사기범이 질문한 뒤 참가자가 계속 말이 없으면 종전 넛지(대기 말 뒤 · 문자 뒤만)가 0이었다.
+test("[QC 재현 · 판정표] 질문 뒤 침묵 — 종전 대기 넛지는 0 · QC는 확인 1회 → 끝내기 1회 → participantSilent · 말하면 처음부터", async () => {
+  const qc = await import("./stallRecovery.ts");
+  const question = "고객님 명의 계좌가 범죄에 연루돼 연락드렸습니다. 성함 말씀해 주시겠습니까?";
+  // 재현 — 종전 대기 넛지는 대기 말이 아니면 대기를 걸지 않는다.
+  const stall = qc.stepStallNudge(qc.INITIAL_STALL_NUDGE_STATE, { type: "scammerTurn", nowMs: 0, stallLike: qc.isStallLine(question), participantHasSpoken: false });
+  assert.equal(stall.state.armedAt, null, "재현 — 종전 넛지 대기 없음");
+  const tick = (s: Parameters<typeof qc.stepQuietCheck>[0], nowMs: number, extra: Partial<{ modelIdle: boolean; userSpeakingLocally: boolean; otherNudgeArmed: boolean }> = {}) =>
+    qc.stepQuietCheck(s, { type: "tick", nowMs, modelIdle: true, userSpeakingLocally: false, otherNudgeArmed: false, ...extra });
+  let s = qc.stepQuietCheck(qc.INITIAL_QUIET_CHECK_STATE, { type: "scammerTurn", nowMs: 0, stallLike: false }).state; // QC3
+  assert.equal(qc.quietCheckDelayMs(s), qc.QUIET_CHECK_SEC * 1000);
+  assert.equal(tick(s, qc.QUIET_CHECK_SEC * 1000 - 1).fire, null, "QC5 기한 전");
+  assert.equal(tick(s, qc.QUIET_CHECK_SEC * 1000, { modelIdle: false }).fire, null, "QC5 모델 발화 중");
+  assert.equal(tick(s, qc.QUIET_CHECK_SEC * 1000, { userSpeakingLocally: true }).fire, null, "QC5 참가자 발화 중");
+  assert.equal(tick(s, qc.QUIET_CHECK_SEC * 1000, { otherNudgeArmed: true }).fire, null, "QC5 다른 넛지 대기");
+  let step = tick(s, qc.QUIET_CHECK_SEC * 1000);
+  assert.equal(step.fire, "check", "QC6");
+  s = step.state;
+  assert.equal(tick(s, 999_999).fire, null, "확인 뒤 사기범 턴 전에는 다시 안 나간다");
+  s = qc.stepQuietCheck(s, { type: "scammerTurn", nowMs: 20_000, stallLike: false }).state;
+  assert.equal(qc.quietCheckDelayMs(s), qc.QUIET_END_SEC * 1000);
+  step = tick(s, 20_000 + qc.QUIET_END_SEC * 1000);
+  assert.equal(step.fire, "end", "QC7");
+  assert.equal(qc.quietParticipantSilent(step.state), true);
+  assert.equal(qc.stepQuietCheck(step.state, { type: "scammerTurn", nowMs: 60_000, stallLike: false }).state.armedAt, null, "QC1 — 끝내기 뒤 대기 0");
+  assert.deepEqual(qc.stepQuietCheck(step.state, { type: "userSpeech", nowMs: 61_000 }).state, qc.INITIAL_QUIET_CHECK_STATE, "QC4 — 말하면 처음부터");
+  assert.equal(qc.stepQuietCheck(qc.INITIAL_QUIET_CHECK_STATE, { type: "scammerTurn", nowMs: 0, stallLike: true }).state.armedAt, null, "QC2 — 대기 말은 대기 넛지 몫");
+  for (const text of [qc.QUIET_CHECK_TEXT, qc.QUIET_END_TEXT]) assert.equal(/\d|"|끊/.test(text), false, "숫자 · 따옴표 · 끊기 어휘 0");
+});
+
+test("[QC 배선] 세션 컴포넌트 — 턴 경계 · 참가자 발화 · 정리 · 끊기 요청의 participantSilent", () => {
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes('stepQuietCheck(quietCheckState, { type: "scammerTurn", nowMs: performance.now(), stallLike: isStallLine(scammerText) })'), "턴 경계");
+  assert.ok(src.includes('stepQuietCheck(quietCheckState, { type: "userSpeech", nowMs: performance.now() })'), "참가자 발화");
+  assert.ok(src.includes("clearQuietCheckTimer();\n      clearSilenceNudgeTimer();") || src.includes("clearQuietCheckTimer();\r\n      clearSilenceNudgeTimer();"), "정리");
+  assert.ok(src.includes("...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),"), "끊기 요청");
+  assert.ok(src.includes("if (handlersRef.current.isHangupLatched()) return; // G510"), "래치 뒤 0");
+});

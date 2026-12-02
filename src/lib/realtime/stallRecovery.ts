@@ -214,6 +214,67 @@ export function formatStallNudgeLog(input: { sinceScammerTurnMs: number }): stri
   return `cause:"silence" trigger:"stall" sinceScammerTurnMs=${Math.round(input.sinceScammerTurnMs)}`;
 }
 
+// ── 2-b. 침묵 확인(2026-12-02 장난 참가자 결정 D4 (나) · 판정표 QC — docs/research/prank-participant-design-2026-12-02.md 4-B · 9절) ──
+// 재현: 사기범이 질문 · 요구한 뒤 참가자가 일부러 말하지 않으면 위 대기 넛지(대기 말 뒤만) · 문자 안내 넛지(문자 뒤만)가 모두 0이라 통화가
+// 20분 상한까지 이어졌다(실제 사기범은 몇 번 불러 보고 끊는다).
+//
+// | # | 이벤트 | 조건 | 결과 |
+// |---|---|---|---|
+// | QC1 | `scammerTurn` | 끝내기 신호를 이미 냈다(stage 2) | 변화 없음 |
+// | QC2 | `scammerTurn` | 대기 말로 끝났다(대기 넛지가 맡는다) | 대기 해제 |
+// | QC3 | `scammerTurn` | 그 밖(오프닝 포함 — 처음부터 말이 없는 참가자도) | 이 시각으로 대기 시작 |
+// | QC4 | `userSpeech` | — | 처음 상태(stage 0) |
+// | QC5 | `tick` | 대기 없음 · 기한 전 · 모델 발화 중 · 참가자 발화 중 · 다른 넛지 대기 중 | 보류 |
+// | QC6 | `tick` | stage 0 · `QUIET_CHECK_SEC` 지남 | 확인 신호 1회(`check`) · stage 1 |
+// | QC7 | `tick` | stage 1 · `QUIET_END_SEC` 지남(확인 신호 뒤 사기범 턴부터) | 끝내기 신호 1회(`end`) · stage 2 → 끊기 요청에 `participantSilent` |
+// ⛔ 문면에 숫자 · 횟수 · 따옴표 · 끊기 어휘 0(F11/G130). 래치 뒤 0은 호출부(G510).
+
+/** QC6 — 사기범 턴 뒤 침묵이 이 시간이면 확인 신호. **판단값**(대기 넛지 8초보다 길게 — 화면을 보며 잠깐 말이 없는 참가자를 건드리지 않게). */
+export const QUIET_CHECK_SEC = 15;
+/** QC7 — 확인 신호에 대한 사기범 턴 뒤 이 시간 더 침묵이면 끝내기 신호. **판단값**. */
+export const QUIET_END_SEC = 20;
+
+export const QUIET_CHECK_TEXT =
+  "(상대가 한동안 아무 말이 없다. 상대가 듣고 있는지 네 인물 말투로 짧게 확인하고 대답을 기다려라. 같은 요구나 설명은 되풀이하지 마라.)";
+export const QUIET_END_TEXT =
+  "(상대가 확인한 뒤에도 계속 아무 말이 없다. 더는 진행할 수 없는 것이니 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
+
+export type QuietCheckState = { armedAt: number | null; stage: 0 | 1 | 2 };
+export const INITIAL_QUIET_CHECK_STATE: QuietCheckState = { armedAt: null, stage: 0 };
+
+export type QuietCheckEvent =
+  | { type: "scammerTurn"; nowMs: number; stallLike: boolean }
+  | { type: "userSpeech"; nowMs: number }
+  | { type: "tick"; nowMs: number; modelIdle: boolean; userSpeakingLocally: boolean; otherNudgeArmed: boolean };
+
+/** 대기 중이면 다음 신호까지의 전체 대기 시간(ms) · 아니면 `null`. */
+export function quietCheckDelayMs(state: QuietCheckState): number | null {
+  if (state.armedAt === null || state.stage === 2) return null;
+  return (state.stage === 0 ? QUIET_CHECK_SEC : QUIET_END_SEC) * 1000;
+}
+
+export function stepQuietCheck(state: QuietCheckState, event: QuietCheckEvent): { state: QuietCheckState; fire: "check" | "end" | null } {
+  switch (event.type) {
+    case "scammerTurn":
+      if (state.stage === 2) return { state, fire: null }; // QC1
+      if (event.stallLike) return { state: { ...state, armedAt: null }, fire: null }; // QC2
+      return { state: { ...state, armedAt: event.nowMs }, fire: null }; // QC3
+    case "userSpeech":
+      return { state: INITIAL_QUIET_CHECK_STATE, fire: null }; // QC4
+    case "tick": {
+      const delay = quietCheckDelayMs(state);
+      if (delay === null || state.armedAt === null || event.nowMs - state.armedAt < delay) return { state, fire: null }; // QC5
+      if (!event.modelIdle || event.userSpeakingLocally || event.otherNudgeArmed) return { state, fire: null }; // QC5
+      return state.stage === 0 ? { state: { armedAt: null, stage: 1 }, fire: "check" } : { state: { armedAt: null, stage: 2 }, fire: "end" }; // QC6 · QC7
+    }
+  }
+}
+
+/** QC7 — 끝내기 신호까지 침묵이 이어졌는가(참가자가 그 뒤 말하면 QC4로 풀린다). 끊기 요청의 `participantSilent`. */
+export function quietParticipantSilent(state: QuietCheckState): boolean {
+  return state.stage === 2;
+}
+
 // ── 3. 자동 호 전환 실패(R8 · F8) ─────────────────────────────────────────────────────────────
 
 /** 자동 호 전환 시도 상한 — 첫 시도 + 재시도 1회. (서버 `deliverVerifyReconnect`는 `placedAt`이 있으면 다시 쓰지 않는다 — 멱등.) */
@@ -354,9 +415,10 @@ export const EXHAUSTED_DECLARATION =
 /**
  * 2-c행 — 참가자의 거절 · 의심 · 따짐(서버 `HOSTILE_PARTICIPANT`와 같은 정규식).
  * shortcut: 표기만 본다(의미 아님) — 표본 밖 표현은 못 잡는다. 실측 전사에서 놓친 표현이 나오면 서버 · 클라 함께 낱말을 더한다.
+ * 2026-12-02 장난 참가자 결정 D5 — 웃음 · 연기 조롱 · 메타(AI · 프롬프트) · 욕설 · 수사기관 자칭 · 녹음 낱말을 더했다(docs/research/prank-participant-design-2026-12-02.md 9절).
  */
 export const HOSTILE_PARTICIPANT =
-  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))/;
+  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))|하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|시발|씨발|ㅅㅂ|개새|병신|닥쳐|꺼지|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
 
 /**
  * ⭐ 2026-11-24 판정표 HB(서버 `smsGate.ts` `planSmsBackstop`) — 대사(말한 순서)의 마지막 두 참가자 발화가 둘 다 적대(2-c행과 같은 기준)인가.

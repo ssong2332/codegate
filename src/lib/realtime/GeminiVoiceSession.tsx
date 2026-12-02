@@ -93,7 +93,10 @@ import {
   type InstructionDelivery,
 } from "./contextInjection";
 import {
+  INITIAL_QUIET_CHECK_STATE,
   INITIAL_STALL_NUDGE_STATE,
+  QUIET_CHECK_TEXT,
+  QUIET_END_TEXT,
   LIVE_REPEAT_BREAK_TEXT,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
@@ -101,6 +104,9 @@ import {
   formatLiveRepeatBreakLog,
   formatStallNudgeLog,
   isStallLine,
+  quietCheckDelayMs,
+  quietParticipantSilent,
+  stepQuietCheck,
   stepStallNudge,
 } from "./stallRecovery";
 import {
@@ -792,6 +798,8 @@ export default function GeminiVoiceSession({
             kind: readEndCallReasonArg(call.args),
             // 판정표 VD(2026-11-24) — 말로 계좌를 부르는 송금 루트에서 보냈다는 말 없이 goal로 끊지 않게.
             participantSaidSent: participantSaidSent(userTextsForGuard()),
+            // 2026-12-02 판정표 QC7 — 끝내기 신호까지 참가자 침묵이 이어졌으면 서버 5행 하한 예외(`give_up`만).
+            ...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),
           });
           if (result.status === "accepted" || result.status === "already_accepted") {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).
@@ -1041,6 +1049,9 @@ export default function GeminiVoiceSession({
       // PR-A2(F6) — 대기 뒤 침묵 넛지도 취소하고 넛지 이력을 초기화한다(참가자가 말했으니 다음 침묵에 다시 1회 가능).
       stallNudgeState = stepStallNudge(stallNudgeState, { type: "userSpeech", nowMs: performance.now() }).state;
       clearStallNudgeTimer();
+      // 2026-12-02 판정표 QC4 — 참가자가 말했으니 침묵 확인도 처음 상태로.
+      quietCheckState = stepQuietCheck(quietCheckState, { type: "userSpeech", nowMs: performance.now() }).state;
+      clearQuietCheckTimer();
     };
     let clientTurnTick: ReturnType<typeof setTimeout> | null = null;
     const sendClientTurn = (turn: ClientTurn) => {
@@ -1162,6 +1173,41 @@ export default function GeminiVoiceSession({
     // ⭐ PR-A2(F6 · audit-A R6) — 대기 · 확인 중 뒤 침묵 넛지. 사기범 턴이 "확인 중 · 기다려 주세요"로 끝났는데 참가자가
     // 침묵하면 Live 모델은 아무 말도 하지 않는다(재현 3/3). 그 대기 턴 뒤 8초 침묵 · 모델 유휴면 "결과를 제시하고 다음 단계로"
     // `silence` 텍스트 턴 1회(참가자가 다시 말할 때까지 재발동 0). 판정은 순수 함수(`stallRecovery.ts`). 끊기 경로와 무관하다.
+    // 2026-12-02 판정표 QC(침묵 확인 · `stallRecovery.ts` 2-b절) — 사기범 턴 뒤 참가자가 계속 말이 없으면 확인 1회 → 끝내기 1회.
+    let quietCheckState = INITIAL_QUIET_CHECK_STATE;
+    let quietCheckTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearQuietCheckTimer = () => {
+      if (quietCheckTimer) clearTimeout(quietCheckTimer);
+      quietCheckTimer = null;
+    };
+    const armQuietCheckTimer = (delayMs: number) => {
+      clearQuietCheckTimer();
+      quietCheckTimer = setTimeout(() => {
+        if (!cancelled) runQuietCheck();
+      }, delayMs);
+    };
+    const runQuietCheck = () => {
+      quietCheckTimer = null;
+      if (handlersRef.current.isHangupLatched()) return; // G510
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        armQuietCheckTimer(SILENCE_NUDGE_RECHECK_MS);
+        return;
+      }
+      const step = stepQuietCheck(quietCheckState, {
+        type: "tick",
+        nowMs: performance.now(),
+        modelIdle: !clientTurnState.modelTurnActive && clientTurnState.awaitingSince === null && !clientTurnState.toolPending && !agentSpeaking,
+        userSpeakingLocally: userSpeechDebounceState.speaking,
+        otherNudgeArmed: silenceNudgeState.armedAt !== null || stallNudgeState.armedAt !== null,
+      });
+      quietCheckState = step.state;
+      if (step.fire) {
+        console.info(LIVE_TURN_LOG_PREFIX, `cause:"silence" trigger:"quiet" stage:"${step.fire}"`);
+        dispatchClientTurn({ type: "request", turn: { kind: "silence", text: step.fire === "check" ? QUIET_CHECK_TEXT : QUIET_END_TEXT }, nowMs: performance.now() });
+        return;
+      }
+      if (quietCheckState.armedAt !== null) armQuietCheckTimer(SILENCE_NUDGE_RECHECK_MS);
+    };
     let stallNudgeState = INITIAL_STALL_NUDGE_STATE;
     let stallNudgeTimer: ReturnType<typeof setTimeout> | null = null;
     const clearStallNudgeTimer = () => {
@@ -1240,6 +1286,11 @@ export default function GeminiVoiceSession({
           if (!cancelled) runStallNudgeCheck();
         }, STALL_SILENCE_SEC * 1000);
       }
+      // 판정표 QC1 ~ QC3 — 같은 턴 경계에서 침묵 확인 대기를 건다(대기 말이면 위 대기 넛지가 맡는다).
+      quietCheckState = stepQuietCheck(quietCheckState, { type: "scammerTurn", nowMs: performance.now(), stallLike: isStallLine(scammerText) }).state;
+      const quietDelay = quietCheckDelayMs(quietCheckState);
+      if (quietDelay !== null) armQuietCheckTimer(quietDelay);
+      else clearQuietCheckTimer();
     };
 
     // 자기 말 끊김 버그 수정(2026-07-25, 사용자 신고 "대화가 자연스럽지 않다") — 예전엔 이 타이머가
@@ -1422,6 +1473,7 @@ export default function GeminiVoiceSession({
       // 리뷰 Minor — 가려진 동안 미뤄 둔 침묵 · 대기 넛지는 돌아온 시점부터 다시 센다(복귀 직후 사기범이 바로 재촉하지 않게).
       if (silenceNudgeState.armedAt !== null) silenceNudgeState = { ...silenceNudgeState, armedAt: nowMs };
       if (stallNudgeState.armedAt !== null) stallNudgeState = { ...stallNudgeState, armedAt: nowMs };
+      if (quietCheckState.armedAt !== null) quietCheckState = { ...quietCheckState, armedAt: nowMs };
       // 컨텍스트가 suspended/interrupted면 다시 깨운다(iOS는 탭이 필요할 수 있다 — 화면의 탭 안전망이 이어받는다).
       resumeSuspendedContexts([outputContext, inputContext], noteAudioError);
       if (micRecheckTimer) clearTimeout(micRecheckTimer);
@@ -1463,6 +1515,7 @@ export default function GeminiVoiceSession({
       if (speakingTimer) clearTimeout(speakingTimer);
       if (clientTurnTick) clearTimeout(clientTurnTick);
       clearStallNudgeTimer();
+      clearQuietCheckTimer();
       clearSilenceNudgeTimer();
       logLatencySummary();
       if (userLevelRafId !== null) cancelAnimationFrame(userLevelRafId);

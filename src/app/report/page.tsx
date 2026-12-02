@@ -45,6 +45,10 @@ import {
   PARTICIPANT_HANGUP_TITLE,
   participantHangupText,
   readParticipantHangup,
+  readNoticedScam,
+  NOTICED_SCAM_TITLE,
+  noticedScamText,
+  type NoticedScamView,
   readScreenHeld,
   SCREEN_HELD_TITLE,
   screenHeldText,
@@ -188,6 +192,8 @@ type ReportData = {
   participantHangup: ParticipantHangupView | null;
   // 사용자 결정 2026-11-07 "잘 대처함 칸 추가" — 거래 화면 확인 질문에 사실대로 답해 보류됨(부재 = 칸 0).
   screenHeld: ScreenHeldView | null;
+  // 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말(부재 = 칸 0).
+  noticedScam: NoticedScamView | null;
 };
 
 type PageState = "no-session" | "loading" | "error" | "loaded";
@@ -249,6 +255,7 @@ export default function ReportPage() {
       officialCheck: readOfficialCheck(data.officialCheck),
       participantHangup: readParticipantHangup(data.participantHangup),
       screenHeld: readScreenHeld(data.screenHeld),
+      noticedScam: readNoticedScam(data.noticedScam),
     };
   }, []);
 
@@ -635,6 +642,22 @@ export default function ReportPage() {
               <div>
                 <p className="text-lg font-bold text-ink">{SCREEN_HELD_TITLE}</p>
                 <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{screenHeldText(formatMomentLabel(report.screenHeld.timeLabel))}</p>
+              </div>
+            </div>
+            <div className="h-px bg-neutral-tint" />
+          </>
+        )}
+
+        {/* 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말(서버 `noticedScam` · `reportAccuracy.ts` N2). */}
+        {report.noticedScam && (
+          <>
+            <div className="flex items-start gap-2.5">
+              <svg width="20" height="20" viewBox="0 0 16 16" className="mt-0.5 shrink-0" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" fill="var(--success)" />
+              </svg>
+              <div>
+                <p className="text-lg font-bold text-ink">{NOTICED_SCAM_TITLE}</p>
+                <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{noticedScamText(formatMomentLabel(report.noticedScam.timeLabel))}</p>
               </div>
             </div>
             <div className="h-px bg-neutral-tint" />

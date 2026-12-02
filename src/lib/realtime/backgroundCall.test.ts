@@ -141,8 +141,8 @@ test("[§99] GeminiVoiceSession — 재연결 첫 턴은 오프닝과 같은 보
   );
 });
 
-test("[§99] GeminiVoiceSession — 가려진 동안 침묵 넛지 · 대기 넛지를 미룬다", () => {
-  assert.equal(session.match(/document\.visibilityState === "hidden"\) \{/g)?.length, 2);
+test("[§99] GeminiVoiceSession — 가려진 동안 침묵 넛지 · 대기 넛지 · 침묵 확인(2026-12-02 QC)을 미룬다", () => {
+  assert.equal(session.match(/document\.visibilityState === "hidden"\) \{/g)?.length, 3);
 });
 
 test("[§99] useRealtimeCall — reconnecting은 연결 타임아웃 · 닫힘 실패 처리에 같이 들어간다", () => {

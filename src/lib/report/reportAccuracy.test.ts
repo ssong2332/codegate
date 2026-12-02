@@ -136,3 +136,16 @@ test("[사용자 결정 2026-11-07 잘 대처함 칸 추가] Q1 · Q2 — 보류
   assert.match(page, /\{SCREEN_HELD_TITLE\}/);
   assert.match(page, /screenHeldText\(formatMomentLabel\(report\.screenHeld\.timeLabel\)\)/);
 });
+
+// ⭐ 2026-12-02 장난 참가자 결정 D1 — 잘 대처함 · 사기임을 알아챔(서버 `noticedScam` · N2).
+test("[N2] 알아챔 칸 — 모양이 맞을 때만 · 문구에 끊기 조언 · 화면 배선", async () => {
+  const m = await import("./reportAccuracy.ts");
+  assert.deepEqual(m.readNoticedScam({ timeLabel: "31초 시점" }), { timeLabel: "31초 시점" });
+  assert.equal(m.readNoticedScam(undefined), null);
+  assert.equal(m.readNoticedScam({ timeLabel: 31 }), null);
+  assert.equal(m.NOTICED_SCAM_TITLE, "잘 대처함 · 사기임을 알아챔");
+  assert.match(m.noticedScamText("31초"), /^31초에 .*바로 전화를 끊는 것이 가장 안전합니다\.$/);
+  const page = readFileSync("src/app/report/page.tsx", "utf8");
+  assert.ok(page.includes("noticedScam: readNoticedScam(data.noticedScam),"));
+  assert.ok(page.includes("{noticedScamText(formatMomentLabel(report.noticedScam.timeLabel))}"));
+});
