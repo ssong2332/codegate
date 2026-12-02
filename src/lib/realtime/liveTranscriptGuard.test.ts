@@ -84,3 +84,22 @@ test("[재시험 9 배선] 사기범 줄 거르기의 참가자 입력 = 부모 
   const flush = src.slice(src.indexOf("const flushTranscript = () => {"), src.indexOf("const flushScammerTurn = () => {"));
   assert.ok(flush.indexOf("const s = guardScammer(scammerBuffer);") < flush.indexOf('userBuffer = "";'));
 });
+
+// 판정표 NM(2026-12-02 사용자 신고 — fv-j7cr 통화 4 #38 "김 선생님", 참가자는 이름을 말한 적 없음). 합성 목소리 통화는 이 글이 소리가 된다.
+test("[NM] 들은 적 없는 성 + 선생님 · 고객님 → 성을 지운다", () => {
+  const users = ["아니요", "내 아입니다", "어찌 나라고만 생각하십니까"];
+  assert.equal(
+    guardLiveScammerLine("아직 연락을 못 받으셨습니까? 지금 김 선생님 명의로 된 계좌가 대규모 자금세탁에 쓰인 정황이 확보되어서요.", users),
+    "아직 연락을 못 받으셨습니까? 지금 선생님 명의로 된 계좌가 대규모 자금세탁에 쓰인 정황이 확보되어서요.",
+  );
+  assert.equal(guardLiveScammerLine("박고객님, 확인 부탁드립니다.", users), "고객님, 확인 부탁드립니다.");
+  // NM2 — 참가자가 말한 성.
+  assert.equal(guardLiveScammerLine("김 선생님 맞으시죠?", ["저는 김철수입니다"]), "김 선생님 맞으시죠?");
+  // NM3 — 지시어 · 대명사.
+  assert.equal(guardLiveScammerLine("이 고객님 명의로 접수됐습니다.", users), "이 고객님 명의로 접수됐습니다.");
+  assert.equal(guardLiveScammerLine("전 선생님께 안내드린 담당자입니다.", users), "전 선생님께 안내드린 담당자입니다.");
+  // NM4 — 사기범 자기 이름 · 직함 · 낱말 안.
+  for (const keep of ["중대범죄수사청 윤서진 수사팀장입니다.", "담당 김 수사관입니다.", "선생님, 잠시만요.", "학교 선생님께서요."]) {
+    assert.equal(guardLiveScammerLine(keep, users), keep, keep);
+  }
+});
