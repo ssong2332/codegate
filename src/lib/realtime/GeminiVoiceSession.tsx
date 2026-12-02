@@ -24,7 +24,8 @@ import { useEffect, useRef } from "react";
 import { GoogleGenAI, Modality } from "@google/genai";
 import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
-import { spokenBalanceField } from "@/lib/bankapp/bankApp";
+import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
+import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
 import {
   GEMINI_INPUT_SAMPLE_RATE,
   GEMINI_OUTPUT_SAMPLE_RATE,
@@ -682,6 +683,8 @@ export default function GeminiVoiceSession({
     let userLevelRafId: number | null = null;
     // 전사(transcript)는 조각으로 스트리밍되므로 턴이 끝날 때(turnComplete)까지 모았다가 flush한다.
     let userBuffer = "";
+    // 판정표 UB7 — 이 참가자 턴에서 처음 듣는 은행 되묻기를 이미 넣었는가(flush 때 내린다).
+    let unknownBankReaskSentThisTurn = false;
     let scammerBuffer = "";
     // ⭐ §117 — 같은 턴 안 도구 호출 앞뒤 두 발화를 문단으로 가른다(판정 = `toolTurnTranscript.ts`). flush마다 초기화.
     let scammerToolBoundary = false;
@@ -961,6 +964,7 @@ export default function GeminiVoiceSession({
       scammerBuffer = "";
       scammerToolBoundary = false;
       smsClaimRaisedThisTurn = false;
+      unknownBankReaskSentThisTurn = false;
       reportTurnPhase();
     };
 
@@ -1673,6 +1677,19 @@ export default function GeminiVoiceSession({
             unheardReplyState = stepUnheardReply(unheardReplyState, { type: "asr" }).state;
           }
           appendUserBuffer(sc.inputTranscription.text);
+          // 주거래 은행 답 판정표 UB(`bankApp.ts`) — 은행 질문 뒤 처음 듣는 "○○은행"이면 그 차례에 되묻기 맥락 1줄(참가자 턴당 1회 · UB7).
+          if (!unknownBankReaskSentThisTurn && sc.inputTranscription.text.trim()) {
+            const reask = shouldReaskUnknownBank({
+              turns: handlersRef.current.readTranscript?.() ?? instanceTurns,
+              currentUserText: userBuffer,
+              recognize: knownRealBankMentionsIn,
+              latched: handlersRef.current.isHangupLatched(),
+            });
+            if (reask && injectContext(UNKNOWN_BANK_REASK_TEXT, "unknownBankReask")) {
+              unknownBankReaskSentThisTurn = true;
+              console.info(LIVE_TURN_LOG_PREFIX, "[UB] 처음 듣는 은행 되묻기 주입");
+            }
+          }
           // §82.4.2(G543) — 참가자가 말하기 시작했다 = 침묵 넛지 취소.
           if (sc.inputTranscription.text.trim()) noteUserSpeechForNudge();
         }

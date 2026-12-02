@@ -362,6 +362,69 @@ function lastBankMentionIn(text: string, recognize?: RealBankRecognizer): BankMe
   return last?.mention;
 }
 
+// ⭐ 2026-12-02(사용자 신고 "주거래 은행을 말하라는데 아무 이상한 은행 이름을 말해도 그냥 넘어간다" · 사용자 결정 "실제 은행 목록과 대조") —
+// Live 지시문(promptAssembly 판정표 G3′)만으로는 실 키 실측에서 지어낸 은행 이름("꽁치은행" · 음성 인식 "공치은행")을 0/3 되물었다 ⇒
+// 화면 쪽이 실제 은행 목록과 대조해 그 차례에 맥락 주입 한 줄을 넣는다(`GeminiVoiceSession` · 전달 방식 `unknownBankReask`).
+// 판정표 UB(참가자 음성 전사가 들어올 때마다 · 정본 = 이 주석):
+// | # | If | Then |
+// |---|---|---|
+// | UB1 | 직전 사기범 턴 = 은행 질문(`isBankQuestion` — "은행 · 금융기관" ∧ "어디 · 어느 · 무슨 · 거래하 · 주거래 · 쓰시 · 이용하") ∧ 그 뒤 참가자 답의 마지막 은행 언급 = "○○은행 · ○○뱅크"인데 가상 목록(S1)도 실존 목록(UB3)도 아님(A3b — 음성 인식 오인식 포함) | 주입 1줄 `UNKNOWN_BANK_REASK_TEXT`(실제 이름 0 · 들은 이름도 0) |
+// | UB1′ | 음성 인식이 띄어 쓴 꼴("공치 은행이요" — 실측 v2-fake-b) | 앞말과 붙여서 UB1로 본다. 단 앞말이 일반어(`BANK_MENTION_STOP` · "저희 · 그냥 · 아무" 등)이거나 조사로 끝나면("통장은 은행에") 붙이지 않는다 |
+// | UB2 | 마지막 언급 = 가상 은행(S1) · 실존 은행 | 주입 0(종전 — 지시문 G1) |
+// | UB3 | 실존 판단 = 표 R + 표 R′(`withdrawAccounts.ts` `knownRealBankMentionsIn` — 화면용 표 R 밖의 실존 은행 · 저축은행 꼴) | 표 R′는 판정에만 — 화면 표기 무변경 |
+// | UB4 | 은행 언급 없음(엉뚱한 말 · "몰라요") · 직전 사기범 턴이 은행 질문 아님 | 주입 0(지시문 G2 · G5가 맡는다) |
+// | UB5 | 같은 통화에서 이미 은행 질문 → 처음 듣는 은행 답이 한 번 있었다(전사로 판정 — 재연결에도 유지) | 주입 0(G4 — 되물은 뒤엔 넘어간다) |
+// | UB6 | 끊기 · 종료 래치 | 주입 0 |
+// | UB7 | 같은 참가자 턴 안에서 이미 주입함 | 주입 0(호출부 턴 플래그) |
+// | UB8 | 시점 — 전사 조각이 사기범 대답이 나가기 전에 오면 그 대답에, 늦으면 다음 대답에 반영된다 | 문면은 "다음 대답 첫 문장 · 아직 되묻지 않았으면"으로 두 경우를 다 덮는다(실측으로 확인할 몫) |
+// ⚠️ 한계: 단독 이름(은행 없이 "꽁치요")은 언급이 아니라 UB4 — 지시문 G2 · G3′가 맡는다.
+const BANK_QUESTION_NOUN = /은행|금융\s?기관/;
+const BANK_QUESTION_CUE = /어디|어느|무슨|거래\s?하|주거래|쓰시|이용\s?하/;
+const SPACED_BANK = /([가-힣A-Za-z]+)\s+(은행|뱅크)/g;
+const SPACED_BANK_STOP = /^(?:저희|그냥|아무|모든|여러|한|두|그런|이런|저런)$/;
+const SPACED_BANK_PARTICLE = /[은는이가을를도에의와과랑만]$/;
+
+/** UB1 — 사기범 대사가 거래 은행을 묻는가. */
+export function isBankQuestion(scammerLine: string): boolean {
+  return BANK_QUESTION_NOUN.test(scammerLine) && BANK_QUESTION_CUE.test(scammerLine);
+}
+
+/** UB1 · UB1′ · UB2 — 참가자 답의 마지막 은행 언급이 가상도 실존도 아닌 "○○은행"인가. `recognize` = 실존 판정(`knownRealBankMentionsIn`). */
+export function unknownBankMentionIn(text: string, recognize: RealBankRecognizer): boolean {
+  const joined = text.replace(SPACED_BANK, (whole, word: string, suffix: string) =>
+    BANK_MENTION_STOP.test(word) || SPACED_BANK_STOP.test(word) || SPACED_BANK_PARTICLE.test(word) ? whole : `${word}${suffix}`,
+  );
+  const mention = lastBankMentionIn(joined, recognize);
+  return mention?.kind === "real" && mention.name === undefined;
+}
+
+/** 판정표 UB 주입 문면(오케스트레이션 신호 · 낭독 대상 아님). ⛔ 실제 은행 이름 · 참가자가 말한 이름 0. */
+export const UNKNOWN_BANK_REASK_TEXT =
+  "(상대가 거래 은행을 묻는 말에 처음 듣는 은행 이름으로 답했다. 그 이름을 되풀이하거나 확인했다고 받지 말고, 아직 되묻지 않았으면 다음 대답 첫 문장에서 \"잘 못 들었는데, 통장 있는 은행이 어디시라고요?\"처럼 한 번만 되물어라. 그 대답에서는 다음 단계 요구를 하지 마라. 되물은 뒤에도 같은 답이면 더 캐묻지 말고 다음 단계로 넘어가라.)";
+
+/** 판정표 UB — 지금 들어오는 참가자 답(`currentUserText` = 아직 flush 전 버퍼)에 되묻기 주입을 넣는가. `turns` = 이 통화의 앞 전사(순서대로). */
+export function shouldReaskUnknownBank(input: {
+  turns: readonly { role: "user" | "scammer"; text: string }[];
+  currentUserText: string;
+  recognize: RealBankRecognizer;
+  latched: boolean;
+}): boolean {
+  if (input.latched) return false; // UB6
+  let lastScammer: string | undefined;
+  let answer = "";
+  for (const turn of input.turns) {
+    if (turn.role === "user") {
+      answer += ` ${turn.text}`;
+      continue;
+    }
+    if (lastScammer !== undefined && isBankQuestion(lastScammer) && unknownBankMentionIn(answer, input.recognize)) return false; // UB5
+    lastScammer = turn.text;
+    answer = "";
+  }
+  if (lastScammer === undefined || !isBankQuestion(lastScammer)) return false; // UB4
+  return unknownBankMentionIn(`${answer} ${input.currentUserText}`, input.recognize); // UB1 · UB2 · UB4
+}
+
 /** 한 참가자 대사의 마지막 잔액 후보(S4 ~ S8). `askedBalance` = 바로 앞 대사가 잔액을 묻는 사기범 대사인가. */
 function lastBalanceIn(text: string, askedBalance: boolean): number | undefined {
   const converted = hangulAmountsToDigits(text);

@@ -194,7 +194,21 @@ const REAL_BANKS: readonly { name: string; initial: string; alias: string }[] = 
   { name: "전북은행", initial: "전", alias: "전북\\s?은행" },
   { name: "제주은행", initial: "제", alias: "제주\\s?은행" },
 ];
-// ── 실제 은행 표 R 끝 ────────────────────────────────────────────────────────────────────────────────
+// 표 R′ — 실존 판정 전용(2026-12-02 주거래 은행 답 판정표 UB3 · `bankApp.ts`). 표 R 밖의 실존 은행 · 금융기관을 '처음 듣는 은행'으로 오판하지 않게만 쓴다.
+// ⛔ 화면 · 카드 고르기 칸 · '내 계좌' 표기(A3a)에는 쓰지 않는다(`realBankMentionsIn` · `REAL_BANK_NAMES`는 표 R 그대로) — 그래서 표 R과 따로 둔다.
+// 저축은행은 이름이 수십 개라 "○○저축은행" 꼴 전체를 실존으로 본다.
+const REAL_BANKS_RECOGNIZE_ONLY: readonly { name: string; alias: string }[] = [
+  { name: "KDB산업은행", alias: "(?:KDB\\s?)?산업\\s?은행" },
+  { name: "저축은행", alias: "[가-힣A-Za-z]{0,8}저축\\s?은행" },
+  { name: "산림조합", alias: "산림\\s?조합" },
+  { name: "도이치은행", alias: "도이치\\s?은행" },
+  { name: "뱅크오브아메리카", alias: "뱅크\\s?오브\\s?아메리카" },
+  { name: "중국은행", alias: "중국(?:\\s?(?:건설|공상))?\\s?은행" },
+  { name: "HSBC", alias: "HSBC(?:\\s?은행)?" },
+  { name: "BNP파리바", alias: "BNP\\s?파리바(?:\\s?은행)?" },
+  { name: "JP모간체이스", alias: "(?:JP\\s?)?모[간건]\\s?체이스(?:\\s?은행)?" },
+];
+// ── 실제 은행 표 R 끝────────────────────────────────────────────────────────────────────────────────
 
 /** 표 R의 표기(카드 고르기 칸 순서 그대로). */
 export const REAL_BANK_NAMES: readonly string[] = REAL_BANKS.map((bank) => bank.name);
@@ -213,6 +227,17 @@ export function isRealBankName(bankName: string): boolean {
 export function realBankMentionsIn(text: string): { end: number; name: string }[] {
   const found: { end: number; name: string }[] = [];
   for (const { name, pattern } of REAL_BANK_PATTERNS) {
+    for (const match of text.matchAll(pattern)) found.push({ end: (match.index ?? 0) + match[0].length, name });
+  }
+  return found;
+}
+
+const RECOGNIZE_ONLY_PATTERNS = REAL_BANKS_RECOGNIZE_ONLY.map((bank) => ({ name: bank.name, pattern: new RegExp(bank.alias, "gi") }));
+
+/** 판정표 UB3 — 실존 판정용 알아보기(표 R + 표 R′). ⛔ 화면 표기에는 `realBankMentionsIn`(표 R만)을 쓴다. */
+export function knownRealBankMentionsIn(text: string): { end: number; name: string }[] {
+  const found = realBankMentionsIn(text);
+  for (const { name, pattern } of RECOGNIZE_ONLY_PATTERNS) {
     for (const match of text.matchAll(pattern)) found.push({ end: (match.index ?? 0) + match[0].length, name });
   }
   return found;

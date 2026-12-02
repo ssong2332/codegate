@@ -41,6 +41,7 @@ const ALL_DELIVERIES: readonly InstructionDelivery[] = [
   "landingSubmitted",
   "installConsented",
   "screenStatus",
+  "unknownBankReask",
 ];
 
 type Stepper = (state: SilenceNudgeState, event: SilenceNudgeEvent) => SilenceNudgeStep;

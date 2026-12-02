@@ -15,13 +15,14 @@
 //   --gain-db   참가자 음성 크기(dB · 음수 = 작게)
 //   --overlap-ms 사기범 재생이 끝나기 이 시간 전에 말하기 시작(겹쳐 말하기 — 게이트가 앞부분을 버린다)
 //   --leg none  레그 없이(callLeg 미지정) 토큰 발급
+//   --bank-reask  2026-12-02 주거래 은행 답 판정표 UB 흉내(처음 듣는 은행 되묻기 주입 · 이벤트 inText · bankReaskInjected) — `node --experimental-strip-types`로 실행
 //   --otp-code N  2026-11-19 인증번호 판정 측정 — 첫 사기범 턴 뒤 앱과 같은 인증번호 문자 도착 지시(`buildInCallSmsResponse` = Live 대조 1줄 포함 ·
 //                 번호만 N으로)를 맥락 주입(turnComplete:false)으로 넣는다. 마지막 클립에 대한 사기범 답을 일치 · 불일치로 분류해 summary.otpVerdict에 남긴다.
 
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
@@ -96,6 +97,14 @@ const variant = argVal("--variant", "fv-k3dn");
 const legArg = argVal("--leg", "0");
 const legIndex = legArg === "none" ? "" : legArg;
 const otpCode = argVal("--otp-code", "");
+// 2026-12-02 주거래 은행 답 판정표 UB — 앱(`GeminiVoiceSession`)과 같은 순수 함수로 처음 듣는 은행 되묻기 주입을 흉내 낸다(입력 전사 조각마다 · 턴당 1회).
+// src TS를 불러오므로 `node --experimental-strip-types scripts/live-mic-probe.mjs … --bank-reask`로 실행한다. 없으면 종전과 같다.
+const bankReask = process.argv.includes("--bank-reask")
+  ? {
+      ...(await import(pathToFileURL(path.join(repoRoot, "src", "lib", "bankapp", "bankApp.ts")).href)),
+      ...(await import(pathToFileURL(path.join(repoRoot, "src", "lib", "bankapp", "withdrawAccounts.ts")).href)),
+    }
+  : null;
 
 const t0 = Date.now();
 const now = () => Date.now() - t0;
@@ -166,6 +175,10 @@ let speechEndAt = null;
 let scammerText = "";
 let lastTurnText = "";
 let inputText = "";
+// --bank-reask — 앱 전사 흉내(턴 끝 flush = 참가자 줄 → 사기범 줄) · 이 턴 주입 여부.
+const probeTurns = [];
+let userSinceFlush = "";
+let bankReaskSentThisTurn = false;
 let scammerTurns = 0;
 let waiters = [];
 const notify = (kind) => {
@@ -206,6 +219,18 @@ const session = await ai.live.connect({
       if (!sc) return;
       if (sc.inputTranscription?.text) {
         inputText += sc.inputTranscription.text;
+        if (bankReask) {
+          userSinceFlush += sc.inputTranscription.text;
+          events.push({ t: now(), ev: "inText", text: sc.inputTranscription.text, agentSpeaking });
+          if (
+            !bankReaskSentThisTurn &&
+            bankReask.shouldReaskUnknownBank({ turns: probeTurns, currentUserText: userSinceFlush, recognize: bankReask.knownRealBankMentionsIn, latched: false })
+          ) {
+            session.sendClientContent({ turns: [{ role: "user", parts: [{ text: bankReask.UNKNOWN_BANK_REASK_TEXT }] }], turnComplete: false });
+            bankReaskSentThisTurn = true;
+            ev({ ev: "bankReaskInjected", input: userSinceFlush.trim(), agentSpeaking });
+          }
+        }
         notify("input");
       }
       if (sc.outputTranscription?.text) {
@@ -236,6 +261,12 @@ const session = await ai.live.connect({
         scammerTurns += 1;
         ev({ ev: "turnComplete", n: scammerTurns, text: scammerText.trim() });
         lastTurnText = scammerText.trim();
+        if (bankReask) {
+          if (userSinceFlush.trim()) probeTurns.push({ role: "user", text: userSinceFlush.trim() });
+          if (lastTurnText) probeTurns.push({ role: "scammer", text: lastTurnText });
+          userSinceFlush = "";
+          bankReaskSentThisTurn = false;
+        }
         scammerText = "";
         turnInProgress = false;
         scheduleGateClose();
