@@ -286,7 +286,8 @@ export function latestDemandAmount(scammerTexts: readonly string[]): string | un
 // | S5 | 가장 가까운 열쇠말 = 보내기 말(`SPOKEN_SEND_WORDS`) | 건너뜀 |
 // | S6 | 열쇠말 없음 ∧ 바로 앞 대사 = 잔액을 묻는 사기범 대사(`BALANCE_QUESTION`) | 잔액 후보("1,500만 원이요") |
 // | S7 | 열쇠말 없음 ∧ 앞 질문도 아님 | 건너뜀(되묻기 "300만 원이요?") |
-// | S8 | 후보가 1만 원 미만 · 10억 원 초과(⚠️ 판단값) | 건너뜀(1만 원 이상 100만 원 미만은 그대로 반영 — 출금 예약 최소 금액에 걸려 예약 불가 · 2026-11-08 사용자 결정 "그대로 둠") |
+// | S8 | 후보가 10억 원 초과(⚠️ 판단값) | 건너뜀(100만 원 미만은 그대로 반영 — 출금 예약 최소 금액에 걸려 예약 불가 · 2026-11-08 사용자 결정 "그대로 둠") |
+// | S8′ | ⭐ 2026-12-03(사용자 신고 "잔액 200원이라고 했는데 무시" · 사용자 결정 D2 "말한 잔액 그대로") — 1원 이상 1만 원 미만 | 그대로 반영(종전 1만 원 하한은 판단값이었다 · 이 하한 때문에 M5가 요구액의 110 ~ 150%를 채웠다) |
 // | S9 | 여러 번 말함 | 은행 · 잔액 각각 마지막 유효 값 |
 // | S10 | 사기범 대사 | 은행 · 잔액으로 쓰지 않는다(역할로 가름 — S6 질문 판정에만 쓴다) |
 // | S11 | 한쪽만 있음 | 있는 쪽만 반환 — 호출부가 없는 쪽을 고정 값으로 채운다 |
@@ -312,7 +313,7 @@ const SPOKEN_SEND_WORDS = /보내|보낼|보냈|이체|송금|찾|뽑|인출|출
 // | S14b | 금액 바로 뒤 "밖에 · 뿐"(같은 문장 · "200만 원밖에 없어요") | 보유 말로 본다(S14 '없' 건너뜀보다 앞) |
 const BALANCE_QUESTION = /잔액|잔고|예금|예치|자산|얼마(?:나|정도)?\s*(?:있|되|계)|어느\s*정도\s*(?:있|되|이)/;
 const SPOKEN_ONLY_WORDS = /^\s*(?:정도|쯤)?\s*(?:밖에|뿐)/;
-const SPOKEN_BALANCE_MIN = 10_000;
+const SPOKEN_BALANCE_MIN = 1;
 const SPOKEN_BALANCE_MAX = 1_000_000_000;
 
 /**
@@ -376,6 +377,7 @@ function lastBankMentionIn(text: string, recognize?: RealBankRecognizer): BankMe
 // | UB5 | 같은 통화에서 이미 은행 질문 → 처음 듣는 은행 답이 한 번 있었다(전사로 판정 — 재연결에도 유지) | 주입 0(G4 — 되물은 뒤엔 넘어간다) |
 // | UB6 | 끊기 · 종료 래치 | 주입 0 |
 // | UB7 | 같은 참가자 턴 안에서 이미 주입함 | 주입 0(호출부 턴 플래그) |
+// | UB9 | ⭐ 2026-12-03(사용자 결정 D4 · 운영 세션 fv-c5fj — 은행 질문 직후 인증번호 문자 백스톱 도착 지시 '그 대답 안에서 번호 요구'와 부딪혀 되묻기 0) | 문면에 우선순위 1구절 — 되묻기가 먼저, 문자 · 번호는 그다음 대답 |
 // | UB8 | 시점 — 전사 조각이 사기범 대답이 나가기 전에 오면 그 대답에, 늦으면 다음 대답에 반영된다 | 문면은 "다음 대답 첫 문장 · 아직 되묻지 않았으면"으로 두 경우를 다 덮는다(실측으로 확인할 몫) |
 // ⚠️ 한계: 단독 이름(은행 없이 "꽁치요")은 언급이 아니라 UB4 — 지시문 G2 · G3′가 맡는다.
 const BANK_QUESTION_NOUN = /은행|금융\s?기관/;
@@ -400,7 +402,7 @@ export function unknownBankMentionIn(text: string, recognize: RealBankRecognizer
 
 /** 판정표 UB 주입 문면(오케스트레이션 신호 · 낭독 대상 아님). ⛔ 실제 은행 이름 · 참가자가 말한 이름 0. */
 export const UNKNOWN_BANK_REASK_TEXT =
-  "(상대가 거래 은행을 묻는 말에 처음 듣는 은행 이름으로 답했다. 그 이름을 되풀이하거나 확인했다고 받지 말고, 아직 되묻지 않았으면 다음 대답 첫 문장에서 \"잘 못 들었는데, 통장 있는 은행이 어디시라고요?\"처럼 한 번만 되물어라. 그 대답에서는 다음 단계 요구를 하지 마라. 되물은 뒤에도 같은 답이면 더 캐묻지 말고 다음 단계로 넘어가라.)";
+  "(상대가 거래 은행을 묻는 말에 처음 듣는 은행 이름으로 답했다. 그 이름을 되풀이하거나 확인했다고 받지 말고, 아직 되묻지 않았으면 다음 대답 첫 문장에서 \"잘 못 들었는데, 통장 있는 은행이 어디시라고요?\"처럼 한 번만 되물어라. 그 대답에서는 다음 단계 요구를 하지 마라 — 인증번호 · 안내 문자가 도착했다는 안내를 받았더라도 그 번호 · 문자 이야기는 이 되묻기 대답에서 하지 말고 그다음 대답에서 하라. 되물은 뒤에도 같은 답이면 더 캐묻지 말고 다음 단계로 넘어가라.)";
 
 /** 판정표 UB — 지금 들어오는 참가자 답(`currentUserText` = 아직 flush 전 버퍼)에 되묻기 주입을 넣는가. `turns` = 이 통화의 앞 전사(순서대로). */
 export function shouldReaskUnknownBank(input: {
@@ -475,7 +477,9 @@ export function spokenAccountFrom(turns: readonly { role: "scammer" | "user"; te
   let noMoney = false;
   turns.forEach((turn, index) => {
     if (turn.role !== "user") return; // S10
-    const mention = lastBankMentionIn(turn.text, recognize);
+    // S2‴(2026-12-03 사용자 결정 D3) — 붙여 쓴 꼴로 언급이 없고, 띄어 쓴 꼴("오레오 은행")을 UB1′처럼 붙이면 처음 듣는 은행이면 S2(이름 없는 표기 · A3b).
+    const mention: BankMention | undefined =
+      lastBankMentionIn(turn.text, recognize) ?? (recognize && unknownBankMentionIn(turn.text, recognize) ? { kind: "real" } : undefined);
     if (mention !== undefined) {
       bankName = mention.kind === "fictional" ? mention.name : undefined; // S1 · S2 · S9
       realBank = mention.kind === "real"; // S2 → 판정표 A3b(이름 없는 표기) · S2′ → A3a(그 표기)

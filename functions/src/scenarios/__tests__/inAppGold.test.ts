@@ -115,6 +115,8 @@ test("[G4] 화면 카탈로그 · 화면 행동 · 결제 · 보류 실시간 �
   assert.ok(GOLD_PURCHASED_INSTRUCTION.includes("만날 장소 · 시간 · 주소는 정하지도 묻지도 마라"));
   assert.ok(GOLD_HELD_INSTRUCTION.includes("한 번만 압박"));
   assert.ok(GOLD_HELD_INSTRUCTION.includes("포기 신호"));
+  // 2026-12-03 — 화면 확인 칸 제목이 금액에 따라 '구매 확인' · '고액 구매 확인'으로 갈린다(PR #678 `goldCheckCopy`) ⇒ 서버 문구는 금액 무관 '구매 확인 질문'.
+  assert.ok(GOLD_HELD_INSTRUCTION.includes("구매 확인 질문") && !GOLD_HELD_INSTRUCTION.includes("고액"), "보류 지시에 '고액' 0");
   for (const instruction of [GOLD_PURCHASED_INSTRUCTION, GOLD_HELD_INSTRUCTION]) assert.ok(!/["'“”‘’]/.test(instruction), "따옴표 대사 예시 0");
 
   const index = read("inCallSms/index.ts");

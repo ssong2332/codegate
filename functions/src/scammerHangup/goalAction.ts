@@ -194,6 +194,7 @@ export function finalTransferScreenSms(scenarioId: string, declared: readonly Fl
  * | S1 | 선언 문자 중 화면을 여는 것이 아직 도착하지 않았다 | 대기(참) — 이체 · 대출 신청을 꺼내기 전 끝내지 않는다 |
  * | S2 | 도착했지만 그 화면을 제출하지 않았다 | 대기(참) |
  * | S3 | 제출했지만 마지막 제출이 요구액보다 적다(N1 `less`) | 대기(참) |
+ * | S3′ | ⭐ 2026-12-03(사용자 결정 D5 · 운영 세션 fv-c5fj — 안전계좌를 적게 보낸 뒤 사기범이 대출 단계로 넘어가 대출 신청까지 제출했는데 S3가 끊기를 막아 확인 전화가 오지 않음) S3인데 선언 순서상 뒤의 화면 문자를 이미 제출했다 | S3 대기 아님(다음 단계로 넘어갔다) |
  * | S4 | 그 밖(화면 문자 전부 제출 · 화면 문자 0) | 거짓 |
  */
 export function isLegScreenHoldPending(input: {
@@ -201,12 +202,13 @@ export function isLegScreenHoldPending(input: {
   declared: readonly FlowVariantSms[];
   delivered: readonly DeliveredSmsRecord[];
 }): boolean {
-  for (const item of input.declared) {
-    if (findInCallSmsItem(input.scenarioId, item.smsId)?.fakeLandingId === undefined) continue;
-    const record = input.delivered.find((d) => d.smsId === item.smsId);
-    if (record === undefined || record.landingSubmitted !== true || isShortfallWaiting(record)) return true;
-  }
-  return false;
+  const screens = input.declared.filter((item) => findInCallSmsItem(input.scenarioId, item.smsId)?.fakeLandingId !== undefined);
+  const submitted = (smsId: string) => input.delivered.find((d) => d.smsId === smsId && d.landingSubmitted === true);
+  return screens.some((item, index) => {
+    const record = submitted(item.smsId);
+    if (record === undefined) return true; // S1 · S2
+    return isShortfallWaiting(record) && !screens.slice(index + 1).some((later) => submitted(later.smsId) !== undefined); // S3 · S3′
+  });
 }
 
 // ── ⭐ 2026-11-24 페르소나 점검 N3(가족 사고 중급 fv-krq3 — U8 "음… 알겠어요. 은행 하나 쓰고 있어요." → S9 "보내줘서 고마워, 엄마." + goal 끊기) ──

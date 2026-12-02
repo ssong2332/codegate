@@ -72,7 +72,8 @@ test("[SA3] 사기범 금액 · 되묻기 · 보내기 말은 잔액 아님 / �
 });
 
 test("[SA4] 비정상 금액 건너뜀 · 여러 번 말하면 마지막 유효 값", () => {
-  assert.deepEqual(spokenAccountFrom([user("통장에 5,000원 있어요.")]), {}, "1만 원 미만");
+  // 2026-12-03 사용자 결정 D2(S8′) — 1만 원 미만도 말한 그대로(종전 건너뜀).
+  assert.deepEqual(spokenAccountFrom([user("통장에 5,000원 있어요.")]), { balance: 5_000 }, "1만 원 미만 = 그대로");
   assert.deepEqual(spokenAccountFrom([user("통장에 20억 원 있어요.")]), {}, "10억 원 초과");
   assert.deepEqual(spokenAccountFrom([user("통장에 10억 원 있어요.")]), { balance: 1_000_000_000 }, "10억 원 = 경계 안");
   assert.deepEqual(spokenAccountFrom([user("통장에 0원 있어요.")]), {});

@@ -169,7 +169,7 @@ test("[R1 배선] 빨간 종료 → 그 통화만 끊기 · 정리 → 전사 �
   assert.ok(leg.includes('if (afterHangupResponse(response) === "end_training") {\n      // 서버가 이 행동을 모른다'));
   assert.ok(leg.includes("endTrainingFromLeg();"));
   assert.ok(leg.includes("setLegScreen(screenAfterParticipantHangup());"));
-  assert.ok(leg.includes('if (callbackAfterHangupRef.current) legTimeout(() => void openNextLeg("callback"), LEG_CALLBACK_DELAY_MS);'));
+  assert.ok(leg.includes('if (callbackAfterHangupRef.current) scheduleLegCallback(LEG_CALLBACK_DELAY_MS);'));
   // 통화 화면 종료 버튼 이름 — 다통화 세션은 "통화 종료"(훈련이 끝나지 않는다).
   assert.ok(page.includes('aria-label={returnsToMessengerOnHangup || multiCallSession ? "통화 종료" : "통화 종료 — 훈련 종료"}'));
   // 건 통화의 화면 번호 = 건 번호.

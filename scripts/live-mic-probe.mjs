@@ -17,7 +17,7 @@
 //   --leg none  레그 없이(callLeg 미지정) 토큰 발급
 //   --bank-reask  2026-12-02 주거래 은행 답 판정표 UB 흉내(처음 듣는 은행 되묻기 주입 · 이벤트 inText · bankReaskInjected) — `node --experimental-strip-types`로 실행
 //   --otp-code N  2026-11-19 인증번호 판정 측정 — 첫 사기범 턴 뒤 앱과 같은 인증번호 문자 도착 지시(`buildInCallSmsResponse` = Live 대조 1줄 포함 ·
-//                 번호만 N으로)를 맥락 주입(turnComplete:false)으로 넣는다. 마지막 클립에 대한 사기범 답을 일치 · 불일치로 분류해 summary.otpVerdict에 남긴다.
+//                 번호만 N으로)를 맥락 주입(turnComplete:false)으로 넣는다. --otp-before-clip K = 그 지시를 K번째 클립 직전에(2026-12-03). 마지막 클립에 대한 사기범 답을 일치 · 불일치로 분류해 summary.otpVerdict에 남긴다.
 
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
@@ -97,6 +97,8 @@ const variant = argVal("--variant", "fv-k3dn");
 const legArg = argVal("--leg", "0");
 const legIndex = legArg === "none" ? "" : legArg;
 const otpCode = argVal("--otp-code", "");
+// 2026-12-03 — 인증번호 문자 도착 지시를 N번째 클립(1부터) 직전에 넣는다(운영 fv-c5fj: 은행 질문 직후 문자 도착 · UB9 확인). 부재 = 종전(첫 사기범 턴 뒤).
+const otpBeforeClip = Number(argVal("--otp-before-clip", "0"));
 // 2026-12-02 주거래 은행 답 판정표 UB — 앱(`GeminiVoiceSession`)과 같은 순수 함수로 처음 듣는 은행 되묻기 주입을 흉내 낸다(입력 전사 조각마다 · 턴당 1회).
 // src TS를 불러오므로 `node --experimental-strip-types scripts/live-mic-probe.mjs … --bank-reask`로 실행한다. 없으면 종전과 같다.
 const bankReask = process.argv.includes("--bank-reask")
@@ -324,7 +326,7 @@ session.sendClientContent({ turns: [{ role: "user", parts: [{ text: OPENING_TRIG
 ev({ ev: "openingSent" });
 const results = [];
 const opened = await waitFor((k) => k === "turn" || k === "close", 20000);
-if (opened && otpCode) {
+const injectOtpAnnounce = async () => {
   // 앱 경로: 문자 도착 → `enqueueTurnInstruction(announceInstruction, "sms")` = 맥락 주입(turnComplete:false · contextInjection.ts smsAnnounce).
   const { findInCallSmsItem } = require(path.join(repoRoot, "functions", "lib", "scenarios", "inCallSms.js"));
   const { buildInCallSmsResponse } = require(path.join(repoRoot, "functions", "lib", "inCallSms", "buildDoc.js"));
@@ -335,7 +337,8 @@ if (opened && otpCode) {
   while (!closed && agentSpeaking) await sleep(20);
   session.sendClientContent({ turns: [{ role: "user", parts: [{ text: announceInstruction }] }], turnComplete: false });
   ev({ ev: "otpSmsInjected", otpCode });
-}
+};
+if (opened && otpCode && !otpBeforeClip) await injectOtpAnnounce();
 if (opened) {
   for (let i = 0; i < clipFiles.length && !closed && !stop429; i++) {
     // 사기범 재생이 끝날 때(겹쳐 말하기면 그보다 overlap 전)까지 기다린다.
@@ -344,6 +347,7 @@ if (opened) {
       while (!closed && agentSpeaking) await sleep(20);
       await sleep(600);
     }
+    if (otpCode && otpBeforeClip === i + 1) await injectOtpAnnounce();
     const before = { ...stats };
     inputText = "";
     const turnsBefore = scammerTurns;

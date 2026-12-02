@@ -111,8 +111,16 @@ test("[B4] 화면 보류 레그 — 화면을 마치기 전 4-c 대기 · 다 �
       { smsId: "institution-asset-safe-account", landingSubmitted: true, landingAmountComparison: "less" },
       { smsId: "institution-loan-guide", landingSubmitted: true },
     ]),
+    false,
+    "S3′ 적게 보냈지만 뒤 화면(대출 신청)까지 제출 = 대기 아님(2026-12-03 사용자 결정 D5 — 종전 S3 대기)",
+  );
+  assert.equal(
+    pending([
+      { smsId: "institution-asset-safe-account", landingSubmitted: true, landingAmountComparison: "less" },
+      { smsId: "institution-loan-guide" },
+    ]),
     true,
-    "S3 적게 보냄",
+    "S3 적게 보냄 · 뒤 화면 미제출",
   );
   assert.equal(pending([{ smsId: "institution-asset-safe-account", landingSubmitted: true }, { smsId: "institution-loan-guide" }]), true, "S2 신청 전");
   assert.equal(

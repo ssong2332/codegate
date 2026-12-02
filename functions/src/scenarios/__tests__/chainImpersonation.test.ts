@@ -70,8 +70,8 @@ test("[CH3] 진짜 대표번호로 걸면 자동 안내 · 모르는 번호 = �
       assert.equal(plan.status, "genuine", `레그 ${leg} 뒤 ${id}`);
       assert.ok(plan.status === "genuine" && plan.entry.genuineNotice!.length > 0);
     }
-    // 레그 2는 나감이 수신(수사팀장이 걸어 온다) — 기다리는 사이 모르는 번호를 걸면 다이얼 판정표 5행 not_ready(wrong_action · 종전 규칙).
-    assert.equal(dial(leg, "02-0000-0000").status, leg === 2 ? "not_ready" : "unknown_number", `레그 ${leg}`);
+    // 레그 2는 나감이 수신(수사팀장이 걸어 온다) — 기다리는 사이 모르는 번호도 없는 번호(2026-12-03 사용자 결정 D6 · 다이얼 판정표 4-c — 종전 5행 not_ready는 화면이 훈련을 끝냈다).
+    assert.equal(dial(leg, "02-0000-0000").status, "unknown_number", `레그 ${leg}`);
   }
   // 다음 레그 가짜 번호를 앞질러 걸어도 연결되지 않는다(번호부에 있지만 대상 · 진짜 안내 아님).
   assert.equal(dial(0, num(CHAIN_FSS_FAKE_NUMBER_ID)).status, "unknown_number");
