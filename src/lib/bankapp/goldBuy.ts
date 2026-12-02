@@ -130,11 +130,14 @@ export const GOLD_COPY = {
   amountRow: "결제 금액",
   checkHeading: "고액 구매 확인",
   checkLead: "고액으로 금을 구매하시는 고객께 아래 내용을 여쭙습니다.",
+  checkHeadingSmall: "구매 확인",
+  checkLeadSmall: "금을 구매하시는 고객께 아래 내용을 여쭙습니다.",
   purposeLabel: "구매 목적",
   agencyQuestion: "중대범죄수사청 · 경찰 · 금융감독원 등에서 연락을 받고 금을 사라는 안내를 받으셨나요?",
   yes: "예",
   no: "아니요",
   checkError: "고액 구매 확인 항목을 모두 골라 주세요.",
+  checkErrorSmall: "구매 확인 항목을 모두 골라 주세요.",
   pay: "결제",
   cancel: "취소",
   heldHeadline: "구매가 보류되었습니다",
@@ -146,3 +149,13 @@ export const GOLD_COPY = {
   warrantyLabel: "품질 보증서 번호",
   paidLabel: "결제",
 } as const;
+
+/** 고액 문구 기준(원 · ⚠️ 판단값 — 2026-12-02 사용자 결정 "소액 구매 때 고액 구매 확인 문구 고치기"). 이 금액 이상만 "고액"이라 부르고, 질문 자체는 금액과 무관하게 같다. */
+export const GOLD_HIGH_VALUE_WON = 1_000_000;
+
+/** 결제 금액에 맞는 확인 칸 제목 · 안내 · 오류 문구. */
+export function goldCheckCopy(total: number): { heading: string; lead: string; error: string } {
+  return total >= GOLD_HIGH_VALUE_WON
+    ? { heading: GOLD_COPY.checkHeading, lead: GOLD_COPY.checkLead, error: GOLD_COPY.checkError }
+    : { heading: GOLD_COPY.checkHeadingSmall, lead: GOLD_COPY.checkLeadSmall, error: GOLD_COPY.checkErrorSmall };
+}

@@ -124,6 +124,7 @@ import {
   GOLD_SHOP_NAME,
   GOLD_SITE_COPY,
   findGoldProduct,
+  goldCheckCopy,
   goldCheckResult,
   goldOrderError,
   goldProductPrice,
@@ -1830,7 +1831,7 @@ function GoldBuyMockup({
     const handlePay = () => {
       const result = goldCheckResult(purpose, agencyRequested);
       if (result === "incomplete") {
-        setError(GOLD_COPY.checkError);
+        setError(goldCheckCopy(total).error);
         return;
       }
       setError(undefined);
@@ -1857,10 +1858,10 @@ function GoldBuyMockup({
             ])}
             <section className="flex flex-col gap-3 rounded-[10px] px-3.5 py-3" style={{ backgroundColor: page.fieldReadonlyBg }}>
               <h2 className="text-[15px] font-bold" style={{ color: page.headline }}>
-                {GOLD_COPY.checkHeading}
+                {goldCheckCopy(total).heading}
               </h2>
               <p className="text-[14px] leading-relaxed [word-break:keep-all]" style={{ color: page.body }}>
-                {GOLD_COPY.checkLead}
+                {goldCheckCopy(total).lead}
               </p>
               <span id="gold-purpose-label" className="text-[14px] font-semibold" style={{ color: page.headline }}>
                 {GOLD_COPY.purposeLabel}
