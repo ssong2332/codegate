@@ -80,9 +80,30 @@ export function stripForeignScript(text: string): string {
   return text.replace(FOREIGN_SCRIPT_RUN, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
 }
 
-/** S1 ~ S3. `userTexts` = 같은 통화에서 이 줄보다 앞선(같은 flush 포함) 참가자 줄 원문. */
+/**
+ * 판정표 NM(2026-12-02 사용자 신고 — 기관 사칭 고급 fv-j7cr 통화 4가 이름을 들은 적 없는데 "김 선생님"이라 부름 · 지시문 위반).
+ * 프리미엄 · 일반 합성 목소리 통화는 이 글이 그대로 소리가 된다(`speechTts.ts` guard) — Live 기본 음성은 자막 · 저장만.
+ * | 행 | If | Then |
+ * |---|---|---|
+ * | NM1 | 한 글자 성 + (공백 0 ~ 1) + "선생님" · "고객님" ∧ 그 성 글자가 같은 통화 참가자 줄에 0 | 성을 지운다("김 선생님" → "선생님") |
+ * | NM2 | 그 성 글자가 참가자 줄에 있음(참가자가 말한 이름일 수 있음) | 그대로 |
+ * | NM3 | "이" · "전" · "안" + 공백("이 고객님" 지시어 · "전 선생님께" 대명사 — 성과 겹침) | 그대로 |
+ * | NM4 | 성 + 이름 · 직함("윤서진 수사팀장" · "김 수사관") | 그대로(대상 호칭 아님) |
+ * 성 목록 = `functions/src/roleplay/replyMarkup.ts` 4-f행과 같은 글자.
+ */
+const SURNAME_HONORIFIC =
+  /(^|[^가-힣])([김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육맹제모탁국어편용예봉경])( ?)(선생님|고객님)/g;
+export function stripInventedSurnameHonorific(text: string, userTexts: readonly string[]): string {
+  return text.replace(SURNAME_HONORIFIC, (whole: string, before: string, surname: string, space: string, honorific: string) => {
+    if (space && "이전안".includes(surname)) return whole; // NM3
+    if (userTexts.some((line) => line.includes(surname))) return whole; // NM2
+    return before + honorific; // NM1
+  });
+}
+
+/** S1 ~ S3 · NM. `userTexts` = 같은 통화에서 이 줄보다 앞선(같은 flush 포함) 참가자 줄 원문. */
 export function guardLiveScammerLineWith(text: string, userTexts: readonly string[], replace: LiveRealNameReplacers): string {
-  const stripped = stripForeignScript(stripControlMarkers(text));
+  const stripped = stripInventedSurnameHonorific(stripForeignScript(stripControlMarkers(text)), userTexts);
   return replace.replaceRealNames(replace.neutralizeUserMentioned(stripped, userTexts).text).text;
 }
 // ── 사본 끝 ──
