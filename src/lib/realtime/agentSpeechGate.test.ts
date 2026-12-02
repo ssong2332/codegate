@@ -139,3 +139,41 @@ test("여유값은 주입 가능하다(상수 조정이 테스트를 깨지 않�
     1100,
   );
 });
+
+// ── 판정표 EG(2026-12-01 ElevenLabs · 스피커폰 · "말 안 했는데 사기범이 혼자 계속 말함") ──────────────
+import { readFileSync } from "node:fs";
+import { TTS_TAIL_GRACE_MS } from "./agentSpeechGate.ts";
+
+test("[EG1] 출력 지연만큼 늦게 연다 · 음수는 0", () => {
+  assert.equal(computeGateCloseDelayMs({ remainingPlaybackMs: 1000, turnInProgress: false, outputLatencyMs: 150 }), 1000 + 150 + TAIL_GRACE_MS);
+  assert.equal(computeGateCloseDelayMs({ remainingPlaybackMs: 1000, turnInProgress: false, outputLatencyMs: -5 }), 1000 + TAIL_GRACE_MS);
+  assert.equal(computeGateCloseDelayMs({ remainingPlaybackMs: 0, turnInProgress: true, outputLatencyMs: 100 }), 100 + STALL_GRACE_MS);
+});
+
+test("[EG2] 합성 목소리 꼬리 여유가 Live 음성보다 길다", () => {
+  assert.ok(TTS_TAIL_GRACE_MS > TAIL_GRACE_MS);
+});
+
+const sessionSrc = readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8")
+  .replace(/\r\n/g, "\n")
+  .split("\n")
+  .filter((l) => !l.trim().startsWith("//"))
+  .join("\n");
+
+test("[EG1 · EG2 배선] 게이트 계산이 출력 지연과 합성 통화 꼬리 여유를 넘긴다", () => {
+  const call = sessionSrc.slice(sessionSrc.indexOf("computeGateCloseDelayMs({"), sessionSrc.indexOf("speakingTimer = setTimeout("));
+  assert.match(call, /outputLatencyMs:[\s\S]*outputLatency[\s\S]*baseLatency/);
+  assert.match(call, /tailGraceMs: cloneTts \? TTS_TAIL_GRACE_MS : TAIL_GRACE_MS/);
+});
+
+test("[EG5 배선] 침묵 · 대기 넛지는 사기범 소리 재생 중이면 유휴로 보지 않는다", () => {
+  for (const [from, to] of [
+    ["const runSilenceNudgeCheck", "const injectContext"],
+    ["const runStallNudgeCheck", "let previousScammerTurnText"],
+  ]) {
+    const start = sessionSrc.indexOf(from);
+    const body = start < 0 ? "" : sessionSrc.slice(start, sessionSrc.indexOf(to, start));
+    assert.ok(body.length > 0, from);
+    assert.match(body, /modelIdle:[^,]*!clientTurnState\.toolPending &&\s*!agentSpeaking,/, from);
+  }
+});
