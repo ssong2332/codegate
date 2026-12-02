@@ -95,4 +95,11 @@ export function transferLimitError(raw: string): string | undefined {
 }
 
 /** 이체 화면 안내 줄("1회 1,000만 원 · 1일 5,000만 원"). */
+/** C8(2026-12-03) — 검찰 자산 검수 사이트의 전환 금액은 그 계좌 잔액(말한 값 → 카드 값 → 화면 값)을 넘지 못한다. 잔액 모름 = 막지 않음. */
+export function balanceCapError(raw: string, balanceWon: number | undefined): string | undefined {
+  const parsed = parseAmount(raw);
+  if (balanceWon === undefined || parsed.kind !== "ok" || parsed.value <= BigInt(balanceWon)) return undefined;
+  return `전환 가능 금액(예금 잔액 ${formatKoreanAmount(BigInt(balanceWon))})을 넘었습니다. 금액을 다시 입력해 주세요.`;
+}
+
 export const TRANSFER_LIMIT_NOTE = `이체 한도 · 1회 ${formatKoreanAmount(BigInt(TRANSFER_LIMIT_PER_TRANSACTION))} · 1일 ${formatKoreanAmount(BigInt(TRANSFER_LIMIT_PER_DAY))}`;

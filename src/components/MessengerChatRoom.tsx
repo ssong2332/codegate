@@ -56,8 +56,8 @@ import PhoneIcon from "@/components/PhoneIcon";
 import EndTrainingButton from "@/components/EndTrainingButton";
 import MessengerFakeLanding, { isBankTransferLandingId } from "@/components/MessengerFakeLanding";
 import BankAppOverlay from "@/components/BankAppOverlay";
-import { fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFor } from "@/lib/bankapp/bankApp";
-import { enoughDemandBalance } from "@/lib/bankapp/withdrawAccounts";
+import { fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFor, spokenAccountFrom } from "@/lib/bankapp/bankApp";
+import { enoughDemandBalance, realBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import MessengerProfileSheet from "@/components/MessengerProfileSheet";
 import LeaveTrainingDialog from "@/components/LeaveTrainingDialog";
@@ -1452,8 +1452,8 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
       {fakeLanding && bankAppEnabled && isBankTransferLandingId(fakeLanding.fakeLandingId) && fakeLanding.bankName && fakeLanding.accountNumber ? (
         <BankAppOverlay
           myBankName={myBankNameFor(sessionId ?? "", fakeLanding.bankName)}
-          // 판정표 M5 — 메신저는 잔액을 묻지 않는다: 요구액의 110 ~ 150%(요구액 없음 = 고정 값).
-          balance={enoughDemandBalance(fictionalBalanceFor(sessionId ?? ""), fakeLanding.transferAmount)}
+          // 판정표 M5 — 메신저는 잔액을 묻지 않는다: 요구액의 110 ~ 150%(요구액 없음 = 고정 값). C5(2026-12-03) — 참가자가 먼저 말한 잔액이 있으면 그 값.
+          balance={spokenAccountFrom(messages).balance ?? enoughDemandBalance(fictionalBalanceFor(sessionId ?? ""), fakeLanding.transferAmount)}
           target={{
             bankName: fakeLanding.bankName,
             accountNumber: fakeLanding.accountNumber,
@@ -1490,6 +1490,8 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
           // 1건으로 승격된다(§15.9.5 e-1). ⚠️ 응낙이 채널 전이를 유발하지 않는다(G54) — 전이는
           // 기존 구조화 신호·max-turn 폴백·명시 버튼으로만 일어난다.
           onInstallConsent={() => recordMockScreen(fakeLanding.fakeLandingId, "consented")}
+          // ⭐ C5(2026-12-03 사용자 결정 "같이 고치기") — 대화방에서 참가자가 말한 거래 은행 · 잔액을 이체 화면의 출금 계좌로(통화 화면과 같은 판정표 A).
+          spokenAccountNow={() => spokenAccountFrom(messages, realBankMentionsIn)}
           // T123/AC-080 — 가짜 랜딩 폼을 **제출한 사실**만 기록한다(기존 recordMockScreen 재사용 —
           // 1회 재시도·비차단 정책까지 그대로 상속). 리포트 생성 시 속은 순간 1건으로 승격된다.
           // ⛔ 참가자가 입력한 계좌번호·예금주명은 이 경로에 실리지 않는다(콜백이 무인자다 — G138).

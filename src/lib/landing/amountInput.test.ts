@@ -1,7 +1,9 @@
 // §101 추가 — 모의 랜딩 금액 칸의 검증 · 한글 단위 표기(amountInput.ts 머리 표).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amountError, amountHint, formatKoreanAmount, parseAmount, requiredFieldError } from "./amountInput.ts";
+import { amountError, amountHint, balanceCapError, formatKoreanAmount, parseAmount, requiredFieldError } from "./amountInput.ts";
+import { readFileSync } from "node:fs";
+import { spokenAccountFrom } from "../bankapp/bankApp.ts";
 
 test("[§101 금액 표기] 은행 앱 관례 — 47억 원 · 1,234만 5,000원 · 3만 원 · 1,500원", () => {
   const cases: [string, string][] = [
@@ -40,4 +42,30 @@ test("[§101 필수 칸] 빈 칸 안내 — 받침에 따라 을/를", () => {
   assert.equal(requiredFieldError("연락처", ""), "연락처를 입력해 주세요.");
   assert.equal(requiredFieldError("받는 분 성함", ""), "받는 분 성함을 입력해 주세요.");
   assert.equal(requiredFieldError("은행", "가온"), undefined);
+});
+
+test("[C8 자산 검수] 전환 금액 상한 = 예금 잔액 · 화면 배선", () => {
+  // 재현 — 고치기 전에는 상한이 없어 잔액보다 큰 금액이 넘어갔다(점검 기록 C8).
+  assert.match(balanceCapError("5000000", 2_000_000) ?? "", /전환 가능 금액\(예금 잔액 200만 원\)/);
+  assert.equal(balanceCapError("2000000", 2_000_000), undefined, "잔액과 같으면 통과");
+  assert.equal(balanceCapError("100", 2_000_000), undefined);
+  assert.equal(balanceCapError("5000000", undefined), undefined, "잔액 모름 = 막지 않음");
+  assert.equal(balanceCapError("abc", 2_000_000), undefined, "형식 오류는 amountError가 맡는다");
+  // 배선 — 자산 검수 사이트는 말한 값 · 카드 값을 받고, 금액 칸이 이 상한으로 막는다(역검증: 아래 줄을 지우면 실패).
+  const src = readFileSync(new URL("../../components/MessengerFakeLanding.tsx", import.meta.url), "utf8");
+  assert.match(src, /const assetSite = landingId === "asset-check-site";/);
+  assert.match(src, /spoken: ownsBalance \? spokenAccountNow\?\.\(\) : undefined/);
+  assert.match(src, /assetSite \? balanceCapError\(raw, mine\.balance\)/);
+});
+
+test("[C5 메신저] 대화방 이체 화면도 참가자가 먼저 말한 잔액을 출금 계좌로 받는다", () => {
+  // 재현 — 메신저 참가자가 먼저 잔액을 말한 대사. 고치기 전에는 화면이 이 값을 받지 않고 요구액 이상(M5)으로 떴다.
+  const turns = [
+    { role: "scammer" as const, text: "엄마 급해서 그런데 200만 원만 보내줄 수 있어?" },
+    { role: "user" as const, text: "지금 통장에 50만 원밖에 없어." },
+  ];
+  assert.equal(spokenAccountFrom(turns).balance, 500_000);
+  const room = readFileSync(new URL("../../components/MessengerChatRoom.tsx", import.meta.url), "utf8");
+  assert.match(room, /spokenAccountNow=\{\(\) => spokenAccountFrom\(messages, realBankMentionsIn\)\}/, "기본 이체 화면 배선");
+  assert.match(room, /balance=\{spokenAccountFrom\(messages\)\.balance \?\? enoughDemandBalance/, "내 은행 송금 화면(진단 플래그) 배선");
 });
