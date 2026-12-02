@@ -36,6 +36,8 @@
  * `installConsented` 행은 U2(실기기 신고 2026-11-01 — 말로만 "설치했다"에 다음 단계로 넘어감 · 메인 "권고 순서대로")로 추가했다.
  * | `screenStatus` | R1 — 참가자 발화마다 문자 백스톱 질의(`deliverInCallSms`) 응답 `screenStatusInstruction`(아직 마치지 않은 화면 · 재촉 단계 · 요구액보다 적은 이체) | 맥락 주입(`turnComplete:false`) · **G31 큐 밖** · 침묵 넛지 대상 아님 · 슬롯이 비었을 때만(다른 맥락 주입을 덮지 않는다) |
  * `screenStatus` 행은 R1(#465 실측 · 실기기 "보안 앱 설치 그냥 통과되는데" · 메인 "권고대로")로 추가했다.
+ * | `unknownBankReask` | 주거래 은행 답 판정표 UB — 사기범이 거래 은행을 물은 뒤 참가자 답에 처음 듣는 "○○은행"(`@/lib/bankapp/bankApp` `shouldReaskUnknownBank`) | 맥락 주입(`turnComplete:false`) · **G31 큐 밖** · 침묵 넛지 대상 아님 · 참가자 턴당 1회 |
+ * `unknownBankReask` 행은 2026-12-02 사용자 결정("실제 은행 목록과 대조")으로 추가했다.
  */
 export type InstructionDelivery =
   | "smsAnnounce"
@@ -48,7 +50,8 @@ export type InstructionDelivery =
   | "chatDuringCall"
   | "landingSubmitted"
   | "installConsented"
-  | "screenStatus";
+  | "screenStatus"
+  | "unknownBankReask";
 
 /** G31 큐(`@/lib/verifyintercept` `PendingInstruction`) 항목 → 전달 방식. */
 export function deliveryForInstruction(item: {
@@ -112,7 +115,7 @@ export type SilenceNudgeReason = "smsAnnounce" | "landingSubmitted";
  * |---|---|---|---|
  * | N1 `smsAnnounce` | 예(종전 §82.4.2) | 8초 `SMS_MENTION_SILENCE_SEC` | `SILENCE_NUDGE_TEXT` |
  * | N2 `landingSubmitted`(보류 · 금 구매 · 출금 예약 · 이체 · 상품권 · 대출 신청 결과) | **예(신규)** | 4초 `SCREEN_RESULT_SILENCE_SEC` | `SCREEN_RESULT_NUDGE_TEXT` |
- * | N3 그 밖(`verifyAnnounce` · `speakerSwitch` · `smsNudge` · `confirmResult` · `verifyReconnectFailed` · `repeatBreak` · `chatDuringCall` · `installConsented` · `screenStatus`) | 아니오(종전) | — | — |
+ * | N3 그 밖(`verifyAnnounce` · `speakerSwitch` · `smsNudge` · `confirmResult` · `verifyReconnectFailed` · `repeatBreak` · `chatDuringCall` · `installConsented` · `screenStatus` · `unknownBankReask`) | 아니오(종전) | — | — |
  */
 export const SILENCE_NUDGE_RULES: Readonly<Record<SilenceNudgeReason, { silenceSec: number; text: string }>> = {
   smsAnnounce: { silenceSec: SMS_MENTION_SILENCE_SEC, text: SILENCE_NUDGE_TEXT },
