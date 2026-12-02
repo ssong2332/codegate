@@ -57,6 +57,7 @@ import { isAmountComparison } from "../roleplay/screenAction";
 import { dropVerbalTransferMoments } from "./verbalTransferClaim";
 import { resolveParticipantHangup } from "./participantHangup";
 import { resolveScreenHeld } from "./screenHeld";
+import { resolveNoticedScam } from "./noticedScam";
 import { replayCallLegs } from "./replayCallLegs";
 import { decideReportRegeneration } from "./reportRegeneration";
 
@@ -431,6 +432,8 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     // P2b(2026-11-24 페르소나 점검 N7) — 단일 통화의 끊은 시각 = 서버 종료 시각.
     ...(session.endedAt ? { endedAtMs: session.endedAt.toMillis() } : {}),
   });
+  // 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말을 했으면 잘 대처함 한 줄(`noticedScam.ts` N1 ~ N3 · 판정 무변경).
+  const noticedScam = resolveNoticedScam(messages, mock.deceivedMoments, reportTimeBaseMs);
   const callLegs = replayCallLegs(multiCallVariant);
   const reportDoc: ReportDoc = {
     reportId: sessionId,
@@ -456,6 +459,7 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     ...(officialCheck ? { officialCheck } : {}),
     ...(participantHangup ? { participantHangup } : {}),
     ...(screenHeld ? { screenHeld } : {}),
+    ...(noticedScam ? { noticedScam } : {}),
     // Edge 재시험 19 ② — 다통화 변형의 통화별 발신 표시(리플레이 · 표시 전용 · 부재 = 다통화 아님).
     ...(callLegs ? { callLegs } : {}),
     // 다시 계산(감사 2 표 R4)해도 처음 생성 시각을 지킨다(목록 순서 · 표기 무변경).

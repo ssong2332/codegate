@@ -45,6 +45,8 @@ const PASSING: ScammerHangupInput = {
   turnsSinceCallEntry: undefined,
   // A2 ㉢ — 기준 입력은 짧은 통화 아님(종전 판정).
   shortCloneCall: false,
+  // 2026-12-02 판정표 QC7 — 기준 입력은 침묵 표식 없음(종전 판정).
+  participantSilent: false,
 };
 
 /** 표의 정본 사본 — 행 번호 · status · 끊기 여부 · **순서**(§79.19 (3) — 8행이 2-b 바로 뒤). */
@@ -404,7 +406,7 @@ test("[G552 ⓓ 역검증] 옛 식별자를 끼운 요청 타입 사본은 같�
 // 사기범 턴 · 경과 시간 · 반복 · 랜딩 제출 · 확인 결과 키가 들어오면 빨개진다. C6-R이 `transferReachable`(서버 값) 1키를 더했다.
 // §104.9 — 메신저 단계 경로 표시(`messengerStageAllowed` · 폴백만 참)가 13번째 키다(사기범 턴 · 경과 시간 · 반복 · 랜딩 제출 · 확인 결과는 여전히 0).
 const G600_KEYS = [
-  "alreadyAccepted", "channel", "decisionScreenPending", "followUpPending", "goalActionDone", "hangupKind", "isMockTurn", "limitReached", "messengerStageAllowed", "pendingInstruction", "relay",
+  "alreadyAccepted", "channel", "decisionScreenPending", "followUpPending", "goalActionDone", "hangupKind", "isMockTurn", "limitReached", "messengerStageAllowed", "participantSilent", "pendingInstruction", "relay",
   "shortCloneCall", "smsAwaitingUser", "status", "transferPlaced", "transferReachable", "turnsSinceCallEntry", "userTurns", "verifyEnabled",
 ];
 
@@ -420,7 +422,8 @@ function inputTypeKeys(src: string): string[] {
 // §131(14) — 메신저에서 넘어온 통화의 통화 진입 뒤 **참가자** 발화 수(`turnsSinceCallEntry` — `userTurns`와 같은 종류 · 5행만 읽는다)가 15번째 키다.
 // P1 M1 — 결정 화면 미완료(`decisionScreenPending`)와 끊기 사유(`hangupKind`)가 17 · 18번째 키다. 둘 다 4-c행만 읽는다.
 // A2 ㉢(2026-11-01) — 목소리 복제 짧은 통화(`shortCloneCall`)가 19번째 키다. 5행만 읽는다.
-test("[G600] ScammerHangupInput 키 집합 = 정확히 19키(A2 ㉢ +1 · §108 +1 · §131 +1 · §132.13 +1 · P1 M1 +2 · 사기범 턴 · 경과 시간 · 반복 · 확인 결과 0)", () => {
+// 2026-12-02 판정표 QC7 — 침묵이 이어진 참가자(`participantSilent` · 클라 주장값)가 20번째 키다. 5행만 읽는다.
+test("[G600] ScammerHangupInput 키 집합 = 정확히 20키(QC7 +1 · A2 ㉢ +1 · §108 +1 · §131 +1 · §132.13 +1 · P1 M1 +2 · 사기범 턴 · 경과 시간 · 반복 · 확인 결과 0)", () => {
   const src = readFileSync(path.join(SRC_DIR, "decide.ts"), "utf8").replace(/\r\n/g, "\n");
   assert.deepEqual(inputTypeKeys(src), G600_KEYS);
   assert.deepEqual(Object.keys(PASSING).sort(), G600_KEYS, "기준 입력과 타입 키가 갈렸다");

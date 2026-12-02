@@ -121,6 +121,11 @@ export type ScammerHangupInput = {
    * 부재 = 거짓 = 종전.
    */
   shortCloneCall?: boolean;
+  /**
+   * ⭐ 2026-12-02 장난 참가자 결정 D4 (나) · 판정표 QC7 — 참가자가 침묵 확인 뒤에도 계속 말이 없다(실시간 클라 주장값). 참이고 사유가 `give_up`이면
+   * 5행 하한을 보지 않는다 — 말이 없는 참가자는 발화가 쌓이지 않아 하한이 영영 안 열린다. 부재 = 거짓 = 종전. ⚠️ 4 · 4-b · 6행은 그대로(범위 밖 · 설계 9절).
+   */
+  participantSilent?: boolean;
 };
 
 export type ScammerHangupRule = {
@@ -175,9 +180,9 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     status: "too_early",
     hangup: false,
     // `!(x >= 하한)` — 정본 `x < 하한`과 유한값에서 같고, 비유한값(NaN)은 막는 쪽으로 떨어진다(fail-closed).
-    // A2 ㉢ — 목소리 복제 짧은 통화의 포기 끊기는 하한 예외.
+    // A2 ㉢ — 목소리 복제 짧은 통화의 포기 끊기는 하한 예외. 2026-12-02 QC7 — 침묵이 이어진 참가자의 포기 끊기도 하한 예외.
     when: (i) =>
-      !(i.shortCloneCall === true && i.hangupKind === "give_up") &&
+      !((i.shortCloneCall === true || i.participantSilent === true) && i.hangupKind === "give_up") &&
       (!(i.userTurns >= SCAMMER_HANGUP_MIN_USER_TURNS) ||
         (i.turnsSinceCallEntry !== undefined && !(i.turnsSinceCallEntry >= SCAMMER_HANGUP_MIN_USER_TURNS))),
   },

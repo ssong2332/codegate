@@ -692,6 +692,11 @@ export type ReportDoc = {
    * 잘 대처함 표시 전용 — `wasDeceived` · 속은 순간 · 방어 등급 입력 무변경. `timeLabel` = 가장 이른 보류 시각. 부재 = 해당 없음 · 옛 리포트.
    */
   screenHeld?: { timeLabel: string };
+  /**
+   * 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말을 했다(`report/noticedScam.ts` N1 ~ N3). 잘 대처함 표시 전용 — 판정 입력 무변경.
+   * `timeLabel` = 첫 그런 말의 시각. 부재 = 해당 없음 · 옛 리포트.
+   */
+  noticedScam?: { timeLabel: string };
   createdAt: FirebaseFirestore.Timestamp;
   // T74 추가(전부 옵셔널, 하위호환 — §15.4.1 "아카이브 카드가 필요로 하는 세션 메타를 리포트에
   // 역정규화"). 없으면 아카이브가 카드 1장마다 세션 문서를 추가 read해야 한다(N+1, §15.6 G8).

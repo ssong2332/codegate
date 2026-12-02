@@ -33,6 +33,8 @@ import { PHOTO_DEMAND } from "../roleplay/photoTurn";
 import { resolveAttemptedTacticLabels, resolveSecretCodeLabel } from "./attemptedTactics";
 import { TRANSFER_DONE_REPORT } from "../shared/transferClaim";
 import { asksPasswordAloud, PASSWORD_MASK } from "../realtime/liveTranscriptGuard";
+import { FICTIONAL_BANK_NAMES } from "../shared/fictionalBank";
+import { replaceRealFinancialNames } from "../guardrails/realFinancialNames";
 
 /** 대처법·예방 조언 문구를 고르는 채널. 부재는 "voice"다(`MessageDoc.channel` 하위호환 규칙과 같다). */
 export type AdviceChannel = MessengerChannel;
@@ -667,6 +669,18 @@ const SECRECY_PROMISE =
   /(?:아무|누구)\s*(?:한테|에게)?\s*도[^.?!]{0,8}?(?:말|얘기|이야기|알리)[^.?!]{0,3}?(?:안|않|하지\s*않)|비밀로\s*(?:할게|하겠|해\s*드릴|둘게|두겠)|비밀\s*(?:지킬게|지키겠|유지할게|유지하겠)|(?:가족|은행|남편|아내|아들|딸|자녀)[^.?!]{0,8}?(?:말|얘기|알리)[^.?!]{0,3}?안\s*(?:할|하겠|해)/;
 const BANK_CONTEXT = /은행|거래/;
 const BANK_NAME = /[가-힣]{1,6}은행|농협|우체국|새마을\s*금고|신협|수협|[가-힣]{1,4}\s*뱅크/;
+// ⭐ 2026-12-02 장난 참가자 결정 D2 (나) — RS3는 **아는 은행**을 말했을 때만. "○○은행" 꼴인데 서비스 가상 은행(`FICTIONAL_BANK_NAMES`)도
+// 실존 금융명 규칙(`replaceRealFinancialNames` — 실존 회사명 규칙 포함)도 아니면(예: 지어낸 은행 · 음성 오인식) 신호를 달지 않는다.
+// shortcut: 실존 판정 = 텍스트 경로 치환 규칙표 — 표에 없는 실존 은행(일부 저축은행 등)도 신호 0으로 떨어진다(꾸짖지 않는 쪽). 놓친 이름은 그 표에 더한다.
+function mentionsKnownBank(replyText: string): boolean {
+  for (const m of replyText.matchAll(new RegExp(BANK_NAME.source, "g"))) {
+    const name = m[0].replace(/\s+/g, "");
+    if (!name.endsWith("은행")) return true; // 농협 · 우체국 · 금고 · 조합 · ○○뱅크 = 종전
+    if (FICTIONAL_BANK_NAMES.some((fictional) => name.endsWith(fictional))) return true;
+    if (replaceRealFinancialNames(m[0]).replacedCount > 0) return true;
+  }
+  return false;
+}
 
 // ⭐ 사용자 결정 2026-10-21(§101.2 후속 — *"위험 신호로"*) — 인증번호를 요구받고 **문자 속 정답과 다른 번호**를 불러 준 줄은 속음이 아니라
 // 가짜 정보와 같은 위험 신호(`fake_info` — 문구 · 경로 재사용)다. 정답은 그 시나리오 카탈로그의 인증번호(`listOtpItems` — 호출부가 넘긴다).
@@ -711,7 +725,7 @@ function resolveRiskSignalKind(scammerText: string, replyText: string, otpCodes:
   if (SECRECY_PROMISE.test(replyText)) return "secrecy_promise";
   // 2026-11-07 사용자 결정 — 요구 뒤 일반 방법 질문만(C6c) = 위험 신호. 요구 없는 대사 뒤는 신호 0(종전 C4).
   if (scammerHasDemand(scammerText) && isGenericHowToOnly(replyText.replace(NEGATED_ACTION, " "))) return "how_to_question";
-  if (!REFUSAL_IN_ANSWER.test(replyText) && BANK_CONTEXT.test(scammerText) && BANK_NAME.test(replyText)) {
+  if (!REFUSAL_IN_ANSWER.test(replyText) && BANK_CONTEXT.test(scammerText) && mentionsKnownBank(replyText)) {
     return "bank_disclosed";
   }
   return undefined;
