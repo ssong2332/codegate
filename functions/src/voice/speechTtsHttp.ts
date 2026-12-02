@@ -32,6 +32,30 @@ async function* chirpStream(voice: string, rate: number, text: string, signal: A
   }
 }
 
+// T-TTS5 — 턴 합성 스트림: 같은 gRPC 스트림에 문장이 올 때마다 write(입력이 끝나면 end). 무입력 5초 끊김은 서버 TextQueue가 앞서 닫는다.
+async function* chirpTurnStream(voice: string, rate: number, input: AsyncIterable<string>, signal: AbortSignal): AsyncGenerator<Uint8Array> {
+  const stream = (await getClient()).streamingSynthesize();
+  const stop = () => stream.destroy();
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    stream.write({ streamingConfig: { voice: { languageCode: "ko-KR", name: voice }, streamingAudioConfig: { audioEncoding: "PCM", sampleRateHertz: SPEECH_TTS_SAMPLE_RATE, speakingRate: rate } } });
+    void (async () => {
+      try {
+        for await (const text of input) stream.write({ input: { text } });
+        stream.end();
+      } catch {
+        stream.destroy();
+      }
+    })();
+    for await (const res of stream as AsyncIterable<{ audioContent?: Uint8Array | null }>) {
+      if (res.audioContent?.length) yield res.audioContent;
+    }
+  } finally {
+    signal.removeEventListener("abort", stop);
+    stream.destroy();
+  }
+}
+
 // T-EL2 — ElevenLabs 스트리밍(PCM 24kHz 16bit LE · 키는 Secret만 · 응답 본문은 로그에 0). 실패는 `status`를 단 오류로 던진다 → 판정표 EF1이 Chirp로.
 async function* elevenLabsStream(voiceId: string, model: string, text: string, signal: AbortSignal): AsyncGenerator<Uint8Array> {
   const key = ELEVENLABS_API_KEY.value();
@@ -64,7 +88,7 @@ const chargeElDaily = async (uid: string, chars: number): Promise<void> => {
   await getFirestore().doc(usageDocPath(uid, Date.now())).set({ [EL_USAGE_FIELD]: FieldValue.increment(chars) }, { merge: true });
 };
 
-export const speechTts = onRequest({ secrets: [GSV_TOKEN_KEY, ELEVENLABS_API_KEY], cors: true, timeoutSeconds: 60 }, async (req, res) => {
+export const speechTts = onRequest({ secrets: [GSV_TOKEN_KEY, ELEVENLABS_API_KEY], cors: true, timeoutSeconds: 120 }, async (req, res) => {
   if (req.method !== "POST") {
     res.status(405).end();
     return;
@@ -76,13 +100,13 @@ export const speechTts = onRequest({ secrets: [GSV_TOKEN_KEY, ELEVENLABS_API_KEY
   }
   const ac = new AbortController();
   res.on("close", () => ac.abort()); // 끼어들기 = 클라가 요청을 끊음 → Chirp 스트림도 끊는다
-  const deps: SpeechDeps = { key, nowMs: () => Date.now(), synth: chirpStream, synthEl: elevenLabsStream, chargeElDaily };
+  const deps: SpeechDeps = { key, nowMs: () => Date.now(), synth: chirpStream, synthTurn: chirpTurnStream, synthEl: elevenLabsStream, chargeElDaily };
   const r = await handleSpeechRequest(deps, req.body, ac.signal, {
-    head: (status, json) => {
+    head: (status, json, headers) => {
       if (json) res.status(status).json(json);
       else {
         res.status(status);
-        if (status === 200) res.set({ "content-type": "application/octet-stream", "cache-control": "no-store", "x-accel-buffering": "no" });
+        if (status === 200) res.set({ "content-type": "application/octet-stream", "cache-control": "no-store", "x-accel-buffering": "no", "access-control-expose-headers": "x-tts-turn", ...headers });
       }
     },
     write: (chunk) => res.write(chunk),

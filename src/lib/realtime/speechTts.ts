@@ -46,6 +46,32 @@ export function takeSentenceChunk(buffer: string, final: boolean): { chunk: stri
   return chunk ? { chunk, rest: text.slice(cut) } : null;
 }
 
+// T-TTS5 턴 이어 넣기(서버 `functions/src/voice/speechTts.ts` 판정표 TT) — 문장이 끝날 때마다 새 합성 요청 대신, 턴의 첫 요청 응답(머리글 `x-tts-turn: 1`)을 턴 내내 열어 두고
+// 다음 문장은 `append` 요청으로 같은 합성 스트림에 넣는다(문장 사이 억양 문맥 · 첫 소리 지연은 조각마다 요청과 같다 — 2026-12-02 실측).
+// | 행  | 조건                                          | 동작 |
+// | TC1 | 첫 응답에 `x-tts-turn: 1`                       | 그 턴은 이어 넣기 — 이후 문장은 append(요청은 한 줄로 차례대로) · 응답이 끝나야 이 턴 끝 |
+// | TC2 | 머리글 없음(ElevenLabs · 폴백 · 옛 서버)           | 종전 — 조각마다 요청 하나(앞 조각 응답이 끝나야 다음) |
+// | TC3 | append가 409(열린 턴 없음)                       | 그 글(과 뒤따르는 append 글)은 대기열로 → 응답이 끝나면 새 턴으로 연다(소리는 종전 수준 — 틀리지 않는다) |
+// | TC4 | append 422 · 429 · 오류                        | 그 조각만 건너뜀(실패 연속 수 +1 — F2 · F3 그대로) |
+// | TC5 | 턴 끝(`endTurn` · SC5 꼬리 비움)으로 글이 다 나감       | `end` 요청 1번(서버가 입력을 닫는다) · 이 턴에는 더 append 안 함(새 글은 응답이 끝난 뒤 새 턴) |
+// | TC6 | cancel · close                               | 응답 abort · 대기열 · append 줄 버림(`gen`) |
+// 판정표 NR(2026-12-02 사용자 신고 "번호를 왜 이리 빨리 불러" — 기관 사칭 고급 fv-j7cr · ElevenLabs Flash v2.5). 합성 서버로 보내기 직전 사기범 조각만 바꾼다
+// (자막 · 저장 전사는 그대로). ElevenLabs 문서: Flash v2.5는 숫자 읽기를 일반화하지 못한다 · 권장 = 숫자를 낱말로 · 묶음 사이 쉼표.
+// 꼴 결정 = 합성 3회 비교(`.artifacts/el-number-compare` — 아라비아 / 한글 붙임 / 한글 띄움) → 한 자리마다 띄운 꼴(문서 권장 꼴과 같다).
+// | 행  | If | Then |
+// | NR2 | 전화번호 꼴(숫자 2~4 - 숫자 3~4 - 숫자 4) | 한 자리씩 한글 낱말 · 자리 사이 공백 · 묶음 사이 ", " ("02-0781-4426" → "공 이, 공 칠 팔 일, 사 사 이 육") |
+// | NR3 | 한글 숫자 낱말 묶음 3개가 쉼표로 이어짐(첫 묶음 "공"으로 시작 · 각 2~4자 — "공이, 공칠팔일, 사사이육") | 같은 띄운 꼴 |
+// | NR4 | 그 밖(금액 · 시각 · 인증번호 · 일반 낱말 "이사" · "사이") | 그대로 |
+const DIGIT_WORD = ["공", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
+const PHONE_DIGITS = /(?<![\d-])(\d{2,4})-(\d{3,4})-(\d{4})(?![\d-])/g;
+const SPOKEN_PHONE = /(?<![가-힣])(공[공영일이삼사오육칠팔구]{1,3}), ?([공영일이삼사오육칠팔구]{2,4}), ?([공영일이삼사오육칠팔구]{2,4})(?=[^가-힣]|번|입|이|으|$)/g;
+export function spellPhoneNumbersForTts(text: string): string {
+  const spaced = (groups: string[]) => groups.map((g) => [...g].join(" ")).join(", ");
+  return text
+    .replace(PHONE_DIGITS, (_m, a: string, b: string, c: string) => spaced([a, b, c].map((g) => [...g].map((d) => DIGIT_WORD[Number(d)]).join(""))))
+    .replace(SPOKEN_PHONE, (_m, a: string, b: string, c: string) => spaced([a, b, c]));
+}
+
 export const SPEECH_TTS_OPEN_TIMEOUT_MS = 8_000; // F1(추정값 — P4 실통화 측정으로 재결정)
 export const SPEECH_TTS_MAX_FAILS = 3; // F2
 const CHUNK_TIMEOUT_MS = 12_000; // F3 — 한 조각이 이 안에 첫 소리를 못 내면 실패
@@ -63,6 +89,12 @@ export class SpeechTtsStream {
   private fails = 0;
   private closed = false;
   private tailTimer: ReturnType<typeof setTimeout> | null = null;
+  /** T-TTS5 — 열린 응답(턴). `capable` null = 머리글 대기 · true = 이어 넣기(TC1) · false = 종전(TC2 · TC3). */
+  private turn: { id: string; capable: boolean | null; ended: boolean } | null = null;
+  private turnSeq = 0;
+  /** TC3 — 이어 넣기가 거절돼 새 턴으로 다시 열 글(이미 guard 통과). */
+  private carry: string[] = [];
+  private chain: Promise<void> = Promise.resolve();
   private readonly tailIdleMs: number;
   private handlers: CloneTtsHandlers;
   private readonly url: string;
@@ -130,13 +162,16 @@ export class SpeechTtsStream {
     this.gen++;
     this.abort?.abort();
     this.abort = null;
+    this.turn = null;
+    this.carry = [];
+    this.chain = Promise.resolve();
     const had = this.inFlight;
     this.inFlight = false;
     if (had) this.handlers.onIdle();
   }
 
   busy(): boolean {
-    return this.inFlight || this.buffer.trim() !== "";
+    return this.inFlight || this.buffer.trim() !== "" || this.carry.length > 0;
   }
 
   setHandlers(handlers: CloneTtsHandlers) {
@@ -153,42 +188,107 @@ export class SpeechTtsStream {
     this.gen++;
     this.abort?.abort();
     this.abort = null;
+    this.turn = null;
+    this.carry = [];
   }
 
   private post(body: unknown, signal: AbortSignal): RequestInit {
     return { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal, cache: "no-store" };
   }
 
-  // 한 번에 한 조각(복제와 같다) — 앞 조각 재생 대기가 끝나면 다음.
+  // 턴 응답이 이어 넣기(TC1)면 문장마다 append · 아니면 한 번에 한 조각(복제와 같다) — 앞 조각 응답이 끝나면 다음.
   private pump() {
     if (this.closed) return;
-    while (!this.inFlight) {
-      const t = this.take(this.buffer, this.flushTail, this.turnFirst);
-      if (!t) {
-        if (this.flushTail && !this.buffer.trim()) {
-          this.flushTail = false;
-          this.turnFirst = true;
+    for (;;) {
+      if (this.inFlight && (this.turn?.capable !== true || this.turn.ended)) return;
+      let text = this.carry.shift();
+      if (text === undefined) {
+        const t = this.take(this.buffer, this.flushTail, this.turnFirst);
+        if (!t) {
+          if (this.flushTail && !this.buffer.trim()) {
+            if (this.turn?.capable === true && !this.turn.ended) this.endTurnStream(); // TC5
+            this.flushTail = false;
+            this.turnFirst = true;
+          }
+          return;
         }
-        return;
+        this.buffer = t.rest;
+        this.turnFirst = false;
+        text = spellPhoneNumbersForTts(this.handlers.guard(t.chunk)); // NR2 · NR3 — 소리로만(자막 · 저장은 guard 그대로)
+        if (!text) continue;
       }
-      this.buffer = t.rest;
-      this.turnFirst = false;
-      const text = this.handlers.guard(t.chunk);
-      if (!text) continue;
+      if (this.inFlight) {
+        this.append(text);
+        continue;
+      }
       this.inFlight = true;
       void this.say(text, this.gen);
       return;
     }
   }
 
+  private fail() {
+    this.fails++;
+    if (this.fails >= SPEECH_TTS_MAX_FAILS) {
+      this.buffer = "";
+      this.close();
+      this.handlers.onFatal("failing"); // F2
+    }
+  }
+
+  private append(text: string) {
+    const turn = this.turn;
+    const gen = this.gen;
+    if (!turn) return;
+    this.chain = this.chain.then(async () => {
+      if (gen !== this.gen) return;
+      if (turn.capable === false || this.turn !== turn) {
+        this.carry.push(text); // TC3 — 앞 append가 409였거나 응답이 이미 끝남
+        if (!this.inFlight) this.pump();
+        return;
+      }
+      try {
+        const res = await this.doFetch(this.url, this.post({ token: this.token, turn: turn.id, append: true, text }, AbortSignal.timeout(CHUNK_TIMEOUT_MS)));
+        if (gen !== this.gen) return;
+        if (res.status === 409) {
+          turn.capable = false;
+          this.carry.push(text); // TC3
+          if (!this.inFlight) this.pump();
+        } else if (!res.ok) this.fail(); // TC4
+      } catch {
+        if (gen === this.gen) this.fail(); // TC4
+      }
+    });
+  }
+
+  private endTurnStream() {
+    const turn = this.turn;
+    const gen = this.gen;
+    if (!turn) return;
+    turn.ended = true;
+    this.chain = this.chain.then(async () => {
+      if (gen !== this.gen || turn.capable === false) return;
+      try {
+        await this.doFetch(this.url, this.post({ token: this.token, turn: turn.id, end: true }, AbortSignal.timeout(CHUNK_TIMEOUT_MS)));
+      } catch {
+        // 서버가 무입력 시한(TT5)으로 닫는다
+      }
+    });
+  }
+
   private async say(text: string, gen: number) {
     const ac = new AbortController();
     this.abort = ac;
+    const turn = { id: `${++this.turnSeq}`, capable: null as boolean | null, ended: false };
+    this.turn = turn;
     const timer = setTimeout(() => ac.abort(), CHUNK_TIMEOUT_MS);
     let ok = false;
     try {
-      const res = await this.doFetch(this.url, this.post({ token: this.token, text }, ac.signal));
+      const res = await this.doFetch(this.url, this.post({ token: this.token, text, turn: turn.id }, ac.signal));
       if (!res.ok || !res.body) throw new Error(`speech ${res.status}`);
+      if (gen !== this.gen) return;
+      turn.capable = res.headers?.get("x-tts-turn") === "1"; // TC1 · TC2
+      if (turn.capable) this.pump(); // 머리글 기다리며 쌓인 글을 이어 넣는다
       const reader = res.body.getReader();
       let odd: number | null = null; // 16bit 샘플이 청크 경계에서 쪼개졌을 때의 앞 바이트
       for (;;) {
@@ -226,10 +326,12 @@ export class SpeechTtsStream {
     if (gen !== this.gen) return;
     this.inFlight = false;
     this.abort = null;
+    this.turn = null;
     this.fails = ok ? 0 : this.fails + 1; // F3
     if (this.fails >= SPEECH_TTS_MAX_FAILS) {
       this.closed = true;
       this.buffer = "";
+      this.carry = [];
       this.handlers.onFatal("failing"); // F2
       return;
     }

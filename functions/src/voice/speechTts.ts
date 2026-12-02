@@ -21,6 +21,17 @@
 // | EF7 | 계정 한도 계열 실패(401 quota · 402 · 429 — 무료 요금제 월 10,000크레딧 소진 · 동시 요청 한도) | EF1 · EF2 + 이 인스턴스 10분간 모든 통화 ElevenLabs 시도 0(그 통화부터 Chirp · 헛요청 지연 0) |
 // | U1  | 이 jti의 ElevenLabs 누적 + 이번 글자 > `elCharBudget`(3,000)       | 그 조각부터 Chirp(429 아님 · 통화를 끊지 않는다) |
 // | U2  | ElevenLabs 첫 소리가 나간 조각                                  | uid 일일 사용량에 글자 수 더함(요청당 1회 · 폴백 조각 0) |
+// T-TTS5 — 턴 이어 넣기(Chirp만 · 엔진 무관 SP 판정은 그대로). 클라가 `turn`(≤40자)을 실어 첫 글을 보내면 그 응답이 턴 스트림이 된다(머리글 `x-tts-turn: 1`) —
+// Chirp 합성 스트림 하나를 턴 동안 열어 두고 문장이 올 때마다 같은 스트림에 넣어 문장 사이 억양 문맥을 잇는다(2026-12-02 실측: 첫 소리 지연 조각마다 요청과 같다).
+// | 행  | 조건                                                        | 결과 |
+// | TT1 | `turn` 있음 · 글 있음 · 이 요청이 Chirp로 합성(ElevenLabs 아님)       | 턴 스트림 열기 · 응답에 `x-tts-turn: 1` · 턴 레지스트리에 등록 |
+// | TT2 | `turn` + `append` + 글 · 열린 턴 있음(SP3 · SP4 · SP5 통과)          | 그 스트림에 글 넣기 · 204 |
+// | TT3 | `turn` + `append` · 열린 턴 없음(끝남 · 다른 인스턴스 · ElevenLabs)     | 409 `turn`(예산 안 씀) — 클라가 새 턴으로 연다 |
+// | TT4 | `turn` + `end`                                             | 입력 닫기(남은 합성은 끝까지) · 204(없어도 204) |
+// | TT5 | 마지막 글 뒤 `TURN_IDLE_MS` 무입력                                | 서버가 입력 닫기(Google 스트림 5초 무입력 끊김보다 앞) |
+// | TT6 | 클라 abort(끼어들기) · 합성 실패                                 | 스트림 · 레지스트리 정리 — 뒤 append는 TT3 |
+// `turn` 없음 = 종전(조각 = 요청 하나). ElevenLabs · EF1 폴백 · warm은 턴 스트림이 아니다(머리글 없음 → 클라는 조각마다 요청 = 종전).
+// ⚠️ shortcut: 열린 턴은 그 인스턴스 메모리에만 있다 — append가 다른 인스턴스로 가면 TT3(409)이라 그 문장부터 새 턴(= 종전 소리). 인스턴스가 여럿일수록 문맥 이음이 줄 뿐 틀리지는 않는다.
 // ⚠️ shortcut: 예산은 인스턴스 메모리 합계다 — 인스턴스가 여럿이면 인스턴스 수만큼 늘 수 있다(상한은 토큰 수명 25분 · 요청당 400자). 정확한 합계가 필요해지면 Firestore 카운터로.
 import { openGsvToken, gsvExp, sealGsvToken } from "./gsvToken";
 
@@ -29,6 +40,10 @@ export const SPEECH_TTS_TOKEN_TTL_MS = 25 * 60_000; // 통화 20분 + 여유(클
 export const SPEECH_TTS_CHAR_BUDGET = 8000; // 20분 통화의 사기범 발화(추정 분당 250~300자 × 절반) 위로 넉넉히
 export const SPEECH_TTS_MAX_CHARS = 400; // 클라 조각은 60자 이하 — 오작동 · 악용 상한
 export const SPEECH_TTS_WARM_TEXT = "네.";
+export const TURN_ID_MAX = 40;
+/** TT5 — Google 스트리밍은 입력이 5초 끊기면 끊긴다(Q7). 그 앞에 서버가 입력을 닫는다. */
+export const TURN_IDLE_MS = 4000;
+const TURN_REGISTRY_MAX = 200;
 /** U1 — 통화(토큰)당 ElevenLabs 글자 예산. Q10 무료 요금제(월 10,000크레딧 · Flash v2.5 글자당 0.5 = 월 약 20,000자 · 추정)라 하루 상한(U2)과 같게 작게 · 넘으면 Chirp로 이어감. */
 export const EL_CHAR_BUDGET = 3000;
 /** EF7 — 계정 한도 계열 상태 코드 · 그 뒤 이 인스턴스가 ElevenLabs를 쉬는 시간. */
@@ -81,6 +96,44 @@ export function stripWavHeader(first: Uint8Array): Uint8Array {
   return isRiff ? first.subarray(44) : first;
 }
 
+/** 턴 스트림의 입력 — 글을 넣으면 합성 스트림이 읽어 간다. `close()` · 무입력 `idleMs`면 끝난다. */
+export class TextQueue implements AsyncIterable<string> {
+  closed = false;
+  private items: string[] = [];
+  private wake: (() => void) | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly idleMs: number;
+  constructor(idleMs: number) {
+    this.idleMs = idleMs;
+    this.arm();
+  }
+  private arm() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = this.closed ? null : setTimeout(() => this.close(), this.idleMs);
+  }
+  push(text: string) {
+    if (this.closed) return;
+    this.items.push(text);
+    this.arm();
+    this.wake?.();
+  }
+  close() {
+    this.closed = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.wake?.();
+  }
+  async *[Symbol.asyncIterator](): AsyncGenerator<string> {
+    for (;;) {
+      const t = this.items.shift();
+      if (t !== undefined) yield t;
+      else if (this.closed) return;
+      else await new Promise<void>((r) => (this.wake = r));
+    }
+  }
+}
+const turns = new Map<string, TextQueue>();
+
 const usage = new Map<string, { exp: number; used: number }>();
 function chargeBudget(jti: string, exp: number, chars: number, budget: number, nowSec: number): boolean {
   if (usage.size > 500) for (const [k, v] of usage) if (v.exp < nowSec) usage.delete(k);
@@ -97,6 +150,7 @@ let elAccountCooldownUntil = 0; // EF7
 /** 시험용 — 예산 장부 비우기. */
 export function resetSpeechUsage(): void {
   usage.clear();
+  turns.clear();
   elUsage.clear();
   elPinnedChirp.clear();
   elAccountCooldownUntil = 0;
@@ -107,6 +161,10 @@ export type SpeechDeps = {
   nowMs: () => number;
   /** 한 조각 합성 스트림(PCM 청크). `signal`이 중단되면 멈춘다. */
   synth: (voice: string, rate: number, text: string, signal: AbortSignal) => AsyncIterable<Uint8Array>;
+  /** T-TTS5 — 턴 합성 스트림(입력 글이 올 때마다 같은 스트림에 넣는다). 부재 = 턴 이어 넣기 끔(늘 조각마다). */
+  synthTurn?: (voice: string, rate: number, input: AsyncIterable<string>, signal: AbortSignal) => AsyncIterable<Uint8Array>;
+  /** 시험용 — 턴 무입력 시한(기본 `TURN_IDLE_MS`). */
+  turnIdleMs?: number;
   /** T-EL2 — ElevenLabs 한 조각 스트림(PCM 24kHz). 실패는 던진다(`status` 숫자가 있으면 로그에). 부재 = ElevenLabs 끔(늘 Chirp). */
   synthEl?: (voiceId: string, model: string, text: string, signal: AbortSignal) => AsyncIterable<Uint8Array>;
   /** U2 — uid 일일 ElevenLabs 글자 더하기. 응답을 끝내기 전에 기다린다. */
@@ -115,7 +173,7 @@ export type SpeechDeps = {
   elFirstByteTimeoutMs?: number;
 };
 export type SpeechSink = {
-  head(status: number, json?: Record<string, unknown>): void;
+  head(status: number, json?: Record<string, unknown>, headers?: Record<string, string>): void;
   write(chunk: Uint8Array): void;
   end(): void;
 };
@@ -128,11 +186,19 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
     sink.end();
     return { status, chars: 0, firstByteMs: null };
   };
-  const b = (body && typeof body === "object" ? body : {}) as { token?: unknown; text?: unknown; warm?: unknown };
+  const b = (body && typeof body === "object" ? body : {}) as { token?: unknown; text?: unknown; warm?: unknown; turn?: unknown; append?: unknown; end?: unknown };
   const p = typeof b.token === "string" ? openGsvToken(b.token, deps.key) : null;
   const nowSec = Math.floor(deps.nowMs() / 1000);
   if (!p || p.kind !== "tts" || p.exp <= nowSec || typeof p.voice !== "string" || typeof p.rate !== "number") return fail(401, "token"); // SP1
   const warm = b.warm === true;
+  const jti = typeof p.jti === "string" ? p.jti : "-";
+  const tkey = typeof b.turn === "string" && b.turn && b.turn.length <= TURN_ID_MAX && !warm ? `${jti}:${b.turn}` : null;
+  if (tkey && b.end === true) {
+    turns.get(tkey)?.close(); // TT4
+    sink.head(204);
+    sink.end();
+    return { status: 204, chars: 0, firstByteMs: null };
+  }
   let text: string = SPEECH_TTS_WARM_TEXT;
   if (!warm) {
     if (typeof b.text !== "string" || !b.text.trim() || b.text.length > SPEECH_TTS_MAX_CHARS) return fail(400, "text"); // SP3
@@ -140,11 +206,21 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
     const banned = Array.isArray(p.banned) ? (p.banned as unknown[]).filter((x): x is string => typeof x === "string") : [];
     if (banned.some((w) => text.includes(w))) return fail(422, "banned"); // SP4
     const budget = typeof p.charBudget === "number" ? p.charBudget : SPEECH_TTS_CHAR_BUDGET;
-    if (!chargeBudget(typeof p.jti === "string" ? p.jti : "-", p.exp, text.length, budget, nowSec)) return fail(429, "budget"); // SP5
+    if (tkey && b.append === true) {
+      const q = turns.get(tkey);
+      if (!q || q.closed) return fail(409, "turn"); // TT3 — 예산은 새 턴이 낸다
+      if (!chargeBudget(jti, p.exp, text.length, budget, nowSec)) return fail(429, "budget"); // SP5
+      q.push(text); // TT2
+      sink.head(204);
+      sink.end();
+      return { status: 204, chars: text.length, firstByteMs: null };
+    }
+    if (!chargeBudget(jti, p.exp, text.length, budget, nowSec)) return fail(429, "budget"); // SP5
   }
   let first = true;
   let firstByteMs: number | null = null;
   let headSent = false;
+  let turnMode = false;
   let lastStatus = 0;
   /** 한 스트림을 흘린다. 'ok' · 첫 소리 전 실패 'before' · 소리 낸 뒤 실패 'after'. */
   const pump = async (it: AsyncIterable<Uint8Array>, onFirst?: () => void): Promise<"ok" | "before" | "after"> => {
@@ -159,7 +235,7 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
         }
         if (!out.length) continue;
         if (!headSent) {
-          sink.head(200);
+          sink.head(200, undefined, turnMode ? { "x-tts-turn": "1" } : undefined);
           headSent = true;
           firstByteMs = deps.nowMs() - t0;
           onFirst?.();
@@ -175,7 +251,6 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
   let engine: "chirp" | "elevenlabs" = "chirp";
   let elFallback: number | null = null;
   const daily: { p?: Promise<void> } = {};
-  const jti = typeof p.jti === "string" ? p.jti : "-";
   const elVoice = p.engine === "elevenlabs" && typeof p.elVoice === "string" ? p.elVoice : null;
   const elBudget = typeof p.elCharBudget === "number" ? p.elCharBudget : EL_CHAR_BUDGET;
   // EF5 · EF2 · U1 — 데우기 · 굳은 통화 · 예산 초과는 Chirp.
@@ -207,7 +282,21 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
   }
   if (!useEl || res === "before") {
     first = true;
-    res = await pump(deps.synth(p.voice, p.rate, text, signal));
+    let q: TextQueue | null = null;
+    if (tkey && !warm && !useEl && deps.synthTurn && turns.size < TURN_REGISTRY_MAX) {
+      q = new TextQueue(deps.turnIdleMs ?? TURN_IDLE_MS); // TT1
+      q.push(text);
+      turns.set(tkey, q);
+      turnMode = true;
+    }
+    try {
+      res = await pump(q ? deps.synthTurn!(p.voice, p.rate, q, signal) : deps.synth(p.voice, p.rate, text, signal));
+    } finally {
+      if (q) {
+        q.close(); // TT6
+        if (turns.get(tkey!) === q) turns.delete(tkey!);
+      }
+    }
     if (res === "before") return fail(502, "synth");
   }
   if (warm) {
