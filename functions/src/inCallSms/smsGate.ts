@@ -35,6 +35,13 @@
 // | HB1 | 이미 도착한 문자가 있다(뒤 단계 문자) ∧ 자동 백스톱(주장 아님) ∧ 직전 두 참가자 발화가 둘 다 적대(`participantHostile` — 클라 `participantHostileStreak` · 반복 차단 1-c와 같은 정규식) | `wait`(넛지 · 발송 0) |
 // | HB2 | 사기범 "보냈다" 주장 · 모델 도구 | 종전(주장은 CL · OC, 같은 목적 뒤 문자 도구는 1-b′) |
 // | HB3 | 적대 연속이 끊김(최근 발화가 적대 아님 · 값 부재) | 종전 — 하한이 이미 지났으면 그 발화에 보낸다 |
+//
+// ⭐ 2026-12-03 판정표 BQ(사용자 결정 "고치기" · 운영 fv-c5fj — 은행 질문에 처음 듣는 은행으로 답한 직후 인증번호 문자 백스톱이 먼저 도착해 되묻기 0).
+// | # | If | Then |
+// |---|---|---|
+// | BQ1 | 클라 `bankReaskPending`(화면 `bankApp.ts` 판정표 BQ — 처음 듣는 은행 답 뒤 되묻기 전 · 상한 사기범 대답 2) ∧ 백스톱 질의(자동 · "보냈다" 주장 모두) | `wait` — 첫 문자(HB0)도 보류 · 주장이면 호출부가 `SMS_CLAIM_NOT_YET` 정정 1줄 |
+// | BQ2 | 모델 도구(`send_prepared_sms`) | 종전(이 함수 밖 — 보류 0) |
+// | BQ3 | 값 부재 · false(되묻기 함 · 상한 지남 · 은행 답 정상) | 종전 — 하한이 이미 지났으면 그 발화에 보낸다(정확히 넛지 발화만 건너뛸 수 있다) |
 // 간격 = 그 문자 선언의 `backstopUserTurns`(§124 — 변형별) · 부재면 `BACKSTOP_USER_TURNS`.
 //
 // ── 판정표 F(2026-11-08 라이브 재시험 8 · 사용자 결정 A1) — 3행 하한을 누가 요청했는가로 고른다(`explicitFloor`) ──
@@ -296,6 +303,8 @@ export function planSmsBackstop(
     installPendingSince?: number;
     /** 판정표 HB — 직전 두 참가자 발화가 둘 다 적대(클라 값). 부재 · false = 종전. */
     participantHostile?: boolean;
+    /** 판정표 BQ — 처음 듣는 은행 답 뒤 되묻기 전(클라 값). 부재 · false = 종전. */
+    bankReaskPending?: boolean;
   },
 ): SmsBackstopPlan {
   const deliveredIds = new Set(input.delivered.map((d) => d.smsId));
@@ -307,6 +316,8 @@ export function planSmsBackstop(
   if (input.installPendingSince !== undefined) return { action: "wait" };
   // HB1 — 적대가 이어지는 동안 자동 백스톱은 다음 단계 문자를 밀지 않는다(HB0 첫 문자 · HB2 주장 = 아래 종전).
   if (input.participantHostile === true && input.claimed !== true && input.delivered.length > 0) return { action: "wait" };
+  // BQ1 — 되묻기가 먼저(주장 · 첫 문자 포함 · 하한 · 간격은 그대로라 보류만 더한다).
+  if (input.bankReaskPending === true) return { action: "wait" };
   const openAt = gateOpensAtUserTurns(target, input.delivered);
   // §126 — 주장이 있으면 명시 요청 간격(1)으로 연다(하한 `notBeforeUserTurns` · 첫 문자 하한은 그대로).
   if (input.claimed === true) {

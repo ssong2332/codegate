@@ -228,8 +228,8 @@ import {
 } from "@/lib/callLegs/legTransition";
 import { buildRecents, officialNumberForTitle, type PhoneCallLog } from "@/lib/callLegs/phoneApp";
 import BankAppOverlay from "@/components/BankAppOverlay";
-import { fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFor, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
-import { disburseLoan, loadCardAccount, loanDisbursedAmount, realBankMentionsIn, resolveMyAccount, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
+import { bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFor, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
+import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, realBankMentionsIn, resolveMyAccount, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
 import { LOAN_DISBURSED_SMS_ID, LOAN_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/loanFlow";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import VerifyCallOverlay from "@/components/VerifyCallOverlay";
@@ -823,6 +823,11 @@ export default function SessionCallPage() {
   useEffect(() => {
     participantHostileNowRef.current = () => participantHostileStreak([...messages, ...unsubmittedTurns()]);
   });
+  // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
+  const bankReaskPendingNowRef = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    bankReaskPendingNowRef.current = () => bankReaskPending([...messages, ...unsubmittedTurns()], knownRealBankMentionsIn);
+  });
   // §140 판정표 4 — 조용한 재연결 뒤 대화 맥락으로 다시 넣을 전사(지금까지 전부 · 세션 컴포넌트가 읽기만 한다).
   const readTranscriptForResume = useCallback(() => transcriptRef.current, []);
   // §57.2 (6) 처방 D1 — 참가자가 "받기"를 누른 시각(클라 타임스탬프, `handleAnswer`에서 1회
@@ -1360,6 +1365,7 @@ export default function SessionCallPage() {
           ...(smsClaimPendingRef.current ? { smsClaimed: true } : {}),
           ...(smsClaimPendingRef.current && smsClaimPurposesRef.current.length > 0 ? { smsClaimedPurposes: [...smsClaimPurposesRef.current] } : {}),
           ...(participantHostileNowRef.current() ? { participantHostile: true } : {}),
+          ...(bankReaskPendingNowRef.current() ? { bankReaskPending: true } : {}),
           ...spokenBalanceField(spokenBalanceNowRef.current()),
         });
         setSmsError(null);
