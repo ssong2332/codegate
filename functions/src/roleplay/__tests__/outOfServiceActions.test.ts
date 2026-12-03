@@ -110,6 +110,8 @@ const IN_APP_LOAN_SURFACES = {
     "IN_APP_LOAN_TRANSFER_DEMAND",
     "IN_APP_LOAN_ONE_CALL_DECISION_MOMENT",
     "PROSECUTION_LOAN_PERSONA",
+    // 2026-12-03 판정표 LB — 잔액이 적으면 안전계좌를 건너뛰고 앱 안 대출 신청 화면 단계로 넘어가라는 지시(fv-c5fj 통화 1 · 같은 앱 안 대출 흐름).
+    "LOW_BALANCE_LOAN_PIVOT_INSTRUCTION",
   ],
   smsIds: [
     "institution-loan-guide",
@@ -357,7 +359,7 @@ describe("P0 서비스 밖 행동 유도 — J15 서비스 안 대출 예외(D-L
   const fvPath = path.join(FN_SRC, "scenarios", "flowVariants.ts");
   it("등록부의 이름 · id가 실제로 있다(조용한 공회전 방지)", () => {
     const fv = readFileSync(fvPath, "utf8");
-    const confirm = readFileSync(path.join(FN_SRC, "inCallSms", "confirmResult.ts"), "utf8");
+    const confirm = readFileSync(path.join(FN_SRC, "inCallSms", "confirmResult.ts"), "utf8") + readFileSync(path.join(FN_SRC, "inCallSms", "lowBalanceSkip.ts"), "utf8");
     for (const name of IN_APP_LOAN_SURFACES.variables) assert.ok(new RegExp(`const ${name}\\b`).test(fv + confirm), name);
     for (const smsId of IN_APP_LOAN_SURFACES.smsIds) assert.ok(Object.values(IN_CALL_SMS).flat().some((item) => item.smsId === smsId), smsId);
     const landing = readFileSync(path.join(ROOT_SRC, "components", "MessengerFakeLanding.tsx"), "utf8");

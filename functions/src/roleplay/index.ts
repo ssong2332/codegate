@@ -385,7 +385,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     const { declared: smsDeclared, reason: smsDeclaredReason } = resolveDeclaredSms(
       session.scenarioId,
       session.flowVariantId,
-      { relay: session.relay, loanReview: session.loanReview?.outcome },
+      { relay: session.relay, loanReview: session.loanReview?.outcome, skipped: session.lowBalanceSkip },
     );
     const smsStore = firestoreSmsStore(db, sessionRef);
     const smsDeliveryBase: Omit<SmsDeliveryInput, "purpose" | "anchorScammerTurn" | "trigger" | "userTurns"> = {

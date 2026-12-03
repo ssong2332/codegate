@@ -71,7 +71,7 @@ export const requestScammerHangup = onCall<
   const followUpUserTurns = goalFollowUpFor(session.scenarioId, session.flowVariantId);
   const verifySession = isVerifyInterceptSession(session);
   // §142 — 다통화 변형은 현재 레그 선언(마지막이 아닌 레그에는 결정 화면이 없다 — 4-c는 마지막 레그 안전계좌 화면).
-  const { declared, reason: declaredReason } = resolveDeclaredSms(session.scenarioId, session.flowVariantId, { relay: session.relay, loanReview: session.loanReview?.outcome });
+  const { declared, reason: declaredReason } = resolveDeclaredSms(session.scenarioId, session.flowVariantId, { relay: session.relay, loanReview: session.loanReview?.outcome, skipped: session.lowBalanceSkip });
   const decisionScreenInput = {
     scenarioId: session.scenarioId,
     flowVariantId: session.flowVariantId,

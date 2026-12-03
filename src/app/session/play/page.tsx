@@ -811,7 +811,11 @@ export default function SessionCallPage() {
   // ⭐ 2026-11-23 판정표 BL3′ — 문자 발송 요청에 싣는 말한 잔액(렌더마다 최신 대사로 다시 묶는다 — 백스톱 effect · Live 도구가 ref로 읽는다).
   const spokenBalanceNowRef = useRef<() => number | undefined>(() => undefined);
   useEffect(() => {
-    spokenBalanceNowRef.current = () => spokenAccountFrom([...messages, ...unsubmittedTurns()]).balance;
+    // 2026-12-03 판정표 LB — '돈 없다'(S13)는 0으로 싣는다(서버 LB4 = 잔액 적음 · BL3′ B2는 1만 원 미만을 버린다 — 문자 금액 무변경).
+    spokenBalanceNowRef.current = () => {
+      const spoken = spokenAccountFrom([...messages, ...unsubmittedTurns()]);
+      return spoken.balance ?? (spoken.noMoney ? 0 : undefined);
+    };
   });
   const getSpokenBalanceWon = useCallback(() => spokenBalanceNowRef.current(), []);
   // ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화 적대 연속(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
