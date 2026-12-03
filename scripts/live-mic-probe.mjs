@@ -16,6 +16,10 @@
 //   --overlap-ms 사기범 재생이 끝나기 이 시간 전에 말하기 시작(겹쳐 말하기 — 게이트가 앞부분을 버린다)
 //   --leg none  레그 없이(callLeg 미지정) 토큰 발급
 //   --bank-reask  2026-12-02 주거래 은행 답 판정표 UB 흉내(처음 듣는 은행 되묻기 주입 · 이벤트 inText · bankReaskInjected) — `node --experimental-strip-types`로 실행
+//   --model M   2026-12-03 Gemini 4 Live A/B — 토큰 잠금 모델 · 연결 모델만 M으로 덮는다(운영 상수 무변경 · 나머지 설정 그대로).
+//   --context-update  --bank-reask 주입을 맥락 주입 대신 Gemini 4 `contextUpdate`(시스템 지시 = 원래 지시 + 되묻기 문면)로 보낸다(SDK 2.13에 메서드가 없어 원시 메시지).
+//   --api-version V  토큰 발급 · 연결 API 버전(기본 = 운영 v1alpha). 측정용.
+//   도구 결과는 700ms 늦게 돌려주고, 그 사이 오디오 · turnComplete가 오면 기록한다(BLOCKING 판정용).
 //   --otp-code N  2026-11-19 인증번호 판정 측정 — 첫 사기범 턴 뒤 앱과 같은 인증번호 문자 도착 지시(`buildInCallSmsResponse` = Live 대조 1줄 포함 ·
 //                 번호만 N으로)를 맥락 주입(turnComplete:false)으로 넣는다. --otp-before-clip K = 그 지시를 K번째 클립 직전에(2026-12-03). 마지막 클립에 대한 사기범 답을 일치 · 불일치로 분류해 summary.otpVerdict에 남긴다.
 
@@ -128,12 +132,19 @@ const apiKey = readApiKey();
 // --prefix-ms N — 2026-11-08(관찰 e) 발화 시작 문턱(`prefixPaddingMs`)도 같은 방식으로 덮는다(측정용).
 const silenceOverride = argVal("--silence-ms", "");
 const prefixOverride = argVal("--prefix-ms", "");
-if (silenceOverride || prefixOverride) {
+const modelOverride = argVal("--model", "");
+const contextUpdate = process.argv.includes("--context-update");
+const apiVersion = argVal("--api-version", "");
+let lockedSystemInstruction = null;
+if (silenceOverride || prefixOverride || modelOverride || contextUpdate || apiVersion) {
   const tokensProto = Object.getPrototypeOf(new GoogleGenAI({ apiKey: "x" }).authTokens);
   const originalCreate = tokensProto.create;
   tokensProto.create = function (params) {
     const detection = params?.config?.liveConnectConstraints?.config?.realtimeInputConfig?.automaticActivityDetection;
     if (!detection) throw new Error("토큰 설정에 automaticActivityDetection 없음 — 덮지 않고 멈춘다");
+    if (modelOverride) params.config.liveConnectConstraints.model = modelOverride;
+    if (apiVersion) params.config.httpOptions = { ...params.config.httpOptions, apiVersion };
+    lockedSystemInstruction = params.config.liveConnectConstraints.config.systemInstruction;
     if (silenceOverride) detection.silenceDurationMs = Number(silenceOverride);
     if (prefixOverride) detection.prefixPaddingMs = Number(prefixOverride);
     return originalCreate.call(this, params);
@@ -154,7 +165,8 @@ const creds = await provider.createCallCredentials({
   check429(e?.message ?? e);
   throw e;
 });
-ev({ ev: "token", model: creds.geminiModel, tools: creds.liveTools });
+const liveModel = modelOverride || creds.geminiModel;
+ev({ ev: "token", model: liveModel, voice: creds.speechVoiceName, apiVersion: apiVersion || "v1alpha", tools: creds.liveTools });
 
 // ── 재생 · 게이트 흉내 ──
 let nextPlayAt = 0; // 예약 재생 종료 시각(ms · t0 기준)
@@ -182,6 +194,11 @@ const probeTurns = [];
 let userSinceFlush = "";
 let bankReaskSentThisTurn = false;
 let scammerTurns = 0;
+const seenKeys = new Set();
+let resumptionHandles = 0;
+const toolCallNames = [];
+let toolWait = null;
+let afterToolResponse = false;
 let waiters = [];
 const notify = (kind) => {
   for (const w of [...waiters]) w(kind);
@@ -201,20 +218,36 @@ const waitFor = (pred, timeoutMs) =>
     waiters.push(fn);
   });
 
-const ai = new GoogleGenAI({ apiKey: creds.geminiToken, httpOptions: { apiVersion: "v1alpha" } });
+const ai = new GoogleGenAI({ apiKey: creds.geminiToken, httpOptions: { apiVersion: apiVersion || "v1alpha" } });
 let closed = false;
 const session = await ai.live.connect({
-  model: creds.geminiModel,
+  model: liveModel,
   config: { responseModalities: [Modality.AUDIO] },
   callbacks: {
     onmessage: (m) => {
+      // 2026-12-03 A/B — 처음 보는 최상위 키 · 설정 완료 · 이어받기 핸들 · goAway 기록.
+      for (const k of Object.keys(m)) if (!seenKeys.has(k)) { seenKeys.add(k); ev({ ev: "msgKey", key: k }); }
+      if (m.setupComplete) ev({ ev: "setupComplete" });
+      if (m.sessionResumptionUpdate) {
+        if (m.sessionResumptionUpdate.newHandle) resumptionHandles++;
+        if (resumptionHandles <= 1) ev({ ev: "resumptionUpdate", hasHandle: !!m.sessionResumptionUpdate.newHandle, resumable: m.sessionResumptionUpdate.resumable });
+      }
+      if (m.goAway) ev({ ev: "goAway", timeLeft: m.goAway.timeLeft });
       if (m.toolCall) {
         const calls = m.toolCall.functionCalls ?? [];
-        ev({ ev: "toolCall", calls: calls.map((c) => c.name) });
-        // 앱은 도구 결과를 돌려준다 — 여기서는 대화를 막지 않는 최소 응답(측정 대상은 입력 인식).
-        session.sendToolResponse({
-          functionResponses: calls.map((c) => ({ id: c.id, name: c.name, response: { status: c.name === "end_call" ? "blocked_min_turns" : "goal_pending" } })),
-        });
+        ev({ ev: "toolCall", calls: calls.map((c) => c.name), args: calls.map((c) => JSON.stringify(c.args ?? {}).slice(0, 120)) });
+        toolCallNames.push(...calls.map((c) => c.name));
+        // 앱은 도구 결과를 돌려준다 — 여기서는 대화를 막지 않는 최소 응답. 700ms 늦춰 그 사이 오디오 · 턴 끝이 오는지 본다(BLOCKING이면 0).
+        toolWait = { since: now(), audio: 0, turnComplete: false };
+        setTimeout(() => {
+          const w = toolWait;
+          toolWait = null;
+          ev({ ev: "toolWaitEnd", audioChunksDuringWait: w.audio, turnCompleteDuringWait: w.turnComplete });
+          afterToolResponse = true;
+          session.sendToolResponse({
+            functionResponses: calls.map((c) => ({ id: c.id, name: c.name, response: { status: c.name === "end_call" ? "blocked_min_turns" : "goal_pending" } })),
+          });
+        }, 700);
         return;
       }
       const sc = m.serverContent;
@@ -228,9 +261,16 @@ const session = await ai.live.connect({
             !bankReaskSentThisTurn &&
             bankReask.shouldReaskUnknownBank({ turns: probeTurns, currentUserText: userSinceFlush, recognize: bankReask.knownRealBankMentionsIn, latched: false })
           ) {
-            session.sendClientContent({ turns: [{ role: "user", parts: [{ text: bankReask.UNKNOWN_BANK_REASK_TEXT }] }], turnComplete: false });
+            if (!contextUpdate) session.sendClientContent({ turns: [{ role: "user", parts: [{ text: bankReask.UNKNOWN_BANK_REASK_TEXT }] }], turnComplete: false });
             bankReaskSentThisTurn = true;
             ev({ ev: "bankReaskInjected", input: userSinceFlush.trim(), agentSpeaking });
+            if (contextUpdate) {
+              const base = typeof lockedSystemInstruction === "string" ? lockedSystemInstruction : JSON.stringify(lockedSystemInstruction ?? "");
+              session.conn.send(JSON.stringify({ contextUpdate: { systemInstruction: { parts: [{ text: `${base}
+
+${bankReask.UNKNOWN_BANK_REASK_TEXT}` }] } } }));
+              ev({ ev: "contextUpdateSent", baseChars: base.length });
+            }
           }
         }
         notify("input");
@@ -242,6 +282,8 @@ const session = await ai.live.connect({
       for (const part of sc.modelTurn?.parts ?? []) {
         const data = part.inlineData?.data;
         if (!data || part.thought) continue;
+        if (toolWait) toolWait.audio++;
+        if (afterToolResponse) { afterToolResponse = false; ev({ ev: "speechAfterToolResponse" }); }
         const ms = (Buffer.from(data, "base64").length / 2 / OUTPUT_RATE) * 1000;
         nextPlayAt = Math.max(nextPlayAt, now()) + ms;
         if (!agentSpeaking) {
@@ -260,6 +302,7 @@ const session = await ai.live.connect({
         scheduleGateClose();
       }
       if (sc.turnComplete) {
+        if (toolWait) toolWait.turnComplete = true;
         scammerTurns += 1;
         ev({ ev: "turnComplete", n: scammerTurns, text: scammerText.trim() });
         lastTurnText = scammerText.trim();
@@ -386,6 +429,17 @@ try {
 }
 const summary = {
   tag,
+  model: liveModel,
+  voice: creds.speechVoiceName,
+  apiVersion: apiVersion || "v1alpha",
+  contextUpdate,
+  resumptionHandles,
+  toolCalls: toolCallNames,
+  msgKeys: [...seenKeys],
+  speechEndToAgentMsMedian: (() => {
+    const v = results.map((r) => r.speechEndToAgentMs).filter((x) => typeof x === "number" && x >= 0).sort((a, b) => a - b);
+    return v.length ? v[Math.floor((v.length - 1) / 2)] : null;
+  })(),
   scenarioId,
   variant,
   legIndex,
