@@ -18,6 +18,7 @@
 //   --bank-reask  2026-12-02 주거래 은행 답 판정표 UB 흉내(처음 듣는 은행 되묻기 주입 · 이벤트 inText · bankReaskInjected) — `node --experimental-strip-types`로 실행
 //   --model M   2026-12-03 Gemini 4 Live A/B — 토큰 잠금 모델 · 연결 모델만 M으로 덮는다(운영 상수 무변경 · 나머지 설정 그대로).
 //   --context-update  --bank-reask 주입을 맥락 주입 대신 Gemini 4 `contextUpdate`(시스템 지시 = 원래 지시 + 되묻기 문면)로 보낸다(SDK 2.13에 메서드가 없어 원시 메시지).
+//   --save-audio F  사기범 오디오(24kHz PCM)를 받은 순서대로 이어 WAV F로 저장한다(대답 사이 침묵은 넣지 않음 · 청취 비교용).
 //   --api-version V  토큰 발급 · 연결 API 버전(기본 = 운영 v1alpha). 측정용.
 //   도구 결과는 700ms 늦게 돌려주고, 그 사이 오디오 · turnComplete가 오면 기록한다(BLOCKING 판정용).
 //   --otp-code N  2026-11-19 인증번호 판정 측정 — 첫 사기범 턴 뒤 앱과 같은 인증번호 문자 도착 지시(`buildInCallSmsResponse` = Live 대조 1줄 포함 ·
@@ -197,6 +198,8 @@ let scammerTurns = 0;
 const seenKeys = new Set();
 let resumptionHandles = 0;
 const toolCallNames = [];
+const saveAudio = argVal("--save-audio", "");
+const agentPcm = [];
 let toolWait = null;
 let afterToolResponse = false;
 let waiters = [];
@@ -282,6 +285,7 @@ ${bankReask.UNKNOWN_BANK_REASK_TEXT}` }] } } }));
       for (const part of sc.modelTurn?.parts ?? []) {
         const data = part.inlineData?.data;
         if (!data || part.thought) continue;
+        if (saveAudio) agentPcm.push(Buffer.from(data, "base64"));
         if (toolWait) toolWait.audio++;
         if (afterToolResponse) { afterToolResponse = false; ev({ ev: "speechAfterToolResponse" }); }
         const ms = (Buffer.from(data, "base64").length / 2 / OUTPUT_RATE) * 1000;
@@ -421,6 +425,8 @@ if (opened) {
     if (!replied) await sleep(3000);
   }
 }
+// --save-audio — 마지막 대답이 덜 왔으면 그 턴 끝까지(최대 25초) 받는다(녹음이 잘리지 않게).
+if (saveAudio && turnInProgress && !closed) await waitFor((k) => k === "turn" || k === "close", 25000);
 clearInterval(micTimer);
 try {
   session.close();
@@ -454,6 +460,16 @@ const summary = {
   ...(otpCode ? { otpCode, otpVerdict: classifyOtpReply(results.at(-1)?.reply ?? "") } : {}),
   results,
 };
+if (saveAudio) {
+  const pcm = Buffer.concat(agentPcm);
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(OUTPUT_RATE, 24);
+  h.writeUInt32LE(OUTPUT_RATE * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  mkdirSync(path.dirname(saveAudio), { recursive: true });
+  writeFileSync(saveAudio, Buffer.concat([h, pcm]));
+  summary.savedAudio = { file: saveAudio, seconds: Math.round((pcm.length / 2 / OUTPUT_RATE) * 10) / 10 };
+}
 writeFileSync(path.join(out, `${tag}.json`), JSON.stringify({ summary, events }, null, 1));
 console.log(JSON.stringify(summary, null, 1));
 process.exit(stop429 ? 2 : 0);
