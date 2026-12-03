@@ -427,6 +427,32 @@ export function shouldReaskUnknownBank(input: {
   return unknownBankMentionIn(`${answer} ${input.currentUserText}`, input.recognize); // UB1 · UB2 · UB4
 }
 
+// ⭐ 2026-12-03 판정표 BQ(사용자 결정 "고치기" · D7 실측 — 되묻기는 은행 답 바로 다음 대답이 아니라 그다음 대답에 나왔다(2/2) · 운영 fv-c5fj는 은행 답 직후
+// 인증번호 문자 자동 백스톱이 먼저 도착해 되묻기 0). 서버 `smsGate.ts` `planSmsBackstop` BQ행이 이 값으로 문자 백스톱(자동 · "보냈다" 주장)을 보류한다.
+// | # | If(이 세션 전사 · 순서대로 · 처음 듣는 은행 답이 나온 첫 은행 질문만 — UB5와 같은 한 번) | Then |
+// |---|---|---|
+// | BQ1 | 은행 질문 → 참가자 답 = 처음 듣는 "○○은행"(UB1 · UB1′) ∧ 그 뒤 사기범 대답에 은행 질문(되묻기) 없음 ∧ 그 뒤 사기범 대답 < `BANK_REASK_HOLD_SCAMMER_TURNS` | 보류(`bankReaskPending: true`) |
+// | BQ2 | 답 = 가상 · 실존 은행 · 은행 언급 없음 · 아직 답 없음 | 보류 0(종전) |
+// | BQ3 | 그 뒤 사기범 대답이 은행을 다시 물었다(되묻기 함) | 해제 — 되물은 답이 또 처음 듣는 은행이어도 다시 걸지 않는다(UB5) |
+// | BQ4 | 되묻기 없이 사기범 대답이 상한만큼 지났다 | 해제(훈련이 멈추지 않게 — 문자는 하한이 이미 지났으면 그 발화에 간다) |
+/** BQ4 상한 — 실측상 되묻기는 은행 답 뒤 두 번째 대답에 나왔다. */
+export const BANK_REASK_HOLD_SCAMMER_TURNS = 2;
+
+/** 판정표 BQ — 처음 듣는 은행 답 뒤 되묻기가 아직이라 문자 백스톱을 보류하는가. */
+export function bankReaskPending(turns: readonly { role: string; text: string }[], recognize: RealBankRecognizer): boolean {
+  for (let i = 0; i < turns.length; i++) {
+    if (turns[i]!.role !== "scammer" || !isBankQuestion(turns[i]!.text)) continue;
+    let j = i + 1;
+    let answer = "";
+    for (; j < turns.length && turns[j]!.role === "user"; j++) answer += ` ${turns[j]!.text}`;
+    if (!unknownBankMentionIn(answer, recognize)) continue; // BQ2
+    const later = turns.slice(j).filter((turn) => turn.role === "scammer");
+    if (later.some((turn) => isBankQuestion(turn.text))) return false; // BQ3
+    return later.length < BANK_REASK_HOLD_SCAMMER_TURNS; // BQ1 · BQ4
+  }
+  return false;
+}
+
 /** 한 참가자 대사의 마지막 잔액 후보(S4 ~ S8). `askedBalance` = 바로 앞 대사가 잔액을 묻는 사기범 대사인가. */
 function lastBalanceIn(text: string, askedBalance: boolean): number | undefined {
   const converted = hangulAmountsToDigits(text);

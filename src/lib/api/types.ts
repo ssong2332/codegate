@@ -241,6 +241,8 @@ export type DeliverInCallSmsRequest = {
   smsClaimedPurposes?: ("identity" | "transfer" | "link")[];
   /** ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화가 둘 다 적대(`participantHostileStreak`). 자동 백스톱만 보류한다. 부재 = 종전. */
   participantHostile?: boolean;
+  /** ⭐ 2026-12-03 판정표 BQ(`bankApp.ts` `bankReaskPending`) — 처음 듣는 은행 답 뒤 되묻기 전. `true`만 인정 · 문자 백스톱(자동 · 주장) 보류. 부재 = 종전. */
+  bankReaskPending?: boolean;
   /** 2026-11-23 판정표 BL3′ — 참가자가 통화에서 말한 통장 잔액(원 · `spokenAccountFrom`). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. 부재 = 종전. */
   spokenBalanceWon?: number;
 };
