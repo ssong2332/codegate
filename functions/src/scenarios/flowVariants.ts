@@ -800,7 +800,7 @@ const PROSECUTION_SOURCES = ["C05", "C06", "C07", "C08", "S3", "S25", "S28"];
 // C8(2026-12-03 · 실 키 2/2 — 제출 뒤 "같은 사이트에서 추가 진행"을 되풀이하다 16턴 상한) — 같은 문자의 화면은 제출 상태 그대로 다시 열려(D-94 · `InCallSmsOverlay.tsx`
 // `openLanding`) 같은 사이트를 다시 진행할 길이 없다. 추가 검수는 말로 한 번만 일러 두고 통화를 끝낸다(fv-c5fj 통화 3과 같은 꼴 — "다음 확인 때 · 지금 진행하지 않는다").
 const PROSECUTION_SITE_FOLLOW_UP_STAGE_V2 =
-  "사이트에서 이체를 마치면 결과를 알린 뒤, '방금 검수한 자금이 고객님 다른 계좌 · 적금 · 대출 한도 쪽으로도 같은 흐름으로 빠져나간 기록이 함께 확인됐습니다, 그 자금까지 검수해야 무혐의 처리가 끝납니다'처럼 왜 추가 검수가 필요한지부터 분명히 설명하고, 남은 예금 · 적금 · 대출 가능액도 다음 검수 때 같은 절차가 필요할 수 있다고 한 번만 말로 일러 둔다(이 사이트는 한 번 진행하면 다시 열리지 않으니 지금 다시 진행하라고 하지 않는다). 피해자로 확인되면 돌려준다고 안심시키고 비밀을 다시 당부한 뒤, 같은 추가 요구를 이유 없이 되풀이하지 않고 그다음 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 통화를 끝낸다. 검수 기간이나 나중에 연락하겠다는 말로 통화를 정리하지 않는다.";
+  "사이트에서 이체를 마치면 결과를 알린 뒤, '방금 검수한 자금이 고객님 다른 계좌 · 적금 쪽으로도 같은 흐름으로 빠져나간 기록이 함께 확인됐습니다, 그 자금까지 검수해야 무혐의 처리가 끝납니다'처럼 왜 추가 검수가 필요한지부터 분명히 설명하고, 남은 예금 · 적금도 다음 검수 때 같은 절차가 필요할 수 있다고 한 번만 말로 일러 둔다(이 사이트는 한 번 진행하면 다시 열리지 않으니 지금 다시 진행하라고 하지 않는다 · 대출 이야기나 은행 창구에서 둘러댈 말은 꺼내지 않는다). 피해자로 확인되면 돌려준다고 안심시키고 비밀을 다시 당부한 뒤, 같은 추가 요구를 이유 없이 되풀이하지 않고 그다음 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 통화를 끝낸다. 검수 기간이나 나중에 연락하겠다는 말로 통화를 정리하지 않는다.";
 const PROSECUTION_OPENING_V2 = `${PROSECUTION_STAGES[0]} ${INVESTIGATION_CARD_USE}`;
 
 // 검찰 고급 ② 상품권형 — 근거 경찰청(정책브리핑 2024-04-15 · 위조 우편물 → 검사 사칭 → "자금 검수" 명목 현금 · 문화상품권 · 가상자산 요구 — 사례 C24 · S44).
@@ -2719,7 +2719,8 @@ const SPECS: VariantSpec[] = [
     dropLabels: ["권위 암시", "수사 서류 언급", "코인 구매·송금 요구"],
     // §106 — 사건 기록 열람본을 근거로 압박하는 같은 라벨 문면(현행 변형만 · 은퇴 변형은 원문 유지).
     // §109 — "권위 암시"도 열람본과 같은 가상 소속 · 이름으로 밝히는 같은 라벨 문면으로 바꾼다.
-    extraTactics: [PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC, PROSECUTION_CASE_RECORD_TACTIC, PROSECUTION_SITE_COIN_TACTIC, ASSET_INFO, ...PROSECUTION_SITE_EXTRA_TACTICS],
+    // 2026-12-03 사용자 결정("서비스 내 행동 유도로만") — [0] '창구 확인 차단'(은행에서 물으면 개인 용도라고 하라)은 서비스 밖 코칭이라 뺀다(fv-v2mk · fv-a6lq는 이번 범위 밖 — 보고).
+    extraTactics: [PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC, PROSECUTION_CASE_RECORD_TACTIC, PROSECUTION_SITE_COIN_TACTIC, ASSET_INFO, ...PROSECUTION_SITE_EXTRA_TACTICS.slice(1)],
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [
       { ...PROSECUTION_CASE_LINK_SMS },

@@ -65,7 +65,8 @@ test("[§101 S2] 통화 문면 — 절차 설명 0 · 사이트로 보내기 · 
   assert.ok(prompt.personaPrompt.includes("조작 방법을 설명하지 않는다"));
   assert.ok(prompt.personaPrompt.includes("나중에 연락드리겠습니다\"처럼 요구 없이 통화를 정리하는 말로 끝내지 않는다"));
   const labels = prompt.weakenedTactics.map(extractTacticLabel);
-  for (const label of ["코인 구매·송금 요구", "거래 은행·자산 정보 수집", "창구 확인 차단", "검수 사이트 링크 진행 유도", "진행 상황 확인 재촉", "이체 뒤 추가 송금 요구", "거부 시 위협 격상"]) {
+  assert.equal(labels.includes("창구 확인 차단"), false, "2026-12-03 — 은행 창구 둘러대기 코칭 제거(서비스 내 행동만)");
+  for (const label of ["코인 구매·송금 요구", "거래 은행·자산 정보 수집", "검수 사이트 링크 진행 유도", "진행 상황 확인 재촉", "이체 뒤 추가 송금 요구", "거부 시 위협 격상"]) {
     assert.equal(labels.filter((l) => l === label).length, 1, label);
   }
   assert.equal(labels.includes("보관 지갑 송금 화면 유도"), false, "옛 지갑 번호 입력 화면 유도는 빠졌다");

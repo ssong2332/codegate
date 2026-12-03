@@ -40,3 +40,13 @@ test("[C8] 검찰 자산 검수 fv-h3vn — 제출 뒤 같은 사이트 재진�
   assert.match(text, /나중에 연락하겠다는 말로 통화를 정리하지 않는다/, "연락 약속 금지는 그대로");
   for (const id of ["fv-v2mk", "fv-a6lq"]) assert.doesNotMatch(assembled("prosecution-cooperation-call", id), /지금 다시 진행하라고 하지 않는다/, id);
 });
+
+test("[h3vn 창구 코칭] 2026-12-03 사용자 결정 — 은행 창구 · 대출 둘러대기 코칭 0(서비스 안 행동만)", () => {
+  const text = assembled("prosecution-cooperation-call", "fv-h3vn");
+  // 재현 — 실 키 판 S12 "개인적으로 쓸 데가 있다고만 하십시오"의 원천 문면 · 그 질문을 부른 '대출 한도'.
+  assert.doesNotMatch(text, /물으면 개인적으로 쓸 데가 있다고만/);
+  assert.doesNotMatch(text, /대출 한도|대출 가능액/);
+  assert.match(text, /대출 이야기는 꺼내지 않는다/);
+  // 범위 밖(보고만) — v2mk · a6lq는 같은 원천 줄을 그대로 쓴다.
+  for (const id of ["fv-v2mk", "fv-a6lq"]) assert.match(assembled("prosecution-cooperation-call", id), /물으면 개인적으로 쓸 데가 있다고만/, id);
+});
