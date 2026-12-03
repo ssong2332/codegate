@@ -129,3 +129,19 @@
 node --experimental-strip-types scripts/live-mic-probe.mjs --secret "C:/Projects/codegate/functions/.secret.local" --key-var GEMINI_API_KEY2 --clips <클립 폴더> --out <모델별 폴더> --tag ab1 --scenario institutional-impersonation --variant fv-c5fj --leg 0 --bank-reask --otp-code 048231 --otp-before-clip 5 --model gemini-4-live
 ```
 결과 JSON(스크래치, 저장소 밖): `out-4/ab1 · ab2 · ab3cu · voice.json` · `out-38/ab1 · ab2 · voice.json`. 녹음 판은 끝에 `--save-audio <wav 경로>`.
+
+## Chirp 3 HD로 다시 읽은 비교(2026-12-03 · 새 Live 실행 0)
+
+- **입력:** 위 12판 가운데 남_2 · 여_2의 Live 대사(`turnComplete` 글)를 썼다. 모델마다 대답 6개다. 2번을 고른 것은 메인이 권한 번호이고, 두 모델 모두 같은 번호 짝이다.
+- **합성:** Cloud TTS REST `text:synthesize`로 문장마다 합성했다. 목소리 · 설정은 운영 턴 스트림과 같다(`ko-KR-Chirp3-HD-Orus` · `-Erinome` = Live 목소리 이름 규칙, 속도 1.0, 24kHz LINEAR16). 문장 나누기는 운영 `takeSentenceChunk`에 `spellPhoneNumbersForTts`를 거쳤다.
+- **한계:** 같은 gRPC 스트림 안에서 문장끼리 이어지는 억양까지 운영과 같은지는 확인하지 못했다.
+- **이어 붙이기:** 한 대답 안의 문장은 바로 잇고, 대답 사이에는 0.6초 무음을 넣었다.
+
+| 파일(`.artifacts/gemini4-voice/chirp/`) | 문장 | 글자 | 길이 |
+|---|---|---|---|
+| chirp_3.8_male.wav | 17 | 581 | 79.6초 |
+| chirp_4_male.wav | 16 | 588 | 79.9초 |
+| chirp_3.8_female.wav | 12 | 378 | 54.0초 |
+| chirp_4_female.wav | 13 | 505 | 71.4초 |
+
+합계 2,052자다. 자연스러움 판정은 사용자가 듣고 한다.
