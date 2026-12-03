@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenAccountFrom } from "./bankApp.ts";
+import { BANK_REASK_HOLD_SCAMMER_TURNS, UNKNOWN_BANK_REASK_TEXT, bankReaskPending, shouldReaskUnknownBank, spokenAccountFrom } from "./bankApp.ts";
 import { NAMELESS_BANK_NAME, knownRealBankMentionsIn, realBankMentionsIn, resolveMyAccount } from "./withdrawAccounts.ts";
 
 const TURNS: { role: "user" | "scammer"; text: string }[] = [
@@ -63,4 +63,30 @@ test("[D1 배선] 문자 질의에 싣는 말한 잔액 — '돈 없다'는 0(�
   const page = readFileSync(fileURLToPath(new URL("../../app/session/play/page.tsx", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
   assert.ok(page.includes("return spoken.balance ?? (spoken.noMoney ? 0 : undefined);"));
   assert.equal(spokenAccountFrom([{ role: "user", text: "그런 돈 없어요." }]).noMoney, true);
+});
+
+test("[재현 · 판정표 BQ] 운영 대사 — 처음 듣는 은행 답 직후 = 문자 백스톱 보류 · 되묻기 · 상한 · 정상 은행이면 해제", () => {
+  const ask = TURNS[0]!;
+  const answer = TURNS[1]!;
+  const hold = (turns: { role: string; text: string }[]) => bankReaskPending(turns, knownRealBankMentionsIn);
+  assert.equal(hold([ask]), false, "BQ2 아직 답 없음");
+  assert.equal(hold([ask, answer]), true, "BQ1 — 운영에서는 이 순간 인증번호 문자가 나갔다");
+  const other = { role: "scammer", text: "네, 확인했습니다. 지금 계신 곳은 혼자 계신 곳입니까?" };
+  assert.equal(hold([ask, answer, other, { role: "user", text: "네" }]), true, "BQ1 되묻기 전 대답 1");
+  assert.equal(BANK_REASK_HOLD_SCAMMER_TURNS, 2);
+  assert.equal(hold([ask, answer, other, { role: "user", text: "네" }, other, { role: "user", text: "네" }]), false, "BQ4 상한");
+  const reask = { role: "scammer", text: "잘 못 들었는데, 통장 있는 은행이 어디시라고요?" };
+  assert.equal(hold([ask, answer, other, { role: "user", text: "네" }, reask, { role: "user", text: "오레오 은행이요" }]), false, "BQ3 되묻기 함 · 같은 답이어도 다시 걸지 않음");
+  // BQ3′ 실 키 bq-1 — 잔액을 묻는 말은 되묻기가 아니다(종전 판정은 여기서 보류를 풀었다).
+  const balanceAsk = { role: "scammer", text: "확인했습니다. 그럼 말씀하신 은행에 보유하고 계신 예금 규모는 대략 어느 정도 되십니까?" };
+  assert.equal(hold([ask, answer, balanceAsk, { role: "user", text: "꽁치은행이라니까요." }]), true, "BQ3′");
+  assert.equal(hold([ask, { role: "user", text: "새솔은행이요" }]), false, "BQ2 가상 은행");
+  assert.equal(hold([ask, { role: "user", text: "국민은행이요" }]), false, "BQ2 실존 은행");
+  assert.equal(hold([ask, { role: "user", text: "몰라요" }]), false, "BQ2 언급 없음");
+});
+
+test("[BQ 배선] 문자 백스톱 질의에 `bankReaskPending`을 싣는다(같은 대사 원천 · 실존 판정 = 되묻기와 같은 표)", () => {
+  const page = readFileSync(fileURLToPath(new URL("../../app/session/play/page.tsx", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(page.includes("bankReaskPending([...messages, ...unsubmittedTurns()], knownRealBankMentionsIn)"));
+  assert.ok(page.includes("...(bankReaskPendingNowRef.current() ? { bankReaskPending: true } : {}),"));
 });

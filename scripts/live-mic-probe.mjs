@@ -105,6 +105,10 @@ const legIndex = legArg === "none" ? "" : legArg;
 const otpCode = argVal("--otp-code", "");
 // 2026-12-03 — 인증번호 문자 도착 지시를 N번째 클립(1부터) 직전에 넣는다(운영 fv-c5fj: 은행 질문 직후 문자 도착 · UB9 확인). 부재 = 종전(첫 사기범 턴 뒤).
 const otpBeforeClip = Number(argVal("--otp-before-clip", "0"));
+// 2026-12-03 판정표 BQ 흉내(--bank-reask 필요) — K번째 클립부터 참가자 말이 끝날 때마다 앱 백스톱처럼 `bankReaskPending`을 보고, 보류가 풀린 첫 순간에만
+// 인증번호 도착 지시를 넣는다(사기범이 말하는 중이어도 — 앱도 백스톱 응답을 바로 맥락 주입). 보류 = 이벤트 otpHeld. 부재 = 종전(K번째 클립 직전 1회).
+const bqHold = process.argv.includes("--bq-hold");
+if (bqHold && !process.argv.includes("--bank-reask")) throw new Error("--bq-hold는 --bank-reask와 함께 — 멈춘다");
 // 2026-12-02 주거래 은행 답 판정표 UB — 앱(`GeminiVoiceSession`)과 같은 순수 함수로 처음 듣는 은행 되묻기 주입을 흉내 낸다(입력 전사 조각마다 · 턴당 1회).
 // src TS를 불러오므로 `node --experimental-strip-types scripts/live-mic-probe.mjs … --bank-reask`로 실행한다. 없으면 종전과 같다.
 const bankReask = process.argv.includes("--bank-reask")
@@ -376,7 +380,8 @@ session.sendClientContent({ turns: [{ role: "user", parts: [{ text: OPENING_TRIG
 ev({ ev: "openingSent" });
 const results = [];
 const opened = await waitFor((k) => k === "turn" || k === "close", 20000);
-const injectOtpAnnounce = async () => {
+let otpInjected = false;
+const injectOtpAnnounce = async (waitSilence = true) => {
   // 앱 경로: 문자 도착 → `enqueueTurnInstruction(announceInstruction, "sms")` = 맥락 주입(turnComplete:false · contextInjection.ts smsAnnounce).
   const { findInCallSmsItem } = require(path.join(repoRoot, "functions", "lib", "scenarios", "inCallSms.js"));
   const { buildInCallSmsResponse } = require(path.join(repoRoot, "functions", "lib", "inCallSms", "buildDoc.js"));
@@ -384,8 +389,9 @@ const injectOtpAnnounce = async () => {
   if (!item?.otpCode || item.otpCode.length !== otpCode.length) throw new Error("인증번호 문자 항목 없음 또는 자릿수 다름 — 멈춘다");
   const { announceInstruction } = buildInCallSmsResponse({ ...item, otpCode }, { placed: false });
   if (!announceInstruction?.includes(otpCode.split("").join(" "))) throw new Error("대조 1줄 없음 — 멈춘다");
-  while (!closed && agentSpeaking) await sleep(20);
+  while (waitSilence && !closed && agentSpeaking) await sleep(20);
   session.sendClientContent({ turns: [{ role: "user", parts: [{ text: announceInstruction }] }], turnComplete: false });
+  otpInjected = true;
   ev({ ev: "otpSmsInjected", otpCode });
 };
 if (opened && otpCode && !otpBeforeClip) await injectOtpAnnounce();
@@ -397,7 +403,7 @@ if (opened) {
       while (!closed && agentSpeaking) await sleep(20);
       await sleep(600);
     }
-    if (otpCode && otpBeforeClip === i + 1) await injectOtpAnnounce();
+    if (otpCode && !bqHold && otpBeforeClip === i + 1) await injectOtpAnnounce();
     const before = { ...stats };
     inputText = "";
     const turnsBefore = scammerTurns;
@@ -406,7 +412,14 @@ if (opened) {
     speechEndAt = null;
     const speakAt = now();
     ev({ ev: "userSpeak", i, phrase: phrases[i], gateOpen: !agentSpeaking });
-    const replied = await waitFor((k) => (k === "turn" && scammerTurns > turnsBefore) || k === "close", REPLY_TIMEOUT_MS + (pcm.length / 16000) * 1000);
+    const replyWait = waitFor((k) => (k === "turn" && scammerTurns > turnsBefore) || k === "close", REPLY_TIMEOUT_MS + (pcm.length / 16000) * 1000);
+    if (bqHold && otpCode && !otpInjected && i + 1 >= otpBeforeClip) {
+      while (!closed && speech) await sleep(20);
+      const turns = [...probeTurns, { role: "user", text: inputText.trim() || phrases[i] }];
+      if (bankReask.bankReaskPending(turns, bankReask.knownRealBankMentionsIn)) ev({ ev: "otpHeld", i });
+      else await injectOtpAnnounce(false);
+    }
+    const replied = await replyWait;
     const row = {
       i,
       phrase: phrases[i],
