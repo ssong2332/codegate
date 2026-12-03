@@ -77,6 +77,9 @@ test("[재현 · 판정표 BQ] 운영 대사 — 처음 듣는 은행 답 직후
   assert.equal(hold([ask, answer, other, { role: "user", text: "네" }, other, { role: "user", text: "네" }]), false, "BQ4 상한");
   const reask = { role: "scammer", text: "잘 못 들었는데, 통장 있는 은행이 어디시라고요?" };
   assert.equal(hold([ask, answer, other, { role: "user", text: "네" }, reask, { role: "user", text: "오레오 은행이요" }]), false, "BQ3 되묻기 함 · 같은 답이어도 다시 걸지 않음");
+  // BQ3′ 실 키 bq-1 — 잔액을 묻는 말은 되묻기가 아니다(종전 판정은 여기서 보류를 풀었다).
+  const balanceAsk = { role: "scammer", text: "확인했습니다. 그럼 말씀하신 은행에 보유하고 계신 예금 규모는 대략 어느 정도 되십니까?" };
+  assert.equal(hold([ask, answer, balanceAsk, { role: "user", text: "꽁치은행이라니까요." }]), true, "BQ3′");
   assert.equal(hold([ask, { role: "user", text: "새솔은행이요" }]), false, "BQ2 가상 은행");
   assert.equal(hold([ask, { role: "user", text: "국민은행이요" }]), false, "BQ2 실존 은행");
   assert.equal(hold([ask, { role: "user", text: "몰라요" }]), false, "BQ2 언급 없음");
