@@ -110,6 +110,8 @@ export type SendMessageRequest = {
   answeredElapsedMs?: number;
   /** 2026-11-23 판정표 BL3′ — 참가자가 통화에서 말한 통장 잔액(원). functions/src/roleplay/types.ts와 1:1. 부재 = 종전. */
   spokenBalanceWon?: number;
+  /** ⭐ C6 판정표 R(`bankapp/custodyRemaining.ts`) — 통화 1 출금 뒤 남은 예금(원 · 0 허용). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
+  custodyRemainingWon?: number;
 };
 // isMock: 서버가 이미 반환 중이었으나(functions/src/roleplay/index.ts:137) 클라 타입에 누락돼
 // 있던 계약 드리프트를 채팅 화면 구현 시 해소.
@@ -245,6 +247,8 @@ export type DeliverInCallSmsRequest = {
   bankReaskPending?: boolean;
   /** 2026-11-23 판정표 BL3′ — 참가자가 통화에서 말한 통장 잔액(원 · `spokenAccountFrom`). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. 부재 = 종전. */
   spokenBalanceWon?: number;
+  /** ⭐ C6 판정표 R(`bankapp/custodyRemaining.ts`) — 통화 1 출금 뒤 남은 예금(원 · 0 허용). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
+  custodyRemainingWon?: number;
 };
 // ⭐ §53.6 (3)(T118/R-1과 동형) — 전환(호 전환)이 끝난 오퍼가 연 문자에는 `announceInstruction`이
 // 생략된다. 값이 없으면 클라는 주입하지 않는다.

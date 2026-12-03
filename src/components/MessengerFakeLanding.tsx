@@ -98,6 +98,7 @@ import {
 import { LOAN_PURPOSES, loanApplyError, loanOfferFor } from "../lib/bankapp/loanFlow";
 // ⭐ PR-3 — 대출 진행 칩 이름(위 줄은 `loanScreens.test.ts` S6의 치환 앵커라 그대로 두고 따로 가져온다).
 import { LOAN_SAFE_TRANSFER_LANDING_ID, LOAN_SITE_STEPS } from "../lib/bankapp/loanFlow";
+import { REMAINING_SAFE_TRANSFER_LANDING_ID } from "../lib/bankapp/custodyRemaining";
 import BankAuthSheet from "./BankAuthSheet";
 // ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면(잎 모듈 · 상대 경로).
 import {
@@ -3232,20 +3233,24 @@ function CredentialFormMockup({
   // C8(2026-12-03) — 검찰 자산 검수 사이트도 말한 값 · 카드 값으로 예금 잔액을 잡는다(전환 금액 상한 = 그 잔액).
   const assetSite = landingId === "asset-check-site";
   const ownsBalance = bankTransfer || assetSite;
-  const [mine] = useState(() =>
-    resolveMyAccount({
+  // ⭐ C6 판정표 R(`custodyRemaining.ts`) — 보관 계좌 화면만: 주 계좌 = 출금 전 잔액(장부가 통화 1 차감을 뺀다) · 출금 뒤 말한 잔액 = '적금' 계좌.
+  const [mine] = useState(() => {
+    const spoken = ownsBalance ? spokenAccountNow?.() : undefined;
+    const custody = landingId === REMAINING_SAFE_TRANSFER_LANDING_ID ? spoken?.custody : undefined;
+    const account = resolveMyAccount({
       card: ownsBalance ? cardAccountNow?.() : undefined,
-      spoken: ownsBalance ? spokenAccountNow?.() : undefined,
+      spoken: spoken && custody?.base !== undefined && custody.base >= 1 ? { ...spoken, balance: custody.base } : spoken,
       fixedBankName: prefilledTransfer?.myBankName ?? myBankNameFor(ledger, prefilledTransfer?.bankName),
       fixedBalance: fictionalBalanceFor(ledger),
       demand,
-    }),
-  );
+    });
+    return { ...account, savings: custody?.other };
+  });
   const appBankName = mine.bankName;
   const [accounts] = useState(() =>
-    withdrawAccountsFor({ seed: ledger, appBankName, primaryBalance: mine.balance, avoidBankName: prefilledTransfer?.bankName, single: mine.single }),
+    withdrawAccountsFor({ seed: ledger, appBankName, primaryBalance: mine.balance, avoidBankName: prefilledTransfer?.bankName, single: mine.single, savingsBalance: mine.savings }),
   );
-  const [accountId, setAccountId] = useState<WithdrawAccount["id"]>("main");
+  const [accountId, setAccountId] = useState<WithdrawAccount["id"]>(mine.savings !== undefined ? "other-2" : "main"); // C6 R1 — 남은 예금을 말한 적금 계좌가 먼저
   const account = accounts.find((item) => item.id === accountId) ?? accounts[0]!;
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   // P2 — 훈련용 이체 화면의 금액 칸(`amount`)은 문자 금액을 처음 값으로만 채운다(고칠 수 있다 · 검증 그대로). 값은 이 컴포넌트 state를 벗어나지 않는다(G138).

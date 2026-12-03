@@ -12,9 +12,13 @@ import { findFlowVariant, type FlowVariant } from "../flowVariants";
 import { planLegStart, type RelayState } from "../../callLegs/legPlan";
 import { resolveDeclaredSms } from "../../inCallSms/smsGate";
 import { findInCallSmsItem, IN_CALL_SMS, REMAINING_SAFE_DEMAND_WON } from "../inCallSms";
-import { lowBalanceGiveUpTarget, lowBalanceSkipTarget } from "../../inCallSms/lowBalanceSkip";
+import { custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget } from "../../inCallSms/lowBalanceSkip";
+import { deliverSmsThroughGate, type SmsStore } from "../../inCallSms/smsDelivery";
+import type { InCallSmsDoc } from "../../shared/types";
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
 import { BANK_TRANSFER_LANDINGS } from "../mockScreens";
-import { BALANCE_FIT_SOURCE_AMOUNTS, fitSmsBodyAmount } from "../../session/cardBalanceFit";
+import { BALANCE_FIT_SOURCE_AMOUNTS, custodyRemainingWonFrom, fitSmsBodyAmount } from "../../session/cardBalanceFit";
 
 const CASES = [
   { id: "fv-q7cn", landing: "cash-withdraw", sms: "institution-remaining-safe-account" },
@@ -91,4 +95,64 @@ test("[C6 금액 320만] 300만 원 고정형 문자(가족 합의금 · 손주 
   }
   // 역검증 — 같은 함수에 잔액형 금액(320만) 문자를 넣으면 맞춘다.
   assert.match(fitSmsBodyAmount("금액: 3,200,000원", 2_000_000), /^금액: 2,000,000원$/m);
+});
+
+// ⭐ C6 판정표 R(사용자 결정 (가) "남은 예금을 다시 물음") — 서버 쪽: 보관 계좌 문자 금액 원천 · 100만 원 미만 포기.
+function memoryStore(): SmsStore & { docs: Map<string, InCallSmsDoc> } {
+  const docs = new Map<string, InCallSmsDoc>();
+  return {
+    docs,
+    transact: async (fn) =>
+      fn({
+        listDelivered: async () => [...docs.values()].map((d) => ({ smsId: d.smsId, userTurnsAtArrival: d.userTurnsAtArrival })),
+        create: (smsId, doc) => {
+          docs.set(smsId, doc);
+        },
+      }),
+  };
+}
+const ts = (ms: number) => ({ toMillis: () => ms }) as unknown as FirebaseFirestore.Timestamp;
+const KEEP = { purpose: "transfer" as const, smsId: "institution-remaining-safe-account", required: true, notBeforeUserTurns: 0 };
+const deliverKeep = (extra: { cardBalanceWon?: number; spokenBalanceWon?: number; custodyRemainingWon?: number; smsId?: string }) => {
+  const store = memoryStore();
+  const declared = [{ ...KEEP, smsId: extra.smsId ?? KEEP.smsId }];
+  return deliverSmsThroughGate(store, {
+    scenarioId: "institutional-impersonation",
+    declared,
+    purpose: "transfer",
+    userTurns: 20,
+    anchorScammerTurn: 20,
+    trigger: "model_tool",
+    fictionalBankName: "새솔은행",
+    now: () => ts(1),
+    ...extra,
+  }).then(() => store.docs.get(declared[0]!.smsId)!);
+};
+
+test("[C6 R] 보관 계좌 문자 금액 = 남은 예금(카드 · 말한 잔액보다 먼저) · 다른 문자는 무시 · 검증", async () => {
+  // 재현 — 종전: 말한 잔액 500만(통화 1 출금 전)으로 맞춰 문자가 500만 → 화면(차감 뒤 0)과 어긋났다.
+  assert.match((await deliverKeep({ spokenBalanceWon: 5_000_000 })).body, /^금액: 5,000,000원$/m);
+  assert.match((await deliverKeep({ spokenBalanceWon: 5_000_000, custodyRemainingWon: 2_000_000 })).body, /^금액: 2,000,000원$/m, "R1 · R2 값이 먼저");
+  assert.match((await deliverKeep({ cardBalanceWon: 8_000_000, custodyRemainingWon: 3_000_000 })).body, /^금액: 3,000,000원$/m, "카드 잔액보다 먼저");
+  // 다른 잔액형 문자에는 쓰지 않는다(안전계좌 980만 → 말한 잔액만).
+  const safe = await deliverKeep({ smsId: "institution-asset-safe-account", spokenBalanceWon: 4_000_000, custodyRemainingWon: 2_000_000 });
+  assert.match(safe.body, /^금액: 4,000,000원$/m);
+  assert.equal(custodyRemainingWonFrom(0), 0, "0 허용 = 남은 돈 없음");
+  assert.equal(custodyRemainingWonFrom(2_345_678), 2_340_000);
+  for (const bad of [-1, 1.5, 1_000_000_001, "2000000", undefined]) assert.equal(custodyRemainingWonFrom(bad), undefined, String(bad));
+});
+
+test("[C6 R] 남은 예금 100만 원 미만 = 보관 계좌 문자 건너뛰기 대상 · 이미 도착 = 없음 · 배선", () => {
+  const v = findFlowVariant("fv-q7cn")!;
+  const leg1 = resolveDeclaredSms(v.scenarioId, "fv-q7cn", { relay: { legIndex: 1, legStartUserTurns: [0, 14] } }).declared;
+  assert.equal(custodyRemainingSkipTarget(v.scenarioId, leg1, []), "institution-remaining-safe-account");
+  assert.equal(custodyRemainingSkipTarget(v.scenarioId, leg1, ["institution-remaining-safe-account"]), undefined);
+  // 통화 1(보관 계좌 문자 없음)에서는 대상 0 — 출금 예약 문자를 건드리지 않는다.
+  const leg0 = resolveDeclaredSms(v.scenarioId, "fv-q7cn", { relay: { legIndex: 0, legStartUserTurns: [0] } }).declared;
+  assert.equal(custodyRemainingSkipTarget(v.scenarioId, leg0, []), undefined);
+  assert.equal(isLowSpokenBalance(custodyRemainingWonFrom(990_000)), true);
+  assert.equal(isLowSpokenBalance(custodyRemainingWonFrom(1_000_000)), false);
+  const index = readFileSync(path.resolve(__dirname, "../../../src/inCallSms/index.ts"), "utf8").replace(/\r\n/g, "\n");
+  assert.match(index, /if \(isLowSpokenBalance\(custodyRemaining\)\) \{\n\s+const skip = custodyRemainingSkipTarget\(/);
+  assert.match(index, /custodyRemainingWon: custodyRemaining,/);
 });

@@ -40,6 +40,19 @@ export function spokenBalanceWonFrom(raw: unknown): number | undefined {
   return Math.floor(raw / 10_000) * 10_000;
 }
 
+// ⭐ 2026-12-03 C6 판정표 R(사용자 결정 (가) "남은 예금을 다시 물음") — 현금 · 금을 맡긴 뒤 후속 통화의 보관 계좌 문자 금액. 클라가 계산해 싣는다(`src/lib/bankapp/custodyRemaining.ts`).
+// | # | If | Then |
+// |---|---|---|
+// | R1 | 통화 1 출금 뒤 참가자가 잔액을 말함 | 그 답(= '적금' 계좌) |
+// | R2 | 출금 뒤 답 없음 · 원래 잔액(카드 → 말한 값) 앎 | 원래 잔액 − 통화 1 차감분 |
+// | R3 | 그 밖 | 칸 없음(종전) |
+// 서버: 보관 계좌 문자에만 쓴다 — 카드 · 말한 잔액보다 먼저(R이 그 둘을 이미 반영했다). 100만 원 미만 = 문자 건너뛰고 포기(LB4′와 같은 지시 · `inCallSms/index.ts`).
+/** R — 검증(정수 · 0 ~ 10억 원 · 만 원 단위 내림). 0 허용 = 남은 돈 없음(포기). */
+export function custodyRemainingWonFrom(raw: unknown): number | undefined {
+  if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0 || raw > 1_000_000_000) return undefined;
+  return Math.floor(raw / 10_000) * 10_000;
+}
+
 /** B3 — 말한 잔액으로 바뀐 문자 금액을 알리는 1줄. */
 export function spokenFitAnnounceLine(balanceWon: number): string {
   return `(문자에 적힌 금액은 상대가 말한 잔액에 맞춘 ${personaBalanceText(fittedDemandWon(balanceWon))}이다. 앞서 다른 금액을 말했더라도 이제부터 금액은 이것만 말하라.)`;

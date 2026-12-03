@@ -73,8 +73,8 @@ export {
   textPathAnchorScammerTurn,
   resolveInCallSmsPlan,
 } from "./buildDoc";
-import { cardBalanceWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
-import { isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
+import { cardBalanceWonFrom, custodyRemainingWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
+import { custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
 import { resolveFictionalBankName } from "../shared/fictionalBank";
@@ -208,6 +208,19 @@ export const deliverInCallSms = onCall<
   const legVariant = sessionVariant && sessionVariant.scenarioId === session.scenarioId ? sessionVariant : undefined;
   const db = getFirestore();
   const sessionRef = db.collection("sessions").doc(sessionId);
+
+  // ⭐ 2026-12-03 C6 판정표 R — 통화 1 출금 뒤 남은 예금이 100만 원 미만이면 보관 계좌 문자를 건너뛰고 한 번 확인 뒤 포기(LB4′와 같은 지시 · 카드 잔액이 있어도).
+  const custodyRemaining = custodyRemainingWonFrom(request.data?.custodyRemainingWon);
+  if (isLowSpokenBalance(custodyRemaining)) {
+    const skip = custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId));
+    if (skip !== undefined) {
+      await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
+      logger.info("[C6 R] 남은 예금 적음 — 보관 계좌 문자 건너뜀", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
+      return trigger === "backstop"
+        ? { status: "nudge", nudgeInstruction: LOW_BALANCE_GIVE_UP_INSTRUCTION }
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_GIVE_UP_INSTRUCTION, trigger) };
+    }
+  }
 
   // ⭐ 2026-12-03 판정표 LB(`lowBalanceSkip.ts` · 사용자 결정 D1 (나)) — 말한 잔액이 적으면 잔액형 이체 문자를 건너뛰고 대출 단계로 넘어가게 한다(세션 기록 1회).
   if (
@@ -357,6 +370,8 @@ export const deliverInCallSms = onCall<
     cardBalanceWon: cardBalanceWonFrom(session.personaCard?.items),
     // 2026-11-23 판정표 BL3′ B2 — 카드 잔액이 없으면 참가자가 말한 잔액(클라 값 · 서버 검증).
     spokenBalanceWon: spokenBalanceWonFrom(request.data?.spokenBalanceWon),
+    // C6 판정표 R — 보관 계좌 문자 금액(통화 1 출금 뒤 남은 예금).
+    custodyRemainingWon: custodyRemaining,
     // W6+b 판정표 K1 · R7 — 챌린지 요구액 · 세션 호칭(부재 = 종전).
     demandWon: sessionChallengeCustom(session)?.demandWon,
     familyAddress: resolveFamilyAddressPrompt(session.scenarioId, sessionFamilyAddress(session)),

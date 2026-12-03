@@ -58,7 +58,7 @@ test("[C8 자산 검수] 전환 금액 상한 = 예금 잔액 · 화면 배선",
   // 배선 — 자산 검수 사이트는 말한 값 · 카드 값을 받고, 금액 칸이 이 상한으로 막는다(역검증: 아래 줄을 지우면 실패).
   const src = readFileSync(new URL("../../components/MessengerFakeLanding.tsx", import.meta.url), "utf8");
   assert.match(src, /const assetSite = landingId === "asset-check-site";/);
-  assert.match(src, /spoken: ownsBalance \? spokenAccountNow\?\.\(\) : undefined/);
+  assert.match(src, /const spoken = ownsBalance \? spokenAccountNow\?\.\(\) : undefined;/); // C6 판정표 R — 여는 순간 한 번 읽어 보관 계좌 판정 값과 함께 쓴다
   assert.match(src, /assetSite \? balanceCapError\(raw, mine\.balance\)/);
 });
 

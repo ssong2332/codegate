@@ -229,7 +229,8 @@ import {
 import { buildRecents, officialNumberForTitle, type PhoneCallLog } from "@/lib/callLegs/phoneApp";
 import BankAppOverlay from "@/components/BankAppOverlay";
 import { bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFor, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
-import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, realBankMentionsIn, resolveMyAccount, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
+import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
+import { custodySplit, REMAINING_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/custodyRemaining";
 import { LOAN_DISBURSED_SMS_ID, LOAN_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/loanFlow";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import VerifyCallOverlay from "@/components/VerifyCallOverlay";
@@ -818,6 +819,24 @@ export default function SessionCallPage() {
     };
   });
   const getSpokenBalanceWon = useCallback(() => spokenBalanceNowRef.current(), []);
+  // ⭐ C6 판정표 R(`custodyRemaining.ts`) — 마지막 화면 제출(보관 계좌 화면 제외) 때의 대사 수 · 그 전 · 뒤 말한 값으로 보관 계좌 화면 · 문자 금액을 가른다.
+  const withdrawTurnRef = useRef<number | undefined>(undefined);
+  const custodyNow = () => {
+    const at = withdrawTurnRef.current;
+    if (at === undefined) return undefined;
+    const turns = [...messages, ...unsubmittedTurns()];
+    return custodySplit({
+      before: spokenAccountFrom(turns.slice(0, at)),
+      after: spokenAccountFrom(turns.slice(at)),
+      cardBalance: loadCardAccount(sessionId ?? "")?.balance,
+      withdrawnMain: withdrawnFrom(sessionId ?? "", "main"),
+    });
+  };
+  const custodyRemainingNowRef = useRef<() => number | undefined>(() => undefined);
+  useEffect(() => {
+    custodyRemainingNowRef.current = () => custodyNow()?.remainingWon;
+  });
+  const getCustodyRemainingWon = useCallback(() => custodyRemainingNowRef.current(), []);
   // ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화 적대 연속(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const participantHostileNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {
@@ -1366,7 +1385,7 @@ export default function SessionCallPage() {
           ...(smsClaimPendingRef.current && smsClaimPurposesRef.current.length > 0 ? { smsClaimedPurposes: [...smsClaimPurposesRef.current] } : {}),
           ...(participantHostileNowRef.current() ? { participantHostile: true } : {}),
           ...(bankReaskPendingNowRef.current() ? { bankReaskPending: true } : {}),
-          ...spokenBalanceField(spokenBalanceNowRef.current()),
+          ...spokenBalanceField(spokenBalanceNowRef.current(), custodyRemainingNowRef.current()),
         });
         setSmsError(null);
         // R1(#465) — 아직 마치지 않은 화면이 있으면 남은 문자가 없어도 다음 발화에 다시 묻는다(화면 기록 줄이 매 발화 온다).
@@ -2869,6 +2888,10 @@ export default function SessionCallPage() {
   // N1 — `landing_submitted`에만 요구액 대비 비교 결과(금액 값 0 · G138)를 함께 보낸다.
   const handleRecordSmsEvent = (smsId: string, event: InCallSmsEvent, amountComparison?: AmountComparison, shortfallUncoverable?: true) => {
     if (!sessionId) return;
+    // C6 판정표 R — 보관 계좌 화면 밖의 화면 제출 = 출금 경계(그 뒤 말한 잔액 = '적금' 계좌).
+    if (event === "landing_submitted" && inCallSms.find((sms) => sms.smsId === smsId)?.fakeLandingId !== REMAINING_SAFE_TRANSFER_LANDING_ID) {
+      withdrawTurnRef.current = messages.length + unsubmittedTurns().length;
+    }
     // 기록 실패는 조용히 흡수한다 — 기록 때문에 훈련을 막지 않는다(API.md Errors).
     // §132.7 — 이체 화면 제출을 처음 기록하면 서버가 실시간 사기범용 맥락 1줄을 돌려준다(폴백은 쓰지 않는다 — 실시간만 주입).
     void recordInCallSmsEvent({ sessionId, smsId, event, ...(amountComparison ? { amountComparison } : {}), ...(shortfallUncoverable ? { shortfallUncoverable } : {}) })
@@ -3120,7 +3143,7 @@ export default function SessionCallPage() {
     setSendError(null);
     try {
       // 판정표 BL3′ — 이번 대사까지 넣어 말한 잔액을 싣는다(텍스트 폴백 문자 발송도 같은 원천).
-      const result = await sendMessage({ sessionId, userText: text, ...spokenBalanceField(spokenAccountFrom([...messages, { role: "user", text }]).balance) });
+      const result = await sendMessage({ sessionId, userText: text, ...spokenBalanceField(spokenAccountFrom([...messages, { role: "user", text }]).balance, custodyRemainingNowRef.current()) });
       // T158(§48.5.1) — OR-fold 두 번째 항.
       setDialogueDegraded((current) => foldDegraded(current, result.isMock));
       setInput("");
@@ -3579,6 +3602,7 @@ export default function SessionCallPage() {
             getSessionUserTurns={getSessionUserTurns}
             getSessionScammerTurns={getSessionScammerTurns}
             getSpokenBalanceWon={getSpokenBalanceWon}
+            getCustodyRemainingWon={getCustodyRemainingWon}
             getPendingInstruction={getPendingInstruction}
             isHangupLatched={isHangupLatched}
             onScammerHangupAccepted={handleScammerHangupAccepted}
@@ -4647,7 +4671,10 @@ export default function SessionCallPage() {
           }
           // ⭐ 2026-11-08(라이브 재시험 7 · 사용자 결정 "말한 값에 맞추기") — 출금 예약 · 금 거래소 화면의 출금 계좌 은행 · 잔액 = 참가자가 말한 값(판정표 S · S12 ·
           // 참가자 대사만 값으로 · 사기범 대사는 잔액 질문 판정에만). 값은 화면 안에서만 쓰인다(G138 — 기록 경로 0).
-          spokenAccountNow={() => spokenAccountFrom([...messages, ...unsubmittedTurns()], realBankMentionsIn)}
+          spokenAccountNow={() => {
+            const custody = custodyNow();
+            return { ...spokenAccountFrom([...messages, ...unsubmittedTurns()], realBankMentionsIn), ...(custody ? { custody } : {}) };
+          }}
           // ⭐ 2026-11-08(실기기 신고 · 판정표 A1 · A5) — 시작 전 카드에 넣은 거래 은행 · 잔액(이 탭 저장소 · 이 세션 값만 · 서버 0). 말한 값보다 먼저.
           cardAccountNow={() => loadCardAccount(sessionId ?? "")}
         />

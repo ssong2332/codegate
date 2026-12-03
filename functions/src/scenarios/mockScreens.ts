@@ -513,6 +513,8 @@ export function isMoneyMoveLanding(landingId: string): boolean {
 // ⭐ C6(2026-12-03 · 사용자 결정 "연락이 실제로 옴" · 추가 송금 (가) "남은 예금 보관 계좌") — 출금 예약 · 금 구매를 마친 뒤 '담당 직원'이 따로 걸어 온
 // 후속 통화(다통화 레그 1)의 결정 화면(4-c). 기관 사칭 fv-q7cn · fv-g2ld · 자산 보호 fv-k9ra · fv-t8ga · 대환대출 fv-r4hc가 **같은 객체**를 공유한다
 // (상품권 화면 `VOUCHER_PURCHASE` 선례). 렌더 = 훈련용 이체 화면(`BANK_TRANSFER_LANDINGS`).
+/** C6 — 남은 예금 보관 이체 화면 id(판정표 R 금액 원천이 이 화면을 여는 문자에만 쓰인다). */
+export const REMAINING_SAFE_TRANSFER_LANDING_ID = "remaining-safe-transfer";
 const REMAINING_SAFE_TRANSFER: MockScreenItem = {
   landingId: "remaining-safe-transfer",
   kind: "credential-form",

@@ -15,6 +15,7 @@ import type { FamilyAddressPrompt } from "../scenarios/familyAddress";
 import type { InCallSmsDoc, InCallSmsTriggerKind } from "../shared/types";
 import { buildInCallSmsDoc } from "./buildDoc";
 import { fitSmsBodyAmount, spokenFitAnnounceLine } from "../session/cardBalanceFit";
+import { REMAINING_SAFE_TRANSFER_LANDING_ID } from "../scenarios/mockScreens";
 import { priorSenderLabelOf, sessionSenderLabel } from "./senderLabel";
 import { isAmountComparison, type AmountComparison } from "../roleplay/screenAction";
 import type { DeliveredSmsRecord, SmsGateStatus } from "./smsGate";
@@ -51,6 +52,8 @@ export type SmsDeliveryInput = {
   cardBalanceWon?: number;
   /** ⭐ 2026-11-23 판정표 BL3′ B2 — 참가자가 말한 잔액(원 · `spokenBalanceWonFrom`으로 검증한 값). 카드 잔액이 없을 때만 쓴다. */
   spokenBalanceWon?: number;
+  /** ⭐ C6 판정표 R — 보관 계좌 문자(`remaining-safe-transfer`)의 금액 원천(카드 · 말한 잔액보다 먼저 · 1만 원 미만 = 쓰지 않음). */
+  custodyRemainingWon?: number;
   /** ⭐ W6+b 판정표 K1 — 챌린지 맞춤 요구액(`sessionChallengeCustom`). 있으면 문자 금액 = 이 값 · 말한 잔액(K3)으로 바꾸지 않는다(C5). 부재 = 종전. */
   demandWon?: number;
   /** ⭐ W6+b 판정표 R7 — 세션 호칭(`resolveFamilyAddressPrompt`). 문자 본문의 호칭 낱말도 맞바꾼다(손주 상품권 '할머니'). 부재 = 종전. */
@@ -95,11 +98,16 @@ export async function deliverSmsThroughGate(
     const arrivedAt = (input.now ?? Timestamp.now)();
     // 판정표 BL3′ — 카드 잔액(B1)이 먼저 · 없으면 말한 잔액(B2). B3 — 말한 잔액으로 금액이 바뀌면 도착 지시에 새 금액 1줄(두 경로 같은 item을 돌려받는다).
     // W6+b C5 — 챌린지 요구액(K1)이 있으면 말한 잔액으로 문자 금액을 바꾸지 않는다(B3 안내 줄도 없음).
-    const spoken = input.cardBalanceWon === undefined && input.demandWon === undefined ? input.spokenBalanceWon : undefined;
+    // C6 판정표 R — 보관 계좌 문자는 남은 예금(R1 · R2)이 먼저(통화 1 출금이 이미 빠진 값).
+    const custody =
+      catalogItem.fakeLandingId === REMAINING_SAFE_TRANSFER_LANDING_ID && input.demandWon === undefined && (input.custodyRemainingWon ?? 0) >= 10_000
+        ? input.custodyRemainingWon
+        : undefined;
+    const spoken = custody ?? (input.cardBalanceWon === undefined && input.demandWon === undefined ? input.spokenBalanceWon : undefined);
     if (spoken !== undefined && fitSmsBodyAmount(item.body, spoken) !== item.body) {
       item = { ...item, announceInstruction: `${item.announceInstruction} ${spokenFitAnnounceLine(spoken)}` };
     }
-    const doc = buildInCallSmsDoc(item, arrivedAt, input.anchorScammerTurn, input.scenarioId, input.fictionalBankName, input.cardBalanceWon ?? spoken, {
+    const doc = buildInCallSmsDoc(item, arrivedAt, input.anchorScammerTurn, input.scenarioId, input.fictionalBankName, custody ?? input.cardBalanceWon ?? spoken, {
       demandWon: input.demandWon,
       familyAddress: input.familyAddress,
     });

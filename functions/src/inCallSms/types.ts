@@ -37,6 +37,8 @@ export type DeliverInCallSmsRequest = {
    * 카드 잔액이 없을 때 잔액형 문자 금액을 이 값에 맞춘다. 서버 검증 = 정수 · 1만 ~ 10억 원 · 만 원 단위 내림(밖 = 없음 · 종전 금액).
    */
   spokenBalanceWon?: number;
+  /** ⭐ 2026-12-03 C6 판정표 R(`session/cardBalanceFit.ts` `custodyRemainingWonFrom`) — 통화 1 출금 뒤 남은 예금(원 · 0 허용). 보관 계좌 문자(`remaining-safe-transfer`)에만 쓴다. 부재 = 종전. */
+  custodyRemainingWon?: number;
   /**
    * @deprecated 이 계약 이전 클라(캐시된 화면)가 보내는 값. 서버는 **읽지 않는다** — `userTurns`가 없는 요청은
    * 문자를 보내지 않고 `not_allowed`로 응답한다(옛 화면은 그 응답에 오류를 띄우지 않는다).

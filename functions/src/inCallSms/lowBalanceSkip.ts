@@ -13,7 +13,7 @@
 import { findInCallSmsItem } from "../scenarios/inCallSms";
 import type { FlowVariantSms } from "../scenarios/flowVariants";
 import { BALANCE_FIT_SOURCE_AMOUNTS } from "../session/cardBalanceFit";
-import { CASH_LANDINGS, GOLD_LANDINGS } from "../scenarios/mockScreens";
+import { CASH_LANDINGS, GOLD_LANDINGS, REMAINING_SAFE_TRANSFER_LANDING_ID } from "../scenarios/mockScreens";
 
 /** 기준값 — 2026-12-03 사용자 확정("100만 원 미만 유지"). 바꾸려면 이 상수 하나. */
 export const LOW_BALANCE_LOAN_WON = 1_000_000;
@@ -54,3 +54,8 @@ export const LOW_BALANCE_GIVE_UP_INSTRUCTION =
 /** LB4 지시(서버 소유 · 맥락 주입 · 모델 도구 거절 문면). ⛔ 금액 · 실제 금융회사 이름 0. */
 export const LOW_BALANCE_LOAN_PIVOT_INSTRUCTION =
   "(앱 확인: 상대가 말한 잔액이 거의 없다. 안전계좌로 옮길 돈이 없으니 안전계좌 이체 이야기와 이체 금액은 더 꺼내지 말고 안전계좌 문자도 보내지 마라. 이번 대답에서 잔액이 부족하면 명의 도용 입증을 정상 대출 절차로 대신한다고 말하고 대출 단계로 넘어가라 — 왜 대출을 받아야 하는지부터 설명한 뒤 대출 안내 문자를 보내라.)";
+
+/** ⭐ C6 판정표 R — 남은 예금이 적을 때 건너뛸 보관 계좌 문자(아직 안 온 선언 문자 중 `remaining-safe-transfer`를 여는 것 · 없으면 undefined). */
+export function custodyRemainingSkipTarget(scenarioId: string, declared: readonly FlowVariantSms[], deliveredIds: readonly string[]): string | undefined {
+  return declared.find((item) => !deliveredIds.includes(item.smsId) && findInCallSmsItem(scenarioId, item.smsId)?.fakeLandingId === REMAINING_SAFE_TRANSFER_LANDING_ID)?.smsId;
+}
