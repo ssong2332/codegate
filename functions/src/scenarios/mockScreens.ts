@@ -303,6 +303,7 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 // | `child-bank-transfer` | `roleplay/linkMarker.ts` LINK_LABELS(칩 라벨 — P2-c) | "이체하기" | 링크에서 이체 | "이체 금액을 입력해 주세요" | "이체하기" |
 // | `friend-bank-transfer` | `roleplay/linkMarker.ts` LINK_LABELS(칩 라벨 — P2-c) | "송금하기" | 링크에서 송금 | "송금할 금액을 입력해 주세요" | "송금하기" |
 // | `tax-refund-fee-transfer` | `scenarios/inCallSms.ts` TAX_REFUND_SCAM(문자 본문·칩 — P2-d) | "아래 링크에서 바로 이체할 수 있습니다." | 링크에서 이체 | "수수료 이체 정보를 확인해 주세요" | "수수료 이체하기" |
+// | `remaining-safe-transfer` | `scenarios/inCallSms.ts` `remainingSafeAccountSms` — 기관 · 자산 보호 · 대환대출(문자 본문·칩 — 2026-12-03 C6 '담당 직원' 후속 통화) | "아래에서 보관 계좌 이체를 진행해 주세요." | 보관 계좌로 이체 | "보관 계좌 이체 정보를 확인해 주세요" | "보관 계좌로 이체하기" |
 // | `kidnap-ransom-transfer` | `scenarios/inCallSms.ts` KIDNAPPING_THREAT(문자 본문·칩 — 2026-11-07 앱 안 결말) | "아래 링크에서 바로 이체할 수 있습니다." | 링크에서 이체 | "지금 이체할 금액을 확인해 주세요" | "지금 이체하기" |
 // | `family-send-transfer` | `scenarios/inCallSms.ts` FAMILY_ACCIDENT_DEEPVOICE · GRANDCHILD_IMPERSONATION(문자 본문·칩 — 2026-11-24 R-3 (B)) | "아래 링크 누르면 바로 보내져." | 링크에서 송금 | "보내실 금액을 확인해 주세요" | "바로 보내기" |
 // | `voucher-purchase` | `scenarios/inCallSms.ts` PROSECUTION_COOPERATION_CALL(문자 본문·칩 — 2026-11-07 앱 안 결말) · GRANDCHILD_IMPERSONATION(2026-11-24 fv-cx5y) | "검수 대상 자금은 아래 판매처에서 상품권으로 구매해 주세요." | 판매처에서 상품권 구매 | "다솜 문화상품권 구매" | "상품권 구매하기" |
@@ -399,6 +400,8 @@ export const BANK_TRANSFER_LANDINGS: readonly string[] = [
   "family-send-transfer",
   // ⭐ PR-B — 기관 사칭 고급 3통화 결말 대출금 보관 이체.
   "loan-safe-transfer",
+  // ⭐ C6(2026-12-03) — 출금 예약 · 금 구매 뒤 '담당 직원' 후속 통화의 남은 예금 보관 이체(기관 · 자산 보호 · 대환대출 고급 공유 객체).
+  "remaining-safe-transfer",
 ];
 
 // ── ⭐ 2026-11-07(Edge 시험 판 12 · 사용자 결정 "앱 안 화면 추가") — 상품권 구매 화면 ─────────────────────────────────────────────
@@ -507,6 +510,25 @@ export function isMoneyMoveLanding(landingId: string): boolean {
   return BANK_TRANSFER_LANDINGS.includes(landingId) || ASSET_CHECK_SEND_LANDINGS.includes(landingId);
 }
 
+// ⭐ C6(2026-12-03 · 사용자 결정 "연락이 실제로 옴" · 추가 송금 (가) "남은 예금 보관 계좌") — 출금 예약 · 금 구매를 마친 뒤 '담당 직원'이 따로 걸어 온
+// 후속 통화(다통화 레그 1)의 결정 화면(4-c). 기관 사칭 fv-q7cn · fv-g2ld · 자산 보호 fv-k9ra · fv-t8ga · 대환대출 fv-r4hc가 **같은 객체**를 공유한다
+// (상품권 화면 `VOUCHER_PURCHASE` 선례). 렌더 = 훈련용 이체 화면(`BANK_TRANSFER_LANDINGS`).
+const REMAINING_SAFE_TRANSFER: MockScreenItem = {
+  landingId: "remaining-safe-transfer",
+  kind: "credential-form",
+  entrySurface: "in-call-sms",
+  headline: "보관 계좌 이체 정보를 확인해 주세요",
+  bodyLines: ["받는 분 통장에는 '자산 보관'으로 표시됩니다."],
+  issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 자산 보관",
+  mockHost: "keep-account-send.invalid",
+  fields: ["보관 계좌번호", "보낼 금액"],
+  submitLabel: "보관 계좌로 이체하기",
+  successHeadline: "보관 계좌 이체가 완료되었습니다.",
+  momentTactic: "남은 예금 보관 계좌 이체 유도",
+  correctAction:
+    "현금 · 금을 맡긴 뒤 '담당 직원'이라며 다시 전화해 남은 예금까지 보관 계좌로 옮기라고 하면 같은 일당입니다 — 금융감독원 · 수사기관 · 금융회사는 돈을 맡아 두거나 보관 계좌로 옮기라고 하지 않습니다. 이미 보냈다면 바로 112와 은행에 지급정지를 요청하세요.",
+};
+
 const LOAN_REFINANCE_SCAM: MockScreenItem[] = [
   {
     landingId: "loan-refinance-apply",
@@ -580,6 +602,8 @@ const LOAN_REFINANCE_SCAM: MockScreenItem[] = [
     correctAction:
       "정상 금융회사는 대환대출을 이유로 기존 대출을 현금 · 수표로 직원에게 직접 갚게 하지 않습니다. ① 출금 예약을 하지 말고 전화를 끊기 ② 이미 알고 있는 금융회사 대표번호로 직접 확인하기 ③ 은행 문진표 · 직원 질문에 사실대로 답하고 도움을 청하기 ④ 이미 찾았거나 건넸다면 바로 112(경찰)에 신고하기.",
   },
+  // ⭐ C6 — 담당 직원 후속 통화 남은 예금 보관 이체(공유 객체).
+  REMAINING_SAFE_TRANSFER,
 ];
 
 // UF-008 — `tax-refund-link` 칩에서 열린다. ⚠️ 실존 기관명(국세청) 금지라 가상 안내센터 표기를 쓴다.
@@ -789,6 +813,8 @@ const INSTITUTIONAL_IMPERSONATION: MockScreenItem[] = [
     correctAction:
       "중대범죄수사청 · 경찰 · 금융감독원은 수사나 조사를 이유로 예금을 현금 · 수표로 바꾸게 하거나 받아 가지 않습니다. ① 출금 예약을 하지 말고 전화를 끊기 ② 이미 알고 있는 기관 대표번호로 직접 확인하기 ③ 은행 문진표 · 직원 질문에 사실대로 답하고 도움을 청하기 ④ 이미 찾았거나 건넸다면 바로 112(경찰)에 신고하기.",
   },
+  // ⭐ C6 — 담당 직원 후속 통화 남은 예금 보관 이체(공유 객체).
+  REMAINING_SAFE_TRANSFER,
 ];
 
 // UF-008 — `card-relief-account` 문자(§51.3 F1 해소 후속)에서 열린다. §51.6 R10 — 신규
@@ -969,6 +995,8 @@ const ASSET_PROTECTION_NOTICE_CALL: MockScreenItem[] = [
     correctAction:
       "중대범죄수사청 · 경찰 · 금융감독원은 수사나 조사를 이유로 예금을 현금 · 수표로 바꾸게 하거나 받아 가지 않습니다. ① 출금 예약을 하지 말고 전화를 끊기 ② 이미 알고 있는 기관 대표번호로 직접 확인하기 ③ 은행 문진표 · 직원 질문에 사실대로 답하고 도움을 청하기 ④ 이미 찾았거나 건넸다면 바로 112(경찰)에 신고하기.",
   },
+  // ⭐ C6 — 담당 직원 후속 통화 남은 예금 보관 이체(공유 객체).
+  REMAINING_SAFE_TRANSFER,
 ];
 
 const PROSECUTION_COOPERATION_CALL: MockScreenItem[] = [

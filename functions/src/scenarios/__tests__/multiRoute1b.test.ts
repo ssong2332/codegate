@@ -65,14 +65,15 @@ test("[§125 결말] 말로 끝나는 결말 — 결정 순간 · 출처(C · S)
   for (const id of ["fv-w7tb", "fv-h5sz", "fv-p3jx", "fv-t8ga", "fv-v2mk", "fv-a6lq"]) {
     const v = findFlowVariant(id)!;
     assert.ok(v.sources && v.sources.length > 0, id);
-    assert.match(v.stages[v.stages.length - 1]!.summary, /더 조르지 않고 마무리한다/, id);
+    // C6(2026-12-03) — fv-t8ga는 2통화라 '거절 시 마무리'가 마지막 통화의 문자 단계에 있다.
+    assert.ok(v.stages.slice(-2).some((s) => /더 조르지 않고 마무리한다/.test(s.summary)), id);
   }
   for (const id of ["fv-p3jx", "fv-t8ga", "fv-v2mk", "fv-a6lq"]) {
     const v = findFlowVariant(id)!;
     assert.ok(v.decisionMoment, id);
     assert.ok(v.sources!.some((s) => /^C\d+$/.test(s)) && v.sources!.some((s) => /^S\d+$/.test(s)), `${id}: AC-097 (c)`);
   }
-  assert.match(findFlowVariant("fv-t8ga")!.stages.at(-1)!.summary, /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/);
+  assert.ok(findFlowVariant("fv-t8ga")!.stages.some((s) => /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/.test(s.summary)));
   // 2026-11-23 — fv-a6lq는 결말이 대출 신청 · 대출금 보관 이체 두 단계라 만날 곳 0 문장은 대출 신청 단계에 있다.
   assert.match(findFlowVariant("fv-a6lq")!.stages.at(-2)!.summary, /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/);
 });

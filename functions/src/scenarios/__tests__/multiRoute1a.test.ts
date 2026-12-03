@@ -81,12 +81,13 @@ test("[§124 말로 끝나는 결말] 현금 · 금 · 대출금 전달 약속 �
   const gold = findFlowVariant("fv-g2ld")!;
   assert.equal(gold.goalFollowUpUserTurns, undefined);
   assert.doesNotMatch(gold.decisionMoment ?? "", /약속/);
-  assert.match(gold.stages.at(-1)!.summary, /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/);
+  // C6(2026-12-03) — 2통화가 되어 마지막 단계는 '담당 직원' 통화다. 만날 곳 0 문장은 두 통화 모두에 있다.
+  assert.ok(gold.stages.some((s) => /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/.test(s.summary)), "fv-g2ld: 만날 곳 0");
   // 같은 날(사용자 결정 D-G2 E1-b) — 현금 예탁형 fv-q7cn도 앱 안 출금 예약 화면 결말이 되어 C-5 · '약속' 대상에서 뺐다(장소 · 시간 0은 그대로).
   const cash = findFlowVariant("fv-q7cn")!;
   assert.equal(cash.goalFollowUpUserTurns, undefined);
   assert.doesNotMatch(cash.decisionMoment ?? "", /약속/);
-  assert.match(cash.stages.at(-1)!.summary, /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/);
+  assert.ok(cash.stages.some((s) => /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/.test(s.summary)), "fv-q7cn: 만날 곳 0");
   // 2026-11-23(사용자 결정 "앱 안 대출로 바꾸기") — 카드 배송 대출금형 fv-e5mv도 앱 안 대출(대출 신청 → 대출금 보관 이체 화면) 결말이 되어 C-5 · '약속' 대상에서 뺐다.
   const loan = findFlowVariant("fv-e5mv")!;
   assert.equal(loan.goalFollowUpUserTurns, undefined);
@@ -96,7 +97,8 @@ test("[§124 말로 끝나는 결말] 현금 · 금 · 대출금 전달 약속 �
   const repay = findFlowVariant("fv-r4hc")!;
   assert.equal(repay.goalFollowUpUserTurns, undefined);
   assert.doesNotMatch(repay.decisionMoment ?? "", /약속/);
-  assert.match(repay.stages.at(-1)!.summary, /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/);
+  // C6(2026-12-03) — 마지막 단계는 후속 통화(보관 계좌) 몫이라 단계 어디든 장소 · 시간 0 문장이 있으면 된다.
+  assert.ok(repay.stages.some((s) => /장소 · 시간 · 주소[^.]*정하지도 묻지도 않는다/.test(s.summary)), "fv-r4hc: 장소 · 시간 0");
   // 새 루트는 모두 출처를 단다(사례 카드 S35 ~ S43 · 기존 C · S).
   for (const v of FLOW_VARIANTS.filter((x) => REWRITTEN.includes(x.variantId) && x.variantId !== "fv-c5fj")) {
     assert.ok(v.sources && v.sources.length > 0, v.variantId);

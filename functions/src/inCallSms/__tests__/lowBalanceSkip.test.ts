@@ -42,10 +42,11 @@ test("[LB4′ · C4 · C7] 대출 단계 없는 변형 = 대출 유도 아님 ·
     ["loan-refinance-scam", "fv-r4hc", "loan-cash-reserve"],
   ];
   for (const [scenario, id, sms] of cases) {
-    const declared = resolveDeclaredSms(scenario, id).declared;
+    // C6 — 기관 · 자산 보호 · 대환대출 5변형은 2통화라 통화 1 선언으로 본다(다통화 아닌 변형은 레그 인자를 무시한다).
+    const declared = resolveDeclaredSms(scenario, id, LEG0).declared;
     assert.equal(lowBalanceGiveUpTarget(scenario, declared, []), sms, id);
     assert.equal(lowBalanceGiveUpTarget(scenario, declared, [sms]), undefined, `${id} LB5 이미 도착`);
-    assert.ok(!resolveDeclaredSms(scenario, id, { relay: undefined, skipped: [sms] }).declared.some((d) => d.smsId === sms), `${id} 건너뛴 뒤 선언 0`);
+    assert.ok(!resolveDeclaredSms(scenario, id, { ...LEG0, skipped: [sms] }).declared.some((d) => d.smsId === sms), `${id} 건너뛴 뒤 선언 0`);
   }
   // LB5 — 고정형 금액(국세청 환급 수수료)은 건너뛰지 않는다 · 대출 단계가 있으면 LB4가 맡는다.
   assert.equal(lowBalanceGiveUpTarget("tax-refund-scam", resolveDeclaredSms("tax-refund-scam", "fv-uk7m").declared, []), undefined);

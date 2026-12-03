@@ -166,6 +166,10 @@ export function extractAccountHolder(body: string): string | undefined {
  */
 export const ACCOUNT_HOLDER_BANKS: Readonly<Record<string, string>> = {
   // 통화 계좌 문자(`scenarios/inCallSms.ts` "예금주:" 줄)
+  // C6(2026-12-03) — '담당 직원' 후속 통화 남은 예금 보관 계좌(기관 · 자산 보호 · 대환대출).
+  탁서윤: "새솔은행",
+  여하담: "한결은행",
+  변소율: "다온은행",
   윤재석: "다온은행",
   서지원: "늘봄은행",
   강태윤: "가온은행",

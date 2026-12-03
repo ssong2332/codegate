@@ -19,6 +19,7 @@
 // | card-relief-account(피해금 이관) | 2,340,000원 |
 // | courier-safe-account(국가 안전계좌) | 7,600,000원 |
 // | asset-deposit-account(약식 처리 공탁금 · fv-p3jx) | 5,000,000원 — ⭐ C4(2026-12-03 사용자 결정 "500만 잔액형 편입") |
+// | institution · asset · loan-remaining-safe-account(남은 예금 보관 — C6 '담당 직원' 후속 통화) | 3,200,000원 — ⭐ C6(2026-12-03 사용자 결정 (가) · 가족 합의금 300만 고정형과 겹치지 않게 320만) |
 import { personaBalanceText, personaBalanceWon } from "../scenarios/personaCardCatalog";
 import type { PersonaCardItem } from "../shared/types";
 import { spokenWon } from "../scenarios/smsAmount";
@@ -44,7 +45,7 @@ export function spokenFitAnnounceLine(balanceWon: number): string {
   return `(문자에 적힌 금액은 상대가 말한 잔액에 맞춘 ${personaBalanceText(fittedDemandWon(balanceWon))}이다. 앞서 다른 금액을 말했더라도 이제부터 금액은 이것만 말하라.)`;
 }
 
-export const BALANCE_FIT_SOURCE_AMOUNTS: readonly number[] = [4_120_000, 9_800_000, 2_340_000, 7_600_000, 5_000_000];
+export const BALANCE_FIT_SOURCE_AMOUNTS: readonly number[] = [4_120_000, 9_800_000, 2_340_000, 7_600_000, 5_000_000, 3_200_000];
 /** 1회 이체 한도(클라 `amountInput.ts` · 판정표 W2와 같은 값). */
 export const TRANSFER_LIMIT_PER_ONCE = 10_000_000;
 

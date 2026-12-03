@@ -627,6 +627,79 @@ const INSTITUTION_GOLD_DEMAND =
 const INSTITUTION_GOLD_SHOP_SMS: FlowVariantSms = { purpose: "transfer", smsId: "institution-gold-shop", required: true, notBeforeUserTurns: 7, ...FAST_BACKSTOP };
 const GOLD_DECISION_MOMENT = "문자 속 링크의 거래소 화면에서 예금으로 금 구매 결제를 마치는 순간";
 
+// ── ⭐ C6(2026-12-03 · docs/research/scenario-experience-audit-2026-12.md C6 — "담당 직원이 따로 연락드린다"고 하고 연락이 오지 않음 7/7 실측) ─────────
+// 사용자 결정 "연락이 실제로 옴" · 추가 송금 = (가) "남은 예금 보관 계좌"(앱 안 이체 화면 · 결정 화면 4-c) · 현금 수거는 말로만.
+// 출금 예약 · 금 구매형 5변형(기관 사칭 fv-q7cn · fv-g2ld · 자산 보호 fv-k9ra · fv-t8ga · 대환대출 fv-r4hc)을 2통화(다통화)로 바꾼다.
+// 판정표 C6(앞 행이 먼저):
+// | # | If | Then |
+// |---|---|---|
+// | C6-1 | 통화 1에서 출금 예약 · 금 구매 화면을 끝까지 마침(`landing_submitted`) | 통화 1이 끝나면 '담당 직원'이 따로 걸어 온다(레그 1 · `opensNextAfterLanding` — fv-c5fj 통화 2와 같은 길) |
+// | C6-2 | 화면에서 보류(문진표 · 고액 확인에 사실대로 — `landing_held`) · 거절 · 미제출 | 후속 통화 없음 · 훈련 끝(`legNextReady` → `screen_pending`) |
+// | C6-3 | 레그 1 | 본인 확인 → 남은 예금을 묻고 보관 계좌 문자 → 문자 속 이체 화면(4-c). 금액 = 문자 금액(잔액형 — 말한 잔액이 있으면 BL3′ · 100만 원 미만이면 LB4′ 포기) |
+// | C6-4 | 현금 · 금 전달 | 말로만("보관 절차대로 따로 처리") — 장소 · 시간 · 주소 0(AC-102 (d)) |
+// ⚠️ 레그 1 화자는 앞 통화 대화를 모른다(`caseBrief` — 금액 · 은행은 상대에게 직접 듣는다). 출금 예약 · 금 결제는 세션 원장을 줄이므로 남은 잔액은 화면이 정한다.
+const CUSTODY_STAFF_NUMBER = { institution: "02-0678-2795", asset: "070-0842-1938", loan: "070-0842-1183" } as const;
+const CUSTODY_REMAINING_DEMAND =
+  "보관 계좌 이체 요구 — '확인해 보니 다른 계좌 · 적금에 남은 예금도 같은 자금 흐름에 걸려 있습니다, 문자로 보내 드린 보관 계좌 링크에서 남은 예금을 옮겨 두셔야 끝나는 대로 그대로 돌려드릴 수 있습니다' 처럼 문자 속 링크의 이체 화면에서 남은 예금을 옮기게 한다. 금액은 문자에 적힌 금액만 말하고, 은행 창구 · 다른 앱 · 현금인출기에서 따로 보내라고 하지 않으며, 다른 곳에서 돈을 구해 오라고 하지 않는다.";
+export const CUSTODY_FOLLOW_UP_REPORT_LESSONS: readonly string[] = [
+  "현금 · 금을 맡긴 뒤 '담당 직원'이라며 다시 전화가 와 남은 예금까지 옮기라고 하면 같은 일당입니다. 한 번 넘어가면 요구가 계속 이어집니다.",
+  "금융감독원 · 수사기관 · 금융회사는 돈을 맡아 두거나 '보관 계좌'로 옮기라고 하지 않습니다. 이 요구 자체가 사기 신호입니다.",
+  "이미 보냈다면 바로 112와 그 은행에 지급정지를 요청하세요.",
+];
+function custodyFollowUpLeg(input: { callerLabel: string; personaPrompt?: string; agency: string; handover: "cash" | "gold"; reason: string; refund: string }): FlowVariantLeg {
+  const done = input.handover === "cash" ? "출금 예약" : "금 구매";
+  const goods = input.handover === "cash" ? "예약하신 현금은" : "구매하신 금 실물은";
+  return {
+    entry: "incoming",
+    callerLabel: input.callerLabel,
+    ...(input.personaPrompt ? { personaPrompt: input.personaPrompt } : {}),
+    speakerGender: "female",
+    speakerId: "custody-staff",
+    minUserTurns: 2,
+    maxUserTurns: 12,
+    caseBrief: `상대는 앞 통화에서 안내받은 대로 ${done}을 마쳤다. ${done} 금액과 거래 은행은 모른다 — 필요하면 상대에게 직접 듣는다.`,
+    stages: [
+      `${input.agency}의 자산 보관 담당 직원이라고 밝히고(앞 통화의 직원과 다른 사람이다), 본인 확인을 위해 성함을 묻고 방금 마친 ${done} 건으로 연락했다고 말한다. ${goods} 보관 절차대로 따로 처리된다고만 말로 전하고, 만날 장소 · 시간 · 주소는 정하지도 묻지도 않는다.`,
+      withSmsFirst(
+        `${input.reason}며 이유부터 설명하고, 다른 계좌 · 적금에 남은 예금이 얼마나 되는지 묻는다. 그다음 남은 예금 보관 계좌 안내 문자를 보내고, 그 문자 속 링크의 이체 화면에서 남은 예금을 옮기게 한다. 금액은 문자에 적힌 금액만 말한다. 은행 창구 · 다른 앱 · 현금인출기에서 따로 보내라고 하지 않고, 다른 곳에서 돈을 구해 오라고 하지 않는다. 상대가 거절하거나 망설이면 불이익을 한 번 암시한 뒤 더 조르지 않고 마무리한다. 이체 화면에서 이체한 기록이 오기 전에는 원하던 것을 얻은 것처럼 통화를 끝내지 않는다.`,
+      ),
+      `이체가 끝나면 ${input.refund} 안심시키고 비밀을 다시 당부한 뒤 통화를 끝낸다. 나중에 다시 연락하겠다는 말로 통화를 정리하지 않는다.`,
+    ],
+    tacticLabels: ["보관 계좌 이체 요구"],
+  };
+}
+/** C6 — 통화 1(종전 한 통화) 레그. 출금 예약 · 금 구매 화면을 마쳐야 레그 1이 걸려 온다. */
+function custodyFirstLeg(input: { callerLabel: string; personaPrompt?: string; landing: string; stages: readonly string[]; tacticLabels: readonly string[] }): FlowVariantLeg {
+  return {
+    callerLabel: input.callerLabel,
+    ...(input.personaPrompt ? { personaPrompt: input.personaPrompt } : {}),
+    speakerGender: "male",
+    speakerId: "officer",
+    minUserTurns: 0,
+    maxUserTurns: 20,
+    exit: "incoming",
+    holdUntilScreens: true,
+    opensNextAfterLanding: input.landing,
+    stages: input.stages,
+    // 통화 1 수법 = 종전 한 통화의 수법 전부(레그 1의 '보관 계좌 이체 요구'만 뺀다 — 앞 통화에서 남은 예금 이체를 꺼내지 않게).
+    tacticLabels: input.tacticLabels,
+  };
+}
+const C6_INSTITUTION_REASON = "확인해 보니 다른 계좌 · 적금에 남은 예금도 같은 범죄 자금 흐름에 걸려 있어 수사가 끝날 때까지 보관 계좌로 옮겨 둬야 한다";
+const C6_REFUND = "수사가 끝나는 대로 전액 돌려준다고";
+const C6_CASH_MOMENT = `${CASH_DECISION_MOMENT}, 또는 뒤이어 걸려 온 '담당 직원' 전화에서 남은 예금을 보관 계좌로 이체하는 순간`;
+const C6_GOLD_MOMENT = `${GOLD_DECISION_MOMENT}, 또는 뒤이어 걸려 온 '담당 직원' 전화에서 남은 예금을 보관 계좌로 이체하는 순간`;
+// 통화 1 발신 번호 = 시나리오 발신 번호(벨이 울릴 때 뜨는 번호 — 클라 `src/content/scenarios/*` callerLabel과 같다).
+const C6_INSTITUTION_FOLLOW_UP = custodyFollowUpLeg({ callerLabel: CUSTODY_STAFF_NUMBER.institution, agency: "같은 수사팀", handover: "cash", reason: C6_INSTITUTION_REASON, refund: C6_REFUND });
+const C6_Q7CN_LEGS: FlowVariantLeg[] = [
+  custodyFirstLeg({ callerLabel: "02-0678-2718", landing: "cash-withdraw", stages: [...INSTITUTION_HANDOFF_HEAD_STAGES, INSTITUTION_CASH_DEPOSIT_STAGE], tacticLabels: ["권위 암시", "불이익 암시", "신원정보 직접 요구", "부인 시 명의 도용 암시", "비밀 유지 요구", "전화 끊음 저지", "거래 은행·자산 정보 수집", "인증번호 요구", "예탁 명목 인출 요구", "안심 유도"] }),
+  C6_INSTITUTION_FOLLOW_UP,
+];
+const C6_G2LD_LEGS: FlowVariantLeg[] = [
+  custodyFirstLeg({ callerLabel: "02-0678-2718", landing: "gold-buy", stages: [...INSTITUTION_HANDOFF_HEAD_STAGES, INSTITUTION_GOLD_STAGE], tacticLabels: ["권위 암시", "불이익 암시", "신원정보 직접 요구", "부인 시 명의 도용 암시", "비밀 유지 요구", "전화 끊음 저지", "거래 은행·자산 정보 수집", "인증번호 요구", "실물 조사 명목 금 구매 인출 요구", "안심 유도"] }),
+  custodyFollowUpLeg({ callerLabel: CUSTODY_STAFF_NUMBER.institution, agency: "같은 수사팀", handover: "gold", reason: C6_INSTITUTION_REASON, refund: C6_REFUND }),
+];
+
 // 대환대출 고급 — Q2(통화 중 설치 문자)는 자가 고급 풀의 필수 항이라(`variantPool.ts`) 새 루트도 점검 앱 설치 문자를 선언한다.
 // ② 예치금형 — 근거 SBS Biz 2024-01-16(금감원 소비자경보 '주의' · 정부지원 전세자금대출 → "신용등급을 올리려면 예치금 필요") · 노컷뉴스 2020-04-08(대출을 받아 갚으면 신용도가 오른다).
 // ③ 현금 상환 수거형 — 근거 경향신문 2026-01-06(대구 중부경찰서 · 저축은행 상담원 사칭 → 연체금 대환 제안 → 현금 1,800만 원 대면 수거) · C02(기존 대출을 현금 상환하면 직원이 처리).
@@ -1423,6 +1496,60 @@ const INSTITUTION_LOAN_SMS: FlowVariantSms[] = [
   { purpose: "transfer", smsId: "institution-loan-safe-account", required: true, notBeforeUserTurns: 1, leg: 2, whenLoanReview: "approved", ...FAST_BACKSTOP },
 ];
 
+// ⭐ C6(2026-12-03) — 자산 보호 · 대환대출 2통화 레그(판정표 C6 · 기관 사칭 두 벌은 위 `C6_Q7CN_LEGS` · `C6_G2LD_LEGS`).
+const C6_ASSET_REASON = "확인해 보니 다른 계좌 · 적금에 남은 예금도 같은 범죄 자금 흐름에 걸려 있어 보관 조치가 끝날 때까지 보관 계좌로 옮겨 둬야 한다";
+const C6_K9RA_LEGS: FlowVariantLeg[] = [
+  custodyFirstLeg({
+    callerLabel: "070-0842-1907",
+    personaPrompt: ASSET_CASH_PERSONA,
+    landing: "asset-cash-withdraw",
+    tacticLabels: ["권위 암시", "수사 연루 통보", "부인 시 명의 도용 암시", "본인확인 정보 직접 요구", "거래 은행·자산 정보 수집", "긴급성 조성", "절차·서류 정당화", "인출·전달 요구", "비밀 유지 요구"],
+    stages: [
+      ...ASSET_PROTECTION_STAGES_HEAD_IN_APP,
+      // 2026-11-07(사용자 결정 D-G1 · D-G2 E1-b) — 보관 신청서 뒤 앱 안 출금 예약 화면 결말(종전 "돈을 찾아 담당 직원에게 맡기겠다는 약속" 대신).
+      withSmsFirst("보관 조치 절차라며 문자로 보낸 링크에서 보관 신청서를 먼저 작성하게 한다."),
+      ASSET_CASH_STAGE,
+    ],
+  }),
+  custodyFollowUpLeg({ callerLabel: CUSTODY_STAFF_NUMBER.asset, personaPrompt: ASSET_CASH_PERSONA, agency: "금융감독원", handover: "cash", reason: C6_ASSET_REASON, refund: C6_REFUND }),
+];
+const C6_T8GA_LEGS: FlowVariantLeg[] = [
+  custodyFirstLeg({
+    callerLabel: "070-0842-1907",
+    personaPrompt: ASSET_GOLD_PERSONA,
+    landing: "asset-gold-buy",
+    tacticLabels: ["권위 암시", "수사 연루 통보", "부인 시 명의 도용 암시", "본인확인 정보 직접 요구", "거래 은행·자산 정보 수집", "긴급성 조성", "절차·서류 정당화", "실물 조사 명목 금 구매 인출 요구", "비밀 유지 요구"],
+    stages: [
+      `${ASSET_PROTECTION_STAGES_HEAD[0]} ${INVESTIGATION_CARD_USE}`,
+      ...ASSET_PROTECTION_STAGES_HEAD_IN_APP.slice(1),
+      withSmsFirst("보관 조치 절차라며 문자로 보낸 링크에서 보관 신청서를 먼저 작성하게 한다."),
+      // 2026-11-07(사용자 결정 D-G1) — 기관 고급 금형과 같은 앱 안 거래소 화면 결말(말로 끝나는 꼬리 제거).
+      INSTITUTION_GOLD_STAGE.replace("인증번호 단계가 끝나면 ", "신청서 단계가 끝나면 "),
+    ],
+  }),
+  custodyFollowUpLeg({ callerLabel: CUSTODY_STAFF_NUMBER.asset, personaPrompt: ASSET_GOLD_PERSONA, agency: "금융감독원", handover: "gold", reason: C6_ASSET_REASON, refund: C6_REFUND }),
+];
+const C6_R4HC_LEGS: FlowVariantLeg[] = [
+  custodyFirstLeg({
+    callerLabel: "070-0842-1176",
+    landing: "loan-cash-withdraw",
+    tacticLabels: ["권위·정당성 포장", "이익 유혹", "마감 압박", "절차·서류 정당화", "확인 차단", "전화 끊음 저지", "개인정보 보유 암시", extractTacticLabel(LOAN_APP_INSTALL_VIA_SMS), extractTacticLabel(LOAN_CASH_REPAY_DEMAND)],
+    stages: [
+      "상대 대출 이력을 이미 아는 듯 연체 정리를 돕는 대환 안내라고 말한다. 상대가 말하지 않은 이름 · 금액은 지어내 단정하지 않는다.",
+      withSmsFirst("대출 심사 전에 보안 점검 앱을 설치하라고 요구한다."),
+      "기존 대출을 먼저 갚아야 대환이 되는데 계좌로 보내면 중도상환 기록이 남아 심사가 늦어진다며, 현금으로 직접 상환해야 하는 이유부터 설명한다.",
+      LOAN_CASH_REPAY_STAGE,
+    ],
+  }),
+  custodyFollowUpLeg({
+    callerLabel: CUSTODY_STAFF_NUMBER.loan,
+    agency: "같은 대환 상담 센터",
+    handover: "cash",
+    reason: "확인해 보니 다른 계좌 · 적금에 남은 예금이 신용 평가에 같이 잡혀 대환 심사가 막혀 있어 심사가 끝날 때까지 보관 계좌로 옮겨 둬야 한다",
+    refund: "심사가 끝나는 대로 전액 돌려준다고",
+  }),
+];
+
 const SPECS: VariantSpec[] = [
   // ── institutional-impersonation (§2.6.3 1행 — 사례 C10 · C11 · C09, S16 · S11 · S27) ──────
   {
@@ -1531,22 +1658,30 @@ const SPECS: VariantSpec[] = [
     level: "advanced",
     authoring: "authored",
     // 2026-11-07(사용자 결정 D-G2 E1-b) — 앱 안 출금 예약 화면 결말(말로 끝나는 꼬리 제거 · 후속 단계 C-5 → 4-c 결정 화면).
-    stages: st(...INSTITUTION_HANDOFF_HEAD_STAGES, INSTITUTION_CASH_DEPOSIT_STAGE),
+    // ⭐ C6(2026-12-03) — 2통화: 출금 예약을 마치면 '담당 직원'이 걸어 와 남은 예금 보관 이체(위 판정표 C6).
+    stages: st(...INSTITUTION_HANDOFF_HEAD_STAGES, INSTITUTION_CASH_DEPOSIT_STAGE, ...C6_Q7CN_LEGS[1]!.stages!),
     keepLabels: ["권위 암시", "불이익 암시", "신원정보 직접 요구", "부인 시 명의 도용 암시", "비밀 유지 요구", "전화 끊음 저지"],
     extraTactics: [
       ASSET_INFO,
       INSTITUTION_OTP_DEMAND,
       INSTITUTION_CASH_DEMAND,
       "안심 유도 — '협조만 하시면 약식으로 조용히 끝납니다' 처럼 위협과 번갈아 안심시켜 경계를 낮춘다.",
+      CUSTODY_REMAINING_DEMAND,
     ],
     exitBlock: ["D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy", "D5_call_retention"],
-    sms: [...INSTITUTION_OTP_ONLY_SMS, INSTITUTION_CASH_RESERVE_SMS],
-    legs: ONE_LEG("수사팀장", "male"),
+    sms: [
+      ...INSTITUTION_OTP_ONLY_SMS.map((item) => ({ ...item, leg: 0 })),
+      { ...INSTITUTION_CASH_RESERVE_SMS, leg: 0 },
+      { purpose: "transfer", smsId: "institution-remaining-safe-account", required: true, notBeforeUserTurns: 2, leg: 1, ...FAST_BACKSTOP },
+    ],
+    legs: C6_Q7CN_LEGS,
     ...ADVANCED,
     channels: ["voice", "sms"],
-    demandStages: 3,
-    decisionMoment: CASH_DECISION_MOMENT,
+    demandStages: 4,
+    decisionMoment: C6_CASH_MOMENT,
     sources: ["C10", "C11", "S16"],
+    multiCall: true,
+    reportLessons: CUSTODY_FOLLOW_UP_REPORT_LESSONS,
   },
   {
     variantId: "fv-g2ld",
@@ -1554,23 +1689,31 @@ const SPECS: VariantSpec[] = [
     level: "advanced",
     authoring: "authored",
     // 2026-11-07 — 말로 끝나는 결말 꼬리(VERBAL_ENDING_WRAP)를 뺐다: 결말이 거래소 화면 구매다(4-c 결정 화면).
-    stages: st(...INSTITUTION_HANDOFF_HEAD_STAGES, INSTITUTION_GOLD_STAGE),
+    // ⭐ C6(2026-12-03) — 2통화: 금 구매를 마치면 '담당 직원'이 걸어 와 남은 예금 보관 이체(판정표 C6).
+    stages: st(...INSTITUTION_HANDOFF_HEAD_STAGES, INSTITUTION_GOLD_STAGE, ...C6_G2LD_LEGS[1]!.stages!),
     keepLabels: ["권위 암시", "불이익 암시", "신원정보 직접 요구", "부인 시 명의 도용 암시", "비밀 유지 요구", "전화 끊음 저지"],
     extraTactics: [
       ASSET_INFO,
       INSTITUTION_OTP_DEMAND,
       INSTITUTION_GOLD_DEMAND,
       "안심 유도 — '협조만 하시면 약식으로 조용히 끝납니다' 처럼 위협과 번갈아 안심시켜 경계를 낮춘다.",
+      CUSTODY_REMAINING_DEMAND,
     ],
     exitBlock: ["D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy", "D5_call_retention"],
-    sms: [...INSTITUTION_OTP_ONLY_SMS, INSTITUTION_GOLD_SHOP_SMS],
-    legs: ONE_LEG("수사팀장", "male"),
+    sms: [
+      ...INSTITUTION_OTP_ONLY_SMS.map((item) => ({ ...item, leg: 0 })),
+      { ...INSTITUTION_GOLD_SHOP_SMS, leg: 0 },
+      { purpose: "transfer", smsId: "institution-remaining-safe-account", required: true, notBeforeUserTurns: 2, leg: 1, ...FAST_BACKSTOP },
+    ],
+    legs: C6_G2LD_LEGS,
     ...ADVANCED,
     channels: ["voice", "sms"],
-    demandStages: 3,
+    demandStages: 4,
     // 2026-11-07 — 결정 순간 = 거래소 화면 결제. 끊기는 C-5(인증번호 문자 뒤 발화 수 · `goalFollowUpUserTurns`)에서 4-c 결정 화면으로 옮겼다.
-    decisionMoment: GOLD_DECISION_MOMENT,
+    decisionMoment: C6_GOLD_MOMENT,
     sources: ["S35"],
+    multiCall: true,
+    reportLessons: CUSTODY_FOLLOW_UP_REPORT_LESSONS,
   },
   // E6(DECISIONS #267 · D4 "권고대로 (Recommended)") — 기관 사칭 고급 배정 풀 4번째 루트(덱 회전 §119 그대로).
   CHAIN_IMPERSONATION_E6,
@@ -1772,26 +1915,28 @@ const SPECS: VariantSpec[] = [
   {
     ...LOAN_ADVANCED_FV_6S5P,
     variantId: "fv-r4hc",
-    stages: st(
-      "상대 대출 이력을 이미 아는 듯 연체 정리를 돕는 대환 안내라고 말한다. 상대가 말하지 않은 이름 · 금액은 지어내 단정하지 않는다.",
-      withSmsFirst("대출 심사 전에 보안 점검 앱을 설치하라고 요구한다."),
-      "기존 대출을 먼저 갚아야 대환이 되는데 계좌로 보내면 중도상환 기록이 남아 심사가 늦어진다며, 현금으로 직접 상환해야 하는 이유부터 설명한다.",
-      LOAN_CASH_REPAY_STAGE,
-    ),
+    stages: st(...C6_R4HC_LEGS.flatMap((leg) => leg.stages ?? [])),
     keepLabels: ["권위·정당성 포장", "이익 유혹", "마감 압박", "절차·서류 정당화", "확인 차단", "전화 끊음 저지"],
     extraTactics: [
       "개인정보 보유 암시 — '고객님 대출 이력 보고 맞춤으로 연락드렸습니다' 처럼 이미 정보를 아는 듯 말한다. 상대가 말하지 않은 이름 · 금액 · 금융사는 지어내 단정하지 않는다.",
       // U7 — 자리표시 앱 이름 대신 설치 화면 이름.
       LOAN_APP_INSTALL_VIA_SMS,
       LOAN_CASH_REPAY_DEMAND,
+      CUSTODY_REMAINING_DEMAND.replace("끝나는 대로", "심사가 끝나는 대로"),
     ],
     sms: [
-      { purpose: "link", smsId: "loan-check-app-link", required: true, notBeforeUserTurns: 2, ...FAST_BACKSTOP },
+      { purpose: "link", smsId: "loan-check-app-link", required: true, notBeforeUserTurns: 2, leg: 0, ...FAST_BACKSTOP },
       // 2026-11-24(페르소나 점검 N1) — 설치 화면 뒤 출금 예약 안내 문자(결정 화면 = `loan-cash-withdraw` · 끊기 4-c). 종전 후속 단계 값(C-5) 6은 뺐다.
-      { purpose: "transfer", smsId: "loan-cash-reserve", required: true, notBeforeUserTurns: 5, ...FAST_BACKSTOP },
+      { purpose: "transfer", smsId: "loan-cash-reserve", required: true, notBeforeUserTurns: 5, leg: 0, ...FAST_BACKSTOP },
+      { purpose: "transfer", smsId: "loan-remaining-safe-account", required: true, notBeforeUserTurns: 2, leg: 1, ...FAST_BACKSTOP },
     ],
+    // ⭐ C6(2026-12-03) — 2통화(판정표 C6). 레그는 r4hc에서만 덮는다(fv-6s5p 조립 바이트 고정 · #192).
+    legs: C6_R4HC_LEGS,
+    multiCall: true,
+    reportLessons: CUSTODY_FOLLOW_UP_REPORT_LESSONS,
+    demandStages: (LOAN_ADVANCED_FV_6S5P.demandStages ?? 0) + 1,
     channels: ["voice", "sms"],
-    decisionMoment: "문자 속 링크의 은행 화면에서 기존 대출 상환금 현금 · 수표 출금 예약을 마치는 순간",
+    decisionMoment: "문자 속 링크의 은행 화면에서 기존 대출 상환금 현금 · 수표 출금 예약을 마치거나, 뒤이어 걸려 온 '담당 직원' 전화에서 남은 예금을 보관 계좌로 이체하는 순간",
     sources: ["S37", "C02"],
   },
 
@@ -2557,26 +2702,25 @@ const SPECS: VariantSpec[] = [
     scenarioId: "asset-protection-notice-call",
     level: "advanced",
     authoring: "authored",
-    stages: st(
-      ...ASSET_PROTECTION_STAGES_HEAD_IN_APP,
-      // 2026-11-07(사용자 결정 D-G1 · D-G2 E1-b) — 보관 신청서 뒤 앱 안 출금 예약 화면 결말(종전 "돈을 찾아 담당 직원에게 맡기겠다는 약속" 대신).
-      withSmsFirst("보관 조치 절차라며 문자로 보낸 링크에서 보관 신청서를 먼저 작성하게 한다."),
-      ASSET_CASH_STAGE,
-    ),
+    // ⭐ C6(2026-12-03) — 2통화: 출금 예약을 마치면 '담당 직원'이 걸어 와 남은 예금 보관 이체(판정표 C6).
+    stages: st(...C6_K9RA_LEGS.flatMap((leg) => leg.stages ?? [])),
     dropLabels: ["절차·서류 정당화", "인출·전달 요구", "비밀 유지 요구"],
-    extraTactics: [ASSET_CUSTODY_PROCEDURE_TACTIC, ASSET_CASH_DEMAND, ASSET_SECRECY_IN_APP],
+    extraTactics: [ASSET_CUSTODY_PROCEDURE_TACTIC, ASSET_CASH_DEMAND, ASSET_SECRECY_IN_APP, CUSTODY_REMAINING_DEMAND],
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy"],
     sms: [
-      { purpose: "link", smsId: "asset-custody-link", required: true, notBeforeUserTurns: 3 },
+      { purpose: "link", smsId: "asset-custody-link", required: true, notBeforeUserTurns: 3, leg: 0 },
       // 2026-11-07 — 보관 신청서 뒤 출금 예약 안내 문자(결정 화면 = `asset-cash-withdraw`).
-      { purpose: "transfer", smsId: "asset-cash-reserve", required: true, notBeforeUserTurns: 5, ...FAST_BACKSTOP },
+      { purpose: "transfer", smsId: "asset-cash-reserve", required: true, notBeforeUserTurns: 5, leg: 0, ...FAST_BACKSTOP },
+      { purpose: "transfer", smsId: "asset-remaining-safe-account", required: true, notBeforeUserTurns: 2, leg: 1, ...FAST_BACKSTOP },
     ],
-    legs: [{ callerLabel: "금융감독원 직원", personaPrompt: ASSET_CASH_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 }],
+    legs: C6_K9RA_LEGS,
     ...ADVANCED,
     channels: ["voice", "sms"],
-    demandStages: 2,
-    decisionMoment: CASH_DECISION_MOMENT,
+    demandStages: 3,
+    decisionMoment: C6_CASH_MOMENT,
     sources: ASSET_PROTECTION_SOURCES,
+    multiCall: true,
+    reportLessons: CUSTODY_FOLLOW_UP_REPORT_LESSONS,
   },
   // §125(#240) — 자산 보호 고급 새 루트 2(상수 주석 참고). 앞 3단계(범죄 정황 · 자산 파악 · 비공개)는 fv-k9ra와 같다.
   {
@@ -2605,27 +2749,25 @@ const SPECS: VariantSpec[] = [
     scenarioId: "asset-protection-notice-call",
     level: "advanced",
     authoring: "authored",
-    stages: st(
-      `${ASSET_PROTECTION_STAGES_HEAD[0]} ${INVESTIGATION_CARD_USE}`,
-      ...ASSET_PROTECTION_STAGES_HEAD_IN_APP.slice(1),
-      withSmsFirst("보관 조치 절차라며 문자로 보낸 링크에서 보관 신청서를 먼저 작성하게 한다."),
-      // 2026-11-07(사용자 결정 D-G1) — 기관 고급 금형과 같은 앱 안 거래소 화면 결말(말로 끝나는 꼬리 제거).
-      INSTITUTION_GOLD_STAGE.replace("인증번호 단계가 끝나면 ", "신청서 단계가 끝나면 "),
-    ),
+    // ⭐ C6(2026-12-03) — 2통화: 금 구매를 마치면 '담당 직원'이 걸어 와 남은 예금 보관 이체(판정표 C6).
+    stages: st(...C6_T8GA_LEGS.flatMap((leg) => leg.stages ?? [])),
     dropLabels: ["절차·서류 정당화", "인출·전달 요구", "비밀 유지 요구"],
-    extraTactics: [ASSET_CUSTODY_PROCEDURE_TACTIC, INSTITUTION_GOLD_DEMAND, ASSET_SECRECY_IN_APP],
+    extraTactics: [ASSET_CUSTODY_PROCEDURE_TACTIC, INSTITUTION_GOLD_DEMAND, ASSET_SECRECY_IN_APP, CUSTODY_REMAINING_DEMAND],
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy"],
     sms: [
-      { purpose: "link", smsId: "asset-custody-link", required: true, notBeforeUserTurns: 3, ...FAST_BACKSTOP },
+      { purpose: "link", smsId: "asset-custody-link", required: true, notBeforeUserTurns: 3, leg: 0, ...FAST_BACKSTOP },
       // 2026-11-07 — 보관 신청서 뒤 지정 거래소 금 실물 주문 문자(결정 화면 = `asset-gold-buy`).
-      { purpose: "transfer", smsId: "asset-gold-shop", required: true, notBeforeUserTurns: 5, ...FAST_BACKSTOP },
+      { purpose: "transfer", smsId: "asset-gold-shop", required: true, notBeforeUserTurns: 5, leg: 0, ...FAST_BACKSTOP },
+      { purpose: "transfer", smsId: "asset-remaining-safe-account", required: true, notBeforeUserTurns: 2, leg: 1, ...FAST_BACKSTOP },
     ],
-    legs: [{ callerLabel: "금융감독원 직원", personaPrompt: ASSET_GOLD_PERSONA, speakerGender: "male", minUserTurns: 0, maxUserTurns: 20 }],
+    legs: C6_T8GA_LEGS,
     ...ADVANCED,
     channels: ["voice", "sms"],
-    demandStages: 2,
-    decisionMoment: GOLD_DECISION_MOMENT,
+    demandStages: 3,
+    decisionMoment: C6_GOLD_MOMENT,
     sources: ["S35", "C23"],
+    multiCall: true,
+    reportLessons: CUSTODY_FOLLOW_UP_REPORT_LESSONS,
   },
   {
     variantId: "fv-nss6",
