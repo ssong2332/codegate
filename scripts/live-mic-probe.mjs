@@ -19,6 +19,7 @@
 //   --model M   2026-12-03 Gemini 4 Live A/B — 토큰 잠금 모델 · 연결 모델만 M으로 덮는다(운영 상수 무변경 · 나머지 설정 그대로).
 //   --context-update  --bank-reask 주입을 맥락 주입 대신 Gemini 4 `contextUpdate`(시스템 지시 = 원래 지시 + 되묻기 문면)로 보낸다(SDK 2.13에 메서드가 없어 원시 메시지).
 //   --save-audio F  사기범 오디오(24kHz PCM)를 받은 순서대로 이어 WAV F로 저장한다(대답 사이 침묵은 넣지 않음 · 청취 비교용).
+//   --voice NAME  토큰의 Live 목소리 이름만 덮는다(측정용 · 모델 간 같은 목소리로 녹음 비교).
 //   --api-version V  토큰 발급 · 연결 API 버전(기본 = 운영 v1alpha). 측정용.
 //   도구 결과는 700ms 늦게 돌려주고, 그 사이 오디오 · turnComplete가 오면 기록한다(BLOCKING 판정용).
 //   --otp-code N  2026-11-19 인증번호 판정 측정 — 첫 사기범 턴 뒤 앱과 같은 인증번호 문자 도착 지시(`buildInCallSmsResponse` = Live 대조 1줄 포함 ·
@@ -136,14 +137,16 @@ const prefixOverride = argVal("--prefix-ms", "");
 const modelOverride = argVal("--model", "");
 const contextUpdate = process.argv.includes("--context-update");
 const apiVersion = argVal("--api-version", "");
+const voiceOverride = argVal("--voice", "");
 let lockedSystemInstruction = null;
-if (silenceOverride || prefixOverride || modelOverride || contextUpdate || apiVersion) {
+if (silenceOverride || prefixOverride || modelOverride || contextUpdate || apiVersion || voiceOverride) {
   const tokensProto = Object.getPrototypeOf(new GoogleGenAI({ apiKey: "x" }).authTokens);
   const originalCreate = tokensProto.create;
   tokensProto.create = function (params) {
     const detection = params?.config?.liveConnectConstraints?.config?.realtimeInputConfig?.automaticActivityDetection;
     if (!detection) throw new Error("토큰 설정에 automaticActivityDetection 없음 — 덮지 않고 멈춘다");
     if (modelOverride) params.config.liveConnectConstraints.model = modelOverride;
+    if (voiceOverride) params.config.liveConnectConstraints.config.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName = voiceOverride;
     if (apiVersion) params.config.httpOptions = { ...params.config.httpOptions, apiVersion };
     lockedSystemInstruction = params.config.liveConnectConstraints.config.systemInstruction;
     if (silenceOverride) detection.silenceDurationMs = Number(silenceOverride);
@@ -167,7 +170,7 @@ const creds = await provider.createCallCredentials({
   throw e;
 });
 const liveModel = modelOverride || creds.geminiModel;
-ev({ ev: "token", model: liveModel, voice: creds.speechVoiceName, apiVersion: apiVersion || "v1alpha", tools: creds.liveTools });
+ev({ ev: "token", model: liveModel, voice: voiceOverride || creds.speechVoiceName, apiVersion: apiVersion || "v1alpha", tools: creds.liveTools });
 
 // ── 재생 · 게이트 흉내 ──
 let nextPlayAt = 0; // 예약 재생 종료 시각(ms · t0 기준)
@@ -436,7 +439,7 @@ try {
 const summary = {
   tag,
   model: liveModel,
-  voice: creds.speechVoiceName,
+  voice: voiceOverride || creds.speechVoiceName,
   apiVersion: apiVersion || "v1alpha",
   contextUpdate,
   resumptionHandles,
