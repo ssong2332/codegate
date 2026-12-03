@@ -99,7 +99,7 @@ export function transferLimitError(raw: string): string | undefined {
 export function balanceCapError(raw: string, balanceWon: number | undefined): string | undefined {
   const parsed = parseAmount(raw);
   if (balanceWon === undefined || parsed.kind !== "ok" || parsed.value <= BigInt(balanceWon)) return undefined;
-  return `전환 가능 금액(예금 잔액 ${formatKoreanAmount(BigInt(balanceWon))})을 넘었습니다. 금액을 다시 입력해 주세요.`;
+  return `전환 가능 금액(예금 잔액 ${balanceWon > 0 ? formatKoreanAmount(BigInt(balanceWon)) : "0원"})을 넘었습니다. 금액을 다시 입력해 주세요.`;
 }
 
 export const TRANSFER_LIMIT_NOTE = `이체 한도 · 1회 ${formatKoreanAmount(BigInt(TRANSFER_LIMIT_PER_TRANSACTION))} · 1일 ${formatKoreanAmount(BigInt(TRANSFER_LIMIT_PER_DAY))}`;

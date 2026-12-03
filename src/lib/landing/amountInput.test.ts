@@ -51,6 +51,10 @@ test("[C8 자산 검수] 전환 금액 상한 = 예금 잔액 · 화면 배선",
   assert.equal(balanceCapError("100", 2_000_000), undefined);
   assert.equal(balanceCapError("5000000", undefined), undefined, "잔액 모름 = 막지 않음");
   assert.equal(balanceCapError("abc", 2_000_000), undefined, "형식 오류는 amountError가 맡는다");
+  // #680 S8′ 뒤 — 말한 잔액 200원 · '돈 없다'(0원)도 상한이 된다. 이체 화면 W3(잔액 초과 거절)과 같은 동작이다.
+  // ⚠️ 0원이면 이 화면은 제출할 수 없다 — 잔액이 없을 때의 사기범 대응(포기 · 대출 유도)은 C4 · C7(기관 사칭 PR B 뒤) 몫이다.
+  assert.equal(balanceCapError("200", 200), undefined, "200원 잔액 = 200원까지 제출 가능");
+  assert.match(balanceCapError("1", 0) ?? "", /예금 잔액 0원\)/, "0원 잔액 = 어떤 금액도 막힘(W3과 같음)");
   // 배선 — 자산 검수 사이트는 말한 값 · 카드 값을 받고, 금액 칸이 이 상한으로 막는다(역검증: 아래 줄을 지우면 실패).
   const src = readFileSync(new URL("../../components/MessengerFakeLanding.tsx", import.meta.url), "utf8");
   assert.match(src, /const assetSite = landingId === "asset-check-site";/);
