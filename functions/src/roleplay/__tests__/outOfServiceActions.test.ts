@@ -296,7 +296,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   "functions/src/scenarios/mockScreens.ts#J5_COIN": 2, // O4 확인
   // §142 — 카드사 고급 재구성 원격 지원 앱 설치 화면(서비스 안 모의 설치 화면 · P6 — 설치 화면 문면 2문장).
   "functions/src/scenarios/mockScreens.ts#J6_INSTALL": 5, // P6
-  "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J1_LOAN": 2, // P4
+  "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J1_LOAN": 1, // P4 · 2026-12-03 2 → 1: fv-h3vn 추가 검수 수법에서 "대출 가능액"을 뺐다(사용자 결정 "서비스 내 행동 유도로만")
   "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J5_COIN": 3, // O4 확인
   // C9(2026-12-03) — taxRefundScam.prompt.ts J6 1 → 0: 환급 설치 지시를 문자 화면과 같은 계좌 등록 링크 유도로 바꿨다.
   "src/components/MessengerFakeLanding.tsx#J1_LOAN": 1, // P4
