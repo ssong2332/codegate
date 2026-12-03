@@ -170,6 +170,8 @@ const FIT_SMS: Record<string, { scenarioId: string; from: string }> = {
   "card-safe-account": { scenarioId: "card-company-impersonation", from: "9,800,000" },
   "card-relief-account": { scenarioId: "card-company-impersonation", from: "2,340,000" },
   "courier-safe-account": { scenarioId: "courier-customs-scam", from: "7,600,000" },
+  // C4(2026-12-03 사용자 결정 "500만 잔액형 편입") — 자산 보호 고급 fv-p3jx 공탁금.
+  "asset-deposit-account": { scenarioId: "asset-protection-notice-call", from: "5,000,000" },
 };
 const TS = {} as FirebaseFirestore.Timestamp;
 

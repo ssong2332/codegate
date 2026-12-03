@@ -76,5 +76,5 @@ export function amountRuleLine(
   const amounts = declaredSmsAmounts(variant, legIndex);
   if (amounts.length === 0) return undefined;
   const said = amounts.map((a) => `${spokenWon(a)}(${digitsWon(a)})`).join(" 또는 ");
-  return `${AMOUNT_RULE_MARK} 문자로 보내는 계좌 안내에 적힌 금액은 ${said}이다. 돈 얘기를 할 때는 이 금액만 말한다. 문자가 도착하기 전에는 이 금액 말고 다른 금액 · 숫자를 말하지 않고, 한 번 말한 금액은 상대가 얼마를 갖고 있다고 하든 바꾸지 않는다.`;
+  return `${AMOUNT_RULE_MARK} 문자로 보내는 계좌 안내에 적힌 금액은 ${said}이다. 돈 얘기를 할 때는 이 금액만 말한다. 문자가 도착하기 전에는 이 금액 말고 다른 금액 · 숫자를 말하지 않고, 한 번 말한 금액은 앱이 문자 금액을 상대 잔액에 맞췄다고 알려 주기 전에는 바꾸지 않는다.`;
 }

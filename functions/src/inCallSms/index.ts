@@ -74,7 +74,7 @@ export {
   resolveInCallSmsPlan,
 } from "./buildDoc";
 import { cardBalanceWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
-import { isLowSpokenBalance, lowBalanceSkipTarget, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
+import { isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
 import { resolveFictionalBankName } from "../shared/fictionalBank";
@@ -216,13 +216,16 @@ export const deliverInCallSms = onCall<
     sessionChallengeCustom(session)?.demandWon === undefined && // LB2
     isLowSpokenBalance(request.data?.spokenBalanceWon) // LB3
   ) {
-    const skip = lowBalanceSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId)); // LB4 · LB5
+    const deliveredIds = (await readDeliveredSms(sessionRef)).map((d) => d.smsId);
+    const loanSkip = lowBalanceSkipTarget(session.scenarioId, declared, deliveredIds); // LB4 · LB5
+    const skip = loanSkip ?? lowBalanceGiveUpTarget(session.scenarioId, declared, deliveredIds); // LB4′(C4 · C7)
     if (skip !== undefined) {
+      const lowBalanceInstruction = loanSkip !== undefined ? LOW_BALANCE_LOAN_PIVOT_INSTRUCTION : LOW_BALANCE_GIVE_UP_INSTRUCTION;
       await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
-      logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀 · 대출 단계 지시", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
+      logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀", { sessionId, smsId: skip, then: loanSkip !== undefined ? "loan" : "give_up", trigger: trigger ?? null, userTurns });
       return trigger === "backstop"
-        ? { status: "nudge", nudgeInstruction: LOW_BALANCE_LOAN_PIVOT_INSTRUCTION }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, trigger) };
+        ? { status: "nudge", nudgeInstruction: lowBalanceInstruction }
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(lowBalanceInstruction, trigger) };
     }
   }
 
