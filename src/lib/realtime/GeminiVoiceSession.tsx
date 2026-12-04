@@ -988,6 +988,12 @@ export default function GeminiVoiceSession({
         handlersRef.current.onTranscriptTurn("user", u);
         noteEmittedTurn("user", u);
       }
+      if (s) {
+        // ⭐ §82.3.4(G539) — 부모의 `scammerTurnsRef`(비어 있지 않은 사기범 전사 flush 수)가 이 호출 안에서 오른다(도구 경로 getter의 원천).
+        handlersRef.current.onTranscriptTurn("scammer", s);
+        noteEmittedTurn("scammer", s);
+        lastEmittedScammerLine = s;
+      }
       // 2026-12-04 판정표 OT — 인증번호를 물은 뒤의 참가자 말은 이 경계(사기범 대답 끝)에서 판정해 결과를 클라 턴으로 보낸다.
       // 모델은 번호를 듣고 "잠시만요, 확인해 보겠습니다"만 한다(서버 `buildOtpLiveCompareLine`) — 결과 줄이 다음 대답을 이끈다.
       if (u && !handlersRef.current.isHangupLatched()) {
@@ -1007,12 +1013,6 @@ export default function GeminiVoiceSession({
         scammerSinceUser = "";
       }
       if (s) scammerSinceUser = scammerSinceUser ? `${scammerSinceUser} ${s}` : s;
-      if (s) {
-        // ⭐ §82.3.4(G539) — 부모의 `scammerTurnsRef`(비어 있지 않은 사기범 전사 flush 수)가 이 호출 안에서 오른다(도구 경로 getter의 원천).
-        handlersRef.current.onTranscriptTurn("scammer", s);
-        noteEmittedTurn("scammer", s);
-        lastEmittedScammerLine = s;
-      }
       userBuffer = "";
       scammerBuffer = "";
       scammerToolBoundary = false;

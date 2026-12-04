@@ -39,7 +39,7 @@ test("[판 26 배선] 서버 startCallLeg 응답 rejoin → 첫 신호 판정 �
   assert.ok(open.includes('if (result.status === "connected") {\n        setLegRejoin(result.rejoin ?? null);'));
   assert.ok(page.includes("legOpeningTurnFor({ legOpening, connectionSeq: realtime.connectionSeq, entry: realtime.credentials?.callLeg?.entry, rejoin: legRejoin })"));
   const types = read("src/lib/api/types.ts");
-  assert.ok(types.includes('entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback" }'));
+  assert.ok(types.includes('entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback";'));
 });
 
 test("[판 1 · 26 표] 통화 화면 경과 = 연결 시각부터 벽시계 · 모르면 종전 값", () => {

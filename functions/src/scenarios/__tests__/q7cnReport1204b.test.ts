@@ -87,3 +87,29 @@ test("[5] Live 공통 말투 — 주고받기 줄(맞장구 · 길이 섞기 · 
     assert.ok(common.includes(phrase), phrase);
   }
 });
+
+// ── 2026-12-04b 추가(연쇄 기관 사칭 fv-j7cr 실기 신고 2 · 4) ──
+import { accountAskHoldTarget, ACCOUNT_ASK_EXTRA_TURNS } from "../../inCallSms/lowBalanceSkip";
+import { stripInventedSurnameHonorific } from "../../realtime/liveTranscriptGuard";
+import { LIVE_CALL_NAME_CONFIRM_RULE } from "../../roleplay/promptAssembly";
+
+test("[j7cr 4 재현 · AK3] 은행 · 잔액 답 없이 안전계좌 문자(레그 3) — 상한까지 보류 · 잔액 답 · 상한 지남 = 종전", () => {
+  const v = findFlowVariant("fv-j7cr")!;
+  const declared = resolveDeclaredSms(v.scenarioId, "fv-j7cr", { relay: { legIndex: 3, legStartUserTurns: [0, 4, 8, 12] } }).declared;
+  const target = declared.find((d) => d.required)!;
+  const floor = target.explicitNotBeforeUserTurns ?? target.notBeforeUserTurns;
+  assert.equal(accountAskHoldTarget(v.scenarioId, declared, [], floor, false, false), target.smsId, "종전 = 이 발화에 문자가 나갔다");
+  assert.equal(accountAskHoldTarget(v.scenarioId, declared, [], floor + ACCOUNT_ASK_EXTRA_TURNS, false, false), undefined, "AK3-3 상한");
+  assert.equal(accountAskHoldTarget(v.scenarioId, declared, [], floor, true, false), undefined, "AK3-1 잔액 답");
+  assert.equal(accountAskHoldTarget(v.scenarioId, declared, [], floor, false, true), undefined, "AK3-1 바이트 고정");
+  // '내 계좌' 화면이 아닌 문자(수수료 · 가족 송금 등)는 대상 밖 — 판정은 화면 id로만.
+  const index = src("inCallSms/index.ts");
+  assert.ok(index.indexOf("[AK3]") < index.indexOf("if (isLowSpokenBalance(custodyRemaining)) {"));
+});
+
+test("[j7cr 2 재현 · NM5] '네, 000 님, 생년월일 확인되었습니다' — 자막 · 합성 글에서 자리표시를 지운다 · Live 규칙에 자리표시 금지", () => {
+  assert.equal(stripInventedSurnameHonorific("네, 000 님, 생년월일 확인되었습니다.", []), "네, 고객님, 생년월일 확인되었습니다.");
+  assert.equal(stripInventedSurnameHonorific("○○○ 선생님 맞으시죠?", []), "선생님 맞으시죠?");
+  assert.equal(stripInventedSurnameHonorific("1000 님", []), "1000 님", "숫자 일부는 그대로");
+  assert.ok(LIVE_CALL_NAME_CONFIRM_RULE.includes('"000 님"처럼 읽지 않는다'));
+});

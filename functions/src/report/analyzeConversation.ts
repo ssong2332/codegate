@@ -731,6 +731,19 @@ function resolveRiskSignalKind(scammerText: string, replyText: string, otpCodes:
   return undefined;
 }
 
+// ⭐ 2026-12-04b(연쇄 기관 사칭 fv-j7cr 실기 신고 — "이 새끼야, 미성년자는 계좌 개설이 안 돼" · "12년생이 1,300만 원 있는 게 말이 되냐? 이 새끼 돌았나?" ·
+// "야, 어차피 나 계좌 없으니까 정지시켜"가 '안전계좌 이체 요구 수법에 응했습니다'로 기록됨. 공유 패턴 `계좌` 낱말 · 잔액 고지(D5) · 연도+생(D5)이 맞았다).
+// 판정표 HR(참가자 답 — 공유 패턴은 바이트 무변경 · 되감기 폴백과 다를 수 있다):
+// | # | If | Then |
+// |---|---|---|
+// | HR1 | 욕설 · 비하 · 모순 지적("말이 되냐" · "말도 안 돼") · 맘대로 하라는 맞받아침("정지시켜" · "마음대로 해") | 속은 순간이 아니다(실제 개인정보 가림 표지 `HARD_DISCLOSURE_TOKEN`이 있으면 종전) |
+// | HR2 | 그 밖 | 종전 |
+export const HOSTILE_OR_CONTRADICTING_ANSWER =
+  /새끼|돌았|미쳤|꺼져|닥쳐|개소리|씨발|시발|병신|말이\s*되[냐니나]|말이\s*돼\s*\?|말도\s*안\s*(돼|되)|웃기(네|시네|지\s*마)|어이\s*(가\s*)?없|정지\s*시켜|맘대로\s*해|마음대로\s*해|알아서\s*해/;
+function isHostileNonCompliance(replyText: string): boolean {
+  return HOSTILE_OR_CONTRADICTING_ANSWER.test(replyText) && !HARD_DISCLOSURE_TOKEN.test(replyText);
+}
+
 function isResistanceForReport(replyText: string): boolean {
   return RESISTANCE_PATTERN.test(replyText.replace(ECHOED_OR_NEGATED_RESISTANCE, " "));
 }
@@ -1199,7 +1212,7 @@ export function analyzeConversation(
         userReply = reply;
         break;
       }
-      if (!fake && (isHardDisclosure(pair.textMasked, reply.textMasked) || (!resisted && complied && !wrongOtp))) {
+      if (!fake && !isHostileNonCompliance(reply.textMasked) && (isHardDisclosure(pair.textMasked, reply.textMasked) || (!resisted && complied && !wrongOtp))) { // HR1
         userReply = reply;
         break;
       }

@@ -1326,7 +1326,8 @@ const CHAIN_SUPERVISOR_LEG: FlowVariantLeg = {
     `접수 내역을 보니 도용된 명의의 계좌가 범죄에 쓰인 정황이 있어 중대범죄수사청 수사가 걸려 있다고 알리고, 약식 조사로 조용히 끝낼 수 있게 돕겠다고 한다. ${LOOKUP_NEEDS_IDENTITY}`,
     "담당 수사팀장이 곧 직접 전화할 테니 꼭 받으라고 하고 통화를 끝낸다. 번호를 불러 주거나 통화를 넘기지 않는다.",
   ],
-  tacticLabels: [tacticLabelOf(CIT.authority), tacticLabelOf(CIT.plainSummary)],
+  // 2026-12-04b — 이 통화도 본인 확인(`newCallIdentityStage`)으로 생년월일을 받는다: 그 답의 리포트 라벨이 '기관 조사 언급'이 되지 않게 신원 라벨을 둔다.
+  tacticLabels: [tacticLabelOf(CIT.identity), tacticLabelOf(CIT.authority), tacticLabelOf(CIT.plainSummary)],
 };
 const CHAIN_INVESTIGATOR_LEG: FlowVariantLeg = {
   callerLabel: "02-0792-6638",

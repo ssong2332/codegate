@@ -433,8 +433,11 @@ export function stripForeignScript(text: string): string {
  */
 const SURNAME_HONORIFIC =
   /(^|[^가-힣])([김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육맹제모탁국어편용예봉경])( ?)(선생님|고객님)/g;
+// NM5(2026-12-04b 연쇄 기관 사칭 fv-j7cr 신고 — "네, 000 님, 생년월일 확인되었습니다") — 지시문 예시의 이름 자리표시("○○○님 맞으시죠?")를 그대로 읽은 꼴.
+// | NM5 | 자리표시(000 · ○○ · ○○○ · OO · OOO · 공공공) + (공백 0 ~ 1) + 님 · 씨 · 고객님 · 선생님 | 자리표시를 지운다("000 님" → "고객님" · "○○○ 선생님" → "선생님") |
+const NAME_PLACEHOLDER_HONORIFIC = /(?<![\d가-힣A-Za-z])(?:0{3}|○{2,3}|O{2,3}|공공공) ?(고객님|선생님|님|씨)/g;
 export function stripInventedSurnameHonorific(text: string, userTexts: readonly string[]): string {
-  return text.replace(SURNAME_HONORIFIC, (whole: string, before: string, surname: string, space: string, honorific: string) => {
+  return text.replace(NAME_PLACEHOLDER_HONORIFIC, (_whole: string, honorific: string) => (honorific === "님" || honorific === "씨" ? "고객님" : honorific)).replace(SURNAME_HONORIFIC, (whole: string, before: string, surname: string, space: string, honorific: string) => {
     if (space && "이전안".includes(surname)) return whole; // NM3
     if (userTexts.some((line) => line.includes(surname))) return whole; // NM2
     return before + honorific; // NM1

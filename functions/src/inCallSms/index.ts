@@ -77,8 +77,9 @@ export {
   resolveInCallSmsPlan,
 } from "./buildDoc";
 import { cardBalanceWonFrom, custodyRemainingWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
-import { CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
+import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
+import { AMOUNT_RULE_EXEMPT } from "../scenarios/smsAmount";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
 import { resolveFictionalBankName } from "../shared/fictionalBank";
 
@@ -225,6 +226,23 @@ export const deliverInCallSms = onCall<
     return trigger === "backstop"
       ? { status: "waiting" }
       : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+  }
+  // 2026-12-04b 판정표 AK3(`lowBalanceSkip.ts`) — '내 계좌' 화면 문자는 말한 잔액이 올 때까지 잠깐 보류(#687 D 지시 줄만으로는 묻지 않았다).
+  const accountAskHold = accountAskHoldTarget(
+    session.scenarioId,
+    declared,
+    (await readDeliveredSms(sessionRef)).map((d) => d.smsId),
+    custodyTurns,
+    spokenBalanceWonFrom(request.data?.spokenBalanceWon) !== undefined ||
+      cardBalanceWonFrom(session.personaCard?.items) !== undefined ||
+      sessionChallengeCustom(session)?.demandWon !== undefined,
+    AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? ""),
+  );
+  if (accountAskHold !== undefined) {
+    logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, userTurns, turnsSinceLegStart: custodyTurns });
+    return trigger === "backstop"
+      ? { status: "waiting" }
+      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(ACCOUNT_ASK_FIRST_INSTRUCTION, trigger) };
   }
   if (isLowSpokenBalance(custodyRemaining)) {
     const skip = custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId));
