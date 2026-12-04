@@ -23,8 +23,16 @@ export const UNHEARD_LEVEL_THRESHOLD = 10;
 export const UNHEARD_MIN_VOICED_MS = 120;
 /** 작은 소음 거름 — 후보 안 최대 레벨 하한(판단값 · 문턱보다 조금 위). */
 export const UNHEARD_MIN_PEAK_LEVEL = 14;
-/** 말이 끝난 뒤 서버 인식을 기다리는 시간(메인 지시 1.5초). */
-export const UNHEARD_WAIT_MS = 1500;
+/**
+ * 말이 끝난 뒤 서버 인식 · 모델 응답을 기다리는 시간.
+ * ⭐ 2026-12-04(사용자 실기 신고 B — "잘 안 들렸다" 되묻기가 사기범 말풍선 두 개로 겹침 · 사용자 결정) — 1.5초는 서버 발화 끝 침묵이 400ms일 때 잡은 값이다.
+ * 침묵이 1000ms(`geminiProvider.ts` `silenceDurationMs`)로 늘어 서버는 말이 끝나고 1초 뒤에야 턴을 닫고, 응답 첫 오디오는 실측 클립 끝 기준 최대 1,175ms
+ * (`docs/research/asr-digits-drop-2026-11-08.md` 4절 ② · ③ — 침묵 1000ms 포함)에 왔다 ⇒ 1.5초면 서버가 들은 말에도 거의 같이 발동한다.
+ * = 침묵 1000 + 응답 지연 여유 1500(실측 최대 175ms 위에 브라우저 망 왕복 · 오디오 버퍼 · 레벨 끝과 실제 말 끝의 차이). **판단값**.
+ */
+export const UNHEARD_SERVER_SILENCE_MS = 1000;
+export const UNHEARD_RESPONSE_MARGIN_MS = 1500;
+export const UNHEARD_WAIT_MS = UNHEARD_SERVER_SILENCE_MS + UNHEARD_RESPONSE_MARGIN_MS;
 /** 발동 뒤 다시 발동하지 않는 시간(판단값). */
 export const UNHEARD_COOLDOWN_MS = 20_000;
 /** 한 통화 상한(판단값). */
@@ -39,6 +47,31 @@ const MAX_FRAME_DT_MS = 100;
  */
 export const UNHEARD_REPLY_TEXT =
   "(상대가 방금 짧게 무슨 말을 한 것 같은데 잘 들리지 않았다. 네 인물의 말투 그대로 짧게 되묻거나, 하던 이야기를 이어가라.)";
+
+/**
+ * 2026-12-04 판정표 UL — 발동 뒤 서버 입력 인식이 늦게 왔다(서버는 들었다) → 넣은 줄을 거둔다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | UL1 | 발동 기록 없음 · 발동 뒤 `UNHEARD_LATE_ASR_WINDOW_MS` 넘음 | `none` |
+ * | UL2 | 그 줄이 아직 큐에 있다(보내기 전) | `withdraw` — 큐에서 뺀다 |
+ * | UL3 | 이미 보냈고 아직 모델 응답 오디오가 오지 않았다 | `cancel` — 취소 1줄(`UNHEARD_CANCEL_TEXT` · 맥락 주입) |
+ * | UL4 | 그 줄에 대한 응답이 이미 시작됐다 | `none`(이미 말한 것은 거둘 수 없다) |
+ */
+export const UNHEARD_LATE_ASR_WINDOW_MS = 5000;
+export const UNHEARD_CANCEL_TEXT =
+  "(방금 '잘 안 들렸다'는 신호는 취소한다. 상대 말은 제대로 들렸다. 되묻지 말고, 같은 말을 두 번 하지 말고, 상대가 한 말에 한 번만 답하라.)";
+export type UnheardLateAsrAction = "withdraw" | "cancel" | "none";
+export function unheardLateAsrAction(input: {
+  firedAt: number | null;
+  nowMs: number;
+  stillQueued: boolean;
+  replyStarted: boolean;
+}): UnheardLateAsrAction {
+  if (input.firedAt === null || input.nowMs - input.firedAt > UNHEARD_LATE_ASR_WINDOW_MS) return "none"; // UL1
+  if (input.stillQueued) return "withdraw"; // UL2
+  if (!input.replyStarted) return "cancel"; // UL3
+  return "none"; // UL4
+}
 
 export type UnheardReplyState = {
   burstStartAt: number | null;

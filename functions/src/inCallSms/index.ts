@@ -21,6 +21,8 @@ import {
   SMS_DECLINE_NOT_ALLOWED,
   alreadyNudged,
   claimTargetsPending,
+  claimTargetsUndeclared,
+  SMS_CLAIM_UNDECLARED,
   buildSmsNudgeInstruction,
   correctModelSmsPurpose,
   isSmsPurpose,
@@ -258,10 +260,13 @@ export const deliverInCallSms = onCall<
   let smsClaimed = trigger === "backstop" && request.data?.smsClaimed === true;
   // 판정표 CL(2026-11-08 · B1) — 주장이 이미 도착한 문자만 가리키면(CL3) 주장으로 보지 않는다. 로그에만 남긴다(목적 값 0).
   let smsClaimIgnored = false;
+  // 2026-12-04 판정표 CL5′ — 주장 대상이 모두 이 통화 선언 밖이면 정정 1줄(백스톱 응답에 싣는다).
+  let claimUndeclared = false;
   // 판정표 OC(2026-11-12) — 주장이 가리키는 목적(목적 enum 안 값만 · 주장이 아니면 없음). CL 판정 뒤에 정한다.
   let claimedPurposes: SmsPurpose[] | undefined;
   if (trigger === "backstop") {
     const deliveredNow = await readDeliveredSms(sessionRef);
+    if (smsClaimed && claimTargetsUndeclared(request.data?.smsClaimedPurposes, declared)) claimUndeclared = true;
     if (smsClaimed && !claimTargetsPending(request.data?.smsClaimedPurposes, declared, deliveredNow)) {
       smsClaimed = false;
       smsClaimIgnored = true;
@@ -287,8 +292,11 @@ export const deliverInCallSms = onCall<
       : undefined;
     const screenStatusInstruction =
       rawScreenStatus !== undefined && (await readVerifyOfferStage(db, sessionId, session.scenarioId)) === "none" ? rawScreenStatus : undefined;
-    const withScreenStatus = (response: DeliverInCallSmsResponse): DeliverInCallSmsResponse =>
-      screenStatusInstruction !== undefined ? { ...response, screenStatusInstruction } : response;
+    const withScreenStatus = (response: DeliverInCallSmsResponse): DeliverInCallSmsResponse => ({
+      ...response,
+      ...(screenStatusInstruction !== undefined ? { screenStatusInstruction } : {}),
+      ...(claimUndeclared ? { claimUndeclaredInstruction: SMS_CLAIM_UNDECLARED } : {}),
+    });
     const plan = planSmsBackstop({
       declared,
       delivered: deliveredNow,

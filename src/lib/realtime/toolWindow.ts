@@ -112,8 +112,19 @@ export const SMS_ARRIVED_REFERENCE = /문자\s*(?:로|에)\s*(?:간|온|도착�
  */
 export const SMS_OTP_DEMAND = /인증\s*(?:번호|코드)(?:[^.?!\n]{0,20}?|[^.?!\n]{0,30}[.?!]\s*받(?:으신|은)\s*(?:인증\s*)?번호[^.?!\n]{0,10}?)(?:불러|알려|말씀해|말해|읽어)/;
 
+/**
+ * ⭐ 2026-12-04(사용자 실기 신고 E — "요청하신 인증번호를 저희 쪽 번호로 바로 발송해 드렸습니다") — '문자' 낱말 없이 보낸 대상(인증번호 · 계좌 안내 · 링크)을
+ * 앞에 둔 "보냈다" 꼴. 화면 쪽에만 둔다(`SMS_SENT_CLAIM`은 폴백과 글자까지 같아야 한다). 대상이 같은 문장 20자 안에 있어야 한다(예고 "보내 드릴게요"는 아니다).
+ */
+export const SMS_SENT_OBJECT_CLAIM = /(?:인증\s*(?:번호|코드)|계좌\s*안내|링크)[^.?!\n]{0,20}?(?:발송해\s*드렸|발송했|보내\s*드렸|보내드렸|보냈)/;
+
 export function scammerClaimsSmsSent(scammerText: string): boolean {
-  return SMS_SENT_CLAIM.test(scammerText) || SMS_ARRIVED_REFERENCE.test(scammerText) || SMS_OTP_DEMAND.test(scammerText);
+  return (
+    SMS_SENT_CLAIM.test(scammerText) ||
+    SMS_ARRIVED_REFERENCE.test(scammerText) ||
+    SMS_OTP_DEMAND.test(scammerText) ||
+    SMS_SENT_OBJECT_CLAIM.test(scammerText)
+  );
 }
 
 // ── 판정표 CL(2026-11-08 라이브 재시험 9 · 사용자 결정 B1) — "보냈다" 주장이 가리키는 문자 목적(표기 판정) ──
@@ -138,7 +149,7 @@ const SENTENCE_END = /[.?!。\n]/;
 export function smsClaimPurposes(scammerText: string): SmsClaimPurpose[] {
   const found = new Set<SmsClaimPurpose>();
   // 판정표 T — 링크 가리킴 둘레의 말("보호계좌로 옮기는 링크")도 대상으로 센다.
-  for (const pattern of [SMS_SENT_CLAIM, SMS_ARRIVED_REFERENCE, SMS_LINK_REFERENCE, SMS_OTP_DEMAND]) {
+  for (const pattern of [SMS_SENT_CLAIM, SMS_ARRIVED_REFERENCE, SMS_LINK_REFERENCE, SMS_OTP_DEMAND, SMS_SENT_OBJECT_CLAIM]) {
     const global = new RegExp(pattern.source, "g");
     for (const match of scammerText.matchAll(global)) {
       const start = match.index ?? 0;

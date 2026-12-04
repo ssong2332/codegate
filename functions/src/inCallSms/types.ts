@@ -93,6 +93,8 @@ export type DeliverInCallSmsResponse = {
    * (서버 소유 · 맥락 주입). 클라는 주장 1건당 1회만 넣는다. 하한은 그대로다(문자는 게이트가 열리면 주장 간격으로 바로 간다).
    */
   claimNotYetInstruction?: string;
+  /** 2026-12-04 판정표 CL5′ — 백스톱 · "보냈다" 주장의 대상이 모두 이 통화 선언 밖일 때 정정 1줄(서버 소유 · 맥락 주입 · 주장 1건당 1회). */
+  claimUndeclaredInstruction?: string;
   /** §115 — `status==="none_pending"`이고 후속 단계까지 할 일을 마쳤을 때만(`planGoalWrapUp` = wrap_up). 마무리 지시 1줄(맥락 주입 · 1회). */
   wrapUpInstruction?: string;
   /**

@@ -20,6 +20,7 @@ import {
   resolveSessionScenarioPrompt,
   resolveVariantPrompt,
   withPlaceholderNames,
+  withStaffIdentity,
   type FlowVariant,
 } from "../flowVariants";
 import { SCENARIO_PROMPTS } from "../index";
@@ -577,8 +578,8 @@ test("[§142 레그 합성] 다통화 변형 — 레그마다 그 레그 페르�
     v.legs.forEach((leg, i) => {
       const resolved = resolveVariantPrompt(base, v, i);
       assert.equal(resolved.guardrailPreamble, base.guardrailPreamble, `${v.variantId}#${i}: 가드레일 변형 금지`);
-      // PR-B — 레그 페르소나 부재 = 시나리오 페르소나 재사용(기관 고급 검사 통화 1 · 3).
-      assert.ok(resolved.personaPrompt.startsWith(leg.personaPrompt ?? base.personaPrompt), `${v.variantId}#${i}: 레그 페르소나`);
+      // PR-B — 레그 페르소나 부재 = 시나리오 페르소나 재사용(기관 고급 검사 통화 1 · 3). 2026-12-04 판정표 SI — 화자 이름이 따로 있는 레그는 그 이름으로 바꾼 페르소나.
+      assert.ok(resolved.personaPrompt.startsWith(withStaffIdentity(leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity)), `${v.variantId}#${i}: 레그 페르소나`);
       for (const stage of leg.stages ?? []) assert.ok(resolved.personaPrompt.includes(stage), `${v.variantId}#${i}: 레그 단계`);
       // 다른 레그 고유 단계는 싣지 않는다.
       for (const other of v.legs) {

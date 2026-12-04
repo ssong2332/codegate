@@ -257,7 +257,8 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       // ⭐ 리뷰 M2 — 도구 선언과 같은 단일 술어(변형 기준 · 변형 부재 = 종전 `hasInCallSms`).
       inCallSmsEnabled: sessionDeclaresInCallSms(input.scenarioId, input.flowVariantId),
       // A-1 ② — 문자 예외 항목의 예시를 선언 목적만으로(호출부 3곳 같은 술어 · G63).
-      inCallSmsPurposes: sessionDeclaredSmsPurposes(input.scenarioId, input.flowVariantId),
+      // 2026-12-04 E — 다통화는 이 통화가 선언한 목적만(선언 밖 문자를 보냈다고 하지 않게 · 폴백 · 오프닝은 종전).
+      inCallSmsPurposes: sessionDeclaredSmsPurposes(input.scenarioId, input.flowVariantId, input.callLeg?.legIndex),
       // 2026-10-21 — 계좌 문자의 이체 링크(호출부 3곳 같은 술어 · G63).
       transferSmsLink: sessionTransferSmsOpensLanding(input.scenarioId, input.flowVariantId),
       // §142 · R7 — 다통화 변형은 창구 오퍼 없음(`sessionUsesVerifyIntercept`).

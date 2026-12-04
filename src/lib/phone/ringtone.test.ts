@@ -73,16 +73,23 @@ const isCallTo = (node: ts.Node, sf: ts.SourceFile, callee: string) =>
 function incomingAlertWiringViolations(code: string): string[] {
   const sf = sourceFile(code);
   const out: string[] = [];
+  // ⭐ 2026-12-04(사용자 결정 H — 다시 걸려 온 전화 화면도 벨 · 진동) — 시작 지점은 정확히 2곳: 첫 수신(`phase`) · 레그 수신(`legIncomingRinging`).
+  // 두 곳 모두 같은 규칙(수신이 아니면 첫 문장에서 빠짐 · cleanup stop · pagehide)을 지킨다.
   const starts = findAll(sf, (n) => isCallTo(n, sf, "startIncomingAlert"));
-  if (starts.length !== 1) return [`startIncomingAlert( 호출이 ${starts.length}회다(정확히 1회)`];
+  if (starts.length !== 2) return [`startIncomingAlert( 호출이 ${starts.length}회다(정확히 2회 — 첫 수신 · 레그 수신)`];
+  const firstIfs = [/phase !== "incoming"/, /^!legIncomingRinging$/];
+  starts.forEach((start, i) => {
   // 감싼 useEffect 콜백을 찾는다.
-  let node: ts.Node | undefined = starts[0].parent;
+  let node: ts.Node | undefined = start.parent;
   while (node && !(ts.isArrowFunction(node) && node.parent && isCallTo(node.parent, sf, "useEffect"))) node = node.parent;
-  if (!node || !ts.isArrowFunction(node) || !ts.isBlock(node.body)) return ["startIncomingAlert가 useEffect 콜백 안에 있지 않다"];
+  if (!node || !ts.isArrowFunction(node) || !ts.isBlock(node.body)) {
+    out.push("startIncomingAlert가 useEffect 콜백 안에 있지 않다");
+    return;
+  }
   const body = node.body;
   const first = body.statements[0];
-  if (!first || !ts.isIfStatement(first) || !/phase !== "incoming"/.test(first.expression.getText(sf))) {
-    out.push('그 effect의 첫 문장이 phase !== "incoming"일 때 빠지지 않는다');
+  if (!first || !ts.isIfStatement(first) || !firstIfs[i].test(first.expression.getText(sf))) {
+    out.push('그 effect의 첫 문장이 수신(phase !== "incoming" · !legIncomingRinging)이 아닐 때 빠지지 않는다');
   } else if (!ts.isReturnStatement(first.thenStatement) && !(ts.isBlock(first.thenStatement) && first.thenStatement.statements.some(ts.isReturnStatement))) {
     out.push("첫 if가 return하지 않는다");
   }
@@ -93,6 +100,9 @@ function incomingAlertWiringViolations(code: string): string[] {
   } else if (!findAll(cleanup, (n) => ts.isCallExpression(n) && /\.stop$/.test(n.expression.getText(sf))).length) {
     out.push("cleanup이 stop()을 부르지 않는다");
   }
+  // 이탈(pagehide)에서도 멈춘다.
+  if (!findAll(node, (n) => ts.isStringLiteral(n) && n.text === "pagehide").length) out.push("pagehide 정지가 없다");
+  });
   // handleAnswer 안의 즉시 정지.
   const answer = findAll(
     sf,
@@ -102,8 +112,6 @@ function incomingAlertWiringViolations(code: string): string[] {
   else if (!findAll(answer.initializer, (n) => ts.isCallExpression(n) && /\.stop$/.test(n.expression.getText(sf))).length) {
     out.push("handleAnswer가 벨을 즉시 멈추지 않는다");
   }
-  // 이탈(pagehide)에서도 멈춘다.
-  if (!findAll(node, (n) => ts.isStringLiteral(n) && n.text === "pagehide").length) out.push("pagehide 정지가 없다");
   return out;
 }
 

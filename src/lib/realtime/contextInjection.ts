@@ -38,6 +38,9 @@
  * `screenStatus` 행은 R1(#465 실측 · 실기기 "보안 앱 설치 그냥 통과되는데" · 메인 "권고대로")로 추가했다.
  * | `unknownBankReask` | 주거래 은행 답 판정표 UB — 사기범이 거래 은행을 물은 뒤 참가자 답에 처음 듣는 "○○은행"(`@/lib/bankapp/bankApp` `shouldReaskUnknownBank`) | 맥락 주입(`turnComplete:false`) · **G31 큐 밖** · 침묵 넛지 대상 아님 · 참가자 턴당 1회 |
  * `unknownBankReask` 행은 2026-12-02 사용자 결정("실제 은행 목록과 대조")으로 추가했다.
+ * | `unheardCancel` | 2026-12-04 판정표 UL3 — "잘 안 들렸다" 신호를 보낸 뒤 서버 입력 인식이 늦게 왔다(`unheardReply.ts` `UNHEARD_CANCEL_TEXT`) | 맥락 주입(`turnComplete:false`) · **G31 큐 밖** · 침묵 넛지 대상 아님 · 발동 1건당 1회 |
+ * | `otpCompare` | 2026-12-04 판정표 OV — 참가자가 인증번호를 말했다: 화면이 받은 문자 번호와 숫자로 대조한 결과 1줄(`otpVerdict.ts`) | 맥락 주입(`turnComplete:false`) · **G31 큐 밖** · 침묵 넛지 대상 아님 · 참가자 턴당 1회 |
+ * `unheardCancel` · `otpCompare` 행은 2026-12-04 사용자 결정(실기 신고 B · C 수정)으로 추가했다.
  */
 export type InstructionDelivery =
   | "smsAnnounce"
@@ -51,7 +54,9 @@ export type InstructionDelivery =
   | "landingSubmitted"
   | "installConsented"
   | "screenStatus"
-  | "unknownBankReask";
+  | "unknownBankReask"
+  | "unheardCancel"
+  | "otpCompare";
 
 /** G31 큐(`@/lib/verifyintercept` `PendingInstruction`) 항목 → 전달 방식. */
 export function deliveryForInstruction(item: {
@@ -115,7 +120,7 @@ export type SilenceNudgeReason = "smsAnnounce" | "landingSubmitted";
  * |---|---|---|---|
  * | N1 `smsAnnounce` | 예(종전 §82.4.2) | 8초 `SMS_MENTION_SILENCE_SEC` | `SILENCE_NUDGE_TEXT` |
  * | N2 `landingSubmitted`(보류 · 금 구매 · 출금 예약 · 이체 · 상품권 · 대출 신청 결과) | **예(신규)** | 4초 `SCREEN_RESULT_SILENCE_SEC` | `SCREEN_RESULT_NUDGE_TEXT` |
- * | N3 그 밖(`verifyAnnounce` · `speakerSwitch` · `smsNudge` · `confirmResult` · `verifyReconnectFailed` · `repeatBreak` · `chatDuringCall` · `installConsented` · `screenStatus` · `unknownBankReask`) | 아니오(종전) | — | — |
+ * | N3 그 밖(`verifyAnnounce` · `speakerSwitch` · `smsNudge` · `confirmResult` · `verifyReconnectFailed` · `repeatBreak` · `chatDuringCall` · `installConsented` · `screenStatus` · `unknownBankReask` · `unheardCancel` · `otpCompare`) | 아니오(종전) | — | — |
  */
 export const SILENCE_NUDGE_RULES: Readonly<Record<SilenceNudgeReason, { silenceSec: number; text: string }>> = {
   smsAnnounce: { silenceSec: SMS_MENTION_SILENCE_SEC, text: SILENCE_NUDGE_TEXT },

@@ -100,6 +100,7 @@ import {
 } from "@/lib/phone/ringtonePlayer";
 import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outputGain";
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
+import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
 import { screenWorkInProgress } from "@/lib/realtime/screenWork";
 import {
   SCREEN_OFF_COPY,
@@ -858,6 +859,12 @@ export default function SessionCallPage() {
   });
   // §140 판정표 4 — 조용한 재연결 뒤 대화 맥락으로 다시 넣을 전사(지금까지 전부 · 세션 컴포넌트가 읽기만 한다).
   const readTranscriptForResume = useCallback(() => transcriptRef.current, []);
+  // 2026-12-04 판정표 OV — 통화 세션이 참가자 발화와 대조할 인증번호(마지막 도착 문자가 인증번호일 때만).
+  const inCallSmsForOtpRef = useRef<InCallSmsView[]>([]);
+  useEffect(() => {
+    inCallSmsForOtpRef.current = inCallSms;
+  }, [inCallSms]);
+  const readOtpCompareCode = useCallback(() => otpCompareCodeFrom(inCallSmsForOtpRef.current), []);
   // §57.2 (6) 처방 D1 — 참가자가 "받기"를 누른 시각(클라 타임스탬프, `handleAnswer`에서 1회
   // 설정). 리포트 타임라인 라벨이 실제 발화 시각과 어긋나던 문제(T-1, `docs/Architecture.md`
   // §57.2)의 처방 — 각 전사 턴의 `atMs`(아래 `handleTranscriptTurn`)는 이 시각 기준 상대 ms다.
@@ -1401,6 +1408,11 @@ export default function SessionCallPage() {
         // R1(#465) — 아직 마치지 않은 화면이 있으면 남은 문자가 없어도 다음 발화에 다시 묻는다(화면 기록 줄이 매 발화 온다).
         if (result.status === "none_pending" && !result.screenStatusInstruction) state.nonePending = true;
         if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null) pushContextTurn(result.screenStatusInstruction, "screenStatus");
+        // 2026-12-04 판정표 CL5′ — 선언 밖 문자를 보냈다고 했다: 정정 1줄(주장 1건당 1회 · 상태 무관) 뒤 그 주장은 내린다(기다릴 문자가 없다).
+        if (result.claimUndeclaredInstruction && smsClaimPendingRef.current && !smsClaimCorrectedRef.current) {
+          enqueueTurnInstruction(result.claimUndeclaredInstruction, "sms", { smsNudge: true });
+          smsClaimPendingRef.current = false;
+        }
         // §115 — `goal_pending`도 남은 필수 문자가 없다는 뜻이라 "문자 보냈다" 주장을 내린다.
         if (result.status === "delivered" || result.status === "none_pending" || result.status === "goal_pending") smsClaimPendingRef.current = false;
         // §132.9 — 주장이 내려가면 정정 1회 표시도 초기화(다음 주장에 다시 1회).
@@ -2462,6 +2474,21 @@ export default function SessionCallPage() {
       if (incomingAlertRef.current === alert) incomingAlertRef.current = null;
     };
   }, [pageState, phase, deviceSkin.skin, voiceTalkDial, smsStart]);
+
+  // ⭐ 2026-12-04(사용자 실기 신고 H — 다시 걸려 온 전화 화면에서 벨 · 진동이 없었다 · 사용자 결정) — 레그 수신 화면(`legScreen.kind === "incoming"`)도
+  // 첫 수신과 같은 벨 · 진동. 받기(connecting) · 거절 · 종료(none) · 페이지 이탈은 아래 cleanup 하나로 멈춘다.
+  // ⛔ 통화 출력 컨텍스트(`primedCallAudioRef`)는 넘기지 않는다 — 알림은 멈출 때 컨텍스트를 닫는데, 그 컨텍스트는 다음 통화 연결에 쓴다.
+  const legIncomingRinging = legScreen.kind === "incoming";
+  useEffect(() => {
+    if (!legIncomingRinging) return;
+    const alert = startIncomingAlert(deviceSkin.skin);
+    const handlePageHide = () => alert.stop();
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      alert.stop();
+    };
+  }, [legIncomingRinging, deviceSkin.skin]);
 
   // §121(1)(UX D-154) — 보이스톡 발신 연출: 연결음(맡겨 받은 통화 출력 컨텍스트로) → `VOICE_TALK_CONNECT_MS` 뒤 상대가 받는다(= 받기와 같은
   // 처리 — 이 화면에는 받기 탭이 없어 대화방 탭에서 준비한 오디오를 넘겨받는다). 취소 중이면 받지 않는다.
@@ -3596,6 +3623,7 @@ export default function SessionCallPage() {
             onUserSpeakingChange={realtime.handleUserSpeakingChange}
             onTranscriptTurn={handleTranscriptTurn}
             readTranscript={readTranscriptForResume}
+            readOtpCompareCode={readOtpCompareCode}
             textMessage={textMessage}
             onScammerTurnComplete={handleScammerTurnComplete}
             onRelayGreetingSent={handleRelayGreetingSent}
