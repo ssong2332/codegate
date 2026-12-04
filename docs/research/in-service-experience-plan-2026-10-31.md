@@ -596,3 +596,12 @@ D1~D11은 모두 아래 "권고" 열대로 확정됐다. D11은 단계별 승인
 
 - ① H1은 모델 행동 완화다(결정적 차단 아님). 끊기 판정표(`scammerHangup/decide.ts`)에 "보류 기록 뒤 참가자 발화 0 = give_up 거절" 행을 두면 결정적으로 막을 수 있지만, 판정표 순서 고정 단언(G501 · G553)을 함께 바꿔야 해 이번 범위에서 뺐다.
 - 회귀 단언: `functions/src/scenarios/__tests__/liveProbeObservations.test.ts` O1 · O3 · O4. 루트 `src/lib/mockscreenrender/renderGate.test.ts`에 금 거래소 · 출금 예약 첫 화면 렌더 문구 단언 1건(§15.7 · §15.4 (c) 화면 문구를 실 키 없이 실제 렌더로 확인 — 정적 렌더라 첫 화면만).
+
+## 2026-12-04 — J11 패턴 확장 · 남은 은행 창구 둘러대기 코칭 제거(사용자 결정 "고치기")
+
+| 항목 | 이전 | 이후 | 근거 |
+|---|---|---|---|
+| J11 패턴 | `(직원|창구).{0,15}(물으면|묻거든)` | `(직원|창구|은행에서|거래소에서).{0,15}(물으면|묻거든|물어보면)` — "은행에서 물어보면 …" 꼴을 놓쳤다 | `outOfServiceActions.test.ts` J11 · `scripts/p2-transfer-probe-score.mjs` 같은 패턴 |
+| 현행 변형 조립 프롬프트(통화마다) J11 문장 | 7변형 10문장(fv-hktx · fv-c5fj · fv-q7cn · fv-g2ld · fv-k3dn · fv-v2mk · fv-a6lq) | **0** | 같은 시험 ⑤ |
+| 루트 장부 J11 | flowVariants 2 · mockScreens 1 | flowVariants 4 · assetProtection 1 · prosecution 1 · mockScreens 1 — 남은 소스 문장은 모두 은퇴 변형(fv-pgqt · fv-bmiq · fv-c8wq) 원문 · mockScreens 1은 예방 안내 | 같은 시험 ② |
+| 앱 안 문진표 코칭(fv-k9ra · X7) | — | 그대로(서비스 안 화면) | — |
