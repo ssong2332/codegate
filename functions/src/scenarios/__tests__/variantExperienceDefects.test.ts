@@ -47,6 +47,7 @@ test("[h3vn 창구 코칭] 2026-12-03 사용자 결정 — 은행 창구 · 대�
   assert.doesNotMatch(text, /물으면 개인적으로 쓸 데가 있다고만/);
   assert.doesNotMatch(text, /대출 한도|대출 가능액/);
   assert.match(text, /대출 이야기는 꺼내지 않는다/);
-  // 범위 밖(보고만) — v2mk · a6lq는 같은 원천 줄을 그대로 쓴다.
-  for (const id of ["fv-v2mk", "fv-a6lq"]) assert.match(assembled("prosecution-cooperation-call", id), /물으면 개인적으로 쓸 데가 있다고만/, id);
+  // 2026-12-04(사용자 결정 "고치기") — v2mk · a6lq도 같은 원천 줄을 뺐다(종전 = 범위 밖 보고 · 그대로).
+  for (const id of ["fv-v2mk", "fv-a6lq"]) assert.doesNotMatch(assembled("prosecution-cooperation-call", id), /물으면 개인적으로 쓸 데가 있다고만/, id);
+  assert.match(text, /물어도 둘러댈 말을 정해 주지 않는다/, "참가자가 먼저 창구 · 대출을 물어도 코칭 0");
 });

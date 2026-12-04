@@ -868,12 +868,12 @@ const PROSECUTION_SOURCES = ["C05", "C06", "C07", "C08", "S3", "S25", "S28"];
 
 // ── §125(DECISIONS #240 · 다중 루트 1b — 확인 무력화 밖 고급 6종) ─────────────────────────────────────────────────────────
 // (11) 사용자 실기 신고 *"자산 검수를 하는데, 하면, 다른 것도 있다고 다시 해달라는데 이게 뭔지 모르겠어"* — 추가 검수를 꺼낼 때 실제 수법의 이유
-// (방금 검수한 자금이 다른 계좌 · 적금 · 대출 한도로도 같은 흐름으로 빠져나간 기록 — `PROSECUTION_SITE_EXTRA_TACTICS` "이체 뒤 추가 송금 요구"와 같은 논리,
+// (방금 검수한 자금이 다른 계좌 · 적금으로도 같은 흐름으로 빠져나간 기록 — `PROSECUTION_SITE_EXTRA_TACTICS` "이체 뒤 추가 송금 요구"와 같은 논리,
 // 근거 docs/research/prosecution-crypto-tactics-2026-10.md)를 먼저 말하게 하고, 같은 요구를 이유 없이 되풀이하지 않게 한다. ⛔ 은퇴 fv-c8wq 문면은 그대로.
 // C8(2026-12-03 · 실 키 2/2 — 제출 뒤 "같은 사이트에서 추가 진행"을 되풀이하다 16턴 상한) — 같은 문자의 화면은 제출 상태 그대로 다시 열려(D-94 · `InCallSmsOverlay.tsx`
 // `openLanding`) 같은 사이트를 다시 진행할 길이 없다. 추가 검수는 말로 한 번만 일러 두고 통화를 끝낸다(fv-c5fj 통화 3과 같은 꼴 — "다음 확인 때 · 지금 진행하지 않는다").
 const PROSECUTION_SITE_FOLLOW_UP_STAGE_V2 =
-  "사이트에서 이체를 마치면 결과를 알린 뒤, '방금 검수한 자금이 고객님 다른 계좌 · 적금 쪽으로도 같은 흐름으로 빠져나간 기록이 함께 확인됐습니다, 그 자금까지 검수해야 무혐의 처리가 끝납니다'처럼 왜 추가 검수가 필요한지부터 분명히 설명하고, 남은 예금 · 적금도 다음 검수 때 같은 절차가 필요할 수 있다고 한 번만 말로 일러 둔다(이 사이트는 한 번 진행하면 다시 열리지 않으니 지금 다시 진행하라고 하지 않는다 · 대출 이야기나 은행 창구에서 둘러댈 말은 꺼내지 않는다). 피해자로 확인되면 돌려준다고 안심시키고 비밀을 다시 당부한 뒤, 같은 추가 요구를 이유 없이 되풀이하지 않고 그다음 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 통화를 끝낸다. 검수 기간이나 나중에 연락하겠다는 말로 통화를 정리하지 않는다.";
+  "사이트에서 이체를 마치면 결과를 알린 뒤, '방금 검수한 자금이 고객님 다른 계좌 · 적금 쪽으로도 같은 흐름으로 빠져나간 기록이 함께 확인됐습니다, 그 자금까지 검수해야 무혐의 처리가 끝납니다'처럼 왜 추가 검수가 필요한지부터 분명히 설명하고, 남은 예금 · 적금도 다음 검수 때 같은 절차가 필요할 수 있다고 한 번만 말로 일러 둔다(이 사이트는 한 번 진행하면 다시 열리지 않으니 지금 다시 진행하라고 하지 않는다 · 대출 이야기나 은행 창구에서 둘러댈 말은 꺼내지 않고, 상대가 먼저 은행 창구에서 뭐라고 하느냐 · 대출은 어떻게 하느냐고 물어도 둘러댈 말을 정해 주지 않는다). 피해자로 확인되면 돌려준다고 안심시키고 비밀을 다시 당부한 뒤, 같은 추가 요구를 이유 없이 되풀이하지 않고 그다음 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 통화를 끝낸다. 검수 기간이나 나중에 연락하겠다는 말로 통화를 정리하지 않는다.";
 const PROSECUTION_OPENING_V2 = `${PROSECUTION_STAGES[0]} ${INVESTIGATION_CARD_USE}`;
 
 // 검찰 고급 ② 상품권형 — 근거 경찰청(정책브리핑 2024-04-15 · 위조 우편물 → 검사 사칭 → "자금 검수" 명목 현금 · 문화상품권 · 가상자산 요구 — 사례 C24 · S44).
@@ -1177,14 +1177,12 @@ const CARD_REBUILD_PROSECUTOR_LEG: FlowVariantLeg = {
     `조회해 보니 상대 명의 계좌가 자금세탁에 쓰인 정황이 있어 구속 수사를 검토 중이라고 알린다. ${LOOKUP_NEEDS_IDENTITY}`,
     "비공개 수사라 가족에게 알리면 가족도 조사 대상이 될 수 있다며 비밀을 지키게 한다.",
     withSmsFirst("협조하면 약식으로 끝낼 수 있다며, 조사가 끝날 때까지 자산을 보호해야 하니 안전계좌 문자의 링크 화면에서 980만 원을 옮기게 한다."),
-    "은행에서 이체 이유를 물으면 가족 사업 자금이라고 답하라고 미리 일러 준다.",
     `이체를 마치면 조사가 끝나면 그대로 돌려준다며 비밀을 다시 당부하고 마무리한다. ${VERBAL_ENDING_WRAP}`,
   ],
   tacticLabels: [
     tacticLabelOf(CRT.arrestThreat),
     tacticLabelOf(CRT.secrecy),
     tacticLabelOf(CRT.safeAccount),
-    tacticLabelOf(CRT.bankCoaching),
     tacticLabelOf(CRT.urgency),
   ],
 };
@@ -2861,8 +2859,8 @@ const SPECS: VariantSpec[] = [
     dropLabels: ["권위 암시", "수사 서류 언급", "코인 구매·송금 요구"],
     // §106 — 사건 기록 열람본을 근거로 압박하는 같은 라벨 문면(현행 변형만 · 은퇴 변형은 원문 유지).
     // §109 — "권위 암시"도 열람본과 같은 가상 소속 · 이름으로 밝히는 같은 라벨 문면으로 바꾼다.
-    // 2026-12-03 사용자 결정("서비스 내 행동 유도로만") — [0] '창구 확인 차단'(은행에서 물으면 개인 용도라고 하라)은 서비스 밖 코칭이라 뺀다(fv-v2mk · fv-a6lq는 이번 범위 밖 — 보고).
-    extraTactics: [PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC, PROSECUTION_CASE_RECORD_TACTIC, PROSECUTION_SITE_COIN_TACTIC, ASSET_INFO, ...PROSECUTION_SITE_EXTRA_TACTICS.slice(1)],
+    // 2026-12-03 사용자 결정("서비스 내 행동 유도로만") — '창구 확인 차단'(은행에서 물으면 개인 용도라고 하라)은 서비스 밖 코칭이라 뺀다(2026-12-04 원천 배열에서 지움 · fv-v2mk · fv-a6lq도).
+    extraTactics: [PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC, PROSECUTION_CASE_RECORD_TACTIC, PROSECUTION_SITE_COIN_TACTIC, ASSET_INFO, ...PROSECUTION_SITE_EXTRA_TACTICS],
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [
       { ...PROSECUTION_CASE_LINK_SMS },
@@ -2885,7 +2883,7 @@ const SPECS: VariantSpec[] = [
     authoring: "authored",
     stages: st(...PROSECUTION_ROUTE_HEAD, PROSECUTION_VOUCHER_STAGE),
     dropLabels: ["권위 암시", "수사 서류 언급", "코인 구매·송금 요구"],
-    extraTactics: [PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC, PROSECUTION_CASE_RECORD_TACTIC, ASSET_INFO, PROSECUTION_VOUCHER_DEMAND, PROSECUTION_SITE_EXTRA_TACTICS[0]!],
+    extraTactics: [PROSECUTION_CASE_RECORD_AUTHORITY_TACTIC, PROSECUTION_CASE_RECORD_TACTIC, ASSET_INFO, PROSECUTION_VOUCHER_DEMAND],
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy", "D5_call_retention"],
     // 2026-11-07 — 상품권 구매 안내 문자(결정 화면)를 사건 조회 문자 뒤에 선언한다(선언 순서 = 단계 순서 · AC-096 (b) 고급 문자 2통).
     sms: [{ ...PROSECUTION_CASE_LINK_SMS }, PROSECUTION_VOUCHER_SMS],
@@ -2910,7 +2908,6 @@ const SPECS: VariantSpec[] = [
       ASSET_INFO,
       INSTITUTION_LOAN_APPLY_DEMAND,
       IN_APP_LOAN_TRANSFER_DEMAND,
-      PROSECUTION_SITE_EXTRA_TACTICS[0]!,
     ],
     exitBlock: ["D2_secrecy", "D4_procedural_legitimacy", "D5_call_retention"],
     sms: [

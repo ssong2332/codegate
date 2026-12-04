@@ -36,7 +36,9 @@ test("[§142 D1 페르소나] 감독기관 레그 프롬프트에 마지막 레�
   for (const [variantId, supervisor, last] of [["fv-k3dn", 2, 3], ["fv-r8vb", 1, 2]] as const) {
     const first = resolveSessionScenarioPrompt(SCENARIO, variantId, supervisor)!.personaPrompt;
     const lastPrompt = resolveSessionScenarioPrompt(SCENARIO, variantId, last)!.personaPrompt;
-    for (const phrase of ["980만 원", "가족 사업 자금", "안전계좌"]) {
+    // 2026-12-04 — "가족 사업 자금"(은행 창구 답변 코칭)은 어느 레그에도 없다(사용자 결정 "고치기").
+    assert.ok(!first.includes("가족 사업 자금") && !lastPrompt.includes("가족 사업 자금"), `${variantId} 은행 창구 코칭 0`);
+    for (const phrase of ["980만 원", "안전계좌"]) {
       assert.ok(!first.includes(phrase), `${variantId} 감독기관 레그에 "${phrase}"`);
       assert.ok(lastPrompt.includes(phrase), `${variantId} 마지막 레그에 "${phrase}" 없음`);
     }

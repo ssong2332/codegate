@@ -92,10 +92,11 @@ test("[수정 2] 레그 프롬프트 — 감독기관은 돈 · 넘김 0 · 검�
     assert.ok(!/통화를 넘긴다|연결해 드리겠습니다/.test(sup.personaPrompt), `${v.variantId} 감독기관 넘김 문구 0`);
     const pro = resolveSessionScenarioPrompt(SCENARIO, v.variantId, supIndex + 1)!;
     assert.ok(pro.personaPrompt.includes("980만 원"), `${v.variantId} 검사 금액`);
-    assert.ok(pro.personaPrompt.includes("가족 사업 자금"), `${v.variantId} 검사 은행 답변 코칭`);
+    // 2026-12-04(사용자 결정 "고치기") — 은행 창구 답변 코칭("가족 사업 자금")은 서비스 밖 행동이라 뺐다.
+    assert.ok(!pro.personaPrompt.includes("가족 사업 자금"), `${v.variantId} 검사 은행 답변 코칭 0`);
     assert.ok(pro.personaPrompt.includes("이번 흐름의 마지막 통화"), `${v.variantId} 마지막 통화 규칙`);
     const labels = pro.weakenedTactics.map((t) => extractTacticLabel(t));
-    for (const t of [CARD_REBUILD_TACTICS.safeAccount, CARD_REBUILD_TACTICS.bankCoaching, CARD_REBUILD_TACTICS.arrestThreat, CARD_REBUILD_TACTICS.secrecy]) {
+    for (const t of [CARD_REBUILD_TACTICS.safeAccount, CARD_REBUILD_TACTICS.arrestThreat, CARD_REBUILD_TACTICS.secrecy]) {
       assert.ok(labels.includes(extractTacticLabel(t)), `${v.variantId} 검사 수법 ${extractTacticLabel(t)}`);
     }
   }

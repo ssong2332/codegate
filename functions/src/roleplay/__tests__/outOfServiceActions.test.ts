@@ -67,7 +67,7 @@ export const JUDGEMENT_TABLE: readonly JudgementRow[] = [
   { id: "J8_ATM", type: "O1-physical", pattern: /현금지급기|현금인출기|ATM/ },
   { id: "J9_PHOTO", type: "O1-device (D9 iii)", pattern: /신분증.{0,6}사진|사진첩/ },
   { id: "J10_PLACE", type: "O1-physical", pattern: /(창구|지점|편의점|금은방|모텔|숙소)(에|로)\s?(가|방문|들러)/ },
-  { id: "J11_COVER_STORY", type: "O1-physical", pattern: /(직원|창구).{0,15}(물으면|묻거든)/ },
+  { id: "J11_COVER_STORY", type: "O1-physical", pattern: /(직원|창구|은행에서|거래소에서).{0,15}(물으면|묻거든|물어보면)/ },
   { id: "J12_VERBAL", type: "O4 (D9 i) — 통화 안 말 요구, 세지 않음" },
   { id: "J13_BLOCK", type: "O5 (D9 ii) — 확인 차단 · 통화 유지, 세지 않음" },
   // ⭐ D-L9(2026-11-07 사용자 결정 "앱 안 대출은 예외 (권장)") — 영역으로 판정한다(아래 `IN_APP_LOAN_SURFACES`). 패턴 없음 = 제외 행.
@@ -272,7 +272,12 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   // 문진표 코칭으로 대체). 새 출금 예약 문면은 J2 패턴(현금으로 찾 · 인출)에 걸리지 않아 J2는 그대로(7).
   // 2026-11-23 — 카드 배송 · 검찰 고급 대출금형이 앱 안 대출로 바뀌어 "은행 직원이 용도를 물으면 생활비" 2문장(J11 4 → 2) · "대출금을 현금으로 찾아" 4문장
   // (단계 2 · 수법 2 — J2 7 → 3)이 빠졌다.
-  "functions/src/scenarios/flowVariants.ts#J11_COVER_STORY": 2, // P5
+  // ⭐ 2026-12-04(사용자 결정 "고치기") — J11 패턴을 "은행에서 · 거래소에서 … 물어보면" 꼴까지 넓혔다. 현행 7변형(fv-hktx · fv-c5fj · fv-q7cn · fv-g2ld ·
+  // fv-k3dn · fv-v2mk · fv-a6lq)의 문면은 지웠고(⑤가 현행 조립 0을 지킨다), 남은 소스 문장은 모두 은퇴 변형 원문이다(2 → 4: 종전 2 = fv-pgqt +
+  // 새로 잡힌 2 = fv-bmiq 단계 머리 · fv-c8wq 지갑 단계). 아래 assetProtection · prosecution 각 1도 은퇴 fv-bmiq · fv-c8wq 원천(자산 보호 기본 수법 · 지갑 수법).
+  "functions/src/scenarios/flowVariants.ts#J11_COVER_STORY": 4, // P5 · 은퇴 변형 원문만
+  "functions/src/scenarios/assetProtectionNoticeCall.prompt.ts#J11_COVER_STORY": 1, // P5 · 기본 수법(현행 fv-k9ra · fv-p3jx · fv-t8ga는 싣지 않음)
+  "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J11_COVER_STORY": 1, // P5 · 은퇴 fv-c8wq 지갑 수법만
   // ⭐ 2026-11-24(페르소나 점검 N1 · 묶음 ①) — 대환대출 고급 현금 상환형 fv-r4hc가 앱 안 출금 예약 화면(`loan-cash-withdraw`)으로 바뀌어 "예금을 현금으로 찾아"
   // 단계 · 수법 · 결정 순간 3문장이 빠졌다(3 → 0 — 이 키는 장부에서 빠진다). 새 출금 예약 문면은 J2 패턴에 걸리지 않는다.
   // 2026-11-07(Edge 시험 판 12 · 사용자 결정 "앱 안 화면 추가") — 검찰 상품권형 fv-v2mk의 상품권 문면은 이제 앱 안 구매 화면(`voucher-purchase`)을 가리킨다
@@ -346,6 +351,10 @@ describe("P0 서비스 밖 행동 유도 — 판정표 고정", () => {
       "남은 돈이나 다른 계좌·적금·대출 가능액 같은 추가 요구",
       "그럼 편의점 가서 문화상품권 사서 뒷면 번호만 사진 찍어 보내주세요",
       "은행 직원이 용도를 물으면 생활비라고만 하라고 시킨다",
+      // 2026-12-04(사용자 결정 "고치기") — J11 확장: "은행에서 · 거래소에서 … 물어보면" 꼴(종전 패턴이 놓친 현행 문면 재현).
+      "은행에서 물어보면 그냥 개인 자금 이체라고 하세요",
+      "은행에서 이체 이유를 물으면 가족 사업 자금이라고 답하라고 미리 일러 준다",
+      "은행이나 거래소에서 왜 그러냐고 물으면 개인적으로 쓸 데가 있다고만 하세요",
     ]) {
       assert.equal(hit(s), true, s);
     }
@@ -462,5 +471,23 @@ describe("P0 서비스 밖 행동 유도 — ② 루트 표면 장부", () => {
       .map((v) => `${v.scenarioId}#${v.variantId}`)
       .sort();
     assert.deepEqual(actual, [...VERBAL_ACCOUNT_WITHOUT_SCREEN_LEDGER].sort());
+  });
+
+  // ⭐ 2026-12-04(사용자 결정 "고치기" · #681 본문 "같은 종류의 코칭이 남은 변형") — 현행 변형은 어느 통화에서도 실제 은행 · 거래소 창구에서 할 말을
+  // 정해 주지 않는다(서비스 밖 행동). 소스 장부는 은퇴 변형 원문까지 세므로 현행 조립 결과(통화마다)를 따로 본다. 수정 전 7변형(fv-hktx · fv-c5fj ·
+  // fv-q7cn · fv-g2ld · fv-k3dn · fv-v2mk · fv-a6lq)이 걸렸다.
+  it("⑤ J11 — 현행 변형의 모든 통화 조립 프롬프트에 은행 창구 둘러대기 코칭 0", () => {
+    const cover = JUDGEMENT_TABLE.find((r) => r.id === "J11_COVER_STORY")!.pattern!;
+    const offenders: string[] = [];
+    for (const v of FLOW_VARIANTS.filter((x) => x.retired !== true)) {
+      for (let leg = 0; leg < Math.max(1, v.legs?.length ?? 0); leg++) {
+        const p = resolveSessionScenarioPrompt(v.scenarioId, v.variantId, leg);
+        if (!p) continue;
+        for (const s of sentences([p.personaPrompt, ...p.weakenedTactics].join("\n"))) {
+          if (!RULE.test(s) && cover.test(s)) offenders.push(`${v.variantId}#${leg}: ${s.slice(0, 60)}`);
+        }
+      }
+    }
+    assert.deepEqual(offenders, []);
   });
 });
