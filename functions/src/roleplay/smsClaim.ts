@@ -16,7 +16,7 @@ import { gateOpensAtUserTurns, type DeliveredSmsRecord } from "../inCallSms/smsG
 import type { FlowVariantSms } from "../scenarios/flowVariants";
 
 export const SMS_SENT_CLAIM =
-  /문자(?:로)?\s*(?:를\s*)?(?:보내\s*드렸|보내드렸|보냈|보내\s*드린|보내드린|보낸|발송(?:해\s*드렸|해\s*드린|했|됐|한|된))|(?:보내\s*드린|보내드린|보낸|발송한|발송된|발송해\s*드린)\s*(?:문자|링크|안내|주소|인증\s*번호)/;
+  /문자(?:로)?\s*(?:를\s*)?(?:(?:다시|방금|지금|새로|또)\s*)?(?:보내\s*드렸|보내드렸|보냈|보내\s*드린|보내드린|보낸|발송(?:해\s*드렸|해\s*드린|했|됐|한|된))|(?:보내\s*드린|보내드린|보낸|발송한|발송된|발송해\s*드린)\s*(?:문자|링크|안내|주소|인증\s*번호)/;
 /** 문자 속 내용을 이미 있는 것으로 가리키는 꼴. */
 export const SMS_CONTENT_REFERENCE =
   /문자\s*(?:속|안|에\s*있는|에\s*온|에\s*적힌|에\s*찍힌|로\s*온|로\s*받으신|에\s*받으신)\s*(?:의\s*)?(?:링크|주소|안내|계좌|인증\s*(?:번호|코드))/;

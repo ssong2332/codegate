@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { CARD_R1_SMS_SENDER, INSTITUTION_LOAN_SMS_SENDER, IN_CALL_SMS, PERSONAL_CALL_NUMBER_SCENARIOS, SMS_SENDER_NUMBER } from "../inCallSms";
+import { CARD_R1_SMS_SENDER, CUSTODY_SMS_SENDER, INSTITUTION_LOAN_SMS_SENDER, IN_CALL_SMS, PERSONAL_CALL_NUMBER_SCENARIOS, SMS_SENDER_NUMBER } from "../inCallSms";
 
 const FICTIONAL_NUMBER = /^(?:02|0[3-6][1-5]|070)-0\d{3}-\d{4}$/;
 
@@ -31,7 +31,8 @@ test("[§104.10] 카탈로그 전 문자 — 자리표시 0000-0000 0 · 발신�
       // ⭐ PR-B — 입금 안내는 가상 캐피탈 대출센터 번호만(`INSTITUTION_LOAN_SMS_SENDER` — 사기범 번호 대화방에 묶이지 않는다). 2026-11-23 — 기관 사칭 · 카드 배송 ·
       // 검찰 고급이 같은 입금 안내 항목을 공유한다(시나리오 무관).
       const r1Sender =
-        scenarioId === "card-company-impersonation" ? CARD_R1_SMS_SENDER[item.smsId] : INSTITUTION_LOAN_SMS_SENDER[item.smsId];
+        (scenarioId === "card-company-impersonation" ? CARD_R1_SMS_SENDER[item.smsId] : INSTITUTION_LOAN_SMS_SENDER[item.smsId]) ??
+        CUSTODY_SMS_SENDER[item.smsId]; // 2026-12-04b — C6 후속 통화 보관 계좌 문자 = 다른 부서 번호
       if (r1Sender !== undefined) {
         assert.equal(item.senderLabel, r1Sender, item.smsId);
         assert.match(r1Sender, FICTIONAL_NUMBER, item.smsId);

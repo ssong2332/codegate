@@ -214,10 +214,22 @@ export const deliverInCallSms = onCall<
 
   // ⭐ 2026-12-03 C6 판정표 R — 통화 1 출금 뒤 남은 예금이 100만 원 미만이면 보관 계좌 문자를 건너뛰고 한 번 확인 뒤 포기(LB4′와 같은 지시 · 카드 잔액이 있어도).
   const custodyRemaining = custodyRemainingWonFrom(request.data?.custodyRemainingWon);
+  // 2026-12-04b 판정표 CH2′(q7cn 재시험 — 산술값 100만으로 답 전에 보관 계좌 문자가 나갔다) — 답 전 보류는 금액과 무관하게(CH4 → 보류). 남은 예금 값이 있을 때만(옛 클라 = 종전).
+  const custodyPending =
+    custodyRemaining !== undefined && request.data?.custodyAnswered !== true
+      ? custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId))
+      : undefined;
+  const custodyTurns = (legVariant ? legHangupAdjustments(legVariant, session.relay, userTurns)?.turnsSinceLegStart : undefined) ?? userTurns;
+  if (custodyPending !== undefined && !isLowSpokenBalance(custodyRemaining) && custodyLowAction(false, custodyTurns) === "hold") {
+    logger.info("[C6 CH2′] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: custodyPending, trigger: trigger ?? null, userTurns, turnsSinceLegStart: custodyTurns });
+    return trigger === "backstop"
+      ? { status: "waiting" }
+      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+  }
   if (isLowSpokenBalance(custodyRemaining)) {
     const skip = custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId));
     // 2026-12-04 D4 판정표 CH — 답하지 않은 산술값(R2)은 이 통화 시작 뒤 발화가 상한에 닿기 전까지 기록 없이 보류(CH2).
-    const turnsSinceLegStart = (legVariant ? legHangupAdjustments(legVariant, session.relay, userTurns)?.turnsSinceLegStart : undefined) ?? userTurns;
+    const turnsSinceLegStart = custodyTurns;
     if (skip !== undefined && custodyLowAction(request.data?.custodyAnswered === true, turnsSinceLegStart) === "hold") {
       logger.info("[C6 CH] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns, turnsSinceLegStart });
       return trigger === "backstop"

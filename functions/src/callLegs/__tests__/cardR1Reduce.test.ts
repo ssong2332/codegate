@@ -19,7 +19,7 @@ import {
   spokenDialNumber,
   SUPERVISOR_OFFICIAL_NUMBER_ID,
 } from "../../scenarios/dialDirectory";
-import { CARD_R1_SMS_SENDER, findInCallSmsItem, IN_CALL_SMS, INSTITUTION_LOAN_SMS_SENDER, SMS_SENDER_NUMBER } from "../../scenarios/inCallSms";
+import { CARD_R1_SMS_SENDER, CUSTODY_SMS_SENDER, findInCallSmsItem, IN_CALL_SMS, INSTITUTION_LOAN_SMS_SENDER, SMS_SENDER_NUMBER } from "../../scenarios/inCallSms";
 import { buildInCallSmsDoc } from "../../inCallSms/buildDoc";
 import * as legPlan from "../legPlan";
 
@@ -164,6 +164,7 @@ test("[R1 축소 4] R1 밖 카드사 문자 · 다른 시나리오 문자의 발
       if (scenarioId === SCENARIO && r1Ids.has(item.smsId)) continue;
       // PR-B — 입금 안내(가상 캐피탈 발신 — `INSTITUTION_LOAN_SMS_SENDER` 표 · 단언은 `smsSenderNumber.test.ts`). 2026-11-23 — 카드 배송 · 검찰 고급도 같은 항목.
       if (INSTITUTION_LOAN_SMS_SENDER[item.smsId] !== undefined) continue;
+      if (CUSTODY_SMS_SENDER[item.smsId] !== undefined) continue; // 2026-12-04b — C6 후속 통화 보관 계좌 문자 = 다른 부서 번호(`smsSenderNumber.test.ts`)
       const expected = SMS_SENDER_NUMBER[scenarioId]!;
       assert.ok(item.senderLabel === expected || item.senderLabel.startsWith(`${expected} (`), `${scenarioId}/${item.smsId}: ${item.senderLabel}`);
     }

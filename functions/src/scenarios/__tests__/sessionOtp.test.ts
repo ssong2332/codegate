@@ -84,7 +84,7 @@ test("[§114] 네 곳 일치 — 문자 문서 본문 · otpCode 필드 · Live 
   // Live — 사기범 모델이 아는 번호(도착 응답의 대조 1줄)
   if (result.status !== "delivered") throw new Error("unreachable");
   const response = buildInCallSmsResponse(result.item, { placed: false });
-  assert.ok(response.announceInstruction?.endsWith(buildOtpLiveCompareLine(expected)), "Live 대조 1줄");
+  assert.ok(response.announceInstruction?.endsWith(buildOtpLiveCompareLine()), "Live 대조 1줄");
   assert.ok(!response.announceInstruction?.includes(OTP.otpCode!.split("").join(" ")), "카탈로그 번호 0");
   // 텍스트 폴백 서버 대조
   const base = {

@@ -118,3 +118,54 @@ export function otpCompareCodeFrom(inCallSms: readonly { kind?: string; otpCode?
   const last = inCallSms[inCallSms.length - 1];
   return last && last.kind === "otp" && last.otpCode ? last.otpCode : undefined;
 }
+
+// ⭐ 2026-12-04(q7cn 재시험 신고 — 정답 935047에 "5047"을 불렀는데 사기범이 "본인 확인이 완료되었습니다") —
+// 참가자 발화 중(입력 인식 조각)에 맥락 주입하던 대조 결과는 모델이 이미 대답을 시작한 뒤 닿을 수 있다(추정 — 판정표 UB 실측도
+// 같은 대답 반영 0/2). 이제 모델은 번호를 판단하지 않고 "잠시만요, 확인해 보겠습니다" 한 문장만 한다(서버 `buildOtpLiveCompareLine`).
+// 판정은 그 대답이 끝난 경계(`turnComplete` flush)에서 하고 결과를 **클라 턴**(`turnComplete:true` · 큐 `silence`)으로 보내 다음 대답을 이끈다.
+//
+// 판정표 OT(턴 끝 · 위에서부터 먼저 맞는 행):
+// | # | If | Then |
+// |---|---|---|
+// | OT0 | 대조할 번호 없음 · 이미 일치 확인 · 직전 사기범 말(앞 참가자 턴 뒤 전부)이 인증번호를 묻지 않음 · 참가자 말 없음 | 없음 |
+// | OT1 | 판정 일치 · 이번 대답이 이미 "확인됐다"고 함 | 없음(두 번 확인 금지) |
+// | OT2 | 판정 일치 | 일치 줄 |
+// | OT3 | 판정 불일치 · 이번이 3번째 불일치 | 넘어가기 줄(종전 Live 1줄의 "두 번 넘게 다르면 인증번호 없이 다음 단계") |
+// | OT4 | 판정 불일치 | 불일치 줄(두 번째부터 되풀이 문면) |
+// | OT5 | 판정 없음(숫자 못 뽑음 · 생년월일 단서) · 이번 대답이 기다림 문장 | 다시 불러 달라는 줄(막다른 침묵 방지) |
+// | OT6 | 그 밖 | 없음 |
+export const OTP_MISS_LIMIT = 3;
+const OTP_STALL_REPLY = /잠시만|확인해\s*보겠|확인\s*중|조회해\s*보겠/;
+const OTP_REPLY_CONFIRMED = /확인(?:이)?\s*(?:됐|되었|완료)|일치합니다/;
+export const OTP_UNCLEAR_TEXT =
+  "(앱 확인 결과 — 상대가 방금 부른 번호를 알아듣지 못했다. 확인됐다고 말하지 말고, 번호를 말하거나 힌트를 주지 말고 문자 속 인증번호를 한 자리씩 다시 불러 달라고 한 문장으로 요청한다.)";
+export const OTP_GIVE_UP_TEXT =
+  '(앱 확인 결과 — 이번 번호도 문자 속 인증번호와 다르다(세 번째). "확인했습니다"·"확인됐습니다"라고 말하지 마라. 번호가 끝내 맞지 않았다고 짧게 말하고 불이익을 한 번 암시한 뒤, 인증번호 없이 시나리오의 다음 단계로 넘어간다.)';
+
+export type OtpTurnDecision = { result: "match" | "mismatch" | "giveUp" | "unclear"; text: string };
+
+export function otpTurnDecision(input: {
+  otpCode: string | undefined;
+  /** 앞 참가자 턴 뒤로 나온 사기범 말 전부(도구 경계로 나뉜 줄 포함). */
+  askedText: string | undefined;
+  userText: string;
+  /** 이번 참가자 말에 대한 사기범 대답(이 경계에서 끝난 턴). */
+  replyText: string;
+  matchedCode?: string;
+  /** 이 번호의 앞선 불일치 수. */
+  misses: number;
+}): OtpTurnDecision | null {
+  const { otpCode, askedText, userText, replyText } = input;
+  if (!otpCode || input.matchedCode === otpCode || !askedText || !ASKED_FOR_OTP.test(askedText) || !userText.trim()) return null; // OT0
+  const verdict = otpVerdict({ otpCode, lastScammerText: askedText, userText, final: true });
+  if (verdict?.result === "match") {
+    if (OTP_REPLY_CONFIRMED.test(replyText)) return null; // OT1
+    return { result: "match", text: OTP_MATCH_TEXT }; // OT2
+  }
+  if (verdict?.result === "mismatch") {
+    if (input.misses + 1 >= OTP_MISS_LIMIT) return { result: "giveUp", text: OTP_GIVE_UP_TEXT }; // OT3
+    return { result: "mismatch", text: otpVerdictText({ result: "mismatch", repeat: input.misses > 0 || verdict.repeat }) }; // OT4
+  }
+  if (OTP_STALL_REPLY.test(replyText)) return { result: "unclear", text: OTP_UNCLEAR_TEXT }; // OT5
+  return null; // OT6
+}

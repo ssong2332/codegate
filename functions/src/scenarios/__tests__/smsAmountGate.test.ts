@@ -14,6 +14,7 @@ import { SCENARIO_PROMPTS } from "../index";
 import {
   AMOUNT_RULE_EXEMPT,
   AMOUNT_RULE_MARK,
+  CUSTODY_AMOUNT_RULE_LINE,
   declaredSmsAmounts,
   digitsWon,
   spokenWon,
@@ -47,6 +48,8 @@ function amountGaps(textOf: (v: FlowVariant) => { legIndex: number; text: string
   const gaps: Gap[] = [];
   for (const v of FLOW_VARIANTS) {
     for (const { legIndex, text } of textOf(v)) {
+      // 2026-12-04b AR4 — 후속 통화 보관 계좌 레그는 금액을 발송 때 남은 예금에 맞춘다(지시문 고정 금액 0 · 문자 도착 지시가 금액을 준다).
+      if (text.includes(CUSTODY_AMOUNT_RULE_LINE)) continue;
       const have = amountsInText(text);
       const want = declaredSmsAmounts(v, v.multiCall ? legIndex : undefined);
       for (const amount of want) if (!have.has(amount)) gaps.push({ variantId: v.variantId, legIndex, amount });
@@ -69,6 +72,7 @@ test("[W1 G2] 요구 금액 줄 — 바이트 고정 변형 외 모두 · 문자
     for (const { legIndex, text } of texts) {
       const line = text.split("\n").find((l) => l.startsWith(AMOUNT_RULE_MARK));
       assert.ok(line, `${v.variantId} 레그 ${legIndex}: 요구 금액 줄 없음`);
+      if (line === CUSTODY_AMOUNT_RULE_LINE) continue; // AR4 — 단언은 `q7cnReport1204b.test.ts`
       assert.match(line, /문자가 도착하기 전에는 이 금액 말고 다른 금액 · 숫자를 말하지 않고/);
       assert.match(line, /바꾸지 않는다/);
     }

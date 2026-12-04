@@ -92,7 +92,7 @@ export type ShouldRequestSmsBackstopInput = {
 // ⚠️ 표기를 본다(의미 아님). 오탐 비용 = 이미 열린 게이트의 필수 문자가 몇 발화 일찍 오는 것뿐이다(없는 문자를 만들지 않는다).
 // ⭐ §126 — 운영 실기(2026-10-24) 문장 *"방금 문자로 발송해 드린 인증번호"*를 놓쳤다("발송해 드린" · 대상 "인증번호" 없음) ⇒ 두 꼴을 더했다.
 export const SMS_SENT_CLAIM =
-  /문자(?:로)?\s*(?:를\s*)?(?:보내\s*드렸|보내드렸|보냈|보내\s*드린|보내드린|보낸|발송(?:해\s*드렸|해\s*드린|했|됐|한|된))|(?:보내\s*드린|보내드린|보낸|발송한|발송된|발송해\s*드린)\s*(?:문자|링크|안내|주소|인증\s*번호)/;
+  /문자(?:로)?\s*(?:를\s*)?(?:(?:다시|방금|지금|새로|또)\s*)?(?:보내\s*드렸|보내드렸|보냈|보내\s*드린|보내드린|보낸|발송(?:해\s*드렸|해\s*드린|했|됐|한|된))|(?:보내\s*드린|보내드린|보낸|발송한|발송된|발송해\s*드린)\s*(?:문자|링크|안내|주소|인증\s*번호)/;
 /**
  * ⭐ 2026-11-08(라이브 재시험 8 · 사용자 결정 A1) — 이미 와 있는 문자 속 내용을 가리키는 꼴("문자로 간 인증번호" · "문자에 온 계좌").
  * 위 `SMS_SENT_CLAIM`(폴백 `roleplay/smsClaim.ts`와 글자까지 같아야 한다)은 건드리지 않고 화면 쪽에만 더한다. 대상은 목적을 판정할 수 있는 말
@@ -139,7 +139,7 @@ export function scammerClaimsSmsSent(scammerText: string): boolean {
 export type SmsClaimPurpose = "identity" | "transfer" | "link";
 const CLAIM_PURPOSE_WORDS: ReadonlyArray<readonly [SmsClaimPurpose, RegExp]> = [
   ["identity", /인증\s*(?:번호|코드|문자)|확인\s*번호/],
-  ["transfer", /계좌|이체|입금|송금|출금|거래소/],
+  ["transfer", /계좌|이체|입금|송금|출금|거래소|은행\s*화면|예약/],
   ["link", /앱|어플|설치|사이트|신청/],
 ];
 const CLAIM_WINDOW_BEFORE = 15;

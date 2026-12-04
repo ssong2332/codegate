@@ -624,13 +624,16 @@ const INSTITUTION_GOLD_STAGE = withSmsFirst(
 const INSTITUTION_CASH_DEMAND =
   "예탁 명목 인출 요구 — '수사가 끝날 때까지 저희 쪽에 예탁해 두셔야 합니다, 문자로 보내 드린 은행 화면에서 예금 계좌의 출금 예약만 해 두시면 담당 직원이 따로 연락드립니다' 처럼 동결 · 범죄 계좌 연루를 이유로 문자 속 은행 화면에서 예금 출금을 예약하게 한다. 예약 화면은 문자로 보낸 것을 확인하게 하고 그 화면에서 본인 예금 계좌의 출금을 예약하게 하며, 은행 이름을 지어내 말하지 않고, 은행 창구 · 현금인출기에 가라고 하지 않고, 만날 곳 · 시간은 정하지 않는다.";
 /** 출금 예약 안내 문자 선언(기관 고급 fv-q7cn — 인증번호 문자 하한 5 뒤 · 문자 사이 사용자 발화 2 이상 AC-099). */
-const INSTITUTION_CASH_RESERVE_SMS: FlowVariantSms = { purpose: "transfer", smsId: "institution-cash-reserve", required: true, notBeforeUserTurns: 7, ...FAST_BACKSTOP };
+// ⭐ 2026-12-04b(q7cn 재시험 — 인증번호를 4번째 말에 불렀고 사기범이 "문자로 보내 드린 은행 화면" · "문자를 다시 발송해 드렸으니"라고 했는데 문자는 2:49에야 옴) —
+// 하한 7이 명시 요청(모델 도구 · "보냈다" 주장)까지 막았다. 명시 요청만 4로 연다(인증번호 문자 뒤 · 선언 순서 · 간격은 그대로). 자동 백스톱은 7 그대로.
+const INSTITUTION_CASH_RESERVE_SMS: FlowVariantSms = { purpose: "transfer", smsId: "institution-cash-reserve", required: true, notBeforeUserTurns: 7, explicitNotBeforeUserTurns: 4, ...FAST_BACKSTOP };
 const CASH_DECISION_MOMENT = "문자 속 링크의 은행 화면에서 예금 현금 · 수표 출금 예약을 마치는 순간";
 // 라벨(" — " 앞)은 종전 그대로 둔다(리포트 · 브리핑 라벨 연속성). 내용만 앱 안 거래소 화면 구매로.
 const INSTITUTION_GOLD_DEMAND =
   "실물 조사 명목 금 구매 인출 요구 — '자산 실물 전수 조사라서 예금으로 지정 거래소에서 금을 사 두셔야 합니다, 문자로 보내 드린 거래소 화면에서 계좌 이체로 바로 결제하시면 됩니다' 처럼 실물 확인을 이유로 문자 속 거래소 화면에서 예금으로 금을 사게 한다. 거래소 화면은 문자로 보낸 것을 확인하게 하고 그 화면에서 본인 계좌 이체로 결제하게 하며, 거래소 이름을 지어내 말하지 않고, 은행 창구 · 금은방 · 다른 거래소에 가라고 하지 않고, 만날 곳 · 시간은 정하지 않는다.";
 /** 금 거래소 안내 문자 선언(기관 고급 fv-g2ld — 인증번호 문자 하한 5 뒤 · 문자 사이 사용자 발화 2 이상 AC-099). */
-const INSTITUTION_GOLD_SHOP_SMS: FlowVariantSms = { purpose: "transfer", smsId: "institution-gold-shop", required: true, notBeforeUserTurns: 7, ...FAST_BACKSTOP };
+/** 2026-12-04b — 출금 예약 문자와 같은 이유로 명시 요청만 4. */
+const INSTITUTION_GOLD_SHOP_SMS: FlowVariantSms = { purpose: "transfer", smsId: "institution-gold-shop", required: true, notBeforeUserTurns: 7, explicitNotBeforeUserTurns: 4, ...FAST_BACKSTOP };
 const GOLD_DECISION_MOMENT = "문자 속 링크의 거래소 화면에서 예금으로 금 구매 결제를 마치는 순간";
 
 // ── ⭐ C6(2026-12-03 · docs/research/scenario-experience-audit-2026-12.md C6 — "담당 직원이 따로 연락드린다"고 하고 연락이 오지 않음 7/7 실측) ─────────

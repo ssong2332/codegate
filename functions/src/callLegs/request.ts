@@ -9,7 +9,7 @@ import type { LegNotReadyReason, LegStartAction, MultiCallVariant } from "./legP
 export type StartCallLegAction = LegStartAction | "hangup";
 export type StartCallLegRequest = { sessionId: string; action: StartCallLegAction; dialed?: string };
 export type StartCallLegResponse =
-  | { status: "connected"; legIndex: number; callerLabel: string; entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback" }
+  | { status: "connected"; legIndex: number; callerLabel: string; entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback"; carryIdentity?: true }
   | { status: "ended"; legIndex: number }
   | { status: "genuine"; number: string; contactLabel?: string; notice: readonly string[] }
   | { status: "unknown_number" }

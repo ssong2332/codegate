@@ -112,6 +112,8 @@ export const startCallLeg = onCall<StartCallLegRequest, Promise<StartCallLegResp
         callerLabel: plan.leg.callerLabel,
         entry: plan.entry,
         ...(plan.rejoin ? { rejoin: plan.rejoin } : {}),
+        // 2026-12-04b 판정표 PI — C6 후속 통화 '담당 직원' 레그만 화면이 앞 통화 본인 확인 문답 메모를 넣는다(`src/lib/callLegs/priorIdentity.ts`).
+        ...(plan.leg.staffIdentity ? { carryIdentity: true as const } : {}),
       };
     case "genuine":
       return {

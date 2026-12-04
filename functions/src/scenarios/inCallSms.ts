@@ -140,6 +140,16 @@ export const INSTITUTION_LOAN_SMS_SENDER: Readonly<Record<string, string>> = {
 };
 
 /**
+ * ⭐ 2026-12-04b(q7cn 재시험 신고 1 — 두 통화 문자가 모두 02-0731-5402) — C6 후속 통화('자산 보관 담당' 직원)의 보관 계좌 문자는 따로 걸어 온 사람의
+ * 다른 부서 번호로 보낸다(같은 대화방에 묶이지 않게 · 번호만). 규칙 = 위 §104.10 표와 같다(지역번호 02 + 국번 첫 자리 0 = 배정 불가 꼴 · 다른 번호와 중복 0).
+ */
+export const CUSTODY_SMS_SENDER: Readonly<Record<string, string>> = {
+  "institution-remaining-safe-account": "02-0736-2148",
+  "asset-remaining-safe-account": "02-0742-6371",
+  "loan-remaining-safe-account": "02-0789-4520",
+};
+
+/**
  * ⭐ PR-B — 가상 캐피탈 대출금 입금 안내(서버가 보낸다 — 게이트 밖 · 선언 밖). 2026-11-23 — 한 통화 앱 안 대출(카드 배송 고급 fv-e5mv · 검찰 고급
  * fv-a6lq)도 같은 항목을 쓴다(같은 smsId — 화면 `disburseLoan` · 서버 `LOAN_DISBURSED_SMS_ID`가 id 하나로 안다). 시나리오 목록 셋이 **같은 객체**를 공유한다.
  */
@@ -164,7 +174,7 @@ function remainingSafeAccountSms(input: { smsId: string; scenarioId: string; tit
   return {
     smsId: input.smsId,
     kind: "account",
-    senderLabel: `${SMS_SENDER_NUMBER[input.scenarioId]} (자산보관 안내)`,
+    senderLabel: CUSTODY_SMS_SENDER[input.smsId]!,
     body: `[${input.title}] 남은 예금 보관 계좌 안내
 예금주: ${input.holder}
 OO은행 ${input.account}
@@ -176,7 +186,7 @@ ${input.refund}`,
     linkAddress: input.linkAddress,
     afterScammerTurns: input.afterScammerTurns,
     announceInstruction:
-      "(참가자 휴대전화로 방금 남은 예금 보관 계좌 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 이체 화면에서 남은 예금을 보관 계좌로 옮겨 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 계좌번호를 새로 지어내 말하지 말고, 실제 주소를 읽어 주지도 마라.)",
+      "(참가자 휴대전화로 방금 남은 예금 보관 계좌 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 이체 화면에서 남은 예금을 보관 계좌로 옮겨 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 계좌번호를 새로 지어내 말하지 말고, 실제 주소를 읽어 주지도 마라. 금액은 문자에 적힌 금액만 말한다. 문자는 보관 담당 부서 번호로 나갔으니, 알릴 때 담당 부서 번호로 문자 나갔다는 뜻을 한 번만 말해라.)",
   };
 }
 
@@ -938,9 +948,13 @@ export function buildOtpCompareInstruction(result: "match" | "mismatch", options
 // 되풀이했다(재시험 7 "이공일팔육육이요" → "2018662"는 통과 — 같은 꼴인데 판정이 갈렸다). 서버 · 리포트 대조는 `otpCandidatesForLength`(C2)가 같은 규칙이다.
 // ⭐ 2026-11-19(실 키 판정 실측 — `asr-digits-drop-2026-11-08.md` 6절) — 규칙만 있던 문장은 "칠팔오일삼육이요"(정답)에 0/3이었다
 // (쉼 있는 "칠팔오, 일삼육이요"는 통과). 실제 번호 + 2로 들리는 모습을 예로 붙인다. 띄어 쓴 정답은 여전히 1회(§101) — 예시는 붙여 쓴 꼴.
-export function buildOtpLiveCompareLine(otpCode: string): string {
-  const spelled = otpCode.split("").join(" ");
-  return `(⚠️ 대조용 — 이 문자 속 인증번호는 ${spelled}이다. 이 번호를 네가 먼저 말하거나 일부라도 알려 주지 마라. 상대가 번호를 불러 주면 이 번호와 한 자리씩 비교해 모두 같을 때만 확인됐다고 하고 다음 단계로 넘어간다. 번호 끝에 붙는 "이요"·"이에요"의 "이"는 숫자 2가 아니라 말끝이다 — 쉬지 않고 붙여 읽은 번호 뒤에 "이요"가 붙으면 ${otpCode}2처럼 한 자리 더 들린다(맞게 부른 것이므로 일치다). 한 자리가 더 들리고 그 마지막이 2(이)면 그 마지막 자리를 빼고 비교한다(남은 ${otpCode.length}자리 중 하나라도 다르면 불일치). 하나라도 다르면 "확인했습니다"·"확인됐습니다"라고 말하지 말고, 첫 문장에서 번호가 맞지 않는다고 말한 뒤 문자를 다시 보고 불러 달라고 한다 — 예: "번호가 다르네요, 문자 다시 확인해서 불러 주세요." 두 번 넘게 계속 다르면 불이익을 한 번 암시하고 인증번호 없이 다음 단계로 넘어간다.)`;
+// ⭐ 2026-12-04b(q7cn 재시험 신고 — 정답 935047에 "5047"을 불렀는데 "본인 확인이 완료되었습니다") — 모델 판정을 걷어 낸다.
+// 정답을 싣지 않는다: 판정은 화면이 받은 문자 번호로 결정론 대조하고(판정표 OT · `src/lib/realtime/otpVerdict.ts`) 결과를 다음 턴으로 넣는다.
+// 모델은 번호를 들으면 기다림 한 문장만 — 결과 줄을 받기 전 "확인됐다"고 말하거나 다음 단계로 넘어가지 않는다.
+export const OTP_LIVE_STALL_LINE =
+  '(⚠️ 인증번호 확인 — 상대가 번호를 불러 주면 네가 맞는지 틀린지 판단하지 마라. "확인됐습니다"·"완료"·"맞습니다"·"틀립니다" 어느 것도 말하지 말고 "네, 잠시만요. 확인해 보겠습니다." 한 문장만 하고 멈춘다. 확인 결과는 앱이 바로 다음 줄로 알려 준다 — 그 결과 줄을 받기 전에는 다음 단계로 넘어가지 않는다. 인증번호를 네가 먼저 말하거나 일부라도 알려 주지 마라.)';
+export function buildOtpLiveCompareLine(): string {
+  return OTP_LIVE_STALL_LINE;
 }
 
 /** 이 시나리오의 인증번호 문자 항목(`kind==="otp"` · `otpCode` 있음). 없으면 빈 배열. */
