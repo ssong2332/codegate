@@ -64,7 +64,7 @@ import {
 } from "../lib/landing/guideCopy";
 import type { MessengerSkin } from "../lib/messenger/detectSkin";
 // §101 추가 — 금액 검증 · 한글 단위 표기 · 필수 칸 안내(잎 모듈 · 상대 경로 — 렌더 하네스 관례).
-import { TRANSFER_LIMIT_NOTE, amountError, amountHint, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
+import { TRANSFER_LIMIT_NOTE, amountError, amountHint, balanceCapError, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
 import {
   BIRTHDATE_MASK,
   identityDisplayValue,
@@ -77,7 +77,7 @@ import {
 // §106 — 사건 기록 열람본의 피의자 칸 값(잎 모듈 · 상대 경로).
 import { recordIssueInfo, recordSubjectRows, type RecordRow } from "../lib/landing/recordDocument";
 // N1 · N4 — 같은 계좌로 보낸 합계 비교 · 완료 시각(잎 모듈 · 상대 경로 — 위 하네스 주석).
-import { fictionalBalanceFor, myBankNameFor, recordTransferAndCompare, shortfallUncoverable, transferTimeText, type AmountComparison, type SpokenAccount } from "../lib/bankapp/bankApp";
+import { balanceText, fictionalBalanceFor, myBankNameFor, recordTransferAndCompare, shortfallUncoverable, transferTimeText, type AmountComparison, type SpokenAccount } from "../lib/bankapp/bankApp";
 // ⭐ 2026-11-07 실기기 신고 — 출금 계좌 선택 · 생체 인증 시트(내 은행 송금 화면 `BankAppOverlay`와 같은 컴포넌트 · 같은 판정표).
 import { authMethodForSkin } from "../lib/bankapp/bankAuth";
 import {
@@ -98,6 +98,7 @@ import {
 import { LOAN_PURPOSES, loanApplyError, loanOfferFor } from "../lib/bankapp/loanFlow";
 // ⭐ PR-3 — 대출 진행 칩 이름(위 줄은 `loanScreens.test.ts` S6의 치환 앵커라 그대로 두고 따로 가져온다).
 import { LOAN_SAFE_TRANSFER_LANDING_ID, LOAN_SITE_STEPS } from "../lib/bankapp/loanFlow";
+import { REMAINING_SAFE_TRANSFER_LANDING_ID } from "../lib/bankapp/custodyRemaining";
 import BankAuthSheet from "./BankAuthSheet";
 // ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면(잎 모듈 · 상대 경로).
 import {
@@ -567,6 +568,7 @@ export default function MessengerFakeLanding({
             prefilledTransfer={prefilledTransfer}
             spokenAccountNow={spokenAccountNow}
             cardAccountNow={cardAccountNow}
+            bankIdentity={bankIdentity}
             returnLabel={returnLabel}
             skin={skin}
           />
@@ -1021,6 +1023,19 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 가족",
     mockHost: "family-quick-send.invalid",
   },
+  // ⭐ 2026-12-03(C6 · 사용자 결정 (가)) — 현금 · 금을 맡긴 뒤 '담당 직원' 후속 통화의 남은 예금 보관 계좌 문자가 여는 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
+  "remaining-safe-transfer": {
+    headline: "보관 계좌 이체 정보를 확인해 주세요",
+    bodyLines: ["받는 분 통장에는 '자산 보관'으로 표시됩니다."],
+    fields: [
+      { label: "보관 계좌번호", placeholder: "문자로 받은 보관 계좌 번호를 입력하세요", inputMode: "numeric", prefill: "account" },
+      { label: "보낼 금액", placeholder: "보내실 금액을 입력하세요", inputMode: "numeric", amount: true },
+    ],
+    submitLabel: "보관 계좌로 이체하기",
+    successHeadline: "보관 계좌 이체가 완료되었습니다.",
+    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 자산 보관",
+    mockHost: "keep-account-send.invalid",
+  },
   // ⭐ 2026-11-07(Edge 시험 판 12) — 검찰 고급 상품권형의 구매 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일). 그리는 곳은 아래 `VoucherPurchaseMockup`
   // (이 표의 칸 라벨은 권종 · 수량 선택 줄의 이름이고, 입력 칸 대신 버튼으로 고른다).
   "voucher-purchase": {
@@ -1144,6 +1159,8 @@ const BANK_TRANSFER_LANDINGS: readonly string[] = [
   "kidnap-ransom-transfer",
   // 2026-11-24(재측정 R-3 · 사용자 결정 (B)) — 가족 사고 · 손주 계좌 문자.
   "family-send-transfer",
+  // 2026-12-03(C6) — 남은 예금 보관 계좌 문자.
+  "remaining-safe-transfer",
 ];
 
 /** ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면 landingId(서버 `mockScreens.ts` `VOUCHER_LANDINGS`와 같은 목록 — `mockScreenCopy.test.ts`). 정확 일치만(R8). */
@@ -3179,11 +3196,14 @@ function CredentialFormMockup({
   prefilledTransfer,
   spokenAccountNow,
   cardAccountNow,
+  bankIdentity,
   returnLabel,
   skin,
 }: {
   landingId?: string;
   onClose: () => void;
+  /** C8(2026-12-03) — 검찰 자산 검수 사이트의 예금 잔액 장부 열쇠 = 세션(금 · 출금 화면과 같은 열쇠). 이체 화면은 `prefilledTransfer`가 먼저다. */
+  bankIdentity?: { myBankName: string; ledgerKey: string };
   /** ⛔ 입력값은 아래 `values` state를 벗어나지 않는다(§31.6 G138/AC-045). N1 — 훈련용 이체 화면만 요구액 대비 비교 결과 하나를 싣는다. */
   onCredentialSubmit?: (amountComparison?: AmountComparison, shortfallUncoverable?: true) => void;
   /** §101 — 여러 화면 사이트의 이체 전 단계(고정 이벤트 값만 — 입력값 0). */
@@ -3206,24 +3226,31 @@ function CredentialFormMockup({
   const bankTransfer = landingId !== undefined && BANK_TRANSFER_LANDINGS.includes(landingId);
   const [bankStage, setBankStage] = useState<"form" | "confirm" | "auth">("form");
   // 2026-11-07 — 출금 계좌(가상 3개 · 기본 = 머리띠 은행 입출금 · 잔액은 내 은행 송금 화면과 같은 세션 값) · 계좌 선택 시트.
-  const ledger = prefilledTransfer?.ledgerKey ?? "";
+  const ledger = prefilledTransfer?.ledgerKey ?? bankIdentity?.ledgerKey ?? "";
   // ⭐ 2026-11-27 판정표 M5 · Z6 — 잔액을 모르면 이 화면의 요구액의 110 ~ 150%로(대출금 보관 이체는 입금된 대출금이 따로 더해져 제외).
   const demand = landingId === LOAN_SAFE_TRANSFER_LANDING_ID ? undefined : (prefilledTransfer?.requestedAmount ?? prefilledTransfer?.amount);
   // ⭐ 2026-11-08 판정표 A · C — 카드 값 → 말한 값 → 고정 값 · 참가자 쪽 값이 있으면 그 계좌 하나만(이체 화면이 아니면 쓰이지 않는다).
-  const [mine] = useState(() =>
-    resolveMyAccount({
-      card: bankTransfer ? cardAccountNow?.() : undefined,
-      spoken: bankTransfer ? spokenAccountNow?.() : undefined,
+  // C8(2026-12-03) — 검찰 자산 검수 사이트도 말한 값 · 카드 값으로 예금 잔액을 잡는다(전환 금액 상한 = 그 잔액).
+  const assetSite = landingId === "asset-check-site";
+  const ownsBalance = bankTransfer || assetSite;
+  // ⭐ C6 판정표 R(`custodyRemaining.ts`) — 보관 계좌 화면만: 주 계좌 = 출금 전 잔액(장부가 통화 1 차감을 뺀다) · 출금 뒤 말한 잔액 = '적금' 계좌.
+  const [mine] = useState(() => {
+    const spoken = ownsBalance ? spokenAccountNow?.() : undefined;
+    const custody = landingId === REMAINING_SAFE_TRANSFER_LANDING_ID ? spoken?.custody : undefined;
+    const account = resolveMyAccount({
+      card: ownsBalance ? cardAccountNow?.() : undefined,
+      spoken: spoken && custody?.base !== undefined && custody.base >= 1 ? { ...spoken, balance: custody.base } : spoken,
       fixedBankName: prefilledTransfer?.myBankName ?? myBankNameFor(ledger, prefilledTransfer?.bankName),
       fixedBalance: fictionalBalanceFor(ledger),
       demand,
-    }),
-  );
+    });
+    return { ...account, savings: custody?.other };
+  });
   const appBankName = mine.bankName;
   const [accounts] = useState(() =>
-    withdrawAccountsFor({ seed: ledger, appBankName, primaryBalance: mine.balance, avoidBankName: prefilledTransfer?.bankName, single: mine.single }),
+    withdrawAccountsFor({ seed: ledger, appBankName, primaryBalance: mine.balance, avoidBankName: prefilledTransfer?.bankName, single: mine.single, savingsBalance: mine.savings }),
   );
-  const [accountId, setAccountId] = useState<WithdrawAccount["id"]>("main");
+  const [accountId, setAccountId] = useState<WithdrawAccount["id"]>(mine.savings !== undefined ? "other-2" : "main"); // C6 R1 — 남은 예금을 말한 적금 계좌가 먼저
   const account = accounts.find((item) => item.id === accountId) ?? accounts[0]!;
   const [accountSheetOpen, setAccountSheetOpen] = useState(false);
   // P2 — 훈련용 이체 화면의 금액 칸(`amount`)은 문자 금액을 처음 값으로만 채운다(고칠 수 있다 · 검증 그대로). 값은 이 컴포넌트 state를 벗어나지 않는다(G138).
@@ -3285,7 +3312,8 @@ function CredentialFormMockup({
     // P2-d — 훈련용 이체 화면의 금액은 실제 앱처럼 1회 한도를 넘으면 막는다(`transferLimitError` — 근거는 그 함수 주석).
     // 2026-11-07 — 고른 출금 계좌의 출금 가능 금액 · 1일 한도도 막는다(판정표 W — `withdrawAccounts.ts`).
     return field.amount
-      ? (amountError(raw) ?? (bankTransfer ? (transferLimitError(raw) ?? withdrawError(ledger, account, raw)) : undefined))
+      ? (amountError(raw) ?? (bankTransfer ? (transferLimitError(raw) ?? withdrawError(ledger, account, raw)) : undefined)) ??
+          (assetSite ? balanceCapError(raw, mine.balance) : undefined)
       : requiredFieldError(field.label, raw);
   };
 
@@ -3819,6 +3847,12 @@ function CredentialFormMockup({
         {bankTransfer && (
           <p className="text-[13px]" style={{ color: page.body }}>
             {TRANSFER_LIMIT_NOTE}
+          </p>
+        )}
+        {/* C8 — 자산 검수 사이트의 전환 금액 화면은 전환 가능 금액(예금 잔액)을 보여 준다(상한 = `balanceCapError`). */}
+        {assetSite && (screen.fields ?? []).some((field) => field.amount) && (
+          <p className="text-[13px]" style={{ color: page.body }}>
+            전환 가능 금액 · {appBankName} 예금 {balanceText(mine.balance)}
           </p>
         )}
         {confirmAmount && (

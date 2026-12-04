@@ -80,8 +80,10 @@ export function withdrawAccountsFor(input: {
   avoidBankName?: string;
   /** 판정표 C1 — 첫 계좌 하나만(다른 은행 계좌 숨김). 부재 = C2(종전 3개). */
   single?: boolean;
+  /** ⭐ C6 판정표 R1(`custodyRemaining.ts`) — 통화 1 출금 뒤 말한 잔액 = 같은 은행 '적금' 계좌(마지막 자리 · 부재 = 종전). */
+  savingsBalance?: number;
 }): WithdrawAccount[] {
-  const { seed, appBankName, primaryBalance, avoidBankName, single } = input;
+  const { seed, appBankName, primaryBalance, avoidBankName, single, savingsBalance } = input;
   const others: string[] = [];
   const start = hash(`other-banks:${seed}`) % BANKS.length;
   for (let i = 0; i < BANKS.length && others.length < 2; i += 1) {
@@ -111,7 +113,10 @@ export function withdrawAccountsFor(input: {
       own: false,
     },
   ];
-  return single ? all.slice(0, 1) : all;
+  const shown = single ? all.slice(0, 1) : all;
+  if (savingsBalance === undefined) return shown;
+  const savings: WithdrawAccount = { id: "other-2", bankName: appBankName, productName: "적금", maskedNumber: maskedNumberFor(seed, "savings"), balance: savingsBalance, own: true };
+  return [...shown.filter((account) => account.id !== "other-2"), savings];
 }
 
 // ── ⭐ 2026-11-08 실기기 신고(검찰 고급 상품권 화면에 참가자와 무관한 은행 · 금액 3개) · 사용자 결정 D1 ~ D3 ─────────────────────────
@@ -411,6 +416,11 @@ export function withdrawError(ledgerKey: string, account: Pick<WithdrawAccount, 
   const remaining = remainingDailyLimit(ledgerKey);
   if (value > remaining) return `1일 이체 한도(5,000만 원)를 넘었습니다. 오늘 더 보낼 수 있는 금액은 ${won(remaining)}입니다.`; // W4
   return undefined; // W5
+}
+
+/** ⭐ C6 판정표 R — 이 세션에서 그 계좌로 나간 합계(원 · 출금 예약 · 금 구매 · 이체 모두). */
+export function withdrawnFrom(ledgerKey: string, accountId: WithdrawAccount["id"]): number {
+  return withdrawn.get(`${ledgerKey}:${accountId}`) ?? 0;
 }
 
 /** 보낸 금액을 장부에 적는다(인증 성공 = 송금 완료 순간 한 번). 판정 불가 금액은 적지 않는다. */

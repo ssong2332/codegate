@@ -139,6 +139,11 @@ type InCallSmsOverlayProps = {
    * 도착 배너를 눌러 열면 그 문자를 보낸 번호의 대화방이 바로 열린다(실제 휴대폰 알림). 부재 · 없는 번호 = 받은 문자 목록(메시지 앱 첫 화면).
    */
   initialThread?: string | null;
+  /**
+   * ⭐ 2026-12-04 브라우저 E2E X2 — 문자 속 화면(랜딩)이 열렸는지 · 닫혔는지(문자함을 닫으면 닫힘). 페이지가 '화면 진행 중'(`screenWork.ts`)을 판정한다.
+   * 값 · 입력은 싣지 않는다(G138). 부재 = 종전.
+   */
+  onLandingViewChange?: (open: boolean) => void;
 };
 
 const FOCUSABLE =
@@ -173,6 +178,7 @@ export default function InCallSmsOverlay({
   onDialNumber,
   bankIdentity,
   initialThread = null,
+  onLandingViewChange,
 }: InCallSmsOverlayProps) {
   // 2026-11-07 실기기 신고 — 실제 메시지 앱처럼 **보낸 번호마다 대화방 하나**. 첫 화면 = 번호별 목록, 행을 누르면 그 번호의 문자만.
   // 묶는 열쇠 = 발신 라벨의 번호 부분(S3 `sameSenderNumber`와 같은 판정 — 옛 꼴 `번호 (안내 이름)` 라벨도 같은 번호면 한 방).
@@ -235,6 +241,12 @@ export default function InCallSmsOverlay({
   const linkButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const returnFocusSmsIdRef = useRef<string | null>(null);
   const previousViewRef = useRef<"list" | "thread" | "landing">(view);
+  // X2 — 랜딩 열림 · 닫힘을 페이지로(문자함이 닫히면 정리 함수가 닫힘을 알린다).
+  const landingOpen = view === "landing";
+  useEffect(() => {
+    onLandingViewChange?.(landingOpen);
+    return () => onLandingViewChange?.(false);
+  }, [landingOpen, onLandingViewChange]);
 
   /**
    * 닫기 요청 — Esc·바깥 탭·필 탭·"통화로 돌아가기"가 전부 여기로 온다.

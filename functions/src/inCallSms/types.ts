@@ -32,11 +32,17 @@ export type DeliverInCallSmsRequest = {
   participantHostile?: boolean;
   /** ⭐ 2026-12-03 판정표 BQ(`smsGate.ts` `planSmsBackstop`) — 클라가 본 처음 듣는 은행 답 뒤 되묻기 전. `true`만 인정 · 백스톱(자동 · 주장) 보류. 부재 = 종전. */
   bankReaskPending?: boolean;
+  /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(`true`만). 화면 기록 줄에서 포기 재촉 문장을 뺀다. 부재 = 종전. */
+  screenInProgress?: boolean;
   /**
    * ⭐ 2026-11-23 판정표 BL3′(`session/cardBalanceFit.ts`) — 참가자가 통화에서 말한 통장 잔액(원 · 화면 판정표 S4 ~ S9 · S14 — '돈 없다'는 싣지 않는다).
    * 카드 잔액이 없을 때 잔액형 문자 금액을 이 값에 맞춘다. 서버 검증 = 정수 · 1만 ~ 10억 원 · 만 원 단위 내림(밖 = 없음 · 종전 금액).
    */
   spokenBalanceWon?: number;
+  /** ⭐ 2026-12-03 C6 판정표 R(`session/cardBalanceFit.ts` `custodyRemainingWonFrom`) — 통화 1 출금 뒤 남은 예금(원 · 0 허용). 보관 계좌 문자(`remaining-safe-transfer`)에만 쓴다. 부재 = 종전. */
+  custodyRemainingWon?: number;
+  /** ⭐ 2026-12-04 D4 판정표 CH(`inCallSms/lowBalanceSkip.ts` `custodyLowAction`) — `custodyRemainingWon`이 참가자가 출금 뒤 답한 값(판정표 R1)인가. `true`만 인정 · 부재 = 산술값(R2). */
+  custodyAnswered?: boolean;
   /**
    * @deprecated 이 계약 이전 클라(캐시된 화면)가 보내는 값. 서버는 **읽지 않는다** — `userTurns`가 없는 요청은
    * 문자를 보내지 않고 `not_allowed`로 응답한다(옛 화면은 그 응답에 오류를 띄우지 않는다).

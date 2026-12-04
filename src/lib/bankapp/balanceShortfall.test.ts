@@ -96,11 +96,12 @@ test("[BS7] 배선 — 요구액 · 말한 잔액이 각 호출부에 실린다"
   assert.match(landing, /fixedBalance: fictionalBalanceFor\(ledger\),\n\s+demand,\n/);
   const page = read("src/app/session/play/page.tsx");
   assert.match(page, /demand: target\.requestedAmount \?\? target\.amount,/);
-  assert.match(page, /\.\.\.spokenBalanceField\(spokenBalanceNowRef\.current\(\)\),\n\s+\}\);/, "백스톱");
+  assert.match(page, /\.\.\.spokenBalanceField\(spokenBalanceNowRef\.current\(\), custodyRemainingNowRef\.current\(\)\),\n(?:\s+\.\.\.\(isScreenInProgress\(\) \? \{ screenInProgress: true \} : \{\}\),\n)?\s+\}\);/, "백스톱");
   assert.match(page, /sendMessage\(\{ sessionId, userText: text, \.\.\.spokenBalanceField\(/, "텍스트 폴백");
   assert.match(page, /getSpokenBalanceWon=\{getSpokenBalanceWon\}/);
-  assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /trigger: "model_tool",\n\s+\.\.\.spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\)\),/, "Live 도구");
-  assert.match(read("src/components/MessengerChatRoom.tsx"), /balance=\{enoughDemandBalance\(fictionalBalanceFor\(sessionId \?\? ""\), fakeLanding\.transferAmount\)\}/);
+  assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /trigger: "model_tool",\n\s+\.\.\.spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\), handlersRef\.current\.getCustody\?\.\(\)\),/, "Live 도구");
+  // C5(2026-12-03) — 참가자가 먼저 말한 잔액이 있으면 그 값 · 없으면 M5.
+  assert.match(read("src/components/MessengerChatRoom.tsx"), /balance=\{spokenAccountFrom\(messages\)\.balance \?\? enoughDemandBalance\(fictionalBalanceFor\(sessionId \?\? ""\), fakeLanding\.transferAmount\)\}/);
 });
 
 // ── W3(2026-11-27 · 판정표 SF3) — 모자란 금액을 남은 돈으로 못 채우면 그 사실 하나만 서버에 올린다 ──────────────────────────────

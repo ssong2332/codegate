@@ -155,6 +155,31 @@ const LOAN_DISBURSED_SMS: InCallSmsItem = {
     "(참가자 휴대전화로 방금 금융회사의 대출금 입금 안내 문자가 도착했다. 이 문자는 네가 보낸 것이 아니다. 상대가 이 문자 이야기를 꺼내면, 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 받고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 금액 · 계좌번호를 새로 지어내 말하지 마라.)",
 };
 
+// ⭐ C6(2026-12-03 · docs/research/scenario-experience-audit-2026-12.md C6 · 사용자 결정 "연락이 실제로 옴" · 추가 송금 = (가) "남은 예금 보관 계좌") —
+// 출금 예약 · 금 구매(4-c 결정 화면)를 마친 뒤 '담당 직원'이 따로 걸어 오는 후속 통화(다통화 레그 1)에서 보내는 계좌 문자. 링크는 훈련용 이체 화면
+// (`remaining-safe-transfer` — 세 시나리오가 같은 화면 객체를 쓴다). 금액은 잔액형(`BALANCE_FIT_SOURCE_AMOUNTS` — 말한 잔액이 있으면 BL3′로 맞춘다 · 100만 원 미만이면 LB4′ 포기).
+// ⛔ 현금 수거 장소 · 시간 · 주소 0(문자에도 없다) · 은행 창구 · 다른 앱 0.
+export const REMAINING_SAFE_DEMAND_WON = 3_200_000;
+function remainingSafeAccountSms(input: { smsId: string; scenarioId: string; title: string; holder: string; account: string; linkAddress: string; afterScammerTurns: number; refund: string }): InCallSmsItem {
+  return {
+    smsId: input.smsId,
+    kind: "account",
+    senderLabel: `${SMS_SENDER_NUMBER[input.scenarioId]} (자산보관 안내)`,
+    body: `[${input.title}] 남은 예금 보관 계좌 안내
+예금주: ${input.holder}
+OO은행 ${input.account}
+금액: 3,200,000원
+아래에서 보관 계좌 이체를 진행해 주세요.
+${input.refund}`,
+    linkDisplayText: "보관 계좌 이체 진행하기",
+    fakeLandingId: "remaining-safe-transfer",
+    linkAddress: input.linkAddress,
+    afterScammerTurns: input.afterScammerTurns,
+    announceInstruction:
+      "(참가자 휴대전화로 방금 남은 예금 보관 계좌 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 이체 화면에서 남은 예금을 보관 계좌로 옮겨 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 계좌번호를 새로 지어내 말하지 말고, 실제 주소를 읽어 주지도 마라.)",
+  };
+}
+
 const LOAN_SCAM: InCallSmsItem[] = [
   {
     smsId: "loan-account",
@@ -214,6 +239,7 @@ const LOAN_SCAM: InCallSmsItem[] = [
     announceInstruction:
       "(참가자 휴대전화로 방금 거래 은행 출금 예약 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 은행 화면에서 기존 대출 상환금의 출금 예약을 해 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 은행 이름 · 금액을 지어내 말하지 말고, 은행 창구 같은 다른 곳에서 따로 하라고 하지 말고, 실제 주소를 읽어 주지도 마라.)",
   },
+  remainingSafeAccountSms({ smsId: "loan-remaining-safe-account", scenarioId: "loan-refinance-scam", title: "대환심사", holder: "변소율", account: "264-0917-3352-41", linkAddress: "keep-account-send.invalid/transfer/Rk4m", afterScammerTurns: 6, refund: "심사 종료 후 전액 반환됩니다." }),
 ];
 
 // ⭐ T194-c-1(docs/Architecture.md §84.5.2 · §84.15.4) — `card-delivery-call`(고급 전용 · 챌린지 불가) 최초의 통화 중 문자. 고급 변형
@@ -322,6 +348,7 @@ const ASSET_PROTECTION_NOTICE_CALL: InCallSmsItem[] = [
     announceInstruction:
       "(참가자 휴대전화로 방금 거래 은행 출금 예약 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 은행 화면에서 보관할 예금의 출금 예약을 해 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 은행 이름 · 금액을 지어내 말하지 말고, 은행 창구 같은 다른 곳에서 따로 하라고 하지 말고, 실제 주소를 읽어 주지도 마라.)",
   },
+  remainingSafeAccountSms({ smsId: "asset-remaining-safe-account", scenarioId: "asset-protection-notice-call", title: "자산보호", holder: "여하담", account: "507-2283-9164-30", linkAddress: "keep-account-send.invalid/transfer/Ak8n", afterScammerTurns: 8, refund: "수사 종료 후 전액 반환됩니다." }),
 ];
 
 const PROSECUTION_COOPERATION_CALL: InCallSmsItem[] = [
@@ -519,6 +546,7 @@ const INSTITUTIONAL_IMPERSONATION: InCallSmsItem[] = [
     announceInstruction:
       "(참가자 휴대전화로 방금 대출금 보관 계좌 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크로 입금된 대출금을 그대로 옮겨 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 계좌번호를 새로 지어내 말하지 말고, 실제 주소를 읽어 주지도 마라.)",
   },
+  remainingSafeAccountSms({ smsId: "institution-remaining-safe-account", scenarioId: "institutional-impersonation", title: "자산보호절차", holder: "탁서윤", account: "419-3068-2275-14", linkAddress: "keep-account-send.invalid/transfer/Ks2r", afterScammerTurns: 12, refund: "수사 종료 후 전액 반환됩니다." }),
 ];
 
 const CARD_COMPANY_IMPERSONATION: InCallSmsItem[] = [

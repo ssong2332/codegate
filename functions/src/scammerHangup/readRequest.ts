@@ -19,11 +19,13 @@ export type ScammerHangupRequestClaims = {
   participantSaidSent?: boolean;
   /** 2026-12-02 판정표 QC7(장난 참가자 결정 D4) — 클라 침묵 확인이 끝내기 신호까지 갔고 그 뒤 참가자 발화가 없다(클라 주장값). 참이면 `give_up` 끊기의 5행 하한 예외. 부재 = 종전. 비불리언 = 부재. */
   participantSilent?: boolean;
+  /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(클라 주장값 · `true`만). 참이면 `give_up` 끊기를 4-d행이 막는다. 부재 = 종전. */
+  screenInProgress?: boolean;
 };
 
 export function readScammerHangupRequest(data: unknown): ScammerHangupRequestClaims {
   const raw = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent } = raw;
+  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress } = raw;
   // C1 Minor ② — `!sessionId`는 숫자 · 객체 같은 비문자열을 통과시켰다.
   // SEC-07 — `"a/b"` 같은 경로 모양도 문서 ID가 아니다.
   if (!isDocId(sessionId)) {
@@ -44,5 +46,6 @@ export function readScammerHangupRequest(data: unknown): ScammerHangupRequestCla
     kind: normalizeScammerHangupKind(kind),
     ...(typeof participantSaidSent === "boolean" ? { participantSaidSent } : {}),
     ...(participantSilent === true ? { participantSilent: true } : {}),
+    ...(screenInProgress === true ? { screenInProgress: true } : {}),
   };
 }

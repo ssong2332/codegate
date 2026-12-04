@@ -265,7 +265,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   // (단계 2 · 수법 2 — "금융회사에서 대출을 받아 · 대출금을 현금으로 찾아 직원에게") · 결정 순간 2 · 현금 인출(J2 4) · 은행 직원 둘러대기(J11 2)가 빠졌다.
   // 공유 대출 이유 `LOAN_PROOF_REASON`은 이제 앱 안 대출 세 흐름만 써서 J15 등록 영역이다(14 → 6). 남은 6 = 루트 이름표 '대출금 전달형' 1 · 은퇴 fv-pgqt 원문 2
   // · 검찰 코인 · 사이트 루트의 추가 검수 '대출 가능액 · 대출 한도' 3(앱 안 자산 검수 사이트 항목 — 이번 범위 밖).
-  "functions/src/scenarios/flowVariants.ts#J1_LOAN": 6, // P4
+  "functions/src/scenarios/flowVariants.ts#J1_LOAN": 5, // P4 · C8(2026-12-03) 6 → 5: fv-h3vn 추가 검수에서 "대출 가능액도 진행하라" 요구를 뺐다
   // ⭐ 2026-11-07(Edge 재시험 2 S7 · 사용자 결정 D-G1 ~ D-G6) — 금 구매형 결말(기관 고급 fv-g2ld · 자산 보호 고급 fv-t8ga)이 앱 안 금 거래소 화면 구매로 바뀌었다.
   // 금 문면은 J16 등록 영역이라 세지 않고(J3 5 → 0), 종전 "예금 · 적금을 찾아" 2문장(J2 9 → 7) · "판매점 직원이 용도를 물으면" 코칭 1문장(J11 6 → 5)이 빠졌다.
   // 같은 날(사용자 결정 D-G2 E1-b) — 현금 예탁형 fv-q7cn이 앱 안 출금 예약 화면으로 바뀌어 "은행 직원이 이유를 물으면 개인 용도" 코칭 1문장이 빠졌다(J11 5 → 4 —
@@ -296,9 +296,9 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   "functions/src/scenarios/mockScreens.ts#J5_COIN": 2, // O4 확인
   // §142 — 카드사 고급 재구성 원격 지원 앱 설치 화면(서비스 안 모의 설치 화면 · P6 — 설치 화면 문면 2문장).
   "functions/src/scenarios/mockScreens.ts#J6_INSTALL": 5, // P6
-  "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J1_LOAN": 2, // P4
+  "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J1_LOAN": 1, // P4 · 2026-12-03 2 → 1: fv-h3vn 추가 검수 수법에서 "대출 가능액"을 뺐다(사용자 결정 "서비스 내 행동 유도로만")
   "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J5_COIN": 3, // O4 확인
-  "functions/src/scenarios/taxRefundScam.prompt.ts#J6_INSTALL": 1, // P6
+  // C9(2026-12-03) — taxRefundScam.prompt.ts J6 1 → 0: 환급 설치 지시를 문자 화면과 같은 계좌 등록 링크 유도로 바꿨다.
   "src/components/MessengerFakeLanding.tsx#J1_LOAN": 1, // P4
   "src/components/MessengerFakeLanding.tsx#J4_VOUCHER": 3, // O4 확인(상품권 구매 화면 문구)
 };

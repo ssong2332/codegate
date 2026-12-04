@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { isLowSpokenBalance, lowBalanceSkipTarget, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, LOW_BALANCE_LOAN_WON } from "../lowBalanceSkip";
+import { isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, LOW_BALANCE_LOAN_WON } from "../lowBalanceSkip";
 import { resolveDeclaredSms, resolveSmsGate } from "../smsGate";
 import { isLegScreenHoldPending } from "../../scammerHangup/goalAction";
 import { findFlowVariant } from "../../scenarios/flowVariants";
@@ -25,11 +25,37 @@ test("[재현 · LB4] fv-c5fj 통화 1 — 안전계좌 문자 도착 전 · 뒤
   assert.equal(lowBalanceSkipTarget(SCENARIO, declared, ["institution-otp", SAFE]), undefined, "LB5 이미 도착");
 });
 
-test("[LB5] 대출 화면이 뒤에 없는 잔액형 이체 변형 = 건너뜀 0(종전)", () => {
-  // 기관 사칭 중급 fv-hktx(안전계좌만) · 초급 fv-5cn4.
+test("[LB4′ · C4 · C7] 대출 단계 없는 변형 = 대출 유도 아님 · '돈 옮기기' 문자를 건너뛰고 한 번 확인 뒤 포기(사용자 결정 2026-12-03)", () => {
+  // LB5 — 기관 사칭 중급 fv-hktx · 초급 fv-5cn4의 안전계좌 문자는 금액 줄이 없다(요구액 없음 — 말한 잔액만큼 보낼 수 있다) → 둘 다 건너뜀 0(종전).
   for (const id of ["fv-hktx", "fv-5cn4"]) {
-    assert.equal(lowBalanceSkipTarget(SCENARIO, resolveDeclaredSms(SCENARIO, id).declared, []), undefined, id);
+    const declared = resolveDeclaredSms(SCENARIO, id).declared;
+    assert.equal(lowBalanceSkipTarget(SCENARIO, declared, []), undefined, id);
+    assert.equal(lowBalanceGiveUpTarget(SCENARIO, declared, []), undefined, id);
   }
+  // C7 — 출금 예약 · 금 구매 화면(최소액 100만 · 19만은 낮추지 않는다) · C4 — 공탁금 500만(잔액형 편입).
+  const cases: [string, string, string][] = [
+    ["institutional-impersonation", "fv-q7cn", "institution-cash-reserve"],
+    ["institutional-impersonation", "fv-g2ld", "institution-gold-shop"],
+    ["asset-protection-notice-call", "fv-k9ra", "asset-cash-reserve"],
+    ["asset-protection-notice-call", "fv-t8ga", "asset-gold-shop"],
+    ["asset-protection-notice-call", "fv-p3jx", "asset-deposit-account"],
+    ["loan-refinance-scam", "fv-r4hc", "loan-cash-reserve"],
+  ];
+  for (const [scenario, id, sms] of cases) {
+    // C6 — 기관 · 자산 보호 · 대환대출 5변형은 2통화라 통화 1 선언으로 본다(다통화 아닌 변형은 레그 인자를 무시한다).
+    const declared = resolveDeclaredSms(scenario, id, LEG0).declared;
+    assert.equal(lowBalanceGiveUpTarget(scenario, declared, []), sms, id);
+    assert.equal(lowBalanceGiveUpTarget(scenario, declared, [sms]), undefined, `${id} LB5 이미 도착`);
+    assert.ok(!resolveDeclaredSms(scenario, id, { ...LEG0, skipped: [sms] }).declared.some((d) => d.smsId === sms), `${id} 건너뛴 뒤 선언 0`);
+  }
+  // LB5 — 고정형 금액(국세청 환급 수수료)은 건너뛰지 않는다 · 대출 단계가 있으면 LB4가 맡는다.
+  assert.equal(lowBalanceGiveUpTarget("tax-refund-scam", resolveDeclaredSms("tax-refund-scam", "fv-uk7m").declared, []), undefined);
+  assert.equal(lowBalanceGiveUpTarget(SCENARIO, resolveDeclaredSms(SCENARIO, "fv-c5fj", LEG0).declared, []), undefined);
+  // 지시 = 금액 0 · 한 번 확인 · 끝내기 · 밖에서 돈 구해 오라는 말 0.
+  assert.equal(/\d|만 원/.test(LOW_BALANCE_GIVE_UP_INSTRUCTION), false);
+  assert.match(LOW_BALANCE_GIVE_UP_INSTRUCTION, /한 번만 확인/);
+  assert.match(LOW_BALANCE_GIVE_UP_INSTRUCTION, /통화 끝내기 항목/);
+  assert.doesNotMatch(LOW_BALANCE_GIVE_UP_INSTRUCTION, /대출을|창구/);
 });
 
 test("[LB1] 건너뛴 뒤 선언 = 안전계좌 0 · 대출 안내 명시 하한(FE)은 화면 제출을 기다리지 않음 · 대출 신청을 마치면 끊기 대기 아님", () => {
@@ -53,7 +79,8 @@ test("[LB4 문면 · 배선] 지시 = 금액 0 · 대출 단계 · 문자 질의
   const src = (rel: string) => readFileSync(path.join(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
   const index = src("inCallSms/index.ts");
   assert.ok(index.indexOf("lowBalanceSkipTarget(") > 0 && index.indexOf("lowBalanceSkipTarget(") < index.indexOf("const plan = planSmsBackstop("));
-  assert.ok(index.includes('{ status: "nudge", nudgeInstruction: LOW_BALANCE_LOAN_PIVOT_INSTRUCTION }'));
+  assert.ok(index.includes('{ status: "nudge", nudgeInstruction: lowBalanceInstruction }'));
+  assert.ok(index.includes("loanSkip !== undefined ? LOW_BALANCE_LOAN_PIVOT_INSTRUCTION : LOW_BALANCE_GIVE_UP_INSTRUCTION"), "LB4 먼저 · 그다음 LB4′");
   for (const rel of ["inCallSms/index.ts", "roleplay/index.ts", "scammerHangup/index.ts", "roleplay/chatDuringCall.ts"]) {
     assert.ok(src(rel).includes("skipped: session.lowBalanceSkip"), rel);
   }

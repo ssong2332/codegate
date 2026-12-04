@@ -12,7 +12,6 @@ import {
 import { SMS_MENTION_SENTENCE, limitReplySentences, limitReplySentencesKeeping } from "../replyLength";
 import { findFlowVariant, resolveSessionScenarioPrompt } from "../../scenarios/flowVariants";
 import { resolveRouteAccountNumber } from "../../inCallSms/smsGate";
-import { EXAMPLE_ACCOUNT_NUMBER } from "../../shared/fictionalBank";
 import { buildSystemPrompt } from "../promptAssembly";
 import { OTP_FOLLOW_UP_INSTRUCTION, planOtpFollowUp } from "../otpFollowUp";
 
@@ -104,7 +103,8 @@ test("[§132.5] 세션 계좌번호는 변형이 선언한 문자로만 — 현�
   assert.equal(resolveRouteAccountNumber("institutional-impersonation", undefined), SAFE, "무소급");
   assert.equal(resolveRouteAccountNumber("institutional-impersonation", "fv-nope"), SAFE, "알 수 없는 변형 = 종전");
   for (const id of ["fv-q7cn", "fv-g2ld"]) {
-    assert.equal(resolveRouteAccountNumber("institutional-impersonation", id), EXAMPLE_ACCOUNT_NUMBER, id);
+    // C6(2026-12-03) — 2통화가 되어 '담당 직원' 통화의 남은 예금 보관 계좌 문자를 선언한다 → 세션 계좌 = 그 번호(안전계좌 번호는 여전히 0).
+    assert.equal(resolveRouteAccountNumber("institutional-impersonation", id), "419-3068-2275-14", id);
     const prompt = buildSystemPrompt(resolveSessionScenarioPrompt("institutional-impersonation", id)!, {
       fictionalBankName: "늘봄은행",
       difficultyLevel: "advanced",

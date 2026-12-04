@@ -44,6 +44,8 @@ export type RealtimeHangupClaims = {
   kind: ScammerHangupKind;
   /** 2026-12-02 판정표 QC7(장난 참가자 결정 D4) — 클라 침묵 확인이 끝내기 신호까지 갔고 그 뒤 참가자 발화가 없다(클라 주장값). 참이면 `give_up` 끊기의 5행 하한 예외. 부재 = 종전. */
   participantSilent?: boolean;
+  /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(클라 주장값 · `true`만). 참이면 `give_up` 끊기를 4-d행이 막는다. 부재 = 종전. */
+  screenInProgress?: boolean;
 };
 
 export type RealtimeHangupRefs<Ref> = {
@@ -142,6 +144,7 @@ export async function decideAndMarkRealtimeHangup<Ref>(
       PUBLIC_SCENARIOS[session.scenarioId]?.escalationCloneOnly === true && isEscalatedVoiceCall(session.channel, session.channelHistory),
     ...(legScope ? { turnsSinceCallEntry: legScope.turnsSinceLegStart } : {}),
     ...(claims.participantSilent ? { participantSilent: true } : {}),
+    ...(claims.screenInProgress ? { screenInProgress: true } : {}),
   });
   if (decision.status === "accepted") {
     // §142 — 마지막이 아닌 레그의 승인 = 레그 끝 기록(세션 끝 표식 0 · 다음 레그는 `startCallLeg`). write 지점은 여전히 한 곳.

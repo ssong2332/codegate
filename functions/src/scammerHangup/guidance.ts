@@ -63,6 +63,13 @@ export const SCAMMER_HANGUP_DECISION_PENDING_GUIDANCE =
 export const SCAMMER_HANGUP_VERBAL_TRANSFER_PENDING_GUIDANCE =
   "(상대는 아직 돈을 보냈다고 말하지 않았다. 받은 것처럼 고맙다고 하거나 끝내겠다는 말을 하지 말고, 방금 한 요구를 같은 말로 되풀이하지 마라. 보냈는지 짧게 한 번만 묻고 답을 기다려라. 상대가 끝내 거절하면 그때는 reason을 give_up으로 해서 끝내도 된다.)";
 
+/**
+ * ⭐ 2026-12-04 브라우저 E2E X2 — 거절(`blocked_screen` · 4-d행): 참가자가 문자 속 화면을 진행 중인데 `give_up`으로 끊으려 했다. 천천히 채우는 참가자는 포기한 것이 아니다.
+ * ⛔ 횟수 · 턴 번호 0 · 화면 밖 행동 예시 0.
+ */
+export const SCAMMER_HANGUP_SCREEN_IN_PROGRESS_GUIDANCE =
+  "(상대가 지금 안내한 화면을 진행하고 있다. 포기하고 끝내지 마라. 끝내겠다는 말을 하지 말고, 같은 재촉을 되풀이하지 말고, 짧게 기다리며 막히는 데가 있는지 한 번만 물어라.)";
+
 /** 실패(콜러블 미도달) — `createRealtimeCall.liveTools.endCallFailureInstruction`의 원천(배선은 C3). */
 export const SCAMMER_HANGUP_FAILURE_INSTRUCTION =
   "(지금은 통화를 끝낼 수 없다. 끝내겠다는 말을 하지 말고 하던 이야기를 그대로 이어가라.)";
@@ -82,6 +89,7 @@ export function scammerHangupGuidance(
   // 판정표 VD — 화면 없는 송금 루트는 화면을 말하지 않는 문면.
   if (status === "blocked_decision" && options.verbalTransferPending === true) return SCAMMER_HANGUP_VERBAL_TRANSFER_PENDING_GUIDANCE;
   if (status === "blocked_decision") return SCAMMER_HANGUP_DECISION_PENDING_GUIDANCE;
+  if (status === "blocked_screen") return SCAMMER_HANGUP_SCREEN_IN_PROGRESS_GUIDANCE;
   if (status === "blocked_transfer" && options.followUpPending === true) return SCAMMER_HANGUP_FOLLOW_UP_PENDING_GUIDANCE;
   if (status === "blocked_transfer") return SCAMMER_HANGUP_BLOCKED_TRANSFER_GUIDANCE;
   return SCAMMER_HANGUP_DECLINED_GUIDANCE;

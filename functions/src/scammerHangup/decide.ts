@@ -25,6 +25,7 @@ export type ScammerHangupStatus =
   | "blocked_transfer"
   | "blocked_follow_up"
   | "blocked_decision"
+  | "blocked_screen"
   | "too_early"
   | "blocked_pending"
   | "limit_reached"
@@ -126,6 +127,11 @@ export type ScammerHangupInput = {
    * 5행 하한을 보지 않는다 — 말이 없는 참가자는 발화가 쌓이지 않아 하한이 영영 안 열린다. 부재 = 거짓 = 종전. ⚠️ 4 · 4-b · 6행은 그대로(범위 밖 · 설계 9절).
    */
   participantSilent?: boolean;
+  /**
+   * ⭐ 2026-12-04 브라우저 E2E X2(사용자 결정 — 화면을 하는 동안 포기 판정을 미룬다) — 참가자가 문자 속 화면을 진행 중이다(클라 주장값 · 판정표 SW — 연 지 5분 미만).
+   * 참이고 사유가 `give_up`이면 4-d행이 막는다. 부재 = 거짓 = 종전.
+   */
+  screenInProgress?: boolean;
 };
 
 export type ScammerHangupRule = {
@@ -146,7 +152,7 @@ export function isNonLastRelayLeg(relay: HangupRelayContext | undefined): boolea
 }
 
 /**
- * §79.2 판정표(12행 — §132.13 4-b · P1 M1 4-c 포함) — 배열 순서 = 판정 순서. ⛔ 순서를 바꾸지 말 것(G501 · G553이 순서까지 고정한다).
+ * §79.2 판정표(13행 — §132.13 4-b · P1 M1 4-c · 2026-12-04 X2 4-d 포함) — 배열 순서 = 판정 순서. ⛔ 순서를 바꾸지 말 것(G501 · G553이 순서까지 고정한다).
  * ⭐ T192 C3(§79.19 (3) · C1 Minor-1) — 8행을 2-b 바로 뒤로: `1 · 2 · 2-b · 8 · 3 · 4 · 5 · 6 · 7 · 9`. 표식이 생긴 뒤
  * 3~7행 입력은 바뀔 수 없거나(단조) 바뀌어도 무의미하다(이미 끊는 중) ⇒ 승인 뒤 재호출이 판정을 뒤집지 않는다.
  * 1 · 2 · 2-b가 앞에 남는 이유: 세션이 끝났거나 · 메신저 단계거나 · 다른 leg면 승인 유지가 틀린 답이다.
@@ -175,6 +181,8 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     hangup: false,
     when: (i) => i.decisionScreenPending && i.hangupKind !== undefined && i.hangupKind !== "give_up",
   },
+  // ⭐ 2026-12-04 X2 — 참가자가 문자 속 화면을 진행 중이면 `give_up` 끊기를 막는다(느리게 채우는 참가자 = 포기한 것이 아니다 · 화면을 닫거나 5분이 지나면 열린다).
+  { row: "4-d", status: "blocked_screen", hangup: false, when: (i) => i.screenInProgress === true && i.hangupKind === "give_up" },
   {
     row: "5",
     status: "too_early",

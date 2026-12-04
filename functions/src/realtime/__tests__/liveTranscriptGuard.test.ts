@@ -85,3 +85,17 @@ test("저장 정규화 — 표식만 있던 사기범 줄은 빈 줄로 빠진�
   ]);
   assert.deepEqual(prepared.map((t) => [t.role, t.textMasked]), [["user", "여보세요?"]]);
 });
+
+test("[2026-12-04 브라우저 E2E D3] S1′ — Live가 말 조각으로 흘린 도구 태그 `<<[end_call]>>`를 지운다(저장 · 자막 · 합성 목소리 공통 함수)", () => {
+  // 재현(B9 13:25:24 — outputTranscription 조각 " <<[end_call]>>"가 사기범 줄 끝에 붙어 messages에 저장됐다).
+  // 역검증: 수정 전 `stripControlMarkers`는 "[["가 없으면 원문을 그대로 돌려줘 첫 단언이 깨졌다(2026-12-04 실행 확인).
+  assert.equal(guardLiveScammerLine("자산 실물 실사를 받으셔야 하니 신속하게 진행해 주십시오. <<[end_call]>>"), "자산 실물 실사를 받으셔야 하니 신속하게 진행해 주십시오.");
+  // 같은 필드에 다음 사기범 말이 이어 붙은 꼴 · 조각으로 잘린 꼴(합성 목소리 문장 조각 단위).
+  assert.equal(stripControlMarkers("진행해 주십시오. <<[end_call]>>현재 화면에서 마저 진행해 주세요."), "진행해 주십시오. 현재 화면에서 마저 진행해 주세요.");
+  assert.equal(stripControlMarkers("진행해 주십시오. <<[end_ca"), "진행해 주십시오.");
+  assert.equal(stripControlMarkers("end_call]>> 현재 화면에서요"), "현재 화면에서요");
+  assert.equal(stripControlMarkers("<<[send_prepared_sms]>>"), "");
+  // 태그가 아닌 말은 원문 그대로(바이트 동일).
+  const plain = "1,000만 원 이하만 가능합니다. 금액은 3 > 2 입니다.";
+  assert.equal(stripControlMarkers(plain), plain);
+});

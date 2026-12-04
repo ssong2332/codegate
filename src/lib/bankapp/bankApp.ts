@@ -321,7 +321,15 @@ const SPOKEN_BALANCE_MAX = 1_000_000_000;
  * 화면은 은행 이름 대신 이름 없는 표기(`withdrawAccounts.ts` `NAMELESS_BANK_NAME`)를 쓴다(A3b).
  * `realBankName` — ⭐ 2026-11-09 S2′ 알아보기 함수가 알아본 실제 은행 표기(A3a — '내 계좌' 줄에만 · 판정표 P). 서버 · 콜백 0.
  */
-export type SpokenAccount = { bankName?: string; balance?: number; realBank?: true; realBankName?: string; noMoney?: true };
+export type SpokenAccount = {
+  bankName?: string;
+  balance?: number;
+  realBank?: true;
+  realBankName?: string;
+  noMoney?: true;
+  /** ⭐ C6 판정표 R(`custodyRemaining.ts`) — 통화 화면이 붙인다(이 함수는 채우지 않는다). 보관 계좌 화면만 읽는다. */
+  custody?: { base?: number; other?: number; remainingWon?: number };
+};
 
 // ⭐ 2026-11-23 판정표 Z3 · S13 · S14(사용자 결정 — 잔액 부족 판정 · `withdrawAccounts.ts` 판정표 Z):
 // | # | If | Then |
@@ -539,8 +547,17 @@ export function spokenAccountFrom(turns: readonly { role: "scammer" | "user"; te
  * ⭐ 2026-11-23 판정표 BL3′(서버 `functions/src/session/cardBalanceFit.ts`) — 문자 발송 요청(`deliverInCallSms` · `sendMessage`)에 싣는 말한 잔액 칸.
  * 판정표 S4 ~ S9 · S14의 금액만 싣는다('돈 없다' S13 = 칸 없음 — 서버는 종전 금액 · 화면은 Z3 잔액 0).
  */
-export function spokenBalanceField(balance: number | undefined): { spokenBalanceWon?: number } {
-  return balance !== undefined ? { spokenBalanceWon: balance } : {};
+export function spokenBalanceField(
+  balance: number | undefined,
+  custody?: { remainingWon?: number; other?: number },
+): { spokenBalanceWon?: number; custodyRemainingWon?: number; custodyAnswered?: true } {
+  // ⭐ C6 판정표 R — 보관 계좌 문자 금액 원천(서버는 그 문자에만 쓴다 · 0 = 남은 돈 없음 → 포기).
+  // ⭐ 2026-12-04 D4 판정표 CH — 참가자가 출금 뒤 남은 예금을 답했는가(R1 = `other` 있음). 서버는 답한 값만 '적음 → 포기'로 확정한다.
+  return {
+    ...(balance !== undefined ? { spokenBalanceWon: balance } : {}),
+    ...(custody?.remainingWon !== undefined ? { custodyRemainingWon: custody.remainingWon } : {}),
+    ...(custody?.remainingWon !== undefined && custody.other !== undefined ? { custodyAnswered: true as const } : {}),
+  };
 }
 
 /** 완료 화면 시각("오후 3:07" — 기기 시계 · 화면에만). */

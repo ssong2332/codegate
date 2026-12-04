@@ -306,6 +306,7 @@ export const SITE_FAMILY_BY_LANDING: Readonly<Record<string, SiteFamilyId>> = {
   "friend-bank-transfer": "send",
   "kidnap-ransom-transfer": "send",
   "family-send-transfer": "send",
+  "remaining-safe-transfer": "send",
 };
 
 /**

@@ -9,6 +9,7 @@
 // | 행 | If | Then |
 // |---|---|---|
 // | S1 | 겹대괄호 표식(`[[LINK:…]]` · `[[SIGNAL:…]]` · `[[SMS:…]]` 등 · 끝이 잘린 `[[LINK:pa`도) | 지운다(판 23) |
+// | S1′ | 도구 태그(`<<[end_call]>>` · 잘린 `<<[end_call` · `end_call]>>` — 2026-12-04 브라우저 E2E D3) | 지운다(자막 · 저장 전사 · 합성 목소리 모두 이 함수를 거친다) |
 // | S2 | 실존 민간 회사명(택배 · 통신 · 보험 · 증권 · 쇼핑몰 · 캐피탈 · 저축은행 — `realCompanyNames.ts` 표) | 업종 이름 · 가상 자리표시로(판 16) |
 // | S2b | 실존 은행 · 카드사 이름(`realFinancialNames.ts` 표) ∧ 같은 통화의 참가자 줄(이 줄보다 앞 · 같은 flush 포함 · 음성 인식 오인식이어도 전사 기준)에 같은 규칙에 걸리는 이름 | "말씀하신 은행" · "말씀하신 카드사"(§127 `neutralizeUserMentionedFinancialNames` 그대로 · 재시험 9) |
 // | S2c | 실존 은행 · 카드사 이름 ∧ 참가자가 말한 적 없음(사기범이 스스로 꺼냄) | "OO은행" · "OO카드"(텍스트 경로 1단계 `replaceRealFinancialNames`와 같음 · 2026-11-08 사용자 결정 안 B) |
@@ -32,6 +33,8 @@ import { neutralizeUserMentionedFinancialNames, replaceRealFinancialNames } from
 // ── 사본 시작 ──
 /** S1 — 겹대괄호 표식. 닫는 `]]`가 없어도(끼어들기로 잘린 조각) 줄 끝까지면 지운다. */
 const CONTROL_MARKER = /\[\[[^[\]\n]{0,80}(?:\]\]|$)/g;
+/** S1′(2026-12-04 브라우저 E2E D3) — Live가 도구 호출 앞에 말 조각으로 흘린 도구 태그(`<<[end_call]>>`). 잘린 `<<[end_call` · `end_call]>>`도 지운다. */
+const TOOL_TAG = /<<\[?[A-Za-z_]{0,40}(?:\]?>>|$)|(?<![A-Za-z_])[A-Za-z_]{1,40}\]>>/g;
 
 /** 비밀번호를 말로 묻는 문장(R9 판정표 P의 동사 + 통화에서 묻는 말투 — 어떻게 · 뭐 · 확인 · 되시). 인증번호는 대상이 아니다. */
 const PASSWORD_ASK =
@@ -46,8 +49,8 @@ export const PASSWORD_MASK = "[비밀번호]";
 
 /** S1. 지울 것이 없으면 원문 그대로. */
 export function stripControlMarkers(text: string): string {
-  if (!text.includes("[[")) return text;
-  return text.replace(CONTROL_MARKER, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
+  if (!text.includes("[[") && !text.includes("<<") && !text.includes("]>>")) return text;
+  return text.replace(CONTROL_MARKER, " ").replace(TOOL_TAG, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
 }
 
 /** 사기범 줄이 비밀번호를 말로 묻는가(U1의 조건). */

@@ -45,6 +45,7 @@ import { findFlowVariant } from "../scenarios/flowVariants";
 import { LEG_LATER_SMS_DECLINE, LEG_TRANSFER_HANDOFF_INSTRUCTION, isLaterLegSmsPurpose, planLegHandoff } from "../callLegs/legHandoff";
 import { landingSubmittedInstructionFor, LOAN_APPLY_LANDING_ID, LOAN_APPLY_SUBMITTED_INSTRUCTION } from "./confirmResult";
 import { deliverLoanDisbursedSmsIfDue, loanDisbursedOnApply } from "../callLegs/loanReviewOrder";
+import { legHangupAdjustments } from "../callLegs/legPlan";
 import {
   CASH_HELD_INSTRUCTION,
   CASH_RESERVED_INSTRUCTION,
@@ -73,8 +74,8 @@ export {
   textPathAnchorScammerTurn,
   resolveInCallSmsPlan,
 } from "./buildDoc";
-import { cardBalanceWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
-import { isLowSpokenBalance, lowBalanceSkipTarget, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
+import { cardBalanceWonFrom, custodyRemainingWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
+import { CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
 import { resolveFictionalBankName } from "../shared/fictionalBank";
@@ -209,6 +210,27 @@ export const deliverInCallSms = onCall<
   const db = getFirestore();
   const sessionRef = db.collection("sessions").doc(sessionId);
 
+  // ⭐ 2026-12-03 C6 판정표 R — 통화 1 출금 뒤 남은 예금이 100만 원 미만이면 보관 계좌 문자를 건너뛰고 한 번 확인 뒤 포기(LB4′와 같은 지시 · 카드 잔액이 있어도).
+  const custodyRemaining = custodyRemainingWonFrom(request.data?.custodyRemainingWon);
+  if (isLowSpokenBalance(custodyRemaining)) {
+    const skip = custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId));
+    // 2026-12-04 D4 판정표 CH — 답하지 않은 산술값(R2)은 이 통화 시작 뒤 발화가 상한에 닿기 전까지 기록 없이 보류(CH2).
+    const turnsSinceLegStart = (legVariant ? legHangupAdjustments(legVariant, session.relay, userTurns)?.turnsSinceLegStart : undefined) ?? userTurns;
+    if (skip !== undefined && custodyLowAction(request.data?.custodyAnswered === true, turnsSinceLegStart) === "hold") {
+      logger.info("[C6 CH] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns, turnsSinceLegStart });
+      return trigger === "backstop"
+        ? { status: "waiting" }
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+    }
+    if (skip !== undefined) {
+      await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
+      logger.info("[C6 R] 남은 예금 적음 — 보관 계좌 문자 건너뜀", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
+      return trigger === "backstop"
+        ? { status: "nudge", nudgeInstruction: LOW_BALANCE_GIVE_UP_INSTRUCTION }
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_GIVE_UP_INSTRUCTION, trigger) };
+    }
+  }
+
   // ⭐ 2026-12-03 판정표 LB(`lowBalanceSkip.ts` · 사용자 결정 D1 (나)) — 말한 잔액이 적으면 잔액형 이체 문자를 건너뛰고 대출 단계로 넘어가게 한다(세션 기록 1회).
   if (
     !session.lowBalanceSkip?.length && // LB1
@@ -216,13 +238,16 @@ export const deliverInCallSms = onCall<
     sessionChallengeCustom(session)?.demandWon === undefined && // LB2
     isLowSpokenBalance(request.data?.spokenBalanceWon) // LB3
   ) {
-    const skip = lowBalanceSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId)); // LB4 · LB5
+    const deliveredIds = (await readDeliveredSms(sessionRef)).map((d) => d.smsId);
+    const loanSkip = lowBalanceSkipTarget(session.scenarioId, declared, deliveredIds); // LB4 · LB5
+    const skip = loanSkip ?? lowBalanceGiveUpTarget(session.scenarioId, declared, deliveredIds); // LB4′(C4 · C7)
     if (skip !== undefined) {
+      const lowBalanceInstruction = loanSkip !== undefined ? LOW_BALANCE_LOAN_PIVOT_INSTRUCTION : LOW_BALANCE_GIVE_UP_INSTRUCTION;
       await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
-      logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀 · 대출 단계 지시", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
+      logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀", { sessionId, smsId: skip, then: loanSkip !== undefined ? "loan" : "give_up", trigger: trigger ?? null, userTurns });
       return trigger === "backstop"
-        ? { status: "nudge", nudgeInstruction: LOW_BALANCE_LOAN_PIVOT_INSTRUCTION }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, trigger) };
+        ? { status: "nudge", nudgeInstruction: lowBalanceInstruction }
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(lowBalanceInstruction, trigger) };
     }
   }
 
@@ -256,6 +281,8 @@ export const deliverInCallSms = onCall<
           inCallScreenFacts(session.scenarioId, deliveredNow, mockRecords),
           userTurns,
           notYetSentSmsLabels(session.scenarioId, declared, deliveredNow),
+          // 2026-12-04 X2 — 참가자가 화면을 진행 중이면 포기 재촉 문장 대신 기다림.
+          request.data?.screenInProgress === true,
         )
       : undefined;
     const screenStatusInstruction =
@@ -354,6 +381,8 @@ export const deliverInCallSms = onCall<
     cardBalanceWon: cardBalanceWonFrom(session.personaCard?.items),
     // 2026-11-23 판정표 BL3′ B2 — 카드 잔액이 없으면 참가자가 말한 잔액(클라 값 · 서버 검증).
     spokenBalanceWon: spokenBalanceWonFrom(request.data?.spokenBalanceWon),
+    // C6 판정표 R — 보관 계좌 문자 금액(통화 1 출금 뒤 남은 예금).
+    custodyRemainingWon: custodyRemaining,
     // W6+b 판정표 K1 · R7 — 챌린지 요구액 · 세션 호칭(부재 = 종전).
     demandWon: sessionChallengeCustom(session)?.demandWon,
     familyAddress: resolveFamilyAddressPrompt(session.scenarioId, sessionFamilyAddress(session)),

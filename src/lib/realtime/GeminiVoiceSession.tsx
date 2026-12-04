@@ -317,6 +317,10 @@ export type GeminiVoiceSessionProps = {
   getSessionScammerTurns: () => number;
   /** ⭐ 2026-11-23 판정표 BL3′ — 참가자가 통화에서 말한 통장 잔액(원 · 부모 `spokenAccountFrom`). `send_prepared_sms`가 서버에 싣는다. 부재 = 종전. */
   getSpokenBalanceWon?: () => number | undefined;
+  /** ⭐ C6 판정표 R — 보관 계좌 문자 금액 원천(부모 `custodySplit`). 부재 = 종전. */
+  getCustody?: () => { remainingWon?: number; other?: number } | undefined;
+  /** ⭐ 2026-12-04 X2 판정표 SW(`screenWork.ts`) — 참가자가 문자 속 화면을 진행 중인가. 끊기 요청에 실어 서버가 `give_up`을 막는다(4-d). 부재 = 종전. */
+  isScreenInProgress?: () => boolean;
   /** 부모 클라 항 — 지시 큐 비어 있지 않음 ∨ 이번 턴 지시 처리 중 ∨ 교대 대기(`isRelaySwitchPending` — S7 전 `false`). */
   getPendingInstruction: () => boolean;
   /** 승인 · 종료 래치(`isEndLatched(callEndingRef.current)`) — 마이크 · 클라 텍스트 턴 · 침묵 넛지 차단의 판정(G510). */
@@ -436,6 +440,8 @@ export default function GeminiVoiceSession({
   getSessionUserTurns,
   getSessionScammerTurns,
   getSpokenBalanceWon,
+  getCustody,
+  isScreenInProgress,
   getPendingInstruction,
   isHangupLatched,
   onScammerHangupAccepted,
@@ -468,6 +474,8 @@ export default function GeminiVoiceSession({
     getSessionUserTurns,
     getSessionScammerTurns,
     getSpokenBalanceWon,
+    getCustody,
+    isScreenInProgress,
     getPendingInstruction,
     isHangupLatched,
     onScammerHangupAccepted,
@@ -517,6 +525,8 @@ export default function GeminiVoiceSession({
       getSessionUserTurns,
       getSessionScammerTurns,
       getSpokenBalanceWon,
+      getCustody,
+      isScreenInProgress,
       getPendingInstruction,
       isHangupLatched,
       onScammerHangupAccepted,
@@ -544,6 +554,8 @@ export default function GeminiVoiceSession({
     getSessionUserTurns,
     getSessionScammerTurns,
     getSpokenBalanceWon,
+    getCustody,
+    isScreenInProgress,
     getPendingInstruction,
     isHangupLatched,
     onScammerHangupAccepted,
@@ -800,6 +812,8 @@ export default function GeminiVoiceSession({
             participantSaidSent: participantSaidSent(userTextsForGuard()),
             // 2026-12-02 판정표 QC7 — 끝내기 신호까지 참가자 침묵이 이어졌으면 서버 5행 하한 예외(`give_up`만).
             ...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),
+            // 2026-12-04 X2 — 문자 속 화면을 진행 중이면 서버 4-d행이 `give_up` 끊기를 막는다.
+            ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
           });
           if (result.status === "accepted" || result.status === "already_accepted") {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).
@@ -856,7 +870,7 @@ export default function GeminiVoiceSession({
             userTurns: claimedUserTurns(),
             scammerTranscriptTurns: sessionScammerTurns(),
             trigger: "model_tool",
-            ...spokenBalanceField(handlersRef.current.getSpokenBalanceWon?.()),
+            ...spokenBalanceField(handlersRef.current.getSpokenBalanceWon?.(), handlersRef.current.getCustody?.()),
           });
           // PR-A2(audit-A R1) — 서버 결과 신호는 도구 응답에 섞지 않고, 응답을 **보낸 뒤** 부모에 넘긴다(아래 `toolCall` 처리부).
           if (result.status === "delivered" && result.confirmResultInstruction) {
@@ -1040,6 +1054,7 @@ export default function GeminiVoiceSession({
       turnPhaseRef.current = {
         modelResponding: clientTurnState.modelTurnActive || clientTurnState.awaitingSince !== null,
         userSpeechBuffered: userBuffer.trim().length > 0,
+        pendingUserText: userBuffer,
       };
     };
     // §82.4.2(G543) — 참가자 발화(음성 전사 조각 · 타이핑 전송) = 침묵 넛지 취소. 아래 넛지 상태를 쓴다(호출은 연결 뒤).

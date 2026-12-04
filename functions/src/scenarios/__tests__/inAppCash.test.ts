@@ -23,7 +23,12 @@ import { extractTacticLabel } from "../tacticFlavor";
 const INSTITUTION = "institutional-impersonation";
 const ASSET = "asset-protection-notice-call";
 const read = (rel: string) => readFileSync(path.resolve(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
-const variant = (id: string) => findFlowVariant(id) as FlowVariant;
+// C6(2026-12-03 — 출금 예약 · 금 구매형 5변형이 2통화가 됐다) — 이 시험은 통화 1(그 화면을 여는 레그)을 본다. 레그 1('담당 직원')은 `custodyFollowUp.test.ts`.
+const variant = (id: string): FlowVariant => {
+  const v = findFlowVariant(id) as FlowVariant;
+  if (!v.multiCall) return v;
+  return { ...v, sms: v.sms.filter((s) => (s.leg ?? 0) === 0), stages: v.stages.slice(0, v.legs[0]!.stages?.length ?? 0) };
+};
 const CASH_ROUTES = [
   { scenarioId: INSTITUTION, variantId: "fv-q7cn", smsId: "institution-cash-reserve", landingId: "cash-withdraw", label: "예탁 명목 인출 요구" },
   { scenarioId: ASSET, variantId: "fv-k9ra", smsId: "asset-cash-reserve", landingId: "asset-cash-withdraw", label: "인출·전달 요구" },
@@ -64,7 +69,7 @@ test("[C2] 단계 · 수법 · 페르소나 — 문자 속 은행 화면에서 �
     assert.ok(last.includes("문자 보내기 도구"), `${route.variantId} — 말보다 도구 먼저`);
     assert.ok(!last.includes("같은 요구를 말만 바꿔 되풀이하지 말고 짧게 마무리한 뒤 통화를 끝낸다"), `${route.variantId} — 말로 끝나는 꼬리 0`);
     assert.ok(!/담당 직원에게 맡기겠다는 약속|직원에게 맡기/.test(last), `${route.variantId} — 종전 말 약속 결말 0`);
-    assert.equal(v.decisionMoment, "문자 속 링크의 은행 화면에서 예금 현금 · 수표 출금 예약을 마치는 순간");
+    assert.ok(v.decisionMoment!.startsWith("문자 속 링크의 은행 화면에서 예금 현금 · 수표 출금 예약을 마치는 순간"), route.variantId);
     const demand = v.tactics.find((t) => extractTacticLabel(t) === route.label);
     assert.ok(demand, `${route.variantId} — 수법 라벨은 종전 그대로`);
     assert.ok(demand.includes("문자 속 은행 화면에서 예금 출금을 예약하게 한다"), route.variantId);

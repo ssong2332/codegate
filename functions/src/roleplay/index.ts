@@ -171,7 +171,7 @@ import { fixMessengerCallWording, fixPersonaIdRequest, personaAnchorInstruction,
 import { resolveSessionSpeakerGender } from "../realtime/scenarioVoice";
 import { isSessionLimitReached } from "./sessionLimits";
 import type { ScammerMessage, SendMessageRequest, SendMessageResponse } from "./types";
-import { cardBalanceWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
+import { cardBalanceWonFrom, custodyRemainingWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
 import { applyFictionalBank, resolveFictionalBankName } from "../shared/fictionalBank";
 
 export { generateOpeningLine } from "./openingLine";
@@ -397,6 +397,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       cardBalanceWon: cardBalanceWonFrom(session.personaCard?.items),
       // 2026-11-23 판정표 BL3′ B2 — 카드 잔액이 없으면 참가자가 말한 잔액(클라 값 · 서버 검증).
       spokenBalanceWon: spokenBalanceWonFrom(request.data?.spokenBalanceWon),
+      // C6 판정표 R — 보관 계좌 문자 금액(통화 1 출금 뒤 남은 예금).
+      custodyRemainingWon: custodyRemainingWonFrom(request.data?.custodyRemainingWon),
       // W6+b 판정표 K1 · R7 — 챌린지 요구액 · 세션 호칭(부재 = 종전).
       demandWon: sessionChallengeCustom(session)?.demandWon,
       familyAddress: resolveFamilyAddressPrompt(session.scenarioId, sessionFamilyAddress(session)),

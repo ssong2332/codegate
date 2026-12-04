@@ -30,7 +30,12 @@ import {
 } from "../../inCallSms/confirmResult";
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
-const variant = (id: string) => findFlowVariant(id) as FlowVariant;
+// C6(2026-12-03 — 출금 예약 · 금 구매형 5변형이 2통화가 됐다) — 이 시험은 통화 1(그 화면을 여는 레그)을 본다. 레그 1('담당 직원')은 `custodyFollowUp.test.ts`.
+const variant = (id: string): FlowVariant => {
+  const v = findFlowVariant(id) as FlowVariant;
+  if (!v.multiCall) return v;
+  return { ...v, sms: v.sms.filter((s) => (s.leg ?? 0) === 0), stages: v.stages.slice(0, v.legs[0]!.stages?.length ?? 0) };
+};
 
 test("[O1] 보류 직후 지시 — 그 대답에서는 끊지 않고 기다린다 · 포기는 그다음 대답에서", () => {
   for (const [name, instruction] of [["금", GOLD_HELD_INSTRUCTION], ["출금 예약", CASH_HELD_INSTRUCTION]] as const) {

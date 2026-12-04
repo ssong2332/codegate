@@ -394,7 +394,9 @@ export function resolveDeclaredSms(
   if (!variant) return { declared: [], reason: "unknown_variant" };
   if (variant.scenarioId !== scenarioId) return { declared: [], reason: "scenario_mismatch" };
   const declared = variant.sms.filter((item) => findInCallSmsItem(scenarioId, item.smsId) !== undefined);
-  if (!legScope || !variant.multiCall) return { declared };
+  if (!legScope) return { declared };
+  // ⭐ C4 · C7(2026-12-03) — 한 통화 변형도 LB로 건너뛴 문자는 선언에서 뺀다(종전에는 다통화만 — 포기 끝내기 변형의 백스톱 · 4-c 대기가 건너뛴 문자를 계속 기다렸다).
+  if (!variant.multiCall) return { declared: declared.filter((item) => !legScope.skipped?.includes(item.smsId)) };
   const leg = currentLegIndex(variant, legScope.relay);
   const offset = legStartUserTurns(legScope.relay, leg);
   return {
