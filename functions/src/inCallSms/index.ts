@@ -45,6 +45,7 @@ import { findFlowVariant } from "../scenarios/flowVariants";
 import { LEG_LATER_SMS_DECLINE, LEG_TRANSFER_HANDOFF_INSTRUCTION, isLaterLegSmsPurpose, planLegHandoff } from "../callLegs/legHandoff";
 import { landingSubmittedInstructionFor, LOAN_APPLY_LANDING_ID, LOAN_APPLY_SUBMITTED_INSTRUCTION } from "./confirmResult";
 import { deliverLoanDisbursedSmsIfDue, loanDisbursedOnApply } from "../callLegs/loanReviewOrder";
+import { legHangupAdjustments } from "../callLegs/legPlan";
 import {
   CASH_HELD_INSTRUCTION,
   CASH_RESERVED_INSTRUCTION,
@@ -74,7 +75,7 @@ export {
   resolveInCallSmsPlan,
 } from "./buildDoc";
 import { cardBalanceWonFrom, custodyRemainingWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
-import { custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
+import { CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
 import { resolveFictionalBankName } from "../shared/fictionalBank";
@@ -213,6 +214,14 @@ export const deliverInCallSms = onCall<
   const custodyRemaining = custodyRemainingWonFrom(request.data?.custodyRemainingWon);
   if (isLowSpokenBalance(custodyRemaining)) {
     const skip = custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId));
+    // 2026-12-04 D4 판정표 CH — 답하지 않은 산술값(R2)은 이 통화 시작 뒤 발화가 상한에 닿기 전까지 기록 없이 보류(CH2).
+    const turnsSinceLegStart = (legVariant ? legHangupAdjustments(legVariant, session.relay, userTurns)?.turnsSinceLegStart : undefined) ?? userTurns;
+    if (skip !== undefined && custodyLowAction(request.data?.custodyAnswered === true, turnsSinceLegStart) === "hold") {
+      logger.info("[C6 CH] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns, turnsSinceLegStart });
+      return trigger === "backstop"
+        ? { status: "waiting" }
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+    }
     if (skip !== undefined) {
       await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
       logger.info("[C6 R] 남은 예금 적음 — 보관 계좌 문자 건너뜀", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
@@ -272,6 +281,8 @@ export const deliverInCallSms = onCall<
           inCallScreenFacts(session.scenarioId, deliveredNow, mockRecords),
           userTurns,
           notYetSentSmsLabels(session.scenarioId, declared, deliveredNow),
+          // 2026-12-04 X2 — 참가자가 화면을 진행 중이면 포기 재촉 문장 대신 기다림.
+          request.data?.screenInProgress === true,
         )
       : undefined;
     const screenStatusInstruction =

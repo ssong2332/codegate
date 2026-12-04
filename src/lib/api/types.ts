@@ -112,6 +112,8 @@ export type SendMessageRequest = {
   spokenBalanceWon?: number;
   /** ⭐ C6 판정표 R(`bankapp/custodyRemaining.ts`) — 통화 1 출금 뒤 남은 예금(원 · 0 허용). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
   custodyRemainingWon?: number;
+  /** ⭐ 2026-12-04 D4 판정표 CH — 남은 예금이 참가자가 답한 값(R1)인가(`true`만). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
+  custodyAnswered?: true;
 };
 // isMock: 서버가 이미 반환 중이었으나(functions/src/roleplay/index.ts:137) 클라 타입에 누락돼
 // 있던 계약 드리프트를 채팅 화면 구현 시 해소.
@@ -245,10 +247,14 @@ export type DeliverInCallSmsRequest = {
   participantHostile?: boolean;
   /** ⭐ 2026-12-03 판정표 BQ(`bankApp.ts` `bankReaskPending`) — 처음 듣는 은행 답 뒤 되묻기 전. `true`만 인정 · 문자 백스톱(자동 · 주장) 보류. 부재 = 종전. */
   bankReaskPending?: boolean;
+  /** ⭐ 2026-12-04 X2 판정표 SW — 참가자가 문자 속 화면을 진행 중(`true`만). 서버가 화면 기록 줄의 포기 재촉을 뺀다. 부재 = 종전. */
+  screenInProgress?: true;
   /** 2026-11-23 판정표 BL3′ — 참가자가 통화에서 말한 통장 잔액(원 · `spokenAccountFrom`). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. 부재 = 종전. */
   spokenBalanceWon?: number;
   /** ⭐ C6 판정표 R(`bankapp/custodyRemaining.ts`) — 통화 1 출금 뒤 남은 예금(원 · 0 허용). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
   custodyRemainingWon?: number;
+  /** ⭐ 2026-12-04 D4 판정표 CH — 남은 예금이 참가자가 답한 값(R1)인가(`true`만). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
+  custodyAnswered?: true;
 };
 // ⭐ §53.6 (3)(T118/R-1과 동형) — 전환(호 전환)이 끝난 오퍼가 연 문자에는 `announceInstruction`이
 // 생략된다. 값이 없으면 클라는 주입하지 않는다.
@@ -478,6 +484,7 @@ export type ScammerHangupStatus =
   | "blocked_transfer"
   | "blocked_follow_up"
   | "blocked_decision"
+  | "blocked_screen"
   | "too_early"
   | "blocked_pending"
   | "limit_reached"
@@ -493,6 +500,8 @@ export type RequestScammerHangupRequest = {
   participantSaidSent?: boolean;
   // 2026-12-02 판정표 QC7(장난 참가자 결정 D4) — 클라 침묵 확인이 끝내기 신호까지 갔고 그 뒤 참가자 발화가 없다(클라 주장값). 참이면 `give_up` 끊기의 5행 하한 예외. 부재 = 종전.
   participantSilent?: boolean;
+  /** ⭐ 2026-12-04 X2 판정표 SW — 참가자가 문자 속 화면을 진행 중(`true`만). 서버 4-d행이 `give_up`을 막는다. */
+  screenInProgress?: true;
 };
 export type RequestScammerHangupResponse = {
   status: ScammerHangupStatus;

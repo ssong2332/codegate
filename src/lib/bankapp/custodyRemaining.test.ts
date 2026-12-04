@@ -38,14 +38,15 @@ test("[CR1] 재현 — 500만 예약 뒤 후속 통화 화면 출금 가능 0(�
   assert.equal(availableBalance(ledger, accounts[0]!), 0, "주 계좌는 통화 1 차감 그대로");
   assert.equal(availableBalance(ledger, savings), 2_000_000);
   assert.equal(withdrawError(ledger, savings, "2000000"), undefined, "문자 금액(200만)을 보낼 수 있다");
-  assert.deepEqual(spokenBalanceField(5_000_000, split!.remainingWon), { spokenBalanceWon: 5_000_000, custodyRemainingWon: 2_000_000 });
+  // 2026-12-04 D4 — 답한 값(R1)은 `custodyAnswered`를 함께 싣는다(서버 판정표 CH).
+  assert.deepEqual(spokenBalanceField(5_000_000, split!), { spokenBalanceWon: 5_000_000, custodyRemainingWon: 2_000_000, custodyAnswered: true });
 });
 
 test("[CR2] 판정표 R — R1 답 · R2 남은 잔액 · R3 없음 · 카드 잔액 먼저 · '돈 없다' = 0", () => {
   const before = spokenAccountFrom(LEG0);
   // R2 — 답 없음: 출금 전 잔액 − 차감(화면 주 계좌와 같은 값).
   assert.deepEqual(custodySplit({ before, after: {}, withdrawnMain: 3_000_000 }), { base: 5_000_000, remainingWon: 2_000_000 });
-  assert.deepEqual(custodySplit({ before, after: {}, withdrawnMain: 5_000_000 }), { base: 5_000_000, remainingWon: 0 }, "다 옮김 = 0 → 서버 LB4′ 포기");
+  assert.deepEqual(custodySplit({ before, after: {}, withdrawnMain: 5_000_000 }), { base: 5_000_000, remainingWon: 0 }, "다 옮김 = 0(산술값 — 2026-12-04 D4: 서버는 답을 들을 때까지 보류 · 판정표 CH)");
   // R1 — '돈 없다'도 답이다(0 → 포기).
   assert.equal(custodySplit({ before, after: spokenAccountFrom([LEG1[0]!, user("이제 돈 없어요.")]), withdrawnMain: 5_000_000 })?.remainingWon, 0);
   // 카드 잔액이 출금 전 잔액 원천으로 먼저.
@@ -84,10 +85,10 @@ test("[CR3] 렌더 — 보관 계좌 화면은 적금 계좌(남은 예금 200�
 test("[CR4] 배선 — 출금 경계 · 말한 값의 판정 값 · 세 요청 · 화면", () => {
   const page = read("src/app/session/play/page.tsx");
   assert.match(page, /fakeLandingId !== REMAINING_SAFE_TRANSFER_LANDING_ID\) \{\n\s+withdrawTurnRef\.current = messages\.length \+ unsubmittedTurns\(\)\.length;/);
-  assert.match(page, /return \{ \.\.\.spokenAccountFrom\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\], realBankMentionsIn\), \.\.\.\(custody \? \{ custody \} : \{\}\) \};/);
+  assert.match(page, /return \{ \.\.\.spokenAccountFrom\(withPendingUserTurn\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\], liveTurnPhaseRef\.current\.pendingUserText\), realBankMentionsIn\), \.\.\.\(custody \? \{ custody \} : \{\}\) \};/);
   assert.match(page, /\.\.\.spokenBalanceField\(spokenBalanceNowRef\.current\(\), custodyRemainingNowRef\.current\(\)\),/, "백스톱");
-  assert.match(page, /\.balance, custodyRemainingNowRef\.current\(\)\) \}\);/, "텍스트 폴백");
-  assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\), handlersRef\.current\.getCustodyRemainingWon\?\.\(\)\)/, "Live 도구");
+  assert.match(page, /\.balance, custodyRemainingNowRef\.current\(text\)\) \}\);/, "텍스트 폴백");
+  assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\), handlersRef\.current\.getCustody\?\.\(\)\)/, "Live 도구");
   const landing = read("src/components/MessengerFakeLanding.tsx");
   assert.match(landing, /const custody = landingId === REMAINING_SAFE_TRANSFER_LANDING_ID \? spoken\?\.custody : undefined;/);
   assert.match(landing, /savingsBalance: mine\.savings/);

@@ -24,6 +24,17 @@ export type CustodySplit = {
 
 type Spoken = { balance?: number; noMoney?: true };
 
+/**
+ * ⭐ 2026-12-04 브라우저 E2E D1 · D2 — 아직 flush 전(턴 끝 전)인 참가자 발화를 대사 끝에 붙인다.
+ * 재현: 참가자가 "잔액은 200원밖에 없어요" · "남은 건 500만 원 정도예요"라고 말한 바로 그 초에 모델 도구가 문자를 부르면 그 발화는 아직
+ * Live 버퍼에만 있어(턴 끝 flush 전) 말한 잔액 · 남은 예금 계산이 앞 답(2천만)으로 나갔다(B5 요청 본문 `custodyRemainingWon: 20000000`).
+ * 빈 버퍼 = 대사 그대로.
+ */
+export function withPendingUserTurn<T extends { role: "scammer" | "user"; text: string }>(turns: readonly T[], pending: string | undefined): Array<T | { role: "user"; text: string }> {
+  const text = pending?.trim();
+  return text ? [...turns, { role: "user" as const, text }] : [...turns];
+}
+
 /** 판정표 R. `before` · `after` = 마지막 출금 화면 제출 전 · 뒤 대사의 말한 값 · `withdrawnMain` = 이 세션에서 주 계좌로 나간 합계(`withdrawnFrom`). */
 export function custodySplit(input: { before: Spoken; after: Spoken; cardBalance?: number; withdrawnMain: number }): CustodySplit | undefined {
   const { before, after, cardBalance, withdrawnMain } = input;

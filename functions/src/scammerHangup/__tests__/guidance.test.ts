@@ -6,6 +6,7 @@ import {
   SCAMMER_HANGUP_ACCEPTED_GUIDANCE,
   SCAMMER_HANGUP_BLOCKED_TRANSFER_GUIDANCE,
   SCAMMER_HANGUP_DECISION_PENDING_GUIDANCE,
+  SCAMMER_HANGUP_SCREEN_IN_PROGRESS_GUIDANCE,
   SCAMMER_HANGUP_DECLINED_GUIDANCE,
   SCAMMER_HANGUP_FAILURE_INSTRUCTION,
   SCAMMER_HANGUP_FOLLOW_UP_PENDING_GUIDANCE,
@@ -75,7 +76,9 @@ test("[G516] 판정 status 전수 → 문면 매핑(승인 2 · 전환 전 1 · 
           ? SCAMMER_HANGUP_FOLLOW_UP_PENDING_GUIDANCE
           : rule.status === "blocked_decision" // P1 M1 — 4-c행 = 결정 화면 전 문면
             ? SCAMMER_HANGUP_DECISION_PENDING_GUIDANCE
-            : SCAMMER_HANGUP_DECLINED_GUIDANCE;
+            : rule.status === "blocked_screen" // 2026-12-04 X2 — 4-d행 = 화면 진행 중 문면
+              ? SCAMMER_HANGUP_SCREEN_IN_PROGRESS_GUIDANCE
+              : SCAMMER_HANGUP_DECLINED_GUIDANCE;
     assert.equal(scammerHangupGuidance(rule.status), expected, rule.status);
   }
 });

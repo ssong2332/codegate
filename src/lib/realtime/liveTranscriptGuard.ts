@@ -370,6 +370,8 @@ export function neutralizeUserMentionedFinancialNames(
 // ── 사본 시작 ──
 /** S1 — 겹대괄호 표식. 닫는 `]]`가 없어도(끼어들기로 잘린 조각) 줄 끝까지면 지운다. */
 const CONTROL_MARKER = /\[\[[^[\]\n]{0,80}(?:\]\]|$)/g;
+/** S1′(2026-12-04 브라우저 E2E D3) — Live가 도구 호출 앞에 말 조각으로 흘린 도구 태그(`<<[end_call]>>`). 잘린 `<<[end_call` · `end_call]>>`도 지운다. */
+const TOOL_TAG = /<<\[?[A-Za-z_]{0,40}(?:\]?>>|$)|(?<![A-Za-z_])[A-Za-z_]{1,40}\]>>/g;
 
 /** 비밀번호를 말로 묻는 문장(R9 판정표 P의 동사 + 통화에서 묻는 말투 — 어떻게 · 뭐 · 확인 · 되시). 인증번호는 대상이 아니다. */
 const PASSWORD_ASK =
@@ -384,8 +386,8 @@ export const PASSWORD_MASK = "[비밀번호]";
 
 /** S1. 지울 것이 없으면 원문 그대로. */
 export function stripControlMarkers(text: string): string {
-  if (!text.includes("[[")) return text;
-  return text.replace(CONTROL_MARKER, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
+  if (!text.includes("[[") && !text.includes("<<") && !text.includes("]>>")) return text;
+  return text.replace(CONTROL_MARKER, " ").replace(TOOL_TAG, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
 }
 
 /** 사기범 줄이 비밀번호를 말로 묻는가(U1의 조건). */

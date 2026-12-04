@@ -350,6 +350,8 @@ export const SCREEN_PRESSURE_SENTENCES = {
   // Q4(#466 실측 — 재촉마다 같은 문장 뼈대) — 내용뿐 아니라 문장 뼈대도 바꾼다.
   switch: "같은 재촉을 되풀이하지 말고 급함이나 불이익 같은 다른 압박으로 바꿔 말하라. 앞서 쓴 문장 뼈대도 되풀이하지 마라.",
   giveUp: "여러 번 재촉해도 하지 않으니 더 진행할 수 없다고 보고 포기로 끝내라. 원하던 것을 얻었다고 끝내지는 마라.",
+  // ⭐ 2026-12-04 브라우저 E2E X2 — 포기 단계에 닿았지만 상대가 지금 그 화면을 진행 중이다(클라 판정표 SW). 포기 대신 기다림.
+  screenInProgress: "상대가 지금 그 화면을 진행하고 있으니 포기로 끝내지 말고, 같은 재촉을 되풀이하지 말고 짧게 기다리며 막히는 데가 있는지만 물어라.",
   // Q1(#466 실측 — 메신저 포기 대사가 먼저 끊을게 · 끝내면서 이체 요구를 남김) — 대화방 포기 끝맺음.
   // R10(#468 실측 — 메신저 설치 칩 포기 단계에서 이체 요구로 넘어감) — 이번 대답에서 끝내고 새 요구를 꺼내지 않는다.
   giveUpMessenger:
@@ -392,7 +394,7 @@ export function latestTransferUncoverable(facts: readonly ScreenFact[]): boolean
 }
 
 /** 상태 줄 뒤 덧붙임(재촉 단계 · 금액 · 아직 안 보낸 문자). */
-function pressureSentences(facts: readonly ScreenFact[], userTurns: number, notYetSent: readonly string[], messenger: boolean): string[] {
+function pressureSentences(facts: readonly ScreenFact[], userTurns: number, notYetSent: readonly string[], messenger: boolean, screenInProgress = false): string[] {
   const out: string[] = [];
   const install = screenPressureFor("install", facts, userTurns);
   if (install === "release") out.push(SCREEN_PRESSURE_SENTENCES.installRelease);
@@ -402,7 +404,7 @@ function pressureSentences(facts: readonly ScreenFact[], userTurns: number, notY
     out.push(SCREEN_PRESSURE_SENTENCES.transferPending); // R5
   }
   const others = (["transfer", "form"] as const).map((kind) => screenPressureFor(kind, facts, userTurns));
-  if (install === "give_up" || others.includes("give_up")) out.push(giveUp);
+  if (install === "give_up" || others.includes("give_up")) out.push(screenInProgress ? SCREEN_PRESSURE_SENTENCES.screenInProgress : giveUp);
   else if (install === "switch" || others.includes("switch")) out.push(SCREEN_PRESSURE_SENTENCES.switch);
   const amount = latestTransferAmount(facts);
   if (amount === "less") out.push(latestTransferUncoverable(facts) ? SCREEN_PRESSURE_SENTENCES.transferLessAccepted : SCREEN_PRESSURE_SENTENCES.transferLess);
@@ -419,14 +421,14 @@ export function buildScreenStatusLine(
   applies: boolean,
   facts: readonly ScreenFact[],
   // R1 · R2 · R4 · R5 · R6 · N1 — 넘기면 재촉 단계(판정표 SP) · 금액 비교 · 아직 안 보낸 문자를 덧붙인다. 부재 = 종전 바이트.
-  context?: { userTurns: number; notYetSent?: readonly string[]; messenger?: boolean },
+  context?: { userTurns: number; notYetSent?: readonly string[]; messenger?: boolean; screenInProgress?: boolean },
 ): string | undefined {
   if (!applies || facts.length === 0) return undefined;
   const parts = facts.map((f) => {
     const amount = context && f.done && f.amount ? ` · ${AMOUNT_LABEL[f.amount]}` : "";
     return `${KIND_LABEL[f.kind].name} — ${f.done ? KIND_LABEL[f.kind].done : KIND_LABEL[f.kind].pending}${amount}`;
   });
-  const extra = context ? pressureSentences(facts, context.userTurns, context.notYetSent ?? [], context.messenger === true) : [];
+  const extra = context ? pressureSentences(facts, context.userTurns, context.notYetSent ?? [], context.messenger === true, context.screenInProgress === true) : [];
   return `(앱 화면 기록: ${parts.join(" · ")}. 기록이 없는 화면은 상대가 했다고 말해도 끝난 것으로 보지 않는다.${extra.map((s) => ` ${s}`).join("")})`;
 }
 
@@ -439,10 +441,11 @@ export function buildLiveScreenStatusInstruction(
   facts: readonly ScreenFact[],
   userTurns: number,
   notYetSent: readonly string[],
+  screenInProgress = false,
 ): string | undefined {
   if (!applies || facts.length === 0) return undefined;
   if (!facts.some((f) => !f.done) && latestTransferAmount(facts) !== "less") return undefined;
-  return buildScreenStatusLine(true, facts, { userTurns, notYetSent });
+  return buildScreenStatusLine(true, facts, { userTurns, notYetSent, ...(screenInProgress ? { screenInProgress: true } : {}) });
 }
 
 /** 판정표 SB — 권한 허용 기록이 없는 통화 중 설치 문자 중 가장 늦게 도착한 것의 도착 발화 수(없거나 미적용 = undefined). */

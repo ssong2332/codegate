@@ -1,0 +1,66 @@
+// ⭐ 2026-12-04 브라우저 E2E 결함(`docs/research/browser-e2e-2026-12-03.md` · 사용자 결정 2026-12-04) — 클라 쪽 재현 · 판정표 · 배선.
+// | # | 고정하는 것 |
+// |---|---|
+// | B1 | D1 재현 — "잔액은 200원밖에 없어요"가 아직 Live 버퍼(턴 끝 전)에 있을 때 말한 잔액 = 없음(종전 → 서버 980만 문자) · 진행 중 발화를 넣으면 200 |
+// | B2 | D2 재현 — "남은 건 500만 원 정도예요"가 버퍼에 있을 때 남은 예금 = 앞 답 2천만(종전 · B5 요청 본문) · 넣으면 500만 |
+// | B3 | D4 — 답한 남은 예금(R1)만 `custodyAnswered` · 산술값(R2)은 없음 |
+// | B4 | X2 판정표 SW — 화면 열림 ∧ 5분 미만만 진행 중 |
+// | B5 | 배선 — 버퍼 → 턴 위상 ref → 말한 잔액 · 남은 예금 · 화면 / 문자 백스톱 · 끊기 요청의 화면 진행 중 / 문자함 → 페이지 |
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
+import { custodySplit, withPendingUserTurn } from "./custodyRemaining.ts";
+import { SCREEN_WORK_MAX_MS, screenWorkInProgress } from "../realtime/screenWork.ts";
+
+const scammer = (text: string) => ({ role: "scammer" as const, text });
+const user = (text: string) => ({ role: "user" as const, text });
+const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+test("[B1 · D1 재현] A5 — 같은 초 모델 도구: 버퍼의 '200원'을 못 읽으면 말한 잔액 없음 → 읽으면 200", () => {
+  const flushed = [scammer("지금 통장에 잔액이 얼마나 있으세요?")];
+  const pending = "잔액은 200원밖에 없어요.";
+  assert.equal(spokenAccountFrom(flushed).balance, undefined, "종전 — 서버에 말한 잔액 0 → 980만 안전계좌 문자");
+  assert.equal(spokenAccountFrom(withPendingUserTurn(flushed, pending)).balance, 200, "고친 뒤 — 서버 LB(100만 미만) 건너뜀");
+  assert.deepEqual(withPendingUserTurn(flushed, "  "), flushed, "빈 버퍼 = 대사 그대로");
+  assert.deepEqual(withPendingUserTurn(flushed, undefined), flushed);
+});
+
+test("[B2 · D2 재현] B5 — 남은 예금 답 '500만'이 버퍼에 있으면 종전 = 앞 답 2천만 · 고친 뒤 = 500만", () => {
+  const before = [scammer("통장 잔액이 얼마나 되세요?"), user("2천만 원 있어요.")];
+  const after = [scammer("다른 계좌나 적금에 남은 예금은요?"), user("2천만 원이요."), scammer("남은 예금이 얼마나 되십니까?")];
+  const pending = "남은 건 500만 원 정도예요.";
+  const old = custodySplit({ before: spokenAccountFrom(before), after: spokenAccountFrom(after), withdrawnMain: 20_000_000 });
+  assert.equal(old?.remainingWon, 20_000_000, "종전 — B5 요청 본문 custodyRemainingWon: 20000000");
+  const fixed = custodySplit({ before: spokenAccountFrom(before), after: spokenAccountFrom(withPendingUserTurn(after, pending)), withdrawnMain: 20_000_000 });
+  assert.equal(fixed?.remainingWon, 5_000_000);
+});
+
+test("[B3 · D4] 답한 남은 예금(R1)만 custodyAnswered — 산술값(R2) 0은 답이 아니다(서버 CH2 보류)", () => {
+  assert.deepEqual(spokenBalanceField(20_000_000, { other: 0, remainingWon: 0 }), { spokenBalanceWon: 20_000_000, custodyRemainingWon: 0, custodyAnswered: true });
+  assert.deepEqual(spokenBalanceField(20_000_000, { base: 20_000_000, remainingWon: 0 }), { spokenBalanceWon: 20_000_000, custodyRemainingWon: 0 }, "B10 — 연결 2초 백스톱");
+  assert.deepEqual(spokenBalanceField(undefined, undefined), {});
+});
+
+test("[B4 · X2] 판정표 SW — 열림 ∧ 5분 미만 = 진행 중 · 상한 이상 · 닫힘 = 아님", () => {
+  assert.equal(screenWorkInProgress(1_000, 1_000 + 100_000), true, "SW1 — 100초째(재시험에서 포기 재촉이 온 시점)");
+  assert.equal(screenWorkInProgress(1_000, 1_000 + SCREEN_WORK_MAX_MS), false, "SW2");
+  assert.equal(screenWorkInProgress(null, 5_000), false, "SW3");
+});
+
+test("[B5] 배선 — 진행 중 발화 · 남은 예금 답 표시 · 화면 진행 중", () => {
+  // 역검증: 수정 전 GeminiVoiceSession은 턴 위상에 버퍼 원문을 싣지 않아 첫 단언이 깨진다(2026-12-04 실행 확인).
+  const live = read("src/lib/realtime/GeminiVoiceSession.tsx");
+  assert.match(live, /userSpeechBuffered: userBuffer\.trim\(\)\.length > 0,\n\s+pendingUserText: userBuffer,/);
+  assert.match(live, /\.\.\.\(handlersRef\.current\.isScreenInProgress\?\.\(\) \? \{ screenInProgress: true \} : \{\}\),/, "끊기 요청");
+  assert.match(live, /spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\), handlersRef\.current\.getCustody\?\.\(\)\)/, "모델 도구");
+  const page = read("src/app/session/play/page.tsx");
+  assert.match(page, /spokenAccountFrom\(withPendingUserTurn\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\], liveTurnPhaseRef\.current\.pendingUserText\)\);/, "말한 잔액");
+  assert.match(page, /const custodyNow = \(pending: string \| undefined = liveTurnPhaseRef\.current\.pendingUserText\) => \{/, "남은 예금");
+  assert.match(page, /const turns = withPendingUserTurn\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\], pending\);/);
+  assert.match(page, /\.\.\.spokenBalanceField\(spokenBalanceNowRef\.current\(\), custodyRemainingNowRef\.current\(\)\),\n\s+\.\.\.\(isScreenInProgress\(\) \? \{ screenInProgress: true \} : \{\}\),/, "문자 백스톱");
+  assert.match(page, /custodyRemainingNowRef\.current\(text\)\) \}\);/, "텍스트 경로 = 지금 보내는 글");
+  assert.match(page, /onLandingViewChange=\{handleLandingViewChange\}/);
+  assert.match(page, /isScreenInProgress=\{isScreenInProgress\}/);
+  assert.match(read("src/components/InCallSmsOverlay.tsx"), /useEffect\(\(\) => \{\n\s+onLandingViewChange\?\.\(landingOpen\);\n\s+return \(\) => onLandingViewChange\?\.\(false\);/);
+});

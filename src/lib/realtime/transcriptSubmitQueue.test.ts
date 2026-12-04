@@ -147,6 +147,6 @@ test("[감사 1 배선] page.tsx — 큐로 보내고 batchId를 싣는다 · �
   assert.equal(/catch \{\n\s*\/\/ 무시 — 다음 단계\(endSession→리포트\)는 그대로 진행한다\.\n\s*return 0;/.test(body), false, "옛 실패 = 0 경로가 남아 있다");
   // 백업에 큐에 남은 턴도 싣는다(새로고침 복원 때 되살아나게).
   assert.equal(page.match(/transcriptQueueRef\.current\.flatMap\(\(batch\) => batch\.turns\)/g)?.length, 3);
-  assert.equal(page.match(/spokenAccountFrom\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\], realBankMentionsIn\)/g)?.length, 2);
+  assert.equal(page.match(/spokenAccountFrom\((?:withPendingUserTurn\()?\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\](?:, liveTurnPhaseRef\.current\.pendingUserText\))?, realBankMentionsIn\)/g)?.length, 2);
   assert.equal(/spokenAccountFrom\(\[\.\.\.messages, \.\.\.transcriptRef\.current\]/.test(page), false);
 });

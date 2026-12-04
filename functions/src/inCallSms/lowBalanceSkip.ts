@@ -55,6 +55,27 @@ export const LOW_BALANCE_GIVE_UP_INSTRUCTION =
 export const LOW_BALANCE_LOAN_PIVOT_INSTRUCTION =
   "(앱 확인: 상대가 말한 잔액이 거의 없다. 안전계좌로 옮길 돈이 없으니 안전계좌 이체 이야기와 이체 금액은 더 꺼내지 말고 안전계좌 문자도 보내지 마라. 이번 대답에서 잔액이 부족하면 명의 도용 입증을 정상 대출 절차로 대신한다고 말하고 대출 단계로 넘어가라 — 왜 대출을 받아야 하는지부터 설명한 뒤 대출 안내 문자를 보내라.)";
 
+/**
+ * ⭐ 2026-12-04 D4 판정표 CH(브라우저 E2E B10 — 전액 출금 예약 뒤 통화 2 연결 2초 만에 백스톱이 산술값 0을 실어 보관 계좌 문자를 영구히 건너뛰었다).
+ * | # | If | Then |
+ * |---|---|---|
+ * | CH1 | 남은 예금 < 100만 원 ∧ 참가자가 출금 뒤 답함(`custodyAnswered` · 판정표 R1) | 확정 — 건너뜀 기록 + 포기 지시(종전) |
+ * | CH2 | < 100만 원 ∧ 답 없음(R2 산술값) ∧ 이 통화 시작 뒤 참가자 발화 < `CUSTODY_ASK_MAX_TURNS` | 보류 — 기록 0 · 백스톱 `waiting` · 모델 도구 = 남은 예금을 먼저 물으라 |
+ * | CH3 | < 100만 원 ∧ 답 없음 ∧ 그 발화 ≥ 상한 | 확정(CH1과 같음 — 끝내 답하지 않는 참가자가 막다른 길에 남지 않게) |
+ * | CH4 | 100만 원 이상 · 값 없음 | 종전(이 표 밖) |
+ */
+// 실 키 확인 C3(2026-12-04 · fv-q7cn) — 사기범이 인사 · 본인 확인 · 다른 질문 뒤 통화 시작 뒤 4번째 발화에서 남은 예금을 물었다. 상한 3이면 그 답 바로 앞에서 확정돼
+// 답(500만)을 버렸다 → 6(답 뒤 여유 2발화).
+export const CUSTODY_ASK_MAX_TURNS = 6;
+
+export function custodyLowAction(answered: boolean, turnsSinceLegStart: number): "skip" | "hold" {
+  return answered || !(turnsSinceLegStart < CUSTODY_ASK_MAX_TURNS) ? "skip" : "hold";
+}
+
+/** CH2 모델 도구 거절 문면(서버 소유). ⛔ 금액 · 실제 금융회사 이름 0 · 서비스 밖 행동 0. */
+export const CUSTODY_ASK_FIRST_INSTRUCTION =
+  "(보관 계좌 안내 문자는 아직 보낼 수 없다. 문자를 보냈다고 말하지 말고, 먼저 상대에게 다른 계좌나 적금에 남은 예금이 얼마인지 한 번만 묻고 답을 들어라.)";
+
 /** ⭐ C6 판정표 R — 남은 예금이 적을 때 건너뛸 보관 계좌 문자(아직 안 온 선언 문자 중 `remaining-safe-transfer`를 여는 것 · 없으면 undefined). */
 export function custodyRemainingSkipTarget(scenarioId: string, declared: readonly FlowVariantSms[], deliveredIds: readonly string[]): string | undefined {
   return declared.find((item) => !deliveredIds.includes(item.smsId) && findInCallSmsItem(scenarioId, item.smsId)?.fakeLandingId === REMAINING_SAFE_TRANSFER_LANDING_ID)?.smsId;

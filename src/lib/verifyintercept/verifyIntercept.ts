@@ -339,6 +339,8 @@ export type LiveTurnPhase = {
   modelResponding: boolean;
   /** 아직 flush되지 않은(공백 아닌) 사용자 전사가 버퍼에 있다. */
   userSpeechBuffered: boolean;
+  /** ⭐ 2026-12-04 브라우저 E2E D1 · D2 — 아직 flush 전(턴 끝 전)인 참가자 발화 원문. 문자 요청이 막 말한 잔액을 같은 초에 읽게 한다(`custodyRemaining.ts` `withPendingUserTurn`). */
+  pendingUserText?: string;
 };
 
 export const IDLE_LIVE_TURN_PHASE: LiveTurnPhase = { modelResponding: false, userSpeechBuffered: false };

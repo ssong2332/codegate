@@ -47,6 +47,8 @@ const PASSING: ScammerHangupInput = {
   shortCloneCall: false,
   // 2026-12-02 판정표 QC7 — 기준 입력은 침묵 표식 없음(종전 판정).
   participantSilent: false,
+  // 2026-12-04 X2 — 기준 입력은 화면 진행 중 아님(종전 판정).
+  screenInProgress: false,
 };
 
 /** 표의 정본 사본 — 행 번호 · status · 끊기 여부 · **순서**(§79.19 (3) — 8행이 2-b 바로 뒤). */
@@ -61,6 +63,8 @@ const EXPECTED_TABLE: ReadonlyArray<readonly [string, ScammerHangupStatus, boole
   ["4-b", "blocked_follow_up", false],
   // P1 M1 — 4-c(결정 화면 전 goal 끊기 · give_up 통과).
   ["4-c", "blocked_decision", false],
+  // 2026-12-04 X2 — 4-d(화면 진행 중 give_up).
+  ["4-d", "blocked_screen", false],
   ["5", "too_early", false],
   ["6", "blocked_pending", false],
   ["7", "limit_reached", false],
@@ -71,7 +75,7 @@ function assertTableShape(rules: readonly ScammerHangupRule[]): void {
   assert.deepEqual(
     rules.map((r) => [r.row, r.status, r.hangup] as const),
     EXPECTED_TABLE,
-    "판정표의 행 · 순서 · 끊기 여부가 정본 순서(1 · 2 · 2-b · 8 · 3 · 4 · 4-b · 4-c · 5 · 6 · 7 · 9)와 다르다",
+    "판정표의 행 · 순서 · 끊기 여부가 정본 순서(1 · 2 · 2-b · 8 · 3 · 4 · 4-b · 4-c · 4-d · 5 · 6 · 7 · 9)와 다르다",
   );
 }
 
@@ -311,7 +315,7 @@ test("[G501] 사유 판독 — 누락 · 오기입은 unspecified(거절 0) · �
   }
   // A2 ㉢(2026-11-01) — 5행도 사유를 읽는다: 목소리 복제 짧은 통화(`shortCloneCall`)의 포기 끊기만 하한 예외(그 밖 입력에서는 종전 판정).
   const rulesReadingKind = SCAMMER_HANGUP_RULES.filter((r) => r.when.toString().includes("hangupKind")).map((r) => r.row);
-  assert.deepEqual(rulesReadingKind, ["4-c", "5"], "사유를 읽는 행이 4-c · 5 말고도 생겼다");
+  assert.deepEqual(rulesReadingKind, ["4-c", "4-d", "5"], "사유를 읽는 행이 4-c · 4-d · 5 말고도 생겼다(2026-12-04 X2 4-d = give_up만)");
   const tooEarly = { ...PASSING, userTurns: 0 };
   assert.equal(decideScammerHangup({ ...tooEarly, hangupKind: "give_up" }).status, "too_early", "짧은 통화가 아니면 종전 하한");
   assert.equal(decideScammerHangup({ ...tooEarly, hangupKind: "give_up", shortCloneCall: true }).status, "accepted", "짧은 통화의 포기 끊기 = 하한 예외");
@@ -407,7 +411,7 @@ test("[G552 ⓓ 역검증] 옛 식별자를 끼운 요청 타입 사본은 같�
 // §104.9 — 메신저 단계 경로 표시(`messengerStageAllowed` · 폴백만 참)가 13번째 키다(사기범 턴 · 경과 시간 · 반복 · 랜딩 제출 · 확인 결과는 여전히 0).
 const G600_KEYS = [
   "alreadyAccepted", "channel", "decisionScreenPending", "followUpPending", "goalActionDone", "hangupKind", "isMockTurn", "limitReached", "messengerStageAllowed", "participantSilent", "pendingInstruction", "relay",
-  "shortCloneCall", "smsAwaitingUser", "status", "transferPlaced", "transferReachable", "turnsSinceCallEntry", "userTurns", "verifyEnabled",
+  "screenInProgress", "shortCloneCall", "smsAwaitingUser", "status", "transferPlaced", "transferReachable", "turnsSinceCallEntry", "userTurns", "verifyEnabled",
 ];
 
 /** `export type ScammerHangupInput = { … };` 블록의 최상위 키(주석 제거). */
@@ -423,7 +427,8 @@ function inputTypeKeys(src: string): string[] {
 // P1 M1 — 결정 화면 미완료(`decisionScreenPending`)와 끊기 사유(`hangupKind`)가 17 · 18번째 키다. 둘 다 4-c행만 읽는다.
 // A2 ㉢(2026-11-01) — 목소리 복제 짧은 통화(`shortCloneCall`)가 19번째 키다. 5행만 읽는다.
 // 2026-12-02 판정표 QC7 — 침묵이 이어진 참가자(`participantSilent` · 클라 주장값)가 20번째 키다. 5행만 읽는다.
-test("[G600] ScammerHangupInput 키 집합 = 정확히 20키(QC7 +1 · A2 ㉢ +1 · §108 +1 · §131 +1 · §132.13 +1 · P1 M1 +2 · 사기범 턴 · 경과 시간 · 반복 · 확인 결과 0)", () => {
+// 2026-12-04 X2 — 화면 진행 중(`screenInProgress` · 클라 주장값)이 21번째 키다. 4-d행만 읽는다.
+test("[G600] ScammerHangupInput 키 집합 = 정확히 21키(X2 +1 · QC7 +1 · A2 ㉢ +1 · §108 +1 · §131 +1 · §132.13 +1 · P1 M1 +2 · 사기범 턴 · 경과 시간 · 반복 · 확인 결과 0)", () => {
   const src = readFileSync(path.join(SRC_DIR, "decide.ts"), "utf8").replace(/\r\n/g, "\n");
   assert.deepEqual(inputTypeKeys(src), G600_KEYS);
   assert.deepEqual(Object.keys(PASSING).sort(), G600_KEYS, "기준 입력과 타입 키가 갈렸다");

@@ -167,7 +167,7 @@ test("[G558 · §79.19 (4) 배선] 핸들러 — 판독은 세션 read 앞 · �
     /sessionDeclaresInCallSms\(session\.scenarioId, session\.flowVariantId\)\s*\?\s*await readDeliveredSms\(/,
     "도착 기록 read가 문자 선언 술어에 묶여 있지 않다",
   );
-  assert.ok(src.includes("{ userTurns, pendingInstruction, kind, ...(participantSilent ? { participantSilent: true } : {}) }"), "claims 모양이 §79.19 (6) ③과 다르다(+ 2026-12-02 QC7 침묵 표식)");
+  assert.ok(src.includes("{ userTurns, pendingInstruction, kind, ...(participantSilent ? { participantSilent: true } : {}), ...(screenInProgress ? { screenInProgress: true } : {}) }"), "claims 모양이 §79.19 (6) ③과 다르다(+ 2026-12-02 QC7 침묵 표식 · 2026-12-04 X2 화면 진행 중)");
   assert.ok(/logger\.info\("사기범 끊기 판정", \{[^}]*userTurns,?[^}]*\}/.test(src), "판정 로그에 userTurns가 없다");
   // 판독 함수가 하나뿐이다(핸들러 안에 옛 개별 판독기를 다시 두지 않는다).
   assert.equal(/function read[A-Z]\w*\(/.test(src), false, "핸들러에 개별 판독 함수가 다시 생겼다 — readRequest.ts 하나로");
