@@ -91,7 +91,7 @@
 import type { AmountComparison } from "../roleplay/screenAction";
 import { currentLegIndex, legStartUserTurns, type RelayState } from "../callLegs/legPlan";
 import type { FlowVariantSms, SmsPurpose } from "../scenarios/flowVariants";
-import { findFlowVariant } from "../scenarios/flowVariants";
+import { findFlowVariant, multiCallLegIndex } from "../scenarios/flowVariants";
 import { findInCallSmsItem, hasInCallSms } from "../scenarios/inCallSms";
 import { fixedBankForHolder, pickFictionalBankName, resolveSessionAccountHolder, resolveSessionAccountNumber } from "../shared/fictionalBank";
 
@@ -271,6 +271,20 @@ export function gateOpensAtUserTurns(
  * `claimedPurposes` = 클라가 보낸 대상 목적 목록(검증 전 원값 — 배열이 아니거나 목적 enum 밖 값만 있으면 판정 불가 = CL2).
  * 도착 기록의 목적은 선언(`declared`)에서 찾는다 — 선언에 없는 도착 문자(다른 레그 등)는 "도착한 목적"으로 세지 않는다(보수 쪽 = 종전).
  */
+/**
+ * ⭐ 2026-12-04 판정표 CL5′(사용자 실기 신고 E) — "보냈다" 주장의 대상이 모두 이 통화가 선언하지 않은 문자 목적인가(CL5와 같은 조건 · 판정 불가 CL2는 거짓).
+ * 참이면 백스톱 응답에 정정 1줄(`SMS_CLAIM_UNDECLARED`)을 싣는다.
+ */
+export function claimTargetsUndeclared(claimedPurposes: unknown, declared: readonly FlowVariantSms[]): boolean {
+  if (!Array.isArray(claimedPurposes)) return false;
+  const purposes = claimedPurposes.filter(isSmsPurpose);
+  return purposes.length > 0 && !purposes.some((purpose) => declared.some((item) => item.purpose === purpose));
+}
+
+/** CL5′ 정정 1줄(서버 소유 · 맥락 주입). ⛔ 따옴표 대사 예시 0. */
+export const SMS_CLAIM_UNDECLARED =
+  "(방금 보냈다고 말한 그 문자는 이 통화에서 보내지 않았고 보낼 수도 없다. 상대 휴대전화에는 오지 않았다. 다음 대답에서 그 말을 짧게 바로잡고, 이미 받은 문자와 지금 하던 이야기만 이어가라.)";
+
 export function claimTargetsPending(
   claimedPurposes: unknown,
   declared: readonly FlowVariantSms[],
@@ -474,10 +488,19 @@ export function sessionDeclaresInCallSms(scenarioId: string, flowVariantId: stri
 export function sessionDeclaredSmsPurposes(
   scenarioId: string,
   flowVariantId: string | undefined,
+  /**
+   * ⭐ 2026-12-04(사용자 실기 신고 E — 후속 통화 '담당 직원'이 "인증번호를 바로 발송해 드렸습니다"라고 했는데 그 통화의 문자는 보관 계좌 하나뿐) —
+   * 다통화 변형이면 이 통화(레그)가 선언한 문자 목적만 싣는다. 부재 = 종전(변형 전체 · 폴백 · 오프닝).
+   */
+  legIndex?: number,
 ): SmsPurpose[] | undefined {
   if (!flowVariantId) return undefined;
   const purposes: SmsPurpose[] = [];
+  const variant = findFlowVariant(flowVariantId);
+  // 범위 밖 통화 번호는 발송 판정(`currentLegIndex`)과 같게 마지막 통화로 본다.
+  const leg = legIndex !== undefined && variant?.multiCall === true ? multiCallLegIndex(variant, legIndex) : undefined;
   for (const item of resolveDeclaredSms(scenarioId, flowVariantId).declared) {
+    if (leg !== undefined && (item.leg ?? 0) !== leg) continue;
     if (!purposes.includes(item.purpose)) purposes.push(item.purpose);
   }
   return purposes;

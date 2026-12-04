@@ -80,7 +80,8 @@ import {
   prosecutionVoucherRoutePersona,
 } from "./prosecutionCooperationCall.prompt";
 import { extractTacticLabel } from "./tacticFlavor";
-import { amountRuleLine } from "./smsAmount";
+import { CUSTODY_STAFF_NAME } from "./fictionalNames";
+import { accountAskLine, amountRuleLine } from "./smsAmount";
 import { hasVerifyIntercept } from "./verifyIntercept";
 
 export type SmsPurpose = "identity" | "transfer" | "link";
@@ -165,6 +166,11 @@ export type FlowVariantLeg = {
    * 부재 = 블록 0(첫 수신 레그 — 배송원).
    */
   caseBrief?: string;
+  /**
+   * ⭐ 2026-12-04(사용자 실기 신고 "성별이 다른 두 사람이 같은 이름" — 후속 통화가 기본 페르소나의 "정하람 수사관 … 바꾸지 않는다"를 그대로 받았다) —
+   * 이 통화 화자의 이름 · 소속. 값이 있으면 조립 때 페르소나의 이름 규칙을 이 값으로 바꾸고 앞 통화 인물 이름을 지운다(`withStaffIdentity` 판정표 SI). 부재 = 종전.
+   */
+  staffIdentity?: { name: string; role: string };
   /**
    * ⭐ PR-B — 이 레그의 상대는 **사기범이 아니다**(정당한 제3자 — 대출 실행 확인 상담원). 시스템 프롬프트는 사기범 조립(`buildSystemPrompt`)이 아니라
    * `roleplay/genuineLegPrompt.ts`로 짓고, 실시간 도구는 결과 보고(`report_loan_review`) · 끊기만 선언한다(문자 · 확인 창구 0). 리포트는 이 통화의
@@ -655,6 +661,7 @@ function custodyFollowUpLeg(input: { callerLabel: string; personaPrompt?: string
     ...(input.personaPrompt ? { personaPrompt: input.personaPrompt } : {}),
     speakerGender: "female",
     speakerId: "custody-staff",
+    staffIdentity: { name: CUSTODY_STAFF_NAME, role: "자산 보관 담당" },
     minUserTurns: 2,
     maxUserTurns: 12,
     caseBrief: `상대는 앞 통화에서 안내받은 대로 ${done}을 마쳤다. ${done} 금액과 거래 은행은 모른다 — 필요하면 상대에게 직접 듣는다.`,
@@ -3099,15 +3106,35 @@ function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant
     ? MULTI_CALL_LEG_END_INCOMING
     : leg.exit === "dial" ? MULTI_CALL_LEG_END_DIAL : leg.exit === "transfer" ? MULTI_CALL_LEG_END_TRANSFER : MULTI_CALL_LAST_LEG;
   const amountRule = amountRuleLine(variant, multiCallLegIndex(variant, legIndex)); // W1 — 판정표 M1 · M2 · T6
-  const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(leg.stages ?? []).map((summary, i) => `${i + 1}. ${summary}`), ...(amountRule ? [amountRule] : []), endRule];
+  const accountAsk = accountAskLine(variant, multiCallLegIndex(variant, legIndex)); // 2026-12-04 판정표 AK
+  const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(leg.stages ?? []).map((summary, i) => `${i + 1}. ${summary}`), ...(amountRule ? [amountRule] : []), ...(accountAsk ? [accountAsk] : []), endRule];
   const brief = leg.caseBrief
     ? [MULTI_CALL_CASE_BRIEF_HEADER, `- ${leg.caseBrief}`, `- ${MULTI_CALL_NO_PRIOR_TALK_RULE}`, `- ${MULTI_CALL_IDENTITY_FIRST_RULE}`].join("\n")
     : undefined;
   return {
     ...base,
-    personaPrompt: [leg.personaPrompt ?? base.personaPrompt, brief, lines.join("\n")].filter(Boolean).join("\n\n"),
+    personaPrompt: [withStaffIdentity(leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity), brief, lines.join("\n")].filter(Boolean).join("\n\n"),
     weakenedTactics: legTacticsOf(variant, leg),
   };
+}
+
+/** 앞 통화 인물로 페르소나에 박힌 가상 이름(fictionalNames 정본) — 후속 통화 화자는 이 이름을 쓰지 않는다. */
+const PRIOR_CALLER_NAMES: readonly string[] = ["정하람", "윤서진", "권도하"];
+/**
+ * 2026-12-04 판정표 SI — 후속 통화 화자 이름.
+ * | # | If | Then |
+ * |---|---|---|
+ * | SI1 | `staffIdentity` 부재 | 페르소나 그대로(종전) |
+ * | SI2 | 페르소나에 "소속과 이름을 밝힐 때는 … 바꾸지 않는다." 규칙이 있음 | 그 규칙을 이 통화 인물로 바꾼다 |
+ * | SI3 | 그 밖 페르소나에 남은 앞 통화 인물 이름 | 이 통화 인물 이름으로 바꾼다 |
+ * | SI4 | 항상(SI1 제외) | [이번 통화의 인물] 블록을 덧붙인다(이름 규칙 줄이 없는 페르소나 — 대환 상담 r4hc — 도 같은 이름) |
+ */
+export function withStaffIdentity(persona: string, staff: FlowVariantLeg["staffIdentity"]): string {
+  if (!staff) return persona; // SI1
+  const self = `${staff.role} ${staff.name}`;
+  let out = persona.replace(/소속과 이름을 밝힐 때는[^\n]*?바꾸지 않는다\./, `소속과 이름을 밝힐 때는 "${self}"이라고만 말하고 바꾸지 않는다.`); // SI2
+  for (const name of PRIOR_CALLER_NAMES) out = out.split(name).join(staff.name); // SI3
+  return `${out}\n\n[이번 통화의 인물]\n- 너는 앞 통화에서 말한 사람이 아니다. 너는 "${self}"이다. 앞 통화 사람의 이름 · 직함을 네 것으로 말하지 않는다.`; // SI4
 }
 
 function legTacticsOf(variant: Pick<FlowVariant, "tactics">, leg: FlowVariantLeg): string[] {
@@ -3129,6 +3156,8 @@ function buildFlowBlock(variant: FlowVariant): string {
   variant.stages.forEach((stage, i) => lines.push(`${i + 1}. ${stage.summary}`));
   const amountRule = amountRuleLine(variant); // W1 — 판정표 M1 · M2 · T6
   if (amountRule) lines.push(amountRule);
+  const accountAsk = accountAskLine(variant); // 2026-12-04 판정표 AK
+  if (accountAsk) lines.push(accountAsk);
   if (variant.legs.length > 1 && !RELAY_RUNTIME_AVAILABLE) {
     lines.push(
       hasVerifyIntercept(variant.scenarioId)

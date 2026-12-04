@@ -106,7 +106,7 @@ test("[A-1/② 배선] sendMessage · 오프닝 · Live 토큰 — 셋 다 inCal
     ],
     [
       "realtime/geminiProvider.ts",
-      /inCallSmsEnabled: sessionDeclaresInCallSms\(input\.scenarioId, input\.flowVariantId\),\n(?:\s*\/\/.*\n)*\s*inCallSmsPurposes: sessionDeclaredSmsPurposes\(input\.scenarioId, input\.flowVariantId\),/,
+      /inCallSmsEnabled: sessionDeclaresInCallSms\(input\.scenarioId, input\.flowVariantId\),\n(?:\s*\/\/.*\n)*\s*inCallSmsPurposes: sessionDeclaredSmsPurposes\(input\.scenarioId, input\.flowVariantId(?:, input\.callLeg\?\.legIndex)?\),/, // 2026-12-04 E — Live는 통화 번호를 함께 넘긴다
     ],
   ];
   for (const [file, pattern] of sites) assert.match(read(file), pattern, `${file}: inCallSmsPurposes 배선 누락(G63)`);

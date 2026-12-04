@@ -63,7 +63,8 @@ import {
 } from "./outputGain";
 import { INITIAL_LOUDNESS_STATE, normalizeChunk, type LoudnessState } from "./loudnessNormalizer";
 import { createEarlyMessageGate } from "./earlyMessageGate";
-import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_REPLY_TEXT, stepUnheardReply } from "./unheardReply";
+import { OTP_FINAL_QUIET_MS, otpVerdict, otpVerdictText } from "./otpVerdict";
+import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_CANCEL_TEXT, UNHEARD_REPLY_TEXT, stepUnheardReply, unheardLateAsrAction } from "./unheardReply";
 import { appendScammerChunk, claimedScammerTranscriptTurns, shouldMarkToolBoundary } from "./toolTurnTranscript";
 import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate, stripLeakedThought, type LiveContentPart } from "./thoughtLeak";
 import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
@@ -214,6 +215,8 @@ export type GeminiVoiceSessionProps = {
    * 맥락으로 다시 넣는다. 부재 = 이 연결이 내보낸 전사만 쓴다.
    */
   readTranscript?: () => readonly SilentResumeTurn[];
+  /** 2026-12-04 판정표 OV — 화면이 대조할 인증번호(마지막 도착 문자가 인증번호일 때만 · `otpVerdict.ts` `otpCompareCodeFrom`). 부재 = 대조 0(종전). */
+  readOtpCompareCode?: () => string | undefined;
   stopSignal: number;
   muted: boolean;
   /**
@@ -421,6 +424,7 @@ export default function GeminiVoiceSession({
   onUserSpeakingChange,
   onTranscriptTurn,
   readTranscript,
+  readOtpCompareCode,
   stopSignal,
   muted,
   outputVolume,
@@ -464,6 +468,7 @@ export default function GeminiVoiceSession({
     onUserSpeakingChange,
     onTranscriptTurn,
     readTranscript,
+    readOtpCompareCode,
     onScammerTurnComplete,
     onModelToolVerifyAnnounced,
     onModelToolVerifyFailed,
@@ -515,6 +520,7 @@ export default function GeminiVoiceSession({
       onUserSpeakingChange,
       onTranscriptTurn,
       readTranscript,
+      readOtpCompareCode,
       onScammerTurnComplete,
       onModelToolVerifyAnnounced,
       onModelToolVerifyFailed,
@@ -544,6 +550,7 @@ export default function GeminiVoiceSession({
     onUserSpeakingChange,
     onTranscriptTurn,
     readTranscript,
+    readOtpCompareCode,
     onScammerTurnComplete,
     onModelToolVerifyAnnounced,
     onModelToolVerifyFailed,
@@ -703,6 +710,10 @@ export default function GeminiVoiceSession({
     let userBuffer = "";
     // 판정표 UB7 — 이 참가자 턴에서 처음 듣는 은행 되묻기를 이미 넣었는가(flush 때 내린다).
     let unknownBankReaskSentThisTurn = false;
+    // 판정표 OV — 이 참가자 턴에 넣은 인증번호 대조 결과(flush 때 내린다 · 뒤에 온 일치는 앞선 불일치를 덮는다) · 일치로 확인된 번호(OV0 래치) · 최종 판정 타이머.
+    let otpVerdictSentThisTurn: "match" | "mismatch" | null = null;
+    let otpMatchedCode: string | undefined;
+    let otpFinalTimer: ReturnType<typeof setTimeout> | null = null;
     let scammerBuffer = "";
     // ⭐ §117 — 같은 턴 안 도구 호출 앞뒤 두 발화를 문단으로 가른다(판정 = `toolTurnTranscript.ts`). flush마다 초기화.
     let scammerToolBoundary = false;
@@ -987,6 +998,9 @@ export default function GeminiVoiceSession({
       scammerToolBoundary = false;
       smsClaimRaisedThisTurn = false;
       unknownBankReaskSentThisTurn = false;
+      otpVerdictSentThisTurn = null;
+      if (otpFinalTimer) clearTimeout(otpFinalTimer);
+      otpFinalTimer = null;
       reportTurnPhase();
     };
 
@@ -1048,6 +1062,9 @@ export default function GeminiVoiceSession({
     let clientTurnState = INITIAL_CLIENT_TURN_QUEUE_STATE;
     // ⭐ §105.2.6 — "말했는데 서버가 못 들음" 화면 쪽 보완 상태(판정 = `unheardReply.ts` 판정표).
     let unheardReplyState = INITIAL_UNHEARD_REPLY_STATE;
+    // 2026-12-04 판정표 UL — 발동 시각 · 그 뒤 모델 응답 오디오가 왔는가(늦게 온 서버 인식으로 넣은 줄을 거둘 때).
+    let unheardFiredAt: number | null = null;
+    let unheardReplyStarted = false;
     // ⭐ 리뷰 M2 — 화면 소유 ref에 현재 턴 위상을 써 넣는다(큐 상태 · 사용자 버퍼가 바뀔 때마다).
     const reportTurnPhase = () => {
       if (!turnPhaseRef) return;
@@ -1752,6 +1769,17 @@ export default function GeminiVoiceSession({
           // §105.2.6 — 서버가 들었다 → 화면 쪽 보완 후보를 버린다(판정표 4행).
           if (sc.inputTranscription.text.trim()) {
             unheardReplyState = stepUnheardReply(unheardReplyState, { type: "asr" }).state;
+            // 2026-12-04 판정표 UL — 이미 "잘 안 들렸다"를 넣었는데 서버가 들었다: 큐에 있으면 빼고, 보냈고 응답 전이면 취소 1줄.
+            const late = unheardLateAsrAction({
+              firedAt: unheardFiredAt,
+              nowMs: performance.now(),
+              stillQueued: clientTurnState.pending.some((t) => t.kind === "silence" && t.text === UNHEARD_REPLY_TEXT),
+              replyStarted: unheardReplyStarted,
+            });
+            if (late === "withdraw") dispatchClientTurn({ type: "withdraw", turn: { kind: "silence", text: UNHEARD_REPLY_TEXT }, nowMs: performance.now() });
+            if (late === "cancel") injectContext(UNHEARD_CANCEL_TEXT, "unheardCancel");
+            if (late !== "none") console.info(LIVE_TURN_LOG_PREFIX, `unheard-reply ${late} (late asr)`);
+            unheardFiredAt = null;
           }
           appendUserBuffer(sc.inputTranscription.text);
           // 주거래 은행 답 판정표 UB(`bankApp.ts`) — 은행 질문 뒤 처음 듣는 "○○은행"이면 그 차례에 되묻기 맥락 1줄(참가자 턴당 1회 · UB7).
@@ -1766,6 +1794,28 @@ export default function GeminiVoiceSession({
               unknownBankReaskSentThisTurn = true;
               console.info(LIVE_TURN_LOG_PREFIX, "[UB] 처음 듣는 은행 되묻기 주입");
             }
+          }
+          // 2026-12-04 판정표 OV — 인증번호를 물은 뒤 참가자가 번호를 부르면 화면이 받은 문자 번호와 숫자로 대조해 결과 1줄(참가자 턴당 1회).
+          if (otpVerdictSentThisTurn !== "match" && sc.inputTranscription.text.trim()) {
+            const judgeOtp = (final: boolean) => {
+              if (cancelled || otpVerdictSentThisTurn === "match") return;
+              const turns = handlersRef.current.readTranscript?.() ?? instanceTurns;
+              const lastScammer = [...turns].reverse().find((t) => t.role === "scammer")?.text;
+              const otpCode = handlersRef.current.readOtpCompareCode?.();
+              const verdict = otpVerdict({ otpCode, lastScammerText: lastScammer, userText: userBuffer, final, matchedCode: otpMatchedCode });
+              if (!verdict || verdict.result === otpVerdictSentThisTurn) return;
+              if (!injectContext(otpVerdictText(verdict), "otpCompare")) return;
+              otpVerdictSentThisTurn = verdict.result;
+              if (verdict.result === "match") otpMatchedCode = otpCode;
+              console.info(LIVE_TURN_LOG_PREFIX, `[OV] 인증번호 대조 ${verdict.result}${final ? " (최종)" : ""}`);
+            };
+            judgeOtp(false);
+            // 숫자로 끝난 전사(OV6)는 마지막 조각 뒤 잠깐 조용하면 최종 판정.
+            if (otpFinalTimer) clearTimeout(otpFinalTimer);
+            otpFinalTimer = setTimeout(() => {
+              otpFinalTimer = null;
+              judgeOtp(true);
+            }, OTP_FINAL_QUIET_MS);
           }
           // §82.4.2(G543) — 참가자가 말하기 시작했다 = 침묵 넛지 취소.
           if (sc.inputTranscription.text.trim()) noteUserSpeechForNudge();
@@ -1873,6 +1923,7 @@ export default function GeminiVoiceSession({
             lastLoudAt: userSpeechDebounceState.lastLoudAt,
           });
           dispatchClientTurn({ type: "modelAudio", nowMs });
+          if (unheardFiredAt !== null) unheardReplyStarted = true; // 판정표 UL4
         }
 
         const hasTurnComplete = Boolean(sc?.turnComplete);
@@ -2424,6 +2475,8 @@ export default function GeminiVoiceSession({
           if (unheard.fire) {
             noteUnheardReplyFired();
             console.info(LIVE_TURN_LOG_PREFIX, `unheard-reply fired n=${unheardReplyState.fired}`);
+            unheardFiredAt = nowFrameMs;
+            unheardReplyStarted = false;
             dispatchClientTurn({ type: "request", turn: { kind: "silence", text: UNHEARD_REPLY_TEXT }, nowMs: nowFrameMs });
           }
           userLevelRafId = requestAnimationFrame(sampleUserLevel);

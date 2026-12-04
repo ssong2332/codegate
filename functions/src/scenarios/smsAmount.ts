@@ -67,6 +67,44 @@ export function declaredSmsAmounts(variant: { scenarioId: string; sms: readonly 
   return [...out];
 }
 
+// ⭐ 2026-12-04(사용자 실기 신고 D — 금 구매형 g2ld에서 거래 은행 · 잔액을 묻지 않고 거래소 문자를 보내 화면에 처음 보는 가상 은행 · 금액이 떴다) — 사용자 결정
+// "링크 문자 전에 거래 은행 · 잔액을 꼭 묻는다 · 답이 없으면 지금처럼 가상 계좌".
+// 판정표 AK(흐름 블록 조립):
+// | # | If | Then |
+// |---|---|---|
+// | AK1 | 현재 레그 선언 문자 중 '내 계좌' 화면(금 구매 · 출금 예약 · 예금 옮기기 이체 — `MY_ACCOUNT_LANDINGS`)을 여는 것이 있다 | 흐름 블록에 `ACCOUNT_ASK_LINE` |
+// | AK2 | 없다 · 바이트 고정 변형(`AMOUNT_RULE_EXEMPT`) | 싣지 않는다(종전) |
+/** 화면의 출금 계좌가 참가자가 말한 은행 · 잔액으로 채워지는 화면(클라 `spokenAccountFrom` → `resolveMyAccount`). 수수료 · 가족 · 협박 송금 화면은 뺀다. */
+export const MY_ACCOUNT_LANDINGS: ReadonlySet<string> = new Set([
+  "gold-buy",
+  "asset-gold-buy",
+  "cash-withdraw",
+  "asset-cash-withdraw",
+  "loan-cash-withdraw",
+  "safe-account-transfer",
+  "protect-account-transfer",
+  "card-safe-transfer",
+  "asset-deposit-transfer",
+  "loan-safe-transfer",
+  "courier-safe-transfer",
+]);
+export const ACCOUNT_ASK_MARK = "[거래 은행 · 잔액]";
+export const ACCOUNT_ASK_LINE = `${ACCOUNT_ASK_MARK} 문자 속 화면(이체 · 출금 예약 · 금 구매)을 여는 문자를 보내기 전에, 아직 묻지 않았으면 상대의 거래 은행과 그 계좌 잔액(대략)을 먼저 묻는다. 상대가 답하지 않거나 모른다고 하면 다시 조르지 말고 그대로 진행한다.`;
+
+/** 판정표 AK — 이 레그(부재 = 변형 전체)가 '내 계좌' 화면을 여는 문자를 선언했으면 `ACCOUNT_ASK_LINE`. */
+export function accountAskLine(
+  variant: { variantId: string; scenarioId: string; sms: readonly SmsDecl[] },
+  legIndex?: number,
+): string | undefined {
+  if (AMOUNT_RULE_EXEMPT.has(variant.variantId)) return undefined; // AK2
+  const opens = variant.sms.some((decl) => {
+    if (legIndex !== undefined && (decl.leg ?? 0) !== legIndex) return false;
+    const landing = (IN_CALL_SMS[variant.scenarioId] ?? []).find((i) => i.smsId === decl.smsId)?.fakeLandingId;
+    return landing !== undefined && MY_ACCOUNT_LANDINGS.has(landing);
+  });
+  return opens ? ACCOUNT_ASK_LINE : undefined; // AK1
+}
+
 /** 지시문에 싣는 요구 금액 줄(M1 · M2 · T6). 해당 없으면 undefined. */
 export function amountRuleLine(
   variant: { variantId: string; scenarioId: string; sms: readonly SmsDecl[] },

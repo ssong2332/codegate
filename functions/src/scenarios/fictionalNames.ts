@@ -56,3 +56,9 @@ export const CHAIN_IMPERSONATION_NAMES = {
   creditTeam: "명의보호상담팀",
   creditAgent: "서예린",
 } as const;
+
+/**
+ * ⭐ 2026-12-04(사용자 실기 신고 "성별이 다른 두 사람이 같은 이름" · 사용자 결정) — C6 후속 통화의 자산 보관 담당 직원 이름. 사람 이름 = 가상(PN4).
+ * 앞 통화 인물(정하람 · 윤서진 · 권도하)과 겹치지 않는다(`flowVariants.ts` `staffIdentity`).
+ */
+export const CUSTODY_STAFF_NAME = "백지안";

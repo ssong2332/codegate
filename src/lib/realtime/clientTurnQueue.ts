@@ -47,7 +47,9 @@ export type ClientTurnEvent =
   /** 반이중 게이트 타이머가 진행 중 턴을 닫았다(서버가 turnComplete를 안 보냄 — `agentSpeechGate` stall). */
   | { type: "stall"; nowMs: number }
   /** 응답 대기 타임아웃 점검. */
-  | { type: "tick"; nowMs: number };
+  | { type: "tick"; nowMs: number }
+  /** 2026-12-04 판정표 UL2 — 아직 보내지 않은 보류분에서 이 턴(종류 · 문면이 같은 것)을 뺀다. 보낸 턴 · 진행 상태는 그대로. */
+  | { type: "withdraw"; turn: ClientTurn; nowMs: number };
 
 export type ClientTurnStep = { state: ClientTurnQueueState; send: ClientTurn | null };
 
@@ -115,6 +117,11 @@ export function stepClientTurnQueue(
       // 응답을 기다리는 것으로 보고(awaitingSince), 그 응답의 turnComplete(또는 tick 타임아웃)에서 내보낸다.
       return {
         state: { ...state, modelTurnActive: false, awaitingSince: event.nowMs, afterInterrupt: true, toolPending: false },
+        send: null,
+      };
+    case "withdraw":
+      return {
+        state: { ...state, pending: state.pending.filter((t) => !(t.kind === event.turn.kind && t.text === event.turn.text)) },
         send: null,
       };
     case "tick":

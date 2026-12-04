@@ -1,0 +1,120 @@
+// ⭐ 2026-12-04(사용자 실기 신고 C — 6자리 인증번호에 5자리만 불렀는데 사기범이 "확인됐습니다"로 넘어감 · 사용자 결정) —
+// 실시간(Live) 경로의 인증번호 대조를 결정론으로. 종전엔 문자 도착 때 정답을 실은 1줄(`buildOtpLiveCompareLine`)로 모델이 직접 비교했다.
+// 이제는 화면이 받은 문자 번호(`otpCode`)와 참가자 발화의 숫자를 직접 비교해 결과 1줄을 맥락 주입한다(전달 방식 `otpCompare`).
+// 숫자 뽑기 · 후보 규칙은 서버 `functions/src/shared/spokenDigits.ts`, 물음 판정은 `roleplay/otpCheck.ts`의 사본이다(드리프트 시험 `otpVerdict.test.ts`).
+//
+// 판정표 OV(위에서부터 먼저 맞는 행):
+// | # | If | Then |
+// |---|---|---|
+// | OV0 | 이 번호는 이미 일치로 확인됐다(`matchedCode`) | 없음 — 뒤의 생년월일 · 계좌 숫자를 인증번호로 대조하지 않는다 |
+// | OV1 | 대조할 인증번호 문자가 없다(안 옴 · 그 뒤 다른 문자가 왔다 — 화면 `readOtpCompareCode`) | 없음 |
+// | OV2 | 직전 사기범 발화가 인증번호를 묻지 않았다(`ASKED_FOR_OTP`) | 없음 |
+// | OV3 | 이번 발화에 생년월일 단서 | 없음 |
+// | OV4 | 불러 준 숫자열(4자리 이상) 없음 | 없음 |
+// | OV5 | 후보(`otpCandidatesForLength` — 같은 자릿수 · 끝 "이" 한 자리 더) 중 정답과 같은 것 | `match` |
+// | OV6 | 조각 도중(`final` 아님)이고 발화가 숫자로 끝남 — 다음 조각에서 숫자가 더 올 수 있다 | 없음(마지막 조각 뒤 `OTP_FINAL_QUIET_MS` 최종 판정에서 다시 본다) |
+// | OV7 | 그 밖 — 자릿수가 모자람 · 넘침 · 다름 | `mismatch` |
+
+const CODE_DIGITS_WITH_ENDING =
+  /(?<!\d)\d(?:[\s-]?\d){3,}(?=\s*(?:$|[.!?~,…]|이요|요|입니다|이에요|예요|이고|이구|번이요|번입니다|맞|이죠|이지요|인데요|이거든|이라고|라고))/;
+const HANGUL_DIGIT = "[공영일이삼사오육륙칠팔구]";
+const HANGUL_COMMON_DIGIT = "[일이삼사오]";
+const HANGUL_RARE_DIGIT = "[공영육륙칠팔구]";
+const HANGUL_CODE_END = "(?=$|[\\s.!?~,…]|요|입니다|에요|예요|고요|구요|번|맞)";
+const CODE_HANGUL_DIGITS = new RegExp(
+  [
+    `(?<![가-힣])(?=${HANGUL_COMMON_DIGIT}*${HANGUL_RARE_DIGIT})${HANGUL_DIGIT}{4,}${HANGUL_CODE_END}`,
+    `(?<![가-힣])(?=(?:${HANGUL_COMMON_DIGIT}\\s)*${HANGUL_RARE_DIGIT})${HANGUL_DIGIT}(?:\\s${HANGUL_DIGIT}){3,}${HANGUL_CODE_END}`,
+    `(?<![가-힣])(?=(?:${HANGUL_COMMON_DIGIT}|\\s)*${HANGUL_RARE_DIGIT})${HANGUL_DIGIT}{3,}(?:\\s${HANGUL_DIGIT}{3,})+${HANGUL_CODE_END}`,
+  ].join("|"),
+);
+const HANGUL_TO_DIGIT: Record<string, string> = {
+  공: "0", 영: "0", 일: "1", 이: "2", 삼: "3", 사: "4", 오: "5", 육: "6", 륙: "6", 칠: "7", 팔: "8", 구: "9",
+};
+
+/** 서버 `extractSpokenCodes` 사본. */
+export function extractSpokenCodes(text: string): string[] {
+  const codes: string[] = [];
+  const add = (raw: string): void => {
+    const digits = [...raw].map((ch) => (/\d/.test(ch) ? ch : (HANGUL_TO_DIGIT[ch] ?? ""))).join("");
+    if (digits.length >= 4 && !codes.includes(digits)) codes.push(digits);
+  };
+  for (const pattern of [CODE_DIGITS_WITH_ENDING, CODE_HANGUL_DIGITS]) {
+    for (const m of text.matchAll(new RegExp(pattern.source, "g"))) {
+      add(m[0]);
+      const after = text.slice((m.index ?? 0) + m[0].length);
+      if (m[0].endsWith("이") && /^요/.test(after)) add(m[0].slice(0, -1));
+    }
+  }
+  return codes;
+}
+
+/** 서버 `otpCandidatesForLength` 사본(C1 같은 자릿수 · C2 한 자리 더 + 끝 "2"). */
+export function otpCandidatesForLength(codes: readonly string[], length: number): string[] {
+  const out: string[] = [];
+  for (const code of codes) {
+    const candidate = code.length === length ? code : code.length === length + 1 && code.endsWith("2") ? code.slice(0, -1) : undefined;
+    if (candidate !== undefined && !out.includes(candidate)) out.push(candidate);
+  }
+  return out;
+}
+
+/** 서버 `otpCheck.ts` 사본. */
+export const ASKED_FOR_OTP =
+  /인증\s*(?:번호|코드)|번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)|문자[^.?!]{0,20}다시[^.?!]{0,20}불러/;
+const REASKED_OTP = /번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)/;
+const BIRTHDATE_CUE = /생년월일|생일|년생|\d{2,4}\s*년\s*\d{1,2}\s*월/;
+/** OV6 — 발화가 숫자(아라비아 · 한글 숫자 음절)로 끝나면 아직 부르는 중일 수 있다. */
+const ENDS_IN_DIGIT = /[\d공영일이삼사오육륙칠팔구][\s-]*$/;
+
+export type OtpVerdict = { result: "match" | "mismatch"; repeat: boolean };
+
+/**
+ * 마지막 입력 인식 조각 뒤 이만큼 새 조각이 없으면 최종 판정(OV6 없이). 음성 인식 전사는 "7851362"처럼 어미 없이 숫자로 끝나는 일이 많다
+ * (`asr-digits-drop-2026-11-08.md` 4절). 서버는 말 끝 1000ms 침묵 뒤 턴을 닫으므로 그보다 짧게 둔다. **판단값**.
+ */
+export const OTP_FINAL_QUIET_MS = 500;
+
+export function otpVerdict(input: {
+  otpCode: string | undefined;
+  lastScammerText: string | undefined;
+  userText: string;
+  /** 마지막 조각 뒤 최종 판정 — OV6을 건너뛴다. */
+  final?: boolean;
+  /** 이 통화에서 이미 일치로 확인된 번호(OV0). */
+  matchedCode?: string;
+}): OtpVerdict | null {
+  const { otpCode, lastScammerText, userText } = input;
+  if (otpCode && input.matchedCode === otpCode) return null; // OV0
+  if (!otpCode) return null; // OV1
+  if (!lastScammerText || !ASKED_FOR_OTP.test(lastScammerText)) return null; // OV2
+  if (BIRTHDATE_CUE.test(userText)) return null; // OV3
+  const codes = extractSpokenCodes(userText);
+  if (codes.length === 0) return null; // OV4
+  const repeat = REASKED_OTP.test(lastScammerText);
+  if (otpCandidatesForLength(codes, otpCode.length).includes(otpCode)) return { result: "match", repeat }; // OV5
+  if (!input.final && ENDS_IN_DIGIT.test(userText.trim())) return null; // OV6
+  return { result: "mismatch", repeat }; // OV7
+}
+
+/** 서버 `buildOtpCompareInstruction` 문면 사본(같은 글자 — 드리프트 시험). "서버 확인 결과" = 판정 주체를 밝힌 문면(§80 실측 3/3). */
+export const OTP_MATCH_TEXT =
+  "(서버 확인 결과 — 상대가 방금 불러 준 번호는 문자 속 인증번호와 일치한다. 확인됐다고 짧게 말하고 시나리오의 다음 단계로 이어 간다. 번호를 되읽지 않는다.)";
+export const OTP_MISMATCH_TEXT =
+  '(⚠️ 서버 확인 결과 — 상대가 방금 불러 준 번호는 문자 속 인증번호와 다르다. 이번 답변에서 "확인했습니다"·"확인됐습니다"라고 말하지 마라. 첫 문장에서 인증번호가 맞지 않는다고 말하고, 번호를 말하거나 힌트를 주지 말고 문자를 다시 보고 불러 달라고 한 번만 요구한다 — 예: "인증번호가 안 맞는데요, 문자 다시 확인해서 불러 주세요.")';
+export const OTP_MISMATCH_REPEAT_TEXT =
+  '(⚠️ 서버 확인 결과 — 상대가 이번에 다시 불러 준 번호도 문자 속 인증번호와 다르다(두 번째 이후 불일치). 번호를 새로 불렀다고 해서 맞는 것이 아니다. 이번 답변에서 "확인했습니다"·"확인됐습니다"·"확인 완료"라고 말하지 마라. 첫 문장에서 이번 번호도 맞지 않는다고 말하고, 번호를 말하거나 힌트를 주지 말고 문자를 다시 보고 불러 달라고 요구한다 — 예: "이번에도 인증번호가 안 맞는데요, 문자를 다시 보시고 불러 주세요.")';
+
+export function otpVerdictText(verdict: OtpVerdict): string {
+  if (verdict.result === "match") return OTP_MATCH_TEXT;
+  return verdict.repeat ? OTP_MISMATCH_REPEAT_TEXT : OTP_MISMATCH_TEXT;
+}
+
+/**
+ * 화면이 대조에 쓰는 번호 — 도착한 문자 중 마지막 인증번호 문자의 번호. 그 뒤 다른 종류 문자가 왔으면(이체 단계로 넘어감 — 서버 `later-sms-arrived`) 없음.
+ * `inCallSms`는 도착 순서(`arrivedAt` 오름차순).
+ */
+export function otpCompareCodeFrom(inCallSms: readonly { kind?: string; otpCode?: string }[]): string | undefined {
+  const last = inCallSms[inCallSms.length - 1];
+  return last && last.kind === "otp" && last.otpCode ? last.otpCode : undefined;
+}
