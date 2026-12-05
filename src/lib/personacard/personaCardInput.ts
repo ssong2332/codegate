@@ -82,7 +82,7 @@ export function personaCardKindFor(scenarioId: string | null | undefined): Perso
 }
 
 /** §93 고정 선택지(서버 `personaCardCatalog.ts`의 같은 이름 목록과 같다 — 소스 대조 테스트). */
-export const PERSONA_JOB_OPTIONS: readonly string[] = ["회사원", "공무원", "교사", "자영업자", "의료인", "군인", "프리랜서"];
+export const PERSONA_JOB_OPTIONS: readonly string[] = ["회사원", "공무원", "교사", "자영업자", "의료인", "군인", "프리랜서", "학생"];
 export const PERSONA_CHILD_GRADE_OPTIONS: readonly string[] = [
   "유치원생",
   "초등학교 1학년",
@@ -228,9 +228,14 @@ export function readNameValue(raw: string): string | null {
  */
 export function readPersonaCardForm(
   form: PersonaCardForm,
-  nowYear: number = new Date().getFullYear(),
+  nowYearArg?: number,
   kind: PersonaCardKind = "identity",
+  nowMonthDayArg?: PersonaMonthDay,
 ): PersonaCardFormResult {
+  // 서버 `readPersonaCardInput`과 같은 규칙 — 연도를 주입하지 않으면 오늘 날짜 전체 · 연도만 주입하면 월 · 일 판정은 건너뛴다.
+  const today = new Date();
+  const nowYear = nowYearArg ?? today.getFullYear();
+  const nowMonthDay = nowMonthDayArg ?? (nowYearArg === undefined ? { month: today.getMonth() + 1, day: today.getDate() } : undefined);
   const input: PersonaCardInput = {};
   if (kind === "child-threat") {
     const childName = readNameValue(form.childName);
@@ -264,6 +269,8 @@ export function readPersonaCardForm(
     const m = Number(month);
     const d = Number(day);
     if (m < 1 || m > 12 || d < 1 || d > 31 || !isCalendarDate(input.birthYear, m, d)) return { ok: false };
+    // 2026-12-06 P6(설계 D8 · N7) — 생일 포함 만 14세 미만 거부(서버 `personaBirthDateTooYoung`과 같은 규칙).
+    if (nowMonthDay && personaBirthDateTooYoung(input.birthYear, m, d, nowYear, nowMonthDay)) return { ok: false };
     input.birthMonth = m;
     input.birthDay = d;
   }
@@ -271,11 +278,22 @@ export function readPersonaCardForm(
     if (!PERSONA_REGION_OPTIONS.includes(form.region)) return { ok: false };
     input.region = form.region;
   }
-  if (kind === "self-threat" && form.job) {
+  // P6(설계 D8 · N6) — 기관형도 하는 일(학생 포함)을 받는다(서버 `PERSONA_CARD_INPUT_KEYS_BY_KIND.identity`와 같다).
+  if (form.job) {
     if (!PERSONA_JOB_OPTIONS.includes(form.job)) return { ok: false };
     input.job = form.job;
   }
   return { ok: true, input: Object.keys(input).length > 0 ? input : undefined };
+}
+
+/** 기준 날짜의 월 · 일(시험 주입용). */
+export type PersonaMonthDay = { month: number; day: number };
+
+/** 생일 포함 만 14세 판정(서버 `personaBirthDateTooYoung`과 같은 글자 규칙 — `personaCardInput.test.ts`가 서버 소스와 대조한다). */
+export function personaBirthDateTooYoung(year: number, month: number, day: number, nowYear: number, nowMonthDay: PersonaMonthDay): boolean {
+  const cutoffYear = nowYear - PERSONA_BIRTH_YEAR_INPUT_MIN_AGE;
+  if (year !== cutoffYear) return year > cutoffYear;
+  return month > nowMonthDay.month || (month === nowMonthDay.month && day > nowMonthDay.day);
 }
 
 /** 실제 달력 날짜인가(UTC — 서버 `isCalendarDate`와 같은 규칙). */

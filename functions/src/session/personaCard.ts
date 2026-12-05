@@ -101,6 +101,26 @@ export function personaBirthYearMax(nowYear: number): number {
   return nowYear - PERSONA_BIRTH_YEAR_INPUT_MIN_AGE;
 }
 
+/** 기준 날짜의 월 · 일(시험 주입용). */
+export type PersonaMonthDay = { month: number; day: number };
+
+/**
+ * 2026-12-06 P6(설계 D8 · N7) — 생일(월 · 일)까지 넣었으면 **생일 포함 만 14세**부터 받는다: 생년월일 ≤ (기준 연도 − 14, 기준 월 · 일).
+ * 연도만 넣은 경우는 판정 불가라 연도 상한(`personaBirthYearMax`)만 본다(13/14 경계는 M1 — 설계 PA1′).
+ * ⚠️ 기준일 = 서버 UTC 날짜 · 클라 = 기기 날짜라 14번째 생일 하루 안팎은 어긋날 수 있다(클라가 통과시키고 서버가 거부하면 서버 문면을 낸다).
+ */
+export function personaBirthDateTooYoung(
+  year: number,
+  month: number,
+  day: number,
+  nowYear: number,
+  nowMonthDay: PersonaMonthDay,
+): boolean {
+  const cutoffYear = nowYear - PERSONA_BIRTH_YEAR_INPUT_MIN_AGE;
+  if (year !== cutoffYear) return year > cutoffYear;
+  return month > nowMonthDay.month || (month === nowMonthDay.month && day > nowMonthDay.day);
+}
+
 const NAME_PATTERN = /^[가-힣A-Za-z]+(?: [가-힣A-Za-z]+)*$/;
 
 /** 이름 정리(NFC · 앞뒤 공백 제거 · 연속 공백 1개). */
@@ -123,7 +143,11 @@ export type PersonaCardInputReadResult =
  * - §93 job · childGrade · childAcademy: 고정 선택지 중 하나(정확 일치) / childName: name과 같은 규칙 / childGrade · childAcademy = childName 필요
  * ⚠️ 이 함수는 시나리오를 모른다 — 그 시나리오 종류의 칸인지는 `resolvePersonaCardRequest`가 본다(`personaCardInputFitsScenario`).
  */
-export function readPersonaCardInput(raw: unknown, nowYear: number = new Date().getFullYear()): PersonaCardInputReadResult {
+export function readPersonaCardInput(raw: unknown, nowYearArg?: number, nowMonthDayArg?: PersonaMonthDay): PersonaCardInputReadResult {
+  // 연도를 주입하지 않으면 오늘 날짜 전체를 쓴다 · 연도만 주입하면 월 · 일 판정은 건너뛴다(시험이 날짜에 묶이지 않게).
+  const today = new Date();
+  const nowYear = nowYearArg ?? today.getFullYear();
+  const nowMonthDay = nowMonthDayArg ?? (nowYearArg === undefined ? { month: today.getMonth() + 1, day: today.getDate() } : undefined);
   if (raw === undefined || raw === null) return { ok: true, input: undefined };
   if (typeof raw !== "object" || Array.isArray(raw)) return { ok: false };
   const { name, birthYear, birthMonth, birthDay, region, ...rest } = raw as Record<string, unknown>;
@@ -147,6 +171,7 @@ export function readPersonaCardInput(raw: unknown, nowYear: number = new Date().
     if (!hasMonth || !hasDay || input.birthYear === undefined) return { ok: false };
     if (!isIntegerIn(birthMonth, 1, 12) || !isIntegerIn(birthDay, 1, 31)) return { ok: false };
     if (!isCalendarDate(input.birthYear, birthMonth, birthDay)) return { ok: false };
+    if (nowMonthDay && personaBirthDateTooYoung(input.birthYear, birthMonth, birthDay, nowYear, nowMonthDay)) return { ok: false };
     input.birthMonth = birthMonth;
     input.birthDay = birthDay;
   }

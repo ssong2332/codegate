@@ -117,9 +117,10 @@ test("[UX D-136 (2)] 칸 판정표 — 카드 종류 · 종류의 칸만 원값�
     childGrade: "초등학교 3학년",
     childAcademy: "영어학원",
   });
+  // 2026-12-06 P6(설계 D8) — 기관형도 하는 일을 싣는다.
   assert.deepEqual(readPersonaCardForm(filled, NOW_YEAR, "identity"), {
     ok: true,
-    input: { name: "홍길동", birthYear: 1962, region: "경기도" },
+    input: { name: "홍길동", birthYear: 1962, region: "경기도", job: "교사" },
   });
   assert.deepEqual(readPersonaCardForm(filled, NOW_YEAR, "self-threat"), {
     ok: true,
@@ -269,4 +270,54 @@ test("[배선 · UX D-131 (1)] self = 난이도 화면 · send = 챌린지 만�
   }
   assert.match(create, /\.\.\.\(personaCardInput \? \{ personaCardInput \} : \{\}\),/);
   for (const source of [difficulty, create]) assert.equal(/\bpersonaCard:/.test(source), false, "화면이 완성 카드를 보낸다");
+});
+
+// ── 2026-12-06 참가자 상황 반영 1단계 P6(설계 D8 · N6 · N7) ──
+const MD_1204 = { month: 12, day: 4 }; // 기준일 2026-12-04(설계 문서 날짜) — 시험이 오늘 날짜에 묶이지 않게 주입한다.
+
+test("[P6 N7 재현 · 경계] 생일 포함 만 14세 — 기준일 2026-12-04에 2012-12-04생 통과 · 2012-12-05생 거부 · 연도만이면 종전", () => {
+  const born = (month: string, day: string) => form({ birthYear: "2012", birthMonth: month, birthDay: day });
+  assert.deepEqual(readPersonaCardForm(born("12", "4"), NOW_YEAR, "identity", MD_1204), {
+    ok: true,
+    input: { birthYear: 2012, birthMonth: 12, birthDay: 4 },
+  });
+  assert.deepEqual(readPersonaCardForm(born("12", "5"), NOW_YEAR, "identity", MD_1204), { ok: false });
+  assert.deepEqual(readPersonaCardForm(born("1", "1"), NOW_YEAR, "identity", MD_1204).ok, true);
+  assert.deepEqual(readPersonaCardForm(born("12", "31"), NOW_YEAR, "identity", MD_1204), { ok: false });
+  // 2011생은 월 · 일과 무관하게 통과 · 2013생은 거부.
+  assert.equal(readPersonaCardForm(form({ birthYear: "2011", birthMonth: "12", birthDay: "31" }), NOW_YEAR, "identity", MD_1204).ok, true);
+  assert.equal(readPersonaCardForm(form({ birthYear: "2013", birthMonth: "1", birthDay: "1" }), NOW_YEAR, "identity", MD_1204).ok, false);
+  // 연도만 = 판정 불가라 종전 상한(올해 − 14) · 연도만 주입하면 월 · 일 판정 생략.
+  assert.deepEqual(readPersonaCardForm(form({ birthYear: "2012" }), NOW_YEAR, "identity", MD_1204), { ok: true, input: { birthYear: 2012 } });
+  assert.equal(readPersonaCardForm(born("12", "31"), NOW_YEAR).ok, true);
+  // 날짜를 주입하지 않으면 오늘 기준 — 14년 전 오늘 + 1일은 거부 · 14년 전 오늘은 통과.
+  const now = new Date();
+  const y = now.getFullYear() - 14;
+  const todayCut = form({ birthYear: String(y), birthMonth: String(now.getMonth() + 1), birthDay: String(now.getDate()) });
+  assert.equal(readPersonaCardForm(todayCut).ok, now.getMonth() === 1 && now.getDate() === 29 ? false : true);
+  const tomorrow = new Date(Date.UTC(y, now.getMonth(), now.getDate() + 1));
+  assert.equal(
+    readPersonaCardForm(form({ birthYear: String(y), birthMonth: String(tomorrow.getUTCMonth() + 1), birthDay: String(tomorrow.getUTCDate()) })).ok,
+    tomorrow.getUTCFullYear() > y ? true : false,
+  );
+});
+
+test("[P6 D8] 학생 선택지 · 기관형 하는 일 칸 — 서버 소스 대조", () => {
+  assert.equal(PERSONA_JOB_OPTIONS.includes("학생"), true);
+  assert.deepEqual(readPersonaCardForm(form({ job: "학생" }), NOW_YEAR, "identity"), { ok: true, input: { job: "학생" } });
+  assert.deepEqual(readPersonaCardForm(form({ job: "학생" }), NOW_YEAR, "self-threat"), { ok: true, input: { job: "학생" } });
+  assert.deepEqual(readPersonaCardForm(form({ job: "학생" }), NOW_YEAR, "child-threat"), { ok: true, input: undefined });
+  assert.deepEqual(readPersonaCardForm(form({ job: "무직" }), NOW_YEAR, "identity"), { ok: false });
+  // 서버 기관형 칸에 하는 일이 있다(클라가 싣는 칸을 서버가 받는다).
+  const identityKeys = /identity: \[([^\]]*)\]/.exec(SERVER_CATALOG)![1]!;
+  assert.ok(identityKeys.includes('"job"'));
+  // 입력 칸 컴포넌트는 종류 조건 없이 하는 일 칸을 그린다(자녀 협박형 분기 밖).
+  const component = codeOnly("../../components/PersonaCardInputFields.tsx");
+  assert.ok(!component.includes('kind === "self-threat" ? ('), "하는 일 칸이 본인 협박형에만 묶여 있다");
+});
+
+test("[P6 N7] 생일 판정 함수 = 서버 소스와 글자 단위로 같다", () => {
+  const body = (src: string) => /export function personaBirthDateTooYoung\([\s\S]*?\): boolean \{([\s\S]*?)\n\}\n/.exec(src)![1]!.replace(/\s+/g, " ");
+  const serverSrc = read("../../../functions/src/session/personaCard.ts");
+  assert.equal(body(read("./personaCardInput.ts")), body(serverSrc));
 });
