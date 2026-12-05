@@ -153,21 +153,35 @@ export const OTP_GIVE_UP_TEXT =
  * |---|---|---|
  * | OP0 | 대조할 번호 없음 · 이미 일치 · 넘어가기(래치 `matchedCode`) | 아님 |
  * | OP0′ | 지금 부르는 중인 말(`userText` — 턴 끝 전)이 물음에 대한 일치 답 | 아님(맞게 부른 대답에서 모델이 바로 문자를 보내는 것은 막지 않는다) |
- * | OP1 | 이 번호의 앞 판정이 불일치 · 못 알아들음(`awaitingRetry` — 일치 · 3번째 불일치 넘어가기 전까지 유지) | 보류 |
+ * | OP1′ | 불일치 · 못 알아들음 판정 뒤 번호 없는 참가자 발화가 `OTP_HOLD_RELEASE_USER_TURNS`(2)회 — 턴 끝 전 번호 없는 말도 1회로 센다(사용자 결정 B 2026-12-06 · 막다른 보류 방지) | 아님(이 번호 보류 해제 — OP2도 보지 않는다 · 다시 번호를 불러 불일치면 OP1로 돌아간다) |
+ * | OP1 | 이 번호의 앞 판정이 불일치 · 못 알아들음(`userTurnsSinceMiss` 있음) | 보류 |
  * | OP2 | 앞 참가자 턴 뒤 사기범 말이 인증번호를 물었다(첫 판정 전) | 보류 |
  * | OP3 | 그 밖 — 첫 판정 전이고 묻지 않음 | 아님 |
  */
+export const OTP_HOLD_RELEASE_USER_TURNS = 2;
+
+/** 턴 끝(참가자 말이 있는 flush)마다 — 불일치 · 못 알아들음이면 0부터, 그 밖이면 1 더한다(아직 불일치 없음 = 부재 그대로). */
+export function nextUserTurnsSinceMiss(prev: number | undefined, result: OtpTurnDecision["result"] | undefined): number | undefined {
+  if (result === "mismatch" || result === "unclear") return 0;
+  return prev === undefined ? undefined : prev + 1;
+}
+
 export function otpVerdictPending(input: {
   otpCode: string | undefined;
   matchedCode: string | undefined;
-  awaitingRetry: boolean;
+  /** 이 번호의 마지막 불일치 · 못 알아들음 판정 뒤 참가자 발화 수(`nextUserTurnsSinceMiss`). 부재 = 불일치 없음. */
+  userTurnsSinceMiss: number | undefined;
   askedText: string | undefined;
   /** 턴 끝 전 참가자 말(모델 도구 시점). 부재 = 턴 끝(백스톱). */
   userText?: string;
 }): boolean {
   if (!input.otpCode || input.matchedCode === input.otpCode) return false; // OP0
   if (input.userText && otpVerdict({ otpCode: input.otpCode, lastScammerText: input.askedText, userText: input.userText, final: true })?.result === "match") return false; // OP0′
-  if (input.awaitingRetry) return true; // OP1
+  if (input.userTurnsSinceMiss !== undefined) {
+    // 턴 끝 전 말이 번호가 아니면 그 말도 센다(번호면 판정을 기다린다 — D1).
+    const inFlight = input.userText?.trim() && extractSpokenCodes(input.userText).length === 0 ? 1 : 0;
+    return input.userTurnsSinceMiss + inFlight < OTP_HOLD_RELEASE_USER_TURNS; // OP1′ · OP1
+  }
   return !!input.askedText && ASKED_FOR_OTP.test(input.askedText); // OP2 · OP3
 }
 

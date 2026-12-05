@@ -48,7 +48,7 @@
 // 그 문자가 가장 최근이 되자 화면 대조 번호가 비어(`otpCompareCodeFrom`) 두 번째 판정 [OT]가 없었다). 인증번호 판정은 화면이 한다(판정표 OT) — 서버는 클라 값만 본다.
 // | # | If | Then |
 // |---|---|---|
-// | OP1 | 클라 `otpPending`(판정 미확정 — 일치 · 3번째 불일치 넘어가기 전) ∧ 백스톱 질의(자동 · 주장) | `wait` |
+// | OP1 | 클라 `otpPending`(판정 미확정 — 일치 · 3번째 불일치 넘어가기 전 · 불일치 뒤 번호 없는 참가자 발화 2회째에 클라가 해제 — 사용자 결정 B) ∧ 백스톱 질의(자동 · 주장) | `wait` |
 // | OP2 | 클라 `otpPending` ∧ 모델 도구 | `not_allowed` + `OTP_PENDING_DECLINE`(발송 0 · `otpPendingModelToolDecline`) |
 // | OP3 | 값 부재 · false | 종전 |
 //
