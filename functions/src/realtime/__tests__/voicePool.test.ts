@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { pickGeminiVoiceName, pickLegVoiceName } from "../geminiProvider";
-import { legVoiceSlot } from "../../callLegs/legPlan";
+import { legVoiceSlot, resolveSessionCallLeg } from "../../callLegs/legPlan";
 import { FLOW_VARIANTS } from "../../scenarios/flowVariants";
 import { SCENARIO_SPEAKER_GENDER } from "../scenarioVoice";
 import { speechRate, SPEECH_RATE_BY_SCENARIO } from "../../voice/speechTts";
@@ -111,4 +111,17 @@ test("[VP7] 실제 다통화 변형 — 같은 성별의 다른 인물은 목소
 test("[VP8] 말 속도 — 전 시나리오 1.0(표 비움)", () => {
   assert.deepEqual(SPEECH_RATE_BY_SCENARIO, {});
   for (const id of Object.keys(SCENARIO_SPEAKER_GENDER)) assert.equal(speechRate(id), 1.0, id);
+});
+
+test("[VP8] 연쇄 기관 사칭 fv-j7cr — 남성 두 레그 목소리 고정(통화 3 Orus · 통화 4 Charon) · 여성 · 다른 변형은 회전 그대로", () => {
+  const j7cr = FLOW_VARIANTS.find((v) => v.variantId === "fv-j7cr");
+  assert.ok(j7cr);
+  assert.deepEqual(j7cr.legs.map((l) => l.voiceName), [undefined, undefined, "Orus", "Charon"]);
+  for (const s of sids.slice(0, 40)) {
+    const names: (string | undefined)[] = j7cr.legs.map((_, i) => resolveSessionCallLeg(j7cr, { scenarioId: j7cr.scenarioId, relay: { legIndex: i } as never })?.voiceName);
+    assert.deepEqual(names, [undefined, undefined, "Orus", "Charon"], s);
+  }
+  for (const v of FLOW_VARIANTS.filter((x) => x.variantId !== "fv-j7cr")) {
+    assert.ok(v.legs.every((l) => l.voiceName === undefined), v.variantId);
+  }
 });

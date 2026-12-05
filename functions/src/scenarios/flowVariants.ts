@@ -156,6 +156,8 @@ export type FlowVariantLeg = {
   tacticLabels?: readonly string[];
   /** §142 — 같은 인물이면 같은 값(같은 목소리 · D5). 부재 = 레그마다 다른 인물. */
   speakerId?: string;
+  /** 사용자 결정 2026-12-06 — 이 레그 목소리 고정(Gemini · Chirp 같은 이름). 부재 = 칸 후보 회전. */
+  voiceName?: string;
   /** §142 — `entry === "dial"`일 때 참가자가 걸어야 하는 번호 id(`dialDirectory.ts`). */
   dialTarget?: string;
   /** §142 다이얼 판정표 — 이 화면 행동(원격 지원 앱 설치 응낙)이 없으면 연결 대신 진짜 기관 자동 안내(D3). */
@@ -1314,6 +1316,7 @@ const CHAIN_SUPERVISOR_LEG: FlowVariantLeg = {
   personaPrompt: CHAIN_SUPERVISOR_PERSONA,
   speakerGender: "male",
   speakerId: "supervisor",
+  voiceName: "Orus",
   minUserTurns: 2,
   maxUserTurns: 8,
   entry: "dial",
@@ -1334,6 +1337,7 @@ const CHAIN_INVESTIGATOR_LEG: FlowVariantLeg = {
   personaPrompt: CHAIN_INVESTIGATOR_PERSONA,
   speakerGender: "male",
   speakerId: "prosecutor",
+  voiceName: "Charon",
   minUserTurns: 3,
   maxUserTurns: 11,
   entry: "incoming",

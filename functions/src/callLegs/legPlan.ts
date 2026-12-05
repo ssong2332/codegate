@@ -437,11 +437,11 @@ export function legVoiceSlot(
 export function resolveSessionCallLeg(
   variant: (Pick<FlowVariant, "legs" | "multiCall" | "scenarioId">) | undefined,
   session: { scenarioId: string; relay?: RelayState },
-): { legIndex: number; gender: "male" | "female"; voiceSlot: number; callerLabel: string; entry: "dial" | "transfer" | "incoming" } | undefined {
+): { legIndex: number; gender: "male" | "female"; voiceSlot: number; voiceName?: string; callerLabel: string; entry: "dial" | "transfer" | "incoming" } | undefined {
   if (!variant || !variant.multiCall || variant.scenarioId !== session.scenarioId) return undefined;
   const legIndex = currentLegIndex(variant, session.relay);
   const { gender, slot } = legVoiceSlot(variant, legIndex);
-  return { legIndex, gender, voiceSlot: slot, callerLabel: variant.legs[legIndex].callerLabel, entry: resolveLegEntry(variant, session.relay, legIndex) };
+  return { legIndex, gender, voiceSlot: slot, ...(variant.legs[legIndex].voiceName ? { voiceName: variant.legs[legIndex].voiceName } : {}), callerLabel: variant.legs[legIndex].callerLabel, entry: resolveLegEntry(variant, session.relay, legIndex) };
 }
 
 /**

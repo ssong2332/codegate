@@ -301,7 +301,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
 
     // §142(D5) — 다통화 레그는 레그 목소리 자리(같은 인물 = 같은 목소리). 부재 = 종전. T-TTS2: 같은 이름이 Chirp 합성 목소리 이름이 된다.
     const voiceName = input.callLeg && speakerGender
-      ? pickLegVoiceName(input.scenarioId, input.sessionId, speakerGender, input.callLeg.voiceSlot)
+      ? (input.callLeg.voiceName ?? pickLegVoiceName(input.scenarioId, input.sessionId, speakerGender, input.callLeg.voiceSlot))
       : pickGeminiVoiceName(input.scenarioId, input.sessionId, speakerGender);
     const client = new GoogleGenAI({ apiKey: this.apiKey });
     const now = Date.now();

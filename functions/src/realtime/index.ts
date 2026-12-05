@@ -331,7 +331,7 @@ export const createRealtimeCall = onCall<
       // Edge 판 23 · 24 — 메신저에서 넘어온 통화(다통화 다음 레그 · 같은 레그 재연결은 아니다 — 위 앞선 대화 갈래와 같은 조건).
       ...(!callLeg && isEscalatedVoiceCall(session.channel, session.channelHistory) ? { escalatedCall: true } : {}),
       // §142 — 다통화 레그(부재 = 종전).
-      ...(callLeg ? { callLeg: { legIndex: callLeg.legIndex, voiceSlot: callLeg.voiceSlot } } : {}),
+      ...(callLeg ? { callLeg: { legIndex: callLeg.legIndex, voiceSlot: callLeg.voiceSlot, ...(callLeg.voiceName ? { voiceName: callLeg.voiceName } : {}) } } : {}),
     }).then(async (c) => {
       const { speechVoiceName, speechElVoiceId, ...rest } = c; // 서버 내부 값은 응답에 싣지 않는다
       if (cloneTts && c.provider === "gemini") return { ...rest, cloneTts };
