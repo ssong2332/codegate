@@ -134,6 +134,11 @@ export const PERSONA_NAME_MAX_LENGTH = 10;
 export const PERSONA_BIRTH_YEAR_INPUT_MIN = 1920;
 export const PERSONA_BIRTH_YEAR_INPUT_MIN_AGE = 14;
 
+/** X3(사용자 결정 2026-12-06) — 본인 협박형에는 학생 선택지가 없다(서버 `personaCardInputFitsScenario`와 같은 규칙). */
+export function personaJobOptionsFor(kind: PersonaCardKind): readonly string[] {
+  return kind === "self-threat" ? PERSONA_JOB_OPTIONS.filter((job) => job !== "학생") : PERSONA_JOB_OPTIONS;
+}
+
 /** 서버 오류 사유(`details.reason`). */
 export const PERSONA_CARD_INVALID_REASON = "persona-card-invalid";
 export const PERSONA_CARD_NOT_APPLICABLE_REASON = "persona-card-not-applicable";
@@ -280,7 +285,7 @@ export function readPersonaCardForm(
   }
   // P6(설계 D8 · N6) — 기관형도 하는 일(학생 포함)을 받는다(서버 `PERSONA_CARD_INPUT_KEYS_BY_KIND.identity`와 같다).
   if (form.job) {
-    if (!PERSONA_JOB_OPTIONS.includes(form.job)) return { ok: false };
+    if (!personaJobOptionsFor(kind).includes(form.job)) return { ok: false };
     input.job = form.job;
   }
   return { ok: true, input: Object.keys(input).length > 0 ? input : undefined };

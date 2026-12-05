@@ -367,6 +367,8 @@ test("[§93] 카드 종류 맞춤 — 대상이어도 그 종류에 없는 칸�
     ["prosecution-cooperation-call", { name: "홍길동" }, ["name"]],
     // 2026-12-06 P6(설계 D8) — 기관형도 하는 일을 받는다(종전 NA).
     ["institutional-impersonation", { name: "홍길동", job: "학생" }, ["name", "job"]],
+    // X3(사용자 결정 2026-12-06) — 본인 협박형 + 학생 = not-applicable.
+    ["reputation-blackmail-scam", { name: "홍길동", job: "학생" }, "NA"],
     ["institutional-impersonation", { childName: "김민준" }, "NA"],
     ["reputation-blackmail-scam", { name: "홍길동", birthYear: 1962, region: "경기도", job: "공무원" }, ["name", "birthYear", "region", "job"]],
     ["reputation-blackmail-scam", { childName: "김민준" }, "NA"],

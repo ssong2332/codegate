@@ -15,7 +15,7 @@ import {
   PERSONA_CHILD_GRADE_OPTIONS,
   PERSONA_INPUT_COPY,
   PERSONA_INPUT_FIELDS,
-  PERSONA_JOB_OPTIONS,
+  personaJobOptionsFor,
   PERSONA_REGION_OPTIONS,
   personaInputGuide,
   personaRevealScroll,
@@ -223,7 +223,7 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               className={FIELD_CLASS}
             >
               <option value="">{PERSONA_INPUT_FIELDS.job.noneLabel}</option>
-              {PERSONA_JOB_OPTIONS.map((job) => (
+              {personaJobOptionsFor(kind).map((job) => (
                 <option key={job} value={job}>
                   {job}
                 </option>

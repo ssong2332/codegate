@@ -21,6 +21,7 @@ import {
   PERSONA_CHILD_GRADE_OPTIONS,
   PERSONA_JOB_OPTIONS,
   personaCardKindFor,
+  personaJobOptionsFor,
   personaInputGuide,
   personaInvalidLine,
   type PersonaCardForm,
@@ -305,7 +306,13 @@ test("[P6 N7 재현 · 경계] 생일 포함 만 14세 — 기준일 2026-12-04�
 test("[P6 D8] 학생 선택지 · 기관형 하는 일 칸 — 서버 소스 대조", () => {
   assert.equal(PERSONA_JOB_OPTIONS.includes("학생"), true);
   assert.deepEqual(readPersonaCardForm(form({ job: "학생" }), NOW_YEAR, "identity"), { ok: true, input: { job: "학생" } });
-  assert.deepEqual(readPersonaCardForm(form({ job: "학생" }), NOW_YEAR, "self-threat"), { ok: true, input: { job: "학생" } });
+  // X3(사용자 결정 2026-12-06) — 본인 협박형은 학생 선택지 0 · 다른 직업은 그대로.
+  assert.deepEqual(readPersonaCardForm(form({ job: "학생" }), NOW_YEAR, "self-threat"), { ok: false });
+  assert.deepEqual(readPersonaCardForm(form({ job: "교사" }), NOW_YEAR, "self-threat"), { ok: true, input: { job: "교사" } });
+  assert.equal(personaJobOptionsFor("self-threat").includes("학생"), false);
+  assert.equal(personaJobOptionsFor("identity").includes("학생"), true);
+  const comp = codeOnly("../../components/PersonaCardInputFields.tsx");
+  assert.ok(comp.includes("personaJobOptionsFor(kind).map("), "하는 일 선택지가 종류별 목록을 쓰지 않는다");
   assert.deepEqual(readPersonaCardForm(form({ job: "학생" }), NOW_YEAR, "child-threat"), { ok: true, input: undefined });
   assert.deepEqual(readPersonaCardForm(form({ job: "무직" }), NOW_YEAR, "identity"), { ok: false });
   // 서버 기관형 칸에 하는 일이 있다(클라가 싣는 칸을 서버가 받는다).

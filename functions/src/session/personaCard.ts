@@ -247,6 +247,8 @@ export function personaCardInputFitsScenario(input: PersonaCardInput, scenarioId
   const kind = personaCardKind(scenarioId);
   if (!kind) return false;
   const allowed = PERSONA_CARD_INPUT_KEYS_BY_KIND[kind];
+  // X3(사용자 결정 2026-12-06) — 본인 협박형 + 학생 = 받지 않는다(미성년 성 관련 협박 연기 0).
+  if (kind === "self-threat" && input.job === "학생") return false;
   return inputCardKeys(input).every((key) => allowed.includes(key));
 }
 
