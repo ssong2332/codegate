@@ -55,7 +55,14 @@ export function otpCandidatesForLength(codes: readonly string[], length: number)
   return out;
 }
 
-export function extractSpokenCodes(text: string): string[] {
+/**
+ * ⭐ 2026-12-06 판정표 Z(12-04 C3 실제 인식문 "공 5 6 8 8 9입니다." — 정답 056889인데 맨 앞 '공'이 빠져 56889로 뽑혀 불일치) —
+ * 음성 인식은 0을 한글('공' · '영' · '빵')로 남기고 나머지를 아라비아 숫자로 적는 일이 있다. 아라비아 숫자 바로 앞 · 뒤(공백 · 하이픈 하나 허용)에
+ * 홀로 선 0 읽기만 "0"으로 바꾼다. 앞이나 뒤가 한글이면 낱말이다('공공기관' · '영수증' · '빵집' — 그대로). 뒤 어미 '이요' · '요' · '입니다' · '이에요' · '예요'만 허용("5 6 8 8 9 공이요").
+ */
+const ZERO_BESIDE_DIGIT = /(?<![가-힣])[공영빵](?=$|[^가-힣]|이요|요|입니다|이에요|예요)(?:(?<=\d[\s-]?.)|(?=[\s-]?\d))/g;
+export function extractSpokenCodes(rawText: string): string[] {
+  const text = rawText.replace(ZERO_BESIDE_DIGIT, "0");
   const codes: string[] = [];
   const add = (raw: string): void => {
     const digits = [...raw].map((ch) => (/\d/.test(ch) ? ch : (HANGUL_TO_DIGIT[ch] ?? ""))).join("");

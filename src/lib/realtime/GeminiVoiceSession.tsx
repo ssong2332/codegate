@@ -63,7 +63,7 @@ import {
 } from "./outputGain";
 import { INITIAL_LOUDNESS_STATE, normalizeChunk, type LoudnessState } from "./loudnessNormalizer";
 import { createEarlyMessageGate } from "./earlyMessageGate";
-import { otpTurnDecision } from "./otpVerdict";
+import { otpTurnDecision, otpVerdict, otpVerdictPending } from "./otpVerdict";
 import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_CANCEL_TEXT, UNHEARD_REPLY_TEXT, stepUnheardReply, unheardLateAsrAction } from "./unheardReply";
 import { appendScammerChunk, claimedScammerTranscriptTurns, shouldMarkToolBoundary } from "./toolTurnTranscript";
 import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate, stripLeakedThought, type LiveContentPart } from "./thoughtLeak";
@@ -217,6 +217,8 @@ export type GeminiVoiceSessionProps = {
   readTranscript?: () => readonly SilentResumeTurn[];
   /** 2026-12-04 판정표 OV — 화면이 대조할 인증번호(마지막 도착 문자가 인증번호일 때만 · `otpVerdict.ts` `otpCompareCodeFrom`). 부재 = 대조 0(종전). */
   readOtpCompareCode?: () => string | undefined;
+  /** ⭐ 2026-12-06 판정표 OP(`otpVerdict.ts` `otpVerdictPending`) — 턴 끝마다 인증번호 판정 미확정 여부를 올린다(부모 백스톱이 `otpPending`으로 싣는다). 부재 = 종전. */
+  onOtpPending?: (pending: boolean) => void;
   stopSignal: number;
   muted: boolean;
   /**
@@ -425,6 +427,7 @@ export default function GeminiVoiceSession({
   onTranscriptTurn,
   readTranscript,
   readOtpCompareCode,
+  onOtpPending,
   stopSignal,
   muted,
   outputVolume,
@@ -469,6 +472,7 @@ export default function GeminiVoiceSession({
     onTranscriptTurn,
     readTranscript,
     readOtpCompareCode,
+    onOtpPending,
     onScammerTurnComplete,
     onModelToolVerifyAnnounced,
     onModelToolVerifyFailed,
@@ -521,6 +525,7 @@ export default function GeminiVoiceSession({
       onTranscriptTurn,
       readTranscript,
       readOtpCompareCode,
+      onOtpPending,
       onScammerTurnComplete,
       onModelToolVerifyAnnounced,
       onModelToolVerifyFailed,
@@ -551,6 +556,7 @@ export default function GeminiVoiceSession({
     onTranscriptTurn,
     readTranscript,
     readOtpCompareCode,
+    onOtpPending,
     onScammerTurnComplete,
     onModelToolVerifyAnnounced,
     onModelToolVerifyFailed,
@@ -715,6 +721,12 @@ export default function GeminiVoiceSession({
     let otpMisses = 0;
     let otpMissesFor: string | undefined;
     let scammerSinceUser = "";
+    // 판정표 OP — 이 번호의 앞 판정이 불일치 · 못 알아들음(일치 · 넘어가기 래치 전까지 유지 · 번호가 바뀌면 내린다).
+    let otpAwaitingRetry = false;
+    const otpPendingNow = (userText?: string): boolean => {
+      const otpCode = handlersRef.current.readOtpCompareCode?.();
+      return otpVerdictPending({ otpCode, matchedCode: otpMatchedCode, awaitingRetry: otpAwaitingRetry && otpMissesFor === otpCode, askedText: scammerSinceUser, userText });
+    };
     let scammerBuffer = "";
     // ⭐ §117 — 같은 턴 안 도구 호출 앞뒤 두 발화를 문단으로 가른다(판정 = `toolTurnTranscript.ts`). flush마다 초기화.
     let scammerToolBoundary = false;
@@ -883,6 +895,8 @@ export default function GeminiVoiceSession({
             scammerTranscriptTurns: sessionScammerTurns(),
             trigger: "model_tool",
             ...spokenBalanceField(handlersRef.current.getSpokenBalanceWon?.(), handlersRef.current.getCustody?.()),
+            // ⭐ 2026-12-06 판정표 OP2 — 인증번호 판정 전이면 서버가 거절(실 키 D1 — 두 번째 오답 뒤 출금 예약 문자).
+            ...(otpPendingNow(userBuffer) ? { otpPending: true } : {}),
           });
           // PR-A2(audit-A R1) — 서버 결과 신호는 도구 응답에 섞지 않고, 응답을 **보낸 뒤** 부모에 넘긴다(아래 `toolCall` 처리부).
           if (result.status === "delivered" && result.confirmResultInstruction) {
@@ -1001,6 +1015,7 @@ export default function GeminiVoiceSession({
         if (otpCode !== otpMissesFor) {
           otpMissesFor = otpCode;
           otpMisses = 0;
+          otpAwaitingRetry = false;
         }
         const decision = otpTurnDecision({ otpCode, askedText: scammerSinceUser, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses });
         if (decision) {
@@ -1010,9 +1025,13 @@ export default function GeminiVoiceSession({
           dispatchClientTurn({ type: "request", turn: { kind: "silence", text: decision.text }, nowMs: performance.now() });
           console.info(LIVE_TURN_LOG_PREFIX, `[OT] 인증번호 판정 ${decision.result}`);
         }
+        if (decision?.result === "mismatch" || decision?.result === "unclear") otpAwaitingRetry = true;
+        // OT1(대답이 이미 "확인됐다"고 함 — 결과 줄 없음)도 일치면 래치한다(보류 OP가 풀리게).
+        else if (!decision && otpCode && otpVerdict({ otpCode, lastScammerText: scammerSinceUser, userText: u, final: true })?.result === "match") otpMatchedCode = otpCode;
         scammerSinceUser = "";
       }
       if (s) scammerSinceUser = scammerSinceUser ? `${scammerSinceUser} ${s}` : s;
+      handlersRef.current.onOtpPending?.(otpPendingNow());
       userBuffer = "";
       scammerBuffer = "";
       scammerToolBoundary = false;

@@ -32,6 +32,8 @@ export type DeliverInCallSmsRequest = {
   participantHostile?: boolean;
   /** ⭐ 2026-12-03 판정표 BQ(`smsGate.ts` `planSmsBackstop`) — 클라가 본 처음 듣는 은행 답 뒤 되묻기 전. `true`만 인정 · 백스톱(자동 · 주장) 보류. 부재 = 종전. */
   bankReaskPending?: boolean;
+  /** ⭐ 2026-12-06 판정표 OP(화면 `otpVerdict.ts` `otpVerdictPending`) — 인증번호 판정이 아직 나지 않았다(일치 · 넘어가기 전). `true`만 인정 · 자동 백스톱 · 주장 · 모델 도구 모두 보류. 부재 = 종전. */
+  otpPending?: boolean;
   /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(`true`만). 화면 기록 줄에서 포기 재촉 문장을 뺀다. 부재 = 종전. */
   screenInProgress?: boolean;
   /**

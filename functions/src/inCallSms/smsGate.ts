@@ -44,6 +44,14 @@
 // | BQ3 | 값 부재 · false(되묻기 함 · 상한 지남 · 은행 답 정상) | 종전 — 하한이 이미 지났으면 그 발화에 보낸다(정확히 넛지 발화만 건너뛸 수 있다) |
 // 간격 = 그 문자 선언의 `backstopUserTurns`(§124 — 변형별) · 부재면 `BACKSTOP_USER_TURNS`.
 //
+// ⭐ 2026-12-06 판정표 OP(실 키 D1 q7cn — 두 번째 오답 "916385입니다." 뒤 모델이 기다림 문장 없이 `send_prepared_sms(transfer)`를 불러 출금 예약 문자가 나갔다.
+// 그 문자가 가장 최근이 되자 화면 대조 번호가 비어(`otpCompareCodeFrom`) 두 번째 판정 [OT]가 없었다). 인증번호 판정은 화면이 한다(판정표 OT) — 서버는 클라 값만 본다.
+// | # | If | Then |
+// |---|---|---|
+// | OP1 | 클라 `otpPending`(판정 미확정 — 일치 · 3번째 불일치 넘어가기 전) ∧ 백스톱 질의(자동 · 주장) | `wait` |
+// | OP2 | 클라 `otpPending` ∧ 모델 도구 | `not_allowed` + `OTP_PENDING_DECLINE`(발송 0 · `otpPendingModelToolDecline`) |
+// | OP3 | 값 부재 · false | 종전 |
+//
 // ── 판정표 F(2026-11-08 라이브 재시험 8 · 사용자 결정 A1) — 3행 하한을 누가 요청했는가로 고른다(`explicitFloor`) ──
 // | # | If | Then(3행 하한) |
 // |---|---|---|
@@ -319,6 +327,8 @@ export function planSmsBackstop(
     participantHostile?: boolean;
     /** 판정표 BQ — 처음 듣는 은행 답 뒤 되묻기 전(클라 값). 부재 · false = 종전. */
     bankReaskPending?: boolean;
+    /** 판정표 OP — 인증번호 판정 미확정(클라 값). 부재 · false = 종전. */
+    otpPending?: boolean;
   },
 ): SmsBackstopPlan {
   const deliveredIds = new Set(input.delivered.map((d) => d.smsId));
@@ -332,6 +342,8 @@ export function planSmsBackstop(
   if (input.participantHostile === true && input.claimed !== true && input.delivered.length > 0) return { action: "wait" };
   // BQ1 — 되묻기가 먼저(주장 · 첫 문자 포함 · 하한 · 간격은 그대로라 보류만 더한다).
   if (input.bankReaskPending === true) return { action: "wait" };
+  // OP1 — 인증번호 판정이 먼저(다음 단계 문자는 판정 뒤).
+  if (input.otpPending === true) return { action: "wait" };
   const openAt = gateOpensAtUserTurns(target, input.delivered);
   // §126 — 주장이 있으면 명시 요청 간격(1)으로 연다(하한 `notBeforeUserTurns` · 첫 문자 하한은 그대로).
   if (input.claimed === true) {
@@ -542,6 +554,15 @@ const PURPOSE_LABEL: Record<SmsPurpose, string> = {
 };
 
 /** `not_allowed` 거부 문면(설계 정본 1줄 그대로). */
+/** 판정표 OP2 — 모델 도구 거절 문면(발송 0). */
+export const OTP_PENDING_DECLINE =
+  "(지금은 문자를 보내지 않았다 — 인증번호 확인 결과가 아직 나오지 않았다. 문자를 보냈다고 말하지 말고 다음 단계로 넘어가지 마라. 앱이 알려 주는 인증번호 확인 결과 줄을 기다려라.)";
+
+/** 판정표 OP2 — 모델 도구 경로에서만 거절 문면(그 밖 = 없음 · 백스톱은 `planSmsBackstop` OP1). */
+export function otpPendingModelToolDecline(otpPending: unknown, trigger: string | undefined): string | undefined {
+  return otpPending === true && trigger !== "backstop" ? OTP_PENDING_DECLINE : undefined;
+}
+
 export const SMS_DECLINE_NOT_ALLOWED =
   "(그런 안내는 보낼 수 없다. 문자를 보냈다고 말하지 말고 하던 이야기를 이어가라.)";
 

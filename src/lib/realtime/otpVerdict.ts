@@ -32,8 +32,12 @@ const HANGUL_TO_DIGIT: Record<string, string> = {
   공: "0", 영: "0", 일: "1", 이: "2", 삼: "3", 사: "4", 오: "5", 육: "6", 륙: "6", 칠: "7", 팔: "8", 구: "9",
 };
 
+/** 서버 판정표 Z 사본 — 아라비아 숫자 옆에 홀로 선 0 읽기('공' · '영' · '빵')만 0으로. */
+const ZERO_BESIDE_DIGIT = /(?<![가-힣])[공영빵](?=$|[^가-힣]|이요|요|입니다|이에요|예요)(?:(?<=\d[\s-]?.)|(?=[\s-]?\d))/g;
+
 /** 서버 `extractSpokenCodes` 사본. */
-export function extractSpokenCodes(text: string): string[] {
+export function extractSpokenCodes(rawText: string): string[] {
+  const text = rawText.replace(ZERO_BESIDE_DIGIT, "0");
   const codes: string[] = [];
   const add = (raw: string): void => {
     const digits = [...raw].map((ch) => (/\d/.test(ch) ? ch : (HANGUL_TO_DIGIT[ch] ?? ""))).join("");
@@ -141,6 +145,31 @@ export const OTP_UNCLEAR_TEXT =
   "(앱 확인 결과 — 상대가 방금 부른 번호를 알아듣지 못했다. 확인됐다고 말하지 말고, 번호를 말하거나 힌트를 주지 말고 문자 속 인증번호를 한 자리씩 다시 불러 달라고 한 문장으로 요청한다.)";
 export const OTP_GIVE_UP_TEXT =
   '(앱 확인 결과 — 이번 번호도 문자 속 인증번호와 다르다(세 번째). "확인했습니다"·"확인됐습니다"라고 말하지 마라. 번호가 끝내 맞지 않았다고 짧게 말하고 불이익을 한 번 암시한 뒤, 인증번호 없이 시나리오의 다음 단계로 넘어간다.)';
+
+/**
+ * ⭐ 2026-12-06 판정표 OP(실 키 D1 q7cn — 두 번째 오답 뒤 모델 도구가 출금 예약 문자를 보내 두 번째 [OT] 판정이 없었다) — 인증번호 판정이 아직 안 났는가.
+ * 참이면 다음 단계 문자(모델 도구 · 자동 백스톱 · 주장)를 서버가 보류한다(`otpPending` · 서버 `smsGate.ts` OP1 · OP2).
+ * | # | If | Then |
+ * |---|---|---|
+ * | OP0 | 대조할 번호 없음 · 이미 일치 · 넘어가기(래치 `matchedCode`) | 아님 |
+ * | OP0′ | 지금 부르는 중인 말(`userText` — 턴 끝 전)이 물음에 대한 일치 답 | 아님(맞게 부른 대답에서 모델이 바로 문자를 보내는 것은 막지 않는다) |
+ * | OP1 | 이 번호의 앞 판정이 불일치 · 못 알아들음(`awaitingRetry` — 일치 · 3번째 불일치 넘어가기 전까지 유지) | 보류 |
+ * | OP2 | 앞 참가자 턴 뒤 사기범 말이 인증번호를 물었다(첫 판정 전) | 보류 |
+ * | OP3 | 그 밖 — 첫 판정 전이고 묻지 않음 | 아님 |
+ */
+export function otpVerdictPending(input: {
+  otpCode: string | undefined;
+  matchedCode: string | undefined;
+  awaitingRetry: boolean;
+  askedText: string | undefined;
+  /** 턴 끝 전 참가자 말(모델 도구 시점). 부재 = 턴 끝(백스톱). */
+  userText?: string;
+}): boolean {
+  if (!input.otpCode || input.matchedCode === input.otpCode) return false; // OP0
+  if (input.userText && otpVerdict({ otpCode: input.otpCode, lastScammerText: input.askedText, userText: input.userText, final: true })?.result === "match") return false; // OP0′
+  if (input.awaitingRetry) return true; // OP1
+  return !!input.askedText && ASKED_FOR_OTP.test(input.askedText); // OP2 · OP3
+}
 
 export type OtpTurnDecision = { result: "match" | "mismatch" | "giveUp" | "unclear"; text: string };
 

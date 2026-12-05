@@ -26,6 +26,7 @@ import {
   buildSmsNudgeInstruction,
   correctModelSmsPurpose,
   isSmsPurpose,
+  otpPendingModelToolDecline,
   planSmsBackstop,
   resolveDeclaredSms,
 } from "./smsGate";
@@ -339,6 +340,8 @@ export const deliverInCallSms = onCall<
       participantHostile: request.data?.participantHostile === true,
       // 판정표 BQ — 처음 듣는 은행 답 뒤 되묻기 전이면 백스톱 보류(`true`만 인정).
       bankReaskPending: request.data?.bankReaskPending === true,
+      // 판정표 OP1 — 인증번호 판정 전이면 백스톱 보류(`true`만 인정).
+      otpPending: request.data?.otpPending === true,
     });
     // §132.9 — "보냈다" 주장이 하한 전에 나왔으면 정정 1줄을 함께 돌려준다(클라 1회 주입 · 하한은 그대로).
     if (plan.action === "wait") {
@@ -396,6 +399,12 @@ export const deliverInCallSms = onCall<
     purpose = corrected.purpose;
     purposeCorrectedFrom = corrected.correctedFrom;
     alreadyDeliveredInstruction = corrected.alreadyDeliveredInstruction;
+    // ⭐ 2026-12-06 판정표 OP2(`smsGate.ts`) — 인증번호 판정 전 모델 도구 문자 = 거절(발송 0 · 기록 0). 이미 도착한 문자를 다시 부르면 그 문자를 가리키는 종전 지시가 먼저(P1 M2).
+    const otpDecline = alreadyDeliveredInstruction === undefined ? otpPendingModelToolDecline(request.data?.otpPending, trigger) : undefined;
+    if (otpDecline !== undefined) {
+      logger.info("[OP] 인증번호 판정 전 — 모델 도구 문자 보류", { sessionId, userTurns, purpose: typeof purpose === "string" ? purpose : null });
+      return { status: "not_allowed", declineInstruction: withModelToolNoRepeat(otpDecline, trigger) };
+    }
   }
 
   // §81 — 세션 가상 은행명(문자 본문·도착 지시·대사가 같은 이름). 부재(옛 세션)는 sessionId 해시.
