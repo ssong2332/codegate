@@ -85,8 +85,9 @@ const AFTER_ASSEMBLY_SHA256: Readonly<Record<"beginner" | "intermediate", { sha2
   // 2026-11-23(적대 응대 · docs/research/hostile-reply-loop-2026-11-23.md 3-A) — [대화 방식] 직접 질문 답부터 · 거절 짚기 1문장(+164자 · `DIRECT_QUESTION_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 849387ce434e(7885자) · 중급 01f48911d946(6631자).
   // 2026-11-24(페르소나 점검 N5 · docs/research/fact-statement-reply-2026-11-24.md F) — [대화 방식] 사실 진술 받기 1문장(+311자 · `FACT_STATEMENT_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 b7bec781ed23(8049자) · 중급 74a8397acbad(6795자).
   // E5(2026-11-29 · DECISIONS #266 — 택배 문자 → 경찰청 과태료 고지 문자) — 시나리오 페르소나 · 수법 문면 자체를 바꿨다(되돌릴 공통 교체분이 아니다) ⇒ 기준값 · 기대값을 함께 다시 쟀다(초급 +187자 · 중급 +184자 — 두 값 차이 같음 = 페르소나 외 무변경). 직전 값: 초급 ad57a87c23c0(8360자) · 중급 d87c9f33a6b0(7106자).
-  beginner: { sha256: "49565157e68032e8995739a3aef07a240610b98784898aa9e8025542a06fe93f", length: 8547 },
-  intermediate: { sha256: "e31f1e432c1411ea63620234da6e706697480de192f9ead06365a523f8743eaf", length: 7290 },
+  // 2026-12-06(참가자 상황 반영 1단계 P1 · docs/research/participant-context-design-2026-12.md 5-3 PC) — [대화 방식] 전제 지적 대응 1문장(+418자 · `PREMISE_CHALLENGE_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 49565157e680(8547자) · 중급 e31f1e432c14(7290자).
+  beginner: { sha256: "76fad5f2b2499770f664a7c2fd3742358a222f6f92f2ab14965d21cd82ab4d92", length: 8965 },
+  intermediate: { sha256: "007d27b87532bda48e1223a5a5bdafb1287543617e78ffa2ee6206e86ec4cbef", length: 7708 },
 };
 
 test("[T194-a G586 · §84.13.3 ④] parcel 초급 · 중급 조립 = 갱신 기대값(가드레일 (5)항 포함) · 가드레일 최후미", () => {

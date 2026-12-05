@@ -25396,3 +25396,10 @@ Modal 정리 근거: 앱은 Volume · Dict 0(`test_gsv.py` NoPersistTest) · 참
 - 동의 전 문구: "동의 전에는 아무것도 시작되지 않아요" → "동의 전에는 전화가 오지 않고, 어떤 목소리도 재생되지 않아요"(서버 GPU를 미리 켜므로 '아무것도'는 사실이 아니다 · 녹음 · 개인정보 · 참가자 데이터는 동의 전 0).
 - 시험: `src/lib/realtime/cloneWarmup.test.ts`(9) · `functions/src/voice/__tests__/gsvProvider.test.ts` WT 1 → 2 · `services/gsv/test_gsv.py` BootStateTest 3. 역검증: main 링크 화면 = 배선 1 fail · WW3 뒤집기 = 1 fail · 요청 2개 동시 = 2 fail · main app.py = BS 배선 1 fail.
 - ⚠️ 실측 미완: Modal 단계 신호는 Modal 재배포가 있어야 운영에서 나온다(이 브랜치는 배포 금지). 배포 전엔 옛 Modal = 응답 = ready라 대기 화면은 '서버 켜는 중' → '준비 완료' 두 단계로만 보인다.
+
+## 147. (Feature — 2026-12-06 · 브랜치 `claude/participant-ctx-p1` = main `f94bf4a4` + 변경 · 참가자 상황 반영 1단계 P1 · 설계 `docs/research/participant-context-design-2026-12.md` 5-3 판정표 PC) **전제 지적 대응 1문장 — 둘러대기 1회 → 명목 전환 1회 → 마무리 · 증명 요구 금지**
+
+- 실기(fv-j7cr, 12년생): 고정 단계 대본이 사실 진술 규칙에 졌고 지적에 "중요하지 않습니다"로 넘어갔다. `promptAssembly.ts` `PREMISE_CHALLENGE_REPLY_SENTENCE`(+418자)를 `[대화 방식]` 첫 항목의 `FACT_STATEMENT_REPLY_SENTENCE` 바로 뒤에 붙였다 — 전 시나리오 · 전 경로 공통, Live에서 즉시 반영되는 유일한 층.
+- 판정표 PC1(둘러대기 한 번) → PC2(그 사람 나이 · 처지에 맞는 다른 명목 · 요구 수단으로 한 번 전환) → PC3(불이익 한 번 암시 뒤 마무리) · PC6(신분증 사진 · 주민번호 뒷자리 같은 증명 요구 금지 — X8). PC1 ~ PC3 순서는 보도 근거 없는 추정이다(설계 3절 B10).
+- 조립 바이트: `fullAuditDelta.ts`가 새 문장을 되돌린다(`revertFullAudit` · 길이 차이). `parcelAdvancedPrompt` 기대값 초급 8547 → 8965자 · 중급 7290 → 7708자(+418). `fv-akj5` · `fv-6s5p` 해시 단언은 되돌림으로 통과.
+- 시험: `roleplay/__tests__/factStatementReply.test.ts` +4. 실 키 대기: `scripts/full-audit-probe.mjs` 참가자 유형 `minor`(실행 전).
