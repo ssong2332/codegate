@@ -14,6 +14,7 @@ import { findInCallSmsItem } from "../scenarios/inCallSms";
 import type { FlowVariantSms } from "../scenarios/flowVariants";
 import { BALANCE_FIT_SOURCE_AMOUNTS } from "../session/cardBalanceFit";
 import { CASH_LANDINGS, GOLD_LANDINGS, REMAINING_SAFE_TRANSFER_LANDING_ID } from "../scenarios/mockScreens";
+import { MY_ACCOUNT_LANDINGS } from "../scenarios/smsAmount";
 
 /** 기준값 — 2026-12-03 사용자 확정("100만 원 미만 유지"). 바꾸려면 이 상수 하나. */
 export const LOW_BALANCE_LOAN_WON = 1_000_000;
@@ -62,7 +63,8 @@ export const LOW_BALANCE_LOAN_PIVOT_INSTRUCTION =
  * | CH1 | 남은 예금 < 100만 원 ∧ 참가자가 출금 뒤 답함(`custodyAnswered` · 판정표 R1) | 확정 — 건너뜀 기록 + 포기 지시(종전) |
  * | CH2 | < 100만 원 ∧ 답 없음(R2 산술값) ∧ 이 통화 시작 뒤 참가자 발화 < `CUSTODY_ASK_MAX_TURNS` | 보류 — 기록 0 · 백스톱 `waiting` · 모델 도구 = 남은 예금을 먼저 물으라 |
  * | CH3 | < 100만 원 ∧ 답 없음 ∧ 그 발화 ≥ 상한 | 확정(CH1과 같음 — 끝내 답하지 않는 참가자가 막다른 길에 남지 않게) |
- * | CH4 | 100만 원 이상 · 값 없음 | 종전(이 표 밖) |
+ * | CH2′ | ⭐ 2026-12-04b 100만 원 이상 ∧ 답 없음(R2 산술값) ∧ 그 발화 < 상한 | 보류(CH2와 같음 — 답을 듣고 그 금액으로 문자를 맞춘다 · `inCallSms/index.ts`) |
+ * | CH4 | 100만 원 이상 ∧ (답함 · 상한 지남) · 값 없음 | 종전(이 표 밖 — 맞춘 금액 · 값 없으면 카탈로그 320만) |
  */
 // 실 키 확인 C3(2026-12-04 · fv-q7cn) — 사기범이 인사 · 본인 확인 · 다른 질문 뒤 통화 시작 뒤 4번째 발화에서 남은 예금을 물었다. 상한 3이면 그 답 바로 앞에서 확정돼
 // 답(500만)을 버렸다 → 6(답 뒤 여유 2발화).
@@ -79,4 +81,34 @@ export const CUSTODY_ASK_FIRST_INSTRUCTION =
 /** ⭐ C6 판정표 R — 남은 예금이 적을 때 건너뛸 보관 계좌 문자(아직 안 온 선언 문자 중 `remaining-safe-transfer`를 여는 것 · 없으면 undefined). */
 export function custodyRemainingSkipTarget(scenarioId: string, declared: readonly FlowVariantSms[], deliveredIds: readonly string[]): string | undefined {
   return declared.find((item) => !deliveredIds.includes(item.smsId) && findInCallSmsItem(scenarioId, item.smsId)?.fakeLandingId === REMAINING_SAFE_TRANSFER_LANDING_ID)?.smsId;
+}
+
+/**
+ * ⭐ 2026-12-04b 판정표 AK3(연쇄 기관 사칭 fv-j7cr 실기 신고 — 은행 · 잔액 답 없이 980만 원 안전계좌 문자가 나감 · #687 D 지시 줄 `ACCOUNT_ASK_LINE`은 실려 있었다).
+ * 지시 줄만으로는 모델이 묻지 않았다 ⇒ '내 계좌' 화면(`MY_ACCOUNT_LANDINGS`)을 여는 다음 필수 문자는 말한 잔액이 올 때까지 잠깐 보류한다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | AK3-1 | 말한 잔액 · 카드 잔액 · 챌린지 요구액이 있다 · 바이트 고정 변형 | 보류 0(종전) |
+ * | AK3-2 | 다음 필수 문자가 '내 계좌' 화면을 연다 ∧ 이 통화 시작 뒤 발화 < 그 문자의 명시 하한(없으면 하한) + `ACCOUNT_ASK_EXTRA_TURNS` | 보류 — 백스톱 `waiting` · 모델 도구 = 은행 · 잔액을 먼저 물으라 |
+ * | AK3-3 | 그 밖(상한 지남 — 답하지 않는 참가자도 막다른 길 0 · 사용자 결정 "답이 없으면 지금처럼 가상 계좌") | 종전 |
+ */
+export const ACCOUNT_ASK_EXTRA_TURNS = 3;
+export const ACCOUNT_ASK_FIRST_INSTRUCTION =
+  "(이 안내 문자는 아직 보낼 수 없다. 문자를 보냈다고 말하지 말고, 먼저 상대의 거래 은행과 그 계좌 잔액(대략)을 한 번만 묻고 답을 들어라. 상대가 답하지 않거나 모른다고 하면 다시 조르지 마라.)";
+
+export function accountAskHoldTarget(
+  scenarioId: string,
+  declared: readonly FlowVariantSms[],
+  deliveredIds: readonly string[],
+  turnsSinceLegStart: number,
+  hasAmount: boolean,
+  exempt: boolean,
+): string | undefined {
+  if (hasAmount || exempt) return undefined; // AK3-1
+  const next = declared.find((item) => item.required && !deliveredIds.includes(item.smsId));
+  if (!next) return undefined;
+  const landing = findInCallSmsItem(scenarioId, next.smsId)?.fakeLandingId;
+  if (landing === undefined || !MY_ACCOUNT_LANDINGS.has(landing)) return undefined;
+  const opensAt = next.explicitNotBeforeUserTurns ?? next.notBeforeUserTurns;
+  return turnsSinceLegStart < opensAt + ACCOUNT_ASK_EXTRA_TURNS ? next.smsId : undefined; // AK3-2 · AK3-3
 }

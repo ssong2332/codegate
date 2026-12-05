@@ -67,6 +67,7 @@ import type { AmountComparison, CallLegEnd, InCallSmsEvent, TranscriptTurn } fro
 import {
   countUnread,
   latestSmsId,
+  senderNumberOf,
   sortByArrival,
   type InCallSmsView,
 } from "@/lib/incallsms";
@@ -229,6 +230,7 @@ import {
   type LegScreen,
 } from "@/lib/callLegs/legTransition";
 import { buildRecents, officialNumberForTitle, type PhoneCallLog } from "@/lib/callLegs/phoneApp";
+import { priorIdentityMemo } from "@/lib/callLegs/priorIdentity";
 import BankAppOverlay from "@/components/BankAppOverlay";
 import { bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFor, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
 import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
@@ -530,6 +532,8 @@ export default function SessionCallPage() {
   const confirmResultInjectionRef = useRef<ConfirmResultInjectionState>(INITIAL_CONFIRM_RESULT_INJECTION_STATE);
   // PR-A2 리뷰 Minor 1 — 슬롯 seq는 단조 증가(전달 확인으로 슬롯을 비운 뒤에도 앞 seq를 재사용하지 않는다).
   const contextTurnSeqRef = useRef(0);
+  // 2026-12-04b 판정표 PI — 다음 통화 연결 때 넣을 앞 통화 본인 확인 메모.
+  const priorIdentityMemoRef = useRef<string | undefined>(undefined);
   // R1(#465) — 아직 보내지 않은 슬롯 seq(보낸 뒤 null). 매 발화 화면 기록 줄(`screenStatus`)은 슬롯이 비었을 때만 넣는다 —
   // 같은 틱의 확인 결과 · 제출 알림을 덮어쓰지 않게(화면 기록은 다음 발화에 다시 온다).
   const contextTurnPendingSeqRef = useRef<number | null>(null);
@@ -1179,7 +1183,9 @@ export default function SessionCallPage() {
           return {
             smsId: docSnap.id,
             kind: data.kind as InCallSmsView["kind"],
-            senderLabel: data.senderLabel as string,
+            // 2026-12-04b(q7cn 재시험 신고 2) — 참가자 화면(배너 · 문자함 · 알림 문장)은 번호만 — 저장 안 된 번호는 실제 휴대폰도 이름 없이 번호만 보인다.
+            // 저장값의 " (본인확인 안내)" 같은 이름은 리포트 · 다시보기(설명용)만 읽는다.
+            senderLabel: senderNumberOf(data.senderLabel as string),
             body: data.body as string,
             otpCode: data.otpCode as string | undefined,
             linkDisplayText: data.linkDisplayText as string | undefined,
@@ -2004,6 +2010,10 @@ export default function SessionCallPage() {
       setLegOpening(true);
       void realtime.startLeg(sessionId);
     }
+    if (priorIdentityMemoRef.current) {
+      pushContextTurn(priorIdentityMemoRef.current, "screenStatus"); // 연결 전이면 세션이 쥐었다가 연결 직후 보낸다(pending 슬롯)
+      priorIdentityMemoRef.current = undefined;
+    }
   };
   const openNextLeg = async (action: "dial" | "transfer" | "callback", dialed?: string) => {
     if (!sessionId) return;
@@ -2020,6 +2030,8 @@ export default function SessionCallPage() {
       if (!endCallMountedRef.current) return;
       if (result.status === "connected") {
         setLegRejoin(result.rejoin ?? null);
+        // 2026-12-04b 판정표 PI — 후속 통화 '담당 직원'에게 앞 통화 본인 확인 문답(참가자 원문) 메모 1줄 — 새 통화가 연결되면 넣는다(`connectLeg`).
+        priorIdentityMemoRef.current = result.carryIdentity ? priorIdentityMemo(messages) : undefined;
         awaitingCallbackMsRef.current = 0;
         // T-TTS4 결함 B(판정표 LP1) — 벨 · 연결음 동안 이 통화의 자격을 받아 둔다(첫 통화의 `realtime.prefetch`와 같은 이유 — 받기 뒤 발급 왕복 제거).
         if (callMode === "realtime") realtime.prefetchLeg(sessionId);

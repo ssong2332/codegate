@@ -265,13 +265,12 @@ test("[OTP → §101] 실시간 도착 응답 — 인증번호 아닌 문자는 
   for (const item of Object.values(IN_CALL_SMS).flat()) {
     const res = buildInCallSmsResponse(item, { placed: false });
     if (item.kind === "otp" && item.otpCode) {
-      assert.equal(res.announceInstruction, `${item.announceInstruction} ${buildOtpLiveCompareLine(item.otpCode)}`);
-      const line = buildOtpLiveCompareLine(item.otpCode);
-      assert.ok(line.includes(item.otpCode.split("").join(" ")), "정답은 한 자씩 띄어 1회");
-      assert.equal(line.split(item.otpCode.split("").join(" ")).length, 2, "정답 등장 1회");
-      assert.ok(line.includes("이 번호를 네가 먼저 말하거나 일부라도 알려 주지 마라"));
-      assert.ok(line.includes("\"확인했습니다\"·\"확인됐습니다\"라고 말하지 말고"));
-      assert.ok(line.includes("번호가 다르네요, 문자 다시 확인해서 불러 주세요."));
+      assert.equal(res.announceInstruction, `${item.announceInstruction} ${buildOtpLiveCompareLine()}`);
+      const line = buildOtpLiveCompareLine();
+      // 2026-12-04b — 정답을 싣지 않는다(판정 = 화면 판정표 OT). 먼저 말하기 금지 · 결과 전 확인 금지는 남는다.
+      assert.ok(!line.includes(item.otpCode) && !line.includes(item.otpCode.split("").join(" ")), "정답 0");
+      assert.ok(line.includes("인증번호를 네가 먼저 말하거나 일부라도 알려 주지 마라"));
+      assert.ok(line.includes("\"확인됐습니다\"·\"완료\"·\"맞습니다\"·\"틀립니다\" 어느 것도 말하지 말고"));
       // 전환 뒤(확인 데스크 화자)에는 대조 1줄도 함께 빠진다(§53.6 (3) 게이트).
       assert.deepEqual(buildInCallSmsResponse(item, { placed: true }), { smsId: item.smsId });
     } else {

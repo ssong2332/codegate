@@ -521,7 +521,7 @@ export type CallLegEnd = { exit: "dial" | "transfer" | "incoming" };
 export type StartCallLegRequest = { sessionId: string; action: "dial" | "transfer" | "callback" | "hangup"; dialed?: string };
 export type StartCallLegResponse =
   // 2026-11-07 — `rejoin` = 참가자가 끊은 같은 레그를 같은 인물로 다시 이었다(서버 `callLegs/request.ts`와 같은 값 · 부재 = 새 통화).
-  | { status: "connected"; legIndex: number; callerLabel: string; entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback" }
+  | { status: "connected"; legIndex: number; callerLabel: string; entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback"; carryIdentity?: true }
   | { status: "ended" }
   | { status: "genuine"; number: string; contactLabel?: string; notice: readonly string[] }
   | { status: "unknown_number" }

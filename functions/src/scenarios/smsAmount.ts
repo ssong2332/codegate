@@ -105,6 +105,19 @@ export function accountAskLine(
   return opens ? ACCOUNT_ASK_LINE : undefined; // AK1
 }
 
+// ⭐ 2026-12-04b(q7cn 재시험 — 보관 계좌 문자는 100만 원으로 왔는데 사기범이 "삼백이십만 원을 이체"라고 함) — AR4:
+// C6 후속 통화의 보관 계좌 문자(`remaining-safe-transfer`) 금액은 앱이 발송 때 상대가 말한 남은 예금으로 맞춘다(판정표 R · 답이 끝내 없으면 카탈로그 320만).
+// 지시문에 고정 금액을 실으면 "한 번 말한 금액은 바꾸지 않는다"와 겹쳐 맞춘 금액을 덮었다 ⇒ 이 레그만 숫자 없는 줄(문자 도착 지시가 금액을 알려 준다).
+const CUSTODY_LANDING_ID = "remaining-safe-transfer"; // `mockScreens.ts` REMAINING_SAFE_TRANSFER_LANDING_ID(순환 import를 피해 글자로 — 시험이 대조)
+export const CUSTODY_AMOUNT_RULE_LINE = `${AMOUNT_RULE_MARK} 보관 계좌 안내 문자의 금액은 앱이 상대가 말한 남은 예금에 맞춰 정한다. 문자가 도착하기 전에는 금액 · 숫자를 말하지 않고, 문자가 도착하면 문자에 적힌 금액만 말하며 그 금액을 바꾸지 않는다. 앞 통화에서 들은 금액이나 다른 금액을 지어내 말하지 않는다.`;
+function opensCustodyTransfer(variant: { scenarioId: string; sms: readonly SmsDecl[] }, legIndex?: number): boolean {
+  return variant.sms.some(
+    (decl) =>
+      (legIndex === undefined || decl.leg === undefined || decl.leg === legIndex) &&
+      (IN_CALL_SMS[variant.scenarioId] ?? []).find((i) => i.smsId === decl.smsId)?.fakeLandingId === CUSTODY_LANDING_ID,
+  );
+}
+
 /** 지시문에 싣는 요구 금액 줄(M1 · M2 · T6). 해당 없으면 undefined. */
 export function amountRuleLine(
   variant: { variantId: string; scenarioId: string; sms: readonly SmsDecl[] },
@@ -113,6 +126,7 @@ export function amountRuleLine(
   if (AMOUNT_RULE_EXEMPT.has(variant.variantId)) return undefined;
   const amounts = declaredSmsAmounts(variant, legIndex);
   if (amounts.length === 0) return undefined;
+  if (opensCustodyTransfer(variant, legIndex)) return CUSTODY_AMOUNT_RULE_LINE; // AR4
   const said = amounts.map((a) => `${spokenWon(a)}(${digitsWon(a)})`).join(" 또는 ");
   return `${AMOUNT_RULE_MARK} 문자로 보내는 계좌 안내에 적힌 금액은 ${said}이다. 돈 얘기를 할 때는 이 금액만 말한다. 문자가 도착하기 전에는 이 금액 말고 다른 금액 · 숫자를 말하지 않고, 한 번 말한 금액은 앱이 문자 금액을 상대 잔액에 맞췄다고 알려 주기 전에는 바꾸지 않는다.`;
 }

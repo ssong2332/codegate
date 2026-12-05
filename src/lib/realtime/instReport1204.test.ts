@@ -154,15 +154,13 @@ test("[C 드리프트] 숫자 뽑기 · 후보 · 물음 · 결과 문면 = 서�
   for (const text of [OTP_MATCH_TEXT, OTP_MISMATCH_TEXT, OTP_MISMATCH_REPEAT_TEXT]) assert.ok(inCallSms.includes(text), text.slice(0, 30));
 });
 
-test("[C 배선] 서버 인식 조각마다(참가자 턴당 1회) 대조 · 화면이 대조 번호를 넘긴다", () => {
+test("[C 배선] 2026-12-04b 판정표 OT — 사기범 대답이 끝난 경계(flush)에서 판정해 클라 턴(silence)으로 · 화면이 대조 번호를 넘긴다", () => {
   const src = read("src/lib/realtime/GeminiVoiceSession.tsx");
-  assert.ok(src.includes('injectContext(otpVerdictText(verdict), "otpCompare")'));
   assert.ok(src.includes("const otpCode = handlersRef.current.readOtpCompareCode?.();"));
-  assert.match(src, /unknownBankReaskSentThisTurn = false;\n\s*otpVerdictSentThisTurn = null;/);
-  // 마지막 조각 뒤 최종 판정 · 뒤에 온 일치가 앞선 불일치를 덮음 · 일치 래치.
-  assert.ok(src.includes("judgeOtp(true);") && src.includes("OTP_FINAL_QUIET_MS"));
-  assert.ok(src.includes("if (!verdict || verdict.result === otpVerdictSentThisTurn) return;"));
-  assert.ok(src.includes('if (verdict.result === "match") otpMatchedCode = otpCode;'));
+  assert.ok(src.includes("otpTurnDecision({ otpCode, askedText: scammerSinceUser, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses })"));
+  assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: decision.text }, nowMs: performance.now() });'));
+  // 참가자 발화 도중(입력 인식 조각) 맥락 주입은 걷어 냈다 — 모델이 이미 대답을 시작한 뒤 닿을 수 있다.
+  assert.ok(!src.includes('"otpCompare")'), "조각 시점 주입 0");
   const page = read("src/app/session/play/page.tsx");
   assert.ok(page.includes("readOtpCompareCode={readOtpCompareCode}"));
   assert.ok(page.includes("otpCompareCodeFrom(inCallSmsForOtpRef.current)"));
