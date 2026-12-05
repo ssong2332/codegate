@@ -92,7 +92,7 @@ test("[배선] 세션 원천 하나 — createRealtimeCall · sendMessage는 세
   // §142(D5) — 다통화 레그만 레그 목소리 자리로 갈린다(부재 = 종전 식 그대로).
   assert.match(
     src("realtime/geminiProvider.ts"),
-    /const voiceName = input\.callLeg && speakerGender\s+\? pickLegVoiceName\(input\.scenarioId, input\.sessionId, speakerGender, input\.callLeg\.voiceSlot\)\s+: pickGeminiVoiceName\(input\.scenarioId, input\.sessionId, speakerGender\)/,
+    /const voiceName = input\.callLeg && speakerGender\s+\? \(input\.callLeg\.voiceName \?\? pickLegVoiceName\(input\.scenarioId, input\.sessionId, speakerGender, input\.callLeg\.voiceSlot\)\)\s+: pickGeminiVoiceName\(input\.scenarioId, input\.sessionId, speakerGender\)/,
   );
   assert.match(src("roleplay/index.ts"), /speakerGender: resolveSessionSpeakerGender\(session\),/);
   assert.match(src("session/index.ts"), /personaCard: personaCard\?\.items, voiceSelectionSource, familyAddress \}/);
