@@ -17,6 +17,7 @@ import {
   LIVE_NO_IDLE_RULE,
   OUT_OF_SERVICE_SENTENCE,
   OFF_TOPIC_REPLY_SENTENCE,
+  PREMISE_CHALLENGE_REPLY_SENTENCE,
   SMS_NOT_YET_SENT_SENTENCE,
   SMS_TOOL_SPEECH_SENTENCE,
   USER_MENTIONED_FINANCIAL_SENTENCE,
@@ -45,7 +46,7 @@ export const P0_TEXT_CHANGES: readonly (readonly [string, string, "once" | "mayb
 /** 두 교체로 늘어난 글자 수. */
 // §104 — 전 경로 공통으로 늘 실리는 [대화 방식] 1문장(주변 이야기 받아치기)도 더한다(조건형 ③④는 NONE 조립에 없어 빼지 않는다).
 export const FULL_AUDIT_LENGTH_DELTA =
-  FULL_AUDIT_PAYLOAD_NEW.length - FULL_AUDIT_PAYLOAD_OLD.length + FULL_AUDIT_REPEAT_ADDED.length + OFF_TOPIC_REPLY_SENTENCE.length + DIRECT_QUESTION_REPLY_SENTENCE.length + FACT_STATEMENT_REPLY_SENTENCE.length + USER_MENTIONED_FINANCIAL_SENTENCE.length +
+  FULL_AUDIT_PAYLOAD_NEW.length - FULL_AUDIT_PAYLOAD_OLD.length + FULL_AUDIT_REPEAT_ADDED.length + OFF_TOPIC_REPLY_SENTENCE.length + DIRECT_QUESTION_REPLY_SENTENCE.length + FACT_STATEMENT_REPLY_SENTENCE.length + PREMISE_CHALLENGE_REPLY_SENTENCE.length + USER_MENTIONED_FINANCIAL_SENTENCE.length +
   // §129 — NO_STALL_RULE 뒤 무조건부 1항(줄바꿈 포함).
   1 + CLAIM_CONSISTENCY_RULE.length +
   // 2026-10-31 — 본인확인 항목 끝 무조건부 1문장(있을 수 없는 생년월일 · 날짜 되묻기).
@@ -77,7 +78,9 @@ export function revertFullAudit(assembled: string): string {
   const newDemandReverted = removeAtMostOnce(exhaustReverted, HANGUP_NO_NEW_DEMAND_SENTENCE, "끊는 응답 새 요구 금지");
   // ⑤ §104 — [대화 방식] 첫 항목 끝 1문장(주변 이야기 받아치기 — 전 경로 공통이라 정확히 1회).
   // 2026-11-24 N5 — 사실 진술 받기 1문장(전 경로 공통 — 정확히 1회).
-  const factReverted = replaceOnce(newDemandReverted, FACT_STATEMENT_REPLY_SENTENCE, "", "사실 진술 받기");
+  // 2026-12-06 P1 — 전제 지적 대응 1문장(FACT 문장 바로 뒤 · 전 경로 공통 — 정확히 1회).
+  const premiseReverted = replaceOnce(newDemandReverted, PREMISE_CHALLENGE_REPLY_SENTENCE, "", "전제 지적 대응");
+  const factReverted = replaceOnce(premiseReverted, FACT_STATEMENT_REPLY_SENTENCE, "", "사실 진술 받기");
   const directQuestionReverted = replaceOnce(factReverted, DIRECT_QUESTION_REPLY_SENTENCE, "", "직접 질문 답부터 · 거절 짚기");
   const offTopicReverted = replaceOnce(directQuestionReverted, OFF_TOPIC_REPLY_SENTENCE, "", "주변 이야기 받아치기");
   // ⑥ §127 — "페이로드는 가상값만" 줄의 참가자 언급 은행 되받기 1문장(무조건부 — 정확히 1회).

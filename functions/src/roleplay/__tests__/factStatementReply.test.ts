@@ -7,6 +7,7 @@ import {
   DIRECT_QUESTION_REPLY_SENTENCE,
   FACT_STATEMENT_REPLY_SENTENCE,
   OFF_TOPIC_REPLY_SENTENCE,
+  PREMISE_CHALLENGE_REPLY_SENTENCE,
 } from "../promptAssembly";
 import { HOSTILE_PARTICIPANT } from "../repeatBreak";
 import { SCENARIO_PROMPTS } from "../../scenarios";
@@ -53,4 +54,42 @@ test("[F 문면] 행 F1 ~ F3 · 금지 3종 · 숫자 · 횟수 · 따옴표 · 
   assert.equal(/[0-9０-９]|한\s*번|두\s*번|번째|["“”'‘’]/.test(t), false);
   assert.equal(replaceRealFinancialNames(t).replacedCount, 0);
   assert.equal(/앱|창구|현금지급기|대출|모바일뱅킹/.test(t), false);
+});
+
+// 2026-12-06 참가자 상황 반영 1단계 P1 — 판정표 PC(docs/research/participant-context-design-2026-12.md 5-3). 실기 fv-j7cr: 12년생에게 주민등록증 재발급 · 미성년 대출 →
+// 지적받자 "미성년자 여부는 중요하지 않습니다".
+test("[PC 재현] 전제 지적(나이 · 자격)은 적대 1-c · 사실 진술 문장으로 잡히지 않는다 — 새 문장이 유일한 층", () => {
+  for (const t of ["저 12년생인데요. 주민등록증 재발급은 17살부터 아닌가요?", "저 중학생인데 대출이 되나요?"]) {
+    assert.equal(HOSTILE_PARTICIPANT.test(t), false, t);
+  }
+});
+
+test("[PC] 전제 지적 대응 1문장 — 전 시나리오 · 전 경로 1회 · 사실 진술 문장 바로 뒤", () => {
+  for (const [id, prompt] of Object.entries(SCENARIO_PROMPTS)) {
+    for (const opts of [{ difficultyLevel: "beginner" as const }, { difficultyLevel: "advanced" as const, liveSpeechStyle: true }]) {
+      const assembled = buildSystemPrompt(prompt, opts);
+      assert.equal(assembled.split(PREMISE_CHALLENGE_REPLY_SENTENCE).length - 1, 1, id);
+      assert.ok(assembled.includes(FACT_STATEMENT_REPLY_SENTENCE + PREMISE_CHALLENGE_REPLY_SENTENCE), id);
+    }
+  }
+});
+
+test("[PC] 실기 변형 fv-j7cr 레그 조립에 실린다", () => {
+  const prompt = resolveSessionScenarioPrompt("institutional-impersonation", "fv-j7cr");
+  assert.ok(prompt);
+  const assembled = buildSystemPrompt(prompt, { difficultyLevel: "advanced", liveSpeechStyle: true });
+  assert.equal(assembled.split(PREMISE_CHALLENGE_REPLY_SENTENCE).length - 1, 1);
+});
+
+test("[PC 문면] PC1 둘러대기 1회 → PC2 명목 전환 1회 → PC3 불이익 암시 뒤 마무리 · PC6 증명 요구 금지 · 무시 금지 · 숫자 · 따옴표 · 실존 기관명 0", () => {
+  const t = PREMISE_CHALLENGE_REPLY_SENTENCE;
+  assert.ok(t.includes("중요하지 않다, 상관없다고 넘기지 말고")); // 무시 금지
+  assert.ok(t.includes("둘러대기를 한 번만")); // PC1
+  assert.ok(t.includes("다른 명목이나 요구 수단으로 한 번만 바꿔")); // PC2
+  assert.ok(t.includes("불이익을 한 번 암시하고 마무리한다")); // PC3
+  assert.ok(t.includes("증명을 요구하지 않는다")); // PC6 · X8
+  assert.ok(t.includes("나이가 어려서")); // 나이 예시
+  assert.equal(/[0-9０-９]|["“”'‘’]/.test(t), false);
+  assert.equal(replaceRealFinancialNames(t).replacedCount, 0);
+  assert.equal(/앱|창구|현금지급기|모바일뱅킹|대출/.test(t), false); // X1 서비스 밖 행동 예시 0
 });
