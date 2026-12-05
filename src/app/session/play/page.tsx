@@ -869,6 +869,11 @@ export default function SessionCallPage() {
     inCallSmsForOtpRef.current = inCallSms;
   }, [inCallSms]);
   const readOtpCompareCode = useCallback(() => otpCompareCodeFrom(inCallSmsForOtpRef.current), []);
+  // ⭐ 2026-12-06 판정표 OP — 통화 세션이 턴 끝마다 올린 인증번호 판정 미확정 여부(문자 백스톱이 `otpPending`으로 싣는다).
+  const otpPendingRef = useRef(false);
+  const onOtpPending = useCallback((pending: boolean) => {
+    otpPendingRef.current = pending;
+  }, []);
   // §57.2 (6) 처방 D1 — 참가자가 "받기"를 누른 시각(클라 타임스탬프, `handleAnswer`에서 1회
   // 설정). 리포트 타임라인 라벨이 실제 발화 시각과 어긋나던 문제(T-1, `docs/Architecture.md`
   // §57.2)의 처방 — 각 전사 턴의 `atMs`(아래 `handleTranscriptTurn`)는 이 시각 기준 상대 ms다.
@@ -1407,6 +1412,7 @@ export default function SessionCallPage() {
           ...(smsClaimPendingRef.current && smsClaimPurposesRef.current.length > 0 ? { smsClaimedPurposes: [...smsClaimPurposesRef.current] } : {}),
           ...(participantHostileNowRef.current() ? { participantHostile: true } : {}),
           ...(bankReaskPendingNowRef.current() ? { bankReaskPending: true } : {}),
+          ...(otpPendingRef.current ? { otpPending: true } : {}),
           ...spokenBalanceField(spokenBalanceNowRef.current(), custodyRemainingNowRef.current()),
           ...(isScreenInProgress() ? { screenInProgress: true } : {}),
         });
@@ -3636,6 +3642,7 @@ export default function SessionCallPage() {
             onTranscriptTurn={handleTranscriptTurn}
             readTranscript={readTranscriptForResume}
             readOtpCompareCode={readOtpCompareCode}
+            onOtpPending={onOtpPending}
             textMessage={textMessage}
             onScammerTurnComplete={handleScammerTurnComplete}
             onRelayGreetingSent={handleRelayGreetingSent}

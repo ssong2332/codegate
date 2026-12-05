@@ -249,6 +249,8 @@ export type DeliverInCallSmsRequest = {
   bankReaskPending?: boolean;
   /** ⭐ 2026-12-04 X2 판정표 SW — 참가자가 문자 속 화면을 진행 중(`true`만). 서버가 화면 기록 줄의 포기 재촉을 뺀다. 부재 = 종전. */
   screenInProgress?: true;
+  /** ⭐ 2026-12-06 판정표 OP(`otpVerdict.ts` `otpVerdictPending`) — 인증번호 판정 미확정(`true`만). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. 부재 = 종전. */
+  otpPending?: true;
   /** 2026-11-23 판정표 BL3′ — 참가자가 통화에서 말한 통장 잔액(원 · `spokenAccountFrom`). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. 부재 = 종전. */
   spokenBalanceWon?: number;
   /** ⭐ C6 판정표 R(`bankapp/custodyRemaining.ts`) — 통화 1 출금 뒤 남은 예금(원 · 0 허용). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
