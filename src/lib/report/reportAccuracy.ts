@@ -160,6 +160,18 @@ export function noticedScamText(momentLabel: string | null): string {
   return `${when}상대가 사기범이라는 것을 알아채고 요구에 응하지 않았습니다. 다만 알아챈 뒤에도 대화를 이어 가면 설득당하기 쉬우니, 알아챈 순간 바로 전화를 끊는 것이 가장 안전합니다.`;
 }
 
+// 2026-12-06 P5(참가자 상황 반영 판정표 PR3) — 속은 순간 없이 이야기의 전제(미성년 · 통장 없음)를 짚음(서버 `premiseNoticed` · `functions/src/report/participantContextLessons.ts`).
+export function readPremiseNoticed(raw: unknown): NoticedScamView | null {
+  return readScreenHeld(raw);
+}
+
+export const PREMISE_NOTICED_TITLE = "잘 대처함 · 말이 안 되는 부분을 짚음";
+
+export function premiseNoticedText(momentLabel: string | null): string {
+  const when = momentLabel ? `${momentLabel}에 ` : "";
+  return `${when}상대가 꺼낸 이야기가 당신의 상황과 맞지 않는다는 점을 말하고 요구에 응하지 않았습니다. 앞뒤가 맞지 않는 이야기는 사기를 알아채는 가장 좋은 단서입니다.`;
+}
+
 export const SCREEN_HELD_TITLE = "잘 대처함 · 확인 질문에 사실대로 답함";
 
 /** Q1 — 문장(시각 표기는 화면의 `formatMomentLabel` 결과를 받는다 · 없으면 시각 없이). 금 구매 확인 · 출금 문진표 공통. */

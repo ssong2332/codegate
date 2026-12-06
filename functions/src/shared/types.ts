@@ -701,6 +701,11 @@ export type ReportDoc = {
    * `timeLabel` = 첫 그런 말의 시각. 부재 = 해당 없음 · 옛 리포트.
    */
   noticedScam?: { timeLabel: string };
+  /**
+   * 2026-12-06 P5(참가자 상황 반영 판정표 PR3) — 속은 순간 없이 "미성년 · 통장 없음"을 말해 이야기의 전제를 짚었다(`report/participantContextLessons.ts`). 잘 대처함 표시 전용 — 판정 입력 무변경.
+   * `timeLabel` = 첫 그런 말의 시각(나이대 값은 저장하지 않는다 — X7). 부재 = 해당 없음 · 옛 리포트.
+   */
+  premiseNoticed?: { timeLabel: string };
   createdAt: FirebaseFirestore.Timestamp;
   // T74 추가(전부 옵셔널, 하위호환 — §15.4.1 "아카이브 카드가 필요로 하는 세션 메타를 리포트에
   // 역정규화"). 없으면 아카이브가 카드 1장마다 세션 문서를 추가 read해야 한다(N+1, §15.6 G8).
