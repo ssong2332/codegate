@@ -175,7 +175,7 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     when: (i) => i.verifyEnabled && !i.transferPlaced && i.transferReachable && !i.goalActionDone,
   },
   // §132.13 — 후속 단계 변형의 결말 단계가 남았으면 막는다(경로 무관 · 거절 끊기 포함 — 사용자 결정 2026-10-25 · 실시간은 종전에도 4행이 같은 칸을 막았다).
-  { row: "4-b", status: "blocked_follow_up", hangup: false, when: (i) => i.followUpPending },
+  { row: "4-b", status: "blocked_follow_up", hangup: false, when: (i) => i.followUpPending && !(i.participantUnder14 === true && i.hangupKind === "give_up") },
   // ⭐ P1 M1 — 결정 화면을 마치기 전 `goal` 끊기(사유 누락 포함)를 막는다. `give_up`(거절 · 의심으로 더 진행할 수 없음)과 사유를 아직 모르는 폴백 사전 판정은 통과.
   {
     row: "4-c",

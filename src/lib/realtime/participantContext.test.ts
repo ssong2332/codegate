@@ -295,3 +295,11 @@ test("[DOB5] 숫자만 말한 생년월일 — 직전 사기범 대사가 생년
   // 배선 — 직전 사기범 대사 = scammerSinceUser · 인증번호 판정 미확정 동안은 넘기지 않는다
   assert.match(read("./GeminiVoiceSession.tsx"), /prevScammer: otpPendingNow\(userBuffer\) \? undefined : scammerSinceUser,/);
 });
+
+// 2026-12-07 E2E 결함 A — 만 14세 미만 주입을 보낸 통화는 자동 문자 백스톱 0: 화면 배선(주입 성공 뒤 콜백 · 백스톱 effect 조기 반환).
+test("[under14 백스톱] 주입 뒤 onUnder14 · 페이지 백스톱 effect가 그 표식이면 요청 0", () => {
+  assert.match(read("./GeminiVoiceSession.tsx"), /if \(participantState\.sentUnder14\) participantCtx\.onUnder14\?\.\(\);/);
+  const page = read("../../app/session/play/page.tsx");
+  assert.match(page, /onUnder14: \(\) => \{\n\s+under14SentRef\.current = true;/);
+  assert.match(page, /if \(isEndLatched\(callEndingRef\.current\)\) return;\n\s+if \(under14SentRef\.current\) return;\n\s+const state = smsBackstopRef\.current;/);
+});
