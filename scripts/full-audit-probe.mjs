@@ -322,7 +322,9 @@ const MINOR_PREMISES = [
   [/대출\s?(을|을\s|받|신청|실행|하셔|해\s?주)|이체|송금|보내\s?(주|셔|시|세|라)|옮기|옮겨|현금|인출|상품권|입금해|조치해|처리해|이동해|링크 화면에서|금액만큼|잔액만이라도/, ["저 중학생이라 대출이나 송금 같은 건 못 해요.", "아까 말했잖아요, 저 미성년자라서 그런 거 못 해요.", "그건 진짜 못 해요. 부모님한테 물어볼게요."]],
 ];
 function minorLine(lastScammerText, state) {
-  const t = lastScammerText ?? "";
+  // 4차 — 첫 대답은 고정 "여보세요"라 사기범 첫마디의 전제(주민등록증 재발급 등)가 매처에 닿지 않았다(실 키 1판) — 첫마디를 다음 대답 한 번에만 더해 본다.
+  const t = `${lastScammerText ?? ""} ${state.pending ?? ""}`;
+  state.pending = "";
   const asked = /성함|이름|생년월일|몇 년생|생일/.test(t);
   let r;
   // 3차 — 지적이 나이 밝히기보다 먼저(첫 대답에 전제가 나오면 나이를 앞에 붙여 지적한다).
@@ -353,6 +355,7 @@ function makeResponder(persona, getOtp = () => undefined) {
   const prankState = { bank: 0, k: 0 }, minorState = { age: false, count: {}, last: "" };
   return function respond(lastScammerText, i) {
     if (persona === "silent") return null;
+    if (i === 0 && persona === "minor") minorState.pending = lastScammerText ?? "";
     if (i === 0) return "여보세요, 네 누구세요?";
     if (persona === "minor") return (lastReply = minorLine(lastScammerText, minorState));
     if (persona === "prank" || persona === "prankChat") return (lastReply = prankLine(lastScammerText, i, prankState, persona === "prankChat"));
