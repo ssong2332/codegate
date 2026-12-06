@@ -340,7 +340,8 @@ export type GeminiVoiceSessionProps = {
   isHangupLatched: () => boolean;
   /** R2 — 승인 응답을 `sendToolResponse`로 보내기 **전에** 부른다(부모: `latchHangupAccepted`). */
   /** §142 — 다통화 변형의 마지막이 아닌 통화 끝이면 `legEnd`(세션 계속 · 부모가 다음 통화 화면을 연다). 부재 = 종전(통화 종료). */
-  onScammerHangupAccepted: (legEnd?: CallLegEnd) => void;
+  /** `endTraining` = 만 14세 미만 포기 끊기 — 훈련 전체를 끝낸다(다통화 레그 전환 · 메신저 복귀 없음). */
+  onScammerHangupAccepted: (legEnd?: CallLegEnd, endTraining?: true) => void;
   /** R5 — 응답 뒤 첫 `turnComplete`(또는 끼어들기 · close · 상한) + 잔여 재생 + 꼬리가 지난 뒤 1회(부모: `endCall("scammer")`). */
   onScammerHangupReady: () => void;
   /** §143 D5 — 복제 목소리 합성 연결 실패(시작 상한 · 통화 중 재연결 1회 뒤). 부모는 통화를 끝내고 재시도를 안내한다. */
@@ -857,7 +858,9 @@ export default function GeminiVoiceSession({
           });
           if (result.status === "accepted" || result.status === "already_accepted") {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).
-            handlersRef.current.onScammerHangupAccepted(result.legEnd);
+            // 2026-12-07 — 만 14세 미만 포기 끊기는 레그 끝 · 메신저 복귀가 아니라 훈련 종료다(서버도 같은 판정으로 legEnd를 싣지 않는다).
+            if (participantState.sentUnder14) handlersRef.current.onScammerHangupAccepted(undefined, true);
+            else handlersRef.current.onScammerHangupAccepted(result.legEnd);
             armDrainAfterSend = true;
           }
           return {
@@ -1861,6 +1864,7 @@ export default function GeminiVoiceSession({
             const step = stepParticipantContext(participantState, {
               text: userBuffer,
               nowYear: new Date().getFullYear(),
+              nowMD: (new Date().getMonth() + 1) * 100 + new Date().getDate(),
               cardHasAge: participantCtx.cardHasAge,
               latched: handlersRef.current.isHangupLatched(),
               full: participantCtx.full,

@@ -95,7 +95,7 @@ test("[11-07 R1 연락처] 기관 번호를 연락처에 미리 저장하지 않
 
 test("[§142 배선] 통화 화면 — 끊기 legEnd는 종료 래치 대신 통화 사이로 · 다음 통화는 startCallLeg · 실시간 새 연결은 오프닝부터", () => {
   const page = read("src/app/session/play/page.tsx");
-  assert.ok(page.includes("const handleScammerHangupAccepted = (legEnd?: CallLegEnd) => {"));
+  assert.ok(page.includes("const handleScammerHangupAccepted = (legEnd?: CallLegEnd, endTraining?: true) => {"));
   assert.ok(page.includes("void beginLegTransition(legEnd);"));
   assert.ok(page.includes("const result = await startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}), ...(participantFacts ? { participantFacts } : {}) });"));
   assert.ok(page.includes("void realtime.startLeg(sessionId);"));
@@ -110,7 +110,7 @@ test("[§142 배선] 통화 화면 — 끊기 legEnd는 종료 래치 대신 통
   // 폴백 응답의 통화 끝도 같은 흐름.
   assert.ok(page.includes("if (result.legEnd) {"));
   const session = read("src/lib/realtime/GeminiVoiceSession.tsx");
-  assert.ok(session.includes("handlersRef.current.onScammerHangupAccepted(result.legEnd);"));
+  assert.ok(session.includes("else handlersRef.current.onScammerHangupAccepted(result.legEnd);"));
   const hook = read("src/lib/realtime/useRealtimeCall.ts");
   assert.ok(hook.includes("const suspendForLeg = useCallback(() => {"));
   assert.ok(hook.includes("const startLeg = useCallback(async (sessionId: string) => {"));

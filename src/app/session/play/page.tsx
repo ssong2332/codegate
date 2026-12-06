@@ -634,6 +634,8 @@ export default function SessionCallPage() {
   const endedShellNavigatingRef = useRef(false);
   // ⭐ C5 리뷰 m2 — 공통 종료 함수의 언마운트 가드. 언마운트 뒤에는 `router.push` 0회 · 대기 타이머를 모두 지운다.
   const endCallMountedRef = useRef(true);
+  // 2026-12-07 — 만 14세 미만 포기 끊기(훈련 전체 종료 · 메신저 복귀 안 함).
+  const under14EndRef = useRef(false);
   const endCallTimersRef = useRef<Set<number>>(new Set());
   useEffect(() => {
     endCallMountedRef.current = true;
@@ -1842,7 +1844,7 @@ export default function SessionCallPage() {
     // §112(사용자 결정 2026-10-23 *"ai가 먼저 끊는 경우도 메신저로 넘어가도록"*) — 메신저에서 넘어온 통화를 사기범이 끊으면 끊김 안내 →
     // 전사 제출 → 역전환(대화방 — `returnToMessengerAfterScammerHangup`). 실패하면 아래 종전 순서(훈련 종료)로 간다.
     // §128(3) — 서버가 이미 세션을 끝냈으면(통화 중 카톡 포기) 역전환하지 않고 종전 순서로 간다.
-    if (ending.endedBy === "scammer" && returnsToMessengerOnHangup && !opts?.sessionAlreadyEnded && (await returnToMessengerAfterScammerHangup(noticeWait))) return;
+    if (ending.endedBy === "scammer" && returnsToMessengerOnHangup && !opts?.sessionAlreadyEnded && !under14EndRef.current && (await returnToMessengerAfterScammerHangup(noticeWait))) return;
     // ⭐ C5 리뷰 m3 — E5~E7을 try/finally로 감싼다: 전사 제출이 던져도 종료 화면으로는 간다(AC-006 "종료는 항상 성공").
     try {
       // E5 — 실시간 전사 제출을 **시작**한다(턴은 이 호출 안에서 동기로 떼어 간다). /session/end가 endSession → 리포트
@@ -1936,7 +1938,8 @@ export default function SessionCallPage() {
 
   // ⭐ T192 C5(§79.8 R2) — 실시간 끊기 승인. 래치만 건다(화면은 마지막 대사가 끝날 때까지 통화 중 그대로 — D-112 · 예고 0).
   // UX D-113 — 열려 있던 문자함 · 확인 시트는 **마지막 대사 재생보다 먼저** 닫는다.
-  const handleScammerHangupAccepted = (legEnd?: CallLegEnd) => {
+  const handleScammerHangupAccepted = (legEnd?: CallLegEnd, endTraining?: true) => {
+    if (endTraining) under14EndRef.current = true;
     if (legEnd) {
       // §142 — 마지막이 아닌 통화의 끝(세션 계속). 종료 래치 대신 통화 사이 표식만 건다(마이크 · 텍스트 턴은 `endLatched`로 멈춘다).
       legEndRef.current = legEnd;

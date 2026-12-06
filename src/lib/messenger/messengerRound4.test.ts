@@ -76,7 +76,7 @@ test("[§128(3) 배선] 통화 위 대화방에서 사기범이 나가면 '나�
   assert.match(room, /setTimeout\(\(\) => duringCallRef\.current\?\.onScammerLeft\(\), SCAMMER_LEFT_CALL_END_MS\)/);
   const play = read("src/app/session/play/page.tsx");
   assert.match(play, /onScammerLeft: \(\) => void endCall\("scammer", \{ sessionAlreadyEnded: true \}\),/);
-  assert.match(play, /returnsToMessengerOnHangup && !opts\?\.sessionAlreadyEnded && \(await returnToMessengerAfterScammerHangup/);
+  assert.match(play, /returnsToMessengerOnHangup && !opts\?\.sessionAlreadyEnded && !under14EndRef\.current && \(await returnToMessengerAfterScammerHangup/);
 });
 
 test("[§128(7) 배선] 설치 응낙 · 입력 제출 기록 뒤 사기범 먼저 보내기 요청 — 통화 겹침 중 0 · 전환 응답이면 전화 연출", () => {

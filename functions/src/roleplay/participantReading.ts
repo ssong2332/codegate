@@ -23,13 +23,13 @@ export const PARTICIPANT_MINOR_TEXT: Readonly<Record<"M1" | "M2", string>> = {
  */
 export function readParticipantContext(
   userTexts: readonly string[],
-  input: { nowYear: number; cardHasAge: boolean; full: boolean; facts?: ParticipantFacts },
+  input: { nowYear: number; nowMD?: number; cardHasAge: boolean; full: boolean; facts?: ParticipantFacts },
 ): { facts: ParticipantFacts; instruction?: string } {
   let facts: ParticipantFacts = { ...input.facts };
   let under14 = false;
   let minorBand: "M1" | "M2" | undefined;
   for (const text of userTexts) {
-    const patch = parseParticipantStatement(text, input.nowYear);
+    const patch = parseParticipantStatement(text, input.nowYear, input.nowMD);
     if (patch.under14) under14 = true;
     if (!input.full) continue;
     if (patch.ageBand && !input.cardHasAge) facts = { ...facts, ageBand: patch.ageBand };

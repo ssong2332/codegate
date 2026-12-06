@@ -38,16 +38,26 @@ function isSelf(text: string, index: number): boolean {
   return !FAMILY_BEFORE.test(text.slice(Math.max(0, index - 8), index));
 }
 
-type Hit = { value: number; index: number; explicitUnder14?: boolean };
+type Hit = { value: number; index: number; explicitUnder14?: boolean; exactAge?: number };
 
-function birthYearHit(text: string, nowYear: number): Hit | undefined {
-  const re = /(?<!\d)(\d{4}|\d{2})\s*년\s*(?:도\s*)?(?:생(?=$|[^가-힣]|이|인|입|은|는|도|으)|에\s*태어|출생)/g;
+function birthYearHit(text: string, nowYear: number, nowMD?: number): Hit | undefined {
+  // 생년월일 꼴: "2018년 4월 8일생" · "18년 4월생" · "2018년 4월 8일에 태어났어요" · 생 없이 끝나는 "2018년 4월 8일입니다"(4자리 + 월 + 일 모두 있고 자기 서술 어미/문장 끝일 때만 — 거래 날짜와 구별).
+  const tail = "(?:도\\s*)?(?:생(?=$|[^가-힣]|이|인|입|은|는|도|으)|에\\s*태어|출생)";
+  const bare = "(?=\\s*(?:$|[.!?,]|이에요|입니다|이요|예요|이야|이고|이라고|이구요|요(?![가-힣])))";
+  const res = [
+    new RegExp(`(?<!\\d)(\\d{4}|\\d{2})\\s*년\\s*(?:(\\d{1,2})\\s*월\\s*(?:(\\d{1,2})\\s*일)?\\s*)?${tail}`, "g"),
+    new RegExp(`(?<!\\d)(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일${bare}`, "g"),
+  ];
   let found: Hit | undefined;
-  for (const m of text.matchAll(re)) {
+  for (const m of res.flatMap((re) => [...text.matchAll(re)])) {
     let year = Number(m[1]);
     if (m[1].length === 2) year += year <= nowYear % 100 ? 2000 : 1900;
     if (year > nowYear || year < nowYear - 110 || !isSelf(text, m.index ?? 0)) continue;
-    found = { value: year, index: m.index ?? 0 };
+    const month = Number(m[2] ?? 0);
+    const day = Number(m[3] ?? 0);
+    // 생일(월 · 일)이 있고 오늘 날짜를 알면 만 나이를 생일 기준으로 — 없으면 종전(연도만)
+    const exactAge = month >= 1 && month <= 12 && day >= 1 && day <= 31 && nowMD !== undefined ? nowYear - year - (nowMD < month * 100 + day ? 1 : 0) : undefined;
+    if (!found || (m.index ?? 0) >= found.index) found = { value: year, index: m.index ?? 0, ...(exactAge === undefined ? {} : { exactAge }) };
   }
   return found;
 }
@@ -121,16 +131,19 @@ function jobIn(text: string): ParticipantJob | undefined {
  * 한 발화(또는 지금까지 쌓인 이 차례 발화) → 읽힌 값. `nowYear` = 올해(시험이 고정한다).
  * 같은 발화에 나이 표현이 둘이면 나이 후보 중 **어린 쪽**(PA1 · D7 — 16/17 · 18/19 경계는 어린 쪽).
  */
-export function parseParticipantStatement(text: string, nowYear: number): ParticipantPatch {
+export function parseParticipantStatement(text: string, nowYear: number, nowMD?: number): ParticipantPatch {
   const patch: ParticipantPatch = {};
   const candidates: ParticipantAgeBand[] = [];
   let under14 = false;
   const school = schoolBand(text);
   if (school.under14) under14 = true;
   if (school.band) candidates.push(school.band);
-  const birth = birthYearHit(text, nowYear);
+  const birth = birthYearHit(text, nowYear, nowMD);
   if (birth) {
-    if (birth.value >= nowYear - 13) under14 = true; // 출생 연도 ≥ 올해 − 13(명시)
+    if (birth.exactAge !== undefined) {
+      if (birth.exactAge < 14) under14 = true;
+      else candidates.push(ageBandOf(birth.exactAge));
+    } else if (birth.value >= nowYear - 13) under14 = true; // 출생 연도 ≥ 올해 − 13(명시)
     else if (birth.value === nowYear - 14) candidates.push("M1"); // PA1′ — 13/14 경계는 M1
     else candidates.push(ageBandOf(nowYear - birth.value - 1)); // 어린 쪽 후보
   }
@@ -191,7 +204,7 @@ const isMinorBand = (band: ParticipantAgeBand | undefined): band is "M1" | "M2" 
 export function reportMinorBand(input: { flowVariantId: string | undefined; cardItems: readonly { key: string; value: string }[] | undefined; messages: readonly ParticipantReportMessage[]; now?: Date }): "M1" | "M2" | undefined {
   if (!usesParticipantContext(input.flowVariantId)) return undefined;
   const now = input.now ?? new Date();
-  const patches = input.messages.filter((m) => m.role === "user").map((m) => parseParticipantStatement(m.textMasked, now.getFullYear()));
+  const patches = input.messages.filter((m) => m.role === "user").map((m) => parseParticipantStatement(m.textMasked, now.getFullYear(), (now.getMonth() + 1) * 100 + now.getDate()));
   if (patches.some((p) => p.under14)) return undefined;
   const band = ageBandFromCard(input.cardItems, now) ?? patches.reduce<ParticipantAgeBand | undefined>((acc, p) => p.ageBand ?? acc, undefined);
   return isMinorBand(band) ? band : undefined;
@@ -212,7 +225,7 @@ export function resolveParticipantReport(input: {
   const now = input.now ?? new Date();
   const patches = input.messages
     .filter((m) => m.role === "user")
-    .map((m) => ({ m, patch: parseParticipantStatement(m.textMasked, now.getFullYear()) }));
+    .map((m) => ({ m, patch: parseParticipantStatement(m.textMasked, now.getFullYear(), (now.getMonth() + 1) * 100 + now.getDate()) }));
   const lessons: string[] = [];
   const under14 = patches.some((p) => p.patch.under14);
   if (under14) lessons.push(UNDER14_REPORT_NOTICE); // PR0 — 시나리오 · 변형 무관

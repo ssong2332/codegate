@@ -43,16 +43,17 @@ test("[DR] 서버 사본 파서 = 화면 파서(같은 입력 같은 출력) · 
   const texts = [
     "저 12년생이에요", "2012년생입니다", "저 중학생인데요", "초등학생이에요", "고3이에요", "만 열세 살이에요", "37살이에요", "만 16세입니다",
     "통장 없어요", "아직 통장이 없는데요", "아들이 열다섯 살이에요", "12년 전에 샀어요", "회사원이에요", "미성년자인데요", "부모님 통장은 있어요", "네 알겠습니다",
+    "2018년 4월 8일생입니다.", "18년 4월 8일생이에요", "2012년 12월 8일생이에요", "2012년 12월 7일생이에요", "2024년 3월 5일에 계좌를 열었어요", "2018년 4월 8일입니다.", "아들이 2018년 4월 8일생이에요",
   ];
   const code = `const m = await import(${JSON.stringify(pathToFileURL(CLIENT_PATH).href)});
     const texts = ${JSON.stringify(texts)};
-    process.stdout.write(JSON.stringify({ bands: m.PARTICIPANT_AGE_BANDS, out: texts.map((t) => m.parseParticipantStatement(t, 2026)) }));`;
+    process.stdout.write(JSON.stringify({ bands: m.PARTICIPANT_AGE_BANDS, out: texts.map((t) => m.parseParticipantStatement(t, 2026, 1207)) }));`;
   const client = JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", code], { encoding: "utf8" })) as {
     bands: string[];
     out: unknown[];
   };
   assert.deepEqual(client.bands, [...SERVER_BANDS]);
-  assert.deepEqual(texts.map((t) => parseParticipantStatement(t, 2026)), client.out);
+  assert.deepEqual(texts.map((t) => parseParticipantStatement(t, 2026, 1207)), client.out);
   // 표본이 실제로 뭔가 읽는다(전부 빈 값이면 대조가 공허하다).
   assert.ok(client.out.filter((o) => Object.keys(o as object).length > 0).length >= 8);
 });

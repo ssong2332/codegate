@@ -147,13 +147,17 @@ export const requestScammerHangup = onCall<
   });
 
   // ⭐ 2026-11-12 판정표 LD3 — 대출 확인 전화(정당한 제3자 레그)가 끝났으면 그때 입금 안내 문자(실행 기록이 있을 때만 · 그 밖 레그 = 0).
-  if (legScope && decision.hangup) await deliverLoanDisbursedSmsIfDue(sessionRef, sessionId);
+  // 2026-12-07 — 만 14세 미만 포기 끊기가 마지막이 아닌 레그에서 승인되면 레그 끝이 아니라 세션 끝이다: 세션 끝 표식을 남기고 `legEnd`는 싣지 않는다.
+  const under14End = Boolean(participantUnder14 && legScope && decision.hangup);
+  if (under14End) {
+    await sessionRef.update({ scammerHangup: { acceptedAt: Timestamp.now(), kind, path: "realtime" } });
+  } else if (legScope && decision.hangup) await deliverLoanDisbursedSmsIfDue(sessionRef, sessionId);
 
   // §115 — 후속 단계가 남아 막혔으면 되풀이 금지 문면(그 밖은 종전 문면).
   const followUpPending = followUpUserTurns !== undefined && !goalActionDone;
   // §127 — 할 일을 마친 뒤 6행에 막혔으면 다시 끊으라는 문면.
   const legEnd =
-    legScope && decision.hangup
+    legScope && decision.hangup && !under14End
       ? { legEnd: { exit: variant!.legs[legScope.legIndex].exit ?? ("dial" as const) } }
       : {};
   // F2 — 번호 문자 전이라 막혔으면 그 문자를 먼저 보내라는 문면.
