@@ -100,7 +100,7 @@ test("[§79.18 (2) · G528] 부모 — 동결 인터페이스 5종을 세션 컴
   assert.match(pageCode, /const isHangupLatched = useCallback\(\(\) => isEndLatched\(callEndingRef\.current\), \[\]\);/);
   assert.match(
     // §142 — 다통화 변형의 통화 끝(`legEnd`)은 앞 갈래가 래치 없이 통화 사이로 보낸다(부재 = 종전 래치).
-    slice(pageCode, "const handleScammerHangupAccepted = (legEnd?: CallLegEnd) => {", "const handleScammerHangupReady = () => {"),
+    slice(pageCode, "const handleScammerHangupAccepted = (legEnd?: CallLegEnd, endTraining?: true) => {", "const handleScammerHangupReady = () => {"),
     /callEndingRef\.current = latchHangupAccepted\(callEndingRef\.current\);/,
   );
   assert.match(

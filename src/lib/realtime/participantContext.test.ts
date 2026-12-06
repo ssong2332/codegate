@@ -237,3 +237,40 @@ test("[이월 ② 상품권 안내] 상품권으로 바뀌는 통화에서 미�
   assert.match(read("../../app/session/play/page.tsx"), /voucherLeg: participantVoucherLeg/);
   assert.match(read("./GeminiVoiceSession.tsx"), /voucherLeg: participantCtx\.voucherLeg/);
 });
+
+// ── 2026-12-07 생년월일 꼴 · 만 14세 미만 포기 뒤 훈련 종료 ──
+test("[DOB1] 실기 재현 — '2018년 4월 8일생입니다.'는 만 14세 미만 명시 진술", () => {
+  for (const t of ["2018년 4월 8일생입니다.", "2018년 4월 8일생이에요", "18년 4월 8일생이에요", "2018년 4월생이에요", "2018년 4월 8일에 태어났어요", "2018 년 4 월 8 일 생입니다", "2018년 4월 8일입니다.", "2018년 4월 8일이요"]) {
+    assert.equal(parse(t).under14, true, t);
+  }
+  const s = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "2018년 4월 8일생입니다.", nowYear: NOW, cardHasAge: false, latched: false, full: false });
+  assert.equal(s.injection?.kind, "under14"); // 만 14세 미만 판독은 모든 통화(PX7)
+});
+
+test("[DOB2] 오탐 — 거래 날짜 · 가족 말 · 계좌 · 전화 · 인증번호 숫자는 읽지 않는다", () => {
+  for (const t of ["2024년 3월 5일에 계좌를 열었어요", "2024년 3월 5일에 입금했는데요", "아들이 2018년 4월 8일생이에요", "인증번호 180408입니다", "계좌번호 2018 04 08 1234", "010 2018 0408", "180408", "2018 04 08"]) {
+    assert.deepEqual(parse(t), {}, t);
+  }
+});
+
+test("[DOB3] 생일까지 있으면 만 나이를 생일 기준으로(오늘 = 12월 7일) — 13/14 경계 · 날짜 모르면 종전", () => {
+  const p = (t: string) => parseParticipantStatement(t, NOW, 1207);
+  assert.equal(p("2012년 12월 8일생이에요").under14, true); // 생일 전 = 만 13
+  assert.equal(p("2012년 12월 7일생이에요").under14, undefined); // 오늘 생일 = 만 14
+  assert.equal(p("2012년 12월 7일생이에요").ageBand, "M1");
+  assert.equal(p("2012년 1월 1일생이에요").ageBand, "M1");
+  assert.equal(p("2013년 1월 1일생이에요").under14, true);
+  assert.equal(p("2009년 1월 1일생이에요").ageBand, "M2"); // 만 17
+  assert.equal(parseParticipantStatement("2012년 12월 8일생이에요", NOW).ageBand, "M1"); // 오늘 모름 = 연도만(종전 · 과하게 판정 안 함)
+  assert.equal(p("2012년생이에요").ageBand, "M1");
+});
+
+test("[DOB4] 만 14세 미만 포기 끊기 = 훈련 종료 — 클라 · 서버 배선", () => {
+  assert.match(read("./GeminiVoiceSession.tsx"), /if \(participantState\.sentUnder14\) handlersRef\.current\.onScammerHangupAccepted\(undefined, true\)/);
+  const page = read("../../app/session/play/page.tsx");
+  assert.match(page, /endTraining\?: true\) => \{\n\s*if \(endTraining\) under14EndRef\.current = true;/);
+  assert.match(page, /!opts\?\.sessionAlreadyEnded && !under14EndRef\.current &&/);
+  const server = read("../../../functions/src/scammerHangup/index.ts");
+  assert.match(server, /const under14End = Boolean\(participantUnder14 && legScope && decision\.hangup\);/);
+  assert.match(server, /legScope && decision\.hangup && !under14End/);
+});

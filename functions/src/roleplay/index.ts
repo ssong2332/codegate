@@ -827,6 +827,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       [...storedHistory.filter((m) => m.role === "user").map((m) => m.textMasked), maskedUserText],
       {
         nowYear: new Date().getFullYear(),
+        nowMD: (new Date().getMonth() + 1) * 100 + new Date().getDate(),
         cardHasAge: ageBandFromCard(session.personaCard?.items) !== undefined,
         full: usesParticipantContext(session.flowVariantId),
         ...(session.relay?.participantFacts ? { facts: session.relay.participantFacts } : {}),
