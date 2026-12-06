@@ -1,6 +1,7 @@
 // 리포트 내용 검수(2026-10-22) — 표시 문면 판정표 A1~A7(`reportSummaryCopy.ts` 머리 표).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   deceivedSummaryTitle,
   displayTactic,
@@ -10,6 +11,8 @@ import {
   pickNextAction,
   REAL_DAMAGE_STEPS,
   replayMomentNote,
+  splitUnder14Notice,
+  UNDER14_NOTICE_PREFIX,
 } from "./reportSummaryCopy.ts";
 
 const CLOSING_DECEIVED =
@@ -66,4 +69,26 @@ test("실제 피해 대처 — 공식 창구(112 · 은행 지급정지 · 1332)
 test("되짚어보기 주석 — 내 말을 '신호'로 부르지 않고 응한 순간으로 부른다 · 폴백 라벨 0", () => {
   assert.equal(replayMomentNote("15초 시점", "권위 암시"), "15초 시점: 여기서 상대의 '권위 암시' 수법에 응했습니다.");
   assert.equal(replayMomentNote("754초 시점", FALLBACK_TACTIC_LABEL), "12분 34초 시점: 여기서 상대의 요구에 응했습니다.");
+});
+
+// 2026-12-07 만 14세 미만 안내를 리포트 맨 위로(사용자 결정).
+test("[U14] 서버 안내 문구는 표지로 시작 · 조언에서 떼어 냄 · 성인 조언은 그대로", () => {
+  const server = readFileSync(new URL("../../../functions/src/report/participantContextLessons.ts", import.meta.url), "utf8");
+  const m = /UNDER14_REPORT_NOTICE =\s*"([^"]+)"/.exec(server);
+  assert.ok(m, "서버 안내 문구를 못 찾음");
+  assert.ok(m[1].startsWith(UNDER14_NOTICE_PREFIX), "표지 드리프트");
+  const advice = ["a", m[1], "b"];
+  assert.deepEqual(splitUnder14Notice(advice), { notice: m[1], rest: ["a", "b"] });
+  assert.deepEqual(splitUnder14Notice(["a", "b"]), { notice: null, rest: ["a", "b"] });
+});
+
+test("[U14] 화면 배선 — 제목 아래(헤더 뒤) 맨 위 칸 · 조언 목록 · 다음에 해볼 것은 분리본 · role/제목", () => {
+  const page = readFileSync(new URL("../../app/report/page.tsx", import.meta.url), "utf8");
+  const top = page.indexOf("{under14Notice && (");
+  assert.ok(top > page.indexOf("이번 훈련에서 확인된 것"));
+  assert.ok(top < page.indexOf('id="report-summary"'));
+  assert.match(page, /aria-labelledby="under14-notice-title"/);
+  assert.match(page, /adviceList\.map\(/);
+  assert.doesNotMatch(page, /report\.preventionAdvice\.map\(/);
+  assert.match(page, /pickNextAction\(adviceList,/);
 });

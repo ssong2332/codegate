@@ -34,6 +34,15 @@ export const NEXT_ACTION_FALLBACK =
 /** 서버 `buildPreventionAdvice`가 맨 끝에 붙이는 마무리 문장(행동이 아니라 회고) — 시작 어구로 가린다. */
 const CLOSING_ADVICE = /^(오늘 놓쳤던 순간을 기억해 두면|이번엔 상대의 요구에 응하지 않았습니다)/;
 
+/** 서버 `UNDER14_REPORT_NOTICE`(`participantContextLessons.ts`)의 시작 어구 — 화면이 맨 위 칸으로 올리는 표지(드리프트는 시험이 소스로 대조). */
+export const UNDER14_NOTICE_PREFIX = "이 훈련은 만 14세 이상이";
+
+/** 만 14세 미만 안내(2026-12-07 사용자 결정) — 조언 목록에서 떼어 맨 위 칸용으로 돌려준다(중복 표시 0 · 새 저장 필드 0). */
+export function splitUnder14Notice(advice: readonly string[]): { notice: string | null; rest: string[] } {
+  const notice = advice.find((a) => a.startsWith(UNDER14_NOTICE_PREFIX)) ?? null;
+  return { notice, rest: advice.filter((a) => a !== notice) };
+}
+
 /** A4 · A5 — 요약 카드 "다음에 해볼 것". */
 export function pickNextAction(
   preventionAdvice: readonly string[],
