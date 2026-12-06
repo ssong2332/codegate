@@ -210,6 +210,8 @@ export type SessionDoc = {
     entry?: "dial" | "transfer" | "incoming";
     hungUpBy?: "participant";
     rejoin?: { kind: "redial" | "callback"; atUserTurns: number };
+    // 2026-12-06 P2(D1) — 다음 통화 시작 요청이 실은 참가자 사실(나이대 enum · 신분 enum · 통장 없음 — 대화 원문 0). 그 통화 프롬프트 사건 골격 뒤 1줄로만 쓴다. 서버만 쓴다.
+    participantFacts?: { ageBand?: "M1" | "M2" | "Y" | "A" | "S"; job?: "student" | "worker" | "selfEmployed" | "retired"; noAccount?: true };
   };
   // ⭐ PR-B(2026-11-07 · 기관 사칭 고급 앱 안 대출 체험) — 대출 실행 확인 상담원 통화(정당한 제3자 레그)의 결과. 서버만 쓴다(`recordLoanReview` —
   // 첫 기록만 · 상담원 레그가 연결 중일 때만). 부재 = 결과 보고 없음(통화 3은 보류로 진행 — 대출금 문자 선언 0). 값 = 고정 enum + 시각(대사 0).

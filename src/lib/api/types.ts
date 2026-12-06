@@ -203,7 +203,7 @@ export type CreateRealtimeCallResponse = {
   speechTts?: { url: string; token: string; sampleRate: number };
   /** §142 — 다통화 변형이면 이 토큰이 맡은 통화(서버 `relay`가 정한다 · functions/src/realtime/callTypes.ts와 1:1). 부재 = 종전. */
   /** §142 D2 — `entry`: 이 통화가 실제로 열린 방식(서버 `relay.entry`) — `dial`이면 참가자가 건 통화다. */
-  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming" };
+  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true };
 };
 export type VerifyOfferTrigger = { availableAfterScammerTurns: number };
 export type LiveTools = {
@@ -520,7 +520,13 @@ export type RequestScammerHangupResponse = {
 export type CallLegEnd = { exit: "dial" | "transfer" | "incoming" };
 // ⚠️ 2026-11-07 — `hangup`(참가자가 통화를 먼저 끊음 → `ended`)은 **클라가 먼저** 둔 계약이다(서버 구현은 서버 세션 몫 · 메인 세션 보고).
 // 서버가 아직 모르면 `invalid-argument`로 거절하고, 화면은 종전대로 훈련을 끝낸다(`afterHangupResponse` 2행 — 배포 순서와 무관).
-export type StartCallLegRequest = { sessionId: string; action: "dial" | "transfer" | "callback" | "hangup"; dialed?: string };
+// 2026-12-06 P2(D1) — `participantFacts` = 대사에서 읽은 나이대 · 신분 · 통장 유무 판정값(서버가 enum만 검증 · 대화 원문 0).
+export type StartCallLegRequest = {
+  sessionId: string;
+  action: "dial" | "transfer" | "callback" | "hangup";
+  dialed?: string;
+  participantFacts?: { ageBand?: "M1" | "M2" | "Y" | "A" | "S"; job?: "student" | "worker" | "selfEmployed" | "retired"; noAccount?: true };
+};
 export type StartCallLegResponse =
   // 2026-11-07 — `rejoin` = 참가자가 끊은 같은 레그를 같은 인물로 다시 이었다(서버 `callLegs/request.ts`와 같은 값 · 부재 = 새 통화).
   | { status: "connected"; legIndex: number; callerLabel: string; entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback"; carryIdentity?: true }

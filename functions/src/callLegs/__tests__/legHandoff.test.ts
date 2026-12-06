@@ -109,5 +109,5 @@ test("[§142 D2 레그 진입] startCallLeg 판정이 relay.entry를 쓴다(dial
   assert.equal(resolveLegEntry(r1(), undefined, 0), "incoming");
   assert.equal(resolveLegEntry(r1(), { legIndex: 1, legStartUserTurns: [0, 7], entry: "dial" }, 2), "dial");
   assert.equal(resolveLegEntry(r1(), { legIndex: 3, legStartUserTurns: [0, 7, 13, 20], entry: "transfer" }, 3), "transfer");
-  assert.ok(read("realtime/index.ts").includes("callLeg: { legIndex: callLeg.legIndex, callerLabel: callLeg.callerLabel, entry: callLeg.entry }"));
+  assert.ok(read("realtime/index.ts").includes("callLeg: { legIndex: callLeg.legIndex, callerLabel: callLeg.callerLabel, entry: callLeg.entry"));
 });

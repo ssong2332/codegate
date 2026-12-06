@@ -15,7 +15,7 @@
 //
 // Phase: incoming(수신) → connecting(연결) → opening(폴백 전용 오프닝 재생) → live(대화) → ended.
 // 통화 타이머·서버 시간 한도는 모두 answeredAt("받기") 기점이다(OQ-U8).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { collection, doc, getDoc, onSnapshot, orderBy, query } from "firebase/firestore";
@@ -102,6 +102,7 @@ import {
 import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outputGain";
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
+import { cardHasAgeRow, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
 import { screenWorkInProgress } from "@/lib/realtime/screenWork";
 import {
   SCREEN_OFF_COPY,
@@ -869,6 +870,23 @@ export default function SessionCallPage() {
     inCallSmsForOtpRef.current = inCallSms;
   }, [inCallSms]);
   const readOtpCompareCode = useCallback(() => otpCompareCodeFrom(inCallSmsForOtpRef.current), []);
+  // 2026-12-06 P2(참가자 상황 반영 설계 D1 · `participantContext.ts`) — 통화 대사에서 읽은 참가자 사실(화면 메모리만 · 저장 0). 다음 통화 시작 요청에 실린다.
+  const participantFactsRef = useRef<ParticipantFacts>({});
+  const participantContextOn = realtime.credentials?.callLeg?.participantContext === true;
+  const participantCardHasAge = cardHasAgeRow(personaCard?.rows);
+  const participantContext = useMemo(
+    () =>
+      participantContextOn
+        ? {
+            cardHasAge: participantCardHasAge,
+            readFacts: () => participantFactsRef.current,
+            onFacts: (facts: ParticipantFacts) => {
+              participantFactsRef.current = facts;
+            },
+          }
+        : undefined,
+    [participantContextOn, participantCardHasAge],
+  );
   // ⭐ 2026-12-06 판정표 OP — 통화 세션이 턴 끝마다 올린 인증번호 판정 미확정 여부(문자 백스톱이 `otpPending`으로 싣는다).
   const otpPendingRef = useRef(false);
   const onOtpPending = useCallback((pending: boolean) => {
@@ -2032,7 +2050,8 @@ export default function SessionCallPage() {
         setLegDialing(false);
         return;
       }
-      const result = await startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}) });
+      const participantFacts = participantFactsForRequest(participantFactsRef.current);
+      const result = await startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}), ...(participantFacts ? { participantFacts } : {}) });
       if (!endCallMountedRef.current) return;
       if (result.status === "connected") {
         setLegRejoin(result.rejoin ?? null);
@@ -3642,6 +3661,7 @@ export default function SessionCallPage() {
             onTranscriptTurn={handleTranscriptTurn}
             readTranscript={readTranscriptForResume}
             readOtpCompareCode={readOtpCompareCode}
+            participantContext={participantContext}
             onOtpPending={onOtpPending}
             textMessage={textMessage}
             onScammerTurnComplete={handleScammerTurnComplete}

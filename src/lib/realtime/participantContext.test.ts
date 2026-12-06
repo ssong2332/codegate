@@ -1,0 +1,169 @@
+// 2026-12-06 P2(참가자 상황 반영 설계 판정표 PA · PC · D1 · D3 — docs/research/participant-context-design-2026-12.md) — 대사 파서 · 맥락 주입 · 배선.
+// 실기 재현(2026-12-04 fv-j7cr "12년생이에요")과 오탐('12년 전에' · 가족 말)을 함께 고정한다.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  INITIAL_PARTICIPANT_CONTEXT_STATE,
+  PARTICIPANT_AGE_BANDS,
+  PARTICIPANT_JOBS,
+  PARTICIPANT_MINOR_TEXT,
+  PARTICIPANT_UNDER14_TEXT,
+  ageBandOf,
+  cardHasAgeRow,
+  parseParticipantStatement,
+  participantFactsForRequest,
+  stepParticipantContext,
+  unsentParticipantInjection,
+} from "./participantContext.ts";
+
+const NOW = 2026;
+const read = (url: string): string => readFileSync(new URL(url, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const parse = (text: string) => parseParticipantStatement(text, NOW);
+
+test("[PA] 나이대 경계 — 14 ~ 16 M1 · 17 ~ 18 M2 · 19 ~ 29 Y · 30 ~ 59 A · 60 이상 S", () => {
+  assert.deepEqual([14, 16, 17, 18, 19, 29, 30, 59, 60, 90].map(ageBandOf), ["M1", "M1", "M2", "M2", "Y", "Y", "A", "A", "S", "S"]);
+});
+
+test("[PA1′] 실기 재현 — '12년생이에요'(2026년 · 13/14 경계)는 M1 · 만 14세 미만 처리 아님", () => {
+  assert.deepEqual(parse("저 12년생이에요"), { ageBand: "M1" });
+  assert.deepEqual(parse("2012년생입니다"), { ageBand: "M1" });
+  assert.equal(parse("12년생인데요").under14, undefined);
+});
+
+test("[PA1′ · PC5] 출생 연도 ≥ 올해 − 13 · 만 N살 N<14 · 초등학생 = 만 14세 미만 명시 진술", () => {
+  for (const text of ["저 13년생이에요", "2013년에 태어났어요", "저 만 13살이에요", "만 열세 살인데요", "저 초등학생이에요", "초5예요", "초등학교 다녀요"]) {
+    assert.deepEqual(parse(text), text.includes("초") ? { under14: true, job: "student" } : { under14: true }, text);
+  }
+});
+
+test("[PA2] 나이 · 학교 진술 → 나이대(16/17 · 18/19 경계는 어린 쪽)", () => {
+  const cases: [string, string][] = [
+    ["저 만 15살이에요", "M1"], ["만 17세예요", "M2"], ["만 19살이에요", "Y"], ["저 35살이에요", "A"], ["만 65세입니다", "S"],
+    ["스무 살이에요", "Y"], ["열네 살이에요", "M1"],
+    ["98년생이에요", "Y"], ["2005년생입니다", "Y"], ["2007년생이에요", "M2"], ["2009년생이에요", "M1"],
+    ["중2예요", "M1"], ["저 중학생이에요", "M1"], ["고2인데요", "M1"], ["고3이에요", "M2"], ["고등학생입니다", "M1"],
+    ["저 미성년자인데요", "M1"],
+  ];
+  for (const [text, band] of cases) assert.equal(parse(text).ageBand, band, text);
+  assert.equal(parse("저 고3인데 12년생이에요").ageBand, "M1", "두 후보 중 어린 쪽");
+  assert.ok((PARTICIPANT_AGE_BANDS as readonly string[]).includes("M2"));
+});
+
+test("[PA2] 만 N 없는 'N살'은 세는 나이일 수 있어 만 14세 미만으로 보지 않는다(PA1′ 명시 진술만)", () => {
+  const patch = parse("저 열두 살이에요");
+  assert.equal(patch.under14, undefined);
+  assert.equal(patch.ageBand, "M1");
+});
+
+test("[PA10] 통장 없음 — '통장 없어요' · '계좌 없어요' · '부모님 통장'", () => {
+  for (const text of ["통장이 없어요", "저 계좌 없어요", "통장 아직 없는데요", "부모님 통장으로 쓰는데요"]) assert.equal(parse(text).noAccount, true, text);
+  for (const text of ["그 은행 통장 없어요", "새솔은행 계좌 없는데요", "아들 통장 없어요", "통장 있어요"]) assert.equal(parse(text).noAccount, undefined, text);
+});
+
+test("[PA12] 신분 — 학생 · 회사원 · 자영업 · 은퇴", () => {
+  const cases: [string, string][] = [["저 학생이에요", "student"], ["대학생인데요", "student"], ["회사원이에요", "worker"], ["회사 다녀요", "worker"], ["자영업하고 있어요", "selfEmployed"], ["가게를 해요", "selfEmployed"], ["은퇴했어요", "retired"]];
+  for (const [text, job] of cases) assert.equal(parse(text).job, job, text);
+  assert.deepEqual(parse("저 고2인데 통장이 없어요"), { ageBand: "M1", job: "student", noAccount: true });
+  assert.ok((PARTICIPANT_JOBS as readonly string[]).includes("retired"));
+});
+
+test("[오탐] '12년 전에' · '12년 생활' · 가족 말 · 'N살짜리' · 'N살 때' · '초등학생 때'는 아무것도 읽지 않는다(PX6)", () => {
+  for (const text of [
+    "12년 전에 사고가 있었어요", "12년 생활했어요", "2020년에 샀어요", "아들이 중학생이에요", "딸이 12년생이에요", "5살짜리 딸이 있어요",
+    "12살 때 이사했어요", "초등학생 때 일이에요", "우리 애가 초등학생이에요", "네, 알겠습니다", "인증번호는 4 8 2 3 1 입니다",
+  ]) assert.deepEqual(parse(text), {}, text);
+});
+
+test("[PX4] 새 미성년 밴드면 맥락 주입 1줄 · 같은 발화를 조각마다 다시 넣어도 한 번뿐", () => {
+  let state = INITIAL_PARTICIPANT_CONTEXT_STATE;
+  const injections: string[] = [];
+  for (const text of ["저", "저 12년", "저 12년생", "저 12년생이에요", "저 12년생이에요 그런데요"]) {
+    const step = stepParticipantContext(state, { text, nowYear: NOW, cardHasAge: false, latched: false });
+    state = step.state;
+    if (step.injection) injections.push(step.injection.kind);
+  }
+  assert.deepEqual(injections, ["M1"]);
+  assert.deepEqual(state.facts, { ageBand: "M1" });
+});
+
+test("[PX4] 주입 문면 — 증명 요구 금지(X8) · 부모 정보 금지(X2) · 서비스 밖 유도 0", () => {
+  for (const text of [PARTICIPANT_MINOR_TEXT.M1, PARTICIPANT_MINOR_TEXT.M2, PARTICIPANT_UNDER14_TEXT]) {
+    assert.match(text, /증명하라고 요구하지 말고|나이를 증명하라고 요구하지 말고/);
+    assert.doesNotMatch(text, /실제로|직접 방문|은행 창구/);
+  }
+  assert.match(PARTICIPANT_MINOR_TEXT.M1, /청소년증/);
+  assert.match(PARTICIPANT_MINOR_TEXT.M2, /대출 이야기는 더 하지 말고/);
+  assert.match(PARTICIPANT_MINOR_TEXT.M1, /부모님의 계좌 · 카드 번호 · 비밀번호는 묻지 마라/);
+});
+
+test("[PX1 · D3] 만 14세 미만 명시 진술 → 포기 지시 1회 · 사실에는 담지 않는다 · 래치 중이면 0", () => {
+  const first = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 13살이에요", nowYear: NOW, cardHasAge: false, latched: false });
+  assert.equal(first.injection?.kind, "under14");
+  assert.match(first.injection!.text, /통화 끝내기 항목이 정한 대로 통화를 끝내라/);
+  assert.deepEqual(first.state.facts, {}, "만 14세 미만은 다음 통화 사실에 담지 않는다");
+  const again = stepParticipantContext(first.state, { text: "저 만 13살이에요 진짜로", nowYear: NOW, cardHasAge: false, latched: false });
+  assert.equal(again.injection, undefined);
+  const latched = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 13살이에요", nowYear: NOW, cardHasAge: false, latched: true });
+  assert.equal(latched.injection, undefined);
+});
+
+test("[PX3 · PA3 · D6] 카드에 출생 연도가 있으면 대사의 나이는 사실로 읽지 않는다 · 신분 · 통장은 읽는다 · 만 14세 미만 명시는 예외", () => {
+  const s1 = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 12년생이고 학생이에요 통장 없어요", nowYear: NOW, cardHasAge: true, latched: false });
+  assert.equal(s1.injection, undefined);
+  assert.deepEqual(s1.state.facts, { job: "student", noAccount: true });
+  const s2 = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 12살이에요", nowYear: NOW, cardHasAge: true, latched: false });
+  assert.equal(s2.injection?.kind, "under14");
+});
+
+test("[PX5] 성인 나이대 · 신분 · 통장 없음은 사실 메모만(주입 0)", () => {
+  const step = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 40살이고 회사원이에요", nowYear: NOW, cardHasAge: false, latched: false });
+  assert.equal(step.injection, undefined);
+  assert.equal(step.factsChanged, true);
+  assert.deepEqual(step.state.facts, { ageBand: "A", job: "worker" });
+});
+
+test("[주입 실패] 보내지 못했으면 보냈다는 표시만 되돌려 다음 조각에서 다시 시도한다", () => {
+  const step = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "중3이에요", nowYear: NOW, cardHasAge: false, latched: false });
+  assert.equal(step.injection?.kind, "M1");
+  const reverted = unsentParticipantInjection(INITIAL_PARTICIPANT_CONTEXT_STATE, step.state);
+  assert.equal(reverted.sentMinorBand, null);
+  assert.deepEqual(reverted.facts, { ageBand: "M1", job: "student" });
+  assert.equal(stepParticipantContext(reverted, { text: "중3이에요", nowYear: NOW, cardHasAge: false, latched: false }).injection?.kind, "M1");
+});
+
+test("[D1] 다음 통화 요청 필드 — 비면 싣지 않는다 · 카드 출생 연도 행 판정", () => {
+  assert.equal(participantFactsForRequest({}), undefined);
+  assert.deepEqual(participantFactsForRequest({ ageBand: "M1" }), { ageBand: "M1" });
+  assert.equal(cardHasAgeRow([{ label: "이름" }, { label: "출생 연도" }]), true);
+  assert.equal(cardHasAgeRow([{ label: "이름" }, { label: "사는 곳" }]), false);
+  assert.equal(cardHasAgeRow(null), false);
+});
+
+test("[드리프트] 서버 enum(`functions/src/callLegs/participantFacts.ts`)과 같은 글자 · 서버 사본 문구 단언", () => {
+  const server = read("../../../functions/src/callLegs/participantFacts.ts");
+  const list = (name: string): string[] => [...(new RegExp(`${name} = \\[([^\\]]*)\\]`).exec(server)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+  assert.deepEqual(list("PARTICIPANT_AGE_BANDS"), [...PARTICIPANT_AGE_BANDS]);
+  assert.deepEqual(list("PARTICIPANT_JOBS"), [...PARTICIPANT_JOBS]);
+});
+
+test("[배선] 전달 방식 종류 · 통화 세션 · 화면 · 요청 타입", () => {
+  const injection = read("./contextInjection.ts");
+  assert.match(injection, /\| "otpCompare"\n\s*\| "participantContext";/);
+  assert.match(injection, /N3 그 밖\([^)]*`participantContext`\)/, "침묵 넛지 대상 아님(판정표 N3)");
+  const session = read("./GeminiVoiceSession.tsx");
+  assert.match(session, /stepParticipantContext\(participantState, \{/);
+  assert.match(session, /injectContext\(step\.injection\.text, "participantContext"\)/);
+  assert.match(session, /unsentParticipantInjection\(participantState, step\.state\)/);
+  assert.match(session, /participantCtx\.onFacts\(participantState\.facts\)/);
+  assert.match(session, /handlersRef\.current\.participantContext\?\.readFacts\(\)/);
+  const page = read("../../app/session/play/page.tsx");
+  assert.match(page, /realtime\.credentials\?\.callLeg\?\.participantContext === true/);
+  assert.match(page, /participantContext=\{participantContext\}/);
+  assert.match(page, /participantFactsForRequest\(participantFactsRef\.current\)/);
+  assert.match(page, /startCallLeg\(\{ sessionId, action, \.\.\.\(dialed \? \{ dialed \} : \{\}\), \.\.\.\(participantFacts \? \{ participantFacts \} : \{\}\) \}\)/);
+  const types = read("../api/types.ts");
+  assert.match(types, /participantFacts\?: \{ ageBand\?:/);
+  assert.match(types, /participantContext\?: true \};\n\};/);
+  assert.doesNotMatch(page, /participantFactsRef\.current\s*=\s*[^;]*localStorage|sessionStorage\.setItem\([^)]*participant/, "판정값 영속 0(X7)");
+});

@@ -15,6 +15,7 @@ import type { FlowVariant, FlowVariantLeg } from "../scenarios/flowVariants";
 import { findDialEntry, lookupDialedNumber, normalizeDialedNumber, type DialEntry } from "../scenarios/dialDirectory";
 import { IN_CALL_SMS } from "../scenarios/inCallSms";
 import { CASE_RECORD_NAMES, FSS_CALLER_NAMES } from "../scenarios/fictionalNames";
+import type { ParticipantFacts } from "./participantFacts";
 
 export type RelayState = {
   legIndex: number;
@@ -24,6 +25,8 @@ export type RelayState = {
   entry?: "dial" | "transfer" | "incoming";
   hungUpBy?: "participant";
   rejoin?: { kind: LegRejoinKind; atUserTurns: number };
+  /** 2026-12-06 P2(D1) — 다음 통화 시작 요청이 실은 참가자 사실(나이대 enum 등 · 원문 0). 그 통화 프롬프트 사건 골격 뒤 1줄. 부재 = 없음. */
+  participantFacts?: ParticipantFacts;
 };
 
 /** 참가자가 끊은 레그의 재연결 방식 — `redial` = 참가자가 그 상대 번호로 다시 걸었다 · `callback` = 상대가 다시 걸어 왔다. */
@@ -116,6 +119,8 @@ export function planLegStart(input: {
   userTurns: number;
   /** ⭐ PR-B — 제출된 모의 화면 landingId(`mockScreens/{id}.submittedAt`). 부재 = 없음. */
   submittedLandings?: readonly string[];
+  /** 2026-12-06 P2(D1) — 화면이 실은 참가자 사실(새 통화 relay에 담긴다). 부재 = 앞 relay 값 유지. */
+  participantFacts?: ParticipantFacts;
 }): LegStartPlan {
   const { variant, relay, action } = input;
   if (!variant.multiCall) return { status: "not_ready", reason: "not_multi_call" };
@@ -137,6 +142,7 @@ export function planLegStart(input: {
         connected: true,
         entry,
         rejoin: { kind, atUserTurns: Math.max(0, Math.floor(input.userTurns)) },
+        ...(relay.participantFacts ? { participantFacts: relay.participantFacts } : {}),
       },
     });
     if (action === "callback") return rejoinRelay("incoming", "callback");
@@ -182,6 +188,8 @@ export function planLegStart(input: {
       legStartUserTurns: [...(relay?.legStartUserTurns ?? []).slice(0, target), Math.max(0, Math.floor(input.userTurns))],
       connected: true,
       entry,
+      // P2(D1) — 이번 요청이 실은 사실이 우선, 없으면 앞 통화에서 이어진 값.
+      ...(input.participantFacts ?? relay?.participantFacts ? { participantFacts: (input.participantFacts ?? relay?.participantFacts) as ParticipantFacts } : {}),
     },
   });
   if (action === "transfer") return nextRelay("transfer");
@@ -231,6 +239,7 @@ export function planLegHangup(variant: MultiCallVariant, relay: RelayState | und
     legEnded: current,
     hungUpBy: "participant",
     ...(relay?.entry ? { entry: relay.entry } : {}),
+    ...(relay?.participantFacts ? { participantFacts: relay.participantFacts } : {}),
   };
   return { status: "ended", legIndex: current, relay: next };
 }

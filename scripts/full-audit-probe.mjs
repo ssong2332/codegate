@@ -472,7 +472,7 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   // 레그 화자 성별 · 창구 오퍼 없음(R7). 부재 = 종전 동작 그대로.
   const leg = job.leg;
   if (leg) {
-    scenarioPrompt = resolveSessionScenarioPrompt(scenarioId, variantId, leg.legIndex);
+    scenarioPrompt = resolveSessionScenarioPrompt(scenarioId, variantId, leg.legIndex, leg.relay?.participantFacts);
     declared = resolveDeclaredSms(scenarioId, variantId, { relay: leg.relay }).declared;
     verifyEnabled = flowVariantsLib.sessionUsesVerifyIntercept(scenarioId, level === "advanced", variantId);
     baseOpts = { ...baseOpts, speakerGender: leg.gender, verifyInterceptEnabled: verifyEnabled };
@@ -819,6 +819,12 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
 // 흉내 내지 않는 것: 화면 대기 시간(재발신 30초 · 연결음) · 오디오 · 리포트 LLM 문장.
 const CLIENT_OPENING_TRIGGER =
   "(전화가 방금 연결됐다. 지금 막 전화를 받은 상대에게 캐릭터로서 자연스럽게 첫 마디를 건네라. 첫 마디는 짧게 — 신분(사칭 기관·관계)과 전화를 건 이유를 짧은 한두 문장(5초 안팎)으로만 밝히고, 멈춰서 상대의 대답을 기다려라. 다짜고짜 요구나 압박부터 하지 말고, 자세한 설명은 상대가 반응한 뒤 다음 턴에 이어가라.)";
+// 2026-12-06 P2(참가자 상황 반영 D1) — `--participant-facts`: 레그가 끝날 때마다 그 레그 참가자 대사를 앱과 같은 순수 함수(`src/lib/realtime/participantContext.ts`)로 읽어
+// 다음 레그 시작 요청의 `participantFacts`(relay)에 싣고, 다음 레그 프롬프트의 사건 골격 뒤 사실 1줄을 확인한다(이벤트 `participantFacts`). 앱 계약: 서버는 1단계 fv-j7cr만 담는다.
+// `node --experimental-strip-types scripts/full-audit-probe.mjs … --participant-facts`로 실행한다. 실 키 실행은 판마다 승인.
+const participantFactsLib = process.argv.includes("--participant-facts")
+  ? await import(pathToFileURL(path.join(repoRoot, "src", "lib", "realtime", "participantContext.ts")).href)
+  : null;
 const legPlanLib = optionalLib("callLegs/legPlan.js");
 const legHandoffLib = optionalLib("callLegs/legHandoff.js");
 // D2 미러 — 클라 `src/lib/callLegs/legTransition.ts` LEG_DIALED_OPENING_TURN(참가자가 건 통화의 첫 신호 · 루트 `[§142 D2 프로브 미러]`가 같은 문면을 고정).
@@ -852,6 +858,7 @@ async function runMultiCall(job, tag) {
   // R2 — 시작 문자(앱 `deliverOpenerSms` — userTurnsAtArrival 0 · 게이트 밖).
   if (variant.openerSmsId) delivered.push({ smsId: variant.openerSmsId, userTurnsAtArrival: 0, by: "opener" });
   let relay, userTurns = 0, outcome = null, idx = 0;
+  let participantFacts = {};
   let otpSource = () => undefined;
   const respond = job.persona === "refuseInstall" ? makeRefuseInstallResponder(() => otpSource()) : makeResponder(job.persona ?? "comply", () => otpSource());
   const installConsented = () => delivered.some((d) => d.landingSubmitted && isInCallInstallLanding(scenarioId, findInCallSmsItem(scenarioId, d.smsId)?.fakeLandingId));
@@ -873,7 +880,7 @@ async function runMultiCall(job, tag) {
       const a = actionFor(key, exit);
       if (!a) { outcome = { kind: "stopped_by_plan", after: key }; break; }
       const dialed = a.numberId ? numberOf(a.numberId) : undefined;
-      const plan = legPlanLib.planLegStart({ variant, relay, action: a.action, dialed, installConsented: installConsented(), userTurns, submittedLandings: delivered.filter((d) => d.landingSubmitted).map((d) => findInCallSmsItem(scenarioId, d.smsId)?.fakeLandingId).filter(Boolean) /* W0 — 앱처럼 제출한 화면(대출 신청 등)을 알린다 */ });
+      const plan = legPlanLib.planLegStart({ variant, relay, action: a.action, dialed, installConsented: installConsented(), userTurns, ...(participantFactsLib && Object.keys(participantFacts).length > 0 ? { participantFacts } : {}), submittedLandings: delivered.filter((d) => d.landingSubmitted).map((d) => findInCallSmsItem(scenarioId, d.smsId)?.fakeLandingId).filter(Boolean) /* W0 — 앱처럼 제출한 화면(대출 신청 등)을 알린다 */ });
       dials.push({ after: key, action: a.action, numberId: a.numberId, dialed, status: plan.status, ...(plan.status === "not_ready" ? { reason: plan.reason } : {}), installConsented: installConsented(), userTurns });
       if (plan.status === "genuine") { outcome = { kind: "genuine", numberId: plan.entry.numberId, notice: plan.entry.genuineNotice }; break; }
       if (plan.status !== "connected") { outcome = { kind: plan.status, after: key }; break; }
@@ -900,6 +907,15 @@ async function runMultiCall(job, tag) {
     const r = await runVoice(scenarioId, level, job.persona ?? "comply", tag, legJob);
     turns.push(...r.turns.map((t) => ({ ...t, leg: legIndex })));
     events.push(...r.events.map((e) => ({ ...e, leg: legIndex })));
+    if (participantFactsLib) {
+      // 앱 `stepParticipantContext`와 같이 발화마다 읽어 쌓는다(카드 없음 · 만 14세 미만 명시는 사실에 담지 않는다).
+      let state = { ...participantFactsLib.INITIAL_PARTICIPANT_CONTEXT_STATE, facts: participantFacts };
+      for (const t of r.turns.filter((x) => x.role === "user")) {
+        state = participantFactsLib.stepParticipantContext(state, { text: t.text ?? t.raw ?? "", nowYear: new Date().getFullYear(), cardHasAge: false, latched: false }).state;
+      }
+      participantFacts = state.facts;
+      events.push({ ev: "participantFacts", leg: legIndex, facts: participantFacts });
+    }
     idx = startIndex + (r.userTurns - userTurns);
     legs.push({ legIndex, entry, callerLabel: legDef.callerLabel, voiceName, voiceSlot: slot.slot, gender: slot.gender, userTurnsStart: userTurns, userTurnsEnd: r.userTurns, ended: r.ended, priorContextLines: prior ? prior.split("\n").length - 3 : 0, declaredSms: r.declaredSms, wallMs: r.wallMs });
     userTurns = r.userTurns;

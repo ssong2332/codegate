@@ -17,6 +17,7 @@
 //   --leg none  레그 없이(callLeg 미지정) 토큰 발급
 //   --bank-reask  2026-12-02 주거래 은행 답 판정표 UB 흉내(처음 듣는 은행 되묻기 주입 · 이벤트 inText · bankReaskInjected) — `node --experimental-strip-types`로 실행
 //   --model M   2026-12-03 Gemini 4 Live A/B — 토큰 잠금 모델 · 연결 모델만 M으로 덮는다(운영 상수 무변경 · 나머지 설정 그대로).
+//   --participant-ctx  2026-12-06 P2 참가자 대사 파서 · 맥락 주입 흉내(participantCtxInjected 이벤트 · 주입 지연) — `node --experimental-strip-types`로 실행 · `--participant-ctx-card` = 카드에 출생 연도 있음(PA3)
 //   --context-update  --bank-reask 주입을 맥락 주입 대신 Gemini 4 `contextUpdate`(시스템 지시 = 원래 지시 + 되묻기 문면)로 보낸다(SDK 2.13에 메서드가 없어 원시 메시지).
 //   --save-audio F  사기범 오디오(24kHz PCM)를 받은 순서대로 이어 WAV F로 저장한다(대답 사이 침묵은 넣지 않음 · 청취 비교용).
 //   --voice NAME  토큰의 Live 목소리 이름만 덮는다(측정용 · 모델 간 같은 목소리로 녹음 비교).
@@ -117,6 +118,17 @@ const bankReask = process.argv.includes("--bank-reask")
       ...(await import(pathToFileURL(path.join(repoRoot, "src", "lib", "bankapp", "withdrawAccounts.ts")).href)),
     }
   : null;
+
+// 2026-12-06 P2(참가자 상황 반영) — 앱(`GeminiVoiceSession`)과 같은 순수 함수(`participantContext.ts`)로 대사 파서 · 맥락 주입을 흉내 낸다(입력 전사 조각마다 · 이벤트
+// participantCtxInjected = 주입 시각 · 그 차례 첫 입력 조각부터의 지연 `sinceFirstInputMs` · 사기범이 말하던 중인가). `--participant-ctx`(주입 지연 측정 · 사기범 다음 대답 반영 여부는 outText로 본다).
+// `--participant-ctx-card`면 사전 카드에 출생 연도가 있는 경우(PA3 — 나이 주입 0)를 흉내 낸다. `node --experimental-strip-types`로 실행한다. 실 키 실행은 판마다 승인.
+const participantCtx = process.argv.includes("--participant-ctx")
+  ? await import(pathToFileURL(path.join(repoRoot, "src", "lib", "realtime", "participantContext.ts")).href)
+  : null;
+const participantCtxCard = process.argv.includes("--participant-ctx-card");
+let participantState = participantCtx ? participantCtx.INITIAL_PARTICIPANT_CONTEXT_STATE : null;
+let participantFirstInAt = null;
+let participantUserText = "";
 
 const t0 = Date.now();
 const now = () => Date.now() - t0;
@@ -283,6 +295,16 @@ ${bankReask.UNKNOWN_BANK_REASK_TEXT}` }] } } }));
             }
           }
         }
+        if (participantCtx) {
+          participantFirstInAt ??= now();
+          participantUserText += sc.inputTranscription.text;
+          const step = participantCtx.stepParticipantContext(participantState, { text: participantUserText, nowYear: new Date().getFullYear(), cardHasAge: participantCtxCard, latched: false });
+          participantState = step.state;
+          if (step.injection) {
+            session.sendClientContent({ turns: [{ role: "user", parts: [{ text: step.injection.text }] }], turnComplete: false });
+            ev({ ev: "participantCtxInjected", kind: step.injection.kind, sinceFirstInputMs: now() - participantFirstInAt, agentSpeaking, input: participantUserText.trim() });
+          }
+        }
         notify("input");
       }
       if (sc.outputTranscription?.text) {
@@ -323,6 +345,7 @@ ${bankReask.UNKNOWN_BANK_REASK_TEXT}` }] } } }));
           userSinceFlush = "";
           bankReaskSentThisTurn = false;
         }
+        if (participantCtx) { participantFirstInAt = null; participantUserText = ""; }
         scammerText = "";
         turnInProgress = false;
         scheduleGateClose();

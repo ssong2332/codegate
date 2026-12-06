@@ -205,7 +205,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     // T191 S5(AC-096 (e)) — 세션에 배정된 흐름 변형을 합성한 프롬프트(sendMessage · 오프닝과 같은 단일
     // 해석 지점). flowVariantId 부재 = 원본(무소급).
     // §142 — 다통화 변형은 현재 레그 프롬프트(부재 = 종전).
-    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(input.scenarioId, input.flowVariantId, input.callLeg?.legIndex);
+    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(input.scenarioId, input.flowVariantId, input.callLeg?.legIndex, input.callLeg?.participantFacts);
     if (!resolvedScenarioPrompt) {
       throw new Error(`시나리오 프롬프트가 없습니다: ${input.scenarioId}`);
     }
