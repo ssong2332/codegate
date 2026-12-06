@@ -329,7 +329,9 @@ test("[RB6] 렌더 역검증 — 머리 · 꼬리말 · 인증 앱 이름을 실
   // 인증 시트 · 송금 앱 머리(정적 렌더 첫 화면에 없는 곳)는 소스로 고정한다.
   const landing = readRel("src/components/MessengerFakeLanding.tsx");
   assert.equal(landing.includes("`${appBankName} 모바일뱅킹`"), false, "내 은행 이름 + 모바일뱅킹 직접 조립 0");
-  assert.equal((landing.match(/appName=\{myBankAppName\(appBankName\)\}/g) ?? []).length, 4, "인증 시트 4곳 = 판정표 H");
+  // 2026-12-06 P3b — 상품권 화면의 인증 시트 1곳은 보호자 카드 갈래에서 판매처 이름(참가자 은행 앱 이름 0)이라 삼항으로 바뀌었다(종전 갈래는 같은 `myBankAppName(appBankName)`).
+  assert.equal((landing.match(/appName=\{myBankAppName\(appBankName\)\}/g) ?? []).length, 3, "인증 시트 3곳 = 판정표 H");
+  assert.equal((landing.match(/appName=\{payer === "guardian" \? VOUCHER_SELLER : myBankAppName\(appBankName\)\}/g) ?? []).length, 1, "상품권 인증 시트 1곳 = 보호자 갈래만 판매처 이름");
   const overlay = readRel("src/components/BankAppOverlay.tsx");
   assert.ok(overlay.includes('{myBankAppName(myBankName, "송금")}') && overlay.includes('aria-label={myBankAppName(myBankName, "송금")}'), "송금 앱 머리 · 이름표");
   assert.ok(overlay.includes("appName={myBankBrand(myBankName) || MY_BANK_NEUTRAL_APP_NAME}"), "송금 앱 인증 시트");

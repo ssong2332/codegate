@@ -2694,7 +2694,7 @@ function VoucherPurchaseMockup({
         {stage === "auth" && (
           <BankAuthSheet
             method={authMethodForSkin(skin)}
-            appName={myBankAppName(appBankName)}
+            appName={payer === "guardian" ? VOUCHER_SELLER : myBankAppName(appBankName)}
             summary={`${VOUCHER_SELLER} ${voucherWon(total)} ${VOUCHER_COPY.pay}`}
             onSuccess={finishPurchase}
             onCancel={() => setStage("confirm")}

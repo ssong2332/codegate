@@ -1122,7 +1122,7 @@ const T129B_MULTI_LANDING_UNITS: readonly string[] = [
   // C6(2026-12-03) — 기관 사칭 고급 현금 · 금형은 통화 1의 출금 예약 · 금 거래소 화면 + 통화 2('담당 직원')의 보관 이체 화면(다른 통화 · 다른 사기범 메시지).
   "institutional-impersonation#fv-g2ld",
   "institutional-impersonation#fv-q7cn",
-  // P3b(2026-12-06) — 연쇄 기관 사칭 j7cr은 마지막 통화에서 안전계좌 이체 화면 · 청소년 경로 상품권 구매 화면을 함께 선언한다(세션에서 실제로 열리는 것은 하나 — 선언 `whenSkipped`).
+  // P3b(2026-12-06) — 연쇄 기관 사칭 j7cr은 마지막 통화에서 안전계좌 이체 화면 · 청소년 경로 상품권 구매 화면을 함께 선언한다(세션에서 실제로 열리는 것은 하나 — 선언 `forMinorOnly`).
   "institutional-impersonation#fv-j7cr",
 ];
 

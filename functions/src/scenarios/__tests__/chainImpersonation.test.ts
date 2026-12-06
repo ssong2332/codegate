@@ -82,9 +82,9 @@ test("[CH3] 진짜 대표번호로 걸면 자동 안내 · 모르는 번호 = �
 
 test("[CH4] 문자 = 마지막 레그 안전계좌 1통 · 이체 화면 · 980만 원", () => {
   const v = V();
-  // P3b — 선언은 둘(안전계좌 · 청소년 경로 상품권 — 후자는 `whenSkipped`) · 한 세션에서 선언되는 문자는 늘 1통(`participantFactsP3b.test.ts`).
+  // P3b — 선언은 둘(안전계좌 · 청소년 경로 상품권 — 후자는 `forMinorOnly`) · 한 세션에서 선언되는 문자는 늘 1통(`participantFactsP3b.test.ts`).
   assert.equal(v.sms.length, 2);
-  assert.equal(v.sms[1].whenSkipped, v.sms[0].smsId);
+  assert.deepEqual([v.sms[0].forAdultsOnly, v.sms[1].forMinorOnly], [true, true]);
   const [sms] = v.sms;
   assert.equal(sms.leg, 3);
   assert.equal(sms.purpose, "transfer");

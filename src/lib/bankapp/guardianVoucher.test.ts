@@ -57,6 +57,17 @@ test("[GV2] 보호자 카드 갈래 — 고정 가상 카드 행 · 계좌 · �
   assert.ok(!confirm.includes("결제 계좌"));
 });
 
+test("[GV2b] 결제 인증 시트 — 보호자 갈래는 참가자 은행 앱 이름을 쓰지 않는다(통장 없는 청소년에게 은행 앱 인증이 뜨지 않게)", () => {
+  const AUTH_STAGE = overridden([
+    ["const [denomination, setDenomination] = useState<number | undefined>(undefined);", "const [denomination, setDenomination] = useState<number | undefined>(50000);"],
+    ['const [stage, setStage] = useState<"form" | "confirm" | "auth">("form");', 'const [stage, setStage] = useState<"form" | "confirm" | "auth">("auth");'],
+  ]);
+  const own = renderLandingScreen(base(), AUTH_STAGE).text;
+  const guardian = renderLandingScreen(base({ voucherPayer: "guardian" }), AUTH_STAGE).text;
+  assert.ok(own.includes("새솔"), "종전 = 참가자 은행 앱 이름");
+  assert.ok(!guardian.includes("새솔") && guardian.includes("한올기프트"), "보호자 갈래 = 판매처 이름만");
+});
+
 test("[GV3] 가상 값 — 숫자 0(실재 카드 번호 꼴 금지) · 계좌 · 비밀번호 요구 문구 0 · 서버 문자 id와 같은 목록", () => {
   assert.doesNotMatch(GUARDIAN_PAYMENT.value, /\d/);
   assert.match(GUARDIAN_PAYMENT.value, /보호자 카드/);

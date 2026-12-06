@@ -1,8 +1,8 @@
 // 2026-12-06 P3b(참가자 상황 반영 설계 D12 · 판정표 PB1 · PB3 — docs/research/participant-context-design-2026-12.md) — 연쇄 기관 사칭 fv-j7cr 청소년 경로의 끝 = 상품권.
 // | # | 시험 |
 // |---|---|
-// | P3b-1 | 청소년(`M1` · `M2`)이면 레그 시작에서 안전계좌 문자를 건너뛴 것으로 기록 · 그 밖(성인 · 모름 · 다른 레그)은 0 |
-// | P3b-2 | 선언 — 건너뛴 세션 = 상품권 문자 1통 · 아니면 안전계좌 문자 1통(0 ~ 3통 유지) · 레그 밖 전체 선언은 둘 다(도달 랜딩) |
+// | P3b-1 | 유효 나이대가 청소년(`M1` · `M2`)이면 레그 시작이 `relay.participantFacts.ageBand`에 합쳐 적는다(카드 우선 · 다른 사실 유지) · 그 밖(성인 · 모름)은 `relay` 그대로 |
+// | P3b-2 | 선언 — 청소년 `relay` = 상품권 문자 1통 · 성인 · 모름 = 안전계좌 문자 1통(0 ~ 3통 유지) · 성인의 잔액 적음 건너뜀(LB4′ 기록)은 상품권으로 바뀌지 않는다 · 레그 밖 전체 선언은 둘 다(도달 랜딩) |
 // | P3b-3 | 청소년 레그 3 문면 — 안전계좌 0 · 상품권 핀 번호 요구 · 숫자 없는 금액 줄 · 은행 · 잔액 묻기 0 · 부모 계좌 · 카드 · 비밀번호 · 통장 대여 문장 0 / 성인 = 종전(P3a-1 해시) |
 // | P3b-4 | 상품권 문자 · 화면 — 같은 화면 객체 · 금액 줄 0 · 계좌 줄 0 · 가상 판매처 · 가상 결제 수단(실재 카드 번호 꼴 0) · 클라 문자 id 일치 |
 // | P3b-5 | 백스톱 계획 — 청소년 세션은 상품권 문자를 보낸다(안전계좌 0) · 성인은 안전계좌 |
@@ -16,7 +16,7 @@ import { findInCallSmsItem } from "../../scenarios/inCallSms";
 import { findMockScreenItem } from "../../scenarios/mockScreens";
 import { MINOR_AMOUNT_RULE_LINE, MINOR_VOUCHER_AMOUNT_RULE_LINE } from "../../scenarios/smsAmount";
 import { resolveDeclaredSms, planSmsBackstop } from "../../inCallSms/smsGate";
-import { voucherSwapSkips, effectiveParticipantFacts } from "../participantFacts";
+import { relayWithEffectiveMinorBand, effectiveParticipantFacts } from "../participantFacts";
 import type { RelayState } from "../legPlan";
 
 const SCENARIO = "institutional-impersonation";
@@ -25,31 +25,43 @@ const VOUCHER = "institution-guardian-voucher-link";
 const V = () => findFlowVariant("fv-j7cr") as FlowVariant;
 const relayAtLeg3 = (): RelayState => ({ legIndex: 3, legStartUserTurns: [0, 2, 4, 6], connected: true }) as RelayState;
 
-test("[P3b-1] 청소년만 레그 3 시작에서 안전계좌 문자를 건너뛴 것으로 기록한다", () => {
-  assert.deepEqual(voucherSwapSkips(V(), 3, { ageBand: "M1" }), [SAFE]);
-  assert.deepEqual(voucherSwapSkips(V(), 3, { ageBand: "M2", noAccount: true }), [SAFE]);
+test("[P3b-1] 청소년이면 레그 시작이 `relay.participantFacts.ageBand`에 합쳐 적는다 — 성인 · 모름은 relay 그대로", () => {
+  const relay = relayAtLeg3();
+  const m1 = relayWithEffectiveMinorBand(relay, { ageBand: "M1" });
+  assert.deepEqual(m1.participantFacts, { ageBand: "M1" });
+  // 다른 사실은 유지하고 나이대만 카드 값으로 덮는다.
+  const merged = relayWithEffectiveMinorBand({ ...relay, participantFacts: { ageBand: "A", noAccount: true } }, { ageBand: "M2", noAccount: true });
+  assert.deepEqual(merged.participantFacts, { ageBand: "M2", noAccount: true });
   for (const facts of [undefined, {}, { ageBand: "Y" as const }, { ageBand: "A" as const }, { ageBand: "S" as const }, { job: "student" as const }]) {
-    assert.deepEqual(voucherSwapSkips(V(), 3, facts), [], JSON.stringify(facts));
+    assert.equal(relayWithEffectiveMinorBand(relay, facts), relay, `${JSON.stringify(facts)} — relay 그대로(같은 객체)`);
   }
-  for (const leg of [0, 1, 2]) assert.deepEqual(voucherSwapSkips(V(), leg, { ageBand: "M1" }), [], `레그 ${leg}`);
-  // 상황값 원천(카드 출생 연도)이 그대로 이어진다 — 2012년생 카드 = M1.
-  const facts = effectiveParticipantFacts({ flowVariantId: "fv-j7cr", personaCard: { items: [{ key: "birthYear", value: "2012년생" }] } }, new Date(2026, 11, 6));
-  assert.deepEqual(voucherSwapSkips(V(), 3, facts), [SAFE]);
+  // 이미 같은 나이대면 쓸 것 없음.
+  const already = { ...relay, participantFacts: { ageBand: "M1" as const } };
+  assert.equal(relayWithEffectiveMinorBand(already, { ageBand: "M1" }), already);
+  // 상황값 원천(카드 출생 연도)이 그대로 이어진다 — 2012년생 카드 = M1이 대사 나이대 A를 덮는다.
+  const facts = effectiveParticipantFacts({ flowVariantId: "fv-j7cr", personaCard: { items: [{ key: "birthYear", value: "2012년생" }] }, relay: { participantFacts: { ageBand: "A" } } }, new Date(2026, 11, 6));
+  assert.equal(relayWithEffectiveMinorBand({ ...relay, participantFacts: { ageBand: "A" as const } }, facts).participantFacts?.ageBand, "M1");
 });
 
-test("[P3b-2] 선언 — 건너뛴 세션은 상품권 · 아니면 안전계좌 · 0 ~ 3통 · 레그 밖은 둘 다", () => {
-  const ids = (skipped: string[] | undefined) => resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: relayAtLeg3(), skipped }).declared.map((d) => d.smsId);
+test("[P3b-2] 선언 — 청소년 relay = 상품권 · 성인 · 모름 = 안전계좌 · 성인 LB4′ 건너뜀은 상품권으로 바뀌지 않는다 · 0 ~ 3통", () => {
+  const ids = (ageBand: "M1" | "M2" | "Y" | "A" | "S" | undefined, skipped?: string[]) => {
+    const relay = ageBand ? { ...relayAtLeg3(), participantFacts: { ageBand } } : relayAtLeg3();
+    return resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay, skipped }).declared.map((d) => d.smsId);
+  };
   assert.deepEqual(ids(undefined), [SAFE]);
-  assert.deepEqual(ids([]), [SAFE]);
-  assert.deepEqual(ids([SAFE]), [VOUCHER]);
-  // 상품권 문자는 건너뛴 문자와 같은 레그 · 같은 하한(레그 시작 발화 수 + 3).
-  const [decl] = resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: relayAtLeg3(), skipped: [SAFE] }).declared;
+  for (const band of ["Y", "A", "S"] as const) assert.deepEqual(ids(band), [SAFE], band);
+  for (const band of ["M1", "M2"] as const) assert.deepEqual(ids(band), [VOUCHER], band);
+  // 성인이 레그 3에서 잔액이 적다고 해 안전계좌 문자를 건너뛴 기록(LB4′ · 세션 `lowBalanceSkip`) = 선언 0(종전 포기 끝내기) — 상품권 문자로 바뀌지 않는다.
+  assert.deepEqual(ids(undefined, [SAFE]), []);
+  assert.deepEqual(ids("A", [SAFE]), []);
+  // 상품권 문자는 안전계좌 문자와 같은 레그 · 같은 하한(레그 시작 발화 수 + 3).
+  const [decl] = resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: { ...relayAtLeg3(), participantFacts: { ageBand: "M1" } } }).declared;
   assert.equal(decl!.leg, 3);
   assert.equal(decl!.notBeforeUserTurns, 3 + 6);
   assert.equal(decl!.purpose, "transfer");
   assert.equal(decl!.required, true);
   // 앞 레그 선언은 0(레그 3 문자뿐).
-  assert.deepEqual(resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: { legIndex: 0, legStartUserTurns: [0], connected: true } as RelayState, skipped: [SAFE] }).declared, []);
+  assert.deepEqual(resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: { legIndex: 0, legStartUserTurns: [0], connected: true, participantFacts: { ageBand: "M1" } } }).declared, []);
   // 레그 범위 없이(도달 랜딩 · 프롬프트 목적) 보면 둘 다 선언 — 상품권 화면도 도달 가능 집합에 든다. 한 세션에서 실제 선언은 늘 하나(AC-096 (b) 0 ~ 3통).
   assert.deepEqual(resolveDeclaredSms(SCENARIO, "fv-j7cr").declared.map((d) => d.smsId), [SAFE, VOUCHER]);
   assert.ok(V().sms.length <= 3);
@@ -103,19 +115,27 @@ test("[P3b-4] 상품권 문자 · 화면 — 같은 화면 객체 · 금액 · �
   assert.doesNotMatch(value, /\d/, "숫자 0 — 실재 카드 번호 꼴 금지(X2)");
 });
 
-test("[P3b-5] 백스톱 계획 — 청소년(건너뜀 기록) = 상품권 문자 · 성인 = 안전계좌 문자", () => {
-  const plan = (skipped: string[] | undefined) =>
-    planSmsBackstop({ declared: resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: relayAtLeg3(), skipped }).declared, delivered: [], userTurns: 6 + 3 + 5 });
-  const minor = plan([SAFE]);
+test("[P3b-5] 백스톱 계획 — 청소년 relay = 상품권 문자 · 성인 = 안전계좌 문자 · 성인 LB4′ 건너뜀 = 문자 0", () => {
+  const plan = (ageBand: "M1" | "A" | undefined, skipped?: string[]) =>
+    planSmsBackstop({
+      // 레그 시작이 적는 relay(`callLegs/index.ts`) 그대로 — 이 함수를 끄면 청소년도 안전계좌 문자를 받는다(역검증).
+      declared: resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: relayWithEffectiveMinorBand(relayAtLeg3(), ageBand ? { ageBand } : undefined), skipped }).declared,
+      delivered: [],
+      userTurns: 6 + 3 + 5,
+    });
+  const minor = plan("M1");
   assert.equal(minor.action === "deliver" && minor.item.smsId, VOUCHER);
   const adult = plan(undefined);
   assert.equal(adult.action === "deliver" && adult.item.smsId, SAFE);
+  assert.notEqual(plan("A", [SAFE]).action, "deliver");
 });
 
-test("[P3b-6] 배선 — 레그 시작 트랜잭션이 같은 판정으로 건너뜀을 기록한다 · 나이대 영속 0", () => {
+test("[P3b-6] 배선 — 레그 시작 트랜잭션이 같은 유효 사실로 relay를 적는다 · 판정값 새 필드 · 건너뜀 기록 0", () => {
   const src = readFileSync(path.resolve(__dirname, "../../../src/callLegs/index.ts"), "utf8").replace(/\r\n/g, "\n");
-  assert.match(src, /voucherSwapSkips\(variant, result\.legIndex, effectiveParticipantFacts\(\{ \.\.\.session, relay: result\.relay \}\)\)/);
-  assert.match(src, /lowBalanceSkip: FieldValue\.arrayUnion\(\.\.\.swapSkips\)/);
-  // 기록하는 값은 문자 id뿐이다(X7) — 나이대 · 사실을 쓰는 새 필드 0.
-  assert.doesNotMatch(src, /ageBand\s*:/);
+  assert.match(src, /relayWithEffectiveMinorBand\(result\.relay, effectiveParticipantFacts\(\{ \.\.\.session, relay: result\.relay \}\)\)/);
+  assert.match(src, /tx\.update\(sessionRef, \{ relay: relayOut \}\)/);
+  // 나이대는 P2의 `relay.participantFacts`(세션 종료 때 지운다)에만 — 건너뜀 기록(`lowBalanceSkip` · 폐기 안 됨)에 쓰지 않는다.
+  assert.doesNotMatch(src, /lowBalanceSkip/);
+  const purge = readFileSync(path.resolve(__dirname, "../../../src/guardrails/index.ts"), "utf8");
+  assert.match(purge, /"relay\.participantFacts": FieldValue\.delete\(\)/);
 });

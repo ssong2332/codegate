@@ -14,13 +14,13 @@
 // ⛔ 이 모듈이 하지 않는 것: 세션 종료(진짜 기관 안내 = 화면이 안내를 보여 준 뒤 `endSession`) · LLM 호출 · 문자 발송.
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 import { ensureFirebaseAdminApp } from "../firebaseAdmin";
 import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import type { SessionDoc } from "../shared/types";
 import { planLegHangup, planLegStart } from "./legPlan";
-import { effectiveParticipantFacts, usesParticipantContext, voucherSwapSkips } from "./participantFacts";
+import { effectiveParticipantFacts, relayWithEffectiveMinorBand, usesParticipantContext } from "./participantFacts";
 import { deliverLoanDisbursedSmsIfDue } from "./loanReviewOrder";
 import type { LegStartAction } from "./legPlan";
 import { installLandingIds, nextLegLandingIds, readStartCallLegRequest, type StartCallLegRequest, type StartCallLegResponse } from "./request";
@@ -85,9 +85,9 @@ export const startCallLeg = onCall<StartCallLegRequest, Promise<StartCallLegResp
     }
     const result = planLegStart({ variant, relay: session.relay, action: action as LegStartAction, dialed, installConsented, userTurns, submittedLandings, participantFacts: usesParticipantContext(session.flowVariantId) ? participantFacts : undefined });
     if (result.status === "connected") {
-      // 2026-12-06 P3b(설계 D12 — 청소년 경로 끝 = 상품권) — 청소년 상황값이면 이 레그의 안전계좌 문자를 건너뛴 것으로 기록한다(선언이 상품권 문자로 바뀐다 · 새 필드 0 · 판정값 저장 0).
-      const swapSkips = usesParticipantContext(session.flowVariantId) ? voucherSwapSkips(variant, result.legIndex, effectiveParticipantFacts({ ...session, relay: result.relay })) : [];
-      tx.update(sessionRef, { relay: result.relay, ...(swapSkips.length > 0 ? { lowBalanceSkip: FieldValue.arrayUnion(...swapSkips) } : {}) });
+      // 2026-12-06 P3b(설계 D12 — 청소년 경로 끝 = 상품권) — 유효 나이대(카드 우선)가 청소년이면 기존 `relay.participantFacts`(세션 종료 때 폐기)에 합쳐 적는다 — 문자 선언이 이 `relay`로 갈린다.
+      const relayOut = usesParticipantContext(session.flowVariantId) ? relayWithEffectiveMinorBand(result.relay, effectiveParticipantFacts({ ...session, relay: result.relay })) : result.relay;
+      tx.update(sessionRef, { relay: relayOut });
     } else if (result.status === "genuine") {
       // D3 — 진짜 기관 안내(방어 종료). 리포트 · 확인 실측이 읽는 서버 기록(세션 종료는 화면이 안내 뒤 `endSession`).
       tx.update(sessionRef, {

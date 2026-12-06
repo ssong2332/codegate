@@ -120,7 +120,7 @@ test("[신고①] 자가 · 챌린지 배정 풀 모두 새 선언 변형만 나
       // PR-B — 안전계좌 루트(fv-c5fj)는 3통화 4문자(인증번호 · 안전계좌 · 대출 안내 · 대출금 보관 계좌).
       if (v.routeKey === "safe-account") assert.ok(v.sms.length === (v.multiCall ? 4 : 2), `${challengeId ?? "self"}/${v.variantId}`);
       // E6(DECISIONS #267) — 연쇄 사칭은 인증번호 단계가 없고 마지막 통화 안전계좌 문자 1통(판정표 CH4).
-      else if (v.routeKey === "chain-call") assert.deepEqual(v.sms.map((s) => [s.smsId, s.leg]), [["institution-asset-safe-account", 3], ["institution-guardian-voucher-link", 3]]); // P3b — 청소년 경로 상품권 문자(`whenSkipped` — 세션에서 선언되는 것은 하나)
+      else if (v.routeKey === "chain-call") assert.deepEqual(v.sms.map((s) => [s.smsId, s.leg]), [["institution-asset-safe-account", 3], ["institution-guardian-voucher-link", 3]]); // P3b — 청소년 경로 상품권 문자(`forMinorOnly` — 세션에서 선언되는 것은 하나)
       else assert.ok(v.sms.some((s) => s.smsId === "institution-otp" && s.required), `${challengeId ?? "self"}/${v.variantId}`);
     }
   }
