@@ -103,4 +103,6 @@ test("[PC 횟수] 표현이 달라도 한 지적으로 센다 · 두 번째 = �
   const third = t.indexOf("세 번째 지적이나 거절에는 같은 설명을 다시 하지 말고 그 대답에서 불이익을 한 번 암시하고 마무리한다");
   assert.ok(count >= 0 && first > count && second > first && third > second, JSON.stringify({ count, first, second, third }));
   assert.equal(/통화|전화/.test(t), false); // 메신저 경로에도 실리므로 마무리 문면은 채널 중립
+  // 3차(사용자 결정 (a)) — 실 키 2판에서 둘러대기 예시를 그대로 되풀이 · 돈 맥락에 재사용 ⇒ 둘러대기 예시 문구 0.
+  assert.equal(/오히려|할 수 없는 일이 접수/.test(t), false);
 });
