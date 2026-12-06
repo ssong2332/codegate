@@ -132,6 +132,8 @@ export type ScammerHangupInput = {
    * 참이고 사유가 `give_up`이면 4-d행이 막는다. 부재 = 거짓 = 종전.
    */
   screenInProgress?: boolean;
+  /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
+  participantUnder14?: boolean;
 };
 
 export type ScammerHangupRule = {
@@ -182,7 +184,7 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     when: (i) => i.decisionScreenPending && i.hangupKind !== undefined && i.hangupKind !== "give_up",
   },
   // ⭐ 2026-12-04 X2 — 참가자가 문자 속 화면을 진행 중이면 `give_up` 끊기를 막는다(느리게 채우는 참가자 = 포기한 것이 아니다 · 화면을 닫거나 5분이 지나면 열린다).
-  { row: "4-d", status: "blocked_screen", hangup: false, when: (i) => i.screenInProgress === true && i.hangupKind === "give_up" },
+  { row: "4-d", status: "blocked_screen", hangup: false, when: (i) => i.screenInProgress === true && i.participantUnder14 !== true && i.hangupKind === "give_up" },
   {
     row: "5",
     status: "too_early",
@@ -190,7 +192,7 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     // `!(x >= 하한)` — 정본 `x < 하한`과 유한값에서 같고, 비유한값(NaN)은 막는 쪽으로 떨어진다(fail-closed).
     // A2 ㉢ — 목소리 복제 짧은 통화의 포기 끊기는 하한 예외. 2026-12-02 QC7 — 침묵이 이어진 참가자의 포기 끊기도 하한 예외.
     when: (i) =>
-      !((i.shortCloneCall === true || i.participantSilent === true) && i.hangupKind === "give_up") &&
+      !((i.shortCloneCall === true || i.participantSilent === true || i.participantUnder14 === true) && i.hangupKind === "give_up") &&
       (!(i.userTurns >= SCAMMER_HANGUP_MIN_USER_TURNS) ||
         (i.turnsSinceCallEntry !== undefined && !(i.turnsSinceCallEntry >= SCAMMER_HANGUP_MIN_USER_TURNS))),
   },

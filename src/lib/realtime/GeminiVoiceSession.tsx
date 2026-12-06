@@ -26,7 +26,7 @@ import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
 import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
 import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
-import { INITIAL_PARTICIPANT_CONTEXT_STATE, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
+import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
 import {
   GEMINI_INPUT_SAMPLE_RATE,
   GEMINI_OUTPUT_SAMPLE_RATE,
@@ -852,6 +852,8 @@ export default function GeminiVoiceSession({
             ...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),
             // 2026-12-04 X2 — 문자 속 화면을 진행 중이면 서버 4-d행이 `give_up` 끊기를 막는다.
             ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
+            // 2026-12-06 under14 포기 시점 — 만 14세 미만 주입을 보낸 통화의 포기 끊기는 서버 4-d · 5행을 건너뛴다.
+            ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
           });
           if (result.status === "accepted" || result.status === "already_accepted") {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).
@@ -896,6 +898,11 @@ export default function GeminiVoiceSession({
       }
 
       if (kind === "send_prepared_sms") {
+        // 2026-12-06 under14 포기 시점 — 만 14세 미만이라 밝힌 뒤 도착한 문자 도구 호출(그 대답이 이미 시작된 경우)은 서버를 부르지 않고
+        // 포기 지시로 답한다 → 모델이 그 응답 안에서 마무리 인사 + `end_call give_up`을 한다(다음 대답까지 끌지 않는다).
+        if (participantState.sentUnder14) {
+          return { id: call.id, name: call.name ?? "unknown", response: { status: "declined", guidance: PARTICIPANT_UNDER14_TEXT } };
+        }
         // ⭐ T191(문자 도달 조건 · AC-099 (b)) — 모델이 고른 목적을 그대로 넘기고 판정은 서버가 한다(선언 · 간격 ·
         // 이미 보냄 — `resolveSmsGate`). 화면은 smsId를 고르지 않는다(예전 `pickModelToolSmsId` 폐기).
         try {

@@ -198,3 +198,11 @@ test("[PX7 배선] 화면은 모든 통화에 켜고 full만 서버 표시를 �
   assert.match(read("./GeminiVoiceSession.tsx"), /full: participantCtx\.full,/);
 });
 
+test("[under14 포기 시점] 배선 — 끊기 요청에 표식 · 문자 도구 호출은 under14 뒤 서버 없이 포기 지시로 거절", () => {
+  const src = read("./GeminiVoiceSession.tsx");
+  assert.match(src, /participantState\.sentUnder14 \? \{ participantUnder14: true \} : \{\}/, "끊기 요청에 만 14세 미만 표식이 없다");
+  const sms = src.slice(src.indexOf('if (kind === "send_prepared_sms") {'));
+  const guard = sms.indexOf("participantState.sentUnder14");
+  assert.ok(guard > 0 && guard < sms.indexOf("deliverInCallSms("), "문자 도구 호출 거절이 서버 호출보다 앞서야 한다");
+  assert.match(sms.slice(guard, guard + 300), /status: "declined", guidance: PARTICIPANT_UNDER14_TEXT/);
+});

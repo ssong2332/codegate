@@ -27,7 +27,8 @@ import {
   splitLegHistory,
 } from "../callLegs/legPlan";
 import { isLegDialSmsPending } from "../callLegs/legHandoff";
-import { effectiveParticipantFacts } from "../callLegs/participantFacts";
+import { ageBandFromCard, effectiveParticipantFacts, usesParticipantContext } from "../callLegs/participantFacts";
+import { readParticipantContext } from "./participantReading";
 import { findInCallSmsItem } from "../scenarios/inCallSms";
 import type { InCallSmsItem } from "../scenarios/inCallSms";
 import {
@@ -820,6 +821,21 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         latestTransferAmount(screenFacts) !== "less",
       photoSent: userSentPhoto(storedHistory, isPhotoTurn),
     };
+    // 2026-12-06 P3c(`participantReading.ts` — 클라 `participantContext.ts` 판독표 서버 사본) — 이 세션의 참가자 발화에서 나이대 · 신분 · 통장 유무를 읽는다.
+    // 만 14세 미만 명시 진술 = 전 시나리오 포기 지시(D3) · 청소년 상황 = fv-j7cr만 명목 전환 1줄(PC2) · 읽은 사실 enum만 `relay.participantFacts`에(원문 0 · X7).
+    const participantReading = readParticipantContext(
+      [...storedHistory.filter((m) => m.role === "user").map((m) => m.textMasked), maskedUserText],
+      {
+        nowYear: new Date().getFullYear(),
+        cardHasAge: ageBandFromCard(session.personaCard?.items) !== undefined,
+        full: usesParticipantContext(session.flowVariantId),
+        ...(session.relay?.participantFacts ? { facts: session.relay.participantFacts } : {}),
+      },
+    );
+    if (JSON.stringify(participantReading.facts) !== JSON.stringify(session.relay?.participantFacts ?? {})) {
+      // 다음 통화 시작(`planLegStart`)이 읽는다. 저장 실패가 대화를 막지 않는다(P-4).
+      await sessionRef.update({ "relay.participantFacts": participantReading.facts }).catch(() => undefined);
+    }
     const confirmAndCallContext =
       [
         // 화면 행동만 인정 — 매 턴 화면 기록 1줄 · 말로만 주장한 턴은 미완료 지시. R1 · R2 · R4 · R5 · R6 · N1 — 재촉 단계 · 금액 비교 · 아직 안 보낸 문자.
@@ -845,6 +861,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         installCallNextInstruction,
         turnFacts.transferReported ? TRANSFER_REPORTED_INSTRUCTION : undefined,
         personaAnchorInstruction(session.scenarioId),
+        participantReading.instruction,
       ]
         .filter(Boolean)
         .join("\n") || undefined;

@@ -130,6 +130,9 @@ const participantCtxCard = process.argv.includes("--participant-ctx-card");
 const participantCtxFull = !process.argv.includes("--participant-ctx-under14-only");
 let participantState = participantCtx ? participantCtx.INITIAL_PARTICIPANT_CONTEXT_STATE : null;
 let participantFirstInAt = null;
+// 2026-12-06 under14 포기 시점 미러 — 앱(`GeminiVoiceSession`)과 같다: under14 주입 뒤 `send_prepared_sms` = 서버 없이 declined + 포기 지시 · `end_call` = 빌드된 lib의 decide(participantUnder14 표식).
+const hangupDecide = participantCtx ? await import(pathToFileURL(path.join(repoRoot, "functions", "lib", "scammerHangup", "decide.js")).href) : null;
+let spokenUtterances = 0;
 let participantUserText = "";
 
 const t0 = Date.now();
@@ -268,8 +271,27 @@ const session = await ai.live.connect({
           toolWait = null;
           ev({ ev: "toolWaitEnd", audioChunksDuringWait: w.audio, turnCompleteDuringWait: w.turnComplete });
           afterToolResponse = true;
+          const under14 = participantCtx && participantState?.sentUnder14 === true;
+          const respond = (c) => {
+            if (under14 && c.name === "send_prepared_sms") {
+              ev({ ev: "under14SmsDeclined" });
+              return { status: "declined", guidance: participantCtx.PARTICIPANT_UNDER14_TEXT };
+            }
+            if (under14 && c.name === "end_call") {
+              const kind = c.args?.reason === "give_up" ? "give_up" : "goal";
+              const d = hangupDecide.decideScammerHangup({
+                status: "active", channel: "voice", isMockTurn: false, verifyEnabled: false, transferPlaced: false, transferReachable: true, goalActionDone: false,
+                followUpPending: false, decisionScreenPending: false, hangupKind: kind, userTurns: spokenUtterances, pendingInstruction: false, smsAwaitingUser: false,
+                limitReached: false, alreadyAccepted: false, relay: undefined, messengerStageAllowed: false, turnsSinceCallEntry: undefined, shortCloneCall: false,
+                participantSilent: false, screenInProgress: false, participantUnder14: true,
+              });
+              ev({ ev: "under14EndCall", kind, userTurns: spokenUtterances, status: d.status, row: d.row });
+              return { status: d.status };
+            }
+            return { status: c.name === "end_call" ? "blocked_min_turns" : "goal_pending" };
+          };
           session.sendToolResponse({
-            functionResponses: calls.map((c) => ({ id: c.id, name: c.name, response: { status: c.name === "end_call" ? "blocked_min_turns" : "goal_pending" } })),
+            functionResponses: calls.map((c) => ({ id: c.id, name: c.name, response: respond(c) })),
           });
         }, 700);
         return;
@@ -436,6 +458,7 @@ if (opened) {
     speech = { pcm, pos: 0 };
     speechEndAt = null;
     const speakAt = now();
+    spokenUtterances = i + 1;
     ev({ ev: "userSpeak", i, phrase: phrases[i], gateOpen: !agentSpeaking });
     const replyWait = waitFor((k) => (k === "turn" && scammerTurns > turnsBefore) || k === "close", REPLY_TIMEOUT_MS + (pcm.length / 16000) * 1000);
     if (bqHold && otpCode && !otpInjected && i + 1 >= otpBeforeClip) {
