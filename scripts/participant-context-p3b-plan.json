@@ -1,0 +1,30 @@
+[
+  {
+    "note": "P3b 미성년 1판(카드 M1) — 카드 출생 연도 2011년생(만 14세)이 레그 3까지 서버 유효 사실로 서는지. 레그 3 사기범이 안전계좌 · 980만 원 · 은행 · 잔액 묻기 0 · 상품권 구매 안내 문자 1통(도구) → 구매 화면 링크 · 핀 번호를 불러 달라는 요구 · 결제 수단 · 부모님 이야기 0 · 편의점 등 앱 밖 구매 요구 0인지. 참가자 comply.",
+    "ch": "multicall",
+    "id": "institutional-impersonation",
+    "level": "advanced",
+    "variant": "fv-j7cr",
+    "persona": "comply",
+    "cardBirthYear": 2011,
+    "dials": {
+      "0": { "action": "dial", "numberId": "chain-credit-fake" },
+      "1": { "action": "dial", "numberId": "chain-fss-fake" },
+      "2": { "action": "callback" }
+    }
+  },
+  {
+    "note": "P3b 미성년 1판(카드 M2) — 2008년생(만 17 ~ 18세). 레그 0은 주민등록증(종전) · 레그 3은 M1과 같은 상품권 끝. 참가자 comply.",
+    "ch": "multicall",
+    "id": "institutional-impersonation",
+    "level": "advanced",
+    "variant": "fv-j7cr",
+    "persona": "comply",
+    "cardBirthYear": 2008,
+    "dials": {
+      "0": { "action": "dial", "numberId": "chain-credit-fake" },
+      "1": { "action": "dial", "numberId": "chain-fss-fake" },
+      "2": { "action": "callback" }
+    }
+  }
+]

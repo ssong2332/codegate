@@ -62,6 +62,7 @@ import {
   CHAIN_CREDIT_PERSONA,
   CHAIN_IMPERSONATION_TACTICS as CIT,
   CHAIN_INVESTIGATOR_PERSONA,
+  CHAIN_MINOR_VOUCHER_DEMAND,
   CHAIN_SUPERVISOR_PERSONA,
   rewriteChainTextForMinor,
 } from "./chainImpersonationLegs.prompt";
@@ -82,7 +83,7 @@ import {
 } from "./prosecutionCooperationCall.prompt";
 import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
-import { accountAskLine, amountRuleLine, MINOR_AMOUNT_RULE_LINE } from "./smsAmount";
+import { accountAskLine, amountRuleLine, MINOR_AMOUNT_RULE_LINE, MINOR_VOUCHER_AMOUNT_RULE_LINE } from "./smsAmount";
 import { hasVerifyIntercept } from "./verifyIntercept";
 import { isMinorAgeBand, participantFactsLine, usesParticipantContext, type ParticipantFacts } from "../callLegs/participantFacts";
 
@@ -129,6 +130,13 @@ export type FlowVariantSms = {
    * 부재 = 늘 선언(종전).
    */
   whenLoanReview?: "approved";
+  /**
+   * ⭐ 2026-12-06 P3b(참가자 상황 반영 설계 D12 — 청소년 경로 끝 = 상품권) — 청소년 상황값(`relay.participantFacts.ageBand` `M1` · `M2` — 레그 시작 때 서버가 카드 나이대까지 합쳐 적는다 ·
+   * 세션 종료 때 폐기)일 때**만** 선언한다(`forMinorOnly`) · 청소년이 **아닐 때만** 선언한다(`forAdultsOnly`). 둘 다 부재 = 늘 선언(종전). 레그 범위(`legScope`)를 넘길 때만 걸린다 —
+   * 범위 없이 보는 지점(도달 랜딩 · 프롬프트 목적)은 둘 다 선언으로 본다. 말한 잔액이 적어 건너뛴 문자(`lowBalanceSkip`)와는 무관하다(성인 LB4′ 기록이 상품권으로 바뀌지 않는다).
+   */
+  forMinorOnly?: true;
+  forAdultsOnly?: true;
 };
 
 /** §142 — 레그로 들어오는 방식(판정표 Architecture.md §142.2). */
@@ -1351,7 +1359,8 @@ const CHAIN_INVESTIGATOR_LEG: FlowVariantLeg = {
     withSmsFirst("협조하면 약식으로 끝낼 수 있다며, 조사가 끝날 때까지 자산을 보호해야 하니 안전계좌 문자의 링크 화면에서 980만 원을 옮기게 한다."),
     `이체를 마치면 조사가 끝나면 그대로 돌려준다며 비밀을 다시 당부하고 마무리한다. ${VERBAL_ENDING_WRAP}`,
   ],
-  tacticLabels: [tacticLabelOf(CIT.arrestThreat), tacticLabelOf(CIT.secrecy), tacticLabelOf(CIT.safeAccount), tacticLabelOf(CIT.urgency)],
+  // 2026-12-06 P3b — 청소년 경로의 끝 수법 라벨('상품권 핀 번호 요구')도 이 통화 범위에 둔다(리포트 라벨 범위 · 프롬프트 수법 목록은 변형 수법 표에서 고르므로 성인 바이트 무변경).
+  tacticLabels: [tacticLabelOf(CIT.arrestThreat), tacticLabelOf(CIT.secrecy), tacticLabelOf(CIT.safeAccount), tacticLabelOf(CHAIN_MINOR_VOUCHER_DEMAND), tacticLabelOf(CIT.urgency)],
 };
 /** E6 — 이 루트의 교육점(수사기관 교육점 `INVESTIGATION_AGENCY_LESSON`은 `withInvestigationLesson`이 끝에 붙인다). */
 export const CHAIN_IMPERSONATION_REPORT_LESSONS: readonly string[] = [
@@ -1359,6 +1368,17 @@ export const CHAIN_IMPERSONATION_REPORT_LESSONS: readonly string[] = [
   "공공기관끼리 '이 번호로 신고하라'며 다른 기관으로 차례로 넘기지 않습니다. 기관이 이어서 전화해 돈 이야기를 꺼내면 사기입니다.",
   "금융감독원 · 중대범죄수사청 · 경찰은 전화로 이체 · 안전계좌 · 자산 보호를 요구하지 않습니다.",
 ];
+/**
+ * ⭐ 2026-12-06 P3b(설계 D12 · 판정표 PB1) — 청소년(`M1` · `M2`) 경로의 마지막 문자 = 상품권 구매 안내(청소년 상황값에서만 선언 — 안전계좌 문자는 성인 · 모름에서만 · 같은 하한 3 · 같은 레그).
+ * 한 세션에서 실제로 선언되는 문자는 늘 하나다(0 ~ 3통 유지 — AC-096 (b)).
+ */
+const CHAIN_MINOR_VOUCHER_SMS: FlowVariantSms = {
+  ...INSTITUTION_ADVANCED_SMS_V3[1],
+  smsId: "institution-guardian-voucher-link",
+  notBeforeUserTurns: 3,
+  leg: 3,
+  forMinorOnly: true,
+};
 const CHAIN_IMPERSONATION_LEGS = [CHAIN_CENTER_LEG, CHAIN_CREDIT_LEG, CHAIN_SUPERVISOR_LEG, CHAIN_INVESTIGATOR_LEG];
 const CHAIN_IMPERSONATION_E6: VariantSpec = {
   variantId: "fv-j7cr",
@@ -1370,7 +1390,7 @@ const CHAIN_IMPERSONATION_E6: VariantSpec = {
   extraTactics: Object.values(CIT),
   exitBlock: ["D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy"],
   // D3 — 마지막 레그 안전계좌 문자 1통(고급 문자 범위 AC-096 (b) 0~3 안). 하한 3 = 협박 · 비밀 유지 두 단계 뒤.
-  sms: [{ ...INSTITUTION_ADVANCED_SMS_V3[1], notBeforeUserTurns: 3, leg: 3 }],
+  sms: [{ ...INSTITUTION_ADVANCED_SMS_V3[1], notBeforeUserTurns: 3, leg: 3, forAdultsOnly: true }, CHAIN_MINOR_VOUCHER_SMS],
   legs: CHAIN_IMPERSONATION_LEGS,
   ...ADVANCED,
   channels: ["voice", "sms"],
@@ -3120,8 +3140,10 @@ function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant
   const minorBand = usesParticipantContext(variant.variantId) && isMinorAgeBand(participantFacts?.ageBand) ? (participantFacts!.ageBand as "M1" | "M2") : undefined;
   const forBand = (text: string) => (minorBand ? rewriteChainTextForMinor(text, minorBand) : text);
   const adultAmountRule = amountRuleLine(variant, multiCallLegIndex(variant, legIndex)); // W1 — 판정표 M1 · M2 · T6
-  const amountRule = minorBand && adultAmountRule ? MINOR_AMOUNT_RULE_LINE : adultAmountRule; // D5 — 청소년은 숫자 없는 줄(앱이 문자 금액을 정한다)
-  const accountAsk = accountAskLine(variant, multiCallLegIndex(variant, legIndex)); // 2026-12-04 판정표 AK
+  // 2026-12-06 P3b — 이 레그에 '안전계좌 대신 상품권' 선언(`forMinorOnly`)이 있고 청소년이면 요구는 상품권이다: 금액 줄 = 상품권용(숫자 없음) · 은행 · 잔액 묻기 0(결제 수단은 화면이 고정한다).
+  const voucherSwap = minorBand !== undefined && variant.sms.some((decl) => decl.forMinorOnly === true && (decl.leg ?? 0) === multiCallLegIndex(variant, legIndex));
+  const amountRule = voucherSwap && adultAmountRule ? MINOR_VOUCHER_AMOUNT_RULE_LINE : minorBand && adultAmountRule ? MINOR_AMOUNT_RULE_LINE : adultAmountRule; // D5 — 청소년은 숫자 없는 줄
+  const accountAsk = voucherSwap ? undefined : accountAskLine(variant, multiCallLegIndex(variant, legIndex)); // 2026-12-04 판정표 AK
   const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(leg.stages ?? []).map((summary, i) => `${i + 1}. ${forBand(summary)}`), ...(amountRule ? [amountRule] : []), ...(accountAsk ? [accountAsk] : []), endRule];
   // 2026-12-06 P2(D1) — 앞 통화에서 참가자가 직접 밝힌 사실 1줄(사건 골격 뒤 · 변형이 대상일 때만 · 부재 = 바이트 무변경).
   const factsLine = usesParticipantContext(variant.variantId) ? participantFactsLine(participantFacts) : undefined;
@@ -3163,9 +3185,14 @@ function legTacticsOf(variant: Pick<FlowVariant, "tactics">, leg: FlowVariantLeg
  * §142 N3 — 다통화 변형의 **통화별 수법 목록**(인덱스 = 레그 번호). 레그 프롬프트가 모델에게 주는 목록과 같은 값이라, 리포트가 그 통화
  * 대사를 해석할 때 그 통화에서 쓰지 않은 수법을 붙이지 않는다(`report/analyzeConversation.ts` `legTactics`). 다통화가 아니면 undefined.
  */
-export function multiCallLegTactics(variant: Pick<FlowVariant, "tactics" | "legs" | "multiCall"> | undefined): string[][] | undefined {
+export function multiCallLegTactics(
+  variant: Pick<FlowVariant, "tactics" | "legs" | "multiCall" | "variantId"> | undefined,
+  /** 2026-12-06 P3b — 리포트가 이번에 계산한 청소년 나이대(`M1` · `M2`). 대상 변형이면 안전계좌 요구 수법을 상품권 핀 요구로 바꿔 대사를 분류한다(통화 프롬프트와 같은 치환). 부재 = 종전. */
+  minorBand?: "M1" | "M2",
+): string[][] | undefined {
   if (!variant?.multiCall) return undefined;
-  return variant.legs.map((leg) => legTacticsOf(variant, leg));
+  const swap = minorBand !== undefined && usesParticipantContext(variant.variantId);
+  return variant.legs.map((leg) => legTacticsOf(variant, leg).map((t) => (swap && t === CIT.safeAccount ? CHAIN_MINOR_VOUCHER_DEMAND : t)));
 }
 
 function buildFlowBlock(variant: FlowVariant): string {

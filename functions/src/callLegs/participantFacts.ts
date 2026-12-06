@@ -99,6 +99,17 @@ export function ageBandFromCard(items: readonly { key: string; value: string }[]
 }
 
 /**
+ * ⭐ 2026-12-06 P3b(설계 D12 — 청소년 경로 끝 = 상품권) — 레그 시작 때 저장할 `relay`: 유효 나이대(카드 우선)가 청소년이면 `relay.participantFacts.ageBand`에 합쳐 적는다.
+ * 문자 선언(`resolveDeclaredSms` — 끊기 · 폴백 · 발송이 같은 `relay`만 받는다)이 이 값으로 안전계좌 문자 ↔ 상품권 문자를 가른다. 청소년이 아니면 `relay` 그대로(성인 · 모름 = 종전).
+ * 저장 위치는 P2가 만든 `relay.participantFacts` — 세션 종료 때 지운다(`guardrails/index.ts` `sessionPurgeFieldUpdate` · 사용자 결정 2026-12-06). 새 필드 0.
+ */
+export function relayWithEffectiveMinorBand<R extends { participantFacts?: ParticipantFacts }>(relay: R, effective: ParticipantFacts | undefined): R {
+  const band = effective?.ageBand;
+  if (!isMinorAgeBand(band) || relay.participantFacts?.ageBand === band) return relay;
+  return { ...relay, participantFacts: { ...relay.participantFacts, ageBand: band } };
+}
+
+/**
  * 이 세션의 유효 참가자 사실 — 카드 나이대(PA3)가 앞 통화 대사 사실(`relay.participantFacts`)을 덮는다. 대상 변형이 아니면 undefined(종전).
  * 계산 결과는 어디에도 저장하지 않는다.
  */

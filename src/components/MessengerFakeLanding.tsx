@@ -102,6 +102,7 @@ import { REMAINING_SAFE_TRANSFER_LANDING_ID } from "../lib/bankapp/custodyRemain
 import BankAuthSheet from "./BankAuthSheet";
 // ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면(잎 모듈 · 상대 경로).
 import {
+  GUARDIAN_PAYMENT,
   VOUCHER_BRAND,
   VOUCHER_COPY,
   VOUCHER_DENOMINATIONS,
@@ -235,6 +236,8 @@ type MessengerFakeLandingProps = {
    * ⛔ 참가자 입력이 아니다 — 대출 금액 · 용도는 `LoanApplyMockup` 밖으로 나가지 않는다(G138).
    */
   loanContext?: { ledgerKey: string; lenderName: string };
+  /** ⭐ 2026-12-06 P3b — 상품권 구매 화면의 결제 수단. `guardian` = 화면이 고정한 가상 보호자 카드(계좌 선택 · 잔액 검사 · 출금 기록 0 · 입력 칸 0). 부재 = 종전(내 계좌). */
+  voucherPayer?: "guardian";
   /**
    * ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면(`VOUCHER_LANDINGS`)의 결제 계좌 · 핀 발급 열쇠(참가자의 "내 은행" · 세션 id). 부재 = 열쇠 빈 값.
    * ⛔ 참가자 입력이 아니다 — 어떤 콜백에도 싣지 않는다.
@@ -296,6 +299,7 @@ export default function MessengerFakeLanding({
   prefilledAccount,
   prefilledTransfer,
   loanContext,
+  voucherPayer,
   bankIdentity,
   spokenAccountNow,
   cardAccountNow,
@@ -549,6 +553,7 @@ export default function MessengerFakeLanding({
           // ⭐ 2026-11-07 — 상품권 구매 화면(권종 · 수량 → 결제 확인 → 결제 인증 → 핀 번호). 제출 = 무인자(G138 — 핀 · 금액은 이 파일 밖으로 나가지 않는다).
           <VoucherPurchaseMockup
             landingId={landingId}
+            payer={voucherPayer}
             onClose={onClose}
             onCredentialSubmit={() => onCredentialSubmit?.()}
             bankIdentity={bankIdentity}
@@ -2509,6 +2514,7 @@ function CashWithdrawMockup({
  */
 function VoucherPurchaseMockup({
   landingId,
+  payer,
   onClose,
   onCredentialSubmit,
   bankIdentity,
@@ -2519,6 +2525,8 @@ function VoucherPurchaseMockup({
   payBarLifted,
 }: {
   landingId: string;
+  /** P3b — `guardian` = 고정된 가상 보호자 카드로 결제(내 계좌 · 잔액 · 출금 기록 0). 부재 = 종전. */
+  payer?: "guardian";
   onClose: () => void;
   /** ⛔ 무인자 — 결제했다는 사실 하나만 올린다(G138). */
   onCredentialSubmit: () => void;
@@ -2582,7 +2590,7 @@ function VoucherPurchaseMockup({
     if (denomination === undefined) return;
     // AC-045 — 네트워크 호출 0. 핀은 `voucher.ts` 메모리 표에서만 만든다.
     const made = recordVoucherPurchase(ledger, landingId, denomination, quantity, new Date());
-    recordWithdrawal(ledger, account.id, String(total));
+    if (payer !== "guardian") recordWithdrawal(ledger, account.id, String(total));
     setPurchase(made);
     setStage("form");
     onCredentialSubmit();
@@ -2655,7 +2663,7 @@ function VoucherPurchaseMockup({
             {rowList([
               [VOUCHER_COPY.productRow, `${VOUCHER_BRAND} ${denominationLabel(denomination)} × ${quantity}`],
               [VOUCHER_COPY.sellerRow, VOUCHER_SELLER],
-              [VOUCHER_COPY.payFromRow, accountLabel(account)],
+              [payer === "guardian" ? GUARDIAN_PAYMENT.payFromRow : VOUCHER_COPY.payFromRow, payer === "guardian" ? GUARDIAN_PAYMENT.value : accountLabel(account)],
               [VOUCHER_COPY.amountRow, voucherWon(total)],
             ])}
             <p
@@ -2686,7 +2694,7 @@ function VoucherPurchaseMockup({
         {stage === "auth" && (
           <BankAuthSheet
             method={authMethodForSkin(skin)}
-            appName={myBankAppName(appBankName)}
+            appName={payer === "guardian" ? VOUCHER_SELLER : myBankAppName(appBankName)}
             summary={`${VOUCHER_SELLER} ${voucherWon(total)} ${VOUCHER_COPY.pay}`}
             onSuccess={finishPurchase}
             onCancel={() => setStage("confirm")}
@@ -2698,7 +2706,7 @@ function VoucherPurchaseMockup({
 
   // ① 권종 · 수량 · 결제 계좌(⭐ PR-3 — 상품권 실물 카드 · 권종 칩 4칸 · 즉시 발송 배지 · 꼬리말 · 아래 고정 결제 막대 — 시안 F).
   const handleNext = () => {
-    const found = voucherOrderError(denomination, quantity) ?? withdrawError(ledger, account, String(total));
+    const found = voucherOrderError(denomination, quantity) ?? (payer === "guardian" ? undefined : withdrawError(ledger, account, String(total)));
     setError(found);
     if (!found) setStage("confirm");
   };
@@ -2805,13 +2813,28 @@ function VoucherPurchaseMockup({
             </button>
           </div>
         </div>
-        <WithdrawAccountRow
-          account={account}
-          ledgerKey={ledger}
-          onOpen={() => setAccountSheetOpen(true)}
-          colors={{ border: page.inputBorder, bg: page.inputBg, label: page.body, value: page.headline }}
-        />
-        {accountSheetOpen && (
+        {payer === "guardian" ? (
+          // 2026-12-06 P3b — 고정된 가상 보호자 카드(읽기 전용 · 변경 0 · 입력 칸 0).
+          <div
+            className="flex min-h-[60px] w-full flex-col justify-center gap-0.5 rounded-[12px] border px-3.5 py-2.5"
+            style={{ borderColor: page.inputBorder, backgroundColor: page.inputBg }}
+          >
+            <span className="text-[13px]" style={{ color: page.body }}>
+              {GUARDIAN_PAYMENT.label}
+            </span>
+            <span className="text-[15px] font-semibold" style={{ color: page.headline }}>
+              {GUARDIAN_PAYMENT.value}
+            </span>
+          </div>
+        ) : (
+          <WithdrawAccountRow
+            account={account}
+            ledgerKey={ledger}
+            onOpen={() => setAccountSheetOpen(true)}
+            colors={{ border: page.inputBorder, bg: page.inputBg, label: page.body, value: page.headline }}
+          />
+        )}
+        {accountSheetOpen && payer !== "guardian" && (
           <WithdrawAccountSheet
             accounts={accounts}
             selectedId={account.id}

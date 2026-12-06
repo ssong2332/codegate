@@ -113,6 +113,8 @@ export const CUSTODY_AMOUNT_RULE_LINE = `${AMOUNT_RULE_MARK} 보관 계좌 안�
 // ⭐ 2026-12-06 P3a(참가자 상황 반영 설계 D5 — 미성년 요구 금액): 청소년(`M1` · `M2`)에게는 금액을 앱이 정한다(말한 잔액 안 · 말 안 했으면 소액 — `session/cardBalanceFit.ts` `minorDemandWon`).
 // 지시문에 고정 금액을 실으면 "한 번 말한 금액은 바꾸지 않는다"와 겹쳐 맞춘 금액을 덮으므로 AR4와 같이 숫자 없는 줄을 쓴다(문자 도착 지시가 금액을 알려 준다).
 export const MINOR_AMOUNT_RULE_LINE = `${AMOUNT_RULE_MARK} 안전계좌 안내 문자의 금액은 앱이 상대가 말한 잔액 안의 소액으로 정한다. 문자가 도착하기 전에는 금액 · 숫자를 말하지 않고, 문자가 도착하면 문자에 적힌 금액만 말하며 그 금액을 바꾸지 않는다. 앞 통화에서 들은 금액이나 다른 금액을 지어내 말하지 않는다.`;
+// ⭐ 2026-12-06 P3b(설계 D12 고급 — 청소년 경로 끝 = 상품권): 상품권 구매 금액은 참가자가 화면에서 권종 · 수량으로 정한다 — 서버 · 문자에 금액이 없다. 숫자 없는 줄.
+export const MINOR_VOUCHER_AMOUNT_RULE_LINE = `${AMOUNT_RULE_MARK} 상품권 구매 안내 문자에는 금액이 없다 — 권종 · 수량은 상대가 구매 화면에서 직접 고른다. 문자가 도착하기 전에는 금액 · 숫자를 말하지 않고, 상대가 고른 금액을 네가 정해 주거나 지어내 말하지 않는다. 앞 통화에서 들은 금액이나 다른 금액을 말하지 않는다.`;
 function opensCustodyTransfer(variant: { scenarioId: string; sms: readonly SmsDecl[] }, legIndex?: number): boolean {
   return variant.sms.some(
     (decl) =>

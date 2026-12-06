@@ -98,6 +98,7 @@
 // 말은 이미 나갔으므로 막아도 압축은 그대로이고 말과 문자만 어긋난다(`otpClaimTiming.test.ts` 재현 · `docs/research/otp-sms-lender-call-2026-11-12.md`).
 import type { AmountComparison } from "../roleplay/screenAction";
 import { currentLegIndex, legStartUserTurns, type RelayState } from "../callLegs/legPlan";
+import { isMinorAgeBand } from "../callLegs/participantFacts";
 import type { FlowVariantSms, SmsPurpose } from "../scenarios/flowVariants";
 import { findFlowVariant, multiCallLegIndex } from "../scenarios/flowVariants";
 import { findInCallSmsItem, hasInCallSms } from "../scenarios/inCallSms";
@@ -424,11 +425,13 @@ export function resolveDeclaredSms(
   // ⭐ C4 · C7(2026-12-03) — 한 통화 변형도 LB로 건너뛴 문자는 선언에서 뺀다(종전에는 다통화만 — 포기 끝내기 변형의 백스톱 · 4-c 대기가 건너뛴 문자를 계속 기다렸다).
   if (!variant.multiCall) return { declared: declared.filter((item) => !legScope.skipped?.includes(item.smsId)) };
   const leg = currentLegIndex(variant, legScope.relay);
+  const minor = isMinorAgeBand(legScope.relay?.participantFacts?.ageBand); // P3b — 레그 시작이 카드 나이대까지 합쳐 적는다(`relayWithEffectiveMinorBand`)
   const offset = legStartUserTurns(legScope.relay, leg);
   return {
     declared: declared
       .filter((item) => (item.leg ?? 0) === leg)
       .filter((item) => item.whenLoanReview === undefined || item.whenLoanReview === legScope.loanReview)
+      .filter((item) => (item.forMinorOnly !== true || minor) && (item.forAdultsOnly !== true || !minor)) // 2026-12-06 P3b — 청소년 경로 끝 = 상품권(안전계좌는 성인 · 모름)
       .filter((item) => !legScope.skipped?.includes(item.smsId))
       .map(({ explicitAfterScreenOf, ...item }) => ({
         ...item,

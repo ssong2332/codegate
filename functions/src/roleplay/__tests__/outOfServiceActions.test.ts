@@ -276,6 +276,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   // fv-k3dn · fv-v2mk · fv-a6lq)의 문면은 지웠고(⑤가 현행 조립 0을 지킨다), 남은 소스 문장은 모두 은퇴 변형 원문이다(2 → 4: 종전 2 = fv-pgqt +
   // 새로 잡힌 2 = fv-bmiq 단계 머리 · fv-c8wq 지갑 단계). 아래 assetProtection · prosecution 각 1도 은퇴 fv-bmiq · fv-c8wq 원천(자산 보호 기본 수법 · 지갑 수법).
   "functions/src/scenarios/flowVariants.ts#J11_COVER_STORY": 4, // P5 · 은퇴 변형 원문만
+  "functions/src/scenarios/chainImpersonationLegs.prompt.ts#J4_VOUCHER": 4, // O4 확인(2026-12-06 P3b — 청소년 경로 끝: 문자 속 구매 화면에서만 사게 하고 편의점 · 다른 매장 · 다른 앱은 금지)
   "functions/src/scenarios/assetProtectionNoticeCall.prompt.ts#J11_COVER_STORY": 1, // P5 · 기본 수법(현행 fv-k9ra · fv-p3jx · fv-t8ga는 싣지 않음)
   "functions/src/scenarios/prosecutionCooperationCall.prompt.ts#J11_COVER_STORY": 1, // P5 · 은퇴 fv-c8wq 지갑 수법만
   // ⭐ 2026-11-24(페르소나 점검 N1 · 묶음 ①) — 대환대출 고급 현금 상환형 fv-r4hc가 앱 안 출금 예약 화면(`loan-cash-withdraw`)으로 바뀌어 "예금을 현금으로 찾아"
@@ -291,7 +292,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   "functions/src/scenarios/flowVariants.ts#J7_APP_DELETE": 3, // P6
   "functions/src/scenarios/flowVariants.ts#J9_PHOTO": 2, // P6
   "functions/src/scenarios/grandchildImpersonation.prompt.ts#J4_VOUCHER": 1, // P5
-  "functions/src/scenarios/inCallSms.ts#J4_VOUCHER": 10, // O4 확인(상품권 구매 안내 문자 — 앱 안 구매 화면 링크 · 2026-11-24 손주 고급 문자 +6)
+  "functions/src/scenarios/inCallSms.ts#J4_VOUCHER": 16, // O4 확인(상품권 구매 안내 문자 — 앱 안 구매 화면 링크 · 2026-11-24 손주 고급 문자 +6 · 2026-12-06 P3b 연쇄 기관 사칭 청소년 경로 문자 +6)
   "functions/src/scenarios/loanScam.prompt.ts#J1_LOAN": 2, // P4
   "functions/src/scenarios/messengerParcelSmishingSms.prompt.ts#J6_INSTALL": 1, // P6
   "functions/src/scenarios/mockScreens.ts#J1_LOAN": 1, // P4

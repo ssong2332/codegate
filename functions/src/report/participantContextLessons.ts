@@ -186,6 +186,18 @@ export type ParticipantReport = {
 const isMinorBand = (band: ParticipantAgeBand | undefined): band is "M1" | "M2" => band === "M1" || band === "M2";
 
 /**
+ * 2026-12-06 P3b — 리포트 분류(`multiCallLegTactics`)가 쓸 청소년 나이대(`resolveParticipantReport`와 같은 판독 · 저장 0). 대상 변형이 아니거나 청소년이 아니면 undefined = 종전.
+ */
+export function reportMinorBand(input: { flowVariantId: string | undefined; cardItems: readonly { key: string; value: string }[] | undefined; messages: readonly ParticipantReportMessage[]; now?: Date }): "M1" | "M2" | undefined {
+  if (!usesParticipantContext(input.flowVariantId)) return undefined;
+  const now = input.now ?? new Date();
+  const patches = input.messages.filter((m) => m.role === "user").map((m) => parseParticipantStatement(m.textMasked, now.getFullYear()));
+  if (patches.some((p) => p.under14)) return undefined;
+  const band = ageBandFromCard(input.cardItems, now) ?? patches.reduce<ParticipantAgeBand | undefined>((acc, p) => p.ageBand ?? acc, undefined);
+  return isMinorBand(band) ? band : undefined;
+}
+
+/**
  * 순수 함수 — 호출부(`generateReportCore.ts`)가 이미 읽은 값만 넘긴다(Firestore 0 · 저장 0).
  * `now` = 리포트 만드는 시각(카드 나이 계산 · 시험이 고정한다).
  */

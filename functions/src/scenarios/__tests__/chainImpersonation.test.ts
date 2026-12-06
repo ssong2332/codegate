@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { findFlowVariant, INVESTIGATION_AGENCY_LESSON, resolveSessionScenarioPrompt, FLOW_VARIANTS, type FlowVariant } from "../flowVariants";
 import { CHAIN_CENTER_PREMISE_RULE, CHAIN_MINOR_REWRITES } from "../chainImpersonationLegs.prompt";
-import { MINOR_AMOUNT_RULE_LINE } from "../smsAmount";
+import { MINOR_AMOUNT_RULE_LINE, MINOR_VOUCHER_AMOUNT_RULE_LINE } from "../smsAmount";
 import {
   CHAIN_CREDIT_FAKE_NUMBER_ID,
   CHAIN_CREDIT_OFFICIAL_NUMBER_ID,
@@ -82,7 +82,9 @@ test("[CH3] 진짜 대표번호로 걸면 자동 안내 · 모르는 번호 = �
 
 test("[CH4] 문자 = 마지막 레그 안전계좌 1통 · 이체 화면 · 980만 원", () => {
   const v = V();
-  assert.equal(v.sms.length, 1);
+  // P3b — 선언은 둘(안전계좌 · 청소년 경로 상품권 — 후자는 `forMinorOnly`) · 한 세션에서 선언되는 문자는 늘 1통(`participantFactsP3b.test.ts`).
+  assert.equal(v.sms.length, 2);
+  assert.deepEqual([v.sms[0].forAdultsOnly, v.sms[1].forMinorOnly], [true, true]);
   const [sms] = v.sms;
   assert.equal(sms.leg, 3);
   assert.equal(sms.purpose, "transfer");
@@ -196,8 +198,9 @@ test("[P3a-2] M1 — 청소년증 · 대출 0 · 구속 0 · 자금세탁 0 · �
   // 카드 M1이 레그 0 토큰까지 가는 길 — 서버 현재 레그가 relay 없이도 레그 0을 돌려준다(realtime/index.ts `callLeg`).
   assert.equal(resolveSessionCallLeg(V(), { scenarioId: SCENARIO, relay: undefined })?.legIndex, 0);
   const last = promptOf(3, { ageBand: "M1" }).personaPrompt;
-  assert.ok(last.includes(MINOR_AMOUNT_RULE_LINE) && last.includes("[거래 은행 · 잔액]"), "숫자 없는 금액 줄 + 은행 · 잔액 묻기(AK) 유지");
-  assert.ok(!/\d/.test(MINOR_AMOUNT_RULE_LINE));
+  // P3b — 청소년 경로의 끝은 상품권(결제 수단은 화면이 고정) — 숫자 없는 상품권용 금액 줄 · 은행 · 잔액 묻기 0. 이체(P3a) 줄은 이체 갈래용으로 남는다.
+  assert.ok(last.includes(MINOR_VOUCHER_AMOUNT_RULE_LINE) && !last.includes("[거래 은행 · 잔액]"), "숫자 없는 상품권용 금액 줄 · 은행 · 잔액 묻기 0");
+  assert.ok(!/\d/.test(MINOR_VOUCHER_AMOUNT_RULE_LINE) && !/\d/.test(MINOR_AMOUNT_RULE_LINE));
   assert.ok(last.includes("부모님께 알리면 부모님도 조사 대상") && last.includes("공범 조사"), "E4 조사 · 통보 · E5 비밀 유지 대상 = 부모님");
   // 수법 개수는 그대로(치환만 · 줄을 빼거나 더하지 않는다 — 리포트 라벨 해석은 P5 몫).
   for (const leg of [0, 1, 2, 3]) assert.equal(promptOf(leg, { ageBand: "M1" }).weakenedTactics.length, promptOf(leg).weakenedTactics.length, `레그 ${leg}`);

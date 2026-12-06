@@ -817,6 +817,8 @@ const INSTITUTIONAL_IMPERSONATION: MockScreenItem[] = [
   },
   // ⭐ C6 — 담당 직원 후속 통화 남은 예금 보관 이체(공유 객체).
   REMAINING_SAFE_TRANSFER,
+  // ⭐ 2026-12-06 P3b — fv-j7cr 청소년 경로 끝(공유 객체 — 검찰 · 손주와 같은 `voucher-purchase`).
+  VOUCHER_PURCHASE,
 ];
 
 // UF-008 — `card-relief-account` 문자(§51.3 F1 해소 후속)에서 열린다. §51.6 R10 — 신규
