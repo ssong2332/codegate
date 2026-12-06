@@ -50,6 +50,7 @@ import {
   PREMISE_NOTICED_TITLE,
   premiseNoticedText,
   NOTICED_SCAM_TITLE,
+  splitUnder14Notice,
   noticedScamText,
   type NoticedScamView,
   readScreenHeld,
@@ -431,6 +432,8 @@ export default function ReportPage() {
   // UX D-141 (6) — 큰 시계 값(서버 표기 "N초 시점"을 읽은 초 · 다른 꼴이면 null = 시계 0).
   const firstDeceivedSeconds = parseMomentSeconds(firstDeceivedMoment?.timeLabel);
   // §129.6 · D-160 확장 — 속지 않았고 참가자 답이 0인 리포트(`reportTacticsCopy.ts` `isUnansweredReport`).
+  // 만 14세 미만 안내는 맨 위 칸으로 올리고 조언 목록에선 뺀다(2026-12-07).
+  const { notice: under14Notice, rest: adviceList } = splitUnder14Notice(report.preventionAdvice);
   const unanswered = isUnansweredReport(report.wasDeceived, report.userTurnCount);
   const dateLabel = report.createdAt
     ? new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric" }).format(
@@ -562,6 +565,13 @@ export default function ReportPage() {
           <p className="mt-2 text-lg leading-relaxed text-brand-tint">{stageNotice}</p>
         )}
       </div>
+
+      {under14Notice && (
+        <section aria-labelledby="under14-notice-title" className="mx-5 mt-4 rounded-[8px] border border-line bg-white p-[18px]">
+          <h2 id="under14-notice-title" className="text-lg font-bold text-ink">이용 연령 안내</h2>
+          <p className="mt-1 text-lg leading-relaxed text-ink-sub">{under14Notice}</p>
+        </section>
+      )}
 
       {/* AC-009: 한 번도 속지 않은 경우 이를 명시(요약 카드 상단, 색이 아닌 텍스트로). */}
       {!report.wasDeceived && (
@@ -712,7 +722,7 @@ export default function ReportPage() {
             <p className="text-lg font-bold text-ink">다음에 해볼 것</p>
             <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">
               {/* 리포트 검수(2026-10-22) A4 · A5 — 첫 줄과 같은 문장 · 마무리 회고 문장은 건너뛴다. */}
-              {pickNextAction(report.preventionAdvice, firstDeceivedMoment?.correctAction)}
+              {pickNextAction(adviceList, firstDeceivedMoment?.correctAction)}
             </p>
           </div>
         </div>
@@ -885,7 +895,7 @@ export default function ReportPage() {
         </button>
         {expandedSection === "advice" && (
           <section aria-label="개선 영역과 예방 조언" className="motion-reveal flex flex-col gap-2 px-1">
-            {report.preventionAdvice.map((advice) => (
+            {adviceList.map((advice) => (
               <div
                 key={advice}
                 className="flex items-start gap-2.5 rounded-[8px] border border-line bg-white p-4"
