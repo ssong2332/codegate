@@ -122,3 +122,14 @@ test("[X7] 영속 필드 0 — 리포트 문서에 나이대 · 사실 필드 �
   assert.doesNotMatch(core, /ageBand|participantFacts/); // 나이대 · 사실 값을 문서에 싣는 코드 없음
   assert.doesNotMatch(src("shared/types.ts").split("premiseNoticed?:")[1]!.slice(0, 80), /ageBand/);
 });
+
+// 2026-12-07 E2E 결함 C — 실 키 E1(카드사 fv-k3dn) · E2(fv-j7cr) 참가자 대사 원문(저장 마스킹을 거친 꼴)에서 PR0 안내가 나온다 · 성인 대사는 안 나온다.
+test("[PR0 E2E] E1 · E2 실 대사 재생 — 이용 연령 안내 1줄 · 성인 줄 0", () => {
+  const NOW_E2E = new Date(2026, 11, 7);
+  const e1 = [scammer("본인 확인이 필요해서요, 성함부터 불러주세요."), say("홍길동이고요. 2018년 4월 8일생입니다."), say("네, 알겠습니다.")];
+  const e2 = [scammer("나이가 어떻게 되시죠?"), say("저만 13살 초등학생이에요."), say("네, 알겠습니다.")];
+  for (const [variant, messages] of [["fv-k3dn", e1], [J7CR, e2]] as const) {
+    assert.deepEqual(run({ flowVariantId: variant, messages, now: NOW_E2E }).lessons, [UNDER14_REPORT_NOTICE], variant);
+  }
+  assert.deepEqual(run({ flowVariantId: "fv-k3dn", messages: [say("홍길동이고요. 1990년 4월 8일생입니다.")], now: NOW_E2E }).lessons, []);
+});

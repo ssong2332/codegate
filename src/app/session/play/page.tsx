@@ -874,6 +874,8 @@ export default function SessionCallPage() {
   const readOtpCompareCode = useCallback(() => otpCompareCodeFrom(inCallSmsForOtpRef.current), []);
   // 2026-12-06 P2(참가자 상황 반영 설계 D1 · `participantContext.ts`) — 통화 대사에서 읽은 참가자 사실(화면 메모리만 · 저장 0). 다음 통화 시작 요청에 실린다.
   const participantFactsRef = useRef<ParticipantFacts>({});
+  // 2026-12-07 E2E 결함 A — 만 14세 미만 주입을 보낸 통화는 자동 문자 백스톱 0(모델 도구는 GeminiVoiceSession이 declined로 막는다).
+  const under14SentRef = useRef(false);
   const participantContextOn = realtime.credentials?.callLeg?.participantContext === true;
   const participantCardHasAge = cardHasAgeRow(personaCard?.rows);
   const participantVoucherLeg = realtime.credentials?.callLeg?.minorVoucherLeg === true;
@@ -888,6 +890,9 @@ export default function SessionCallPage() {
       readFacts: () => participantFactsRef.current,
       onFacts: (facts: ParticipantFacts) => {
         participantFactsRef.current = facts;
+      },
+      onUnder14: () => {
+        under14SentRef.current = true;
       },
     }),
     [participantContextOn, participantCardHasAge, participantVoucherLeg],
@@ -1403,6 +1408,7 @@ export default function SessionCallPage() {
     if (!sessionId || callMode !== "realtime" || phase !== "live") return;
     // T192 C5(§79.9 E2) — 래치 뒤 문자 백스톱 동결.
     if (isEndLatched(callEndingRef.current)) return;
+    if (under14SentRef.current) return;
     const state = smsBackstopRef.current;
     // §126 — 말하는 도중의 주장이면 응답 중인 사용자 발화까지 센다(모델 도구 경로 `claimedUserTurns`와 같은 값).
     const claimUserTurns = smsClaimPendingRef.current ? Math.max(userTurnCount, smsClaimUserTurnsRef.current) : userTurnCount;

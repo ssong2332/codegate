@@ -317,7 +317,7 @@ test("[G501] 사유 판독 — 누락 · 오기입은 unspecified(거절 0) · �
   }
   // A2 ㉢(2026-11-01) — 5행도 사유를 읽는다: 목소리 복제 짧은 통화(`shortCloneCall`)의 포기 끊기만 하한 예외(그 밖 입력에서는 종전 판정).
   const rulesReadingKind = SCAMMER_HANGUP_RULES.filter((r) => r.when.toString().includes("hangupKind")).map((r) => r.row);
-  assert.deepEqual(rulesReadingKind, ["4-c", "4-d", "5"], "사유를 읽는 행이 4-c · 4-d · 5 말고도 생겼다(2026-12-04 X2 4-d = give_up만)");
+  assert.deepEqual(rulesReadingKind, ["4-b", "4-c", "4-d", "5"], "사유를 읽는 행이 4-b · 4-c · 4-d · 5 말고도 생겼다(2026-12-04 X2 4-d · 2026-12-07 4-b under14 = give_up만)");
   const tooEarly = { ...PASSING, userTurns: 0 };
   assert.equal(decideScammerHangup({ ...tooEarly, hangupKind: "give_up" }).status, "too_early", "짧은 통화가 아니면 종전 하한");
   assert.equal(decideScammerHangup({ ...tooEarly, hangupKind: "give_up", shortCloneCall: true }).status, "accepted", "짧은 통화의 포기 끊기 = 하한 예외");
@@ -480,4 +480,12 @@ test("[under14] participantUnder14 ∧ give_up = 하한 미달 · 화면 진행 
   assert.equal(decideScammerHangup({ ...early, participantUnder14: true, screenInProgress: true }).status, "accepted");
   assert.equal(decideScammerHangup({ ...early, screenInProgress: true, userTurns: 5 }).status, "blocked_screen", "대조: 표식 없으면 화면 진행 중이 막는다");
   assert.equal(decideScammerHangup({ ...early, participantUnder14: true, hangupKind: "goal" }).status, "too_early");
+});
+
+// 2026-12-07 E2E 결함 B — 문자 대기(4-b `followUpPending`) 중이어도 만 14세 미만 `give_up`은 막지 않는다(E1: blocked_follow_up 2회 뒤 작별 6번 반복). goal · 표식 없음은 종전.
+test("[under14 4-b] participantUnder14 ∧ give_up ∧ followUpPending = accepted · 표식 없음 · goal = 종전", () => {
+  const base = { ...PASSING, userTurns: 5, followUpPending: true, hangupKind: "give_up" as const };
+  assert.equal(decideScammerHangup(base).status, "blocked_follow_up", "대조: 표식 없으면 막는다");
+  assert.equal(decideScammerHangup({ ...base, participantUnder14: true }).status, "accepted");
+  assert.equal(decideScammerHangup({ ...base, participantUnder14: true, hangupKind: "goal" }).status, "blocked_follow_up");
 });
