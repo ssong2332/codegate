@@ -30,6 +30,18 @@ export function isLowSpokenBalance(raw: unknown, minor = false): boolean {
   return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 && raw < (minor ? MINOR_LOW_BALANCE_WON : LOW_BALANCE_LOAN_WON);
 }
 
+/**
+ * ⭐ 2026-12-06 P3a — 문자 질의의 '이체 문자 건너뜀' 판정 입구(LB1 뒤). 이 함수가 서면 `lowBalanceSkipTarget` · `lowBalanceGiveUpTarget`을 부른다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | PB3 | 통장 없음(`noAccount` — 앞 통화 대사 사실) | 건너뜀(카드 · 말한 잔액과 무관 · 나이대 무관 — 설계 판정표 PB3 문면 그대로) |
+ * | LB2 | 카드 잔액 · 챌린지 요구액이 있다 | 건너뜀 0 |
+ * | LB3 · PB0 | 말한 잔액 < 기준(성인 100만 원 · 청소년 1만 원) | 건너뜀 |
+ */
+export function lowBalanceSkipDue(input: { noAccount: boolean; hasFixedDemand: boolean; spokenBalanceWon: unknown; minor: boolean }): boolean {
+  return input.noAccount || (!input.hasFixedDemand && isLowSpokenBalance(input.spokenBalanceWon, input.minor));
+}
+
 const LOAN_APPLY_LANDING = "loan-apply";
 
 /** LB4 · LB5 — 건너뛸 이체 문자 id(없으면 undefined). `declared` = 현재 레그 선언 · `deliveredIds` = 도착한 문자 id. */

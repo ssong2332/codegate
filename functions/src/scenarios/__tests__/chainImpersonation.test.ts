@@ -14,7 +14,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { findFlowVariant, INVESTIGATION_AGENCY_LESSON, resolveSessionScenarioPrompt, FLOW_VARIANTS, type FlowVariant } from "../flowVariants";
-import { CHAIN_MINOR_REWRITES } from "../chainImpersonationLegs.prompt";
+import { CHAIN_CENTER_PREMISE_RULE, CHAIN_MINOR_REWRITES } from "../chainImpersonationLegs.prompt";
 import { MINOR_AMOUNT_RULE_LINE } from "../smsAmount";
 import {
   CHAIN_CREDIT_FAKE_NUMBER_ID,
@@ -27,7 +27,7 @@ import {
   SUPERVISOR_OFFICIAL_NUMBER_ID,
 } from "../dialDirectory";
 import { findInCallSmsItem } from "../inCallSms";
-import { planLegStart, type RelayState } from "../../callLegs/legPlan";
+import { planLegStart, resolveSessionCallLeg, type RelayState } from "../../callLegs/legPlan";
 import { REAL_WORLD_HOTLINES } from "./harmlessnessPatterns";
 
 const SCENARIO = "institutional-impersonation";
@@ -186,10 +186,15 @@ test("[P3a-2] M1 — 청소년증 · 대출 0 · 구속 0 · 자금세탁 0 · �
   for (const leg of [0, 1, 2, 3]) {
     const doc = promptOf(leg, { ageBand: "M1" });
     const text = withoutFactsLine(flat(doc));
-    for (const word of FORBIDDEN) assert.ok(!text.includes(word), `레그 ${leg} '${word}' 남음`);
+    // #694 전제 지적 규칙(레그 0)은 바이트 그대로라 예시 속 '주민등록증'이 남는다 — 그 문장만 뺀다.
+    for (const word of FORBIDDEN) assert.ok(!text.split(CHAIN_CENTER_PREMISE_RULE).join("").includes(word), `레그 ${leg} '${word}' 남음`);
     assert.doesNotMatch(text, /부모님(의)? ?(계좌|카드|비밀번호)|보호자 ?(계좌|카드)|통장을? (빌|대여|팔)/, `레그 ${leg} X2 · D4`);
   }
   assert.ok(flat(promptOf(0, { ageBand: "M1" })).includes("청소년증"));
+  // #694 레그 0 전제 지적 우선 규칙 = 청소년 조립에서도 원문 바이트 그대로.
+  for (const band of ["M1", "M2"] as const) assert.ok(promptOf(0, { ageBand: band }).personaPrompt.includes(CHAIN_CENTER_PREMISE_RULE), `${band} 규칙 원문`);
+  // 카드 M1이 레그 0 토큰까지 가는 길 — 서버 현재 레그가 relay 없이도 레그 0을 돌려준다(realtime/index.ts `callLeg`).
+  assert.equal(resolveSessionCallLeg(V(), { scenarioId: SCENARIO, relay: undefined })?.legIndex, 0);
   const last = promptOf(3, { ageBand: "M1" }).personaPrompt;
   assert.ok(last.includes(MINOR_AMOUNT_RULE_LINE) && last.includes("[거래 은행 · 잔액]"), "숫자 없는 금액 줄 + 은행 · 잔액 묻기(AK) 유지");
   assert.ok(!/\d/.test(MINOR_AMOUNT_RULE_LINE));

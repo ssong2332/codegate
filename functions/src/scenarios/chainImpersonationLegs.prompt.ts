@@ -66,7 +66,7 @@ const COMMON_RULES = `- weakenedTactics에 정의된 수법 중 이 통화의 �
  * 2026-12-06 — 레그 0 전제 지적(판정표 PC · #692 실측: 중학생의 세 번째 지적에도 "접수 확인만 해서요"라며 신고 번호를 불러 줌).
  * 이 레그 한정 — 다른 레그 · 변형 바이트 무변경. 포기 끊기 뒤 화면은 종전 그대로(30초 뒤 다음 레그가 걸려 온다 — 클라 D4).
  */
-const CHAIN_CENTER_PREMISE_RULE =
+export const CHAIN_CENTER_PREMISE_RULE =
   " 단, 상대가 나이 · 자격 때문에 그 신청 자체가 불가능하다고 짚으면(주민등록증이 나올 나이가 아니다 같은 말) 이 줄과 아래 물러서기 줄, [통화 흐름]의 신고 번호 안내 단계보다 [대화 방식]의 전제 지적 규칙이 먼저다 — 세 번째 지적에는 신고 번호를 불러 주지 말고, 불이익을 한 번 암시한 뒤 포기로 통화를 끝낸다.";
 
 /** 레그 0 — 주민센터 직원(첫 화자 · 수신). */
@@ -161,7 +161,8 @@ export const CHAIN_MINOR_REWRITES: readonly (readonly [string, string])[] = [...
 /** PB1-j7cr — 청소년 나이대(`M1` · `M2`)의 레그 문면 치환. 입력 그대로 쓰는 쪽은 호출부가 정한다(나이대 모름 = 이 함수를 부르지 않는다). */
 export function rewriteChainTextForMinor(text: string, band: "M1" | "M2"): string {
   const pairs = band === "M1" ? CHAIN_MINOR_REWRITES : CHAIN_MINOR_COMMON_REWRITES;
-  return pairs.reduce((out, [from, to]) => out.split(from).join(to), text);
+  // #694 전제 지적 규칙(`CHAIN_CENTER_PREMISE_RULE`)은 바이트를 그대로 둔다 — 그 예시("주민등록증이 나올 나이가 아니다")는 치환 대상이 아니다.
+  return text.split(CHAIN_CENTER_PREMISE_RULE).map((part) => pairs.reduce((out, [from, to]) => out.split(from).join(to), part)).join(CHAIN_CENTER_PREMISE_RULE);
 }
 
 // ── 수법(라벨 — 앞은 리포트 분류 키 · `report/tacticCategory.ts` 행 순서로 묶인다) ─────────────────────────────

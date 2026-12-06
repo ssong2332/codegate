@@ -79,7 +79,7 @@ export {
 } from "./buildDoc";
 import { cardBalanceWonFrom, custodyRemainingWonFrom, sessionMinorDemandWon, spokenBalanceWonFrom } from "../session/cardBalanceFit";
 import { effectiveParticipantFacts, isMinorAgeBand } from "../callLegs/participantFacts";
-import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
+import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipDue, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { AMOUNT_RULE_EXEMPT } from "../scenarios/smsAmount";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
@@ -272,10 +272,12 @@ export const deliverInCallSms = onCall<
   // ⭐ 2026-12-03 판정표 LB(`lowBalanceSkip.ts` · 사용자 결정 D1 (나)) — 말한 잔액이 적으면 잔액형 이체 문자를 건너뛰고 대출 단계로 넘어가게 한다(세션 기록 1회).
   if (
     !session.lowBalanceSkip?.length && // LB1
-    (noAccount || // PB3 — 통장 없음은 카드 잔액 · 말한 잔액과 무관하게 이체 문자를 건너뛴다
-      (cardBalanceWonFrom(session.personaCard?.items) === undefined &&
-        sessionChallengeCustom(session)?.demandWon === undefined && // LB2
-        isLowSpokenBalance(request.data?.spokenBalanceWon, minorSession))) // LB3 · PB0 — 청소년은 1만 원 미만만 '적음'
+    lowBalanceSkipDue({
+      noAccount, // PB3 — 통장 없음은 카드 잔액 · 말한 잔액과 무관하게 이체 문자를 건너뛴다
+      hasFixedDemand: cardBalanceWonFrom(session.personaCard?.items) !== undefined || sessionChallengeCustom(session)?.demandWon !== undefined, // LB2
+      spokenBalanceWon: request.data?.spokenBalanceWon, // LB3
+      minor: minorSession, // PB0 — 청소년은 1만 원 미만만 '적음'
+    })
   ) {
     const deliveredIds = (await readDeliveredSms(sessionRef)).map((d) => d.smsId);
     const loanSkip = lowBalanceSkipTarget(session.scenarioId, declared, deliveredIds); // LB4 · LB5
