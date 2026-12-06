@@ -50,7 +50,6 @@ import {
   PREMISE_NOTICED_TITLE,
   premiseNoticedText,
   NOTICED_SCAM_TITLE,
-  splitUnder14Notice,
   noticedScamText,
   type NoticedScamView,
   readScreenHeld,
@@ -80,6 +79,7 @@ import {
   pickNextAction,
   REAL_DAMAGE_STEPS,
   REAL_DAMAGE_TITLE,
+  splitUnder14Notice,
 } from "@/lib/report/reportSummaryCopy";
 import {
   readRiskSignals,
