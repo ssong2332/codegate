@@ -59,8 +59,9 @@ test("[읽는 곳] 리포트 · 리플레이는 participantFacts를 읽지 않�
     "callLegs/participantFacts.ts",
     "callLegs/request.ts",
     "guardrails/index.ts",
-    "inCallSms/index.ts", // P3a — 문자 판정(PB0 · PB3)이 유효 사실(카드 나이대 + relay)을 읽는다 · 저장 0
+    "inCallSms/index.ts", // P3a — 문자 판정(PB0 · PB3)이 유효 사실(카드 나이대 + relay)을 읽는다 · 이월 ② — 요청이 실은 판정값은 이미 있는 `relay.participantFacts`에만 적는다(세션 종료 때 삭제)
     "inCallSms/smsGate.ts", // P3b — 문자 선언이 `relay.participantFacts.ageBand`로 안전계좌 ↔ 상품권을 가른다(끊기 · 폴백 · 발송이 같은 relay만 받는다)
+    "inCallSms/types.ts", // 이월 ② — 문자 요청 계약의 판정값 칸(통화 중 처음 밝힌 사실 · enum만)
     "realtime/geminiProvider.ts",
     "realtime/index.ts",
     "realtime/types.ts",

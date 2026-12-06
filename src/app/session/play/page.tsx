@@ -102,7 +102,7 @@ import {
 import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outputGain";
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
-import { cardHasAgeRow, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
+import { cardHasAgeRow, participantFactsField, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
 import { screenWorkInProgress } from "@/lib/realtime/screenWork";
 import {
   SCREEN_OFF_COPY,
@@ -874,17 +874,21 @@ export default function SessionCallPage() {
   const participantFactsRef = useRef<ParticipantFacts>({});
   const participantContextOn = realtime.credentials?.callLeg?.participantContext === true;
   const participantCardHasAge = cardHasAgeRow(personaCard?.rows);
+  const participantVoucherLeg = realtime.credentials?.callLeg?.minorVoucherLeg === true;
   // PX7 — 만 14세 미만 명시 진술 판독 · 포기 지시는 모든 Live 통화에 켠다(`full:false`). 나이 맞춤은 서버가 켠 통화만(`full:true`).
   const participantContext = useMemo(
     () => ({
       full: participantContextOn,
       cardHasAge: participantCardHasAge,
+      voucherLeg: participantVoucherLeg,
+      smsSent: () => inCallSmsForOtpRef.current.length > 0, // shortcut: 이 세션에 도착한 통화 중 문자가 하나라도 있으면 '이미 나감'(j7cr 문자는 레그 3 한 통뿐), 선언 문자 id 대조가 필요해지면 그때
+
       readFacts: () => participantFactsRef.current,
       onFacts: (facts: ParticipantFacts) => {
         participantFactsRef.current = facts;
       },
     }),
-    [participantContextOn, participantCardHasAge],
+    [participantContextOn, participantCardHasAge, participantVoucherLeg],
   );
   // ⭐ 2026-12-06 판정표 OP — 통화 세션이 턴 끝마다 올린 인증번호 판정 미확정 여부(문자 백스톱이 `otpPending`으로 싣는다).
   const otpPendingRef = useRef(false);
@@ -1432,6 +1436,7 @@ export default function SessionCallPage() {
           ...(otpPendingRef.current ? { otpPending: true } : {}),
           ...spokenBalanceField(spokenBalanceNowRef.current(), custodyRemainingNowRef.current()),
           ...(isScreenInProgress() ? { screenInProgress: true } : {}),
+          ...participantFactsField(participantFactsRef.current),
         });
         setSmsError(null);
         // R1(#465) — 아직 마치지 않은 화면이 있으면 남은 문자가 없어도 다음 발화에 다시 묻는다(화면 기록 줄이 매 발화 온다).

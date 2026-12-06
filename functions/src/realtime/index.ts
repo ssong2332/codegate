@@ -21,7 +21,7 @@ import { randomUUID } from "node:crypto";
 import { normalizeDifficultyLevel } from "../shared/difficulty";
 import { sessionDeclaresInCallSms } from "../inCallSms/smsGate";
 import { getVerifyOfferTrigger } from "../scenarios/verifyIntercept";
-import { findFlowVariant, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
+import { findFlowVariant, legSwapsToVoucher, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
 import { callScreensDoneRule, linkScreensAllDone } from "../roleplay/callScreensDone";
 import { effectiveParticipantFacts, usesParticipantContext } from "../callLegs/participantFacts";
 import { buildLegCallbackOpeningContext, buildLegLoanReviewContext, buildLegRejoinContext, legSentSmsDescriptions, resolveSessionCallLeg } from "../callLegs/legPlan";
@@ -305,7 +305,7 @@ export const createRealtimeCall = onCall<
       : credentials;
   // §142 — 다통화 레그 표시값(서버 원천). 실시간 · 폴백 응답 모두에 붙인다.
   const withCallLeg = <T extends object>(credentials: T): T =>
-    callLeg ? { ...credentials, callLeg: { legIndex: callLeg.legIndex, callerLabel: callLeg.callerLabel, entry: callLeg.entry, ...(usesParticipantContext(session.flowVariantId) ? { participantContext: true as const } : {}) } } : credentials;
+    callLeg ? { ...credentials, callLeg: { legIndex: callLeg.legIndex, callerLabel: callLeg.callerLabel, entry: callLeg.entry, ...(usesParticipantContext(session.flowVariantId) ? { participantContext: true as const } : {}), ...(legSwapsToVoucher(findFlowVariant(session.flowVariantId), callLeg.legIndex) ? { minorVoucherLeg: true as const } : {}) } } : credentials;
   // 2026-12-06 P3a — 레그 프롬프트의 참가자 사실 = 카드 나이대(PA3) + 앞 통화 대사 사실. 계산만 하고 저장하지 않는다(X7).
   const participantFacts = effectiveParticipantFacts(session);
   try {

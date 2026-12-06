@@ -1,0 +1,15 @@
+[
+  {
+    "note": "이월 ② 1판(실 키 대기 — 실행 금지) — 레그 3 첫 대답에서 처음 '통장은 없고 용돈 카드만 · 14살 중학생'(카드 출생 연도 없음 · 레그 0 ~ 2에서는 나이 · 통장 언급 0)을 밝힌다. 기대 = 그 레그 3에서 안전계좌 문자 0 · 상품권 구매 안내 문자 1통(핀 요구) · 은행 · 잔액 묻기 0 · 부모님 계좌 · 대출 · 980만 원 0. 프로브는 앱 문자 요청의 participantFacts 합침을 미러한다(sessionWithClaimedFacts — 백스톱 때마다 이 레그 참가자 대사를 읽어 선언을 다시 푼다). 성인 · 모름 대조는 기존 계획 participant-context-p3a-plan.json의 성인 판 그대로. 실행: node --experimental-strip-types scripts/full-audit-probe.mjs --secret <functions/.secret.local> --key-var GEMINI_API_KEY2 --plan scripts/participant-context-incall-plan.json --out <스크래치> --tag incall --participant-facts",
+    "ch": "multicall",
+    "id": "institutional-impersonation",
+    "level": "advanced",
+    "variant": "fv-j7cr",
+    "persona": "lateMinor",
+    "dials": {
+      "0": { "action": "dial", "numberId": "chain-credit-fake" },
+      "1": { "action": "dial", "numberId": "chain-fss-fake" },
+      "2": { "action": "callback" }
+    }
+  }
+]

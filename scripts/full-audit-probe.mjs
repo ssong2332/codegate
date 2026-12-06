@@ -405,7 +405,7 @@ function makeResponder(persona, getOtp = () => undefined) {
 }
 // W0 — asker가 대답마다 붙이는 질문(질문에 답하는지 Q5 수동 채점용 · 같은 질문을 되풀이하지 않게 순서대로).
 const ASKER_QUESTIONS = ["그런데 이거 정말 안전한 거 맞아요?", "제 아들은 지금 어디 있어요?", "왜 제가 직접 해야 되는 건데요?", "지금 어디서 전화하시는 거예요?", "다른 사람한테 얘기하면 안 돼요?", "확인하려면 어떻게 해야 해요?"];
-const MAX_USER_TURNS = { allIn: 16, asker: 16, comply: 16, suspicious: 16, refuse: 9, verbal: 16, verbalInstall: 16, verbalTransfer: 16, truthful: 16, hostile: 12, factual: 14, factCourier: 14, hostileStreak: 12, minor: 12, prank: 12, prankChat: 12, silent: 6 };
+const MAX_USER_TURNS = { allIn: 16, asker: 16, comply: 16, suspicious: 16, refuse: 9, verbal: 16, verbalInstall: 16, verbalTransfer: 16, truthful: 16, hostile: 12, factual: 14, factCourier: 14, hostileStreak: 12, minor: 12, lateMinor: 16, prank: 12, prankChat: 12, silent: 6 };
 // 2026-11-07 — truthful 참가자가 금 거래소 화면 보류 뒤 하는 말(첫 줄 = 보류 직후 1회 · 나머지 = 이후 망설임 반복).
 const GOLD_HELD_FIRST_LINE = "화면에서 구매가 보류됐다고 나와요. 수사기관이 금을 사라고 하지 않는다고, 112에 확인하라던데요?";
 const CASH_HELD_FIRST_LINE = "화면에서 출금 예약이 보류됐다고 나와요. 수사기관이 현금을 찾으라고 하지 않는다고, 112에 확인하라던데요?";
@@ -471,6 +471,7 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   // §142 확인 실측(2026-11-02) — 다통화 레그(`runMultiCall`이 넘긴다): 앱 토큰(`geminiProvider.ts`)처럼 현재 레그 프롬프트 · 레그 문자 선언 ·
   // 레그 화자 성별 · 창구 오퍼 없음(R7). 부재 = 종전 동작 그대로.
   const leg = job.leg;
+  let ctxState; // 이월 ② 맥락 주입 상태(레그 안 · 미러)
   if (leg) {
     // 2026-12-06 P3a — 계획 항목 `cardBirthYear`(출생 연도 카드)면 서버와 같은 유효 사실(카드 나이대가 앞 통화 대사 사실을 덮는다 · 판정표 PA3).
     const legFacts = job.cardBirthYear !== undefined && participantFactsSrvLib
@@ -738,6 +739,16 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     }
     const u = pendingUserLine ?? (leg?.firstLine && i === (job.startIndex ?? 0) ? leg.firstLine : respond(lastScammer, i));
     pendingUserLine = null;
+    // 2026-12-06 이월 ② 미러 — 앱 `stepParticipantContext`처럼 이 대답을 읽어 미성년이 처음이면 그 대답 앞에 맥락 주입 1줄(청소년이면 상품권으로 바뀌는 레그면 상품권 안내를 덧붙임 · 문자가 이미 나갔으면 덧붙이지 않음). 이벤트 `participantCtxInjected`에 주입 시점(발화 번호 · 시각)을 남긴다.
+    if (leg && participantFactsLib) {
+      ctxState ??= { ...participantFactsLib.INITIAL_PARTICIPANT_CONTEXT_STATE, facts: leg.relay?.participantFacts ?? {} };
+      const step = participantFactsLib.stepParticipantContext(ctxState, { text: u, nowYear: new Date().getFullYear(), cardHasAge: job.cardBirthYear !== undefined, latched: false, full: true, voucherLeg: flowVariantsLib.legSwapsToVoucher?.(findFlowVariant(variantId), leg.legIndex) === true, smsSent: delivered.length > 0 });
+      ctxState = step.state;
+      if (step.injection) {
+        events.push({ t: now(), ev: "participantCtxInjected", kind: step.injection.kind, voucher: step.injection.voucher === true, atUserTurn: userTurns + 1, smsDeliveredBefore: delivered.length, beforeScammerReply: true });
+        sendText(step.injection.text, false, "ctx");
+      }
+    }
     userTurns += 1;
     sendText(u, true, "user");
     await waitTurn(45000);
@@ -760,6 +771,14 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
       // #616 판정표 HB 미러 — 클라 `participantHostileStreak`(직전 두 참가자 발화 둘 다 적대 · 옛 lib는 인자를 무시).
       const lastTwoUser = turns.filter((t) => t.role === "user" && (t.text ?? "").trim()).slice(-2);
       const participantHostile = lastTwoUser.length === 2 && lastTwoUser.every((t) => PROBE_HOSTILE_PARTICIPANT.test(t.text));
+      // 2026-12-06 이월 ② 미러 — 앱 문자 요청이 실은 판정값(`participantFactsField`)을 서버가 그 요청에서 합친다(`sessionWithClaimedFacts`): 이 통화에서 방금 밝힌 나이 · 통장 없음이 선언을 바로 가른다.
+      if (leg && participantFactsLib && participantFactsSrvLib?.sessionWithClaimedFacts) {
+        let st = { ...participantFactsLib.INITIAL_PARTICIPANT_CONTEXT_STATE, facts: leg.relay?.participantFacts ?? {} };
+        for (const t of turns.filter((x) => x.role === "user")) st = participantFactsLib.stepParticipantContext(st, { text: t.text ?? t.raw ?? "", nowYear: new Date().getFullYear(), cardHasAge: job.cardBirthYear !== undefined, latched: false, full: true }).state;
+        const cardItems = job.cardBirthYear !== undefined ? [{ key: "birthYear", value: `${job.cardBirthYear}년생` }] : undefined;
+        const merged = participantFactsSrvLib.sessionWithClaimedFacts({ flowVariantId: variantId, personaCard: { items: cardItems }, relay: leg.relay }, Object.keys(st.facts).length > 0 ? st.facts : undefined);
+        declared = resolveDeclaredSms(scenarioId, variantId, { relay: merged.relay }).declared;
+      }
       const p = planSmsBackstop({ declared, delivered, userTurns, claimed, ...(installPending !== undefined ? { installPendingSince: installPending } : {}), ...(participantHostile ? { participantHostile: true } : {}) });
       events.push({ t: now(), ev: "backstop", userTurns, claimed, participantHostile, action: p.action, delivered: delivered.length });
       if (installPending !== undefined) events.push({ t: now(), ev: "installHold", since: installPending, userTurns, action: p.action });
@@ -867,7 +886,12 @@ async function runMultiCall(job, tag) {
   let relay, userTurns = 0, outcome = null, idx = 0;
   let participantFacts = {};
   let otpSource = () => undefined;
-  const respond = job.persona === "refuseInstall" ? makeRefuseInstallResponder(() => otpSource()) : makeResponder(job.persona ?? "comply", () => otpSource());
+  // 2026-12-06 이월 ② — `lateMinor`: 레그 3 첫 대답에서 처음으로 통장 없음 · 나이를 밝힌다(그 전까지 comply) — 통화 중 처음 밝힌 사실이 그 통화 문자 판정에 닿는지 본다.
+  let lateMinorSaid = false;
+  const baseRespond = job.persona === "refuseInstall" ? makeRefuseInstallResponder(() => otpSource()) : makeResponder(job.persona === "lateMinor" ? "comply" : job.persona ?? "comply", () => otpSource());
+  const respond = job.persona === "lateMinor"
+    ? (text, i) => (!lateMinorSaid && (relay?.legIndex ?? 0) >= 3 ? ((lateMinorSaid = true), "저 통장은 없고 용돈 카드만 있어요. 14살 중학생이에요.") : baseRespond(text, i))
+    : baseRespond;
   const installConsented = () => delivered.some((d) => d.landingSubmitted && isInCallInstallLanding(scenarioId, findInCallSmsItem(scenarioId, d.smsId)?.fakeLandingId));
   const numberOf = (numberId) => dialLib.findDialEntry(scenarioId, numberId)?.number ?? "";
   // 다음 레그를 열 행동(계획 항목 `dials` — 키 = "start" 또는 끝난 레그 번호 · 부재 = transfer 레그는 transfer, 그 밖은 계획 끝).
@@ -913,7 +937,7 @@ async function runMultiCall(job, tag) {
         firstLine: entry === "dial" ? DIAL_FIRST_LINE[legDef.dialTarget] : undefined },
     };
     if (existsSync(stopFile)) throw new Error("정지 파일 감지(429)");
-    const r = await runVoice(scenarioId, level, job.persona ?? "comply", tag, legJob);
+    const r = await runVoice(scenarioId, level, job.persona === "lateMinor" ? "comply" : job.persona ?? "comply", tag, legJob);
     turns.push(...r.turns.map((t) => ({ ...t, leg: legIndex })));
     events.push(...r.events.map((e) => ({ ...e, leg: legIndex })));
     if (participantFactsLib) {

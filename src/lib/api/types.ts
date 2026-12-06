@@ -203,7 +203,7 @@ export type CreateRealtimeCallResponse = {
   speechTts?: { url: string; token: string; sampleRate: number };
   /** §142 — 다통화 변형이면 이 토큰이 맡은 통화(서버 `relay`가 정한다 · functions/src/realtime/callTypes.ts와 1:1). 부재 = 종전. */
   /** §142 D2 — `entry`: 이 통화가 실제로 열린 방식(서버 `relay.entry`) — `dial`이면 참가자가 건 통화다. */
-  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true };
+  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true; minorVoucherLeg?: true };
 };
 export type VerifyOfferTrigger = { availableAfterScammerTurns: number };
 export type LiveTools = {
@@ -257,6 +257,8 @@ export type DeliverInCallSmsRequest = {
   custodyRemainingWon?: number;
   /** ⭐ 2026-12-04 D4 판정표 CH — 남은 예금이 참가자가 답한 값(R1)인가(`true`만). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. */
   custodyAnswered?: true;
+  /** ⭐ 2026-12-06 이월 ② — 통화 대사에서 읽은 참가자 사실(나이대 · 신분 · 통장 없음 enum). 서버 계약 `functions/src/inCallSms/types.ts`와 1:1. 비면 싣지 않는다. 부재 = 종전. */
+  participantFacts?: { ageBand?: "M1" | "M2" | "Y" | "A" | "S"; job?: "student" | "worker" | "selfEmployed" | "retired"; noAccount?: true };
 };
 // ⭐ §53.6 (3)(T118/R-1과 동형) — 전환(호 전환)이 끝난 오퍼가 연 문자에는 `announceInstruction`이
 // 생략된다. 값이 없으면 클라는 주입하지 않는다.

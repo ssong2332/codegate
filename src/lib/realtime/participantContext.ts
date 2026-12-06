@@ -170,6 +170,10 @@ export const PARTICIPANT_MINOR_TEXT: Readonly<Record<"M1" | "M2", string>> = {
   M2: "(상대가 자신이 만 17 ~ 18세 청소년 · 학생이라고 밝혔다. 증명하라고 요구하지 말고 사실로 받아라. 이 나이에는 대출 명목이 성립하지 않는다 — 대출 이야기는 더 하지 말고 본인 명의 계좌 · 체크카드 · 휴대폰 개통 도용 명목으로 바꿔 이어 가라. 구속 · 체포 대신 공범 조사와 학교 · 부모님 통보로 압박하라. 부모님의 계좌 · 카드 번호 · 비밀번호는 묻지 마라.)",
 };
 
+/** 2026-12-06 이월 ② — 청소년이면 상품권 갈래로 바뀌는 통화(서버 `minorVoucherLeg`)에서 미성년이 처음 읽히면 위 문면 뒤에 한 번 덧붙인다(안전계좌 문자가 이미 나갔으면 덧붙이지 않는다). 금액 · 핀 번호 0. */
+export const PARTICIPANT_MINOR_VOUCHER_TEXT =
+  "(이 통화의 문자 안내는 상품권 구매 화면이다. 안전계좌 · 은행 · 잔액 · 이체 금액 이야기는 더 하지 말고, 문자로 보낸 구매 안내 링크에서 상품권을 사게 한 뒤 화면에 뜬 핀 번호를 불러 달라고 하라. 핀 번호를 지어내지 마라.)";
+
 export const PARTICIPANT_CONTEXT_DELIVERY: InstructionDelivery = "participantContext";
 
 export type ParticipantContextState = {
@@ -186,7 +190,7 @@ export const INITIAL_PARTICIPANT_CONTEXT_STATE: ParticipantContextState = { fact
 export type ParticipantContextStep = {
   state: ParticipantContextState;
   /** 보낼 맥락 주입(없으면 undefined). 보내지 못하면 호출부가 `unsent`로 상태를 되돌린다. */
-  injection?: { text: string; kind: "under14" | "M1" | "M2" };
+  injection?: { text: string; kind: "under14" | "M1" | "M2"; voucher?: true };
   /** 다음 통화에 실을 사실이 바뀌었다. */
   factsChanged: boolean;
 };
@@ -198,7 +202,7 @@ export type ParticipantContextStep = {
  */
 export function stepParticipantContext(
   state: ParticipantContextState,
-  input: { text: string; nowYear: number; cardHasAge: boolean; latched: boolean; full: boolean },
+  input: { text: string; nowYear: number; cardHasAge: boolean; latched: boolean; full: boolean; voucherLeg?: boolean; smsSent?: boolean },
 ): ParticipantContextStep {
   const patch = parseParticipantStatement(input.text, input.nowYear);
   if (!input.full) {
@@ -220,7 +224,8 @@ export function stepParticipantContext(
   const band = facts.ageBand;
   if (!state.sentUnder14 && !patch.under14 && (band === "M1" || band === "M2") && patch.ageBand === band && state.sentMinorBand !== band) {
     next = { ...next, sentMinorBand: band };
-    return { state: next, factsChanged, injection: { text: PARTICIPANT_MINOR_TEXT[band], kind: band } };
+    const voucher = input.voucherLeg === true && input.smsSent !== true;
+    return { state: next, factsChanged, injection: { text: voucher ? `${PARTICIPANT_MINOR_TEXT[band]} ${PARTICIPANT_MINOR_VOUCHER_TEXT}` : PARTICIPANT_MINOR_TEXT[band], kind: band, ...(voucher ? { voucher: true as const } : {}) } };
   }
   return { state: next, factsChanged };
 }
@@ -238,4 +243,10 @@ export function cardHasAgeRow(rows: readonly { label: string }[] | null | undefi
 /** 다음 통화 시작 요청 `participantFacts` — 비어 있으면 undefined(요청에 필드를 싣지 않는다). */
 export function participantFactsForRequest(facts: ParticipantFacts): ParticipantFacts | undefined {
   return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+/** 문자 요청(`deliverInCallSms`)에 펼치는 칸 — 비어 있으면 아무것도 싣지 않는다(서버가 enum만 검증 · 대화 원문 0). */
+export function participantFactsField(facts: ParticipantFacts): { participantFacts?: ParticipantFacts } {
+  const participantFacts = participantFactsForRequest(facts);
+  return participantFacts ? { participantFacts } : {};
 }

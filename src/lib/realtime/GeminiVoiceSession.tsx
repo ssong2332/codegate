@@ -26,7 +26,7 @@ import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
 import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
 import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
-import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
+import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, participantFactsField, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
 import {
   GEMINI_INPUT_SAMPLE_RATE,
   GEMINI_OUTPUT_SAMPLE_RATE,
@@ -224,7 +224,7 @@ export type GeminiVoiceSessionProps = {
    * `cardHasAge` = 사전 카드에 출생 연도가 있다(PA3 — 대사의 나이는 사실로 읽지 않는다). `readFacts` = 앞 통화들에서 읽은 사실(시작 때 1회) · `onFacts` = 읽은 사실이 바뀌었다(다음 통화 시작 요청에 싣는다).
    * 부재 = 종전(파서 0).
    */
-  participantContext?: { full: boolean; cardHasAge: boolean; readFacts: () => ParticipantFacts; onFacts: (facts: ParticipantFacts) => void };
+  participantContext?: { full: boolean; cardHasAge: boolean; voucherLeg?: boolean; smsSent?: () => boolean; readFacts: () => ParticipantFacts; onFacts: (facts: ParticipantFacts) => void };
   /** ⭐ 2026-12-06 판정표 OP(`otpVerdict.ts` `otpVerdictPending`) — 턴 끝마다 인증번호 판정 미확정 여부를 올린다(부모 백스톱이 `otpPending`으로 싣는다). 부재 = 종전. */
   onOtpPending?: (pending: boolean) => void;
   stopSignal: number;
@@ -918,6 +918,8 @@ export default function GeminiVoiceSession({
             ...spokenBalanceField(handlersRef.current.getSpokenBalanceWon?.(), handlersRef.current.getCustody?.()),
             // ⭐ 2026-12-06 판정표 OP2 — 인증번호 판정 전이면 서버가 거절(실 키 D1 — 두 번째 오답 뒤 출금 예약 문자).
             ...(otpPendingNow(userBuffer) ? { otpPending: true } : {}),
+            // 2026-12-06 이월 ② — 이 통화에서 방금 밝힌 나이 · 통장 없음도 그 통화 문자 판정에 바로 쓴다.
+            ...participantFactsField(participantState.facts),
           });
           // PR-A2(audit-A R1) — 서버 결과 신호는 도구 응답에 섞지 않고, 응답을 **보낸 뒤** 부모에 넘긴다(아래 `toolCall` 처리부).
           if (result.status === "delivered" && result.confirmResultInstruction) {
@@ -1862,9 +1864,11 @@ export default function GeminiVoiceSession({
               cardHasAge: participantCtx.cardHasAge,
               latched: handlersRef.current.isHangupLatched(),
               full: participantCtx.full,
+              voucherLeg: participantCtx.voucherLeg,
+              smsSent: participantCtx.smsSent?.() === true,
             });
             participantState = step.injection && !injectContext(step.injection.text, "participantContext") ? unsentParticipantInjection(participantState, step.state) : step.state;
-            if (step.injection) console.info(LIVE_TURN_LOG_PREFIX, `[P2] 참가자 상황 주입 ${step.injection.kind}`);
+            if (step.injection) console.info(LIVE_TURN_LOG_PREFIX, `[P2] 참가자 상황 주입 ${step.injection.kind}${step.injection.voucher ? " + 상품권 안내" : ""} (${new Date().toISOString()})`);
             if (step.factsChanged) participantCtx.onFacts(participantState.facts);
           }
           // §82.4.2(G543) — 참가자가 말하기 시작했다 = 침묵 넛지 취소.
