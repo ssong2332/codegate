@@ -105,4 +105,9 @@ test("[PC 횟수] 표현이 달라도 한 지적으로 센다 · 두 번째 = �
   assert.equal(/통화|전화/.test(t), false); // 메신저 경로에도 실리므로 마무리 문면은 채널 중립
   // 3차(사용자 결정 (a)) — 실 키 2판에서 둘러대기 예시를 그대로 되풀이 · 돈 맥락에 재사용 ⇒ 둘러대기 예시 문구 0.
   assert.equal(/오히려|할 수 없는 일이 접수/.test(t), false);
+  // 4차(사용자 결정) — 전환 예시는 체크카드 · 휴대폰 명의 도용만. '증명'은 PC6 금지 문구 1곳뿐(예시에 증명 · 신분 낱말 0).
+  const example = t.slice(t.indexOf("한 번만 바꿔 이어 가고("), t.indexOf("), 세 번째"));
+  assert.ok(example.includes("체크카드") && example.includes("휴대폰 명의 도용"), example);
+  assert.equal(/증명|신분/.test(example), false, example);
+  assert.equal(t.split("증명").length - 1, 1);
 });
