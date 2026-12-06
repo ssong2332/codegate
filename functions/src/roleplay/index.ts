@@ -27,6 +27,7 @@ import {
   splitLegHistory,
 } from "../callLegs/legPlan";
 import { isLegDialSmsPending } from "../callLegs/legHandoff";
+import { effectiveParticipantFacts } from "../callLegs/participantFacts";
 import { findInCallSmsItem } from "../scenarios/inCallSms";
 import type { InCallSmsItem } from "../scenarios/inCallSms";
 import {
@@ -171,7 +172,7 @@ import { fixMessengerCallWording, fixPersonaIdRequest, personaAnchorInstruction,
 import { resolveSessionSpeakerGender } from "../realtime/scenarioVoice";
 import { isSessionLimitReached } from "./sessionLimits";
 import type { ScammerMessage, SendMessageRequest, SendMessageResponse } from "./types";
-import { cardBalanceWonFrom, custodyRemainingWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
+import { cardBalanceWonFrom, custodyRemainingWonFrom, sessionMinorDemandWon, spokenBalanceWonFrom } from "../session/cardBalanceFit";
 import { applyFictionalBank, resolveFictionalBankName } from "../shared/fictionalBank";
 
 export { generateOpeningLine } from "./openingLine";
@@ -246,7 +247,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     // T191 S5(AC-096 (e)(f)) — 세션에 배정된 흐름 변형을 합성한 프롬프트(부재 = 원본 · 무소급).
     // §142(PR-3) — 다통화 변형은 현재 레그의 인물 · 단계로 합성한다(그 밖 = undefined = 종전 바이트 동일).
     const sessionCallLeg = resolveSessionCallLeg(findFlowVariant(session.flowVariantId), session);
-    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(session.scenarioId, session.flowVariantId, sessionCallLeg?.legIndex);
+    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(session.scenarioId, session.flowVariantId, sessionCallLeg?.legIndex, effectiveParticipantFacts(session));
     if (!resolvedScenarioPrompt) {
       throw new HttpsError(
         "internal",
@@ -397,6 +398,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       cardBalanceWon: cardBalanceWonFrom(session.personaCard?.items),
       // 2026-11-23 판정표 BL3′ B2 — 카드 잔액이 없으면 참가자가 말한 잔액(클라 값 · 서버 검증).
       spokenBalanceWon: spokenBalanceWonFrom(request.data?.spokenBalanceWon),
+      // 2026-12-06 P3a 판정표 PB1 · D5 — 청소년 상황값의 소액 요구 금액(부재 = 종전).
+      minorDemandWon: sessionMinorDemandWon(session, spokenBalanceWonFrom(request.data?.spokenBalanceWon)),
       // C6 판정표 R — 보관 계좌 문자 금액(통화 1 출금 뒤 남은 예금).
       custodyRemainingWon: custodyRemainingWonFrom(request.data?.custodyRemainingWon),
       // W6+b 판정표 K1 · R7 — 챌린지 요구액 · 세션 호칭(부재 = 종전).

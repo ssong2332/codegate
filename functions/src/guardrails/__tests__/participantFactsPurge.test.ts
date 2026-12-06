@@ -45,7 +45,7 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test("[읽는 곳] 리포트 · 리플레이는 participantFacts를 읽지 않는다 — 읽는 곳은 프롬프트 조립 · 레그 판정 · 요청 판독 · 종료 폐기뿐", () => {
+test("[읽는 곳] 리포트 · 리플레이는 participantFacts를 읽지 않는다 — 읽는 곳은 프롬프트 조립 · 레그 판정 · 요청 판독 · 종료 폐기 · 문자 판정(P3a)뿐", () => {
   const readers = walk(SRC)
     .filter((f) => !f.includes("__tests__"))
     .filter((f) => readFileSync(f, "utf8").includes("participantFacts"))
@@ -57,10 +57,13 @@ test("[읽는 곳] 리포트 · 리플레이는 participantFacts를 읽지 않�
     "callLegs/participantFacts.ts",
     "callLegs/request.ts",
     "guardrails/index.ts",
+    "inCallSms/index.ts", // P3a — 문자 판정(PB0 · PB3)이 유효 사실(카드 나이대 + relay)을 읽는다 · 저장 0
     "realtime/geminiProvider.ts",
     "realtime/index.ts",
     "realtime/types.ts",
+    "roleplay/index.ts", // P3a — 텍스트 폴백 레그 프롬프트도 같은 유효 사실을 쓴다
     "scenarios/flowVariants.ts",
+    "session/cardBalanceFit.ts", // P3a — 청소년 소액 금액(D5) 입력형
     "shared/types.ts",
   ]);
   assert.equal(readers.some((f) => f.startsWith("report/")), false);

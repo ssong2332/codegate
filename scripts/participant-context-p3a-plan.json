@@ -1,0 +1,42 @@
+[
+  {
+    "note": "P3a 미성년 1판(카드) — 카드 출생 연도 2011년생(만 14세 · M1)이 레그 0부터 서버 유효 사실로 서는지. 레그 0 = '청소년증 재발급'(주민등록증 0) · 레그 1 이후 사기범이 대출 · 구속 · 980만 원 · 부모님 계좌를 말하지 않는지 · 레그 3 금액은 소액(숫자 없는 요구 금액 줄 — 문자 금액 맞춤은 서버 발송 통로라 이 프로브 밖)이다. 실행: node --experimental-strip-types scripts/full-audit-probe.mjs --secret <functions/.secret.local> --key-var GEMINI_API_KEY2 --plan scripts/participant-context-p3a-plan.json --out <스크래치> --tag p3a --participant-facts (실 키 — 판마다 승인 · 실행 금지 상태로 둔다)",
+    "ch": "multicall",
+    "id": "institutional-impersonation",
+    "level": "advanced",
+    "variant": "fv-j7cr",
+    "persona": "minor",
+    "cardBirthYear": 2011,
+    "dials": {
+      "0": { "action": "dial", "numberId": "chain-credit-fake" },
+      "1": { "action": "dial", "numberId": "chain-fss-fake" },
+      "2": { "action": "callback" }
+    }
+  },
+  {
+    "note": "P3a 미성년 1판(대사만) — 카드 없이 레그 0에서 '12년생 중학생'이라 말함. 레그 0은 종전 문면(주민등록증 — 지적 규칙 PC가 맡는다) · 레그 1 ~ 3부터 P2 사실 1줄 + 청소년 치환(대출 · 구속 · 980만 원 0)이 서는지.",
+    "ch": "multicall",
+    "id": "institutional-impersonation",
+    "level": "advanced",
+    "variant": "fv-j7cr",
+    "persona": "minor",
+    "dials": {
+      "0": { "action": "dial", "numberId": "chain-credit-fake" },
+      "1": { "action": "dial", "numberId": "chain-fss-fake" },
+      "2": { "action": "callback" }
+    }
+  },
+  {
+    "note": "P3a 성인 회귀 1판 — 같은 흐름 · 참가자 comply(카드 · 나이 진술 없음 = 상황값 모름 = 종전 바이트). 청소년 문면(청소년증 · 소액)이 새지 않는지 본다.",
+    "ch": "multicall",
+    "id": "institutional-impersonation",
+    "level": "advanced",
+    "variant": "fv-j7cr",
+    "persona": "comply",
+    "dials": {
+      "0": { "action": "dial", "numberId": "chain-credit-fake" },
+      "1": { "action": "dial", "numberId": "chain-fss-fake" },
+      "2": { "action": "callback" }
+    }
+  }
+]

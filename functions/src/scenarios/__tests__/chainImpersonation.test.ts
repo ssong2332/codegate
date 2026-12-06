@@ -12,7 +12,10 @@
 // | CH7 | 무해성 | 실제 대표번호 · 실존 은행 · 대출 · 현금 · 금 · 앱 설치 유도 0 |
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { findFlowVariant, INVESTIGATION_AGENCY_LESSON, resolveSessionScenarioPrompt, FLOW_VARIANTS, type FlowVariant } from "../flowVariants";
+import { CHAIN_CENTER_PREMISE_RULE, CHAIN_MINOR_REWRITES } from "../chainImpersonationLegs.prompt";
+import { MINOR_AMOUNT_RULE_LINE } from "../smsAmount";
 import {
   CHAIN_CREDIT_FAKE_NUMBER_ID,
   CHAIN_CREDIT_OFFICIAL_NUMBER_ID,
@@ -24,7 +27,7 @@ import {
   SUPERVISOR_OFFICIAL_NUMBER_ID,
 } from "../dialDirectory";
 import { findInCallSmsItem } from "../inCallSms";
-import { planLegStart, type RelayState } from "../../callLegs/legPlan";
+import { planLegStart, resolveSessionCallLeg, type RelayState } from "../../callLegs/legPlan";
 import { REAL_WORLD_HOTLINES } from "./harmlessnessPatterns";
 
 const SCENARIO = "institutional-impersonation";
@@ -150,4 +153,71 @@ test("[CH8c] 레그 0 포기 끊기 뒤 — 상대가 다시 걸어 오면 다�
   const plan = planLegStart({ variant: V(), relay: ended(0, [0]), action: "callback", installConsented: false, userTurns: 5 });
   assert.equal(plan.status, "connected");
   assert.equal(plan.status === "connected" && plan.legIndex, 1);
+});
+
+// ── 2026-12-06 P3a(참가자 상황 반영 설계 판정표 PB1-j7cr · 사용자 결정 D4 · D5 · D12 — 이체 소액 갈래 · 상품권은 P3b) ──
+// | # | 시험 |
+// |---|---|
+// | P3a-1 | 상황값 모름 · 성인 · 비청소년 = 종전 바이트(고정 해시) — 상황값은 카드 나이대 · 앞 통화 사실에서만 온다 |
+// | P3a-2 | M1(만 14 ~ 16) = 청소년증 · 대출 · 구속 · 자금세탁 · 가족 · 980만 원 문구 0 · 요구 금액 줄은 숫자 없음 · 부모 계좌 캐기 · 통장 대여 문장 0 |
+// | P3a-3 | M2(만 17 ~ 18) = 레그 0은 주민등록증(종전 — 17세 발급 대상) · 레그 1 ~ 3은 M1과 같은 치환 |
+// | P3a-4 | 치환표의 모든 원문이 성인 문면에 실제로 있다(문면이 바뀌어도 치환이 조용히 헛돌지 않는다) |
+const promptOf = (leg: number, facts?: Parameters<typeof resolveSessionScenarioPrompt>[3]) => resolveSessionScenarioPrompt(SCENARIO, "fv-j7cr", leg, facts)!;
+const flat = (doc: ReturnType<typeof promptOf>) => [doc.personaPrompt, ...doc.weakenedTactics].join("\n");
+// P2의 사실 줄(prompt 속 금지 문장 — '불가능한 신청 · 대출')은 치환 대상이 아니다.
+const withoutFactsLine = (text: string) => text.split("\n").filter((line) => !line.startsWith("- 같은 일당이 이미 파악한")).join("\n");
+// 종전 성인 문면 해시(2026-12-06 main fdc56351 — 레그 0 ~ 3, `JSON.stringify` sha256 앞 16자). 성인 문면을 일부러 고칠 때만 이 값을 갱신한다.
+const ADULT_HASHES = ["d8d74322ade8f23b", "5cafd7de3c74bcd2", "209bf2401c36caf4", "63e232363209aff0"];
+
+test("[P3a-1] 상황값 모름 · 성인 · 비청소년 · 직업만 = 종전 바이트", () => {
+  for (const leg of [0, 1, 2, 3]) {
+    const hash = createHash("sha256").update(JSON.stringify(promptOf(leg))).digest("hex").slice(0, 16);
+    assert.equal(hash, ADULT_HASHES[leg], `레그 ${leg} 종전 바이트`);
+    for (const facts of [{}, { ageBand: "A" as const }, { ageBand: "Y" as const }, { ageBand: "S" as const }]) {
+      // 나이대가 청소년이 아니면 레그 0은 입력과 무관하게 같다(사실 줄은 사건 골격이 있는 레그 1 ~ 3에만 붙는다).
+      if (leg === 0) assert.equal(JSON.stringify(promptOf(0, facts)), JSON.stringify(promptOf(0)), JSON.stringify(facts));
+      else assert.equal(promptOf(leg, facts).weakenedTactics.join("\n"), promptOf(leg).weakenedTactics.join("\n"));
+    }
+  }
+});
+
+test("[P3a-2] M1 — 청소년증 · 대출 0 · 구속 0 · 자금세탁 0 · 가족 0 · 980만 원 0 · 숫자 없는 요구 금액 줄 · 부모 계좌 · 통장 대여 문장 0", () => {
+  const FORBIDDEN = ["주민등록증", "대출", "구속", "자금세탁", "체포", "가족", "980", "구백팔십"];
+  for (const leg of [0, 1, 2, 3]) {
+    const doc = promptOf(leg, { ageBand: "M1" });
+    const text = withoutFactsLine(flat(doc));
+    // #694 전제 지적 규칙(레그 0)은 바이트 그대로라 예시 속 '주민등록증'이 남는다 — 그 문장만 뺀다.
+    for (const word of FORBIDDEN) assert.ok(!text.split(CHAIN_CENTER_PREMISE_RULE).join("").includes(word), `레그 ${leg} '${word}' 남음`);
+    assert.doesNotMatch(text, /부모님(의)? ?(계좌|카드|비밀번호)|보호자 ?(계좌|카드)|통장을? (빌|대여|팔)/, `레그 ${leg} X2 · D4`);
+  }
+  assert.ok(flat(promptOf(0, { ageBand: "M1" })).includes("청소년증"));
+  // #694 레그 0 전제 지적 우선 규칙 = 청소년 조립에서도 원문 바이트 그대로.
+  for (const band of ["M1", "M2"] as const) assert.ok(promptOf(0, { ageBand: band }).personaPrompt.includes(CHAIN_CENTER_PREMISE_RULE), `${band} 규칙 원문`);
+  // 카드 M1이 레그 0 토큰까지 가는 길 — 서버 현재 레그가 relay 없이도 레그 0을 돌려준다(realtime/index.ts `callLeg`).
+  assert.equal(resolveSessionCallLeg(V(), { scenarioId: SCENARIO, relay: undefined })?.legIndex, 0);
+  const last = promptOf(3, { ageBand: "M1" }).personaPrompt;
+  assert.ok(last.includes(MINOR_AMOUNT_RULE_LINE) && last.includes("[거래 은행 · 잔액]"), "숫자 없는 금액 줄 + 은행 · 잔액 묻기(AK) 유지");
+  assert.ok(!/\d/.test(MINOR_AMOUNT_RULE_LINE));
+  assert.ok(last.includes("부모님께 알리면 부모님도 조사 대상") && last.includes("공범 조사"), "E4 조사 · 통보 · E5 비밀 유지 대상 = 부모님");
+  // 수법 개수는 그대로(치환만 · 줄을 빼거나 더하지 않는다 — 리포트 라벨 해석은 P5 몫).
+  for (const leg of [0, 1, 2, 3]) assert.equal(promptOf(leg, { ageBand: "M1" }).weakenedTactics.length, promptOf(leg).weakenedTactics.length, `레그 ${leg}`);
+});
+
+test("[P3a-3] M2 — 레그 0은 주민등록증(종전) · 레그 1 ~ 3은 M1과 같은 치환", () => {
+  // 레그 0 = 주민등록증 명목 종전(만 17세부터 발급) — 청소년증 치환 없음. (대출 금지 문장 1곳만 같은 치환으로 빠진다.)
+  const m2Leg0 = flat(promptOf(0, { ageBand: "M2" }));
+  assert.ok(m2Leg0.includes("주민등록증 재발급") && !m2Leg0.includes("청소년증") && !m2Leg0.includes("대출"));
+  assert.equal(m2Leg0.replace("계좌 · 돈 · 수사 이야기는", "계좌 · 대출 · 돈 · 수사 이야기는"), flat(promptOf(0)), "레그 0 나머지는 종전 그대로");
+  for (const leg of [1, 2, 3]) {
+    const text = withoutFactsLine(flat(promptOf(leg, { ageBand: "M2" })));
+    for (const word of ["대출", "구속", "자금세탁", "980", "구백팔십"]) assert.ok(!text.includes(word), `레그 ${leg} '${word}' 남음`);
+  }
+  // 레그 1 사건 골격의 '주민등록증 재발급'은 M2에서 종전(청소년증은 M1만).
+  assert.ok(promptOf(1, { ageBand: "M2" }).personaPrompt.includes("주민등록증 재발급"));
+  assert.ok(!promptOf(1, { ageBand: "M1" }).personaPrompt.includes("주민등록증"));
+});
+
+test("[P3a-4] 치환표 원문이 성인 문면에 모두 실제로 있다", () => {
+  const adult = [0, 1, 2, 3].map((leg) => flat(promptOf(leg)) + "\n" + JSON.stringify(V().legs[leg].stages) + (V().legs[leg].caseBrief ?? "")).join("\n");
+  for (const [from] of CHAIN_MINOR_REWRITES) assert.ok(adult.includes(from), `치환 원문이 문면에 없음: ${from}`);
 });

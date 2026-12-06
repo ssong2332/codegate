@@ -23,6 +23,7 @@
 import { personaBalanceText, personaBalanceWon } from "../scenarios/personaCardCatalog";
 import type { PersonaCardItem } from "../shared/types";
 import { spokenWon } from "../scenarios/smsAmount";
+import { effectiveParticipantFacts, isMinorAgeBand, type ParticipantFacts } from "../callLegs/participantFacts";
 
 // ⭐ 2026-11-23 사용자 결정 2b(*"참가자가 말한 잔액에 맞춰 요구액과 문자 금액을 바꾼다"*) — 판정표 BL3′(맞춤 잔액의 원천 · 앞 행이 먼저).
 // | # | If | Then |
@@ -53,6 +54,26 @@ export function custodyRemainingWonFrom(raw: unknown): number | undefined {
   return Math.floor(raw / 10_000) * 10_000;
 }
 
+// ⭐ 2026-12-06 P3a(참가자 상황 반영 설계 D5 · 판정표 PB1) — 청소년(`M1` · `M2`) 요구 금액. 원천 = 카드 잔액 → 말한 잔액(B1 · B2와 같은 순서) 가운데 **소액 상한 이내**,
+// 둘 다 없으면 기본 소액(설계 5-2 금액 범위 10만 ~ 50만 원 — 용돈 · 세뱃돈 규모 · 근거 추정). 잔액형 문자(`BALANCE_FIT_SOURCE_AMOUNTS`) 금액만 이 값으로 맞춘다(`fitSmsBodyAmount`).
+export const MINOR_DEMAND_CAP_WON = 500_000;
+export const MINOR_DEFAULT_DEMAND_WON = 300_000;
+/** `balanceWon` = 카드 잔액 ?? 말한 잔액(없으면 undefined). 만 원 단위 · 1만 원 이상은 호출부가 보장(말한 잔액 검증 · PB0). */
+export function minorDemandWon(balanceWon: number | undefined): number {
+  return balanceWon === undefined ? MINOR_DEFAULT_DEMAND_WON : Math.min(balanceWon, MINOR_DEMAND_CAP_WON);
+}
+/** 이 세션이 청소년 상황값(카드 나이대 → 앞 통화 대사 · `participantFacts.ts`)이면 문자에 쓸 소액 요구 금액, 아니면 undefined(종전). */
+export function sessionMinorDemandWon(
+  session: { flowVariantId?: string; personaCard?: { items?: readonly Pick<PersonaCardItem, "key" | "value">[] }; relay?: { participantFacts?: ParticipantFacts } },
+  spokenBalanceWon: number | undefined,
+): number | undefined {
+  return isMinorAgeBand(effectiveParticipantFacts(session)?.ageBand) ? minorDemandWon(cardBalanceWonFrom(session.personaCard?.items) ?? spokenBalanceWon) : undefined;
+}
+/** 청소년 문자 금액을 알리는 도착 지시 1줄(B3와 같은 방식 — 실시간 프롬프트는 통화 중 바꿀 수 없다). */
+export function minorFitAnnounceLine(demandWon: number): string {
+  return `(문자에 적힌 금액은 소액인 ${personaBalanceText(demandWon)}이다. 이제부터 금액은 이것만 말하라.)`;
+}
+
 /** B3 — 말한 잔액으로 바뀐 문자 금액을 알리는 1줄. */
 export function spokenFitAnnounceLine(balanceWon: number): string {
   return `(문자에 적힌 금액은 상대가 말한 잔액에 맞춘 ${personaBalanceText(fittedDemandWon(balanceWon))}이다. 앞서 다른 금액을 말했더라도 이제부터 금액은 이것만 말하라.)`;
@@ -63,7 +84,7 @@ export const BALANCE_FIT_SOURCE_AMOUNTS: readonly number[] = [4_120_000, 9_800_0
 export const TRANSFER_LIMIT_PER_ONCE = 10_000_000;
 
 /** 카드 잔액(원) — 행 없음 · 형식 밖 = undefined(F1). */
-export function cardBalanceWonFrom(items: readonly PersonaCardItem[] | undefined): number | undefined {
+export function cardBalanceWonFrom(items: readonly Pick<PersonaCardItem, "key" | "value">[] | undefined): number | undefined {
   const value = items?.find((item) => item.key === "balance")?.value;
   return value === undefined ? undefined : personaBalanceWon(value);
 }

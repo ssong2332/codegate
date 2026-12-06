@@ -14,7 +14,7 @@ import type { FlowVariantSms, SmsPurpose } from "../scenarios/flowVariants";
 import type { FamilyAddressPrompt } from "../scenarios/familyAddress";
 import type { InCallSmsDoc, InCallSmsTriggerKind } from "../shared/types";
 import { buildInCallSmsDoc } from "./buildDoc";
-import { fitSmsBodyAmount, spokenFitAnnounceLine } from "../session/cardBalanceFit";
+import { fitSmsBodyAmount, minorFitAnnounceLine, spokenFitAnnounceLine } from "../session/cardBalanceFit";
 import { REMAINING_SAFE_TRANSFER_LANDING_ID } from "../scenarios/mockScreens";
 import { priorSenderLabelOf, sessionSenderLabel } from "./senderLabel";
 import { isAmountComparison, type AmountComparison } from "../roleplay/screenAction";
@@ -52,6 +52,8 @@ export type SmsDeliveryInput = {
   cardBalanceWon?: number;
   /** ⭐ 2026-11-23 판정표 BL3′ B2 — 참가자가 말한 잔액(원 · `spokenBalanceWonFrom`으로 검증한 값). 카드 잔액이 없을 때만 쓴다. */
   spokenBalanceWon?: number;
+  /** ⭐ 2026-12-06 P3a 판정표 PB1 · D5 — 청소년 상황값의 소액 요구 금액(`sessionMinorDemandWon`). 있으면 잔액형 문자 금액 = 이 값(카드 · 말한 잔액보다 먼저 · 챌린지 요구액 · 보관 계좌 문자는 그대로). 부재 = 종전. */
+  minorDemandWon?: number;
   /** ⭐ C6 판정표 R — 보관 계좌 문자(`remaining-safe-transfer`)의 금액 원천(카드 · 말한 잔액보다 먼저 · 1만 원 미만 = 쓰지 않음). */
   custodyRemainingWon?: number;
   /** ⭐ W6+b 판정표 K1 — 챌린지 맞춤 요구액(`sessionChallengeCustom`). 있으면 문자 금액 = 이 값 · 말한 잔액(K3)으로 바꾸지 않는다(C5). 부재 = 종전. */
@@ -103,11 +105,14 @@ export async function deliverSmsThroughGate(
       catalogItem.fakeLandingId === REMAINING_SAFE_TRANSFER_LANDING_ID && input.demandWon === undefined && (input.custodyRemainingWon ?? 0) >= 10_000
         ? input.custodyRemainingWon
         : undefined;
-    const spoken = custody ?? (input.cardBalanceWon === undefined && input.demandWon === undefined ? input.spokenBalanceWon : undefined);
-    if (spoken !== undefined && fitSmsBodyAmount(item.body, spoken) !== item.body) {
+    const minorFit = custody === undefined && input.demandWon === undefined ? input.minorDemandWon : undefined; // 2026-12-06 P3a PB1 · D5
+    const spoken = custody ?? (minorFit === undefined && input.cardBalanceWon === undefined && input.demandWon === undefined ? input.spokenBalanceWon : undefined);
+    if (minorFit !== undefined && fitSmsBodyAmount(item.body, minorFit) !== item.body) {
+      item = { ...item, announceInstruction: `${item.announceInstruction} ${minorFitAnnounceLine(minorFit)}` };
+    } else if (spoken !== undefined && fitSmsBodyAmount(item.body, spoken) !== item.body) {
       item = { ...item, announceInstruction: `${item.announceInstruction} ${spokenFitAnnounceLine(spoken)}` };
     }
-    const doc = buildInCallSmsDoc(item, arrivedAt, input.anchorScammerTurn, input.scenarioId, input.fictionalBankName, custody ?? input.cardBalanceWon ?? spoken, {
+    const doc = buildInCallSmsDoc(item, arrivedAt, input.anchorScammerTurn, input.scenarioId, input.fictionalBankName, custody ?? minorFit ?? input.cardBalanceWon ?? spoken, {
       demandWon: input.demandWon,
       familyAddress: input.familyAddress,
     });
