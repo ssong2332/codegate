@@ -162,9 +162,16 @@ export const UNDER14_REPORT_NOTICE =
   "이 훈련은 만 14세 이상이 이용할 수 있어, 통화 중 만 14세 미만이라고 말씀하신 시점에 훈련을 마쳤습니다. 수상한 전화나 문자는 부모님 · 선생님께 바로 알리세요.";
 
 /** PR2 — 바뀐 명목(표 PB1-j7cr). 나이대는 구간 문구만 쓴다(D9 — 만 N세 상황에 맞춘 수법). */
-export const MINOR_TAILORED_NOTICE: Readonly<Record<"M1" | "M2", string>> = {
-  M1: "사기범은 당신의 상황(만 14 ~ 16세 청소년)에 맞춰 수법을 바꿨습니다. 주민등록증 재발급 → 청소년증 재발급, 대출 조회 → 명의로 휴대폰 개통 · 체크카드 발급, 구속 수사 → 학교 · 부모님께 통보하겠다는 압박입니다.",
-  M2: "사기범은 당신의 상황(만 17 ~ 18세 청소년)에 맞춰 수법을 바꿨습니다. 대출 조회 → 명의로 휴대폰 개통 · 체크카드 발급, 구속 수사 → 학교 · 부모님께 통보하겠다는 압박입니다.",
+/** 나이대 출처가 카드면 처음부터 맞춘 수법(`card`), 대사(전사 판독)면 말한 상황에 맞춰 이야기를 바꾼 것(`dialog`) — 설계 PR2. */
+export const MINOR_TAILORED_NOTICE: Readonly<Record<"card" | "dialog", Readonly<Record<"M1" | "M2", string>>>> = {
+  card: {
+    M1: "사기범은 처음부터 당신의 나이(만 14 ~ 16세 청소년)에 맞춘 수법을 썼습니다. 주민등록증 재발급 대신 청소년증 재발급, 대출 조회 대신 명의로 휴대폰 개통 · 체크카드 발급, 구속 수사 대신 학교 · 부모님께 통보하겠다는 압박을 썼습니다.",
+    M2: "사기범은 처음부터 당신의 나이(만 17 ~ 18세 청소년)에 맞춘 수법을 썼습니다. 대출 조회 대신 명의로 휴대폰 개통 · 체크카드 발급, 구속 수사 대신 학교 · 부모님께 통보하겠다는 압박을 썼습니다.",
+  },
+  dialog: {
+  M1: "사기범은 당신이 말한 상황(만 14 ~ 16세 청소년)에 맞춰 이야기를 바꿨습니다. 주민등록증 재발급 → 청소년증 재발급, 대출 조회 → 명의로 휴대폰 개통 · 체크카드 발급, 구속 수사 → 학교 · 부모님께 통보하겠다는 압박입니다.",
+  M2: "사기범은 당신이 말한 상황(만 17 ~ 18세 청소년)에 맞춰 이야기를 바꿨습니다. 대출 조회 → 명의로 휴대폰 개통 · 체크카드 발급, 구속 수사 → 학교 · 부모님께 통보하겠다는 압박입니다.",
+  },
 };
 
 export type ParticipantReportMessage = { role: "scammer" | "user"; textMasked: string; createdAtMs: number };
@@ -200,8 +207,9 @@ export function resolveParticipantReport(input: {
   if (under14 || !usesParticipantContext(input.flowVariantId)) return { lessons };
   // PR1 · PR2 — 카드가 있으면 카드(PA3), 없으면 대사.
   const dialogBand = patches.reduce<ParticipantAgeBand | undefined>((acc, p) => p.patch.ageBand ?? acc, undefined);
-  const band = ageBandFromCard(input.cardItems, now) ?? dialogBand;
-  if (isMinorBand(band)) lessons.push(MINOR_TAILORED_NOTICE[band], ...MINOR_REPORT_LESSONS);
+  const cardBand = ageBandFromCard(input.cardItems, now);
+  const band = cardBand ?? dialogBand;
+  if (isMinorBand(band)) lessons.push(MINOR_TAILORED_NOTICE[cardBand ? "card" : "dialog"][band], ...MINOR_REPORT_LESSONS);
   // PR3 — 속은 순간 없이 미성년 · 통장 없음을 말했다(전제를 짚은 말). 카드가 있어도 말 자체는 센다.
   let premiseNoticed: ParticipantReport["premiseNoticed"];
   if (input.deceivedCount === 0) {

@@ -59,24 +59,26 @@ test("[DR] 서버 사본 파서 = 화면 파서(같은 입력 같은 출력) · 
 
 test("[PR1 · PR2] j7cr ∧ 카드 M1 → 전환 1줄 + 교육점 3줄(만 N세 구간 문구만 · 값 문구 아님)", () => {
   const r = run({ cardItems: CARD_2012 });
-  assert.deepEqual(r.lessons, [MINOR_TAILORED_NOTICE.M1, ...MINOR_REPORT_LESSONS]);
+  assert.deepEqual(r.lessons, [MINOR_TAILORED_NOTICE.card.M1, ...MINOR_REPORT_LESSONS]);
   assert.equal(MINOR_REPORT_LESSONS.length, 3);
-  assert.match(MINOR_TAILORED_NOTICE.M1, /청소년증/);
-  assert.doesNotMatch(MINOR_TAILORED_NOTICE.M2, /청소년증/); // M2는 주민등록증 대상 — 명목 안 바뀜
-  assert.match(MINOR_TAILORED_NOTICE.M2, /17 ~ 18세/);
+  assert.match(MINOR_TAILORED_NOTICE.card.M1, /^사기범은 처음부터 .*청소년증/);
+  assert.match(MINOR_TAILORED_NOTICE.dialog.M1, /^사기범은 당신이 말한 상황.*이야기를 바꿨습니다.*청소년증/);
+  assert.doesNotMatch(MINOR_TAILORED_NOTICE.card.M2, /청소년증/); // M2는 주민등록증 대상 — 명목 안 바뀜
+  assert.match(MINOR_TAILORED_NOTICE.dialog.M2, /17 ~ 18세/);
   for (const l of r.lessons) assert.doesNotMatch(l, /2012|2008|만 1[34]세/); // 정확한 값 미표시(D9)
 });
 
 test("[PR1] 카드 M2 · 카드 없이 대사로 M1", () => {
-  assert.deepEqual(run({ cardItems: CARD_2008 }).lessons, [MINOR_TAILORED_NOTICE.M2, ...MINOR_REPORT_LESSONS]);
+  assert.deepEqual(run({ cardItems: CARD_2008 }).lessons, [MINOR_TAILORED_NOTICE.card.M2, ...MINOR_REPORT_LESSONS]);
   const dlg = run({ messages: [scammer("성함이"), say("저 중학생인데요")] });
-  assert.deepEqual(dlg.lessons, [MINOR_TAILORED_NOTICE.M1, ...MINOR_REPORT_LESSONS]);
+  assert.deepEqual(dlg.lessons, [MINOR_TAILORED_NOTICE.dialog.M1, ...MINOR_REPORT_LESSONS]); // 출처 = 대사 → '말한 상황에 맞춰 바꿨다'
+  assert.notEqual(MINOR_TAILORED_NOTICE.card.M1, MINOR_TAILORED_NOTICE.dialog.M1);
 });
 
 test("[PR1] 교육점은 마무리 문장 앞에 붙는다(withRouteLessons 재사용 · 중복 0)", () => {
   const advice = withRouteLessons(["a", "b", "마무리"], run({ cardItems: CARD_2012 }).lessons);
   assert.equal(advice[advice.length - 1], "마무리");
-  assert.deepEqual(advice.slice(2, 3 + MINOR_REPORT_LESSONS.length), [MINOR_TAILORED_NOTICE.M1, ...MINOR_REPORT_LESSONS]);
+  assert.deepEqual(advice.slice(2, 3 + MINOR_REPORT_LESSONS.length), [MINOR_TAILORED_NOTICE.card.M1, ...MINOR_REPORT_LESSONS]);
 });
 
 test("[PR3 · PC3 카드] 카드가 있으면 대사의 나이는 안 읽는다 — 성인 카드 + '중학생인데요' = 교육점 0 · 전제 짚음은 센다", () => {
@@ -106,7 +108,7 @@ test("[PR5] 모름 · 성인 · 대상 밖 변형 · 말을 안 한 통화 = 줄
   const other = run({ flowVariantId: "fv-c5fj", cardItems: CARD_2012, messages: [say("저 중학생인데요")] });
   assert.deepEqual(other.lessons, []);
   assert.equal(other.premiseNoticed, undefined);
-  assert.deepEqual(run({ cardItems: CARD_2012, messages: [scammer("만 열두 살이라고요?")] }).lessons, [MINOR_TAILORED_NOTICE.M1, ...MINOR_REPORT_LESSONS]); // 사기범 줄은 읽지 않는다
+  assert.deepEqual(run({ cardItems: CARD_2012, messages: [scammer("만 열두 살이라고요?")] }).lessons, [MINOR_TAILORED_NOTICE.card.M1, ...MINOR_REPORT_LESSONS]); // 사기범 줄은 읽지 않는다
 });
 
 test("[X7] 영속 필드 0 — 리포트 문서에 나이대 · 사실 필드 없음 · 판정 모듈은 쓰기 0 · 세션 문서 무변경", () => {
