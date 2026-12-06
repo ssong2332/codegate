@@ -89,7 +89,8 @@ export const PERSONA_CARD_LABELS: Readonly<Record<PersonaCardKey, string>> = {
  */
 export const PERSONA_CARD_INPUT_KEYS_BY_KIND: Readonly<Record<PersonaCardKind, readonly PersonaCardKey[]>> = {
   // 2026-11-09 사용자 결정 — 기관형(은행 사칭 포함)에 거래 은행 · 통장 잔액(`session/personaCard.ts` 판정표 BK · BL). 협박형 = 0(BK6 · BL4).
-  identity: ["name", "birthYear", "birthDate", "region", "bank", "balance"],
+  // 2026-12-06 참가자 상황 반영 P6(설계 D8) — 기관형에도 하는 일(학생 포함)을 받는다.
+  identity: ["name", "birthYear", "birthDate", "region", "job", "bank", "balance"],
   "self-threat": ["name", "birthYear", "birthDate", "region", "job"],
   "child-threat": ["childName", "childGrade", "childAcademy"],
 };
@@ -98,7 +99,7 @@ export const PERSONA_CARD_INPUT_KEYS_BY_KIND: Readonly<Record<PersonaCardKind, r
  * §93 고정 선택지(UX D-136 — 자유 입력 0 = 실명 학교 · 학원 · 회사 0). 값이 곧 카드 값이고 프롬프트에도 그대로 실린다.
  * ⚠️ 클라 `src/lib/personacard/personaCardInput.ts`의 같은 이름 목록과 같아야 한다(`personaCardInput.test.ts` 소스 대조).
  */
-export const PERSONA_JOB_OPTIONS: readonly string[] = ["회사원", "공무원", "교사", "자영업자", "의료인", "군인", "프리랜서"];
+export const PERSONA_JOB_OPTIONS: readonly string[] = ["회사원", "공무원", "교사", "자영업자", "의료인", "군인", "프리랜서", "학생"];
 export const PERSONA_CHILD_GRADE_OPTIONS: readonly string[] = [
   "유치원생",
   "초등학교 1학년",

@@ -5,7 +5,7 @@
 // ⭐ 처음부터 펼쳐져 있고 모든 칸이 비어 있다(접기 토글 0 — OQ-U98). 경고 표현 · 필수 표시 0(전부 선택).
 // ⭐ UX D-133 (1) — 블록이 나타나는 순간(고급 × 대상 시나리오 선택 · send 화면 진입) 블록으로 스크롤한다(reduced-motion = 즉시).
 //    포커스는 옮기지 않고(키보드 팝업 0) 제목만 스크린리더에 읽힌다. "끝까지 스크롤해야 버튼 활성화" 방식은 쓰지 않는다.
-// ⭐ §93(UX D-136) — 카드 종류(`kind`)가 칸을 정한다: 기관형 = 이름 · 출생 연도 · 생일 · 사는 곳 / 본인 협박형 = + 하는 일 /
+// ⭐ §93(UX D-136) — 카드 종류(`kind`)가 칸을 정한다: 기관형 = 이름 · 출생 연도 · 생일 · 사는 곳 · 하는 일(P6) / 본인 협박형 = 같은 칸 /
 //    자녀 협박형 = 자녀 이름 · 자녀 학년 · 자녀가 다니는 학원만(자녀 칸은 자녀 납치 협박에만).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
@@ -15,7 +15,7 @@ import {
   PERSONA_CHILD_GRADE_OPTIONS,
   PERSONA_INPUT_COPY,
   PERSONA_INPUT_FIELDS,
-  PERSONA_JOB_OPTIONS,
+  personaJobOptionsFor,
   PERSONA_REGION_OPTIONS,
   personaInputGuide,
   personaRevealScroll,
@@ -213,24 +213,23 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
             </select>
           </label>
 
-          {kind === "self-threat" ? (
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.job.label}</span>
-              <select
-                value={value.job}
-                onChange={(event) => onChange({ ...value, job: event.target.value })}
-                disabled={disabled}
-                className={FIELD_CLASS}
-              >
-                <option value="">{PERSONA_INPUT_FIELDS.job.noneLabel}</option>
-                {PERSONA_JOB_OPTIONS.map((job) => (
-                  <option key={job} value={job}>
-                    {job}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+          {/* P6(설계 D8 · N6) — 하는 일 칸은 기관형 · 본인 협박형 공통(학생 선택지 포함). */}
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.job.label}</span>
+            <select
+              value={value.job}
+              onChange={(event) => onChange({ ...value, job: event.target.value })}
+              disabled={disabled}
+              className={FIELD_CLASS}
+            >
+              <option value="">{PERSONA_INPUT_FIELDS.job.noneLabel}</option>
+              {personaJobOptionsFor(kind).map((job) => (
+                <option key={job} value={job}>
+                  {job}
+                </option>
+              ))}
+            </select>
+          </label>
         </>
       )}
 

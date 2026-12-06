@@ -120,6 +120,8 @@ const INPUT_CASES: Array<[string, unknown, Record<string, unknown> | "invalid" |
   ["이름 10자(상한)", { name: "가나다라마바사아자차" }, { name: "가나다라마바사아자차" }],
   ["출생 연도 하한", { birthYear: 1920 }, { birthYear: 1920 }],
   ["출생 연도 상한(올해−14)", { birthYear: NOW_YEAR - 14 }, { birthYear: NOW_YEAR - 14 }],
+  // 2026-12-06 P6(설계 D8) — 하는 일 학생.
+  ["하는 일 학생", { job: "학생" }, { job: "학생" }],
   ["사는 곳 광역시", { region: "부산광역시" }, { region: "부산광역시" }],
   // §88 후속(UX D-133) — 생일(월 · 일): 둘 다 · 출생 연도와 함께 · 실제 날짜일 때만.
   ["생일 포함", { birthYear: 1965, birthMonth: 3, birthDay: 2 }, { birthYear: 1965, birthMonth: 3, birthDay: 2 }],
@@ -363,7 +365,10 @@ test("[§93] 카드 종류 맞춤 — 대상이어도 그 종류에 없는 칸�
     ["bank-security-verify-scam", { name: "홍길동", birthYear: 1965, birthMonth: 3, birthDay: 2 }, ["name", "birthDate"]],
     ["asset-protection-notice-call", { region: "서울특별시" }, ["region"]],
     ["prosecution-cooperation-call", { name: "홍길동" }, ["name"]],
-    ["institutional-impersonation", { name: "홍길동", job: "회사원" }, "NA"],
+    // 2026-12-06 P6(설계 D8) — 기관형도 하는 일을 받는다(종전 NA).
+    ["institutional-impersonation", { name: "홍길동", job: "학생" }, ["name", "job"]],
+    // X3(사용자 결정 2026-12-06) — 본인 협박형 + 학생 = not-applicable.
+    ["reputation-blackmail-scam", { name: "홍길동", job: "학생" }, "NA"],
     ["institutional-impersonation", { childName: "김민준" }, "NA"],
     ["reputation-blackmail-scam", { name: "홍길동", birthYear: 1962, region: "경기도", job: "공무원" }, ["name", "birthYear", "region", "job"]],
     ["reputation-blackmail-scam", { childName: "김민준" }, "NA"],
@@ -533,4 +538,34 @@ test("[G566 · AC-104 (h) ⓒ] 계정 정보 0 — 조립 매개변수 키 = {in
   const violations = accountInfoViolations(poisoned, catalogSource);
   assert.ok(violations.length >= 2, `표시 이름 사본이 통과했다: ${violations.join(" / ")}`);
   t.diagnostic(`[G566 역방향] 표시 이름 매개변수 사본 → ${violations.join(" / ")} — 실패 확인`);
+});
+
+// 2026-12-06 참가자 상황 반영 1단계 P6(설계 D8 · N7) — 생일 포함 만 14세. 기준일을 주입한다(2026-12-04).
+test("[P6 N7] 출생 연도 상한을 생일까지 따진다 — 2012-12-05생 거부 · 2012-12-04생 통과 · 연도만이면 종전 · 날짜 미주입이면 오늘 기준", () => {
+  const md = { month: 12, day: 4 };
+  const born = (birthMonth: number, birthDay: number) => ({ birthYear: 2012, birthMonth, birthDay });
+  assert.deepEqual(readPersonaCardInput(born(12, 4), 2026, md), { ok: true, input: born(12, 4) });
+  assert.deepEqual(readPersonaCardInput(born(12, 5), 2026, md), { ok: false });
+  assert.deepEqual(readPersonaCardInput(born(1, 1), 2026, md).ok, true);
+  assert.deepEqual(readPersonaCardInput(born(12, 31), 2026, md), { ok: false });
+  assert.equal(readPersonaCardInput({ birthYear: 2011, birthMonth: 12, birthDay: 31 }, 2026, md).ok, true);
+  assert.equal(readPersonaCardInput({ birthYear: 2013, birthMonth: 1, birthDay: 1 }, 2026, md).ok, false);
+  assert.deepEqual(readPersonaCardInput({ birthYear: 2012 }, 2026, md), { ok: true, input: { birthYear: 2012 } });
+  assert.equal(readPersonaCardInput(born(12, 31), 2026).ok, true, "연도만 주입하면 월 · 일 판정 생략");
+  const now = new Date();
+  const y = now.getFullYear() - 14;
+  assert.equal(readPersonaCardInput({ birthYear: y, birthMonth: now.getMonth() + 1, birthDay: now.getDate() }).ok, !(now.getMonth() === 1 && now.getDate() === 29));
+  const tomorrow = new Date(Date.UTC(y, now.getMonth(), now.getDate() + 1));
+  assert.equal(
+    readPersonaCardInput({ birthYear: y, birthMonth: tomorrow.getUTCMonth() + 1, birthDay: tomorrow.getUTCDate() }).ok,
+    tomorrow.getUTCFullYear() > y,
+  );
+});
+
+test("[P6 D8] 기관형 카드에 하는 일(학생)을 싣는다 · 어느 기관형 시나리오든 받는다", () => {
+  assert.ok(PERSONA_CARD_INPUT_KEYS_BY_KIND.identity.includes("job"));
+  assert.ok(PERSONA_JOB_OPTIONS.includes("학생"));
+  assert.equal(personaCardInputFitsScenario({ job: "학생" }, "institutional-impersonation"), true);
+  const card = buildPersonaCard({ input: { name: "홍길동", birthYear: 2012, job: "학생" }, inputBy: "self" });
+  assert.ok(card?.items.some((item) => item.key === "job" && item.value === "학생"));
 });
