@@ -21,11 +21,13 @@ export type ScammerHangupRequestClaims = {
   participantSilent?: boolean;
   /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(클라 주장값 · `true`만). 참이면 `give_up` 끊기를 4-d행이 막는다. 부재 = 종전. */
   screenInProgress?: boolean;
+  /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
+  participantUnder14?: boolean;
 };
 
 export function readScammerHangupRequest(data: unknown): ScammerHangupRequestClaims {
   const raw = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress } = raw;
+  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14 } = raw;
   // C1 Minor ② — `!sessionId`는 숫자 · 객체 같은 비문자열을 통과시켰다.
   // SEC-07 — `"a/b"` 같은 경로 모양도 문서 ID가 아니다.
   if (!isDocId(sessionId)) {
@@ -47,5 +49,6 @@ export function readScammerHangupRequest(data: unknown): ScammerHangupRequestCla
     ...(typeof participantSaidSent === "boolean" ? { participantSaidSent } : {}),
     ...(participantSilent === true ? { participantSilent: true } : {}),
     ...(screenInProgress === true ? { screenInProgress: true } : {}),
+    ...(participantUnder14 === true ? { participantUnder14: true } : {}),
   };
 }
