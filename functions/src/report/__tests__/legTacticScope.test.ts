@@ -76,5 +76,5 @@ test("[§142 N3 배선] 전사 제출 · 폴백 턴이 legIndex를 쓰고 리포
   assert.equal((roleplay.match(/\.\.\.\(sessionCallLeg \? \{ legIndex: sessionCallLeg\.legIndex \} : \{\}\),/g) ?? []).length, 2, "참가자 턴 · 사기범 턴");
   const core = read("report/generateReportCore.ts");
   assert.ok(core.includes('...(typeof data.legIndex === "number" ? { legIndex: data.legIndex } : {}),'));
-  assert.ok(core.includes("multiCallLegTactics(multiCallVariant),"));
+  assert.ok(core.includes("multiCallLegTactics(multiCallVariant, "));
 });

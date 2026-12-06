@@ -58,7 +58,7 @@ import { dropVerbalTransferMoments } from "./verbalTransferClaim";
 import { resolveParticipantHangup } from "./participantHangup";
 import { resolveScreenHeld } from "./screenHeld";
 import { resolveNoticedScam } from "./noticedScam";
-import { resolveParticipantReport } from "./participantContextLessons";
+import { reportMinorBand, resolveParticipantReport } from "./participantContextLessons";
 import { replayCallLegs } from "./replayCallLegs";
 import { decideReportRegeneration } from "./reportRegeneration";
 
@@ -183,7 +183,8 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     // §114 — 정답은 이 세션의 번호(문자에 보인 값과 같은 해시).
     listOtpItems(session.scenarioId).map((item) => withSessionOtp(item, sessionId).otpCode!),
     // §142 N3 — 다통화 변형은 대사의 수법을 그 통화 목록에서만 고른다(통화 번호 = 메시지 `legIndex`).
-    multiCallLegTactics(multiCallVariant),
+    // P3b — 청소년 상황값이면 마지막 통화의 안전계좌 요구 수법을 상품권 핀 요구로(통화 프롬프트와 같은 치환 · 성인 = 종전).
+    multiCallLegTactics(multiCallVariant, reportMinorBand({ flowVariantId: session.flowVariantId, cardItems: session.personaCard?.items, messages })),
     // 2026-11-07 Edge 재시험 — 요구 수법 문구 키를 시나리오 설정 문구(기본 사연 · 문자 제목)와 구별한다(하지 않은 수법이 목록에 오르던 것).
     buildTacticPremiseText(session.scenarioId),
     // ⭐ PR-B — 정당한 제3자 통화(대출 실행 확인 상담원)는 사기 대사가 아니고, 그 결과(실행)만 속은 순간으로 올린다(판정표 G).

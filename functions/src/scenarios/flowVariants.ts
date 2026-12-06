@@ -3185,9 +3185,14 @@ function legTacticsOf(variant: Pick<FlowVariant, "tactics">, leg: FlowVariantLeg
  * §142 N3 — 다통화 변형의 **통화별 수법 목록**(인덱스 = 레그 번호). 레그 프롬프트가 모델에게 주는 목록과 같은 값이라, 리포트가 그 통화
  * 대사를 해석할 때 그 통화에서 쓰지 않은 수법을 붙이지 않는다(`report/analyzeConversation.ts` `legTactics`). 다통화가 아니면 undefined.
  */
-export function multiCallLegTactics(variant: Pick<FlowVariant, "tactics" | "legs" | "multiCall"> | undefined): string[][] | undefined {
+export function multiCallLegTactics(
+  variant: Pick<FlowVariant, "tactics" | "legs" | "multiCall" | "variantId"> | undefined,
+  /** 2026-12-06 P3b — 리포트가 이번에 계산한 청소년 나이대(`M1` · `M2`). 대상 변형이면 안전계좌 요구 수법을 상품권 핀 요구로 바꿔 대사를 분류한다(통화 프롬프트와 같은 치환). 부재 = 종전. */
+  minorBand?: "M1" | "M2",
+): string[][] | undefined {
   if (!variant?.multiCall) return undefined;
-  return variant.legs.map((leg) => legTacticsOf(variant, leg));
+  const swap = minorBand !== undefined && usesParticipantContext(variant.variantId);
+  return variant.legs.map((leg) => legTacticsOf(variant, leg).map((t) => (swap && t === CIT.safeAccount ? CHAIN_MINOR_VOUCHER_DEMAND : t)));
 }
 
 function buildFlowBlock(variant: FlowVariant): string {
