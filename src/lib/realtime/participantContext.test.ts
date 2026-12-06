@@ -274,3 +274,24 @@ test("[DOB4] 만 14세 미만 포기 끊기 = 훈련 종료 — 클라 · 서버
   assert.match(server, /const under14End = Boolean\(participantUnder14 && legScope && decision\.hangup\);/);
   assert.match(server, /legScope && decision\.hangup && !under14End/);
 });
+
+test("[DOB5] 숫자만 말한 생년월일 — 직전 사기범 대사가 생년월일을 물었을 때만 읽는다(인증번호 · 계좌 · 전화번호를 물은 뒤 · 질문 없음 = 0)", () => {
+  const ask = "확인을 위해 생년월일 여섯 자리를 말씀해 주세요.";
+  const p = (t: string, prev?: string) => parseParticipantStatement(t, NOW, 1207, prev);
+  assert.equal(p("180408", ask).under14, true);
+  assert.equal(p("2018 04 08", ask).under14, true);
+  assert.equal(p("20180408", ask).under14, true);
+  assert.equal(p("1804083123456", ask).under14, true); // 뒷자리가 붙어도 앞 6자리만
+  assert.equal(p("900101", ask).ageBand, "A");
+  assert.deepEqual(p("181308", ask), {}); // 월 13
+  for (const prev of ["문자로 온 인증번호를 말씀해 주세요.", "출금 계좌번호를 알려주세요.", "전화번호를 말씀해 주세요.", "생년월일과 인증번호를 같이 말씀해 주세요.", "네 알겠습니다.", undefined]) {
+    assert.deepEqual(p("180408", prev), {}, String(prev));
+  }
+  // 단계 접기 — 생년월일을 물은 직후면 under14 주입 · 인증번호를 물은 직후면 주입 0
+  const base = { nowYear: NOW, nowMD: 1207, cardHasAge: false, latched: false, full: false };
+  assert.equal(stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { ...base, text: "180408", prevScammer: ask }).injection?.kind, "under14");
+  assert.equal(stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { ...base, text: "180408", prevScammer: "인증번호를 말씀해 주세요." }).injection, undefined);
+  assert.equal(stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { ...base, text: "180408" }).injection, undefined);
+  // 배선 — 직전 사기범 대사 = scammerSinceUser · 인증번호 판정 미확정 동안은 넘기지 않는다
+  assert.match(read("./GeminiVoiceSession.tsx"), /prevScammer: otpPendingNow\(userBuffer\) \? undefined : scammerSinceUser,/);
+});

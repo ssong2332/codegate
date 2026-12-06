@@ -51,7 +51,35 @@ function isSelf(text: string, index: number): boolean {
 
 type Hit = { value: number; index: number; explicitUnder14?: boolean; exactAge?: number };
 
-function birthYearHit(text: string, nowYear: number, nowMD?: number): Hit | undefined {
+/** 생일(월 · 일)이 있고 오늘 날짜를 알면 만 나이를 생일 기준으로 — 없으면 undefined(연도만). */
+function exactAgeOf(year: number, month: number, day: number, nowYear: number, nowMD?: number): number | undefined {
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31 && nowMD !== undefined ? nowYear - year - (nowMD < month * 100 + day ? 1 : 0) : undefined;
+}
+
+// 숫자만 붙여 말한 생년월일("180408" · "2018 04 08" · "20180408" · 주민번호 13자리)은 **직전 사기범 대사가 생년월일을 물은 경우에만** 읽는다 —
+// 계좌 · 인증번호 · 전화번호 · 카드 · 비밀번호를 함께 물었으면(또는 그것만 물었으면) 읽지 않는다. 13자리면 앞 6자리만 쓴다(원문 저장 0).
+const DOB_ASKED = /생년\s*월일|주민(?:\s*등록)?\s*번호\s*앞|앞\s*(?:6|여섯)\s*자리/;
+const NOT_DOB_ASKED = /인증\s*번호|계좌|전화\s*번호|휴대\s*폰|핸드폰|카드\s*번호|비밀\s*번호|비번|일회용|연락처/;
+function numericBirthHit(text: string, prevScammer: string | undefined, nowYear: number, nowMD?: number): Hit | undefined {
+  if (!prevScammer || !DOB_ASKED.test(prevScammer) || NOT_DOB_ASKED.test(prevScammer)) return undefined;
+  const m = /(?<!\d)(\d{13}|\d{8}|\d{6})(?!\d)/.exec(text.replace(/(?<=\d)[\s.,/-]+(?=\d)/g, ""));
+  if (!m) return undefined;
+  const d = m[1];
+  const at = d.length === 8 ? 4 : 2; // 월 · 일 시작 위치
+  let year: number;
+  if (d.length === 8) year = Number(d.slice(0, 4));
+  else if (d.length === 6) year = Number(d.slice(0, 2)) + (Number(d.slice(0, 2)) <= nowYear % 100 ? 2000 : 1900);
+  else if ("1256".includes(d[6])) year = 1900 + Number(d.slice(0, 2));
+  else if ("3478".includes(d[6])) year = 2000 + Number(d.slice(0, 2));
+  else return undefined;
+  const month = Number(d.slice(at, at + 2));
+  const day = Number(d.slice(at + 2, at + 4));
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year > nowYear || year < nowYear - 110) return undefined;
+  const exactAge = exactAgeOf(year, month, day, nowYear, nowMD);
+  return { value: year, index: m.index, ...(exactAge === undefined ? {} : { exactAge }) };
+}
+
+function birthYearHit(text: string, nowYear: number, nowMD?: number, prevScammer?: string): Hit | undefined {
   // 생년월일 꼴: "2018년 4월 8일생" · "18년 4월생" · "2018년 4월 8일에 태어났어요" · 생 없이 끝나는 "2018년 4월 8일입니다"(4자리 + 월 + 일 모두 있고 자기 서술 어미/문장 끝일 때만 — 거래 날짜와 구별).
   const tail = "(?:도\\s*)?(?:생(?=$|[^가-힣]|이|인|입|은|는|도|으)|에\\s*태어|출생)";
   const bare = "(?=\\s*(?:$|[.!?,]|이에요|입니다|이요|예요|이야|이고|이라고|이구요|요(?![가-힣])))";
@@ -66,11 +94,10 @@ function birthYearHit(text: string, nowYear: number, nowMD?: number): Hit | unde
     if (year > nowYear || year < nowYear - 110 || !isSelf(text, m.index ?? 0)) continue;
     const month = Number(m[2] ?? 0);
     const day = Number(m[3] ?? 0);
-    // 생일(월 · 일)이 있고 오늘 날짜를 알면 만 나이를 생일 기준으로 — 없으면 종전(연도만)
-    const exactAge = month >= 1 && month <= 12 && day >= 1 && day <= 31 && nowMD !== undefined ? nowYear - year - (nowMD < month * 100 + day ? 1 : 0) : undefined;
+    const exactAge = exactAgeOf(year, month, day, nowYear, nowMD);
     if (!found || (m.index ?? 0) >= found.index) found = { value: year, index: m.index ?? 0, ...(exactAge === undefined ? {} : { exactAge }) };
   }
-  return found;
+  return found ?? numericBirthHit(text, prevScammer, nowYear, nowMD);
 }
 
 function ageHit(text: string): Hit | undefined {
@@ -142,14 +169,14 @@ function jobIn(text: string): ParticipantJob | undefined {
  * 한 발화(또는 지금까지 쌓인 이 차례 발화) → 읽힌 값. `nowYear` = 올해(시험이 고정한다).
  * 같은 발화에 나이 표현이 둘이면 나이 후보 중 **어린 쪽**(PA1 · D7 — 16/17 · 18/19 경계는 어린 쪽).
  */
-export function parseParticipantStatement(text: string, nowYear: number, nowMD?: number): ParticipantPatch {
+export function parseParticipantStatement(text: string, nowYear: number, nowMD?: number, prevScammerText?: string): ParticipantPatch {
   const patch: ParticipantPatch = {};
   const candidates: ParticipantAgeBand[] = [];
   let under14 = false;
   const school = schoolBand(text);
   if (school.under14) under14 = true;
   if (school.band) candidates.push(school.band);
-  const birth = birthYearHit(text, nowYear, nowMD);
+  const birth = birthYearHit(text, nowYear, nowMD, prevScammerText);
   if (birth) {
     if (birth.exactAge !== undefined) {
       if (birth.exactAge < 14) under14 = true;
@@ -215,9 +242,9 @@ export type ParticipantContextStep = {
  */
 export function stepParticipantContext(
   state: ParticipantContextState,
-  input: { text: string; nowYear: number; nowMD?: number; cardHasAge: boolean; latched: boolean; full: boolean; voucherLeg?: boolean; smsSent?: boolean },
+  input: { text: string; nowYear: number; nowMD?: number; cardHasAge: boolean; latched: boolean; full: boolean; voucherLeg?: boolean; smsSent?: boolean; /** 직전 사기범 대사(숫자만 말한 생년월일 판독용 — 생년월일을 물은 직후에만 읽는다). */ prevScammer?: string },
 ): ParticipantContextStep {
-  const patch = parseParticipantStatement(input.text, input.nowYear, input.nowMD);
+  const patch = parseParticipantStatement(input.text, input.nowYear, input.nowMD, input.prevScammer);
   if (!input.full) {
     // PX7 — 대상 변형이 아닌 통화: 만 14세 미만 명시 진술만(D3). 사실 메모 · 미성년 주입 0.
     if (input.latched || !patch.under14 || state.sentUnder14) return { state, factsChanged: false };

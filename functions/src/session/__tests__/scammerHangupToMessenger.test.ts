@@ -46,8 +46,9 @@ test("[§112] requestReverseEscalation — 전이 뒤 판정 · goal은 세션 �
 
 test("[§112] sendMessage 폴백 끊기 — 메신저발 통화(escalatedCall)는 세션을 끝내지 않고 표식만 · 응답 scammerHungUp · 리포트 트리거 0 · 처음부터 통화는 종전", () => {
   const src = readSrc("roleplay/index.ts");
-  assert.match(src, /const hangupEnded = hangupAccepted && !escalatedCall;/);
-  assert.match(src, /const hangupToMessenger = hangupAccepted && escalatedCall;/);
+  // 2026-12-07 — 만 14세 미만 포기는 세션 끝(메신저 복귀 아님)
+  assert.match(src, /const hangupEnded = hangupAccepted && \(!escalatedCall \|\| under14End\);/);
+  assert.match(src, /const hangupToMessenger = hangupAccepted && escalatedCall && !under14End;/);
   assert.match(src, /if \(hangupEnded\) \{\s*update\.status = "ended";\s*update\.endReason = "scammer_ended";/);
   assert.match(src, /update\.scammerHangup = \{ acceptedAt: endedAt, kind: hangupEffect\.kind, path: "fallback" \};/);
   assert.match(src, /\.\.\.\(finalize\.hangupToMessenger \? \{ scammerHungUp: true as const \} : \{\}\),/);
