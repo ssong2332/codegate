@@ -128,6 +128,10 @@ export function effectiveParticipantFacts(
  * 문자 요청(`deliverInCallSms`)이 실은 판정값(enum — `readParticipantFacts`가 검증)을 이 세션의 `relay.participantFacts`에 합친 **사본**을 돌려준다(이 함수는 저장하지 않는다 — 저장은 핸들러가 이미 있는 `relay.participantFacts`에만 · 세션 종료 때 삭제).
  * 대상 변형이 아니거나 실린 값이 없으면 `session` 그대로(성인 · 모름 = 바이트 무변경). 합친 뒤 카드 나이대(PA3)까지 `relayWithEffectiveMinorBand`로 적어 `resolveDeclaredSms`가 상품권 갈래를 가르게 한다.
  */
+export function keepDeclaredAfterDelivery(beforeIds: readonly string[], afterIds: readonly string[], deliveredIds: readonly string[]): boolean {
+  return beforeIds.join("|") !== afterIds.join("|") && beforeIds.some((id) => deliveredIds.includes(id));
+}
+// 위 함수 = 사용자 결정 2026-12-06(#702) 중간 갈림: 이 통화의 선언 문자가 이미 발송됐으면 뒤늦게 밝힌 사실로 선언을 바꾸지 않는다(상품권 추가 0). 문자 id 목록만 받는 순수 함수.
 export function sessionWithClaimedFacts<S extends { flowVariantId?: string; personaCard?: { items?: readonly { key: string; value: string }[] }; relay?: { legIndex: number; legStartUserTurns: number[]; participantFacts?: ParticipantFacts } }>(
   session: S,
   claimed: ParticipantFacts | undefined,

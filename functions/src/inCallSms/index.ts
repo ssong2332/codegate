@@ -78,7 +78,7 @@ export {
   resolveInCallSmsPlan,
 } from "./buildDoc";
 import { cardBalanceWonFrom, custodyRemainingWonFrom, sessionMinorDemandWon, spokenBalanceWonFrom } from "../session/cardBalanceFit";
-import { effectiveParticipantFacts, isMinorAgeBand, readParticipantFacts, sessionWithClaimedFacts } from "../callLegs/participantFacts";
+import { effectiveParticipantFacts, isMinorAgeBand, keepDeclaredAfterDelivery, readParticipantFacts, sessionWithClaimedFacts } from "../callLegs/participantFacts";
 import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipDue, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { AMOUNT_RULE_EXEMPT } from "../scenarios/smsAmount";
@@ -193,9 +193,15 @@ export const deliverInCallSms = onCall<
     throw new HttpsError("failed-precondition", "이미 종료되었거나 활성 상태가 아닌 세션입니다.");
   }
   // 2026-12-06 이월 ② — 통화 중 처음 밝힌 나이 · 통장 없음(요청의 판정값 enum)을 이 요청의 문자 판정에 바로 합친다(잘못된 값 = invalid-argument).
-  const session = sessionWithClaimedFacts(loadedSession, readParticipantFacts(request.data?.participantFacts));
+  let session = sessionWithClaimedFacts(loadedSession, readParticipantFacts(request.data?.participantFacts));
+  // 사용자 결정 2026-12-06(#702) 중간 갈림 — 이 통화의 선언 문자가 이미 나갔으면 선언을 바꾸지 않는다(합친 사실 · 저장도 버린다).
+  if (session !== loadedSession) {
+    const declaredIdsOf = (s: SessionDoc) => resolveDeclaredSms(s.scenarioId, s.flowVariantId, { relay: s.relay, loanReview: s.loanReview?.outcome, skipped: s.lowBalanceSkip }).declared.map((d) => d.smsId);
+    const deliveredIds = (await readDeliveredSms(getFirestore().collection("sessions").doc(sessionId))).map((d) => d.smsId);
+    if (keepDeclaredAfterDelivery(declaredIdsOf(loadedSession), declaredIdsOf(session), deliveredIds)) session = loadedSession;
+  }
   // 문자 선언을 읽는 다른 콜러블(끊기 승인 · 텍스트 폴백)도 같은 갈래를 보도록, 사용자가 허용한 저장 위치인 이미 있는 `relay.participantFacts`(세션 종료 때 삭제)에만 적는다 — relay 부재(레그 0)는 이 요청 안에서만 쓰고 저장하지 않는다.
-  if (loadedSession.relay && JSON.stringify(session.relay?.participantFacts) !== JSON.stringify(loadedSession.relay.participantFacts)) {
+  if (session !== loadedSession && loadedSession.relay && JSON.stringify(session.relay?.participantFacts) !== JSON.stringify(loadedSession.relay.participantFacts)) {
     await getFirestore().collection("sessions").doc(sessionId).update({ "relay.participantFacts": session.relay?.participantFacts });
   }
 

@@ -10,10 +10,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
-import { effectiveParticipantFacts, isMinorAgeBand, readParticipantFacts, sessionWithClaimedFacts } from "../participantFacts";
+import { effectiveParticipantFacts, isMinorAgeBand, keepDeclaredAfterDelivery, readParticipantFacts, sessionWithClaimedFacts } from "../participantFacts";
 import { resolveDeclaredSms } from "../../inCallSms/smsGate";
 import { lowBalanceGiveUpTarget, lowBalanceSkipDue } from "../../inCallSms/lowBalanceSkip";
-import { planSmsBackstop } from "../../inCallSms/smsGate";
 
 const SCENARIO = "institutional-impersonation";
 const SAFE = "institution-asset-safe-account";
@@ -52,12 +51,14 @@ test("[IC2] 통장 없음 + 미성년 = 건너뜀 켜짐 · 성인 · 모름은 
   assert.equal(lowBalanceGiveUpTarget(SCENARIO, resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: session().relay as never }).declared, []), SAFE, "성인 · 모름 레그 3 = 종전(안전계좌가 건너뜀 대상)");
 });
 
-test("[IC6 중간 갈림] 안전계좌가 이미 도착한 뒤 미성년을 밝히면 선언이 상품권으로 바뀐다 — 이어서 백스톱이 무엇을 계획하는지 고정(결정 필요 표시)", () => {
-  const declared = resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: sessionWithClaimedFacts(session(), { ageBand: "M1" }).relay as never }).declared;
-  const delivered = [{ smsId: SAFE, userTurnsAtArrival: 7 } as never];
-  // 실측 고정(결정 필요 — PR 본문): 안전계좌 문자가 이미 나간 뒤 미성년을 밝히면 간격이 지난 뒤 상품권 문자가 한 통 더 나간다(안전계좌 · 상품권 2통).
-  assert.equal(planSmsBackstop({ declared, delivered, userTurns: 7 }).action, "wait");
-  assert.equal(planSmsBackstop({ declared, delivered, userTurns: 20 }).action, "deliver");
+test("[IC6 중간 갈림 — 사용자 결정 #702] 선언 문자가 이미 나갔으면 선언을 바꾸지 않는다(상품권 추가 0) · 아직이면 상품권 갈래", () => {
+  const before = ids(session());
+  const after = ids(sessionWithClaimedFacts(session(), { ageBand: "M1" }));
+  assert.deepEqual([before, after], [[SAFE], [VOUCHER]]);
+  assert.equal(keepDeclaredAfterDelivery(before, after, [SAFE]), true, "안전계좌 이미 나감 = 유지");
+  assert.equal(keepDeclaredAfterDelivery(before, after, []), false, "아직 안 나감 = 상품권 갈래");
+  assert.equal(keepDeclaredAfterDelivery(before, after, ["institution-otp"]), false, "다른 통화의 문자만 나감 = 상품권 갈래");
+  assert.equal(keepDeclaredAfterDelivery(before, before, [SAFE]), false, "선언이 안 바뀜(성인 · 모름) = 종전 그대로");
 });
 
 test("[IC3] 성인 · 모름 무변경 · 카드 나이대 우선", () => {
@@ -88,7 +89,8 @@ test("[IC5 배선] 서버는 선언 전에 합치고 · 클라 두 호출이 같
   const index = read("functions/src/inCallSms/index.ts");
   assert.ok(index.includes("sessionWithClaimedFacts(loadedSession, readParticipantFacts(request.data?.participantFacts))"));
   assert.ok(index.indexOf("sessionWithClaimedFacts(") < index.indexOf("resolveDeclaredSms(session.scenarioId"), "선언 앞");
-  assert.match(index, /if \(loadedSession\.relay && JSON\.stringify\(session\.relay\?\.participantFacts\) !== JSON\.stringify\(loadedSession\.relay\.participantFacts\)\) \{\n\s+await getFirestore\(\)\.collection\("sessions"\)\.doc\(sessionId\)\.update\(\{ "relay\.participantFacts": session\.relay\?\.participantFacts \}\);/, "저장 = 이미 있는 relay 뿐");
+  assert.match(index, /if \(session !== loadedSession && loadedSession\.relay && JSON\.stringify\(session\.relay\?\.participantFacts\) !== JSON\.stringify\(loadedSession\.relay\.participantFacts\)\) \{\n\s+await getFirestore\(\)\.collection\("sessions"\)\.doc\(sessionId\)\.update\(\{ "relay\.participantFacts": session\.relay\?\.participantFacts \}\);/, "저장 = 이미 있는 relay 뿐");
+  assert.ok(index.includes("keepDeclaredAfterDelivery(declaredIdsOf(loadedSession), declaredIdsOf(session), deliveredIds)) session = loadedSession;"), "이미 나갔으면 유지");
   assert.match(read("src/app/session/play/page.tsx"), /participantFactsField\(participantFactsRef\.current\)/);
   assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /participantFactsField\(participantState\.facts\)/);
 });
