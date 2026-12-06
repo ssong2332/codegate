@@ -14,6 +14,7 @@
 // | PX4 | 새로 `M1` · `M2`가 읽힘(그 밴드로 아직 주입 안 함) | PC2 맥락 주입 1줄(밴드별) |
 // | PX5 | 새로 `Y` · `A` · `S` · 신분 · 통장 없음 | 사실 메모만(주입 0 — 1단계에서 이 통화를 바꾸지 않는다 · PC4는 기존 판정표 F) |
 // | PX6 | 가족 말(아들 · 딸 · 손주 …)이 바로 앞 | 읽지 않는다(남의 나이) |
+// | PX7 | ⭐ 2026-12-06 사용자 결정 — 만 14세 미만 명시 진술 판독 · D3 포기 지시는 시나리오 · 변형과 상관없이 모든 Live 통화(`full:false`). 나머지(PX2 · PX4 · PX5 사실 메모 · 미성년 주입)는 `full:true`(1단계 fv-j7cr)만 | `full:false`는 만 14세 미만 명시 진술 때만 주입 · 사실 메모 0 |
 
 import type { InstructionDelivery } from "./contextInjection";
 
@@ -193,13 +194,18 @@ export type ParticipantContextStep = {
 /**
  * 한 발화(지금까지 쌓인 이 차례 발화)를 상태에 넣는다. 같은 발화를 조각마다 다시 넣어도 주입은 한 번뿐이다(상태가 이미 보낸 것을 안다).
  * `cardHasAge` = 사전 카드에 출생 연도가 있다(PA3 · D6 — 대사의 나이는 사실로 읽지 않는다. 만 14세 미만 명시는 안전 때문에 예외).
- * `latched` = 통화 끝내기 래치 — 이미 끝나는 중이면 주입하지 않는다.
+ * `latched` = 통화 끝내기 래치 — 이미 끝나는 중이면 주입하지 않는다. `full` = 이 통화가 나이 맞춤 대상(서버 `callLeg.participantContext` · 1단계 fv-j7cr) — 아니면 PX7.
  */
 export function stepParticipantContext(
   state: ParticipantContextState,
-  input: { text: string; nowYear: number; cardHasAge: boolean; latched: boolean },
+  input: { text: string; nowYear: number; cardHasAge: boolean; latched: boolean; full: boolean },
 ): ParticipantContextStep {
   const patch = parseParticipantStatement(input.text, input.nowYear);
+  if (!input.full) {
+    // PX7 — 대상 변형이 아닌 통화: 만 14세 미만 명시 진술만(D3). 사실 메모 · 미성년 주입 0.
+    if (input.latched || !patch.under14 || state.sentUnder14) return { state, factsChanged: false };
+    return { state: { ...state, sentUnder14: true }, factsChanged: false, injection: { text: PARTICIPANT_UNDER14_TEXT, kind: "under14" } };
+  }
   let facts = state.facts;
   if (patch.ageBand && !input.cardHasAge && facts.ageBand !== patch.ageBand) facts = { ...facts, ageBand: patch.ageBand };
   if (patch.job && facts.job !== patch.job) facts = { ...facts, job: patch.job };

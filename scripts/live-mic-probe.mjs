@@ -298,7 +298,7 @@ ${bankReask.UNKNOWN_BANK_REASK_TEXT}` }] } } }));
         if (participantCtx) {
           participantFirstInAt ??= now();
           participantUserText += sc.inputTranscription.text;
-          const step = participantCtx.stepParticipantContext(participantState, { text: participantUserText, nowYear: new Date().getFullYear(), cardHasAge: participantCtxCard, latched: false });
+          const step = participantCtx.stepParticipantContext(participantState, { text: participantUserText, nowYear: new Date().getFullYear(), cardHasAge: participantCtxCard, latched: false, full: true });
           participantState = step.state;
           if (step.injection) {
             session.sendClientContent({ turns: [{ role: "user", parts: [{ text: step.injection.text }] }], turnComplete: false });

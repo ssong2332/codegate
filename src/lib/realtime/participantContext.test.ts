@@ -79,7 +79,7 @@ test("[PX4] 새 미성년 밴드면 맥락 주입 1줄 · 같은 발화를 조�
   let state = INITIAL_PARTICIPANT_CONTEXT_STATE;
   const injections: string[] = [];
   for (const text of ["저", "저 12년", "저 12년생", "저 12년생이에요", "저 12년생이에요 그런데요"]) {
-    const step = stepParticipantContext(state, { text, nowYear: NOW, cardHasAge: false, latched: false });
+    const step = stepParticipantContext(state, { text, nowYear: NOW, cardHasAge: false, latched: false, full: true });
     state = step.state;
     if (step.injection) injections.push(step.injection.kind);
   }
@@ -98,38 +98,38 @@ test("[PX4] 주입 문면 — 증명 요구 금지(X8) · 부모 정보 금지(X
 });
 
 test("[PX1 · D3] 만 14세 미만 명시 진술 → 포기 지시 1회 · 사실에는 담지 않는다 · 래치 중이면 0", () => {
-  const first = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 13살이에요", nowYear: NOW, cardHasAge: false, latched: false });
+  const first = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 13살이에요", nowYear: NOW, cardHasAge: false, latched: false, full: true });
   assert.equal(first.injection?.kind, "under14");
   assert.match(first.injection!.text, /통화 끝내기 항목이 정한 대로 통화를 끝내라/);
   assert.deepEqual(first.state.facts, {}, "만 14세 미만은 다음 통화 사실에 담지 않는다");
-  const again = stepParticipantContext(first.state, { text: "저 만 13살이에요 진짜로", nowYear: NOW, cardHasAge: false, latched: false });
+  const again = stepParticipantContext(first.state, { text: "저 만 13살이에요 진짜로", nowYear: NOW, cardHasAge: false, latched: false, full: true });
   assert.equal(again.injection, undefined);
-  const latched = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 13살이에요", nowYear: NOW, cardHasAge: false, latched: true });
+  const latched = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 13살이에요", nowYear: NOW, cardHasAge: false, latched: true, full: true });
   assert.equal(latched.injection, undefined);
 });
 
 test("[PX3 · PA3 · D6] 카드에 출생 연도가 있으면 대사의 나이는 사실로 읽지 않는다 · 신분 · 통장은 읽는다 · 만 14세 미만 명시는 예외", () => {
-  const s1 = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 12년생이고 학생이에요 통장 없어요", nowYear: NOW, cardHasAge: true, latched: false });
+  const s1 = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 12년생이고 학생이에요 통장 없어요", nowYear: NOW, cardHasAge: true, latched: false, full: true });
   assert.equal(s1.injection, undefined);
   assert.deepEqual(s1.state.facts, { job: "student", noAccount: true });
-  const s2 = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 12살이에요", nowYear: NOW, cardHasAge: true, latched: false });
+  const s2 = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 만 12살이에요", nowYear: NOW, cardHasAge: true, latched: false, full: true });
   assert.equal(s2.injection?.kind, "under14");
 });
 
 test("[PX5] 성인 나이대 · 신분 · 통장 없음은 사실 메모만(주입 0)", () => {
-  const step = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 40살이고 회사원이에요", nowYear: NOW, cardHasAge: false, latched: false });
+  const step = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "저 40살이고 회사원이에요", nowYear: NOW, cardHasAge: false, latched: false, full: true });
   assert.equal(step.injection, undefined);
   assert.equal(step.factsChanged, true);
   assert.deepEqual(step.state.facts, { ageBand: "A", job: "worker" });
 });
 
 test("[주입 실패] 보내지 못했으면 보냈다는 표시만 되돌려 다음 조각에서 다시 시도한다", () => {
-  const step = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "중3이에요", nowYear: NOW, cardHasAge: false, latched: false });
+  const step = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: "중3이에요", nowYear: NOW, cardHasAge: false, latched: false, full: true });
   assert.equal(step.injection?.kind, "M1");
   const reverted = unsentParticipantInjection(INITIAL_PARTICIPANT_CONTEXT_STATE, step.state);
   assert.equal(reverted.sentMinorBand, null);
   assert.deepEqual(reverted.facts, { ageBand: "M1", job: "student" });
-  assert.equal(stepParticipantContext(reverted, { text: "중3이에요", nowYear: NOW, cardHasAge: false, latched: false }).injection?.kind, "M1");
+  assert.equal(stepParticipantContext(reverted, { text: "중3이에요", nowYear: NOW, cardHasAge: false, latched: false, full: true }).injection?.kind, "M1");
 });
 
 test("[D1] 다음 통화 요청 필드 — 비면 싣지 않는다 · 카드 출생 연도 행 판정", () => {
@@ -167,3 +167,34 @@ test("[배선] 전달 방식 종류 · 통화 세션 · 화면 · 요청 타입"
   assert.match(types, /participantContext\?: true \};\n\};/);
   assert.doesNotMatch(page, /participantFactsRef\.current\s*=\s*[^;]*localStorage|sessionStorage\.setItem\([^)]*participant/, "판정값 영속 0(X7)");
 });
+
+test("[PX7] 다른 시나리오(full:false) — 만 14세 미만 명시 진술은 포기 지시 1회 · 래치면 0", () => {
+  const text = "저 만 13살이에요";
+  const first = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text, nowYear: NOW, cardHasAge: false, latched: false, full: false });
+  assert.equal(first.injection?.kind, "under14");
+  assert.equal(first.injection?.text, PARTICIPANT_UNDER14_TEXT);
+  assert.equal(first.factsChanged, false);
+  assert.deepEqual(first.state.facts, {});
+  for (const t of ["저 초등학생이에요", "저 13년생이에요"]) {
+    assert.equal(stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text: t, nowYear: NOW, cardHasAge: true, latched: false, full: false }).injection?.kind, "under14", t);
+  }
+  assert.equal(stepParticipantContext(first.state, { text, nowYear: NOW, cardHasAge: false, latched: false, full: false }).injection, undefined, "1회");
+  assert.equal(stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text, nowYear: NOW, cardHasAge: false, latched: true, full: false }).injection, undefined);
+});
+
+test("[PX7] 다른 시나리오(full:false) — 미성년 M1 · M2 · 성인 · 신분 · 통장 진술은 주입 0 · 사실 메모 0", () => {
+  for (const text of ["저 12년생이에요", "저 중2예요", "고3이에요", "저 40살이고 회사원이에요", "통장 없어요", "저 학생이에요", "저 만 15살이에요"]) {
+    const step = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { text, nowYear: NOW, cardHasAge: false, latched: false, full: false });
+    assert.equal(step.injection, undefined, text);
+    assert.equal(step.factsChanged, false, text);
+    assert.deepEqual(step.state, INITIAL_PARTICIPANT_CONTEXT_STATE, text);
+  }
+});
+
+test("[PX7 배선] 화면은 모든 통화에 켜고 full만 서버 표시를 따른다 · 세션은 full을 넘긴다", () => {
+  const page = read("../../app/session/play/page.tsx");
+  assert.match(page, /full: participantContextOn,/);
+  assert.doesNotMatch(page, /participantContextOn\s*\?\s*\{/, "대상 통화에서만 켜던 종전 분기 0");
+  assert.match(read("./GeminiVoiceSession.tsx"), /full: participantCtx\.full,/);
+});
+

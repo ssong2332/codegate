@@ -219,11 +219,12 @@ export type GeminiVoiceSessionProps = {
   /** 2026-12-04 판정표 OV — 화면이 대조할 인증번호(마지막 도착 문자가 인증번호일 때만 · `otpVerdict.ts` `otpCompareCodeFrom`). 부재 = 대조 0(종전). */
   readOtpCompareCode?: () => string | undefined;
   /**
-   * 2026-12-06 P2(참가자 상황 반영 설계 · `participantContext.ts` 판정표 PX) — 이 통화가 참가자 대사 파서 · 맥락 주입을 켠다(서버 `callLeg.participantContext` — 1단계 fv-j7cr만).
+   * 2026-12-06 P2(참가자 상황 반영 설계 · `participantContext.ts` 판정표 PX) — 참가자 대사 파서 · 맥락 주입. `full` = 나이 맞춤 대상(서버 `callLeg.participantContext` — 1단계 fv-j7cr만) ·
+   * 아니면 만 14세 미만 명시 진술 판독 · 포기 지시만(PX7 — 모든 Live 통화).
    * `cardHasAge` = 사전 카드에 출생 연도가 있다(PA3 — 대사의 나이는 사실로 읽지 않는다). `readFacts` = 앞 통화들에서 읽은 사실(시작 때 1회) · `onFacts` = 읽은 사실이 바뀌었다(다음 통화 시작 요청에 싣는다).
    * 부재 = 종전(파서 0).
    */
-  participantContext?: { cardHasAge: boolean; readFacts: () => ParticipantFacts; onFacts: (facts: ParticipantFacts) => void };
+  participantContext?: { full: boolean; cardHasAge: boolean; readFacts: () => ParticipantFacts; onFacts: (facts: ParticipantFacts) => void };
   /** ⭐ 2026-12-06 판정표 OP(`otpVerdict.ts` `otpVerdictPending`) — 턴 끝마다 인증번호 판정 미확정 여부를 올린다(부모 백스톱이 `otpPending`으로 싣는다). 부재 = 종전. */
   onOtpPending?: (pending: boolean) => void;
   stopSignal: number;
@@ -1853,6 +1854,7 @@ export default function GeminiVoiceSession({
               nowYear: new Date().getFullYear(),
               cardHasAge: participantCtx.cardHasAge,
               latched: handlersRef.current.isHangupLatched(),
+              full: participantCtx.full,
             });
             participantState = step.injection && !injectContext(step.injection.text, "participantContext") ? unsentParticipantInjection(participantState, step.state) : step.state;
             if (step.injection) console.info(LIVE_TURN_LOG_PREFIX, `[P2] 참가자 상황 주입 ${step.injection.kind}`);

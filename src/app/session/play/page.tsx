@@ -874,17 +874,16 @@ export default function SessionCallPage() {
   const participantFactsRef = useRef<ParticipantFacts>({});
   const participantContextOn = realtime.credentials?.callLeg?.participantContext === true;
   const participantCardHasAge = cardHasAgeRow(personaCard?.rows);
+  // PX7 — 만 14세 미만 명시 진술 판독 · 포기 지시는 모든 Live 통화에 켠다(`full:false`). 나이 맞춤은 서버가 켠 통화만(`full:true`).
   const participantContext = useMemo(
-    () =>
-      participantContextOn
-        ? {
-            cardHasAge: participantCardHasAge,
-            readFacts: () => participantFactsRef.current,
-            onFacts: (facts: ParticipantFacts) => {
-              participantFactsRef.current = facts;
-            },
-          }
-        : undefined,
+    () => ({
+      full: participantContextOn,
+      cardHasAge: participantCardHasAge,
+      readFacts: () => participantFactsRef.current,
+      onFacts: (facts: ParticipantFacts) => {
+        participantFactsRef.current = facts;
+      },
+    }),
     [participantContextOn, participantCardHasAge],
   );
   // ⭐ 2026-12-06 판정표 OP — 통화 세션이 턴 끝마다 올린 인증번호 판정 미확정 여부(문자 백스톱이 `otpPending`으로 싣는다).

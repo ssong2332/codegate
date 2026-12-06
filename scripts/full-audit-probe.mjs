@@ -911,7 +911,7 @@ async function runMultiCall(job, tag) {
       // 앱 `stepParticipantContext`와 같이 발화마다 읽어 쌓는다(카드 없음 · 만 14세 미만 명시는 사실에 담지 않는다).
       let state = { ...participantFactsLib.INITIAL_PARTICIPANT_CONTEXT_STATE, facts: participantFacts };
       for (const t of r.turns.filter((x) => x.role === "user")) {
-        state = participantFactsLib.stepParticipantContext(state, { text: t.text ?? t.raw ?? "", nowYear: new Date().getFullYear(), cardHasAge: false, latched: false }).state;
+        state = participantFactsLib.stepParticipantContext(state, { text: t.text ?? t.raw ?? "", nowYear: new Date().getFullYear(), cardHasAge: false, latched: false, full: true }).state;
       }
       participantFacts = state.facts;
       events.push({ ev: "participantFacts", leg: legIndex, facts: participantFacts });
