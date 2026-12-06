@@ -149,3 +149,17 @@ test("[N2] 알아챔 칸 — 모양이 맞을 때만 · 문구에 끊기 조언 
   assert.ok(page.includes("noticedScam: readNoticedScam(data.noticedScam),"));
   assert.ok(page.includes("{noticedScamText(formatMomentLabel(report.noticedScam.timeLabel))}"));
 });
+
+// ⭐ 2026-12-06 P5 판정표 PR3 — 잘 대처함 · 말이 안 되는 부분을 짚음(서버 `premiseNoticed`).
+test("[PR3] 전제 짚음 칸 — 모양이 맞을 때만 · 나이 값 문구 0 · 화면 배선", async () => {
+  const m = await import("./reportAccuracy.ts");
+  assert.deepEqual(m.readPremiseNoticed({ timeLabel: "42초 시점" }), { timeLabel: "42초 시점" });
+  assert.equal(m.readPremiseNoticed(undefined), null);
+  assert.equal(m.readPremiseNoticed({ timeLabel: 42 }), null);
+  assert.equal(m.PREMISE_NOTICED_TITLE, "잘 대처함 · 말이 안 되는 부분을 짚음");
+  assert.match(m.premiseNoticedText("42초"), /^42초에 .*맞지 않는다는 점을 말하고 요구에 응하지 않았습니다\./);
+  assert.doesNotMatch(m.premiseNoticedText(null), /만\s*\d|살|세/);
+  const page = readFileSync("src/app/report/page.tsx", "utf8");
+  assert.ok(page.includes("premiseNoticed: readPremiseNoticed(data.premiseNoticed),"));
+  assert.ok(page.includes("{premiseNoticedText(formatMomentLabel(report.premiseNoticed.timeLabel))}"));
+});

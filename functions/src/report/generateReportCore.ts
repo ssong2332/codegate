@@ -58,6 +58,7 @@ import { dropVerbalTransferMoments } from "./verbalTransferClaim";
 import { resolveParticipantHangup } from "./participantHangup";
 import { resolveScreenHeld } from "./screenHeld";
 import { resolveNoticedScam } from "./noticedScam";
+import { resolveParticipantReport } from "./participantContextLessons";
 import { replayCallLegs } from "./replayCallLegs";
 import { decideReportRegeneration } from "./reportRegeneration";
 
@@ -381,6 +382,15 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     buildPreventionAdvice(analysis.tacticsUsed, wasDeceived, adviceChannel),
     sessionVariant?.scenarioId === session.scenarioId ? sessionVariant?.reportLessons : undefined,
   );
+  // 2026-12-06 P5(판정표 PR0 ~ PR3 · D9) — 참가자 상황 반영 문구. 나이대는 카드 출생 연도 + 전사에서 이번에 계산한다(저장 0 · X7). 모름 = 줄 0 = 종전.
+  const participantReport = resolveParticipantReport({
+    flowVariantId: session.flowVariantId,
+    cardItems: session.personaCard?.items,
+    messages,
+    deceivedCount: mock.deceivedMoments.length,
+    baseMs: reportTimeBaseMs,
+  });
+  const preventionAdviceWithParticipant = withRouteLessons(preventionAdvice, participantReport.lessons);
 
   // ②-e ⭐ **승격 순간의 수법 합집합**(T136, §42.6 B, AC-008/AC-009) — 카드가 이름으로 부르는
   // 수법이 아코디언 목록에서 빠져 **같은 리포트가 자기 안에서 어긋나던 것**을 닫는다.
@@ -447,7 +457,7 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     // T136(§42.6 B) — `analysis.tacticsUsed` + **승격 순간의 카탈로그 수법** 합집합. 승격 0건이면
     // `analysis.tacticsUsed`와 완전히 같은 값이다. 필드·스키마는 무변경이다(`docs/Database.md:188`).
     tacticsUsed,
-    preventionAdvice,
+    preventionAdvice: preventionAdviceWithParticipant,
     // T72(§15.3.2/§15.4.1) — 세션에서 역정규화(표기 전용). 리포트·리플레이·실패 아카이브가 세션
     // 문서를 추가로 read하지 않고 같은 라벨을 그릴 수 있게 한다(P-22).
     difficultyLevel: normalizeDifficultyLevel(session.difficultyLevel),
@@ -460,6 +470,7 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     ...(participantHangup ? { participantHangup } : {}),
     ...(screenHeld ? { screenHeld } : {}),
     ...(noticedScam ? { noticedScam } : {}),
+    ...(participantReport.premiseNoticed ? { premiseNoticed: participantReport.premiseNoticed } : {}),
     // Edge 재시험 19 ② — 다통화 변형의 통화별 발신 표시(리플레이 · 표시 전용 · 부재 = 다통화 아님).
     ...(callLegs ? { callLegs } : {}),
     // 다시 계산(감사 2 표 R4)해도 처음 생성 시각을 지킨다(목록 순서 · 표기 무변경).

@@ -48,6 +48,8 @@ function walk(dir: string, out: string[] = []): string[] {
 test("[읽는 곳] 리포트 · 리플레이는 participantFacts를 읽지 않는다 — 읽는 곳은 프롬프트 조립 · 레그 판정 · 요청 판독 · 종료 폐기 · 문자 판정(P3a)뿐", () => {
   const readers = walk(SRC)
     .filter((f) => !f.includes("__tests__"))
+    // P5 — 리포트 계산 모듈은 카드 나이 · 순수 판독 함수만 가져다 쓴다(세션의 사실 필드는 읽지 않는다 — 아래 단언이 글자로 못 박는다).
+    .filter((f) => !f.replace(/\\/g, "/").endsWith("report/participantContextLessons.ts"))
     .filter((f) => readFileSync(f, "utf8").includes("participantFacts"))
     .map((f) => path.relative(SRC, f).replace(/\\/g, "/"))
     .sort();
@@ -67,4 +69,5 @@ test("[읽는 곳] 리포트 · 리플레이는 participantFacts를 읽지 않�
     "shared/types.ts",
   ]);
   assert.equal(readers.some((f) => f.startsWith("report/")), false);
+  assert.doesNotMatch(readFileSync(path.join(SRC, "report/participantContextLessons.ts"), "utf8"), /relay\??\.participantFacts|\.participantFacts/);
 });

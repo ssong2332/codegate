@@ -46,6 +46,9 @@ import {
   participantHangupText,
   readParticipantHangup,
   readNoticedScam,
+  readPremiseNoticed,
+  PREMISE_NOTICED_TITLE,
+  premiseNoticedText,
   NOTICED_SCAM_TITLE,
   noticedScamText,
   type NoticedScamView,
@@ -194,6 +197,8 @@ type ReportData = {
   screenHeld: ScreenHeldView | null;
   // 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말(부재 = 칸 0).
   noticedScam: NoticedScamView | null;
+  // 2026-12-06 P5 판정표 PR3 — 속은 순간 없이 이야기의 전제를 짚음(부재 = 칸 0).
+  premiseNoticed: NoticedScamView | null;
 };
 
 type PageState = "no-session" | "loading" | "error" | "loaded";
@@ -256,6 +261,7 @@ export default function ReportPage() {
       participantHangup: readParticipantHangup(data.participantHangup),
       screenHeld: readScreenHeld(data.screenHeld),
       noticedScam: readNoticedScam(data.noticedScam),
+      premiseNoticed: readPremiseNoticed(data.premiseNoticed),
     };
   }, []);
 
@@ -658,6 +664,22 @@ export default function ReportPage() {
               <div>
                 <p className="text-lg font-bold text-ink">{NOTICED_SCAM_TITLE}</p>
                 <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{noticedScamText(formatMomentLabel(report.noticedScam.timeLabel))}</p>
+              </div>
+            </div>
+            <div className="h-px bg-neutral-tint" />
+          </>
+        )}
+
+        {/* 2026-12-06 P5 판정표 PR3 — 속은 순간 없이 전제(미성년 · 통장 없음)를 짚은 말(서버 `premiseNoticed`). */}
+        {report.premiseNoticed && (
+          <>
+            <div className="flex items-start gap-2.5">
+              <svg width="20" height="20" viewBox="0 0 16 16" className="mt-0.5 shrink-0" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" fill="var(--success)" />
+              </svg>
+              <div>
+                <p className="text-lg font-bold text-ink">{PREMISE_NOTICED_TITLE}</p>
+                <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{premiseNoticedText(formatMomentLabel(report.premiseNoticed.timeLabel))}</p>
               </div>
             </div>
             <div className="h-px bg-neutral-tint" />
