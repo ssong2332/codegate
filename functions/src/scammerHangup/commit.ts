@@ -46,6 +46,8 @@ export type RealtimeHangupClaims = {
   participantSilent?: boolean;
   /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(클라 주장값 · `true`만). 참이면 `give_up` 끊기를 4-d행이 막는다. 부재 = 종전. */
   screenInProgress?: boolean;
+  /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
+  participantUnder14?: boolean;
 };
 
 export type RealtimeHangupRefs<Ref> = {
@@ -145,6 +147,7 @@ export async function decideAndMarkRealtimeHangup<Ref>(
     ...(legScope ? { turnsSinceCallEntry: legScope.turnsSinceLegStart } : {}),
     ...(claims.participantSilent ? { participantSilent: true } : {}),
     ...(claims.screenInProgress ? { screenInProgress: true } : {}),
+    ...(claims.participantUnder14 ? { participantUnder14: true } : {}),
   });
   if (decision.status === "accepted") {
     // §142 — 마지막이 아닌 레그의 승인 = 레그 끝 기록(세션 끝 표식 0 · 다음 레그는 `startCallLeg`). write 지점은 여전히 한 곳.
