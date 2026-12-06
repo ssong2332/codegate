@@ -75,10 +75,21 @@ ensureFirebaseAdminApp();
  * 주입하고, deletionLogs 기록 + session.voiceId 클리어까지 완료한다. `onSessionEnded` 트리거
  * 본체와 분리해 두어 에뮬레이터 검증 스크립트나 향후 수동 재시도 경로에서도 재사용 가능하다.
  */
+/**
+ * 세션 문서에서 폐기 때 지우는 필드(사용자 결정 2026-12-06 — P2 `relay.participantFacts` 세션 종료 시 삭제).
+ * `voiceId`는 종전 그대로 항상. `relay.participantFacts`는 **있을 때만** 점 경로로 지운다(다른 relay 필드는 그대로 ·
+ * relay가 없는 세션에 빈 relay를 만들지 않는다).
+ */
+export function sessionPurgeFieldUpdate(participantFactsPresent: boolean): Record<string, FieldValue> {
+  return { voiceId: FieldValue.delete(), ...(participantFactsPresent ? { "relay.participantFacts": FieldValue.delete() } : {}) };
+}
+
 export async function purgeSession(
   sessionId: string,
   uid: string,
   voiceId: string | undefined,
+  /** 종료 때 세션 문서에 `relay.participantFacts`가 있었는가(부재 = 종전). */
+  participantFactsPresent = false,
 ): Promise<DeletionLogDoc> {
   const bucket = getStorage().bucket();
   const provider = getVoiceProvider();
@@ -114,7 +125,7 @@ export async function purgeSession(
   // 항상 클리어한다. 재시도가 필요하면 deletionLogs.targets[].ref가 원래 voiceId를 보존하고 있으므로
   // (ADR-0003 "재시도 가능하도록 결과를 target별로 남긴다"), session 문서 자체를 재시도 소스로 쓸
   // 필요가 없다. voiceId 필드가 원래 없던 세션(클론 전 종료)에도 안전한 no-op이다.
-  await db.collection("sessions").doc(sessionId).update({ voiceId: FieldValue.delete() });
+  await db.collection("sessions").doc(sessionId).update(sessionPurgeFieldUpdate(participantFactsPresent));
 
   return deletionLog;
 }
@@ -135,7 +146,7 @@ export const onSessionEnded = onDocumentUpdated("sessions/{sessionId}", async (e
     // 감사 C6 — 재전달된 같은 이벤트는 폐기를 다시 돌리지 않는다(판정표 PC · purge.ts).
     const claim = await claimSessionPurge(getFirestore(), sessionId, Timestamp.now());
     if (claim === "claimed") {
-      const log = await purgeSession(sessionId, after.uid, after.voiceId);
+      const log = await purgeSession(sessionId, after.uid, after.voiceId, after.relay?.participantFacts !== undefined);
       logger.info("onSessionEnded: 생성물 폐기 처리 완료", {
         sessionId,
         overallResult: log.overallResult,
