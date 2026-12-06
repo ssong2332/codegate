@@ -49,6 +49,8 @@ const PASSING: ScammerHangupInput = {
   participantSilent: false,
   // 2026-12-04 X2 — 기준 입력은 화면 진행 중 아님(종전 판정).
   screenInProgress: false,
+  // 2026-12-06 under14 포기 시점 — 기준 입력은 만 14세 미만 표식 없음(종전 판정).
+  participantUnder14: false,
 };
 
 /** 표의 정본 사본 — 행 번호 · status · 끊기 여부 · **순서**(§79.19 (3) — 8행이 2-b 바로 뒤). */
@@ -410,7 +412,7 @@ test("[G552 ⓓ 역검증] 옛 식별자를 끼운 요청 타입 사본은 같�
 // 사기범 턴 · 경과 시간 · 반복 · 랜딩 제출 · 확인 결과 키가 들어오면 빨개진다. C6-R이 `transferReachable`(서버 값) 1키를 더했다.
 // §104.9 — 메신저 단계 경로 표시(`messengerStageAllowed` · 폴백만 참)가 13번째 키다(사기범 턴 · 경과 시간 · 반복 · 랜딩 제출 · 확인 결과는 여전히 0).
 const G600_KEYS = [
-  "alreadyAccepted", "channel", "decisionScreenPending", "followUpPending", "goalActionDone", "hangupKind", "isMockTurn", "limitReached", "messengerStageAllowed", "participantSilent", "pendingInstruction", "relay",
+  "alreadyAccepted", "channel", "decisionScreenPending", "followUpPending", "goalActionDone", "hangupKind", "isMockTurn", "limitReached", "messengerStageAllowed", "participantSilent", "participantUnder14", "pendingInstruction", "relay",
   "screenInProgress", "shortCloneCall", "smsAwaitingUser", "status", "transferPlaced", "transferReachable", "turnsSinceCallEntry", "userTurns", "verifyEnabled",
 ];
 
@@ -428,7 +430,8 @@ function inputTypeKeys(src: string): string[] {
 // A2 ㉢(2026-11-01) — 목소리 복제 짧은 통화(`shortCloneCall`)가 19번째 키다. 5행만 읽는다.
 // 2026-12-02 판정표 QC7 — 침묵이 이어진 참가자(`participantSilent` · 클라 주장값)가 20번째 키다. 5행만 읽는다.
 // 2026-12-04 X2 — 화면 진행 중(`screenInProgress` · 클라 주장값)이 21번째 키다. 4-d행만 읽는다.
-test("[G600] ScammerHangupInput 키 집합 = 정확히 21키(X2 +1 · QC7 +1 · A2 ㉢ +1 · §108 +1 · §131 +1 · §132.13 +1 · P1 M1 +2 · 사기범 턴 · 경과 시간 · 반복 · 확인 결과 0)", () => {
+// 2026-12-06 under14 포기 시점 — 만 14세 미만 표식(`participantUnder14` · 클라 주장값)이 22번째 키다. 4-d · 5행만 읽는다.
+test("[G600] ScammerHangupInput 키 집합 = 정확히 22키(under14 +1 · X2 +1 · QC7 +1 · A2 ㉢ +1 · §108 +1 · §131 +1 · §132.13 +1 · P1 M1 +2 · 사기범 턴 · 경과 시간 · 반복 · 확인 결과 0)", () => {
   const src = readFileSync(path.join(SRC_DIR, "decide.ts"), "utf8").replace(/\r\n/g, "\n");
   assert.deepEqual(inputTypeKeys(src), G600_KEYS);
   assert.deepEqual(Object.keys(PASSING).sort(), G600_KEYS, "기준 입력과 타입 키가 갈렸다");
@@ -467,4 +470,14 @@ test("[G596 · 회귀 0] transferReachable=true인 전 입력에서 판정이 C6
     n += 1;
   }
   assert.equal(n, INPUT_COMBOS / 2);
+});
+
+// 2026-12-06 under14 포기 시점 — 만 14세 미만 표식이 있으면 `give_up`은 5행 하한 · 4-d행을 건너뛴다(그 대답 안에서 끝낸다). `goal`은 그대로 막는다.
+test("[under14] participantUnder14 ∧ give_up = 하한 미달 · 화면 진행 중이어도 accepted · goal은 종전", () => {
+  const early = { ...PASSING, userTurns: 1, hangupKind: "give_up" as const };
+  assert.equal(decideScammerHangup(early).status, "too_early", "대조: 표식 없으면 하한이 막는다");
+  assert.deepEqual(decideScammerHangup({ ...early, participantUnder14: true }), { status: "accepted", hangup: true, row: "9" });
+  assert.equal(decideScammerHangup({ ...early, participantUnder14: true, screenInProgress: true }).status, "accepted");
+  assert.equal(decideScammerHangup({ ...early, screenInProgress: true, userTurns: 5 }).status, "blocked_screen", "대조: 표식 없으면 화면 진행 중이 막는다");
+  assert.equal(decideScammerHangup({ ...early, participantUnder14: true, hangupKind: "goal" }).status, "too_early");
 });

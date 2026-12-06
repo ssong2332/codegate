@@ -50,7 +50,7 @@ export const requestScammerHangup = onCall<
     throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   }
   // T192 C3(§79.19 (6) ② ③ · G558) — 판독은 순수 함수 하나 · 세션 read **앞**(무효 요청이 read 비용을 태우지 않는다).
-  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress } = readScammerHangupRequest(request.data);
+  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14 } = readScammerHangupRequest(request.data);
 
   const session = await loadOwnedSession(sessionId, request.auth.uid);
   assertAnonymousChallengeScope(request.auth, session);
@@ -125,7 +125,7 @@ export const requestScammerHangup = onCall<
         },
         ...(legScope ? { legScope } : {}),
       },
-      { userTurns, pendingInstruction, kind, ...(participantSilent ? { participantSilent: true } : {}), ...(screenInProgress ? { screenInProgress: true } : {}) },
+      { userTurns, pendingInstruction, kind, ...(participantSilent ? { participantSilent: true } : {}), ...(screenInProgress ? { screenInProgress: true } : {}), ...(participantUnder14 ? { participantUnder14: true } : {}) },
       delivered,
       Timestamp.now(),
       goalActionDone,

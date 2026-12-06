@@ -99,6 +99,6 @@ test("[E5 · X2] 끊기 4-d — 화면 진행 중 give_up = blocked_screen(기�
   assert.equal(readScammerHangupRequest({ ...base, screenInProgress: true }).screenInProgress, true);
   assert.equal(readScammerHangupRequest({ ...base, screenInProgress: "true" }).screenInProgress, undefined);
   // 배선 — 콜러블 → 트랜잭션 → 판정 입력.
-  assert.match(read("scammerHangup/index.ts"), /\.\.\.\(screenInProgress \? \{ screenInProgress: true \} : \{\}\) \}/);
+  assert.match(read("scammerHangup/index.ts"), /\.\.\.\(screenInProgress \? \{ screenInProgress: true \} : \{\}\),/);
   assert.match(read("scammerHangup/commit.ts"), /\.\.\.\(claims\.screenInProgress \? \{ screenInProgress: true \} : \{\}\),/);
 });
