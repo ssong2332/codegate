@@ -224,7 +224,7 @@ export type GeminiVoiceSessionProps = {
    * `cardHasAge` = 사전 카드에 출생 연도가 있다(PA3 — 대사의 나이는 사실로 읽지 않는다). `readFacts` = 앞 통화들에서 읽은 사실(시작 때 1회) · `onFacts` = 읽은 사실이 바뀌었다(다음 통화 시작 요청에 싣는다).
    * 부재 = 종전(파서 0).
    */
-  participantContext?: { full: boolean; cardHasAge: boolean; readFacts: () => ParticipantFacts; onFacts: (facts: ParticipantFacts) => void };
+  participantContext?: { full: boolean; cardHasAge: boolean; voucherLeg?: boolean; smsSent?: () => boolean; readFacts: () => ParticipantFacts; onFacts: (facts: ParticipantFacts) => void };
   /** ⭐ 2026-12-06 판정표 OP(`otpVerdict.ts` `otpVerdictPending`) — 턴 끝마다 인증번호 판정 미확정 여부를 올린다(부모 백스톱이 `otpPending`으로 싣는다). 부재 = 종전. */
   onOtpPending?: (pending: boolean) => void;
   stopSignal: number;
@@ -1864,9 +1864,11 @@ export default function GeminiVoiceSession({
               cardHasAge: participantCtx.cardHasAge,
               latched: handlersRef.current.isHangupLatched(),
               full: participantCtx.full,
+              voucherLeg: participantCtx.voucherLeg,
+              smsSent: participantCtx.smsSent?.() === true,
             });
             participantState = step.injection && !injectContext(step.injection.text, "participantContext") ? unsentParticipantInjection(participantState, step.state) : step.state;
-            if (step.injection) console.info(LIVE_TURN_LOG_PREFIX, `[P2] 참가자 상황 주입 ${step.injection.kind}`);
+            if (step.injection) console.info(LIVE_TURN_LOG_PREFIX, `[P2] 참가자 상황 주입 ${step.injection.kind}${step.injection.voucher ? " + 상품권 안내" : ""} (${new Date().toISOString()})`);
             if (step.factsChanged) participantCtx.onFacts(participantState.facts);
           }
           // §82.4.2(G543) — 참가자가 말하기 시작했다 = 침묵 넛지 취소.

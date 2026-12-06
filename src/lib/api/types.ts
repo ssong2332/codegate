@@ -203,7 +203,7 @@ export type CreateRealtimeCallResponse = {
   speechTts?: { url: string; token: string; sampleRate: number };
   /** §142 — 다통화 변형이면 이 토큰이 맡은 통화(서버 `relay`가 정한다 · functions/src/realtime/callTypes.ts와 1:1). 부재 = 종전. */
   /** §142 D2 — `entry`: 이 통화가 실제로 열린 방식(서버 `relay.entry`) — `dial`이면 참가자가 건 통화다. */
-  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true };
+  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true; minorVoucherLeg?: true };
 };
 export type VerifyOfferTrigger = { availableAfterScammerTurns: number };
 export type LiveTools = {

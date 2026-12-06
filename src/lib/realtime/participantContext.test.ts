@@ -8,6 +8,7 @@ import {
   PARTICIPANT_AGE_BANDS,
   PARTICIPANT_JOBS,
   PARTICIPANT_MINOR_TEXT,
+  PARTICIPANT_MINOR_VOUCHER_TEXT,
   PARTICIPANT_UNDER14_TEXT,
   ageBandOf,
   cardHasAgeRow,
@@ -165,7 +166,7 @@ test("[배선] 전달 방식 종류 · 통화 세션 · 화면 · 요청 타입"
   assert.match(page, /startCallLeg\(\{ sessionId, action, \.\.\.\(dialed \? \{ dialed \} : \{\}\), \.\.\.\(participantFacts \? \{ participantFacts \} : \{\}\) \}\)/);
   const types = read("../api/types.ts");
   assert.match(types, /participantFacts\?: \{ ageBand\?:/);
-  assert.match(types, /participantContext\?: true \};\n\};/);
+  assert.match(types, /participantContext\?: true; minorVoucherLeg\?: true \};\n\};/);
   assert.doesNotMatch(page, /participantFactsRef\.current\s*=\s*[^;]*localStorage|sessionStorage\.setItem\([^)]*participant/, "판정값 영속 0(X7)");
 });
 
@@ -213,4 +214,26 @@ test("[이월 ②] 문자 요청 칸 — 비면 싣지 않고 · 값이 있으�
   assert.deepEqual(participantFactsField({ ageBand: "M1", noAccount: true }), { participantFacts: { ageBand: "M1", noAccount: true } });
   assert.match(read("../../app/session/play/page.tsx"), /participantFactsField\(participantFactsRef\.current\)/);
   assert.match(read("./GeminiVoiceSession.tsx"), /participantFactsField\(participantState\.facts\)/);
+});
+
+test("[이월 ② 상품권 안내] 상품권으로 바뀌는 통화에서 미성년이 처음 읽히면 주입에 상품권 안내가 붙는다 — 문자가 이미 나갔으면 · 성인 · 다른 통화는 종전", () => {
+  const base = { nowYear: NOW, cardHasAge: false, latched: false, full: true };
+  const say = "저 통장은 없고 용돈 카드만 있어요. 14살 중학생이에요.";
+  const withVoucher = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { ...base, text: say, voucherLeg: true, smsSent: false });
+  assert.equal(withVoucher.injection?.voucher, true);
+  assert.equal(withVoucher.injection?.text, `${PARTICIPANT_MINOR_TEXT.M1} ${PARTICIPANT_MINOR_VOUCHER_TEXT}`);
+  assert.doesNotMatch(PARTICIPANT_MINOR_VOUCHER_TEXT, /\d/, "금액 · 핀 번호 숫자 0");
+  // 한 통화 한 번 — 같은 발화를 다시 넣어도 주입 0.
+  assert.equal(stepParticipantContext(withVoucher.state, { ...base, text: say, voucherLeg: true, smsSent: false }).injection, undefined);
+  // 문자가 이미 나감 · 상품권 레그 아님 · 인자 부재 = 종전 문면(바이트 동일).
+  for (const extra of [{ voucherLeg: true, smsSent: true }, { voucherLeg: false }, {}]) {
+    const r = stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { ...base, text: say, ...extra });
+    assert.equal(r.injection?.text, PARTICIPANT_MINOR_TEXT.M1);
+    assert.equal(r.injection?.voucher, undefined);
+  }
+  // 성인 · 모름 = 주입 0.
+  assert.equal(stepParticipantContext(INITIAL_PARTICIPANT_CONTEXT_STATE, { ...base, text: "저 통장은 없어요. 서른 살이에요.", voucherLeg: true, smsSent: false }).injection, undefined);
+  // 배선 — 서버 표시 → 화면 → 세션.
+  assert.match(read("../../app/session/play/page.tsx"), /voucherLeg: participantVoucherLeg/);
+  assert.match(read("./GeminiVoiceSession.tsx"), /voucherLeg: participantCtx\.voucherLeg/);
 });

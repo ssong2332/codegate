@@ -66,5 +66,5 @@ export type CreateRealtimeCallResponse = {
    * §142(다통화 변형) — 이번 통화의 레그(서버 `relay`가 원천). 클라는 통화 화면 발신자 라벨을 이 값으로 바꾼다. 부재 = 다통화 아님(종전).
    */
   /** 2026-12-06 P2 — `participantContext` = 이 통화의 화면이 참가자 대사 파서 · 맥락 주입을 켠다(1단계 = fv-j7cr만 · 서버 `usesParticipantContext`). */
-  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true };
+  callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true; /** 2026-12-06 이월 ② — 이 통화가 청소년이면 상품권 갈래로 바뀌는 레그(안전계좌 요구 수법 레그). */ minorVoucherLeg?: true };
 };

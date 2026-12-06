@@ -3195,6 +3195,11 @@ export function multiCallLegTactics(
   return variant.legs.map((leg) => legTacticsOf(variant, leg).map((t) => (swap && t === CIT.safeAccount ? CHAIN_MINOR_VOUCHER_DEMAND : t)));
 }
 
+/** 2026-12-06 이월 ② — 이 레그가 안전계좌 요구 수법을 쓰는 통화인가(= 청소년이면 상품권 갈래로 바뀌는 통화). 화면이 통화 중 맥락 주입에 상품권 안내를 더할지 가른다. */
+export function legSwapsToVoucher(variant: Pick<FlowVariant, "tactics" | "legs" | "multiCall" | "variantId"> | undefined, legIndex: number): boolean {
+  return usesParticipantContext(variant?.variantId) && (multiCallLegTactics(variant)?.[legIndex] ?? []).includes(CIT.safeAccount);
+}
+
 function buildFlowBlock(variant: FlowVariant): string {
   const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD];
   variant.stages.forEach((stage, i) => lines.push(`${i + 1}. ${stage.summary}`));

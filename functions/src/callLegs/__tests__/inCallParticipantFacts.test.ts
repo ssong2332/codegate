@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { effectiveParticipantFacts, isMinorAgeBand, keepDeclaredAfterDelivery, readParticipantFacts, sessionWithClaimedFacts } from "../participantFacts";
 import { resolveDeclaredSms } from "../../inCallSms/smsGate";
+import { findFlowVariant, legSwapsToVoucher } from "../../scenarios/flowVariants";
 import { lowBalanceGiveUpTarget, lowBalanceSkipDue } from "../../inCallSms/lowBalanceSkip";
 
 const SCENARIO = "institutional-impersonation";
@@ -93,4 +94,13 @@ test("[IC5 배선] 서버는 선언 전에 합치고 · 클라 두 호출이 같
   assert.ok(index.includes("keepDeclaredAfterDelivery(declaredIdsOf(loadedSession), declaredIdsOf(session), deliveredIds)) session = loadedSession;"), "이미 나갔으면 유지");
   assert.match(read("src/app/session/play/page.tsx"), /participantFactsField\(participantFactsRef\.current\)/);
   assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /participantFactsField\(participantState\.facts\)/);
+});
+
+test("[IC7] 청소년이면 상품권으로 바뀌는 레그만 표시 — j7cr 레그 3 · 다른 레그 · 다른 변형 0 · 서버 배선", () => {
+  const v = findFlowVariant("fv-j7cr");
+  assert.deepEqual([0, 1, 2, 3].map((i) => legSwapsToVoucher(v, i)), [false, false, false, true]);
+  assert.equal(legSwapsToVoucher(findFlowVariant("fv-c5fj"), 3), false);
+  assert.equal(legSwapsToVoucher(undefined, 0), false);
+  const index = readFileSync(path.join(__dirname, "../../../../functions/src/realtime/index.ts"), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(index.includes("legSwapsToVoucher(findFlowVariant(session.flowVariantId), callLeg.legIndex) ? { minorVoucherLeg: true as const }"));
 });
