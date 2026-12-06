@@ -102,7 +102,7 @@ import {
 import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outputGain";
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
-import { cardHasAgeRow, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
+import { cardHasAgeRow, participantFactsField, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
 import { screenWorkInProgress } from "@/lib/realtime/screenWork";
 import {
   SCREEN_OFF_COPY,
@@ -1432,6 +1432,7 @@ export default function SessionCallPage() {
           ...(otpPendingRef.current ? { otpPending: true } : {}),
           ...spokenBalanceField(spokenBalanceNowRef.current(), custodyRemainingNowRef.current()),
           ...(isScreenInProgress() ? { screenInProgress: true } : {}),
+          ...participantFactsField(participantFactsRef.current),
         });
         setSmsError(null);
         // R1(#465) — 아직 마치지 않은 화면이 있으면 남은 문자가 없어도 다음 발화에 다시 묻는다(화면 기록 줄이 매 발화 온다).

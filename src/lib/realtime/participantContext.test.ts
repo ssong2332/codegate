@@ -12,6 +12,7 @@ import {
   ageBandOf,
   cardHasAgeRow,
   parseParticipantStatement,
+  participantFactsField,
   participantFactsForRequest,
   stepParticipantContext,
   unsentParticipantInjection,
@@ -205,4 +206,11 @@ test("[under14 포기 시점] 배선 — 끊기 요청에 표식 · 문자 도�
   const guard = sms.indexOf("participantState.sentUnder14");
   assert.ok(guard > 0 && guard < sms.indexOf("deliverInCallSms("), "문자 도구 호출 거절이 서버 호출보다 앞서야 한다");
   assert.match(sms.slice(guard, guard + 300), /status: "declined", guidance: PARTICIPANT_UNDER14_TEXT/);
+});
+
+test("[이월 ②] 문자 요청 칸 — 비면 싣지 않고 · 값이 있으면 그대로 · 두 호출이 같은 칸을 쓴다", () => {
+  assert.deepEqual(participantFactsField({}), {});
+  assert.deepEqual(participantFactsField({ ageBand: "M1", noAccount: true }), { participantFacts: { ageBand: "M1", noAccount: true } });
+  assert.match(read("../../app/session/play/page.tsx"), /participantFactsField\(participantFactsRef\.current\)/);
+  assert.match(read("./GeminiVoiceSession.tsx"), /participantFactsField\(participantState\.facts\)/);
 });

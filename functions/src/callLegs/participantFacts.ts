@@ -122,3 +122,21 @@ export function effectiveParticipantFacts(
   const relayFacts = session.relay?.participantFacts;
   return cardBand ? { ...relayFacts, ageBand: cardBand } : relayFacts;
 }
+
+/**
+ * ⭐ 2026-12-06 이월 ② — 통화 **중** 처음 밝힌 나이 · 통장 없음을 그 통화 문자 판정에 바로 반영한다.
+ * 문자 요청(`deliverInCallSms`)이 실은 판정값(enum — `readParticipantFacts`가 검증)을 이 세션의 `relay.participantFacts`에 **요청 안에서만** 합친 사본을 돌려준다(저장 0 — 다음 통화 시작 요청이 같은 값을 이미 싣는다).
+ * 대상 변형이 아니거나 실린 값이 없으면 `session` 그대로(성인 · 모름 = 바이트 무변경). 합친 뒤 카드 나이대(PA3)까지 `relayWithEffectiveMinorBand`로 적어 `resolveDeclaredSms`가 상품권 갈래를 가르게 한다.
+ */
+export function sessionWithClaimedFacts<S extends { flowVariantId?: string; personaCard?: { items?: readonly { key: string; value: string }[] }; relay?: { legIndex: number; legStartUserTurns: number[]; participantFacts?: ParticipantFacts } }>(
+  session: S,
+  claimed: ParticipantFacts | undefined,
+  now: Date = new Date(),
+): S {
+  if (!claimed || !usesParticipantContext(session.flowVariantId)) return session;
+  // shortcut: relay 부재(레그 0 · 다통화 시작 전) = 레그 0 · 시작 발화 0으로 본다(`legStartUserTurns` 부재와 같은 판정), 합친 사본은 저장하지 않는다.
+  const base = session.relay ?? { legIndex: 0, legStartUserTurns: [] as number[] };
+  const merged = { ...base, participantFacts: { ...base.participantFacts, ...claimed } };
+  const relay = relayWithEffectiveMinorBand(merged, effectiveParticipantFacts({ ...session, relay: merged }, now));
+  return { ...session, relay };
+}

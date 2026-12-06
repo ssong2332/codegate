@@ -78,7 +78,7 @@ export {
   resolveInCallSmsPlan,
 } from "./buildDoc";
 import { cardBalanceWonFrom, custodyRemainingWonFrom, sessionMinorDemandWon, spokenBalanceWonFrom } from "../session/cardBalanceFit";
-import { effectiveParticipantFacts, isMinorAgeBand } from "../callLegs/participantFacts";
+import { effectiveParticipantFacts, isMinorAgeBand, readParticipantFacts, sessionWithClaimedFacts } from "../callLegs/participantFacts";
 import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipDue, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { AMOUNT_RULE_EXEMPT } from "../scenarios/smsAmount";
@@ -187,10 +187,16 @@ export const deliverInCallSms = onCall<
   readDocId(sessionId, "sessionId"); // SEC-07 — 숫자 · 객체 · 경로 모양 값은 read 앞에서 invalid-argument.
   const trigger = readTrigger(request.data?.trigger);
 
-  const session = await loadOwnedSession(sessionId, request.auth.uid);
-  assertAnonymousChallengeScope(request.auth, session);
-  if (session.status !== "active") {
+  const loadedSession = await loadOwnedSession(sessionId, request.auth.uid);
+  assertAnonymousChallengeScope(request.auth, loadedSession);
+  if (loadedSession.status !== "active") {
     throw new HttpsError("failed-precondition", "이미 종료되었거나 활성 상태가 아닌 세션입니다.");
+  }
+  // 2026-12-06 이월 ② — 통화 중 처음 밝힌 나이 · 통장 없음(요청의 판정값 enum)을 이 요청의 문자 판정에 바로 합친다(잘못된 값 = invalid-argument · 저장 0).
+  const session = sessionWithClaimedFacts(loadedSession, readParticipantFacts(request.data?.participantFacts));
+  // 문자 선언을 읽는 다른 콜러블(끊기 승인 · 텍스트 폴백)도 같은 갈래를 보도록, 이미 있는 `relay.participantFacts`(세션 종료 때 삭제)에만 적는다 — relay 부재(레그 0)는 이 요청 안에서만 쓴다.
+  if (loadedSession.relay && JSON.stringify(session.relay?.participantFacts) !== JSON.stringify(loadedSession.relay.participantFacts)) {
+    await getFirestore().collection("sessions").doc(sessionId).update({ "relay.participantFacts": session.relay?.participantFacts });
   }
 
   // T191 — 이 계약 이전 클라(캐시된 화면 · `smsId`만 보낸다)는 문자를 보내지 않는다. 옛 화면은 `status`가

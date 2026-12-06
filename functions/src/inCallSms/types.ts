@@ -45,6 +45,8 @@ export type DeliverInCallSmsRequest = {
   custodyRemainingWon?: number;
   /** ⭐ 2026-12-04 D4 판정표 CH(`inCallSms/lowBalanceSkip.ts` `custodyLowAction`) — `custodyRemainingWon`이 참가자가 출금 뒤 답한 값(판정표 R1)인가. `true`만 인정 · 부재 = 산술값(R2). */
   custodyAnswered?: boolean;
+  /** ⭐ 2026-12-06 이월 ② — 화면이 통화 대사에서 읽은 참가자 사실(나이대 · 신분 · 통장 없음 enum — `callLegs/participantFacts.ts` `readParticipantFacts`가 검증 · 대화 원문 0). 그 통화 문자 판정에 바로 쓴다(저장 0). 부재 = 종전. */
+  participantFacts?: { ageBand?: string; job?: string; noAccount?: true };
   /**
    * @deprecated 이 계약 이전 클라(캐시된 화면)가 보내는 값. 서버는 **읽지 않는다** — `userTurns`가 없는 요청은
    * 문자를 보내지 않고 `not_allowed`로 응답한다(옛 화면은 그 응답에 오류를 띄우지 않는다).

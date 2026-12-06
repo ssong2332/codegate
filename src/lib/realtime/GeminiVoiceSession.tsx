@@ -26,7 +26,7 @@ import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
 import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
 import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
-import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
+import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, participantFactsField, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
 import {
   GEMINI_INPUT_SAMPLE_RATE,
   GEMINI_OUTPUT_SAMPLE_RATE,
@@ -918,6 +918,8 @@ export default function GeminiVoiceSession({
             ...spokenBalanceField(handlersRef.current.getSpokenBalanceWon?.(), handlersRef.current.getCustody?.()),
             // ⭐ 2026-12-06 판정표 OP2 — 인증번호 판정 전이면 서버가 거절(실 키 D1 — 두 번째 오답 뒤 출금 예약 문자).
             ...(otpPendingNow(userBuffer) ? { otpPending: true } : {}),
+            // 2026-12-06 이월 ② — 이 통화에서 방금 밝힌 나이 · 통장 없음도 그 통화 문자 판정에 바로 쓴다.
+            ...participantFactsField(participantState.facts),
           });
           // PR-A2(audit-A R1) — 서버 결과 신호는 도구 응답에 섞지 않고, 응답을 **보낸 뒤** 부모에 넘긴다(아래 `toolCall` 처리부).
           if (result.status === "delivered" && result.confirmResultInstruction) {

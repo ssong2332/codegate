@@ -96,7 +96,7 @@ test("[BS7] 배선 — 요구액 · 말한 잔액이 각 호출부에 실린다"
   assert.match(landing, /fixedBalance: fictionalBalanceFor\(ledger\),\n\s+demand,\n/);
   const page = read("src/app/session/play/page.tsx");
   assert.match(page, /demand: target\.requestedAmount \?\? target\.amount,/);
-  assert.match(page, /\.\.\.spokenBalanceField\(spokenBalanceNowRef\.current\(\), custodyRemainingNowRef\.current\(\)\),\n(?:\s+\.\.\.\(isScreenInProgress\(\) \? \{ screenInProgress: true \} : \{\}\),\n)?\s+\}\);/, "백스톱");
+  assert.match(page, /\.\.\.spokenBalanceField\(spokenBalanceNowRef\.current\(\), custodyRemainingNowRef\.current\(\)\),\n(?:\s+\.\.\.\(isScreenInProgress\(\) \? \{ screenInProgress: true \} : \{\}\),\n)?(?:\s+\.\.\.participantFactsField\(participantFactsRef\.current\),\n)?\s+\}\);/, "백스톱");
   assert.match(page, /sendMessage\(\{ sessionId, userText: text, \.\.\.spokenBalanceField\(/, "텍스트 폴백");
   assert.match(page, /getSpokenBalanceWon=\{getSpokenBalanceWon\}/);
   assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /trigger: "model_tool",\n\s+\.\.\.spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\), handlersRef\.current\.getCustody\?\.\(\)\),/, "Live 도구");

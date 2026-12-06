@@ -239,3 +239,9 @@ export function cardHasAgeRow(rows: readonly { label: string }[] | null | undefi
 export function participantFactsForRequest(facts: ParticipantFacts): ParticipantFacts | undefined {
   return Object.keys(facts).length > 0 ? facts : undefined;
 }
+
+/** 문자 요청(`deliverInCallSms`)에 펼치는 칸 — 비어 있으면 아무것도 싣지 않는다(서버가 enum만 검증 · 대화 원문 0). */
+export function participantFactsField(facts: ParticipantFacts): { participantFacts?: ParticipantFacts } {
+  const participantFacts = participantFactsForRequest(facts);
+  return participantFacts ? { participantFacts } : {};
+}
