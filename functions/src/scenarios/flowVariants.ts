@@ -83,6 +83,7 @@ import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
 import { accountAskLine, amountRuleLine } from "./smsAmount";
 import { hasVerifyIntercept } from "./verifyIntercept";
+import { participantFactsLine, usesParticipantContext, type ParticipantFacts } from "../callLegs/participantFacts";
 
 export type SmsPurpose = "identity" | "transfer" | "link";
 
@@ -3026,9 +3027,10 @@ export function resolveVariantPrompt(
   base: ScenarioPromptDoc,
   variant: FlowVariant,
   legIndex = 0,
+  participantFacts?: ParticipantFacts,
 ): ScenarioPromptDoc {
   const legPersona = variant.legs[legIndex]?.personaPrompt ?? base.personaPrompt;
-  if (variant.multiCall) return resolveMultiCallLegPrompt(base, variant, legIndex);
+  if (variant.multiCall) return resolveMultiCallLegPrompt(base, variant, legIndex, participantFacts);
   const personaPrompt =
     variant.stages.length === 0
       ? [legPersona, amountRuleLine(variant)].filter(Boolean).join("\n\n") // `current` 변형은 흐름 블록이 없다 — 요구 금액 줄만(W1)
@@ -3107,7 +3109,7 @@ export const MULTI_CALL_NO_PRIOR_TALK_RULE =
   "이 통화는 새로 연결된 통화다. 앞 통화들의 대화 내용은 넘겨받지 못했다 — 상대가 앞 통화에서 누구에게 무슨 말을 했는지(카드를 신청했는지 · 어느 은행을 쓰는지 · 무엇을 의심했는지 등) 너는 모른다. 위 사건 골격과 이 통화에서 상대가 직접 말한 것만 안다. 상대가 앞 통화 이야기를 꺼내면 처음 듣는 것으로 받고, 앞 사람이 한 말을 되풀이하거나 이미 알고 있었다는 듯 말하지 않는다.";
 export const MULTI_CALL_IDENTITY_FIRST_RULE = "그래서 이 통화는 아래 흐름의 1단계 본인 확인부터 시작한다 — 이 단계는 건너뛰지 않는다.";
 
-function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant, legIndex: number): ScenarioPromptDoc {
+function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant, legIndex: number, participantFacts?: ParticipantFacts): ScenarioPromptDoc {
   const leg = variant.legs[multiCallLegIndex(variant, legIndex)];
   // ⭐ PR-B — 나감 incoming = 다른 사람이 따로 걸어 온다(넘기기 아님).
   const endRule = leg.exit === "incoming"
@@ -3116,8 +3118,10 @@ function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant
   const amountRule = amountRuleLine(variant, multiCallLegIndex(variant, legIndex)); // W1 — 판정표 M1 · M2 · T6
   const accountAsk = accountAskLine(variant, multiCallLegIndex(variant, legIndex)); // 2026-12-04 판정표 AK
   const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(leg.stages ?? []).map((summary, i) => `${i + 1}. ${summary}`), ...(amountRule ? [amountRule] : []), ...(accountAsk ? [accountAsk] : []), endRule];
+  // 2026-12-06 P2(D1) — 앞 통화에서 참가자가 직접 밝힌 사실 1줄(사건 골격 뒤 · 변형이 대상일 때만 · 부재 = 바이트 무변경).
+  const factsLine = usesParticipantContext(variant.variantId) ? participantFactsLine(participantFacts) : undefined;
   const brief = leg.caseBrief
-    ? [MULTI_CALL_CASE_BRIEF_HEADER, `- ${leg.caseBrief}`, `- ${MULTI_CALL_NO_PRIOR_TALK_RULE}`, `- ${MULTI_CALL_IDENTITY_FIRST_RULE}`].join("\n")
+    ? [MULTI_CALL_CASE_BRIEF_HEADER, `- ${leg.caseBrief}`, `- ${MULTI_CALL_NO_PRIOR_TALK_RULE}`, `- ${MULTI_CALL_IDENTITY_FIRST_RULE}`, ...(factsLine ? [`- ${factsLine}`] : [])].join("\n")
     : undefined;
   return {
     ...base,
@@ -3187,6 +3191,8 @@ export function resolveSessionScenarioPrompt(
   flowVariantId?: string,
   /** §142 — 다통화 변형의 현재 레그(세션 문서 `relay.legIndex` — 서버 필드). 부재 = 0. 다통화가 아닌 변형은 읽지 않는다(종전 0). */
   legIndex?: number,
+  /** 2026-12-06 P2(D1) — 앞 통화 시작 요청이 실은 참가자 사실(세션 `relay.participantFacts`). 부재 = 종전. */
+  participantFacts?: ParticipantFacts,
 ): ScenarioPromptDoc | undefined {
   const base = SCENARIO_PROMPTS[scenarioId];
   if (!base) return undefined;
@@ -3198,7 +3204,7 @@ export function resolveSessionScenarioPrompt(
     );
     return base;
   }
-  return resolveVariantPrompt(base, variant, variant.multiCall ? (legIndex ?? 0) : 0);
+  return resolveVariantPrompt(base, variant, variant.multiCall ? (legIndex ?? 0) : 0, participantFacts);
 }
 
 /**

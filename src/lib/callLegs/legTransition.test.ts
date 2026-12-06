@@ -97,7 +97,7 @@ test("[§142 배선] 통화 화면 — 끊기 legEnd는 종료 래치 대신 통
   const page = read("src/app/session/play/page.tsx");
   assert.ok(page.includes("const handleScammerHangupAccepted = (legEnd?: CallLegEnd) => {"));
   assert.ok(page.includes("void beginLegTransition(legEnd);"));
-  assert.ok(page.includes("const result = await startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}) });"));
+  assert.ok(page.includes("const result = await startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}), ...(participantFacts ? { participantFacts } : {}) });"));
   assert.ok(page.includes("void realtime.startLeg(sessionId);"));
   // D2 — 레그 전환 연결은 `legOpeningTurnFor`(참가자가 건 통화 = 받는 쪽 신호 · 그 밖 = 기본 트리거 null).
   assert.ok(page.includes("resumeTurn={legOpeningTurn !== undefined ? legOpeningTurn : openingTurnFor({"));

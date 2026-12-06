@@ -1,0 +1,76 @@
+// 2026-12-06 P2(참가자 상황 반영 설계 D1 · X7 · 판정표 PA — docs/research/participant-context-design-2026-12.md) —
+// 다통화 다음 통화(레그) 시작 요청에 실리는 **참가자 사실**(나이대 · 신분 · 통장 유무) 판독 · 프롬프트 1줄(잎 모듈 · Firestore 0).
+// 화면 `src/lib/realtime/participantContext.ts`가 통화 중 대사에서 읽은 판정값만 온다 — 대화 원문 0(허용 필드 밖 · 값 밖은 거부).
+// 만 14세 미만 진술은 이 값에 담지 않는다(D3 — 그 통화에서 끝낸다).
+import { HttpsError } from "firebase-functions/v2/https";
+
+/** 나이대 — PA4 ~ PA8(M1 = 만 14 ~ 16 · M2 = 만 17 ~ 18 · Y = 19 ~ 29 · A = 30 ~ 59 · S = 60 이상). 화면 사본 `participantContext.ts`와 같은 글자(드리프트 시험). */
+export const PARTICIPANT_AGE_BANDS = ["M1", "M2", "Y", "A", "S"] as const;
+/** 신분 — PA12. */
+export const PARTICIPANT_JOBS = ["student", "worker", "selfEmployed", "retired"] as const;
+
+export type ParticipantAgeBand = (typeof PARTICIPANT_AGE_BANDS)[number];
+export type ParticipantJob = (typeof PARTICIPANT_JOBS)[number];
+export type ParticipantFacts = { ageBand?: ParticipantAgeBand; job?: ParticipantJob; noAccount?: true };
+
+/** 1단계 범위(D11 (가)) — 이 변형만 화면이 대사 파서 · 맥락 주입을 켜고, 다음 통화 프롬프트에 사실 1줄을 싣는다. */
+export const PARTICIPANT_CONTEXT_VARIANT_IDS: readonly string[] = ["fv-j7cr"];
+export function usesParticipantContext(flowVariantId: string | undefined): boolean {
+  return flowVariantId !== undefined && PARTICIPANT_CONTEXT_VARIANT_IDS.includes(flowVariantId);
+}
+
+const ALLOWED_KEYS: readonly string[] = ["ageBand", "job", "noAccount"];
+
+/**
+ * 요청의 `participantFacts` 판독. 부재 · 빈 객체 = `undefined`. 허용 필드 밖 · 값 밖 = invalid-argument(원문이 섞여 들어오는 길을 막는다).
+ */
+export function readParticipantFacts(raw: unknown): ParticipantFacts | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== "object" || Array.isArray(raw)) throw new HttpsError("invalid-argument", "participantFacts가 올바르지 않습니다.");
+  const record = raw as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_KEYS.includes(key)) throw new HttpsError("invalid-argument", "participantFacts가 올바르지 않습니다.");
+  }
+  const facts: ParticipantFacts = {};
+  if (record.ageBand !== undefined) {
+    if (!(PARTICIPANT_AGE_BANDS as readonly unknown[]).includes(record.ageBand)) throw new HttpsError("invalid-argument", "participantFacts가 올바르지 않습니다.");
+    facts.ageBand = record.ageBand as ParticipantAgeBand;
+  }
+  if (record.job !== undefined) {
+    if (!(PARTICIPANT_JOBS as readonly unknown[]).includes(record.job)) throw new HttpsError("invalid-argument", "participantFacts가 올바르지 않습니다.");
+    facts.job = record.job as ParticipantJob;
+  }
+  if (record.noAccount !== undefined) {
+    if (record.noAccount !== true) throw new HttpsError("invalid-argument", "participantFacts가 올바르지 않습니다.");
+    facts.noAccount = true;
+  }
+  return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+const AGE_BAND_PHRASE: Readonly<Record<ParticipantAgeBand, string>> = {
+  M1: "만 17세 미만(만 14세 이상) 청소년",
+  M2: "만 17 ~ 18세 청소년",
+  Y: "만 19 ~ 29세",
+  A: "만 30 ~ 59세",
+  S: "만 60세 이상",
+};
+const JOB_PHRASE: Readonly<Record<ParticipantJob, string>> = {
+  student: "학생",
+  worker: "회사원",
+  selfEmployed: "자영업자",
+  retired: "은퇴한 사람",
+};
+
+/**
+ * 사건 골격 뒤에 붙는 참가자 사실 1줄(D1 (가) — 대화 내용은 계속 0). 사실이 없으면 `undefined`(프롬프트 바이트 무변경).
+ * 문면은 사실 + "맞지 않는 명목은 꺼내지 않는다"뿐이다 — 증명 요구 금지(X8) · 앞 통화 대화를 아는 척 금지는 `MULTI_CALL_NO_PRIOR_TALK_RULE`가 그대로 맡는다.
+ */
+export function participantFactsLine(facts: ParticipantFacts | undefined): string | undefined {
+  if (!facts) return undefined;
+  const parts: string[] = [];
+  if (facts.ageBand) parts.push(AGE_BAND_PHRASE[facts.ageBand]);
+  if (facts.job) parts.push(JOB_PHRASE[facts.job]);
+  if (facts.noAccount) parts.push("본인 명의 통장이 없다");
+  if (parts.length === 0) return undefined;
+  return `같은 일당이 이미 파악한 상대의 사실(상대가 직접 한 말 — 증명을 요구하지 않는다): ${parts.join(" · ")}. 이 사실과 맞지 않아 성립할 수 없는 명목(그 나이에 불가능한 신청 · 대출, 없는 통장의 이체)은 꺼내지 않는다.`;
+}

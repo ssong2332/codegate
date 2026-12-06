@@ -4,10 +4,12 @@ import { isDocId } from "../shared/requestValidation";
 import { findInCallSmsItem } from "../scenarios/inCallSms";
 import { findMockScreenItem } from "../scenarios/mockScreens";
 import type { LegNotReadyReason, LegStartAction, MultiCallVariant } from "./legPlan";
+import { readParticipantFacts, type ParticipantFacts } from "./participantFacts";
 
 /** 2026-11-07 — `hangup` = 참가자가 통화를 먼저 끊었다(레그 끝 · 세션 계속 — `planLegHangup`). */
 export type StartCallLegAction = LegStartAction | "hangup";
-export type StartCallLegRequest = { sessionId: string; action: StartCallLegAction; dialed?: string };
+/** 2026-12-06 P2(D1) — `participantFacts` = 화면이 대사에서 읽은 나이대 · 신분 · 통장 유무 판정값(다음 통화 사건 골격 뒤 1줄 · 대화 원문 0). */
+export type StartCallLegRequest = { sessionId: string; action: StartCallLegAction; dialed?: string; participantFacts?: ParticipantFacts };
 export type StartCallLegResponse =
   | { status: "connected"; legIndex: number; callerLabel: string; entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback"; carryIdentity?: true }
   | { status: "ended"; legIndex: number }
@@ -29,12 +31,14 @@ export function readStartCallLegRequest(data: unknown): StartCallLegRequest {
   if (typeof action !== "string" || !(ACTIONS as readonly string[]).includes(action)) {
     throw new HttpsError("invalid-argument", "action이 올바르지 않습니다.");
   }
-  if (action !== "dial") return { sessionId, action: action as StartCallLegAction };
+  const participantFacts = action === "hangup" ? undefined : readParticipantFacts(raw.participantFacts);
+  const facts = participantFacts ? { participantFacts } : {};
+  if (action !== "dial") return { sessionId, action: action as StartCallLegAction, ...facts };
   const dialed = raw.dialed;
   if (typeof dialed !== "string" || dialed.length === 0 || dialed.length > MAX_DIALED_LENGTH) {
     throw new HttpsError("invalid-argument", "dialed가 올바르지 않습니다.");
   }
-  return { sessionId, action: "dial", dialed };
+  return { sessionId, action: "dial", dialed, ...facts };
 }
 
 /** ⭐ PR-B — 다음 통화 조건 화면(레그 `opensNextAfterLanding`)과 그 화면을 여는 선언 문자 id(중복 0 · 문자 없는 화면 = 빈 목록). */

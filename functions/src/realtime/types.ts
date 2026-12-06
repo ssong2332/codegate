@@ -26,6 +26,7 @@ import type { ChallengeCustom, MessengerChannel, PersonaCardItem } from "../shar
 import type { HangupRelayContext } from "../scammerHangup/decide";
 import type { LiveToolNames } from "./liveTools";
 import type { FamilyAddressTerm } from "../scenarios/familyAddress";
+import type { ParticipantFacts } from "../callLegs/participantFacts";
 
 export type RealtimeCallInput = {
   sessionId: string;
@@ -92,7 +93,7 @@ export type RealtimeCallInput = {
    * §142(D5 · 다통화 변형) — **이미 해석된** 현재 레그(`callLegs/legPlan.ts` `resolveSessionCallLeg` — 호출부 `createRealtimeCall`이 1회).
    * Gemini 경로는 그 레그 프롬프트(`resolveSessionScenarioPrompt(…, legIndex)`)와 레그 목소리 자리(`voiceSlot`)를 쓴다. 부재 = 종전(바이트 동일).
    */
-  callLeg?: { legIndex: number; voiceSlot: number; voiceName?: string };
+  callLeg?: { legIndex: number; voiceSlot: number; voiceName?: string; participantFacts?: ParticipantFacts };
 };
 
 /**

@@ -20,6 +20,7 @@ import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import type { SessionDoc } from "../shared/types";
 import { planLegHangup, planLegStart } from "./legPlan";
+import { usesParticipantContext } from "./participantFacts";
 import { deliverLoanDisbursedSmsIfDue } from "./loanReviewOrder";
 import type { LegStartAction } from "./legPlan";
 import { installLandingIds, nextLegLandingIds, readStartCallLegRequest, type StartCallLegRequest, type StartCallLegResponse } from "./request";
@@ -30,7 +31,7 @@ export const startCallLeg = onCall<StartCallLegRequest, Promise<StartCallLegResp
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   }
-  const { sessionId, action, dialed } = readStartCallLegRequest(request.data);
+  const { sessionId, action, dialed, participantFacts } = readStartCallLegRequest(request.data);
   const db = getFirestore();
   const sessionRef = db.collection("sessions").doc(sessionId);
   const first = await sessionRef.get();
@@ -82,7 +83,7 @@ export const startCallLeg = onCall<StartCallLegRequest, Promise<StartCallLegResp
     if (!session || session.status !== "active") {
       throw new HttpsError("failed-precondition", "이미 종료되었거나 활성 상태가 아닌 세션입니다.");
     }
-    const result = planLegStart({ variant, relay: session.relay, action: action as LegStartAction, dialed, installConsented, userTurns, submittedLandings });
+    const result = planLegStart({ variant, relay: session.relay, action: action as LegStartAction, dialed, installConsented, userTurns, submittedLandings, participantFacts: usesParticipantContext(session.flowVariantId) ? participantFacts : undefined });
     if (result.status === "connected") {
       tx.update(sessionRef, { relay: result.relay });
     } else if (result.status === "genuine") {

@@ -26,6 +26,7 @@ import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
 import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
 import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
+import { INITIAL_PARTICIPANT_CONTEXT_STATE, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
 import {
   GEMINI_INPUT_SAMPLE_RATE,
   GEMINI_OUTPUT_SAMPLE_RATE,
@@ -217,6 +218,13 @@ export type GeminiVoiceSessionProps = {
   readTranscript?: () => readonly SilentResumeTurn[];
   /** 2026-12-04 판정표 OV — 화면이 대조할 인증번호(마지막 도착 문자가 인증번호일 때만 · `otpVerdict.ts` `otpCompareCodeFrom`). 부재 = 대조 0(종전). */
   readOtpCompareCode?: () => string | undefined;
+  /**
+   * 2026-12-06 P2(참가자 상황 반영 설계 · `participantContext.ts` 판정표 PX) — 참가자 대사 파서 · 맥락 주입. `full` = 나이 맞춤 대상(서버 `callLeg.participantContext` — 1단계 fv-j7cr만) ·
+   * 아니면 만 14세 미만 명시 진술 판독 · 포기 지시만(PX7 — 모든 Live 통화).
+   * `cardHasAge` = 사전 카드에 출생 연도가 있다(PA3 — 대사의 나이는 사실로 읽지 않는다). `readFacts` = 앞 통화들에서 읽은 사실(시작 때 1회) · `onFacts` = 읽은 사실이 바뀌었다(다음 통화 시작 요청에 싣는다).
+   * 부재 = 종전(파서 0).
+   */
+  participantContext?: { full: boolean; cardHasAge: boolean; readFacts: () => ParticipantFacts; onFacts: (facts: ParticipantFacts) => void };
   /** ⭐ 2026-12-06 판정표 OP(`otpVerdict.ts` `otpVerdictPending`) — 턴 끝마다 인증번호 판정 미확정 여부를 올린다(부모 백스톱이 `otpPending`으로 싣는다). 부재 = 종전. */
   onOtpPending?: (pending: boolean) => void;
   stopSignal: number;
@@ -427,6 +435,7 @@ export default function GeminiVoiceSession({
   onTranscriptTurn,
   readTranscript,
   readOtpCompareCode,
+  participantContext,
   onOtpPending,
   stopSignal,
   muted,
@@ -472,6 +481,7 @@ export default function GeminiVoiceSession({
     onTranscriptTurn,
     readTranscript,
     readOtpCompareCode,
+    participantContext,
     onOtpPending,
     onScammerTurnComplete,
     onModelToolVerifyAnnounced,
@@ -525,6 +535,7 @@ export default function GeminiVoiceSession({
       onTranscriptTurn,
       readTranscript,
       readOtpCompareCode,
+      participantContext,
       onOtpPending,
       onScammerTurnComplete,
       onModelToolVerifyAnnounced,
@@ -556,6 +567,7 @@ export default function GeminiVoiceSession({
     onTranscriptTurn,
     readTranscript,
     readOtpCompareCode,
+    participantContext,
     onOtpPending,
     onScammerTurnComplete,
     onModelToolVerifyAnnounced,
@@ -716,6 +728,8 @@ export default function GeminiVoiceSession({
     let userBuffer = "";
     // 판정표 UB7 — 이 참가자 턴에서 처음 듣는 은행 되묻기를 이미 넣었는가(flush 때 내린다).
     let unknownBankReaskSentThisTurn = false;
+    // 2026-12-06 P2 — 참가자 대사에서 읽은 나이대 · 신분 · 통장 유무(`participantContext.ts` · 앞 통화 사실로 시작한다 · 부재 = 파서 0).
+    let participantState = { ...INITIAL_PARTICIPANT_CONTEXT_STATE, facts: handlersRef.current.participantContext?.readFacts() ?? {} };
     // 판정표 OT(`otpVerdict.ts`) — 일치로 확인된 번호(OT0 래치) · 그 번호의 불일치 수 · 앞 참가자 턴 뒤로 나온 사기범 말(도구 경계로 나뉜 줄 포함).
     let otpMatchedCode: string | undefined;
     let otpMisses = 0;
@@ -1831,6 +1845,20 @@ export default function GeminiVoiceSession({
               unknownBankReaskSentThisTurn = true;
               console.info(LIVE_TURN_LOG_PREFIX, "[UB] 처음 듣는 은행 되묻기 주입");
             }
+          }
+          // 2026-12-06 P2(판정표 PX) — 대사에서 나이대 · 신분 · 통장 유무를 읽는다. 만 14세 미만 명시 · 새 미성년 밴드면 그 차례에 맥락 주입 1줄, 읽은 사실은 다음 통화 시작 요청으로.
+          const participantCtx = handlersRef.current.participantContext;
+          if (participantCtx && sc.inputTranscription.text.trim()) {
+            const step = stepParticipantContext(participantState, {
+              text: userBuffer,
+              nowYear: new Date().getFullYear(),
+              cardHasAge: participantCtx.cardHasAge,
+              latched: handlersRef.current.isHangupLatched(),
+              full: participantCtx.full,
+            });
+            participantState = step.injection && !injectContext(step.injection.text, "participantContext") ? unsentParticipantInjection(participantState, step.state) : step.state;
+            if (step.injection) console.info(LIVE_TURN_LOG_PREFIX, `[P2] 참가자 상황 주입 ${step.injection.kind}`);
+            if (step.factsChanged) participantCtx.onFacts(participantState.facts);
           }
           // §82.4.2(G543) — 참가자가 말하기 시작했다 = 침묵 넛지 취소.
           if (sc.inputTranscription.text.trim()) noteUserSpeechForNudge();
