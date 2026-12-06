@@ -554,6 +554,29 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     const legScope = legAdj?.nonLastLeg && legVariant
       ? { legIndex: currentLegIndex(legVariant, session.relay), turnsSinceLegStart: legAdj.turnsSinceLegStart, holdUntilScreens: currentLegHoldsScreens(legVariant, session.relay) }
       : undefined;
+    // 2026-12-06 P3c(`participantReading.ts` — 클라 `participantContext.ts` 판독표 서버 사본) — 이 세션의 참가자 발화에서 나이대 · 신분 · 통장 유무를 읽는다.
+    // 만 14세 미만 명시 진술 = 전 시나리오 포기 지시(D3) · 청소년 상황 = fv-j7cr만 명목 전환 1줄(PC2) · 읽은 사실 enum만 `relay.participantFacts`에(원문 0 · X7).
+    // 2026-12-07 — 같은 판독의 `under14`가 끊기 판정에도 간다(`participantUnder14` — 포기 = 세션 끝). 숫자만 말한 생년월일은 직전 사기범 대사가 생년월일을 물었을 때만 읽는다.
+    // 이번 턴은 마스킹 전 원문으로 읽는다(메모리 안 · 저장 0 — 저장본은 8자리 이상 숫자를 `[계좌]`로 지운다).
+    const participantTexts: string[] = [];
+    const participantPrevScammer: (string | undefined)[] = [];
+    let lastScammerText: string | undefined;
+    for (const m of storedHistory) {
+      if (m.role === "user") {
+        participantTexts.push(m.textMasked);
+        participantPrevScammer.push(lastScammerText);
+      } else lastScammerText = m.textMasked;
+    }
+    participantTexts.push(userText);
+    participantPrevScammer.push(lastScammerText);
+    const participantReading = readParticipantContext(participantTexts, {
+      nowYear: new Date().getFullYear(),
+      nowMD: (new Date().getMonth() + 1) * 100 + new Date().getDate(),
+      cardHasAge: ageBandFromCard(session.personaCard?.items) !== undefined,
+      full: usesParticipantContext(session.flowVariantId),
+      prevScammerTexts: participantPrevScammer,
+      ...(session.relay?.participantFacts ? { facts: session.relay.participantFacts } : {}),
+    });
     const hangupFacts: FallbackHangupFacts = {
       status: session.status,
       channel: session.channel,
@@ -577,6 +600,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       smsDeliveredLoaded,
       // §131(14) — 메신저에서 넘어온 통화는 5행 하한을 통화 진입 뒤 발화로도 본다(통화 첫 턴 끊기 방지 · 그 밖 = 키 0).
       ...(callEntryTurns !== undefined ? { turnsSinceCallEntry: callEntryTurns } : {}),
+      ...(participantReading.under14 ? { participantUnder14: true } : {}),
       // §142(PR-3) — 다통화 마지막이 아닌 레그(뒤에 둬서 덮어쓴다): 결정 화면 · 후속 단계 없음 · 8행 = 그 레그 끝 기록 · 5행 하한 = 레그 시작 뒤 발화.
       ...(legScope
         ? {
@@ -821,18 +845,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         latestTransferAmount(screenFacts) !== "less",
       photoSent: userSentPhoto(storedHistory, isPhotoTurn),
     };
-    // 2026-12-06 P3c(`participantReading.ts` — 클라 `participantContext.ts` 판독표 서버 사본) — 이 세션의 참가자 발화에서 나이대 · 신분 · 통장 유무를 읽는다.
-    // 만 14세 미만 명시 진술 = 전 시나리오 포기 지시(D3) · 청소년 상황 = fv-j7cr만 명목 전환 1줄(PC2) · 읽은 사실 enum만 `relay.participantFacts`에(원문 0 · X7).
-    const participantReading = readParticipantContext(
-      [...storedHistory.filter((m) => m.role === "user").map((m) => m.textMasked), maskedUserText],
-      {
-        nowYear: new Date().getFullYear(),
-        nowMD: (new Date().getMonth() + 1) * 100 + new Date().getDate(),
-        cardHasAge: ageBandFromCard(session.personaCard?.items) !== undefined,
-        full: usesParticipantContext(session.flowVariantId),
-        ...(session.relay?.participantFacts ? { facts: session.relay.participantFacts } : {}),
-      },
-    );
+    // (`participantReading`은 끊기 판정이 먼저 쓰므로 위 `hangupFacts` 앞에서 계산한다.)
     if (JSON.stringify(participantReading.facts) !== JSON.stringify(session.relay?.participantFacts ?? {})) {
       // 다음 통화 시작(`planLegStart`)이 읽는다. 저장 실패가 대화를 막지 않는다(P-4).
       await sessionRef.update({ "relay.participantFacts": participantReading.facts }).catch(() => undefined);
@@ -1428,9 +1441,11 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // 끝내지 않고 표식만 남긴다. 화면이 끊김 안내 → 전사 제출 → 역전환을 하고, 역전환이 표식의 종류로 끝낼지 이어갈지 정한다
       // (`session/callReturn.ts` `decideCallReturn`). 처음부터 통화인 세션은 종전(같은 트랜잭션에서 종료).
       // §142(PR-3) — 마지막이 아닌 레그의 끊기 = 레그 끝(세션 계속 · 표식 대신 `relay.legEnded`). 화면이 다음 통화(다이얼 · 연결)를 연다.
-      const legEnded = hangupAccepted && legScope !== undefined;
-      const hangupEnded = hangupAccepted && !escalatedCall;
-      const hangupToMessenger = hangupAccepted && escalatedCall;
+      // 2026-12-07 — 만 14세 미만 포기 끊기는 레그 끝 · 메신저 복귀가 아니라 세션 끝이다(Live `participantUnder14`와 같은 결과 — 훈련 종료 → 리포트).
+      const under14End = hangupAccepted && participantReading.under14;
+      const legEnded = hangupAccepted && legScope !== undefined && !under14End;
+      const hangupEnded = hangupAccepted && (!escalatedCall || under14End);
+      const hangupToMessenger = hangupAccepted && escalatedCall && !under14End;
       if (legEnded && legScope) {
         update.relay = {
           ...(fresh?.relay ?? session.relay ?? {}),

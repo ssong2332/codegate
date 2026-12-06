@@ -40,6 +40,8 @@ export type FallbackHangupFacts = {
   smsDeliveredLoaded: boolean;
   /** §131(14) — 메신저에서 넘어온 통화면 통화 진입 뒤 참가자 발화 수(`userTurnsSinceCallEntry`) · 그 밖 = 부재(종전). */
   turnsSinceCallEntry?: number;
+  /** 2026-12-07 — 참가자가 만 14세 미만이라 밝혔다(`readParticipantContext().under14` · 서버가 읽은 값). 참이면 사전 판정도 `give_up` 사유로 보아 4-d · 5행을 건너뛴다(Live `participantUnder14`와 같은 뜻). 부재 = 종전. */
+  participantUnder14?: boolean;
 };
 
 /**
@@ -87,7 +89,8 @@ export function decideFallbackHangup(
     goalActionDone: facts.goalActionDone,
     followUpPending: facts.followUpPending,
     decisionScreenPending: facts.decisionScreenPending,
-    hangupKind,
+    hangupKind: hangupKind ?? (facts.participantUnder14 ? "give_up" : undefined),
+    ...(facts.participantUnder14 ? { participantUnder14: true } : {}),
     userTurns: facts.userTurns,
     pendingInstruction: false,
     smsAwaitingUser: fallbackSmsAwaitingUser(facts, delivered),

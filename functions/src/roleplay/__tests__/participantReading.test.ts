@@ -64,12 +64,15 @@ test("[T4] 성인 · 다른 시나리오 · 가족 말 = 지시 0 · 13/14 경�
   assert.equal(read2(["저 중학생이에요"], false).instruction, undefined); // PX7 — 대상 변형이 아니면 미성년 주입 0
   assert.equal(read2(["저 2012년생이에요"], true).instruction, PARTICIPANT_MINOR_TEXT.M1); // PA1′ — 만 14세 미만 아님
   assert.equal(read2(["우리 애가 초등학생이에요"], false).instruction, undefined);
-  assert.deepEqual(read2(["12년 전에 갔어요"], true), { facts: {} });
+  assert.deepEqual(read2(["12년 전에 갔어요"], true), { facts: {}, under14: false });
 });
 
 test("[T5] 배선 — enum만 relay에 · 지시는 턴 지시 목록에 · 원문 필드 0", () => {
   const src = read("functions", "src", "roleplay", "index.ts");
-  assert.match(src, /readParticipantContext\(\s*\[\.\.\.storedHistory\.filter\(\(m\) => m\.role === "user"\)\.map\(\(m\) => m\.textMasked\), maskedUserText\]/);
+  // 2026-12-07 — 이번 턴은 마스킹 전 원문(`userText`)으로 · 줄마다 직전 사기범 대사를 함께 넘긴다(숫자만 말한 생년월일).
+  assert.match(src, /readParticipantContext\(participantTexts, \{/);
+  assert.match(src, /participantTexts\.push\(userText\);/);
+  assert.match(src, /if \(m\.role === "user"\) \{\s*participantTexts\.push\(m\.textMasked\);/);
   assert.match(src, /"relay\.participantFacts": participantReading\.facts/);
   assert.match(src, /personaAnchorInstruction\(session\.scenarioId\),\s*participantReading\.instruction,/);
   assert.doesNotMatch(src, /"relay\.participant(?!Facts)/);

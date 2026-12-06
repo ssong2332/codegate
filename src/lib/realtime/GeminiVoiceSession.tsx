@@ -1870,6 +1870,8 @@ export default function GeminiVoiceSession({
               full: participantCtx.full,
               voucherLeg: participantCtx.voucherLeg,
               smsSent: participantCtx.smsSent?.() === true,
+              // 숫자만 말한 생년월일은 생년월일을 물은 직후에만 — 인증번호 판정 미확정 동안은 읽지 않는다.
+              prevScammer: otpPendingNow(userBuffer) ? undefined : scammerSinceUser,
             });
             participantState = step.injection && !injectContext(step.injection.text, "participantContext") ? unsentParticipantInjection(participantState, step.state) : step.state;
             if (step.injection) console.info(LIVE_TURN_LOG_PREFIX, `[P2] 참가자 상황 주입 ${step.injection.kind}${step.injection.voucher ? " + 상품권 안내" : ""} (${new Date().toISOString()})`);

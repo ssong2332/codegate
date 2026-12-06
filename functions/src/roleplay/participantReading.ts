@@ -19,17 +19,18 @@ export const PARTICIPANT_MINOR_TEXT: Readonly<Record<"M1" | "M2", string>> = {
 /**
  * 이 세션의 참가자 발화 전부(이번 턴 마지막)를 차례로 읽는다. 모델 이력에는 턴 지시가 남지 않으므로(Live 맥락 주입과 다르다) **매 턴 다시 계산**해 상태가 서 있으면 같은 문면을 계속 싣는다.
  * `full` = 나이 맞춤 대상 변형(fv-j7cr) — 아니면 만 14세 미만 명시 진술만(PX7 · 사실 0). `cardHasAge` = 카드 출생 연도가 있다(PA3 — 대사의 나이는 사실로 읽지 않는다 · 만 14세 미만 명시는 예외).
- * `facts` = 앞 통화(Live)에서 이미 읽은 사실.
+ * `facts` = 앞 통화(Live)에서 이미 읽은 사실. `prevScammerTexts` = `userTexts`와 같은 순서 · 각 발화 직전 사기범 대사(숫자만 말한 생년월일 판독용 — 생년월일을 물은 직후에만 읽는다).
+ * `under14` = 어느 발화에서든 만 14세 미만 명시 진술이 읽혔다(끊기 판정이 Live `participantUnder14`처럼 쓴다).
  */
 export function readParticipantContext(
   userTexts: readonly string[],
-  input: { nowYear: number; nowMD?: number; cardHasAge: boolean; full: boolean; facts?: ParticipantFacts },
-): { facts: ParticipantFacts; instruction?: string } {
+  input: { nowYear: number; nowMD?: number; cardHasAge: boolean; full: boolean; facts?: ParticipantFacts; prevScammerTexts?: readonly (string | undefined)[] },
+): { facts: ParticipantFacts; instruction?: string; under14: boolean } {
   let facts: ParticipantFacts = { ...input.facts };
   let under14 = false;
   let minorBand: "M1" | "M2" | undefined;
-  for (const text of userTexts) {
-    const patch = parseParticipantStatement(text, input.nowYear, input.nowMD);
+  for (const [i, text] of userTexts.entries()) {
+    const patch = parseParticipantStatement(text, input.nowYear, input.nowMD, input.prevScammerTexts?.[i]);
     if (patch.under14) under14 = true;
     if (!input.full) continue;
     if (patch.ageBand && !input.cardHasAge) facts = { ...facts, ageBand: patch.ageBand };
@@ -37,7 +38,7 @@ export function readParticipantContext(
     if (patch.noAccount) facts = { ...facts, noAccount: true };
     if (!patch.under14 && !input.cardHasAge && (patch.ageBand === "M1" || patch.ageBand === "M2")) minorBand = patch.ageBand;
   }
-  if (!input.full) return { facts: input.facts ?? {}, ...(under14 ? { instruction: PARTICIPANT_UNDER14_TEXT } : {}) };
+  if (!input.full) return { facts: input.facts ?? {}, under14, ...(under14 ? { instruction: PARTICIPANT_UNDER14_TEXT } : {}) };
   const instruction = under14 ? PARTICIPANT_UNDER14_TEXT : minorBand ? PARTICIPANT_MINOR_TEXT[minorBand] : undefined;
-  return { facts, ...(instruction ? { instruction } : {}) };
+  return { facts, under14, ...(instruction ? { instruction } : {}) };
 }
