@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, LOW_BALANCE_LOAN_WON } from "../lowBalanceSkip";
+import { isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, LOW_BALANCE_LOAN_WON, MINOR_LOW_BALANCE_WON } from "../lowBalanceSkip";
 import { resolveDeclaredSms, resolveSmsGate } from "../smsGate";
 import { isLegScreenHoldPending } from "../../scammerHangup/goalAction";
 import { findFlowVariant } from "../../scenarios/flowVariants";
@@ -84,4 +84,37 @@ test("[LB4 문면 · 배선] 지시 = 금액 0 · 대출 단계 · 문자 질의
   for (const rel of ["inCallSms/index.ts", "roleplay/index.ts", "scammerHangup/index.ts", "roleplay/chatDuringCall.ts"]) {
     assert.ok(src(rel).includes("skipped: session.lowBalanceSkip"), rel);
   }
+});
+
+// ── 2026-12-06 P3a 판정표 PB0 · PB3(참가자 상황 반영 설계) ──────────────────────────────────────────────────────────────────
+// | # | 시험 |
+// |---|---|
+// | PB0 | 청소년(`M1` · `M2`)의 '적음' 기준 = 1만 원(LB보다 먼저) — 100만 원 미만이어도 이체 문자를 건너뛰지 않는다 · 성인 기준 무변경 |
+// | PB0′ | fv-j7cr 마지막 레그 = 대출 단계 없음 → 건너뛸 문자는 안전계좌(LB4′ 포기) · 이미 도착했으면 없음 |
+// | PB3 | 배선 — 통장 없음(`noAccount`)은 카드 · 말한 잔액과 무관하게 이체 문자를 건너뛴다(은행 · 잔액 묻기도 하지 않는다) |
+test("[PB0] 청소년 '적음' = 1만 원 미만 · 성인 100만 원 기준은 그대로", () => {
+  assert.equal(MINOR_LOW_BALANCE_WON, 10_000);
+  for (const won of [0, 200, 9_999]) assert.equal(isLowSpokenBalance(won, true), true, String(won));
+  for (const won of [10_000, 500_000, 999_999, 1_000_000]) assert.equal(isLowSpokenBalance(won, true), false, `청소년 ${won}`);
+  assert.equal(isLowSpokenBalance(500_000), true, "성인(기본 인자) 종전 — 50만 원은 적음");
+  assert.equal(isLowSpokenBalance(500_000, false), true);
+  for (const raw of [-1, 200.5, "200", undefined, null]) assert.equal(isLowSpokenBalance(raw, true), false, String(raw));
+});
+
+test("[PB0′] fv-j7cr 레그 3 — 건너뛸 문자 = 안전계좌(포기) · 이미 도착했으면 없음", () => {
+  const leg3 = { relay: { legIndex: 3, legStartUserTurns: [0, 4, 8, 12] } };
+  const declared = resolveDeclaredSms(SCENARIO, "fv-j7cr", leg3).declared;
+  assert.equal(lowBalanceSkipTarget(SCENARIO, declared, []), undefined, "대출 신청 화면 문자 없음 — 대출 갈래 0");
+  assert.equal(lowBalanceGiveUpTarget(SCENARIO, declared, []), SAFE);
+  assert.equal(lowBalanceGiveUpTarget(SCENARIO, declared, [SAFE]), undefined);
+});
+
+test("[PB0 · PB3 배선] 청소년 기준 · 통장 없음이 LB 판정 앞에서 서고 AK 보류에서 빠진다", () => {
+  const index = readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(index.includes("const participantFacts = effectiveParticipantFacts(session);"));
+  assert.ok(index.includes("isLowSpokenBalance(request.data?.spokenBalanceWon, minorSession)"), "PB0");
+  assert.match(index, /\(noAccount \|\| \/\/ PB3/);
+  assert.ok(index.includes('AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || noAccount'), "PB3 — 은행 · 잔액을 묻지 않는다");
+  assert.ok(index.includes("minorDemandWon: sessionMinorDemandWon(session, spokenBalanceWonFrom(request.data?.spokenBalanceWon))"), "D5");
+  assert.ok(index.indexOf("effectiveParticipantFacts(session)") < index.indexOf("accountAskHoldTarget("), "상황값이 AK3 · LB보다 먼저");
 });

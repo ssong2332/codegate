@@ -63,6 +63,7 @@ import {
   CHAIN_IMPERSONATION_TACTICS as CIT,
   CHAIN_INVESTIGATOR_PERSONA,
   CHAIN_SUPERVISOR_PERSONA,
+  rewriteChainTextForMinor,
 } from "./chainImpersonationLegs.prompt";
 import { ASSET_CUSTODY_PROCEDURE_TACTIC, assetProtectionRoutePersona } from "./assetProtectionNoticeCall.prompt";
 import {
@@ -81,9 +82,9 @@ import {
 } from "./prosecutionCooperationCall.prompt";
 import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
-import { accountAskLine, amountRuleLine } from "./smsAmount";
+import { accountAskLine, amountRuleLine, MINOR_AMOUNT_RULE_LINE } from "./smsAmount";
 import { hasVerifyIntercept } from "./verifyIntercept";
-import { participantFactsLine, usesParticipantContext, type ParticipantFacts } from "../callLegs/participantFacts";
+import { isMinorAgeBand, participantFactsLine, usesParticipantContext, type ParticipantFacts } from "../callLegs/participantFacts";
 
 export type SmsPurpose = "identity" | "transfer" | "link";
 
@@ -3115,18 +3116,22 @@ function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant
   const endRule = leg.exit === "incoming"
     ? MULTI_CALL_LEG_END_INCOMING
     : leg.exit === "dial" ? MULTI_CALL_LEG_END_DIAL : leg.exit === "transfer" ? MULTI_CALL_LEG_END_TRANSFER : MULTI_CALL_LAST_LEG;
-  const amountRule = amountRuleLine(variant, multiCallLegIndex(variant, legIndex)); // W1 — 판정표 M1 · M2 · T6
+  // 2026-12-06 P3a(판정표 PB1-j7cr) — 청소년(`M1` · `M2`) 상황값이면 이 레그 문면(페르소나 · 단계 · 사건 골격 · 수법)에 명목 치환을 건다. 그 밖 = 같은 문자열(종전 바이트).
+  const minorBand = usesParticipantContext(variant.variantId) && isMinorAgeBand(participantFacts?.ageBand) ? (participantFacts!.ageBand as "M1" | "M2") : undefined;
+  const forBand = (text: string) => (minorBand ? rewriteChainTextForMinor(text, minorBand) : text);
+  const adultAmountRule = amountRuleLine(variant, multiCallLegIndex(variant, legIndex)); // W1 — 판정표 M1 · M2 · T6
+  const amountRule = minorBand && adultAmountRule ? MINOR_AMOUNT_RULE_LINE : adultAmountRule; // D5 — 청소년은 숫자 없는 줄(앱이 문자 금액을 정한다)
   const accountAsk = accountAskLine(variant, multiCallLegIndex(variant, legIndex)); // 2026-12-04 판정표 AK
-  const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(leg.stages ?? []).map((summary, i) => `${i + 1}. ${summary}`), ...(amountRule ? [amountRule] : []), ...(accountAsk ? [accountAsk] : []), endRule];
+  const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(leg.stages ?? []).map((summary, i) => `${i + 1}. ${forBand(summary)}`), ...(amountRule ? [amountRule] : []), ...(accountAsk ? [accountAsk] : []), endRule];
   // 2026-12-06 P2(D1) — 앞 통화에서 참가자가 직접 밝힌 사실 1줄(사건 골격 뒤 · 변형이 대상일 때만 · 부재 = 바이트 무변경).
   const factsLine = usesParticipantContext(variant.variantId) ? participantFactsLine(participantFacts) : undefined;
   const brief = leg.caseBrief
-    ? [MULTI_CALL_CASE_BRIEF_HEADER, `- ${leg.caseBrief}`, `- ${MULTI_CALL_NO_PRIOR_TALK_RULE}`, `- ${MULTI_CALL_IDENTITY_FIRST_RULE}`, ...(factsLine ? [`- ${factsLine}`] : [])].join("\n")
+    ? [MULTI_CALL_CASE_BRIEF_HEADER, `- ${forBand(leg.caseBrief)}`, `- ${MULTI_CALL_NO_PRIOR_TALK_RULE}`, `- ${MULTI_CALL_IDENTITY_FIRST_RULE}`, ...(factsLine ? [`- ${factsLine}`] : [])].join("\n")
     : undefined;
   return {
     ...base,
-    personaPrompt: [withStaffIdentity(leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity), brief, lines.join("\n")].filter(Boolean).join("\n\n"),
-    weakenedTactics: legTacticsOf(variant, leg),
+    personaPrompt: [forBand(withStaffIdentity(leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity)), brief, lines.join("\n")].filter(Boolean).join("\n\n"),
+    weakenedTactics: legTacticsOf(variant, leg).map(forBand),
   };
 }
 

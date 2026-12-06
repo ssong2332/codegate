@@ -97,7 +97,9 @@ test("[배선] 서버 — 요청 → 판정 입력 · 토큰 입력 · 응답 �
   const read = (rel: string) => readFileSync(path.resolve(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
   assert.match(read("callLegs/index.ts"), /participantFacts: usesParticipantContext\(session\.flowVariantId\) \? participantFacts : undefined \}\)/);
   const realtime = read("realtime/index.ts");
-  assert.match(realtime, /\.\.\.\(session\.relay\?\.participantFacts \? \{ participantFacts: session\.relay\.participantFacts \} : \{\}\)/);
+  // 2026-12-06 P3a — 레그 토큰의 사실 = 유효 사실(카드 나이대 PA3 + 앞 통화 대사 사실 · 계산만).
+  assert.match(realtime, /const participantFacts = effectiveParticipantFacts\(session\);/);
+  assert.match(realtime, /\.\.\.\(participantFacts \? \{ participantFacts \} : \{\}\)/);
   assert.match(realtime, /\.\.\.\(usesParticipantContext\(session\.flowVariantId\) \? \{ participantContext: true as const \} : \{\}\)/);
   assert.match(read("realtime/geminiProvider.ts"), /input\.callLeg\?\.legIndex, input\.callLeg\?\.participantFacts\)/);
   const leg = resolveSessionCallLeg(V(), { scenarioId: SCENARIO, relay: { legIndex: 1, legStartUserTurns: [0, 4], participantFacts: { ageBand: "M1" } } });

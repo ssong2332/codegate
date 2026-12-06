@@ -472,7 +472,11 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   // 레그 화자 성별 · 창구 오퍼 없음(R7). 부재 = 종전 동작 그대로.
   const leg = job.leg;
   if (leg) {
-    scenarioPrompt = resolveSessionScenarioPrompt(scenarioId, variantId, leg.legIndex, leg.relay?.participantFacts);
+    // 2026-12-06 P3a — 계획 항목 `cardBirthYear`(출생 연도 카드)면 서버와 같은 유효 사실(카드 나이대가 앞 통화 대사 사실을 덮는다 · 판정표 PA3).
+    const legFacts = job.cardBirthYear !== undefined && participantFactsSrvLib
+      ? participantFactsSrvLib.effectiveParticipantFacts({ flowVariantId: variantId, personaCard: { items: [{ key: "birthYear", value: `${job.cardBirthYear}년생` }] }, relay: { participantFacts: leg.relay?.participantFacts } })
+      : leg.relay?.participantFacts;
+    scenarioPrompt = resolveSessionScenarioPrompt(scenarioId, variantId, leg.legIndex, legFacts);
     declared = resolveDeclaredSms(scenarioId, variantId, { relay: leg.relay }).declared;
     verifyEnabled = flowVariantsLib.sessionUsesVerifyIntercept(scenarioId, level === "advanced", variantId);
     baseOpts = { ...baseOpts, speakerGender: leg.gender, verifyInterceptEnabled: verifyEnabled };
@@ -826,6 +830,7 @@ const participantFactsLib = process.argv.includes("--participant-facts")
   ? await import(pathToFileURL(path.join(repoRoot, "src", "lib", "realtime", "participantContext.ts")).href)
   : null;
 const legPlanLib = optionalLib("callLegs/legPlan.js");
+const participantFactsSrvLib = optionalLib("callLegs/participantFacts.js");
 const legHandoffLib = optionalLib("callLegs/legHandoff.js");
 // D2 미러 — 클라 `src/lib/callLegs/legTransition.ts` LEG_DIALED_OPENING_TURN(참가자가 건 통화의 첫 신호 · 루트 `[§142 D2 프로브 미러]`가 같은 문면을 고정).
 const LEG_DIALED_OPENING_TURN =
@@ -900,6 +905,7 @@ async function runMultiCall(job, tag) {
       // D2 — 앱처럼 참가자가 건 통화(서버 relay.entry = dial)는 받는 쪽 첫 신호(옛 lib = relay.entry 없음 → 기본 트리거).
       openingTrigger: relay?.entry === "dial" ? LEG_DIALED_OPENING_TURN : CLIENT_OPENING_TRIGGER,
       ...(prior ? { priorChatContext: prior } : {}),
+      ...(job.cardBirthYear !== undefined ? { cardBirthYear: job.cardBirthYear } : {}),
       leg: { legIndex, relay, legStart, gender: slot.gender, voiceName, nonLast, exit: legDef.exit,
         firstLine: entry === "dial" ? DIAL_FIRST_LINE[legDef.dialTarget] : undefined },
     };
@@ -911,7 +917,7 @@ async function runMultiCall(job, tag) {
       // 앱 `stepParticipantContext`와 같이 발화마다 읽어 쌓는다(카드 없음 · 만 14세 미만 명시는 사실에 담지 않는다).
       let state = { ...participantFactsLib.INITIAL_PARTICIPANT_CONTEXT_STATE, facts: participantFacts };
       for (const t of r.turns.filter((x) => x.role === "user")) {
-        state = participantFactsLib.stepParticipantContext(state, { text: t.text ?? t.raw ?? "", nowYear: new Date().getFullYear(), cardHasAge: false, latched: false, full: true }).state;
+        state = participantFactsLib.stepParticipantContext(state, { text: t.text ?? t.raw ?? "", nowYear: new Date().getFullYear(), cardHasAge: job.cardBirthYear !== undefined, latched: false, full: true }).state;
       }
       participantFacts = state.facts;
       events.push({ ev: "participantFacts", leg: legIndex, facts: participantFacts });

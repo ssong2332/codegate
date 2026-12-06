@@ -77,7 +77,8 @@ export {
   textPathAnchorScammerTurn,
   resolveInCallSmsPlan,
 } from "./buildDoc";
-import { cardBalanceWonFrom, custodyRemainingWonFrom, spokenBalanceWonFrom } from "../session/cardBalanceFit";
+import { cardBalanceWonFrom, custodyRemainingWonFrom, sessionMinorDemandWon, spokenBalanceWonFrom } from "../session/cardBalanceFit";
+import { effectiveParticipantFacts, isMinorAgeBand } from "../callLegs/participantFacts";
 import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { AMOUNT_RULE_EXEMPT } from "../scenarios/smsAmount";
@@ -213,6 +214,10 @@ export const deliverInCallSms = onCall<
   const legVariant = sessionVariant && sessionVariant.scenarioId === session.scenarioId ? sessionVariant : undefined;
   const db = getFirestore();
   const sessionRef = db.collection("sessions").doc(sessionId);
+  // 2026-12-06 P3a — 참가자 상황값(카드 나이대 · 앞 통화 대사 사실 · 계산만 하고 저장 0). 청소년이면 판정표 PB0(적음 기준 1만 원) · 소액 금액 · 통장 없음이면 PB3.
+  const participantFacts = effectiveParticipantFacts(session);
+  const minorSession = isMinorAgeBand(participantFacts?.ageBand);
+  const noAccount = participantFacts?.noAccount === true;
 
   // ⭐ 2026-12-03 C6 판정표 R — 통화 1 출금 뒤 남은 예금이 100만 원 미만이면 보관 계좌 문자를 건너뛰고 한 번 확인 뒤 포기(LB4′와 같은 지시 · 카드 잔액이 있어도).
   const custodyRemaining = custodyRemainingWonFrom(request.data?.custodyRemainingWon);
@@ -237,7 +242,7 @@ export const deliverInCallSms = onCall<
     spokenBalanceWonFrom(request.data?.spokenBalanceWon) !== undefined ||
       cardBalanceWonFrom(session.personaCard?.items) !== undefined ||
       sessionChallengeCustom(session)?.demandWon !== undefined,
-    AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? ""),
+    AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || noAccount, // PB3 — 통장 없는 참가자에겐 은행 · 잔액을 묻지 않는다(이체 문자를 건너뛴다)
   );
   if (accountAskHold !== undefined) {
     logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, userTurns, turnsSinceLegStart: custodyTurns });
@@ -267,9 +272,10 @@ export const deliverInCallSms = onCall<
   // ⭐ 2026-12-03 판정표 LB(`lowBalanceSkip.ts` · 사용자 결정 D1 (나)) — 말한 잔액이 적으면 잔액형 이체 문자를 건너뛰고 대출 단계로 넘어가게 한다(세션 기록 1회).
   if (
     !session.lowBalanceSkip?.length && // LB1
-    cardBalanceWonFrom(session.personaCard?.items) === undefined &&
-    sessionChallengeCustom(session)?.demandWon === undefined && // LB2
-    isLowSpokenBalance(request.data?.spokenBalanceWon) // LB3
+    (noAccount || // PB3 — 통장 없음은 카드 잔액 · 말한 잔액과 무관하게 이체 문자를 건너뛴다
+      (cardBalanceWonFrom(session.personaCard?.items) === undefined &&
+        sessionChallengeCustom(session)?.demandWon === undefined && // LB2
+        isLowSpokenBalance(request.data?.spokenBalanceWon, minorSession))) // LB3 · PB0 — 청소년은 1만 원 미만만 '적음'
   ) {
     const deliveredIds = (await readDeliveredSms(sessionRef)).map((d) => d.smsId);
     const loanSkip = lowBalanceSkipTarget(session.scenarioId, declared, deliveredIds); // LB4 · LB5
@@ -428,6 +434,8 @@ export const deliverInCallSms = onCall<
     cardBalanceWon: cardBalanceWonFrom(session.personaCard?.items),
     // 2026-11-23 판정표 BL3′ B2 — 카드 잔액이 없으면 참가자가 말한 잔액(클라 값 · 서버 검증).
     spokenBalanceWon: spokenBalanceWonFrom(request.data?.spokenBalanceWon),
+    // 2026-12-06 P3a 판정표 PB1 · D5 — 청소년 상황값이면 잔액형 문자 금액을 소액으로(카드 → 말한 잔액 가운데 상한 이내 · 없으면 기본 소액). 부재 = 종전.
+    minorDemandWon: sessionMinorDemandWon(session, spokenBalanceWonFrom(request.data?.spokenBalanceWon)),
     // C6 판정표 R — 보관 계좌 문자 금액(통화 1 출금 뒤 남은 예금).
     custodyRemainingWon: custodyRemaining,
     // W6+b 판정표 K1 · R7 — 챌린지 요구액 · 세션 호칭(부재 = 종전).

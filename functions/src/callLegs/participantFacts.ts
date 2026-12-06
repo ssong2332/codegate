@@ -74,3 +74,40 @@ export function participantFactsLine(facts: ParticipantFacts | undefined): strin
   if (parts.length === 0) return undefined;
   return `같은 일당이 이미 파악한 상대의 사실(상대가 직접 한 말 — 증명을 요구하지 않는다): ${parts.join(" · ")}. 이 사실과 맞지 않아 성립할 수 없는 명목(그 나이에 불가능한 신청 · 대출, 없는 통장의 이체)은 꺼내지 않는다.`;
 }
+
+// ── 2026-12-06 P3a(판정표 PA1 · PA1′ · PA3 — 카드 출생 연도가 L1 원천) ─────────────────────────────────────────────────
+// 나이대는 카드(출생 연도 · 생일)에서 **요청 때마다 계산**한다 — 저장 0(X7). 카드 값이 대사 값보다 먼저(PA3 · D6).
+/** PA4 ~ PA8 — 만 나이 → 나이대(13/14 경계 이하도 M1 — PA1′). */
+export function ageBandOfAge(age: number): ParticipantAgeBand {
+  return age < 17 ? "M1" : age < 19 ? "M2" : age < 30 ? "Y" : age < 60 ? "A" : "S";
+}
+export function isMinorAgeBand(band: ParticipantAgeBand | undefined): boolean {
+  return band === "M1" || band === "M2";
+}
+
+/**
+ * PA1 — 카드 행(`birthYear` "2012년생" · `birthDate` "2012년 3월 2일생")에서 나이대. 생일이 있으면 만 나이 하나 · 연도만 있으면 후보 둘 중 **어린 쪽**(경계에선 전제를 깨는 쪽이 안전).
+ * 행 없음 · 형식 밖 = undefined(종전).
+ */
+export function ageBandFromCard(items: readonly { key: string; value: string }[] | undefined, now: Date = new Date()): ParticipantAgeBand | undefined {
+  const value = (items?.find((i) => i.key === "birthDate") ?? items?.find((i) => i.key === "birthYear"))?.value;
+  const m = /^(\d{4})년(?: (\d{1,2})월 (\d{1,2})일)?생$/.exec(value ?? "");
+  if (!m) return undefined;
+  const month = now.getMonth() + 1;
+  const birthdayPassed = m[2] !== undefined && (month > Number(m[2]) || (month === Number(m[2]) && now.getDate() >= Number(m[3])));
+  return ageBandOfAge(now.getFullYear() - Number(m[1]) - (birthdayPassed ? 0 : 1));
+}
+
+/**
+ * 이 세션의 유효 참가자 사실 — 카드 나이대(PA3)가 앞 통화 대사 사실(`relay.participantFacts`)을 덮는다. 대상 변형이 아니면 undefined(종전).
+ * 계산 결과는 어디에도 저장하지 않는다.
+ */
+export function effectiveParticipantFacts(
+  session: { flowVariantId?: string; personaCard?: { items?: readonly { key: string; value: string }[] }; relay?: { participantFacts?: ParticipantFacts } },
+  now: Date = new Date(),
+): ParticipantFacts | undefined {
+  if (!usesParticipantContext(session.flowVariantId)) return undefined;
+  const cardBand = ageBandFromCard(session.personaCard?.items, now);
+  const relayFacts = session.relay?.participantFacts;
+  return cardBand ? { ...relayFacts, ageBand: cardBand } : relayFacts;
+}

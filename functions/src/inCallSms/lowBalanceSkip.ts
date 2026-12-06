@@ -19,9 +19,15 @@ import { MY_ACCOUNT_LANDINGS } from "../scenarios/smsAmount";
 /** 기준값 — 2026-12-03 사용자 확정("100만 원 미만 유지"). 바꾸려면 이 상수 하나. */
 export const LOW_BALANCE_LOAN_WON = 1_000_000;
 
-/** LB3 · LB4 — 요청의 말한 잔액이 '적다'인가(0 = '돈 없다'). */
-export function isLowSpokenBalance(raw: unknown): boolean {
-  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 && raw < LOW_BALANCE_LOAN_WON;
+/**
+ * ⭐ 2026-12-06 P3a 판정표 PB0(참가자 상황 반영 설계) — 청소년(`M1` · `M2`)은 '적음' 기준이 LB3보다 **먼저** 1만 원이다(소액 이체가 본 경로 — 100만 원 미만이어도 이체 문자를 건너뛰지 않는다).
+ * 말한 잔액 < 1만 원('돈 없다' = 0) · 통장 없음(PB3)은 이체 문자를 건너뛰고 포기한다(LB4′와 같은 지시 · 대출 단계 없는 변형).
+ */
+export const MINOR_LOW_BALANCE_WON = 10_000;
+
+/** LB3 · LB4 — 요청의 말한 잔액이 '적다'인가(0 = '돈 없다'). `minor` = PB0 기준(1만 원). */
+export function isLowSpokenBalance(raw: unknown, minor = false): boolean {
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 && raw < (minor ? MINOR_LOW_BALANCE_WON : LOW_BALANCE_LOAN_WON);
 }
 
 const LOAN_APPLY_LANDING = "loan-apply";
