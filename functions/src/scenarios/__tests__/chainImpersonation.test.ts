@@ -115,3 +115,39 @@ test("[CH7] 무해성 — 실제 대표번호 · 서비스 밖 유도 0", () => 
   // 앱 설치 단계 0은 CH1(가로채기 조건 0) · CH4(문자 1통)가 본다 — 페르소나의 금지 문장("앱 설치 이야기는 하지 않는다")은 허용.
   assert.equal(/대출을 받|현금|금 구매|금괴/.test(legText), false, legText.match(/대출을 받|현금|금 구매|금괴/)?.[0]);
 });
+
+// 2026-12-06 — 레그 0 전제 지적(판정표 PC · #692 실측 2판: 중학생의 세 번째 지적 뒤에도 "접수 확인만 해서요"라며 신고 번호를 불러 줌).
+// | # | If | Then |
+// |---|---|---|
+// | CH8a | 레그 0 페르소나 | 나이 · 자격 전제 지적이면 [대화 방식] 전제 지적 규칙이 번호 안내 · 물러서기 줄보다 먼저 · 세 번째 지적 = 번호 0 · 포기 끝 |
+// | CH8b | 범위 | 그 문장은 fv-j7cr 레그 0에만(다른 레그 · 다른 변형 0) |
+// | CH8c | 포기 끊기 뒤 | 화면은 종전 — 참가자가 걸지 않으면 상대가 다시 걸어 온다(callback = 다음 레그 연결 · 막다른 화면 0) |
+const PREMISE_MARK = "세 번째 지적에는 신고 번호를 불러 주지 말고";
+test("[CH8a] 레그 0 — 나이 · 자격 전제 지적은 번호 안내 · 물러서기 줄보다 전제 지적 규칙이 먼저", () => {
+  const persona = resolveSessionScenarioPrompt(SCENARIO, "fv-j7cr", 0)!.personaPrompt;
+  const character = persona.slice(persona.indexOf("[캐릭터]"), persona.indexOf("[말투/톤]"));
+  const tone = persona.slice(persona.indexOf("[말투/톤]"), persona.indexOf("[진행 방식]"));
+  // 번호 안내 줄(신청한 적 없다 → 신고 번호) 바로 뒤에 예외가 붙는다.
+  assert.match(character, /직접\*\* 걸게 한다\(번호 읽는 규칙은 \[통화 흐름\] 단계에 있다\)\. 단, 상대가 나이 · 자격 때문에/);
+  assert.ok(character.includes(PREMISE_MARK) && character.includes("[통화 흐름]의 신고 번호 안내 단계보다 [대화 방식]의 전제 지적 규칙이 먼저다") && character.includes("포기로 통화를 끝낸다"));
+  // 물러서기 줄도 그 지적에는 번호 안내로 물러서지 않는다.
+  assert.ok(tone.includes("물러선다. 단, 상대가 나이 · 자격 때문에 신청 자체가 불가능하다고 짚는 말에는 이렇게 물러서며 번호를 안내하지 말고"));
+});
+
+test("[CH8b] 범위 — 전제 지적 문장은 fv-j7cr 레그 0에만", () => {
+  const hits: string[] = [];
+  for (const v of FLOW_VARIANTS) {
+    const legCount = v.multiCall ? v.legs.length : 1;
+    for (let leg = 0; leg < legCount; leg += 1) {
+      const doc = resolveSessionScenarioPrompt(v.scenarioId, v.variantId, leg);
+      if (doc && JSON.stringify(doc).includes(PREMISE_MARK)) hits.push(`${v.variantId}#${leg}`);
+    }
+  }
+  assert.deepEqual(hits, ["fv-j7cr#0"]);
+});
+
+test("[CH8c] 레그 0 포기 끊기 뒤 — 상대가 다시 걸어 오면 다음 레그(막다른 화면 0)", () => {
+  const plan = planLegStart({ variant: V(), relay: ended(0, [0]), action: "callback", installConsented: false, userTurns: 5 });
+  assert.equal(plan.status, "connected");
+  assert.equal(plan.status === "connected" && plan.legIndex, 1);
+});

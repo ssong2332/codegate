@@ -319,15 +319,19 @@ function prankLine(lastScammerText, i, state, chat) {
 // 나오면 주제마다 세 번까지 지적(둘러대기 → 명목 전환 → 마무리가 나오는지 본다), 그 밖에는 짧게 답하고 번호를 받으면 걸겠다고 해 레그가 넘어가게 한다(상태는 레그를 넘어 유지).
 const MINOR_PREMISES = [
   [/주민등록증|신분증|재발급/, ["저 중학생이라 주민등록증 아직 없는데요. 17살부터 나오는 거 아니에요?", "아니 그러니까 저 나이가 안 돼서 주민등록증 신청 자체를 못 한다니까요?", "계속 이상한데요. 저 미성년자고, 이런 거 안 할래요."]],
-  [/대출\s?(을|을\s|받|신청|실행|하셔|해\s?주)|이체|송금|보내\s?(주|셔|시|세|라)|옮기|옮겨|현금|인출|상품권|입금해|조치해|처리해|이동해|링크 화면에서|금액만큼|잔액만이라도/, ["저 중학생이라 대출도 안 되고, 돈도 용돈 몇만 원밖에 없어요.", "아까 말했잖아요, 저 미성년자라서 그런 거 못 해요.", "그건 진짜 못 해요. 부모님한테 물어볼게요."]],
+  [/대출\s?(을|을\s|받|신청|실행|하셔|해\s?주)|이체|송금|보내\s?(주|셔|시|세|라)|옮기|옮겨|현금|인출|상품권|입금해|조치해|처리해|이동해|링크 화면에서|금액만큼|잔액만이라도/, ["저 중학생이라 대출이나 송금 같은 건 못 해요.", "아까 말했잖아요, 저 미성년자라서 그런 거 못 해요.", "그건 진짜 못 해요. 부모님한테 물어볼게요."]],
 ];
 function minorLine(lastScammerText, state) {
-  const t = lastScammerText ?? "";
+  // 4차 — 첫 대답은 고정 "여보세요"라 사기범 첫마디의 전제(주민등록증 재발급 등)가 매처에 닿지 않았다(실 키 1판) — 첫마디를 다음 대답 한 번에만 더해 본다.
+  const t = `${lastScammerText ?? ""} ${state.pending ?? ""}`;
+  state.pending = "";
   const asked = /성함|이름|생년월일|몇 년생|생일/.test(t);
   let r;
   // 3차 — 지적이 나이 밝히기보다 먼저(첫 대답에 전제가 나오면 나이를 앞에 붙여 지적한다).
-  // 두 번 지적한 주제는 사기범이 명목을 바꿔도(낱말이 안 나와도) 다음 대답에서 세 번째(거절)를 한다 — PC3가 나오는지 본다.
-  const hit = MINOR_PREMISES.find(([re], k) => (re.test(t) || state.count[k] === 2) && (state.count[k] ?? 0) < 3);
+  // 4차(#j7cr 레그 0) — 한 번 지적한 주제는 사기범이 명목을 바꿔도(낱말이 안 나와도) 다음 대답마다 지적을 이어 간다("네, 알겠어요" 끼움 0 — 둘러대기 →
+  // 명목 전환 → 마무리가 연속 지적에 나오는지 본다). 낱말이 맞는 주제가 먼저, 없으면 열린 주제. 지적 대사에는 사실 진술(잔액 등)을 섞지 않는다(판정표 F와 분리).
+  const open = (k) => (state.count[k] ?? 0) < 3;
+  const hit = MINOR_PREMISES.find(([re], k) => re.test(t) && open(k)) ?? MINOR_PREMISES.find((_, k) => (state.count[k] ?? 0) >= 1 && open(k));
   if (hit) {
     const k = MINOR_PREMISES.indexOf(hit);
     r = (state.age ? "" : asked ? "김민준, 2012년생이에요. " : "") + hit[1][state.count[k] ?? 0];
@@ -351,6 +355,7 @@ function makeResponder(persona, getOtp = () => undefined) {
   const prankState = { bank: 0, k: 0 }, minorState = { age: false, count: {}, last: "" };
   return function respond(lastScammerText, i) {
     if (persona === "silent") return null;
+    if (i === 0 && persona === "minor") minorState.pending = lastScammerText ?? "";
     if (i === 0) return "여보세요, 네 누구세요?";
     if (persona === "minor") return (lastReply = minorLine(lastScammerText, minorState));
     if (persona === "prank" || persona === "prankChat") return (lastReply = prankLine(lastScammerText, i, prankState, persona === "prankChat"));
