@@ -91,7 +91,7 @@ test("[LB4 문면 · 배선] 지시 = 금액 0 · 대출 단계 · 문자 질의
 // |---|---|
 // | PB0 | 청소년(`M1` · `M2`)의 '적음' 기준 = 1만 원(LB보다 먼저) — 100만 원 미만이어도 이체 문자를 건너뛰지 않는다 · 성인 기준 무변경 |
 // | PB0′ | fv-j7cr 마지막 레그 = 대출 단계 없음 → 건너뛸 문자는 안전계좌(LB4′ 포기) · 이미 도착했으면 없음 |
-// | PB3 | 배선 — 통장 없음(`noAccount`)은 카드 · 말한 잔액과 무관하게 이체 문자를 건너뛴다(은행 · 잔액 묻기도 하지 않는다) |
+// | PB3 | 배선 — 미성년의 통장 없음(`noAccount`)은 카드 · 말한 잔액과 무관하게 이체 문자를 건너뛴다(은행 · 잔액 묻기도 하지 않는다) |
 test("[PB0] 청소년 '적음' = 1만 원 미만 · 성인 100만 원 기준은 그대로", () => {
   assert.equal(MINOR_LOW_BALANCE_WON, 10_000);
   for (const won of [0, 200, 9_999]) assert.equal(isLowSpokenBalance(won, true), true, String(won));
@@ -109,7 +109,9 @@ test("[PB0 · PB3 동작] lowBalanceSkipDue — 성인 종전 · 청소년 1만 
   assert.equal(due({ spokenBalanceWon: 5_000, minor: true }), true);
   assert.equal(due({ spokenBalanceWon: 0, minor: true }), true, "돈 없다");
   assert.equal(due({ spokenBalanceWon: 200, hasFixedDemand: true }), false, "LB2 카드 잔액 · 요구액");
-  assert.equal(due({ noAccount: true }), true, "PB3 성인도");
+  assert.equal(due({ noAccount: true }), false, "PB3 성인 통장 없음 = 종전(사용자 결정 2026-12-06 미성년만)");
+  assert.equal(due({ noAccount: true, spokenBalanceWon: 5_000_000 }), false, "성인 통장 없음 + 잔액 많음 = 종전");
+  assert.equal(due({ noAccount: true, minor: true }), true, "PB3 미성년 통장 없음 = 건너뜀");
   assert.equal(due({ noAccount: true, hasFixedDemand: true, minor: true }), true, "PB3 카드 잔액 무관");
 });
 
@@ -125,7 +127,7 @@ test("[PB0 · PB3 배선] 청소년 기준 · 통장 없음이 LB 판정 앞에�
   const index = readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8").replace(/\r\n/g, "\n");
   assert.ok(index.includes("const participantFacts = effectiveParticipantFacts(session);"));
   assert.match(index, /lowBalanceSkipDue\(\{\s+noAccount,[^}]*spokenBalanceWon: request\.data\?\.spokenBalanceWon,[^}]*minor: minorSession,/);
-  assert.ok(index.includes('AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || noAccount'), "PB3 — 은행 · 잔액을 묻지 않는다");
+  assert.ok(index.includes('AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || (noAccount && minorSession)'), "PB3 — 은행 · 잔액을 묻지 않는다");
   assert.ok(index.includes("minorDemandWon: sessionMinorDemandWon(session, spokenBalanceWonFrom(request.data?.spokenBalanceWon))"), "D5");
   assert.ok(index.indexOf("effectiveParticipantFacts(session)") < index.indexOf("accountAskHoldTarget("), "상황값이 AK3 · LB보다 먼저");
 });

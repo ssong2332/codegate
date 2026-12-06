@@ -242,7 +242,7 @@ export const deliverInCallSms = onCall<
     spokenBalanceWonFrom(request.data?.spokenBalanceWon) !== undefined ||
       cardBalanceWonFrom(session.personaCard?.items) !== undefined ||
       sessionChallengeCustom(session)?.demandWon !== undefined,
-    AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || noAccount, // PB3 — 통장 없는 참가자에겐 은행 · 잔액을 묻지 않는다(이체 문자를 건너뛴다)
+    AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || (noAccount && minorSession), // PB3 — 통장 없는 참가자에겐 은행 · 잔액을 묻지 않는다(이체 문자를 건너뛴다)
   );
   if (accountAskHold !== undefined) {
     logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, userTurns, turnsSinceLegStart: custodyTurns });
@@ -273,7 +273,7 @@ export const deliverInCallSms = onCall<
   if (
     !session.lowBalanceSkip?.length && // LB1
     lowBalanceSkipDue({
-      noAccount, // PB3 — 통장 없음은 카드 잔액 · 말한 잔액과 무관하게 이체 문자를 건너뛴다
+      noAccount, // PB3 — 청소년의 통장 없음은 카드 잔액 · 말한 잔액과 무관하게 이체 문자를 건너뛴다(성인은 종전)
       hasFixedDemand: cardBalanceWonFrom(session.personaCard?.items) !== undefined || sessionChallengeCustom(session)?.demandWon !== undefined, // LB2
       spokenBalanceWon: request.data?.spokenBalanceWon, // LB3
       minor: minorSession, // PB0 — 청소년은 1만 원 미만만 '적음'
