@@ -192,9 +192,9 @@ export const deliverInCallSms = onCall<
   if (loadedSession.status !== "active") {
     throw new HttpsError("failed-precondition", "이미 종료되었거나 활성 상태가 아닌 세션입니다.");
   }
-  // 2026-12-06 이월 ② — 통화 중 처음 밝힌 나이 · 통장 없음(요청의 판정값 enum)을 이 요청의 문자 판정에 바로 합친다(잘못된 값 = invalid-argument · 저장 0).
+  // 2026-12-06 이월 ② — 통화 중 처음 밝힌 나이 · 통장 없음(요청의 판정값 enum)을 이 요청의 문자 판정에 바로 합친다(잘못된 값 = invalid-argument).
   const session = sessionWithClaimedFacts(loadedSession, readParticipantFacts(request.data?.participantFacts));
-  // 문자 선언을 읽는 다른 콜러블(끊기 승인 · 텍스트 폴백)도 같은 갈래를 보도록, 이미 있는 `relay.participantFacts`(세션 종료 때 삭제)에만 적는다 — relay 부재(레그 0)는 이 요청 안에서만 쓴다.
+  // 문자 선언을 읽는 다른 콜러블(끊기 승인 · 텍스트 폴백)도 같은 갈래를 보도록, 사용자가 허용한 저장 위치인 이미 있는 `relay.participantFacts`(세션 종료 때 삭제)에만 적는다 — relay 부재(레그 0)는 이 요청 안에서만 쓰고 저장하지 않는다.
   if (loadedSession.relay && JSON.stringify(session.relay?.participantFacts) !== JSON.stringify(loadedSession.relay.participantFacts)) {
     await getFirestore().collection("sessions").doc(sessionId).update({ "relay.participantFacts": session.relay?.participantFacts });
   }
