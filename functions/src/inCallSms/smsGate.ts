@@ -422,13 +422,14 @@ export function resolveDeclaredSms(
   const declared = variant.sms.filter((item) => findInCallSmsItem(scenarioId, item.smsId) !== undefined);
   if (!legScope) return { declared };
   // ⭐ C4 · C7(2026-12-03) — 한 통화 변형도 LB로 건너뛴 문자는 선언에서 뺀다(종전에는 다통화만 — 포기 끝내기 변형의 백스톱 · 4-c 대기가 건너뛴 문자를 계속 기다렸다).
-  if (!variant.multiCall) return { declared: declared.filter((item) => !legScope.skipped?.includes(item.smsId)) };
+  if (!variant.multiCall) return { declared: declared.filter((item) => !legScope.skipped?.includes(item.smsId) && (item.whenSkipped === undefined || legScope.skipped?.includes(item.whenSkipped))) };
   const leg = currentLegIndex(variant, legScope.relay);
   const offset = legStartUserTurns(legScope.relay, leg);
   return {
     declared: declared
       .filter((item) => (item.leg ?? 0) === leg)
       .filter((item) => item.whenLoanReview === undefined || item.whenLoanReview === legScope.loanReview)
+      .filter((item) => item.whenSkipped === undefined || legScope.skipped?.includes(item.whenSkipped)) // 2026-12-06 P3b — 건너뛴 문자의 대체 문자(상품권)
       .filter((item) => !legScope.skipped?.includes(item.smsId))
       .map(({ explicitAfterScreenOf, ...item }) => ({
         ...item,

@@ -10,6 +10,13 @@
 // | 저장 · 전송 | 핀 · 권종 · 수량은 이 모듈의 메모리 표와 화면 state를 벗어나지 않는다(G138 — 네트워크 · 저장소 0 · 간편 비밀번호 키패드와 같은 원칙). 기록은 "결제했다"는 사실 하나 |
 // | 다시 열기 | 같은 세션 · 같은 화면이면 마지막 구매 내역(핀 카드)을 다시 보여 준다(탭을 닫으면 사라진다) — 통화하며 문자함을 오가도 번호를 다시 볼 수 있게 |
 
+/**
+ * ⭐ 2026-12-06 P3b(참가자 상황 반영 설계 D12 · X2) — 청소년 경로(fv-j7cr)의 상품권 문자 id. 이 문자가 연 구매 화면은 결제 수단이 **화면이 고정한 가상 '보호자 카드'**다(계좌 선택 · 잔액 검사 · 출금 기록 0).
+ * 서버 `functions/src/scenarios/inCallSms.ts`의 같은 smsId(드리프트 시험). 입력 칸 0 — 카드 번호 · 비밀번호 · 계좌를 받지 않는다.
+ */
+export const GUARDIAN_VOUCHER_SMS_IDS: readonly string[] = ["institution-guardian-voucher-link"];
+export const GUARDIAN_PAYMENT = { label: "결제 수단", value: "보호자 카드 ●●●● ●●●●", payFromRow: "결제 수단" } as const;
+
 export const VOUCHER_BRAND = "다솜 문화상품권";
 export const VOUCHER_SELLER = "한올기프트";
 

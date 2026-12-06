@@ -46,6 +46,7 @@ import {
   type InCallSmsView,
 } from "@/lib/incallsms";
 import { runExitSequence } from "@/lib/incallsms/closeSequence";
+import { GUARDIAN_VOUCHER_SMS_IDS } from "@/lib/bankapp/voucher";
 import { CALL_BAR_TOKENS, smsListTokensFor, smsThreadTokensFor } from "@/lib/phone/skinTokens";
 import { BANK_APP_COPY, amountFromSmsBody, holderFromSmsBody, smsDemandAmount, type AmountComparison, type SpokenAccount, type TransferTarget } from "@/lib/bankapp/bankApp";
 import type { CardAccount } from "@/lib/bankapp/withdrawAccounts";
@@ -891,6 +892,8 @@ export default function InCallSmsOverlay({
                 // ⭐ P2(X6) — 훈련용 이체 화면의 받는 분 · 금액 · 은행 미리 채움(참가자 입력 아님 — 어떤 콜백에도 싣지 않는다).
                 prefilledTransfer={landing.prefilledTransfer && bankIdentity ? { ...landing.prefilledTransfer, ...bankIdentity } : landing.prefilledTransfer}
                 // ⭐ PR-B — 앱 안 대출 신청 화면: 장부 열쇠(세션) · 가상 캐피탈 이름(이 문자 본문 — 서버가 세션 이름으로 바꿔 저장).
+                // ⭐ 2026-12-06 P3b — 청소년 경로 상품권 문자가 연 구매 화면 = 결제 수단이 고정된 가상 보호자 카드(문자 id만 본다 · 판정값 0).
+                voucherPayer={GUARDIAN_VOUCHER_SMS_IDS.includes(landing.smsId) ? "guardian" : undefined}
                 loanContext={
                   landing.landingId === "loan-apply" && bankIdentity
                     ? { ledgerKey: bankIdentity.ledgerKey, lenderName: lenderNameFromSmsBody(messages.find((m) => m.smsId === landing.smsId)?.body) }

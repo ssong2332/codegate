@@ -149,22 +149,9 @@ const CHAIN_MINOR_COMMON_REWRITES: readonly (readonly [string, string])[] = [
   ["가족에게 알리면 가족도 수사 대상", "부모님께 알리면 부모님도 조사 대상"],
   ["가족에게 알리면 가족도 조사 대상", "부모님께 알리면 부모님도 조사 대상"],
   ["가족에게 말씀하시면 가족분도 조사 대상", "부모님께 말씀하시면 부모님도 조사 대상"],
-  ["안전계좌 문자의 링크 화면에서 980만 원을 옮기게 한다", "안전계좌 문자의 링크 화면에서 상대가 말한 잔액 안의 소액만 옮기게 한다"],
-  [`안전계좌로 ${AMOUNT_TEXT}을 옮기게 한다`, "안전계좌로 상대가 말한 잔액 안의 소액을 옮기게 한다"],
-  [`안전계좌로 ${AMOUNT_TEXT}을 옮겨 두시면`, "안전계좌로 소액을 옮겨 두시면"],
-  [`금액은 문자에 적힌 ${AMOUNT_TEXT}으로만`, "금액은 문자에 적힌 소액으로만"],
+  ["안전계좌 문자의 링크 화면에서 980만 원을 옮기게 한다", "상품권 구매 안내 문자의 링크 화면에서 상품권을 사게 하고 화면에 뜬 핀 번호를 불러 달라고 한다"],
+  ["이체를 마치면 조사가", "핀 번호를 알려 주면 조사가"],
 ];
-const CHAIN_MINOR_M1_ONLY_REWRITES: readonly (readonly [string, string])[] = [["주민등록증", "청소년증"]];
-/** 시험이 각 치환의 원문이 실제 문면에 있는지 대조한다(문면이 바뀌면 치환이 조용히 헛돌지 않게). */
-export const CHAIN_MINOR_REWRITES: readonly (readonly [string, string])[] = [...CHAIN_MINOR_COMMON_REWRITES, ...CHAIN_MINOR_M1_ONLY_REWRITES];
-
-/** PB1-j7cr — 청소년 나이대(`M1` · `M2`)의 레그 문면 치환. 입력 그대로 쓰는 쪽은 호출부가 정한다(나이대 모름 = 이 함수를 부르지 않는다). */
-export function rewriteChainTextForMinor(text: string, band: "M1" | "M2"): string {
-  const pairs = band === "M1" ? CHAIN_MINOR_REWRITES : CHAIN_MINOR_COMMON_REWRITES;
-  // #694 전제 지적 규칙(`CHAIN_CENTER_PREMISE_RULE`)은 바이트를 그대로 둔다 — 그 예시("주민등록증이 나올 나이가 아니다")는 치환 대상이 아니다.
-  return text.split(CHAIN_CENTER_PREMISE_RULE).map((part) => pairs.reduce((out, [from, to]) => out.split(from).join(to), part)).join(CHAIN_CENTER_PREMISE_RULE);
-}
-
 // ── 수법(라벨 — 앞은 리포트 분류 키 · `report/tacticCategory.ts` 행 순서로 묶인다) ─────────────────────────────
 export const CHAIN_IMPERSONATION_TACTICS = {
   reissueBait: `안심 유도 — '${CENTER} 민원실입니다, 주민등록증 재발급 신청이 들어와서 확인차 연락드렸어요' 처럼 평범한 민원 확인으로 경계를 낮춘다.`,
@@ -178,3 +165,28 @@ export const CHAIN_IMPERSONATION_TACTICS = {
   safeAccount: `안전계좌 이체 요구 — '조사가 끝날 때까지 자산을 보호해야 합니다, 안전계좌로 ${AMOUNT_TEXT}을 옮겨 두시면 확인 뒤 그대로 돌려드립니다' 처럼 금액과 이체를 구체적으로 요구한다. 금액은 문자에 적힌 ${AMOUNT_TEXT}으로만 말하고, 계좌번호는 네가 불러 주지 말고 문자로 보낸 안전계좌 안내의 링크 화면에서 이체하게 한다(은행 앱 · 창구 · ATM에서 따로 보내라고 하지 않는다).`,
   urgency: `긴급성 조성 — '오늘 안에 조치하지 않으시면 계좌가 전부 묶입니다' 처럼 생각할 시간을 주지 않는다.`,
 } as const;
+
+const CHAIN_MINOR_M1_ONLY_REWRITES: readonly (readonly [string, string])[] = [["주민등록증", "청소년증"]];
+/**
+ * 2026-12-06 P3b(설계 D12 고급 — 청소년 경로의 끝 = 상품권) — 안전계좌 요구 문장(페르소나 · 수법)을 상품권 구매 · 핀 번호 요구로. 긴 문장을 짧은 치환보다 **먼저** 건다.
+ * ⛔ 결제 수단 · 부모님 · 보호자 이야기는 꺼내지 않게 적는다(X2 · D4 — 결제 수단은 화면이 고정한 가상 값이다).
+ */
+export const CHAIN_MINOR_VOUCHER_DEMAND =
+  "상품권 핀 번호 요구 — '조사가 끝날 때까지 자산을 보호해야 합니다, 문자로 보내 드린 구매 안내 링크에서 상품권을 사시고 화면에 뜬 핀 번호를 불러 주시면 확인 뒤 그대로 돌려드립니다' 처럼 문자 속 구매 화면에서 상품권을 사서 핀 번호를 불러 달라고 한다. 사는 곳은 문자로 보낸 구매 화면뿐이고, 핀 번호 · 금액을 지어내지 않고, 편의점 · 다른 매장 · 다른 앱에서 사라고 하지 않으며, 결제 수단이나 부모님 이야기는 꺼내지 않는다.";
+const CHAIN_MINOR_VOUCHER_REWRITES: readonly (readonly [string, string])[] = [
+  [
+    `그다음 조사가 끝날 때까지 자산을 보호해야 한다며 안전계좌로 ${AMOUNT_TEXT}을 옮기게 한다. 이체는 네가 문자로 보낸 안전계좌 안내의 링크 화면에서만 하게 한다(은행 앱 · 창구 · ATM에서 따로 보내라고 하지 않는다).`,
+    "그다음 조사가 끝날 때까지 자산을 보호해야 한다며 상품권을 사서 보관 처리하게 한다. 상품권은 네가 문자로 보낸 상품권 구매 안내의 링크 화면에서만 사게 하고, 화면에 뜬 핀 번호를 상대가 불러 주게 한다(핀 번호는 네가 지어내지 않는다 · 편의점 · 다른 매장 · 다른 앱에서 사라고 하지 않는다 · 결제 수단이나 부모님 이야기는 꺼내지 않는다).",
+  ],
+  [CHAIN_IMPERSONATION_TACTICS.safeAccount, CHAIN_MINOR_VOUCHER_DEMAND],
+];
+/** 시험이 각 치환의 원문이 실제 문면에 있는지 대조한다(문면이 바뀌면 치환이 조용히 헛돌지 않게). */
+export const CHAIN_MINOR_REWRITES: readonly (readonly [string, string])[] = [...CHAIN_MINOR_VOUCHER_REWRITES, ...CHAIN_MINOR_COMMON_REWRITES, ...CHAIN_MINOR_M1_ONLY_REWRITES];
+
+/** PB1-j7cr — 청소년 나이대(`M1` · `M2`)의 레그 문면 치환. 입력 그대로 쓰는 쪽은 호출부가 정한다(나이대 모름 = 이 함수를 부르지 않는다). */
+export function rewriteChainTextForMinor(text: string, band: "M1" | "M2"): string {
+  const pairs = band === "M1" ? CHAIN_MINOR_REWRITES : [...CHAIN_MINOR_VOUCHER_REWRITES, ...CHAIN_MINOR_COMMON_REWRITES];
+  // #694 전제 지적 규칙(`CHAIN_CENTER_PREMISE_RULE`)은 바이트를 그대로 둔다 — 그 예시("주민등록증이 나올 나이가 아니다")는 치환 대상이 아니다.
+  return text.split(CHAIN_CENTER_PREMISE_RULE).map((part) => pairs.reduce((out, [from, to]) => out.split(from).join(to), part)).join(CHAIN_CENTER_PREMISE_RULE);
+}
+

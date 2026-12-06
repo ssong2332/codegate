@@ -99,6 +99,15 @@ export function ageBandFromCard(items: readonly { key: string; value: string }[]
 }
 
 /**
+ * ⭐ 2026-12-06 P3b(설계 D12 — 청소년 경로 끝 = 상품권) — 이 레그에서 **건너뛸 문자 id**: 청소년 나이대면 그 레그의 `whenSkipped`(대체 문자가 가리키는 안전계좌 문자). 아니면 `[]`.
+ * 세션의 `lowBalanceSkip`에 기록되면 `resolveDeclaredSms`가 그 문자를 선언에서 빼고 대체 문자(상품권)를 선언한다 — 판정값(나이대)은 어디에도 저장하지 않는다(X7).
+ */
+export function voucherSwapSkips(variant: { sms: readonly { whenSkipped?: string; leg?: number }[] }, legIndex: number, facts: ParticipantFacts | undefined): string[] {
+  if (!isMinorAgeBand(facts?.ageBand)) return [];
+  return [...new Set(variant.sms.filter((decl) => decl.whenSkipped !== undefined && (decl.leg ?? 0) === legIndex).map((decl) => decl.whenSkipped as string))];
+}
+
+/**
  * 이 세션의 유효 참가자 사실 — 카드 나이대(PA3)가 앞 통화 대사 사실(`relay.participantFacts`)을 덮는다. 대상 변형이 아니면 undefined(종전).
  * 계산 결과는 어디에도 저장하지 않는다.
  */

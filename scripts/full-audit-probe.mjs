@@ -477,7 +477,9 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
       ? participantFactsSrvLib.effectiveParticipantFacts({ flowVariantId: variantId, personaCard: { items: [{ key: "birthYear", value: `${job.cardBirthYear}년생` }] }, relay: { participantFacts: leg.relay?.participantFacts } })
       : leg.relay?.participantFacts;
     scenarioPrompt = resolveSessionScenarioPrompt(scenarioId, variantId, leg.legIndex, legFacts);
-    declared = resolveDeclaredSms(scenarioId, variantId, { relay: leg.relay }).declared;
+    // 2026-12-06 P3b — 청소년이면 서버가 레그 시작 때 안전계좌 문자를 건너뜀으로 기록한다(`callLegs/index.ts`) ⇒ 같은 판정으로 선언을 상품권 문자로 바꾼다.
+    const swapSkipped = participantFactsSrvLib?.voucherSwapSkips ? participantFactsSrvLib.voucherSwapSkips(flowVariantsLib.findFlowVariant(variantId), leg.legIndex, legFacts) : [];
+    declared = resolveDeclaredSms(scenarioId, variantId, { relay: leg.relay, skipped: swapSkipped }).declared;
     verifyEnabled = flowVariantsLib.sessionUsesVerifyIntercept(scenarioId, level === "advanced", variantId);
     baseOpts = { ...baseOpts, speakerGender: leg.gender, verifyInterceptEnabled: verifyEnabled };
   }

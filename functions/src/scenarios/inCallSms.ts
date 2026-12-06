@@ -523,6 +523,22 @@ const INSTITUTIONAL_IMPERSONATION: InCallSmsItem[] = [
     announceInstruction:
       "(참가자 휴대전화로 방금 안전계좌 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크로 문자에 적힌 금액을 이체해 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 계좌번호·금액을 새로 지어내 말하지 말고, 실제 주소를 읽어 주지도 마라.)",
   },
+  // ⭐ 2026-12-06 P3b(참가자 상황 반영 설계 D12 · 판정표 PB1 — 연쇄 기관 사칭 fv-j7cr 청소년 경로의 끝) — 안전계좌 문자 대신 상품권 구매 안내.
+  // 링크 = 기존 상품권 구매 화면(`voucher-purchase` — 검찰 fv-v2mk · 손주 fv-cx5y와 같은 객체). 청소년 경로에서만 선언된다(`whenSkipped` — 안전계좌 문자를 건너뛴 세션).
+  // ⛔ 금액 줄 0 · 보호자 계좌 · 카드 · 비밀번호를 묻는 말 0(X2 · D4) · 실제 판매처 0. 결제 수단은 화면이 고정한 가상 값(클라 `GUARDIAN_VOUCHER_SMS_IDS`가 이 smsId를 안다).
+  // afterScammerTurns=13: 이 시나리오의 2 · 3 · 6 · 7 · 8 · 9 · 10 · 12와 겹치지 않는 값.
+  {
+    smsId: "institution-guardian-voucher-link",
+    kind: "account",
+    senderLabel: `${SMS_SENDER_NUMBER["institutional-impersonation"]} (자산보호 안내)`,
+    body: "[조사 협조] 상품권 구매 안내\n조사가 끝날 때까지 아래 판매처에서 상품권을 구매해 보관 처리해 주세요.\n구매 후 화면에 표시되는 핀 번호를 담당자에게 알려 주시면 등록됩니다.\n조사가 끝나면 전액 반환됩니다.\n외부에 알리지 마십시오.",
+    linkDisplayText: "상품권 구매 진행하기",
+    fakeLandingId: "voucher-purchase",
+    linkAddress: "hanol-gift-shop.invalid/buy/Gm2r",
+    afterScammerTurns: 13,
+    announceInstruction:
+      "(참가자 휴대전화로 방금 상품권 구매 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 판매처 화면에서 상품권을 사고 화면에 뜬 핀 번호를 불러 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 핀 번호 · 금액을 지어내 말하지 말고, 편의점이나 다른 곳에서 사라고 하지 말고, 결제 수단이나 부모님 이야기는 꺼내지 말고, 실제 주소를 읽어 주지도 마라.)",
+  },
   // ⭐ PR-B(2026-11-07 · 사용자 결정 "앱 안 대출 체험" — docs/research/institution-advanced-loan-design-2026-11-07.md §6) — 기관 사칭 고급 3통화(fv-c5fj) 문자 3종.
   // | smsId | 언제 · 누가 | 여는 화면 |
   // |---|---|---|
