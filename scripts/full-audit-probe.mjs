@@ -897,7 +897,8 @@ async function runMultiCall(job, tag) {
     const slot = legPlanLib.legVoiceSlot(variant, legIndex);
     const legStart = legPlanLib.legStartUserTurns(relay, legIndex);
     // 2026-11-07(서버와 같음) — 다음 통화는 앞 통화 대화를 넘겨받지 않는다(사건 골격은 레그 프롬프트 `caseBrief`).
-    const prior = undefined;
+    // 2026-12-06 이월 ④(서버 `realtime/index.ts`와 같음) — 참가자 발신 레그가 콜백으로 열렸으면 '네가 먼저 건 전화' 첫 턴 지시(옛 lib = 함수 없음 → 종전).
+    const prior = legPlanLib.buildLegCallbackOpeningContext?.(variant, legIndex, entry, relay?.rejoin);
     const nonLast = legIndex < variant.legs.length - 1;
     const voiceName = pickLegVoiceName(slot.gender, slot.slot);
     const startIndex = entry === "incoming" && legIndex === 0 ? 0 : Math.max(1, idx);

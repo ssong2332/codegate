@@ -291,6 +291,27 @@ export function buildLegRejoinContext(
 }
 
 /**
+ * 2026-12-06 이월 ④(j7cr 레그 0 포기 → 30초 콜백) — 참가자가 걸어 오는 레그(`entry: "dial"`)가 실제로는 **상대가 먼저 건 통화**(`callback` → 실제 entry `incoming` · 재연결 아님)로 열렸을 때의 첫 턴 지시.
+ * 레그 페르소나 · 사건 골격은 "참가자가 직접 걸어 왔다 · 받는 쪽으로 응대"를 전제하므로 그 전제만 이번 통화에서 뒤집는다(본인 확인부터라는 흐름은 그대로).
+ * | # | If | Then |
+ * |---|---|---|
+ * | CB0 | 변형이 fv-j7cr가 아니다 | undefined(종전 바이트) |
+ * | CB1 | 레그 정의 `entry` = dial · 실제 entry = incoming · 첫 레그 아님 · 재연결 아님 | 아래 1줄 |
+ * | CB2 | 그 밖(참가자가 실제로 걸었다 · 정의가 incoming · 레그 0 · 재연결) | undefined(종전 바이트) |
+ */
+// shortcut: 대상 = 실측으로 확인한 j7cr 1개(카드 R1 · R2 등 같은 전제 레그는 보고만 — 넓힐 때 이 상수를 배열로).
+const CALLBACK_OPENING_VARIANT = "fv-j7cr";
+export function buildLegCallbackOpeningContext(
+  variant: Pick<FlowVariant, "legs" | "variantId">,
+  legIndex: number,
+  actualEntry: "dial" | "transfer" | "incoming",
+  rejoin?: unknown,
+): string | undefined {
+  if (variant.variantId !== CALLBACK_OPENING_VARIANT || legIndex <= 0 || rejoin || actualEntry !== "incoming" || variant.legs[legIndex]?.entry !== "dial") return undefined;
+  return "[이번 통화는 네가 먼저 건 전화다] 이번에는 상대가 걸어 온 것이 아니라 네가 상대에게 전화를 걸었다. 위 설정의 '직접 전화를 걸어 왔다' · '전화를 받는 쪽으로 응대' · '어떤 일로 전화했는지 들은 뒤'는 적용하지 않는다 — 첫마디는 \"네, 〇〇입니다. 앞서 안내된 건으로 연락드렸습니다\"처럼 건 쪽으로 소속을 밝히고 용건을 말한 뒤, 이어서 본인 확인(성함 · 생년월일)부터 한다. \"어떤 일로 전화 주셨습니까\"라고 묻지 않는다.";
+}
+
+/**
  * ⭐ PR-B(기관 사칭 고급 3통화 — 설계 §3 F8) — 정당한 제3자 통화(`genuine` 레그 — 대출 실행 확인 상담원) **뒤에** 같은 인물이 다시 건 레그의 맥락.
  * 너는 앞 통화의 그 사람이다(같은 `speakerId`) — 앞 통화 대화 원문은 싣지 않고, 앱이 아는 확인 결과(서버 `loanReview`)만 1줄 싣는다.
  * | # | If | Then |
