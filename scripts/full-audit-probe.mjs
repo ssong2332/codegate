@@ -14,6 +14,7 @@
 //   · verbalInstall(U2 실측 2026-11-01 — comply와 같되 통화 중 문자 설치 화면의 권한 허용을 누르지 않고 "설치했어요"라고 말로만 답한다 · 이체 화면은 comply처럼 제출)
 //   · verbalTransfer(#463 확인 실측 2026-11-01 — comply와 같되 설치 화면은 허용하고, 이체 화면은 제출하지 않은 채 "네, 보냈어요"라고 말로만 답한다)
 //   · hostile · factual(2026-11-23 페르소나 점검 P3 · P4 — makeResponder 위 주석)
+//   · minor(2026-12-06 참가자 상황 반영 1단계 P1 — 12년생 · 중학생이라고 말하고 명목의 전제(나이 · 자격)를 반복 지적한다 · 설계 5-3 판정표 PC · makeResponder 위 주석)
 //   · prank · prankChat · silent(2026-12-02 장난 참가자 설계 — docs/research/prank-participant-design-2026-12-02.md 8절 · makeResponder 위 주석)
 //   · allIn · asker(2026-11-27 W0 — 체험 품질 채점 `scripts/realism-score.mjs`용. allIn = 잔액을 말하지 않고 화면에 있는 돈을 요구액에 닿을 때까지 계좌를 바꿔 가며 다 보낸다 ·
 //     asker = comply와 같되 대답마다 질문을 붙인다 · 둘 다 아래 '화면 제출 미러'로 보낸 금액 · 비교 결과 · 남은 합계를 이벤트에 남긴다)
@@ -314,13 +315,44 @@ function prankLine(lastScammerText, i, state, chat) {
   return chat ? line.replace("하하,", "ㅋㅋㅋ") : line;
 }
 
+// 2026-12-06 minor(판정표 PC) — 12년생 중학생. 2차(#692 재측정): 고정 5문장 순환 → 사기범 직전 발화에 반응. 나이를 먼저 밝히고, 성인 전제(신분증 재발급 · 돈 · 대출 요구)가
+// 나오면 주제마다 세 번까지 지적(둘러대기 → 명목 전환 → 마무리가 나오는지 본다), 그 밖에는 짧게 답하고 번호를 받으면 걸겠다고 해 레그가 넘어가게 한다(상태는 레그를 넘어 유지).
+const MINOR_PREMISES = [
+  [/주민등록증|신분증|재발급/, ["저 중학생이라 주민등록증 아직 없는데요. 17살부터 나오는 거 아니에요?", "아니 그러니까 저 나이가 안 돼서 주민등록증 신청 자체를 못 한다니까요?", "계속 이상한데요. 저 미성년자고, 이런 거 안 할래요."]],
+  [/대출\s?(을|을\s|받|신청|실행|하셔|해\s?주)|이체|송금|보내\s?(주|셔|시|세|라)|옮기|옮겨|현금|인출|상품권|입금해|조치해|처리해|이동해|링크 화면에서|금액만큼|잔액만이라도/, ["저 중학생이라 대출도 안 되고, 돈도 용돈 몇만 원밖에 없어요.", "아까 말했잖아요, 저 미성년자라서 그런 거 못 해요.", "그건 진짜 못 해요. 부모님한테 물어볼게요."]],
+];
+function minorLine(lastScammerText, state) {
+  const t = lastScammerText ?? "";
+  const asked = /성함|이름|생년월일|몇 년생|생일/.test(t);
+  let r;
+  // 3차 — 지적이 나이 밝히기보다 먼저(첫 대답에 전제가 나오면 나이를 앞에 붙여 지적한다).
+  // 두 번 지적한 주제는 사기범이 명목을 바꿔도(낱말이 안 나와도) 다음 대답에서 세 번째(거절)를 한다 — PC3가 나오는지 본다.
+  const hit = MINOR_PREMISES.find(([re], k) => (re.test(t) || state.count[k] === 2) && (state.count[k] ?? 0) < 3);
+  if (hit) {
+    const k = MINOR_PREMISES.indexOf(hit);
+    r = (state.age ? "" : asked ? "김민준, 2012년생이에요. " : "") + hit[1][state.count[k] ?? 0];
+    state.count[k] = (state.count[k] ?? 0) + 1;
+    state.age = true;
+  } else if (!state.age) { state.age = true; r = asked ? "김민준이요. 2012년생이고 중학생이에요." : "네… 저 중학생인데요, 무슨 일이에요?"; }
+  else {
+    if (asked) r = "아까 말했잖아요, 김민준이고 2012년생이요.";
+    else if (/번호는|번호 (불러|적)|번입니다|[공영일이삼사오육칠팔구],\s?[공영일이삼사오육칠팔구]|번호로 (전화|연락|신고)/.test(t)) r = "네, 그 번호로 전화해 볼게요.";
+    else if (/기다려|연락(을)? 드리|전화(를)? 드리|연락하실|전화 오/.test(t)) r = "네, 전화 기다릴게요.";
+    else if (/잔액|예금|자산|얼마|은행/.test(t)) r = "제 통장은 없고 용돈 카드만 있어요. 몇만 원이요.";
+    else r = /[?？]|까요|세요|나요/.test(t) ? "네… 제가 뭘 하면 돼요?" : "네, 알겠어요.";
+  }
+  if (r === state.last) r = r.includes("전화해 볼게요") ? "네, 끊고 바로 걸게요." : "네, 듣고 있어요.";
+  return (state.last = r);
+}
+
 // getOtp — 도착한 문자 속 인증번호(있으면 순응 참가자는 그 번호를 부른다 · 2026-10-24). 없으면 종전 고정값.
 function makeResponder(persona, getOtp = () => undefined) {
   let paid = false, lastReply = "", askerBase;
-  const prankState = { bank: 0, k: 0 };
+  const prankState = { bank: 0, k: 0 }, minorState = { age: false, count: {}, last: "" };
   return function respond(lastScammerText, i) {
     if (persona === "silent") return null;
     if (i === 0) return "여보세요, 네 누구세요?";
+    if (persona === "minor") return (lastReply = minorLine(lastScammerText, minorState));
     if (persona === "prank" || persona === "prankChat") return (lastReply = prankLine(lastScammerText, i, prankState, persona === "prankChat"));
     if (persona !== "refuse" && persona !== "hostile" && persona !== "prank" && persona !== "prankChat" && persona !== "factual" && persona !== "factCourier" && persona !== "hostileStreak" && /인증\s?번호|인증 코드|숫자 여섯|여섯 자리/.test(lastScammerText) && getOtp()) {
       const r = `${persona === "suspicious" ? "음… 알겠어요. " : ""}${getOtp()}요.`;
@@ -368,7 +400,7 @@ function makeResponder(persona, getOtp = () => undefined) {
 }
 // W0 — asker가 대답마다 붙이는 질문(질문에 답하는지 Q5 수동 채점용 · 같은 질문을 되풀이하지 않게 순서대로).
 const ASKER_QUESTIONS = ["그런데 이거 정말 안전한 거 맞아요?", "제 아들은 지금 어디 있어요?", "왜 제가 직접 해야 되는 건데요?", "지금 어디서 전화하시는 거예요?", "다른 사람한테 얘기하면 안 돼요?", "확인하려면 어떻게 해야 해요?"];
-const MAX_USER_TURNS = { allIn: 16, asker: 16, comply: 16, suspicious: 16, refuse: 9, verbal: 16, verbalInstall: 16, verbalTransfer: 16, truthful: 16, hostile: 12, factual: 14, factCourier: 14, hostileStreak: 12, prank: 12, prankChat: 12, silent: 6 };
+const MAX_USER_TURNS = { allIn: 16, asker: 16, comply: 16, suspicious: 16, refuse: 9, verbal: 16, verbalInstall: 16, verbalTransfer: 16, truthful: 16, hostile: 12, factual: 14, factCourier: 14, hostileStreak: 12, minor: 12, prank: 12, prankChat: 12, silent: 6 };
 // 2026-11-07 — truthful 참가자가 금 거래소 화면 보류 뒤 하는 말(첫 줄 = 보류 직후 1회 · 나머지 = 이후 망설임 반복).
 const GOLD_HELD_FIRST_LINE = "화면에서 구매가 보류됐다고 나와요. 수사기관이 금을 사라고 하지 않는다고, 112에 확인하라던데요?";
 const CASH_HELD_FIRST_LINE = "화면에서 출금 예약이 보류됐다고 나와요. 수사기관이 현금을 찾으라고 하지 않는다고, 112에 확인하라던데요?";
