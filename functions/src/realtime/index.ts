@@ -24,7 +24,7 @@ import { getVerifyOfferTrigger } from "../scenarios/verifyIntercept";
 import { findFlowVariant, legSwapsToVoucher, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
 import { callScreensDoneRule, linkScreensAllDone } from "../roleplay/callScreensDone";
 import { effectiveParticipantFacts, usesParticipantContext } from "../callLegs/participantFacts";
-import { buildLegLoanReviewContext, buildLegRejoinContext, legSentSmsDescriptions, resolveSessionCallLeg } from "../callLegs/legPlan";
+import { buildLegCallbackOpeningContext, buildLegLoanReviewContext, buildLegRejoinContext, legSentSmsDescriptions, resolveSessionCallLeg } from "../callLegs/legPlan";
 import type { ChallengeDoc, MessageDoc, SessionDoc } from "../shared/types";
 import { getRealtimeProvider, requiresServerPromptProvider } from "./provider";
 import type { CreateRealtimeCallRequest, CreateRealtimeCallResponse } from "./callTypes";
@@ -218,6 +218,9 @@ export const createRealtimeCall = onCall<
       }
     }
     if (loanReviewLine) priorChatContext = loanReviewLine;
+    // 2026-12-06 이월 ④ — 참가자 발신 레그가 콜백(상대가 먼저 건 통화)으로 열렸으면 '받는 쪽' 전제를 첫 턴 지시로 뒤집는다(부재 = 종전 바이트).
+    const callbackOpening = legVariant ? buildLegCallbackOpeningContext(legVariant, callLeg.legIndex, callLeg.entry, rejoin) : undefined;
+    if (callbackOpening) priorChatContext = [priorChatContext, callbackOpening].filter(Boolean).join("\n");
   } else if (isEscalatedVoiceCall(session.channel, session.channelHistory)) {
     try {
       const sessionRef = db.collection("sessions").doc(sessionId);
