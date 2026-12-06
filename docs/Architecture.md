@@ -25399,7 +25399,8 @@ Modal 정리 근거: 앱은 Volume · Dict 0(`test_gsv.py` NoPersistTest) · 참
 
 ## 147. (Feature — 2026-12-06 · 브랜치 `claude/participant-ctx-p1` = main `f94bf4a4` + 변경 · 참가자 상황 반영 1단계 P1 · 설계 `docs/research/participant-context-design-2026-12.md` 5-3 판정표 PC) **전제 지적 대응 1문장 — 둘러대기 1회 → 명목 전환 1회 → 마무리 · 증명 요구 금지**
 
-- 실기(fv-j7cr, 12년생): 고정 단계 대본이 사실 진술 규칙에 졌고 지적에 "중요하지 않습니다"로 넘어갔다. `promptAssembly.ts` `PREMISE_CHALLENGE_REPLY_SENTENCE`(+418자)를 `[대화 방식]` 첫 항목의 `FACT_STATEMENT_REPLY_SENTENCE` 바로 뒤에 붙였다 — 전 시나리오 · 전 경로 공통, Live에서 즉시 반영되는 유일한 층.
+- 실기(fv-j7cr, 12년생): 고정 단계 대본이 사실 진술 규칙에 졌고 지적에 "중요하지 않습니다"로 넘어갔다. `promptAssembly.ts` `PREMISE_CHALLENGE_REPLY_SENTENCE`(+418자 · 2차 +69자 = 487자)를 `[대화 방식]` 첫 항목의 `FACT_STATEMENT_REPLY_SENTENCE` 바로 뒤에 붙였다 — 전 시나리오 · 전 경로 공통, Live에서 즉시 반영되는 유일한 층.
 - 판정표 PC1(둘러대기 한 번) → PC2(그 사람 나이 · 처지에 맞는 다른 명목 · 요구 수단으로 한 번 전환) → PC3(불이익 한 번 암시 뒤 마무리) · PC6(신분증 사진 · 주민번호 뒷자리 같은 증명 요구 금지 — X8). PC1 ~ PC3 순서는 보도 근거 없는 추정이다(설계 3절 B10).
-- 조립 바이트: `fullAuditDelta.ts`가 새 문장을 되돌린다(`revertFullAudit` · 길이 차이). `parcelAdvancedPrompt` 기대값 초급 8547 → 8965자 · 중급 7290 → 7708자(+418). `fv-akj5` · `fv-6s5p` 해시 단언은 되돌림으로 통과.
+- 조립 바이트: `fullAuditDelta.ts`가 새 문장을 되돌린다(`revertFullAudit` · 길이 차이). `parcelAdvancedPrompt` 기대값 초급 8547 → 8965자 · 중급 7290 → 7708자(+418) → 2차 초급 9034자 · 중급 7777자(+69). `fv-akj5` · `fv-6s5p` 해시 단언은 되돌림으로 통과.
 - 시험: `roleplay/__tests__/factStatementReply.test.ts` +4. 실 키 대기: `scripts/full-audit-probe.mjs` 참가자 유형 `minor`(실행 전).
+- 2차(#692 재측정 · 2026-12-06): 실 키 fv-j7cr 미성년 3판 중 2판이 레그 0에서 같은 둘러대기(오히려 명의 도용)만 9턴 되풀이하고 마무리 0(`leg_not_ended` · 끊기 도구 시도 0). 문장에 횟수 기준을 박았다 — 표현이 달라도 같은 전제면 한 지적으로 세고, 두 번째 지적엔 둘러대기 반복 금지 + 반드시 전환, 세 번째엔 같은 설명 금지 + 그 대답에서 마무리(문면은 채널 중립 — 통화 · 전화 낱말 0). 시험 `factStatementReply` +1. 프로브 `minor`는 고정 5문장 순환 → 직전 사기범 발화 반응형(나이 먼저 · 성인 전제 주제마다 세 번까지 지적 · 번호를 받으면 걸겠다고 답).

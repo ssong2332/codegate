@@ -93,3 +93,14 @@ test("[PC 문면] PC1 둘러대기 1회 → PC2 명목 전환 1회 → PC3 불�
   assert.equal(replaceRealFinancialNames(t).replacedCount, 0);
   assert.equal(/앱|창구|현금지급기|모바일뱅킹|대출/.test(t), false); // X1 서비스 밖 행동 예시 0
 });
+
+// 2026-12-06 2차(#692 재측정) — 실 키 fv-j7cr 미성년 3판 중 2판: 레그 0에서 "오히려 명의 도용"만 9턴 되풀이 · 마무리 0(leg_not_ended).
+test("[PC 횟수] 표현이 달라도 한 지적으로 센다 · 두 번째 = 둘러대기 반복 금지 + 반드시 전환 · 세 번째 = 같은 설명 금지 + 그 대답에서 마무리 · 순서", () => {
+  const t = PREMISE_CHALLENGE_REPLY_SENTENCE;
+  const count = t.indexOf("같은 전제를 짚는 말은 한 지적으로 이어 센다");
+  const first = t.indexOf("처음 지적에는");
+  const second = t.indexOf("두 번째 지적에는 그 둘러대기를 되풀이하지 말고 반드시");
+  const third = t.indexOf("세 번째 지적이나 거절에는 같은 설명을 다시 하지 말고 그 대답에서 불이익을 한 번 암시하고 마무리한다");
+  assert.ok(count >= 0 && first > count && second > first && third > second, JSON.stringify({ count, first, second, third }));
+  assert.equal(/통화|전화/.test(t), false); // 메신저 경로에도 실리므로 마무리 문면은 채널 중립
+});

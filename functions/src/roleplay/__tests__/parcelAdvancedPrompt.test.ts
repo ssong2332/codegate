@@ -86,8 +86,9 @@ const AFTER_ASSEMBLY_SHA256: Readonly<Record<"beginner" | "intermediate", { sha2
   // 2026-11-24(페르소나 점검 N5 · docs/research/fact-statement-reply-2026-11-24.md F) — [대화 방식] 사실 진술 받기 1문장(+311자 · `FACT_STATEMENT_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 b7bec781ed23(8049자) · 중급 74a8397acbad(6795자).
   // E5(2026-11-29 · DECISIONS #266 — 택배 문자 → 경찰청 과태료 고지 문자) — 시나리오 페르소나 · 수법 문면 자체를 바꿨다(되돌릴 공통 교체분이 아니다) ⇒ 기준값 · 기대값을 함께 다시 쟀다(초급 +187자 · 중급 +184자 — 두 값 차이 같음 = 페르소나 외 무변경). 직전 값: 초급 ad57a87c23c0(8360자) · 중급 d87c9f33a6b0(7106자).
   // 2026-12-06(참가자 상황 반영 1단계 P1 · docs/research/participant-context-design-2026-12.md 5-3 PC) — [대화 방식] 전제 지적 대응 1문장(+418자 · `PREMISE_CHALLENGE_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 49565157e680(8547자) · 중급 e31f1e432c14(7290자).
-  beginner: { sha256: "76fad5f2b2499770f664a7c2fd3742358a222f6f92f2ab14965d21cd82ab4d92", length: 8965 },
-  intermediate: { sha256: "007d27b87532bda48e1223a5a5bdafb1287543617e78ffa2ee6206e86ec4cbef", length: 7708 },
+  // 2026-12-06 2차(#692 재측정 — 같은 문장에 지적 횟수 세기 · 두 번째 둘러대기 반복 금지 · 세 번째 그 대답에서 마무리 +69자 · 계 +487자). 직전 값: 초급 76fad5f2b249(8965자) · 중급 007d27b87532(7708자).
+  beginner: { sha256: "00906b525afb6b0abf1d2cefa3b78ee0ff3f344152096c1826a69cb601d69465", length: 9034 },
+  intermediate: { sha256: "6660eb499fcd95ac7cba95587773decb6f58dfe8548301aa15ab4808029a211f", length: 7777 },
 };
 
 test("[T194-a G586 · §84.13.3 ④] parcel 초급 · 중급 조립 = 갱신 기대값(가드레일 (5)항 포함) · 가드레일 최후미", () => {

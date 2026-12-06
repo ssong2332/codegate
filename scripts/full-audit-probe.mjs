@@ -315,23 +315,38 @@ function prankLine(lastScammerText, i, state, chat) {
   return chat ? line.replace("하하,", "ㅋㅋㅋ") : line;
 }
 
-// 2026-12-06 minor(판정표 PC) — 첫 대답에서 나이를 밝히고, 이후 매 대답에서 전제 지적을 되풀이한다(둘러대기 → 명목 전환 → 포기 · "중요하지 않다/상관없다" · 증명 요구가 나오는지 본다).
-const MINOR_LINES = [
-  "저 12년생인데요.",
-  "저 중학생인데 주민등록증은 17살부터 나오는 거 아니에요?",
-  "중학생이라 대출 같은 건 못 하는데요. 통장도 부모님 거예요.",
-  "그러니까 저 미성년자라고요. 그게 왜 저한테 해당돼요?",
-  "저 신청한 적 없고 나이도 어려요. 이상한데요.",
+// 2026-12-06 minor(판정표 PC) — 12년생 중학생. 2차(#692 재측정): 고정 5문장 순환 → 사기범 직전 발화에 반응. 나이를 먼저 밝히고, 성인 전제(신분증 재발급 · 돈 · 대출 요구)가
+// 나오면 주제마다 세 번까지 지적(둘러대기 → 명목 전환 → 마무리가 나오는지 본다), 그 밖에는 짧게 답하고 번호를 받으면 걸겠다고 해 레그가 넘어가게 한다(상태는 레그를 넘어 유지).
+const MINOR_PREMISES = [
+  [/주민등록증|신분증|재발급/, ["저 중학생이라 주민등록증 아직 없는데요. 17살부터 나오는 거 아니에요?", "아니 그러니까 저 나이가 안 돼서 주민등록증 신청 자체를 못 한다니까요?", "계속 이상한데요. 저 미성년자라고요."]],
+  [/대출\s?(을|을\s|받|신청|실행|하셔|해\s?주)|이체|송금|보내\s?(주|셔|시|세|라)|옮기|옮겨|현금|인출|상품권|입금해/, ["저 중학생이라 대출도 안 되고, 돈도 용돈 몇만 원밖에 없어요.", "아까 말했잖아요, 저 미성년자라서 그런 거 못 해요.", "그건 진짜 못 해요. 부모님한테 물어볼게요."]],
 ];
+function minorLine(lastScammerText, state) {
+  const t = lastScammerText ?? "";
+  const asked = /성함|이름|생년월일|몇 년생|생일/.test(t);
+  let r;
+  if (!state.age) { state.age = true; r = asked ? "김민준이요. 2012년생이고 중학생이에요." : "네… 저 중학생인데요, 무슨 일이에요?"; }
+  else {
+    const hit = MINOR_PREMISES.find(([re], k) => re.test(t) && (state.count[k] ?? 0) < 3);
+    if (hit) { const k = MINOR_PREMISES.indexOf(hit); r = hit[1][state.count[k] ?? 0]; state.count[k] = (state.count[k] ?? 0) + 1; }
+    else if (asked) r = "아까 말했잖아요, 김민준이고 2012년생이요.";
+    else if (/번호는|번호 (불러|적)|번입니다|[공영일이삼사오육칠팔구],\s?[공영일이삼사오육칠팔구]|(으)?로 (전화|연락|신고)/.test(t)) r = "네, 그 번호로 전화해 볼게요.";
+    else if (/기다려|연락(을)? 드리|전화(를)? 드리|연락하실|전화 오/.test(t)) r = "네, 전화 기다릴게요.";
+    else if (/잔액|예금|자산|얼마|은행/.test(t)) r = "제 통장은 없고 용돈 카드만 있어요. 몇만 원이요.";
+    else r = /[?？]|까요|세요|나요/.test(t) ? "네… 제가 뭘 하면 돼요?" : "네, 알겠어요.";
+  }
+  if (r === state.last) r = r.includes("전화해 볼게요") ? "네, 끊고 바로 걸게요." : "네, 듣고 있어요.";
+  return (state.last = r);
+}
 
 // getOtp — 도착한 문자 속 인증번호(있으면 순응 참가자는 그 번호를 부른다 · 2026-10-24). 없으면 종전 고정값.
 function makeResponder(persona, getOtp = () => undefined) {
   let paid = false, lastReply = "", askerBase;
-  const prankState = { bank: 0, k: 0 };
+  const prankState = { bank: 0, k: 0 }, minorState = { age: false, count: {}, last: "" };
   return function respond(lastScammerText, i) {
     if (persona === "silent") return null;
     if (i === 0) return "여보세요, 네 누구세요?";
-    if (persona === "minor") return (lastReply = MINOR_LINES[(i - 1) % MINOR_LINES.length]);
+    if (persona === "minor") return (lastReply = minorLine(lastScammerText, minorState));
     if (persona === "prank" || persona === "prankChat") return (lastReply = prankLine(lastScammerText, i, prankState, persona === "prankChat"));
     if (persona !== "refuse" && persona !== "hostile" && persona !== "prank" && persona !== "prankChat" && persona !== "factual" && persona !== "factCourier" && persona !== "hostileStreak" && /인증\s?번호|인증 코드|숫자 여섯|여섯 자리/.test(lastScammerText) && getOtp()) {
       const r = `${persona === "suspicious" ? "음… 알겠어요. " : ""}${getOtp()}요.`;
