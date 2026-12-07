@@ -11,7 +11,7 @@
 // States(UX.md UX-011 States 표): Success(예 → 통과), Error(아니오 → "기준 미달 시 차단 안내").
 // 차단 시 별도 우회 동작을 제공하지 않는다(AC-014 "접근을 제한").
 import { useState } from "react";
-import { MIN_AGE } from "@/lib/age/resolveAgeGateDecision";
+import { AGE_BLOCKED_BODY, AGE_BLOCKED_TITLE, MIN_AGE } from "@/lib/age/resolveAgeGateDecision";
 import { verifyAge } from "@/lib/age/verifyAge";
 
 type AgeGateProps = {
@@ -49,9 +49,9 @@ export default function AgeGate({ uid, onPass }: AgeGateProps) {
           className="flex items-center justify-center gap-2 text-lg font-semibold text-danger"
         >
           <span aria-hidden="true">⚠</span>
-          <span>만 {MIN_AGE}세 미만은 이 훈련 서비스를 이용할 수 없습니다.</span>
+          <span>{AGE_BLOCKED_TITLE}</span>
         </p>
-        <p className="text-lg text-ink-sub">보호자와 함께 다른 안전 교육 자료를 확인해 주세요.</p>
+        <p className="text-lg text-ink-sub">{AGE_BLOCKED_BODY}</p>
       </div>
     );
   }

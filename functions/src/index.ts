@@ -50,6 +50,8 @@ export { getBeginnerBriefing } from "./scenarios/beginnerBriefing";
 // 2인 소셜 챌린지 — 사용자1 생성·클론 스코프·공유 링크(T36, Architecture.md §14, ADR-0005).
 export { createChallenge, deleteChallenge, listMyChallenges } from "./challenge";
 export { saveVoiceProfile, deleteVoiceProfile } from "./challenge/voiceProfiles";
+// 점검표 2026-12-07 U6 — 내 기록 · 계정 삭제(본인만 · 익명 거부 · 판정표 AD).
+export { deleteMyAccount } from "./account";
 // 2인 소셜 챌린지 — 사용자2 동의·체험·신고·결과공유(T37, §14.7/ADR-0006). challenge/index.ts와
 // 순환 참조를 피하려고 별도 모듈(userAccess.ts)에서 직접 export한다.
 export {

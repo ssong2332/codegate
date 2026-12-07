@@ -107,7 +107,7 @@ export const saveVoiceProfile = onCall<SaveVoiceProfileRequest, Promise<SaveVoic
 );
 
 /** VD1 ~ VD3 — 수동 · 자동 삭제 공통. 반환 = 함께 폐기한 챌린지 수. */
-async function purgeVoiceProfile(uid: string, profileId: string): Promise<number> {
+export async function purgeVoiceProfile(uid: string, profileId: string): Promise<number> {
   const db = getFirestore();
   const bucket = getStorage().bucket();
 

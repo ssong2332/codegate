@@ -8,11 +8,13 @@ import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/auth";
 import { grantConsent, hasGrantedConsent } from "@/lib/consent";
 import { Banner, Button } from "@/components/ui";
+import CollectionNoticeBox from "@/components/CollectionNoticeBox";
+import { SELF_COLLECTION_NOTICE } from "@/lib/consent/collectionNotice";
 
 // AC-012 필수 3요소: (1) 시뮬레이션임 (2) 실제 금전·자격증명 미관여 (3) 언제든 종료 가능.
 const NOTICE_POINTS = [
   "이것은 실제 사기가 아니라, 미리 겪어보고 대처법을 익히는 훈련용 시뮬레이션입니다.",
-  "실제 돈이 오가거나 계좌·비밀번호 같은 개인 정보가 쓰이는 일은 전혀 없습니다.",
+  "실제 돈이 오가지 않습니다. 훈련 중에는 실제 계좌번호·비밀번호를 말하거나 입력하지 마세요.",
   "훈련 중 언제든지 화면의 \"훈련 종료\" 버튼을 누르면 그 자리에서 바로 멈출 수 있습니다.",
 ];
 
@@ -111,6 +113,8 @@ export default function ConsentPage() {
           ))}
         </div>
 
+        <CollectionNoticeBox notice={SELF_COLLECTION_NOTICE} />
+
         {/* §130.6(D16 남은 부분 · UX D-161 (17) — 재측정: 360 · 375에서 체크 · 버튼이 첫 화면 밖) — 동의 묶음(체크 · 오류 · 버튼)은 화면 아래에
             붙는다(`sticky`). 넘치지 않는 화면에서는 종전처럼 맨 아래에 놓인다(`mt-auto`). 위 그림자는 "위에 내용이 더 있다"는 표시다. */}
         <div className="sticky bottom-0 -mx-6 mt-auto flex flex-col gap-3 bg-page px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-2 shadow-[0_-10px_16px_-12px_rgba(0,0,0,0.25)]">
@@ -129,7 +133,7 @@ export default function ConsentPage() {
             id="consent-checkbox-label"
             className="text-[18px] font-semibold leading-[1.5] text-ink"
           >
-            위 내용을 모두 확인했으며, 이 훈련 시뮬레이션에 참여하는 것에 동의합니다.
+            위 내용과 개인정보 수집·이용 안내를 모두 확인했으며, 이 훈련 시뮬레이션에 참여하는 것에 동의합니다.
           </span>
         </label>
 

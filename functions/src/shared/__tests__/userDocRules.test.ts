@@ -74,8 +74,8 @@ test("[SEC-03] 클라 쓰기 경로 전수 — users/{uid} 최상위 문서를 �
   walk(srcRoot);
   assert.deepEqual(writers.sort(), ["src/lib/age/verifyAge.ts", "src/lib/auth/userProfile.ts"]);
   const profile = fs.readFileSync(path.join(REPO_ROOT, "src/lib/auth/userProfile.ts"), "utf-8");
-  assert.match(profile, /setDoc\(ref, \{\s*uid: user\.uid,\s*displayName: [^,]+,\s*email: [^,]+,\s*createdAt: lastLoginAt,\s*lastLoginAt,\s*\}\)/);
-  assert.match(profile, /setDoc\(ref, \{ lastLoginAt \}, \{ merge: true \}\)/);
+  assert.match(profile, /setDoc\(ref, \{\s*uid: user\.uid,\s*createdAt: lastLoginAt,\s*lastLoginAt,\s*\}\)/);
+  assert.match(profile, /setDoc\(ref, \{ lastLoginAt, displayName: deleteField\(\), email: deleteField\(\) \}, \{ merge: true \}\)/);
   const age = fs.readFileSync(path.join(REPO_ROOT, "src/lib/age/verifyAge.ts"), "utf-8");
   assert.match(age, /setDoc\(doc\(db, "users", uid\), \{ ageVerified: true \}, \{ merge: true \}\)/);
 });
