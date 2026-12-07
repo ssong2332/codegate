@@ -1,156 +1,136 @@
-# 안 당해본 사기는 못 막는다 — AI 금융사기 백신
+# 금융사기 예방 훈련
 
 AI 사기범과 실제 전화·문자처럼 대화하며 보이스피싱·메신저피싱을 **미리 당해 보는** 훈련 웹앱이다.
 사람들은 사기를 지식으로는 알아도 실제 상황의 압박(권위·긴급·공포·가족애)을 겪어 본 적이 없어 막상 당한다.
 약화된 실전 공격에 안전하게 노출시키고 "어디서·언제 속았는지" 짚어 주는 예방접종(inoculation)형 서비스다.
 
-- 라이브: https://voicefishing-ff47f.web.app (Google 로그인)
+- 라이브: https://voicefishing-ff47f.web.app (Google 로그인, **만 14세 이상**)
 - 요구사항 정본: [docs/PRD.md](docs/PRD.md) · 설계 정본: [docs/Architecture.md](docs/Architecture.md)
+- 작업 규칙 · 검증된 명령 원문: [CLAUDE.md](CLAUDE.md)
 
-## 무엇을 하나
+## 주요 기능 (배포됨)
 
 | 기능 | 내용 |
 |---|---|
-| 실시간 음성 통화 훈련 | 걸려 오는 전화를 받으면 AI 사기범(기관 사칭·대출 빙자·환급금 등)이 실시간 음성으로 대화한다. 화면은 실제 휴대폰 수신·통화 화면처럼 보인다 |
-| 통화 중 문자·가짜 이체 화면 | 통화 도중 인증번호·링크 문자가 오고, 링크를 누르면 가짜 기관·이체 화면이 열린다(입력값은 어디에도 전송되지 않는다) |
-| 메신저피싱 훈련 | 카카오톡형·문자형 대화로 접근하고, 의심하면 전화로 넘어오는 채널 간 에스컬레이션을 재현한다 |
-| 난이도 | 초급·중급·고급에 따라 압박 강도와 수법이 달라진다 |
-| 취약점 리포트 | 대화가 끝나면 몇 초 시점에 어떤 수법에 속았는지, 어떤 신호를 놓쳤는지 짚어 준다. 대화를 되짚는 다시보기 해설도 있다 |
-| 지인 챌린지(딥보이스) | 내 목소리를 복제해 지인에게 딥보이스 사기 체험을 보낸다. 사전 동의·정체 공개·음성 유출 차단이 전제다 |
+| 실시간 음성 통화 훈련 | 걸려 오는 전화를 받으면 AI 사기범이 실시간 음성으로 대화한다. 화면은 실제 휴대폰 수신·통화 화면처럼 보인다. 통화 상한 20분 |
+| 시나리오 | 기관 사칭 · 카드사 사칭 · 대출 빙자 · 환급금 · 택배/통관 · 검찰 수사 협조 · 은행 보안 인증 · 자산 보호 안내 · 납치 협박 · 평판 협박 · 가족 사고(딥보이스) · 손주 사칭. 메신저: 자녀 사칭(카카오형) · 지인 대출(카카오형) · 택배/지원금 스미싱(문자형). 난이도 초급·중급·고급 |
+| 다통화 연쇄 사칭(고급) | 한 훈련 안에서 전화가 여러 번 이어진다(예: 감독기관 → 수사관). 통화마다 다른 인물·목소리 |
+| 통화 중 문자 · 앱 안 화면 | 통화 도중 인증번호·링크 문자가 오고, 링크를 누르면 가짜 기관·이체·상품권·출금 예약 등 **앱 안 훈련 화면**이 열린다. 입력값은 어디에도 전송되지 않는다. 대출·금 환전 같은 **서비스 밖 행동은 유도하지 않는다** |
+| 참가자 상황 반영 | 통화 중 밝힌 나이·신분·통장 유무 등을 다음 통화·문자에 반영한다. 만 14세 미만으로 읽히면 사기범이 포기하고 훈련이 끝난다 |
+| 메신저피싱 훈련 | 카카오톡형·문자형 대화로 접근하고, 의심하면 전화로 넘어오는 에스컬레이션을 재현한다 |
+| 취약점 리포트 | 대화가 끝나면 몇 초 시점에 어떤 수법에 속았는지 짚어 주고, 대화를 되짚는 다시보기 해설을 준다 |
+| 지인 챌린지(딥보이스) | 내 목소리를 복제해 지인에게 딥보이스 사기 체험을 보낸다. 사전 동의·정체 공개·음성 유출 차단이 전제다. 목소리 프로필(저장 7일/30일 선택, 최대 3개) · 링크 만료 3일 |
+| 내 정보 `/me` | 목소리 프로필 · 보낸 챌린지 관리 |
+
+## 진행 중 · 기획 단계 (아직 배포되지 않음)
+
+| 항목 | 상태 | 문서 |
+|---|---|---|
+| 매일 반복학습 · 첫 방문 완주(1분 판별 문항, 주간 횟수 표시 등) | 기획 초안 · 결정 일부 확정, 구현 전 | [docs/research/retention-and-completion-plan-2026-12.md](docs/research/retention-and-completion-plan-2026-12.md) |
+| 출시 전 법 · 접근성 · 위험 점검(18항목) | 1단계 점검표만 완료. 처리방침·약관은 초안 표시 상태이며 법률 검토 전 | [docs/research/site-compliance-audit-2026-12.md](docs/research/site-compliance-audit-2026-12.md) |
+
+## 안전 · 개인정보 원칙
+
+| 원칙 | 내용 |
+|---|---|
+| 훈련은 서비스 안에서 | 실제 은행·대출·금 환전·실제 전화 걸기를 유도하지 않는다. 모든 체험은 앱 안 가상 화면에서 끝난다 |
+| 연령 | 만 14세 미만 이용 불가. 온보딩 연령 확인 + 통화 중 미만으로 읽히면 즉시 종료 + 리포트 상단 안내 |
+| 가상 이름 | 민간·세부 기관은 "OO은행" 같은 가상 명칭. 공공기관의 일반 명칭만 실제 이름을 쓴다 |
+| 정체 공개 | 세션 중에는 '모의' 표식을 두지 않고, 시작 전 고지와 세션 후 정체 공개로 안전을 보장한다 |
+| 프롬프트 비공개 | 사기범 프롬프트는 서버에서만 조립되고 브라우저로 내려가지 않는다(ADR-0004) |
+| 보존 기간 | 통화 녹음: 훈련 종료 시 삭제 · 챌린지 링크 3일 · 복제 음성 3일 · 목소리 프로필 7일/30일 · 계정·훈련 기록·리포트는 현재 자동 삭제 기한 없음(삭제는 문의 요청). 근거: `src/lib/legal/legalContent.ts` |
+| 비밀값 | 키·토큰은 `.env`/Secret Manager에만 둔다. 저장소·로그·리포트에 기록하지 않는다 |
 
 ## 동작 방식
 
 ```
 브라우저(Next.js 정적 페이지)
   ├─ 실시간 음성: Gemini Live(gemini-3.8-live) — 서버가 프롬프트를 고정한 단기 토큰만 발급
-  ├─ 사기범 대사: Cloud Functions → claude-haiku-5-5 → (실패·5초 초과) gemini-3.5-flash-lite → (429·5xx·시간 초과) Groq
-  ├─ 그 밖의 텍스트(되감기 판정 등): gemini-3.1-flash-lite → (503) gemini-3.5-flash-lite → Groq
-  │              모두 실패하면 규칙 기반 목업으로 강등(대화는 끊기지 않는다)
-  ├─ 딥보이스: ElevenLabs(목소리 클론·Agents)
+  ├─ 사기범 대사(텍스트): Cloud Functions → claude-haiku-5-5 → gemini-3.5-flash-lite → Groq → 규칙 기반 목업
+  ├─ 그 밖의 텍스트: gemini-3.1-flash-lite → gemini-3.5-flash-lite → Groq → 목업
+  ├─ 음성 합성: Cloud TTS Chirp 3 HD · ElevenLabs(프리미엄 목소리) · 복제 통화는 Modal GPT-SoVITS
   └─ 저장·인증: Firebase Auth(Google·익명) / Firestore / Storage
 결과 리포트: 대화 전사를 서버에서 규칙 기반으로 판정(functions/src/report/)
 ```
 
-- 사기범 프롬프트는 서버에서만 조립되고 브라우저로 내려가지 않는다(ADR-0004).
-- 세션 중에는 '모의' 표식을 두지 않고, 시작 전 고지와 세션 후 정체 공개로 안전을 보장한다(T187).
-- 실존 은행명 대신 "OO은행" 같은 가상 명칭을 쓴다.
+## 기술 스택
 
-## Stack (T2 스캐폴딩 — docs/Architecture.md 확정)
-Next.js (App Router, TypeScript, Tailwind, 정적 export) + Firebase(Auth Google Provider /
-Cloud Functions 2nd gen / Firestore / Storage) + ElevenLabs + LLM(Claude|Gemini 어댑터).
-배포: **Firebase Hosting**(Functions/Firestore/Storage rules와 `firebase deploy` 하나로 통합
-배포하기 위해 T2에서 택함 — docs/Architecture.md §1 "T2 스캐폴딩에서 팀 편의로 택1").
+| 영역 | 사용 |
+|---|---|
+| 클라이언트 | Next.js 16(App Router, 정적 export) · React 19 · TypeScript · Tailwind 4 |
+| 서버 | Firebase Cloud Functions 2nd gen(Node 22) · Firestore · Storage · Auth · Hosting |
+| AI | Gemini Live · Claude · Gemini · Groq · ElevenLabs · GPT-SoVITS(Modal, `services/gsv`) |
+| 디자인 토큰 | `src/lib/design/siteTokens.ts`가 원천, `src/app/globals.css`가 같은 값을 노출 |
 
-디자인 토큰(시안 A "공공 안심형" — docs/Architecture.md §89): 사이트 색의 원천은 `src/lib/design/siteTokens.ts`이고
-`src/app/globals.css`가 같은 값을 CSS 변수 · Tailwind 유틸리티(`bg-page` · `text-ink` · `bg-brand` …)로 노출한다(G630이 일치를 검사).
-글꼴은 외부 CDN에서 불러온다(설치 단계 없음): 함렛 · IBM Plex Sans KR = Google Fonts, Pretendard = jsdelivr(훈련 화면).
-CDN이 막힌 환경에서는 시스템 글꼴로 대신 보인다(`display=swap`).
+## 폴더 구조
 
-## Getting Started
+| 경로 | 내용 |
+|---|---|
+| `src/app` | 라우트(홈 · 시나리오 선택 · 세션 · 리포트 · 챌린지 · 내 정보 · 약관/처리방침 등) |
+| `src/components` · `src/lib` | 화면 컴포넌트 · 클라이언트 로직(통화 · 가짜 앱 화면 · 법적 문구 등) |
+| `functions/src` | Cloud Functions: `scenarios` · `roleplay` · `realtime` · `callLegs` · `inCallSms` · `report` · `challenge` · `session` · `voice` · `llm` · `guardrails` |
+| `services/gsv` | 복제 목소리 합성 서비스(Modal, Python) |
+| `scripts` | 프로브 · 점검 스크립트(실 키를 쓰는 것은 매번 승인 필요) |
+| `docs` | PRD · Architecture · API · Database · DECISIONS · research 등 |
 
-> **프로토타입 단계 안내(사용자 결정, 2026-07-21):** 지금은 실제 Firebase 콘솔 프로젝트 없이
-> **로컬 Firebase 에뮬레이터**로 개발한다. 아래 1~3단계(사전 준비 → 설치 → 로컬 개발 서버)만
-> 따라 하면 실 Firebase 계정 없이 로컬에서 바로 돌려볼 수 있다. "Firebase 프로젝트 연결"(4단계)과
-> "배포"(5단계)는 **실제 배포/데모 준비 시점에만** 필요하다.
+## 시작하기
 
 ### 1. 사전 준비
-- Node.js 22 — `functions/package.json`의 `engines.node`(배포 런타임)와 같은 메이저. 로컬 테스트는 루트 22.6+·functions 21+ 필요
-- `npm install -g firebase-tools` (또는 `npx firebase-tools` 사용) — 에뮬레이터 실행에 필요
-- Java(OpenJDK 11+) — Firestore/Storage 에뮬레이터 구동에 필요
-- Firebase 프로젝트는 **로컬 개발 단계에서는 불필요**(3단계 참조). 실 프로젝트는 배포/데모
-  준비 시점에만 필요 — 아래 "4. Firebase 프로젝트 연결" 참조.
+- Node.js 22(로컬 시험은 루트 22.6+ · functions 21+) · `npm install -g firebase-tools` · Java(OpenJDK 11+, Firestore/Storage 에뮬레이터용)
+- 로컬 개발에는 실제 Firebase 프로젝트가 필요 없다(에뮬레이터 사용). 실제 배포·로그인 데모 때만 프로젝트를 연결한다.
 
 ### 2. 설치
 ```
 npm install
 cd functions && npm install && cd ..
 ```
-⛔ `npm --prefix functions install`은 쓰지 않는다 — 이 형태에서만 `functions/package.json`에 잘못된 로컬
-의존성이 주입된다(T130, CLAUDE.md Verified Commands).
-`.env`/`functions/.env`가 없다면 아래 "Configuration"의 값(로컬 에뮬레이터용 데모 값)으로
-채운다.
+⛔ `npm --prefix functions install` 금지 — 이 형태에서만 `functions/package.json`에 잘못된 로컬 의존성이 주입된다(T130). 항상 `cd functions && npm install`.
 
-### 3. 로컬 개발 서버 (에뮬레이터 기준)
-두 터미널에서 각각 실행한다.
+### 3. 환경 변수
+두 개의 `.env`를 쓴다(클라 공개값 / 서버 비밀값을 섞지 않는다). 자리표시 값 전체는 각 `.env.example`을 따른다.
+```
+cp .env.example .env                       # 클라이언트(NEXT_PUBLIC_FIREBASE_* 6개)
+cp functions/.env.example functions/.env   # 서버
+```
+로컬 에뮬레이터만 쓸 때는 `NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-test` 같은 `demo-` 값과 형식만 맞는 더미 API 키면 된다. 실제 키가 필요한 항목은 아래 "환경 변수 상세"를 본다. 시크릿 키는 `functions/.secret.local`(로컬) 또는 `firebase functions:secrets:set <NAME>`(운영)에만 두고 `functions/.env`에는 두지 않는다(배포가 400으로 실패한다).
+
+### 4. 개발 실행
 ```
 firebase emulators:start   # Auth(9099)/Firestore(8080)/Storage(9199)/Functions(5001)
-npm run dev                 # Next.js 개발 서버
+npm run dev                # Next.js 개발 서버
 ```
-`src/lib/firebase/emulator.ts`의 `useEmulator` 플래그가 `process.env.NODE_ENV !== "production"`일
-때 자동으로 켜져서, 클라이언트의 Auth/Firestore/Storage/Functions 호출이 모두 로컬 에뮬레이터로
-연결된다(별도 설정 불필요). `npm run build`(프로덕션 빌드)에서는 이 플래그가 꺼져 에뮬레이터
-연결 코드가 완전히 제거된다.
+개발 모드에서는 클라이언트가 자동으로 에뮬레이터에 연결된다(`src/lib/firebase/emulator.ts`). 에뮬레이터는 기동 시점의 `functions/lib`만 읽으므로, 다시 빌드한 뒤에는 `npm --prefix functions run emu:check`로 최신 여부를 확인하고 낡았으면 재기동한다. LLM 키가 없으면 규칙 기반 목업으로 강등되어 키 없이도 전체 흐름을 볼 수 있다.
 
-#### 3-1. 에뮬레이터가 지금 어떤 코드를 물고 있는지 확인 (T115)
-에뮬레이터는 **기동 시점의 `functions/lib`를 1회 로드**한다. 그 뒤 `npm --prefix functions run build`나
-`npm --prefix functions test`로 `lib`가 바뀌어도 **아무 경고 없이 옛 코드로 계속 응답한다**(감시·자동
-재로드 없음 — 실측). 포트가 응답한다는 사실만으로는 *무엇이* 떠 있는지 알 수 없으므로, 라이브 검증을
-시작하기 전에 다음을 돌린다.
-```
-npm --prefix functions run build        # lib 최신화 + 빌드 기록 남기기
-npm --prefix functions run emu:check    # 다른 포트면 -- --port 5711
-```
-로드된 디렉터리·함수 목록·기동 시각을 표로 찍고 `FRESH` / `STALE-CODE` / `STALE-BUILD` /
-`STALE-EXPORTS` / `OTHER-TREE`(다른 트리에서 기동됨) / `UNKNOWN` / `NOT-RUNNING` 중 하나로 판정한다
-(`FRESH`·`NOT-RUNNING`만 종료 코드 0). **판정에 필요한 값이 없으면 "괜찮다"가 아니라 `UNKNOWN`을 낸다.**
-`STALE-*`가 뜨면 에뮬레이터를 **재기동**해야 반영된다.
+### 5. 시험 · 빌드 · 린트 (CLAUDE.md "Verified Commands" 원문)
 
-### 4. Firebase 프로젝트 연결 (실제 배포/데모 준비 시점에만 필요, 최초 1회, 수동)
-로컬 개발에는 필요 없다 — 실 Firebase 콘솔 프로젝트로 배포하거나 실제 Google OAuth 로그인을
-데모해야 할 때만 아래를 수행한다. Firebase 콘솔에서 실제 프로젝트를 생성한 뒤:
-```
-firebase login
-firebase use --add   # 생성한 프로젝트 ID를 선택하고 .firebaserc의 "default" 별칭에 연결
-```
-`.firebaserc`의 `YOUR_FIREBASE_PROJECT_ID` placeholder는 실제 프로젝트 ID로 자동 갱신된다
-(또는 직접 수정). Firebase 콘솔에서 Authentication(**Google Provider + Anonymous Provider**)·
-Firestore·Storage를 활성화해야 한다(CLI로 프로젝트 자체를 생성할 수는 없음). **Anonymous
-Provider**는 2인 소셜 챌린지(T37, `/challenge/join`)에서 사용자2가 로그인 없이 링크만으로
-체험을 시작할 때 내부적으로 쓰인다(§14.7/ADR-0006 — 사용자에게는 로그인 UI가 전혀 보이지
-않는다). 에뮬레이터 환경(Auth Emulator)은 프로바이더 활성화 없이도 동작하므로 로컬 개발에는
-영향이 없다 — 실 프로젝트 배포 시에만 필요한 단계다. 이때 `.env`도 에뮬레이터용 데모 값에서
-실제 프로젝트 설정값으로 교체한다. ⛔ **단 Anonymous Provider는 서버 익명 게이트(T176,
-`docs/Architecture.md` §68)가 들어간 Functions를 전체 배포(`firebase deploy --only functions`)한
-뒤에만 켠다** — 먼저 켜면 누구나 새 익명 uid로 자가 훈련·챌린지 생성 경로(LLM 호출)를 쓸 수 있고,
-되돌릴 때도 **익명을 먼저 끈 뒤** 코드를 revert한다(T177 순서).
+| 목적 | 명령 |
+|---|---|
+| functions 빌드 | `npm --prefix functions run build` |
+| functions 시험 | `npm --prefix functions test` |
+| 루트 시험 | `npm test` |
+| 루트 빌드 | `npm run build` (`.env`가 있어야 정적 생성이 통과한다) |
+| 린트 | `npm --prefix functions run lint` · `npm run lint` |
 
-### 5. 배포 (실제 배포/데모 준비 시점에만)
-```
-npm run build          # Next.js 정적 export → out/
-firebase deploy        # Hosting + Functions + Firestore/Storage rules
-```
+⚠️ `npx tsc` 등 npm 스크립트를 거치지 않는 직접 실행 금지(낡은 컴파일 산출물이 시험 수치를 오염시킨다). ⚠️ 같은 체크아웃에서 `npm test`를 동시에 두 번 이상 돌리지 않는다(`lib/`를 서로 지워 가짜 실패가 난다).
 
-## Configuration
+### 6. 배포 (실제 배포 시점에만)
+```
+firebase login && firebase use --add        # 최초 1회: 프로젝트 연결(.firebaserc)
+npm run build && npm run verify:build       # 운영 값(.env.production)으로 빌드 · 검증
+firebase deploy --only hosting --project voicefishing-ff47f
+firebase deploy --only functions            # 전체 배포. Firestore 쿼리/인덱스가 바뀌면 firebase deploy --only firestore:indexes 별도 실행
+```
+- ⛔ 운영 빌드에는 메인 체크아웃의 **`.env.production`만** 쓴다. 에뮬레이터용 `.env`(`demo-test`)로 빌드·배포하면 라이브 로그인이 깨진다. 배포 직전 `grep -rl demo-test out | wc -l` = 0을 확인하고, 복사한 env 파일은 배포 뒤 지운다.
+- 화면과 서버가 함께 바뀐 변경은 **Hosting → Functions** 순서로 배포한다.
+- Functions 배포 discovery 타임아웃이 반복되면 `FUNCTIONS_DISCOVERY_TIMEOUT=120`을 붙여 재시도한다.
+- Anonymous Provider는 익명 게이트가 들어간 Functions를 전체 배포한 **뒤에** 켠다(`docs/Architecture.md` §68).
 
-이 프로젝트는 **두 개**의 `.env` 파일을 쓴다. 클라이언트(Next.js)와 서버(Cloud Functions)의
-시크릿 노출 범위가 다르기 때문이다(절대 섞지 않는다 — docs/Architecture.md §8).
+## 환경 변수 상세
 
 ### 클라이언트 — 루트 `.env` (git-ignored)
-```
-cp .env.example .env
-```
-| Variable | Purpose |
-|---|---|
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase Web SDK 설정값(Firebase 콘솔 > 프로젝트 설정 > 내 앱) |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase Auth 도메인 |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Firebase 프로젝트 ID |
-| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase Storage 버킷 |
-| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | FCM 발신자 ID(Firebase 웹앱 설정 일부) |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase 웹앱 ID |
+`NEXT_PUBLIC_FIREBASE_API_KEY` · `_AUTH_DOMAIN` · `_PROJECT_ID` · `_STORAGE_BUCKET` · `_MESSAGING_SENDER_ID` · `_APP_ID`. Firebase Web SDK 공개 설정값이며 접근 제어는 `firestore.rules`/`storage.rules`가 담당한다.
 
-`NEXT_PUBLIC_*` 값은 Firebase Web SDK 공개 설정값으로 실제 접근 제어는 `firestore.rules`/
-`storage.rules`가 담당한다(비밀키 아님). 그래도 프로젝트마다 값이 다르므로 `.env`로 관리한다.
-
-**로컬 에뮬레이터 개발 단계에서는 실제 Firebase 프로젝트 값이 필요 없다.** `NEXT_PUBLIC_FIREBASE_PROJECT_ID`에
-Firebase 공식 컨벤션인 `demo-`로 시작하는 값(예: `demo-test` — "이 ID는 실제 클라우드 리소스에
-닿지 않는다"는 의미)을 쓰고, `NEXT_PUBLIC_FIREBASE_API_KEY`는 `AIzaSy...` 형태(약 39자)의
-형식만 맞는 더미 문자열을 쓰면 된다(실제 키일 필요 없음 — `getAuth()`가 형식만 검증하기 때문).
-이 데모 값들은 `useEmulator`가 켜져 있는 한(3단계) 로컬 에뮬레이터만 바라본다.
-
-### 서버 — `functions/.env` (git-ignored, 절대 클라 번들에 포함 금지)
-```
-cp functions/.env.example functions/.env
-```
+### 서버 — `functions/.env` (git-ignored, 클라 번들에 절대 포함 금지)
 | Variable | Purpose |
 |---|---|
 | `GEMINI_API_KEY` | **무료** 실시간 음성 통화(Gemini Live, generic 3종) + **텍스트 대화(사기범 역할극) LLM**(DECISIONS #29) — 아래 설명 참조 |
@@ -167,9 +147,9 @@ cp functions/.env.example functions/.env
 | `LLM_PROVIDER` | `claude` 또는 `gemini` (DECISIONS #11 어댑터 선택) |
 | `FALLBACK_VOICE_ID` | 클론/합성 타임아웃 시 폴백용 사전 준비 voiceId(OQ-U3, DECISIONS #9) |
 | `DEV_ROUTE_OVERRIDE` | 개발 단계 루트 강제 지정 — `true`면 시나리오 화면 주소에 `?route=fv-xxxx`를 붙여 그 루트로 세션을 만든다(그 시나리오 · 난이도 후보에 있을 때만 · 아니면 무시 + 경고 로그 `flow_variant_force_ignored`). 적용된 세션은 문서에 `routeOverride: "forced"`, 로그에 `flow_variant_forced`. `?route=off`로 해제. 기본 `false`. ⛔ **출시 전 반드시 `false`로 되돌릴 것** |
+| `FALLBACK_VOICE_MALE_ID` · `FALLBACK_VOICE_FEMALE_ID` | 성별별 폴백 voiceId(`functions/.env.example` 참조) |
 
-프로덕션 배포 시에는 `functions/.env` 파일 대신 `firebase functions:secrets:set <NAME>`로
-시크릿을 설정하는 것을 권장한다(파일을 배포 서버에 올리지 않음).
+새 환경변수를 도입할 때는 해당 `.env.example`과 이 표를 함께 갱신한다(CLAUDE.md 규칙).
 
 #### 복제 목소리 통화 (GPT-SoVITS · Modal — `docs/Architecture.md` §143)
 
@@ -312,18 +292,18 @@ ELEVENLABS_AGENT_IDS=family-accident-deepvoice:agent_xxx,tax-refund-scam:agent_y
 
 새 환경변수를 도입할 때는 해당 `.env.example`과 이 표를 함께 갱신한다(CLAUDE.md 규칙).
 
-## Documentation
-| Document | Purpose |
+## 문서
+
+| 문서 | 내용 |
 |---|---|
-| [AGENTS.md](AGENTS.md) | Agent contract: I/O, ownership, priority |
-| [docs/PRD.md](docs/PRD.md) | Requirements and MVP scope |
-| [docs/UX.md](docs/UX.md) | Screen catalog and interaction patterns |
-| [docs/Architecture.md](docs/Architecture.md) | System design |
-| [docs/API.md](docs/API.md) | Cloud Functions callable contracts |
-| [docs/Database.md](docs/Database.md) | Firestore/Storage schema and security rules |
-| [docs/Tasks.md](docs/Tasks.md) | Implementation tasks and status |
-| [docs/CodingRules.md](docs/CodingRules.md) | Coding standards |
-| [docs/GitWorkflow.md](docs/GitWorkflow.md) | Branch/commit/PR rules |
-| [docs/DefinitionOfDone.md](docs/DefinitionOfDone.md) | Completion criteria |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log (details in docs/adr/) |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Release history |
+| [AGENTS.md](AGENTS.md) | 에이전트 계약(입출력 · 소유 · 우선순위) |
+| [docs/PRD.md](docs/PRD.md) | 요구사항 · MVP 범위 |
+| [docs/UX.md](docs/UX.md) | 화면 목록 · 상호작용 |
+| [docs/Architecture.md](docs/Architecture.md) | 시스템 설계 |
+| [docs/API.md](docs/API.md) | Cloud Functions 콜러블 계약 |
+| [docs/Database.md](docs/Database.md) | Firestore/Storage 스키마 · 보안 규칙 |
+| [docs/Tasks.md](docs/Tasks.md) | 구현 작업 · 상태 |
+| [docs/CodingRules.md](docs/CodingRules.md) · [docs/GitWorkflow.md](docs/GitWorkflow.md) · [docs/DefinitionOfDone.md](docs/DefinitionOfDone.md) | 코딩 · Git · 완료 기준 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 결정 기록(상세는 docs/adr/) |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | 변경 이력 |
+| [docs/research](docs/research) | 조사 · 기획 · 점검 문서 |
