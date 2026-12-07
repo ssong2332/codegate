@@ -26,6 +26,7 @@ export { createChallenge } from "./createChallenge";
 export { deleteChallenge } from "./deleteChallenge";
 export { listMyChallenges } from "./listMyChallenges";
 export { saveVoiceProfile, deleteVoiceProfile } from "./voiceProfiles";
+export { deleteMyAccount } from "./deleteAccount";
 export { getChallengeLanding } from "./getChallengeLanding";
 export { consentChallenge } from "./consentChallenge";
 export { reportChallenge } from "./reportChallenge";

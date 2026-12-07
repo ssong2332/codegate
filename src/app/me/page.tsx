@@ -7,7 +7,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/auth";
-import { deleteVoiceProfile } from "@/lib/api";
+import { signOut } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { deleteMyAccount, deleteVoiceProfile } from "@/lib/api";
 import { fetchMyChallenges, mapChallengesToListItems, type ChallengeListItem } from "@/lib/challenge";
 import { fetchReportHistory, mapReportsToHistoryItems, type HistoryListItem } from "@/lib/history";
 import { fetchVoiceProfiles } from "@/lib/voices/fetchStoredVoices";
@@ -31,6 +33,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </section>
   );
 }
+
+// 점검표 U6 — 앱 안 삭제. 되돌릴 수 없어 확인 단계를 한 번 더 둔다(눌러서 바로 지우지 않는다).
+type DeleteScope = "records" | "account";
+type DeletePhase = "idle" | "confirm" | "working" | "done-records" | "error";
 
 function StateLine({ state, empty }: { state: Loaded<unknown>; empty: boolean }) {
   if (state.status === "loading") {
@@ -59,6 +65,9 @@ export default function MyHubPage() {
   const [reload, setReload] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [wipeScope, setWipeScope] = useState<DeleteScope>("records");
+  const [wipePhase, setWipePhase] = useState<DeletePhase>("idle");
+  const [wipeUnderstood, setWipeUnderstood] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -111,6 +120,33 @@ export default function MyHubPage() {
       setDeleteError("목소리를 지우지 못했습니다. 다시 시도해 주세요.");
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const openWipe = (scope: DeleteScope) => {
+    setWipeScope(scope);
+    setWipeUnderstood(false);
+    setWipePhase("confirm");
+  };
+
+  const handleWipe = async () => {
+    if (!wipeUnderstood || wipePhase === "working") return;
+    setWipePhase("working");
+    try {
+      const result = await deleteMyAccount({ scope: wipeScope, confirm: true });
+      if (!result.ok) {
+        setWipePhase("error"); // 일부만 지워졌다 — 다시 누르면 남은 것을 이어서 지운다.
+        return;
+      }
+      if (wipeScope === "account") {
+        await signOut(auth).catch(() => undefined);
+        router.replace("/");
+        return;
+      }
+      setWipePhase("done-records");
+      setReload((n) => n + 1);
+    } catch {
+      setWipePhase("error");
     }
   };
 
@@ -189,6 +225,59 @@ export default function MyHubPage() {
         <Button type="button" variant="secondary" onClick={() => router.push("/grade")}>
           방어 등급
         </Button>
+      </Section>
+
+      <Section title="기록 삭제 · 탈퇴">
+        {wipePhase === "idle" || wipePhase === "done-records" ? (
+          <>
+            {wipePhase === "done-records" && (
+              <p role="status" className="text-base text-brand">
+                훈련 기록을 모두 삭제했습니다.
+              </p>
+            )}
+            <p className="text-sm leading-relaxed text-ink-sub">
+              훈련 기록(대화 · 리포트 · 녹음)과 저장한 목소리, 내가 만든 챌린지를 지웁니다. 삭제하면 되돌릴 수 없습니다.
+            </p>
+            <Button type="button" variant="secondary" onClick={() => openWipe("records")}>
+              훈련 기록 모두 삭제
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => openWipe("account")}>
+              계정 삭제(탈퇴)
+            </Button>
+          </>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <p className="text-[17px] font-semibold text-danger">
+              {wipeScope === "account" ? "계정과 모든 기록을 삭제합니다." : "훈련 기록을 모두 삭제합니다."}
+            </p>
+            <p className="text-sm leading-relaxed text-ink-sub">
+              {wipeScope === "account"
+                ? "로그인 계정, 동의 · 연령 확인 기록, 훈련 기록, 리포트, 저장한 목소리, 내가 만든 챌린지가 모두 사라지고 되돌릴 수 없습니다. 다시 이용하려면 새로 가입해야 합니다."
+                : "대화 · 리포트 · 녹음 · 저장한 목소리 · 내가 만든 챌린지가 사라지고 되돌릴 수 없습니다. 계정은 그대로 남습니다."}
+            </p>
+            {wipePhase === "error" && (
+              <p role="alert" className="text-base text-danger">
+                일부를 지우지 못했습니다. 잠시 뒤 다시 눌러 남은 것을 지워 주세요.
+              </p>
+            )}
+            <label className="flex cursor-pointer select-none items-start gap-3 py-1">
+              <input
+                type="checkbox"
+                checked={wipeUnderstood}
+                onChange={(event) => setWipeUnderstood(event.target.checked)}
+                disabled={wipePhase === "working"}
+                className="mt-0.5 h-8 w-8 shrink-0 rounded-[10px] accent-brand"
+              />
+              <span className="text-[17px] font-semibold leading-[1.5] text-ink">되돌릴 수 없다는 것을 이해했습니다.</span>
+            </label>
+            <Button type="button" onClick={() => void handleWipe()} disabled={!wipeUnderstood || wipePhase === "working"}>
+              {wipePhase === "working" ? "삭제하는 중…" : "삭제하기"}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setWipePhase("idle")} disabled={wipePhase === "working"}>
+              취소
+            </Button>
+          </div>
+        )}
       </Section>
     </main>
   );

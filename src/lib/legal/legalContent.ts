@@ -64,7 +64,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: "1. 수집하는 항목",
       items: [
         // src/lib/auth/userProfile.ts — uid · displayName · email · 가입/최근 로그인 시각. 프로필 사진은 저장하지 않는다.
-        "Google 로그인 정보: 이름, 이메일 주소, 계정 식별자, 가입·최근 로그인 시각 (프로필 사진은 저장하지 않습니다)",
+        "Google 로그인 정보: 계정 식별자, 가입·최근 로그인 시각. 이름·이메일 주소는 로그인 계정 정보(Firebase 인증)로 보관되며 훈련 기록 문서에는 따로 복사해 저장하지 않습니다 (프로필 사진은 저장하지 않습니다)",
         // src/app/challenge/join/page.tsx — signInAnonymously
         "가족이 보낸 훈련 링크로 체험할 때: 로그인 없이 만들어지는 임시 식별자(익명 식별자)",
         // src/lib/consent · src/lib/age/verifyAge.ts — 생년월일은 받지 않는다.
@@ -99,7 +99,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         // F6 — functions/src/shared/constants.ts CHALLENGE_CONSENT_MIN_EXPERIENCE_MS(판정표 CR)
         "받는 분이 보관 기간이 끝날 무렵 동의하면, 훈련할 수 있도록 동의 뒤 최대 1시간 더 보관될 수 있습니다",
         // docs/Database.md — 세션 · 메시지 · 리포트 삭제 코드 없음
-        "계정 정보, 훈련 기록, 리포트: 현재는 자동 삭제 기한을 두지 않고 보관합니다. 삭제를 원하시면 아래 문의처로 요청해 주세요",
+        "계정 정보, 훈련 기록, 리포트: 자동 삭제 기한을 두지 않고, 이용자가 삭제할 때까지 보관합니다. '내 정보' 화면의 '기록 삭제 · 탈퇴'에서 언제든 삭제할 수 있으며, 삭제하면 복구할 수 없습니다. 삭제 기록(어떤 파일을 지웠는지만 남는 폐기 로그)도 함께 지웁니다",
         "파기할 때는 복구할 수 없는 방법으로 전자 기록을 삭제합니다",
       ],
       reviewNeeded: true,
@@ -128,7 +128,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: "5. 이용자의 권리",
       paragraphs: [
-        "이용자는 언제든 자신의 개인정보 열람, 정정, 삭제, 처리 정지를 요청할 수 있습니다. 현재 앱 안에는 탈퇴·기록 삭제 버튼이 없으므로 아래 문의처로 요청해 주시면 처리합니다.",
+        "이용자는 언제든 자신의 개인정보 열람, 정정, 삭제, 처리 정지를 요청할 수 있습니다. 로그인한 이용자는 '내 정보' 화면의 '기록 삭제 · 탈퇴'에서 훈련 기록 삭제와 계정 삭제를 직접 할 수 있습니다. 로그인 없이 가족 링크로 체험하신 분 등 앱 안에서 삭제할 수 없는 경우에는 아래 문의처로 요청해 주시면 처리합니다.",
       ],
     },
     {
