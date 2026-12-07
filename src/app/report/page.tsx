@@ -33,7 +33,7 @@ import { parseMomentSeconds } from "@/lib/design/e2Layout";
 import { compareTimelineEntries } from "@/lib/report/timelineOrder";
 import PageToc, { type PageTocEntry } from "@/components/PageToc";
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
-import { RESULT_CARD_TITLE, resolveResultCard, type ResultCardView } from "@/lib/report/resultCard";
+import { RESULT_CARD_TITLE, reportPrimaryAction, resolveResultCard, type ResultCardView } from "@/lib/report/resultCard";
 import { buildStageNotice, type ReportStage } from "@/lib/report/stageNotice";
 import { buildRouteSummaryLine, readRouteSummary, type RouteSummaryView } from "@/lib/report/routeSummaryCopy";
 import {
@@ -478,6 +478,8 @@ export default function ReportPage() {
     },
     resolveRewindEntry,
   );
+  // 디자인 평가 Q1 — 화면의 주 버튼은 하나(경우표 P1 ~ P3).
+  const primaryAction = reportPrimaryAction(resultCard, rewindEntry === "available");
   // T84 — 의도된 단계가 2개 미만이면 null이라 기존 단일 표면 리포트는 한 글자도 바뀌지 않는다.
   const stageNotice = buildStageNotice(report.stages, messengerSurface);
   const goToRewind = (momentIndex: number) => {
@@ -953,43 +955,51 @@ export default function ReportPage() {
             띄우지 않고 리플레이 해설만 권한다). 2인 사용자2는 강제 해설 이후 화면에서만 보인다
             (AC-042, resolveRewindEntry). */}
         {rewindEntry === "available" && (
-          <Button type="button" variant="primary" onClick={() => goToRewind(0)}>
+          <Button type="button" variant={primaryAction === "rewind" ? "primary" : "secondary"} onClick={() => goToRewind(0)}>
             그 순간 다시 해보기
           </Button>
         )}
-        {/* UX-018(리플레이 해설) 진입점 — UX.md UX-008 Primary Actions "대화 되짚어보기(리플레이
-            해설)" → UX-018(T33, AC-038). 요약(무엇을·언제)과 별도 화면(D-18)이라 링크만 연결한다. */}
-        {sessionId && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => router.push(`/report/replay?sessionId=${encodeURIComponent(sessionId)}`)}
-          >
-            대화 되짚어보기(리플레이 해설)
-          </Button>
-        )}
-        {/* UX-030(실패 아카이브) 진입점 — UX.md UX-008 v1.11 갱신(D-44). 이번 세션이 아니라
-            **누적된 과거 전체**의 속은 순간을 보는 동선이라, 이번 세션에서 안 속았어도 노출한다
-            (그 경우 아카이브가 빈 상태 2종으로 스스로 구분해 안내한다, AC-068). */}
-        <Button type="button" variant="secondary" onClick={() => router.push("/report/archive")}>
-          내가 속았던 순간 모아보기
-        </Button>
-        <Button type="button" variant="primary" onClick={() => router.push("/scenarios")}>
+        <Button type="button" variant={primaryAction === "scenarios" ? "primary" : "secondary"} onClick={() => router.push("/scenarios")}>
           다른 시나리오 훈련하기
         </Button>
-        {/* mockup의 "가족에게 리포트 공유"는 이 빌드 스코프에 없는 기능(OQ-15 미확정 — 자녀의 부모
-            리포트 열람은 open, PRD "발표 내러티브 강조는 확정했으나 빌드 스코프는 별개") — 실제로
-            동작하지 않는 버튼을 두는 대신, 이미 구현·검증된 히스토리 화면(T15)으로 대체했다. */}
-        <Button type="button" variant="secondary" onClick={() => router.push("/history")}>
-          히스토리 보기
-        </Button>
-        <button
-          type="button"
-          onClick={handleGoHome}
-          className="min-h-[48px] rounded-[8px] px-6 py-3 text-lg font-semibold text-ink-sub"
-        >
-          처음으로
-        </button>
+        {/* 디자인 평가 Q1 — 나머지 이동은 "더 보기" 한 묶음으로(버튼 5개가 같은 무게로 늘어서던 것을 접는다). 지운 버튼 0. */}
+        <details className="rounded-[8px] border border-line bg-white">
+          <summary className="flex min-h-[56px] cursor-pointer items-center justify-between px-[18px] text-lg font-semibold text-ink">
+            더 보기
+            <span aria-hidden="true" className="text-ink-sub">▾</span>
+          </summary>
+          <div className="flex flex-col gap-2.5 px-3 pb-3">
+            {/* UX-018(리플레이 해설) 진입점 — UX.md UX-008 Primary Actions "대화 되짚어보기(리플레이
+                해설)" → UX-018(T33, AC-038). 요약(무엇을·언제)과 별도 화면(D-18)이라 링크만 연결한다. */}
+            {sessionId && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => router.push(`/report/replay?sessionId=${encodeURIComponent(sessionId)}`)}
+              >
+                대화 되짚어보기(리플레이 해설)
+              </Button>
+            )}
+            {/* UX-030(실패 아카이브) 진입점 — UX.md UX-008 v1.11 갱신(D-44). 이번 세션이 아니라
+                **누적된 과거 전체**의 속은 순간을 보는 동선이라, 이번 세션에서 안 속았어도 노출한다
+                (그 경우 아카이브가 빈 상태 2종으로 스스로 구분해 안내한다, AC-068). */}
+            <Button type="button" variant="secondary" onClick={() => router.push("/report/archive")}>
+              내가 속았던 순간 모아보기
+            </Button>
+            {/* mockup의 "가족에게 리포트 공유"는 이 빌드 스코프에 없는 기능(OQ-15 미확정) — 실제로
+                동작하지 않는 버튼을 두는 대신, 이미 구현·검증된 히스토리 화면(T15)으로 대체했다. */}
+            <Button type="button" variant="secondary" onClick={() => router.push("/history")}>
+              히스토리 보기
+            </Button>
+            <button
+              type="button"
+              onClick={handleGoHome}
+              className="min-h-[48px] rounded-[8px] px-6 py-3 text-lg font-semibold text-ink-sub"
+            >
+              처음으로
+            </button>
+          </div>
+        </details>
       </div>
     </main>
   );
@@ -1253,7 +1263,7 @@ function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
 /**
  * 반복학습 기획 9.4(PR-7) — 리포트 맨 위 결과 카드. 표시 판정은 `resultCard.ts`(경우표 C1 ~ C6)가 하고 여기서는 그리기만 한다.
  * 막대는 장식(`aria-hidden`) — 정보는 숫자 글자가 담고, 스크린리더에는 "막아낸 수법 5개 중 3개"로 읽힌다.
- * 다음 할 일은 카드 안 1개뿐 — 아래 기존 끝 버튼 5개는 그대로다.
+ * 다음 할 일은 카드 안 1개뿐이고 그 버튼이 화면의 주 버튼이다 — 아래 기존 끝 버튼은 보조(`reportPrimaryAction`).
  */
 function ReportResultCard({
   view,
@@ -1286,7 +1296,8 @@ function ReportResultCard({
         <div className="mt-4 border-t border-line pt-4">
           <p className="text-lg font-bold text-ink">다음 할 일</p>
           <div className="mt-2">
-            <Button type="button" variant="secondary" onClick={() => onNext(view.next!.kind)}>
+            {/* 디자인 평가 Q1 — 카드에 다음 할 일이 있으면 이 버튼이 화면의 유일한 주 버튼이다(경우표 `reportPrimaryAction`). */}
+            <Button type="button" variant="primary" onClick={() => onNext(view.next!.kind)}>
               {view.next.label}
             </Button>
           </div>

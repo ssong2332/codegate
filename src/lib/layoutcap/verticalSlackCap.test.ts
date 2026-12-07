@@ -21,12 +21,7 @@ import { parseTsx, type ParsedSource } from "../sourcescan/scanSource.ts";
 const CAP = "max-h-[256px]";
 
 const TARGETS = [
-  {
-    screen: "UX-013 로그인",
-    file: "src/app/(auth)/login/page.tsx",
-    // ⛔ 이번 패스가 손대지 않은 폭·패딩 토큰(D-62 Impact · L-6 · OQ-U33).
-    frozen: ["max-w-xl", "px-6", "pt-16", "pb-10"],
-  },
+  // 디자인 개선 1차(Q4) — 로그인(UX-013)은 D-141 "큰 제목 + CTA 판" 흐름 배치로 바뀌어 탄성 상한 구조 자체를 걷었다(아래 G-VC5가 대신 고정).
   {
     screen: "UX-003 클론 생성 대기",
     file: "src/app/clone/wait/page.tsx",
@@ -107,6 +102,15 @@ for (const target of TARGETS) {
     );
   });
 }
+
+// ── G-VC5 로그인은 탄성 여백 구조가 없다(디자인 개선 1차 Q4 — 360×640 넘침 24px의 원인이던 pt-16 · 상한 스페이서 제거) ──
+test("[P-30/G-VC5] UX-013 로그인 — 상한 스페이서 · 큰 위쪽 여백 0건 · 세로 브레이크포인트 분기 0건", () => {
+  const parsed = parseTarget("src/app/(auth)/login/page.tsx");
+  assert.equal(countCap(parsed), 0);
+  const tokens = classNameValues(parsed).flatMap((e) => e.value.split(/\s+/));
+  assert.ok(!tokens.includes("pt-16"));
+  assert.deepEqual(breakpointVerticalClasses(parsed), []);
+});
 
 // ── G-VC4 UX-001은 변경 0건 판정이다 — 상한을 얹으면 안 된다 ─────────────────────
 test(`[P-30/G-VC4] ${UNTOUCHED_SCREEN.screen} — 상한 클래스가 0건이다(D-62 "이미 계약 만족, 변경 0건")`, () => {

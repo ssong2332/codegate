@@ -57,7 +57,8 @@ test("[§133] robots.ts · sitemap.ts — 정적 export · 목록 단일 출처 
   const sitemap = codeOnly("src/app/sitemap.ts");
   assert.match(sitemap, /export const dynamic = "force-static";/);
   assert.match(sitemap, /SHOW_LEGAL_LINKS \? \[\.\.\.SITEMAP_PATHS, \.\.\.LEGAL_PATHS\] : SITEMAP_PATHS/);
-  assert.deepEqual([...SITEMAP_PATHS], ["/", ...INFO_PATHS]);
+  // /taste(30초 맛보기)는 승인 문항이 생기기 전에는 "준비 중" 화면이라 sitemap에 싣지 않는다 — 문항이 승인되면 이 줄과 SITEMAP_PATHS를 함께 고친다.
+  assert.deepEqual([...SITEMAP_PATHS], ["/", ...INFO_PATHS.filter((p) => p !== "/taste")]);
   assert.match(read("src/app/layout.tsx"), new RegExp(`const SITE_URL = "${SITE_URL.replace(/[.]/g, "\\.")}";`));
 });
 
