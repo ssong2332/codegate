@@ -6,9 +6,17 @@ import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/auth";
 import { hasGrantedConsent } from "@/lib/consent";
 import { hasVerifiedAge } from "@/lib/age";
-import { CtaPanel, DisplayTitle, LineIcon } from "@/components/ui";
+import { CountUp, CtaPanel, DisplayTitle, LineIcon, Reveal } from "@/components/ui";
 import LegalLinks from "@/components/LegalLinks";
 import { tasteCandidates } from "@/content/drills/items";
+import {
+  DAMAGE_AMOUNT_EOK,
+  DAMAGE_CASES,
+  LANDING_COPY,
+  LANDING_FLOW_STEPS,
+  LANDING_SAFETY_POINTS,
+  LANDING_SCENARIO_TYPES,
+} from "@/lib/design/landingContent";
 import {
   DAMAGE_STAT_SOURCE_LABEL,
   DAMAGE_STAT_SOURCE_URL,
@@ -23,9 +31,6 @@ import {
 
 // 승인된 맛보기 문항이 1개 이상일 때만 첫 화면에 맛보기 카드를 둔다(정적 목록 — 빌드 때 정해진다).
 const HAS_TASTE = tasteCandidates().length > 0;
-
-// 리뷰 Major 2 — "받기"가 진짜 전화 · 문자로 읽히지 않게 앱 안 체험임을 밝힌다(PSTN 없음 · 인앱 모의).
-const LANDING_STEPS = ["체험 고르기", "앱에서 전화 · 문자 체험하기", "결과와 해설 보기"] as const;
 
 // 루트 진입점. §89.4(시안 A)부터 "/"는 공개 경로다 — 비로그인 사용자에게 소개 화면을 그린다.
 // 로그인 사용자는 아래 effect가 게이트(동의 → 연령)를 조회해 다음 화면으로 보낸다(종전 그대로).
@@ -73,96 +78,209 @@ export default function Home() {
   // 도달하는 것은 로딩이 끝나고 비로그인일 때뿐이다.
   if (loading || user) return null;
 
-  // §89.4 · UX D-132 (4) — 시안 A 1번 화면(소개). "/"를 공개 경로로 두어 비로그인 사용자가 로그인 전에 무엇을 ·
-  // 어떻게 · 안전한지 세 가지를 먼저 본다. 읽기 전용 — Firestore · Functions 호출 0.
-  // UX D-141 (시안 E2) — 남색 전면 · 함렛 38px 제목 · 3단계 줄 목록 · 모래 CTA 판. 문면은 종전 그대로(새 약속 0).
+  // §89.4 · UX D-132 (4) — "/"는 공개 경로다. 읽기 전용 — Firestore · Functions 호출 0.
+  // 상품 페이지형 긴 랜딩(시안 · 2026-12-07) — 히어로 → 숫자 띠 → 3단계 → 수법 유형 → 맛보기 → 안심 → 마지막 시작.
+  // 모션은 CSS · IntersectionObserver뿐이고 reduced-motion이면 전부 끈다. 띠는 화면 폭 전체, 글은 가운데 max-w-3xl 칸.
+  const wrap = "mx-auto w-full max-w-3xl px-[22px]";
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-brand text-white">
-      <header className="flex min-h-[56px] items-center gap-2 px-[22px]">
-        <LineIcon name="shield" className="text-white" />
-        <p className="text-[18px] font-bold">{SERVICE_NAME}</p>
-        {/* §133 · UX D-162 — 자주 묻는 질문 링크는 머리줄 오른쪽(높이 0 추가). 아래 띠에 한 줄로 두면 412×780에서 45px 넘쳤다(실측). */}
-        <Link href="/faq" className="ml-auto inline-flex min-h-[48px] shrink-0 items-center px-1 text-[16px] font-semibold whitespace-nowrap text-white underline underline-offset-4">
-          자주 묻는 질문
-        </Link>
-      </header>
-      <div className="flex flex-1 flex-col gap-5 px-[22px] pt-3">
-        <span className="e2-rise self-start bg-sand px-[10px] py-1 text-[16px] font-bold text-ink">연습용 · 실제 돈은 오가지 않습니다</span>
-        <DisplayTitle as="h1" size="xl" className="e2-rise">
-          사기 전화,
-          <br />
-          미리 한 번
-          <br />
-          받아 보세요
-        </DisplayTitle>
-        <p className="e2-rise text-[18px] leading-[1.65] text-brand-tint [word-break:keep-all]">
-          AI가 사기범 역할을 맡아 앱 화면 안에서 전화와 문자를 재현합니다(진짜 전화 · 문자는 오지 않습니다). 끝나면 어디서 속을 뻔했는지 짚어 드립니다.
-        </p>
-        {/* §130(UX D-161 (12) · 메인 결정 2026-10-24) — 높이 700px 이하(360×640 · 375×667)에서는 3단계 목록을 화면에서 숨겨 시작 버튼을
-            첫 화면에 둔다(`landing-steps` — globals.css). 문구는 그대로이고 스크린리더는 계속 읽는다(숨김 글 방식). */}
-        <section aria-labelledby="landing-steps-title" className="landing-steps e2-rise">
-          <h2 id="landing-steps-title" className="sr-only">
-            훈련 순서
-          </h2>
-          {/* 디자인 평가 Q3 — 누를 수 없는 순서 안내이므로 굵은 구분선 · 큰 번호를 걷어 행처럼 보이지 않게 한다(글자 18px 유지). */}
-          <ol className="flex flex-col gap-1 text-[18px] text-brand-tint">
-            {LANDING_STEPS.map((step, i) => (
-              <li key={step}>
-                {i + 1}. {step}
+    <main className="flex w-full flex-col bg-brand text-white">
+      {/* 1 히어로 — 360×640에서도 시작 버튼이 첫 화면 안(높이 실측). 종전 3단계 목록은 아래 섹션 3으로 옮겼다. */}
+      <section aria-labelledby="landing-hero-title" className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
+        <header className="flex min-h-[56px] items-center gap-2 px-[22px]">
+          <LineIcon name="shield" className="text-white" />
+          <p className="text-[18px] font-bold">{SERVICE_NAME}</p>
+          {/* §133 · UX D-162 — 자주 묻는 질문 링크는 머리줄 오른쪽(높이 0 추가). */}
+          <Link href="/faq" className="ml-auto inline-flex min-h-[48px] shrink-0 items-center px-1 text-[16px] font-semibold whitespace-nowrap text-white underline underline-offset-4">
+            자주 묻는 질문
+          </Link>
+        </header>
+        <div className="relative flex flex-1 flex-col gap-5 px-[22px] pt-3">
+          <span className="e2-rise self-start bg-sand px-[10px] py-1 text-[16px] font-bold text-ink">연습용 · 실제 돈은 오가지 않습니다</span>
+          {/* 울리는 전화 — 장식(읽지 않음) · 제목 오른쪽에 겹쳐 높이 0 추가. 고리는 기존 통화 화면 맥동(reduced-motion이면 멈춤). */}
+          <div aria-hidden="true" className="pointer-events-none absolute top-16 right-[22px] grid size-[76px] place-items-center sm:size-[96px]">
+            <span className="call-ring-pulse absolute inset-0 rounded-full border-2 border-sand" />
+            <span className="call-ring-pulse absolute inset-0 rounded-full border-2 border-sand [animation-delay:1s]" />
+            <span className="relative grid size-full place-items-center rounded-full bg-sand text-ink">
+              <LineIcon name="phone" size={34} />
+            </span>
+          </div>
+          <DisplayTitle as="h1" size="xl" className="e2-rise">
+            <span id="landing-hero-title">
+              사기 전화,
+              <br />
+              미리 한 번
+              <br />
+              받아 보세요
+            </span>
+          </DisplayTitle>
+          <p className="e2-rise text-[18px] leading-[1.65] text-brand-tint [word-break:keep-all]">
+            AI가 사기범 역할을 맡아 앱 화면 안에서 전화와 문자를 재현합니다(진짜 전화 · 문자는 오지 않습니다). 끝나면 어디서 속을 뻔했는지 짚어 드립니다.
+          </p>
+          {/* 디자인 평가 Q2(기획 9.1) — 몇 분 · 무엇을 얻는지. 목록은 읽기 전용(링크 아님). */}
+          <ul aria-label="훈련 안내" className="e2-rise flex flex-col gap-1.5 text-[18px] font-semibold">
+            <li className="flex items-center gap-2.5">
+              <LineIcon name="clock" size={22} className="shrink-0 text-sand" />
+              {LANDING_TIME_LINE}
+            </li>
+            <li className="flex items-start gap-2.5 [word-break:keep-all]">
+              <LineIcon name="check" size={22} className="mt-[3px] shrink-0 text-sand" />
+              {LANDING_GAIN_LINE}
+            </li>
+          </ul>
+        </div>
+        <CtaPanel className="mt-4" href="/login" noteTone="deep" note="가족에게 받은 훈련 링크가 있나요? 그 링크를 다시 눌러 주세요.">
+          훈련 시작하기
+        </CtaPanel>
+      </section>
+
+      {/* 2 숫자 띠 — 출처 달린 피해 수치(원문 그대로 · 다른 수치 0). 큰 숫자는 세는 모션(aria-hidden) · 스크린리더는 원문 한 문장만. */}
+      <section aria-labelledby="landing-stat-title" className="bg-deep py-14">
+        <div className={wrap}>
+          <Reveal>
+            <h2 id="landing-stat-title" className="font-display text-[28px] leading-[1.3] font-bold [word-break:keep-all]">
+              {LANDING_COPY.statHeading}
+            </h2>
+            <p className="sr-only">{DAMAGE_STAT_TEXT}</p>
+            <p aria-hidden="true" className="mt-2 text-[18px] text-brand-tint">
+              {LANDING_COPY.statPeriod}
+            </p>
+          </Reveal>
+          <div aria-hidden="true" className="mt-6 grid gap-6 sm:grid-cols-2">
+            <Reveal index={1} className="border-l-4 border-sand pl-4">
+              <p className="text-[18px] text-brand-tint">{LANDING_COPY.statAmountLabel}</p>
+              <CountUp value={DAMAGE_AMOUNT_EOK} format="eokWon" className="font-display text-[40px] leading-[1.2] font-bold text-sand" />
+            </Reveal>
+            <Reveal index={2} className="border-l-4 border-sand pl-4">
+              <p className="text-[18px] text-brand-tint">{LANDING_COPY.statCasesLabel}</p>
+              <CountUp value={DAMAGE_CASES} format="cases" className="font-display text-[40px] leading-[1.2] font-bold text-sand" />
+            </Reveal>
+          </div>
+          <Reveal index={3}>
+            <p className="mt-6 text-[18px] leading-[1.65] text-brand-tint [word-break:keep-all]">{LANDING_COPY.statNote}</p>
+            <a
+              href={DAMAGE_STAT_SOURCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-[48px] items-center text-[16px] font-semibold text-white underline underline-offset-4"
+            >
+              {DAMAGE_STAT_SOURCE_LABEL}
+              <span className="sr-only">(새 창)</span>
+            </a>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 3 어떻게 하나 — 3단계(참고 시안의 큰 번호 01 · 02 · 03). 누를 수 없는 안내라 행처럼 그리지 않는다. */}
+      <section aria-labelledby="landing-steps-title" className="py-14">
+        <div className={wrap}>
+          <Reveal>
+            <h2 id="landing-steps-title" className="font-display text-[28px] leading-[1.3] font-bold">
+              {LANDING_COPY.stepsHeading}
+            </h2>
+          </Reveal>
+          <ol className="mt-6 flex flex-col gap-7 sm:grid sm:grid-cols-3 sm:gap-5">
+            {LANDING_FLOW_STEPS.map((step, i) => (
+              <li key={step.title}>
+                <Reveal index={i}>
+                  <span aria-hidden="true" className="font-display text-[44px] leading-none font-bold text-sand">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="mt-2 text-[20px] font-bold [word-break:keep-all]">{step.title}</h3>
+                  <p className="mt-1 text-[18px] leading-[1.6] text-brand-tint [word-break:keep-all]">{step.body}</p>
+                </Reveal>
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* 4 무엇을 체험하나 — 실제 시나리오 묶음만(landingContent의 scenarioIds를 시험이 확인). 밝은 띠로 리듬을 준다. */}
+      <section aria-labelledby="landing-types-title" className="bg-page py-14 text-ink">
+        <div className={wrap}>
+          <Reveal>
+            <h2 id="landing-types-title" className="font-display text-[28px] leading-[1.3] font-bold">
+              {LANDING_COPY.typesHeading}
+            </h2>
+            <p className="mt-2 text-[18px] leading-[1.6] text-ink-sub [word-break:keep-all]">{LANDING_COPY.typesNote}</p>
+          </Reveal>
+          <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+            {LANDING_SCENARIO_TYPES.map((type, i) => (
+              <li key={type.title}>
+                <Reveal index={i} className="flex h-full gap-3 rounded-[8px] border border-line bg-surface p-4">
+                  <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-tint text-brand">
+                    <LineIcon name={type.icon} size={22} />
+                  </span>
+                  <div>
+                    <h3 className="text-[19px] font-bold [word-break:keep-all]">{type.title}</h3>
+                    <p className="mt-1 text-[18px] leading-[1.6] text-ink-sub [word-break:keep-all]">{type.body}</p>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 5 30초 맛보기 — 디자인 평가 M2(기획 9.1). 승인된 맛보기 문항이 있을 때만(`HAS_TASTE`는 정적 목록에서 계산). */}
+      {HAS_TASTE && (
+        <section aria-labelledby="landing-taste-title" className="py-10">
+          <div className={wrap}>
+            <Reveal className="flex items-center justify-between gap-3 rounded-[8px] bg-deep p-4">
+              <div>
+                <h2 id="landing-taste-title" className="text-[18px] font-bold">{TASTE_CARD_TITLE}</h2>
+                <p className="text-[18px] text-brand-tint">{TASTE_CARD_BODY}</p>
+              </div>
+              <Link
+                href="/taste"
+                className="inline-flex min-h-[48px] shrink-0 items-center rounded-[8px] border-[1.5px] border-white bg-transparent px-4 text-[17px] font-semibold text-white"
+              >
+                {TASTE_CARD_BUTTON}
+              </Link>
+            </Reveal>
+          </div>
         </section>
-        {/* 디자인 평가 Q2(기획 9.1) — 몇 분 · 무엇을 얻는지. 목록은 읽기 전용(링크 아님). */}
-        <ul aria-label="훈련 안내" className="e2-rise flex flex-col gap-1.5 text-[18px] font-semibold">
-          <li className="flex items-center gap-2.5">
-            <LineIcon name="clock" size={22} className="shrink-0 text-sand" />
-            {LANDING_TIME_LINE}
-          </li>
-          <li className="flex items-start gap-2.5 [word-break:keep-all]">
-            <LineIcon name="check" size={22} className="mt-[3px] shrink-0 text-sand" />
-            {LANDING_GAIN_LINE}
-          </li>
-        </ul>
-        {/* 디자인 평가 M2(기획 9.1) — 승인된 맛보기 문항이 있을 때만 보인다(빈 기능을 홍보하지 않는다 — `HAS_TASTE`는 정적 목록에서 계산). */}
-        {HAS_TASTE && (
-          <section aria-labelledby="landing-taste-title" className="e2-rise flex items-center justify-between gap-3 rounded-[8px] bg-deep p-4">
-            <div>
-              <h2 id="landing-taste-title" className="text-[18px] font-bold">{TASTE_CARD_TITLE}</h2>
-              <p className="text-[18px] text-brand-tint">{TASTE_CARD_BODY}</p>
-            </div>
-            <Link
-              href="/taste"
-              className="inline-flex min-h-[48px] shrink-0 items-center rounded-[8px] border-[1.5px] border-white bg-transparent px-4 text-[17px] font-semibold text-white"
-            >
-              {TASTE_CARD_BUTTON}
-            </Link>
-          </section>
-        )}
-      </div>
-      {/* UX D-144(§103) — 412×780(주소창 보임)에서 법적 고지 줄까지 한 화면에 들게 위 여백을 조금 줄였다(넘침 9 → 0). */}
-      <CtaPanel
-        className="mt-4"
-        href="/login"
-        noteTone="deep"
-        note="가족에게 받은 훈련 링크가 있나요? 그 링크를 다시 눌러 주세요."
-      >
-        훈련 시작하기
-      </CtaPanel>
+      )}
+
+      {/* 6 안심 — 개인정보처리방침에 적힌 사실만(landingContent 주석). */}
+      <section aria-labelledby="landing-safe-title" className="bg-surface py-14 text-ink">
+        <div className={wrap}>
+          <Reveal>
+            <h2 id="landing-safe-title" className="font-display text-[28px] leading-[1.3] font-bold">
+              {LANDING_COPY.safeHeading}
+            </h2>
+          </Reveal>
+          <ul className="mt-5 flex flex-col gap-3">
+            {LANDING_SAFETY_POINTS.map((point, i) => (
+              <li key={point}>
+                <Reveal index={i} className="flex items-start gap-2.5 text-[18px] leading-[1.6] [word-break:keep-all]">
+                  <LineIcon name="check" size={22} className="mt-[3px] shrink-0 text-brand" />
+                  {point}
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 7 마지막 시작 — 같은 시작 판 · 자주 묻는 질문 · 법적 링크. */}
+      <section aria-labelledby="landing-final-title" className="pt-14">
+        <Reveal className={wrap}>
+          <h2 id="landing-final-title" className="font-display text-[28px] leading-[1.3] font-bold [word-break:keep-all]">
+            {LANDING_COPY.finalHeading}
+          </h2>
+          <p className="mt-2 text-[18px] text-brand-tint">{LANDING_TIME_LINE}</p>
+        </Reveal>
+        <div className="mx-auto mt-6 w-full max-w-3xl">
+          <CtaPanel href="/login">{LANDING_COPY.finalCta}</CtaPanel>
+        </div>
+      </section>
       <div className="bg-deep">
-        {/* 디자인 평가 M1 — 출처 달린 피해 수치 1줄(원문 그대로 · 운영 주체 표기 없음). 출처는 새 창으로 연다. */}
-        <p className="px-[22px] pt-4 text-[16px] leading-[1.6] text-brand-tint [word-break:keep-all]">
-          {DAMAGE_STAT_TEXT} —{" "}
-          <a
-            href={DAMAGE_STAT_SOURCE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center font-semibold text-white underline underline-offset-4"
-          >
-            {DAMAGE_STAT_SOURCE_LABEL}
-          </a>
-        </p>
-        <LegalLinks className="pb-6 [&_*]:text-brand-tint!" />
+        <div className="mx-auto flex w-full max-w-3xl flex-col items-center pt-4">
+          <Link href="/faq" className="inline-flex min-h-[48px] items-center px-2 text-[16px] font-semibold text-white underline underline-offset-4">
+            {LANDING_COPY.faqLink}
+          </Link>
+          <LegalLinks className="pb-6 [&_*]:text-brand-tint!" />
+        </div>
       </div>
     </main>
   );

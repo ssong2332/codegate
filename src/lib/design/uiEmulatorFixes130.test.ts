@@ -119,14 +119,13 @@ test("[§130 D4 배선] 한 줄 textarea(§110.1)는 그대로 · 높이 고정 
   assert.ok(room.includes('className="flex items-end gap-2.5"'));
 });
 
-test("[§130 D15] 랜딩 3단계 목록은 높이 700px 이하에서만 화면에서 숨긴다 · 문면 · 스크린리더는 그대로", () => {
+// 긴 랜딩 시안(2026-12-07)으로 갱신 — 3단계 목록은 히어로 밖 자기 섹션으로 옮겼다. 히어로에 없으니 작은 화면 숨김 클래스도 필요 없다
+// (360×640 시작 버튼 위치는 브라우저 실측으로 확인 · landingProductPage.test.ts는 히어로 안에 목록이 없음을 본다).
+test("[§130 D15] 랜딩 3단계 목록은 히어로 밖 섹션에 있고 숨김 클래스는 없다", () => {
   const page = read("src/app/page.tsx");
-  assert.ok(page.includes('className="landing-steps e2-rise"'));
-  const css = read("src/app/globals.css");
-  const block = css.match(/@media \(max-height: 700px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
-  assert.match(block, /\.landing-steps \{[^}]*clip: rect\(0, 0, 0, 0\);/);
-  assert.ok(!/\.landing-steps \{[^}]*display: none/.test(css), "display:none이면 스크린리더도 못 읽는다");
-  assert.ok(!/^\.landing-steps/m.test(css), "700px 밖에서도 숨는다");
+  assert.ok(page.includes('<section aria-labelledby="landing-steps-title"'));
+  assert.ok(!page.includes("landing-steps e2-rise"));
+  assert.ok(!/\.landing-steps\b/.test(read("src/app/globals.css")), "쓰지 않는 숨김 규칙이 남았다");
 });
 
 test("[§130 D17] 통화 전 안내는 스피커를 선택으로 안내한다(기본값 꺼짐 D-98과 맞춤)", () => {

@@ -11,6 +11,9 @@ export { default as TextField } from "./TextField";
 export { default as LineIcon } from "./LineIcon";
 export type { LineIconName } from "./LineIcon";
 export { default as LoadingStatus, LoadingDots, LoadingHintLine } from "./LoadingStatus";
+// 첫 화면 긴 랜딩(2026-12-07) — 스크롤 등장 · 숫자 세기
+export { default as Reveal } from "./Reveal";
+export { default as CountUp } from "./CountUp";
 // 시안 E2 판 구조(UX D-141 · §97)
 export { default as PanelList, PanelBadge } from "./PanelList";
 export type { PanelItem } from "./PanelList";

@@ -159,3 +159,28 @@
     opacity: 0.7;
   }
 }
+
+/* 첫 화면 긴 랜딩(상품 페이지형 시안 · 2026-12-07) — 스크롤해 들어오면 22px 아래에서 떠오른다(`Reveal.tsx`가 화면 아래 것만
+   `landing-reveal-pending`을 붙였다 뗀다). 전환(transition)만 쓰고 끝나면 transform: none이라 잔류 없음 · 순서는 `--reveal-i` × 80ms.
+   reduced-motion이면 전환 0 · 숨김 0(JS도 건너뛴다). */
+.landing-reveal {
+  transition:
+    opacity 0.56s cubic-bezier(0.32, 0.72, 0, 1),
+    transform 0.56s cubic-bezier(0.32, 0.72, 0, 1);
+  transition-delay: calc(min(var(--reveal-i, 0), 6) * 80ms);
+}
+
+.landing-reveal-pending {
+  opacity: 0;
+  transform: translateY(22px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-reveal {
+    transition: none;
+  }
+  .landing-reveal-pending {
+    opacity: 1;
+    transform: none;
+  }
+}
