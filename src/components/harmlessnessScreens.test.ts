@@ -106,6 +106,7 @@ const CLIENT_SCREEN_INVENTORY: Record<string, boolean> = {
   "WithdrawAccountSheet.tsx": true, // 2026-11-07 이체 출금 계좌 선택 시트(두 이체 화면 공용) — 사기 상황의 이체 화면을 그린다
   "VerifyCallOverlay.tsx": true, // 확인 전화 오버레이(UX-031, T83)
   "SpoofImage.tsx": true, // 발신번호 위조 카드(T12)
+  "CallTrailer.tsx": true, // 2026-12-07 첫 화면 히어로 휴대폰 예고편(시안 A) — 사기범 대사 2줄 · 발신 번호를 그린다
   // 사기 표면이 아닌 공용 컨트롤·표식 — 문구 스캔 대상이 아니다(그래도 등록은 강제한다).
   "AgeGate.tsx": false, // 연령 확인 게이트
   "AudioDebugPanel.tsx": false, // ?audiodebug=1 오디오 진단 패널 — 영문 키·숫자만 그리는 앱 자신의 진단 부품, 사기 표면 아님

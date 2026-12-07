@@ -184,3 +184,69 @@
     transform: none;
   }
 }
+
+/* 첫 화면 히어로 휴대폰 예고편(`CallTrailer.tsx` · 시안 A 채택 2026-12-07). 바탕 상태 = 마지막 장면(수신 화면 숨김 · 대사 · 짚음 보임).
+   한 번만 돈다(무한 0) · transform/opacity만. 높이가 낮은 화면에서는 첫 대사를 빼 둘째 대사 · 짚음이 잘리지 않게 한다. */
+.ct-ring {
+  opacity: 0;
+  visibility: hidden;
+  animation: ct-ring-out 2.8s ease;
+}
+@keyframes ct-ring-out {
+  0%,
+  88% {
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.ct-pulse {
+  animation: ct-pulse 1.4s cubic-bezier(0.25, 0.6, 0.35, 1) 2;
+}
+@keyframes ct-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.ct-in {
+  animation: ct-in 0.5s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+.ct-line-1 {
+  animation-delay: 3.1s;
+}
+.ct-line-2 {
+  animation-delay: 5.4s;
+}
+.ct-callout {
+  animation-delay: 7.6s;
+}
+@keyframes ct-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.ct-paused,
+.ct-paused * {
+  animation-play-state: paused !important;
+}
+@media (max-height: 700px) {
+  .ct-line-1 {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-ring,
+  .ct-pulse,
+  .ct-in {
+    animation: none;
+  }
+}
