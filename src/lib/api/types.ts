@@ -651,6 +651,16 @@ export type DeleteVoiceProfileRequest = { profileId: string };
 export type DeleteVoiceProfileResponse = { status: "deleted"; deletedChallengeCount: number };
 export type DeleteChallengeResponse = { status: "deleted" };
 
+// --- deleteMyAccount (점검표 U6 · functions/src/account/deleteAccount.ts와 1:1) ---
+export type DeleteMyAccountRequest = { scope: "records" | "account"; confirm: true };
+export type DeleteMyAccountResponse = {
+  ok: boolean;
+  scope: "records" | "account";
+  counts: { voiceProfiles: number; challenges: number; sessions: number; reports: number };
+  failed: string[];
+  accountDeleted: boolean;
+};
+
 // --- listMyChallenges (Track A/C · T36 · UX-020 · reviewer 리뷰 Critical #1 수정) ---
 // functions/src/challenge/types.ts와 1:1. voiceId/linkTokenHash 등 민감 필드는 응답에 절대 싣지
 // 않는다 — firestore.rules의 challenges read는 전면 거부로 좁혀졌고 이 콜러블이 유일한 조회 경로다.
