@@ -53,9 +53,10 @@ test("[DC2] 첫 화면 — 2줄 · 출처 링크 · 순서 안내는 누르는 �
   assert.ok(code.includes("{LANDING_TIME_LINE}") && code.includes("{LANDING_GAIN_LINE}"));
   assert.ok(code.includes("{DAMAGE_STAT_TEXT}"));
   assert.match(code, /<a\s+href=\{DAMAGE_STAT_SOURCE_URL\}\s+target="_blank"\s+rel="noopener noreferrer"/);
-  assert.ok(page.includes('className="landing-steps e2-rise"'));
+  assert.ok(page.includes('<section aria-labelledby="landing-steps-title"')); // 긴 랜딩 시안(2026-12-07) — 히어로 밖 섹션
   const steps = code.match(/<ol[\s\S]*?<\/ol>/)?.[0] ?? "";
-  assert.ok(steps && !/border-b-2|border-t-2|font-bold|font-display/.test(steps), "순서 안내가 다시 굵은 행처럼 그려진다");
+  // 긴 랜딩 시안 — 섹션 3은 큰 번호 · 굵은 단계 제목을 쓴다(제목 위계). 누르는 행처럼 보이게 하는 구분선 · 링크 · 버튼만 금지.
+  assert.ok(steps && !/border-b-2|border-t-2|<Link|<button|href=/.test(steps), "순서 안내가 누르는 행처럼 그려진다");
   assert.ok(!/운영 주체|운영자|주관/.test(code), "운영 주체 표기는 두지 않는다(사용자 결정)");
 });
 
