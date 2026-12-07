@@ -1,0 +1,108 @@
+// 문항 은행 틀(PR-1) 시험 — 10.1절 ① ~ ⑤ + 선택 함수. 각 규칙은 위반 표본으로 역검증한다(규칙을 끄면 이 시험이 실패한다).
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  DRILL_ITEMS,
+  approvedItems,
+  drillBankIssues,
+  drillItemIssues,
+  pickDailyItems,
+  pickTasteItem,
+  tasteCandidates,
+  type DrillItem,
+} from "./items.ts";
+import { knownRealBankMentionsIn } from "../../lib/bankapp/withdrawAccounts.ts";
+
+const base: DrillItem = {
+  id: "dr-t001",
+  kind: "sms",
+  sender: "070-1234-5678",
+  body: "[Web발신] 확인이 필요합니다. check-me.invalid/a",
+  answer: "scam",
+  signals: ["모르는 번호"],
+  explanation: "링크를 누르지 말고 직접 확인하세요.",
+  source: { kind: "original" },
+  reviewStatus: "approved",
+  reviewedBy: "검수자",
+  reviewedAt: "2026-12-07",
+  tasteEligible: true,
+};
+const issues = (i: DrillItem) => drillItemIssues(i, knownRealBankMentionsIn);
+const bankIssues = (items: readonly DrillItem[]) => drillBankIssues(items, knownRealBankMentionsIn);
+const item = (patch: Partial<DrillItem>): DrillItem => ({ ...base, ...patch });
+
+test("① approved만 노출 — draft · rejected는 모든 선택 함수에서 빠진다", () => {
+  const items = [item({ id: "dr-a001" }), item({ id: "dr-d001", reviewStatus: "draft" }), item({ id: "dr-r001", reviewStatus: "rejected" })];
+  assert.deepEqual(approvedItems(items).map((i) => i.id), ["dr-a001"]);
+  assert.deepEqual(tasteCandidates(items).map((i) => i.id), ["dr-a001"]);
+  assert.deepEqual(pickDailyItems("2026-12-07", items).map((i) => i.id), ["dr-a001"]);
+  // 현재 은행 = 형식 예시(draft)뿐 — 화면에 나가는 문항 0
+  assert.equal(approvedItems().length, 0);
+  assert.equal(pickTasteItem(), null);
+  assert.deepEqual(pickDailyItems("2026-12-07"), []);
+});
+
+test("② approved면 reviewedBy · reviewedAt 필수", () => {
+  assert.deepEqual(issues(base), []);
+  assert.ok(issues(item({ reviewedBy: undefined })).some((m) => m.includes("reviewedBy")));
+  assert.ok(issues(item({ reviewedAt: undefined })).some((m) => m.includes("reviewedAt")));
+  assert.ok(issues(item({ reviewedAt: "2026/12/07" })).some((m) => m.includes("reviewedAt")));
+  // draft는 검수 기록이 없어도 된다
+  assert.deepEqual(issues(item({ reviewStatus: "draft", reviewedBy: undefined, reviewedAt: undefined })), []);
+});
+
+test("③ real 출처는 org · date · url 필수", () => {
+  const ok = item({ source: { kind: "real", org: "금융감독원", date: "2026-11-01", url: "https://example.org/notice" } });
+  assert.deepEqual(issues(ok), []);
+  assert.ok(issues(item({ source: { kind: "real", org: "금융감독원", date: "2026-11-01", url: "" } })).some((m) => m.includes("url")));
+  assert.ok(issues(item({ source: { kind: "real", org: "", date: "2026-11-01", url: "https://example.org/n" } })).some((m) => m.includes("org")));
+  assert.ok(issues(item({ source: { kind: "real", org: "금융감독원", date: "어제", url: "https://example.org/n" } })).some((m) => m.includes("date")));
+});
+
+test("④ 실존 상표 · 실번호 · 실 URL 0", () => {
+  assert.ok(issues(item({ body: "국민은행 보안 점검 안내" })).some((m) => m.includes("상표")));
+  assert.ok(issues(item({ body: "신한카드 결제 승인" })).some((m) => m.includes("상표")));
+  assert.deepEqual(issues(item({ body: "당신한테 온 안내" })), []); // 낱말 안 '신한'은 오탐 아님
+  assert.ok(issues(item({ sender: "010-2345-6789" })).some((m) => m.includes("실번호")));
+  assert.deepEqual(issues(item({ sender: "1700-1234" })), []); // 17YY 예비 대표번호 꼴 = 배정 불가
+  assert.ok(issues(item({ sender: "1588-1234" })).some((m) => m.includes("실번호")));
+  assert.ok(issues(item({ body: "확인: https://www.example.com/x" })).some((m) => m.includes("URL")));
+  assert.deepEqual(issues(item({ body: "확인: only-text.invalid/x" })), []);
+  // 발신 이름만 있고 번호가 없는 표시는 통과
+  assert.deepEqual(issues(item({ sender: "발신번호 표시제한" })), []);
+});
+
+test("⑤ 노출 문항이 있으면 scam · safe 둘 다 있어야 한다 + id 중복 · 형식", () => {
+  assert.ok(bankIssues([item({ id: "dr-a001" })]).some((m) => m.includes("safe")));
+  assert.ok(bankIssues([item({ id: "dr-a001", answer: "safe" })]).some((m) => m.includes("scam")));
+  assert.deepEqual(bankIssues([item({ id: "dr-a001" }), item({ id: "dr-a002", answer: "safe" })]), []);
+  // 승인 문항이 없으면(현재 은행) 짝 검사 없음
+  assert.deepEqual(bankIssues([item({ reviewStatus: "draft" })]), []);
+  assert.ok(bankIssues([item({ id: "dr-a001" }), item({ id: "dr-a001", answer: "safe" })]).some((m) => m.includes("중복")));
+  assert.ok(issues(item({ id: "x1" })).some((m) => m.includes("id")));
+  // 실제 은행은 항상 통과해야 한다
+  assert.deepEqual(bankIssues(DRILL_ITEMS), []);
+});
+
+test("날짜 시드 — 같은 날은 같은 3문항 · 최근에 본 문항은 뒤로", () => {
+  const items = Array.from({ length: 10 }, (_, n) => item({ id: `dr-p${String(n).padStart(3, "0")}` }));
+  const a = pickDailyItems("2026-12-07", items).map((i) => i.id);
+  assert.equal(a.length, 3);
+  assert.deepEqual(pickDailyItems("2026-12-07", items).map((i) => i.id), a);
+  const days = new Set(Array.from({ length: 10 }, (_, d) => pickDailyItems(`2026-12-${String(10 + d)}`, items).map((i) => i.id).join()));
+  assert.ok(days.size > 1, "날짜가 바뀌면 문항도 바뀐다");
+  const seen = items.slice(0, 7).map((i) => i.id);
+  const fresh = pickDailyItems("2026-12-07", items, seen).map((i) => i.id);
+  assert.ok(fresh.every((id) => !seen.includes(id)), "안 본 문항이 3개 이상이면 본 문항은 나오지 않는다");
+  // 안 본 문항이 모자라면 본 문항으로 채운다
+  assert.equal(pickDailyItems("2026-12-07", items, items.map((i) => i.id)).length, 3);
+  // 승인 문항이 3개 미만이면 있는 만큼
+  assert.equal(pickDailyItems("2026-12-07", items.slice(0, 2)).length, 2);
+});
+
+test("맛보기 — tasteEligible인 승인 문항에서만 · 후보 없으면 null", () => {
+  const items = [item({ id: "dr-a001", tasteEligible: false }), item({ id: "dr-a002", tasteEligible: true })];
+  assert.equal(pickTasteItem(items, () => 0)?.id, "dr-a002");
+  assert.equal(pickTasteItem(items, () => 0.999)?.id, "dr-a002");
+  assert.equal(pickTasteItem([item({ tasteEligible: false })]), null);
+});
