@@ -13,7 +13,7 @@ import { DevRouteCapture } from "@/lib/devroute/DevRouteCapture";
 // canonical "./"은 Next가 페이지마다 그 경로로 풀어 준다(정적 export에서도 페이지별 HTML에 박힌다).
 // 공유 이미지는 `scripts/generate-og-image.mjs`로 만든 public/og-image.png(1200×630).
 const SITE_URL = "https://voicefishing-ff47f.web.app";
-const SITE_TITLE = "안 당해본 사기는 못 막는다 — AI 금융사기 백신";
+const SITE_TITLE = "안 당해본 사기는 못 막는다 — AI 금융사기 예방 훈련";
 const SITE_DESCRIPTION =
   "AI 사기범의 전화와 문자를 앱 안에서 직접 받아 보며 금융사기 대처법을 연습하고, 가족에게도 훈련을 보내 함께 대비하는 예방 훈련 서비스";
 const SHARE_IMAGE = { url: "/og-image.png", width: 1200, height: 630, alt: "금융사기 예방 훈련 — 사기 전화, 미리 한 번 받아 보세요" };

@@ -195,7 +195,25 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       reviewNeeded: true,
     },
     {
-      heading: "7. 문의와 시행일",
+      heading: "7. 이용 제한과 계정 해지",
+      items: [
+        "3항의 금지 행위가 확인되면 운영자는 해당 이용을 제한하거나 훈련 링크를 무효로 할 수 있습니다",
+        "이용자는 언제든 서비스 이용을 그만둘 수 있으며, 계정과 기록 삭제는 개인정보처리방침 5항의 방법으로 요청합니다",
+      ],
+      reviewNeeded: true,
+    },
+    {
+      heading: "8. 약관의 변경",
+      paragraphs: ["운영자는 약관을 바꿀 때 시행일 7일 전부터 서비스 화면으로 알립니다. 이용자에게 불리한 변경도 같은 방법으로 알립니다."],
+      reviewNeeded: true,
+    },
+    {
+      heading: "9. 준거법과 관할",
+      paragraphs: ["이 약관과 서비스 이용에는 대한민국 법을 적용하고, 분쟁은 민사소송법에 따른 관할 법원에서 해결합니다."],
+      reviewNeeded: true,
+    },
+    {
+      heading: "10. 문의와 시행일",
       items: [`문의: ${OPERATOR_INFO.email}`, `시행일: ${OPERATOR_INFO.effectiveDate}`],
     },
   ],

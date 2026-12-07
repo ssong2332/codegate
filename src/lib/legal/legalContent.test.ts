@@ -100,3 +100,16 @@ test("UX-03 — 문의 화면의 운영자 이메일 줄은 mailto: 링크로 �
   assert.match(view, /<a href=\{parts\.href\}/);
   assert.match(view, /<li key=\{item\}>\{withMailtoLink\(item\)\}<\/li>/);
 });
+
+// 점검표 2026-12-07 2 · 14 — 약관에 이용 제한 · 변경 공지 · 준거법 · 관할, 사이트 제목에 예방 효과 단정 낱말(백신) 없음.
+test("약관에 이용 제한 · 약관 변경 · 준거법과 관할 조항이 있고 조항 번호가 이어진다", () => {
+  const heads = TERMS_OF_SERVICE.sections.map((s) => s.heading);
+  heads.forEach((h, i) => assert.ok(h.startsWith(`${i + 1}. `), `조항 번호가 끊김: ${h}`));
+  for (const k of ["이용 제한", "약관의 변경", "준거법과 관할"]) assert.ok(heads.some((h) => h.includes(k)), k);
+  assert.match(allText(TERMS_OF_SERVICE), /대한민국 법/);
+});
+
+test("사이트 제목 · 공유 제목에 '백신'이 없다", () => {
+  assert.doesNotMatch(readFileSync("src/app/layout.tsx", "utf8"), /백신/);
+});
+
