@@ -107,6 +107,31 @@ test("맛보기 — tasteEligible인 승인 문항에서만 · 후보 없으면 
   assert.equal(pickTasteItem([item({ tasteEligible: false })]), null);
 });
 
+test("상황 한 줄 — context 있는 문항은 /taste 문자 위에 그려지고 · 없는 문항은 줄 없음", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const ts = require("typescript");
+  const React = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const page = readFileSync(new URL("../../app/taste/page.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = page.indexOf("{item.context && (");
+  const end = page.indexOf("\n            )}", start) + "\n            )}".length;
+  assert.ok(start > 0 && start < page.indexOf("<Card title={item.sender}>"), "상황 줄은 문자 카드보다 앞");
+  // 화면의 그 JSX 조각을 그대로 변환해 그린다(복사본이 아니라 page.tsx 원문).
+  const code = ts.transpileModule(`exports.render = (item) => (<>${page.slice(start, end)}</>);`, {
+    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const mod: { render?: (i: DrillItem) => unknown } = {};
+  new Function("exports", "React", "C", code)(mod, React, { contextLabel: "상황 " });
+  const withCtx = DRILL_ITEMS.find((i) => i.context)!;
+  const noCtx = DRILL_ITEMS.find((i) => !i.context)!;
+  assert.ok(renderToStaticMarkup(mod.render!(withCtx)).includes(withCtx.context!));
+  assert.equal(renderToStaticMarkup(mod.render!(noCtx)), "");
+  // 상황 줄도 화면에 나가는 글자라 R4 검사 대상
+  assert.ok(issues(item({ context: "국민은행에서 결제했어요." })).some((m) => m.includes("상표")));
+});
+
 test("PR-2 초안 — 30개 전부 draft · 공식 출처 · scam/safe 섞임 · 맛보기 후보 5 ~ 8", () => {
   const drafts = DRILL_ITEMS.filter((i) => i.id !== "dr-0001");
   assert.equal(drafts.length, 30);

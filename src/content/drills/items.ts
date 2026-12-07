@@ -23,6 +23,8 @@ export type DrillItem = {
   kind: "sms" | "screen";
   /** 표시 발신자 — 실존 불가 번호 꼴 또는 번호 없는 표시. */
   sender: string;
+  /** 상황 한 줄(선택) — 정답이 "내가 결제 · 주문 · 신청했나"에 달린 문항만. 화면은 문자 위에 그린다. */
+  context?: string;
   /** 본문 — 링크는 누를 수 없는 표시 글자만. */
   body: string;
   answer: "scam" | "safe";
@@ -81,6 +83,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   // ── PR-2 초안 · scam 20 ──
   draft({
     id: "dr-0002",
+    context: "요즘 인터넷으로 주문한 물건이 없어요.",
     sender: "+86 10-0231-7745",
     body: "[국제발신] 고객님이 주문하신 상품의 배송이 주소 오류로 지연되고 있습니다. 주소를 다시 입력해 주세요. delivery-addr.invalid/k2",
     answer: "scam",
@@ -91,6 +94,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   }),
   draft({
     id: "dr-0003",
+    context: "최근 이 금액을 결제한 적이 없어요.",
     sender: "070-0412-3381",
     body: "[Web발신] 결제 승인 1,280,000원. 본인 결제가 아니면 환불 계좌를 등록해 주세요. refund-desk.invalid/p9",
     answer: "scam",
@@ -161,6 +165,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   }),
   draft({
     id: "dr-0010",
+    context: "카드를 새로 신청한 적이 없어요.",
     sender: "02-0418-2260",
     body: "[OO카드] 고객님 명의로 신용카드가 발급되어 내일 배송됩니다. 신청하지 않으셨다면 카드 발급 센터 02-0418-2261로 연락 바랍니다.",
     answer: "scam",
@@ -283,6 +288,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   // ── PR-2 초안 · safe 10(정상 안내 — "모든 문자가 사기"라는 잘못된 학습을 막는다) ──
   draft({
     id: "dr-0022",
+    context: "오늘 오후 동네마트에서 38,500원을 카드로 결제했어요.",
     sender: "OO카드",
     body: "[OO카드] 홍*동님 12/07 14:22 동네마트 38,500원 일시불 승인. 누적 412,300원",
     answer: "safe",
@@ -293,6 +299,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   }),
   draft({
     id: "dr-0023",
+    context: "어제 온라인 쇼핑몰에서 물건을 주문했어요.",
     sender: "OO택배",
     body: "[OO택배] 주문하신 상품을 오늘 오후 문 앞에 배송 완료했습니다. 배송 문의는 주문하신 쇼핑 앱에서 해 주세요.",
     answer: "safe",
@@ -323,6 +330,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   }),
   draft({
     id: "dr-0026",
+    context: "방금 은행 앱에 로그인하려고 인증번호를 요청했어요.",
     sender: "늘봄은행",
     body: "[늘봄은행] 인증번호 [482913]을 입력해 주세요. 타인에게 절대 알려 주지 마세요.",
     answer: "safe",
@@ -333,6 +341,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   }),
   draft({
     id: "dr-0027",
+    context: "지난주 OO카드에 새 카드를 신청했어요.",
     sender: "OO카드",
     body: "[OO카드] 신청하신 카드가 12/9(화) 등기우편으로 발송됩니다. 받으실 때 본인 신분증을 준비해 주세요.",
     answer: "safe",
@@ -363,6 +372,7 @@ export const DRILL_ITEMS: readonly DrillItem[] = [
   }),
   draft({
     id: "dr-0030",
+    context: "12/10 오후 3시에 치과 진료를 예약해 두었어요.",
     sender: "OO치과",
     body: "[OO치과] 12/10(수) 오후 3시 진료 예약 안내드립니다. 변경은 병원으로 전화 주세요.",
     answer: "safe",
@@ -468,7 +478,7 @@ export function drillItemIssues(item: DrillItem, detectRealBank: RealBankDetecto
     if (!url || !/^https:\/\/\S+$/.test(url)) issues.push("real 출처에 url(https) 없음");
   }
   // R4 — 출처 URL(`source.url`)은 근거 링크라 검사 대상 밖, 화면에 그려지는 sender · body · signals · explanation만 본다.
-  const shown = [item.sender, item.body, item.explanation, ...item.signals].join("\n");
+  const shown = [item.sender, item.context ?? "", item.body, item.explanation, ...item.signals].join("\n");
   if (REAL_BRANDS.test(shown) || detectRealBank(shown).length > 0) issues.push("실존 상표 · 기관명(민간)이 보인다");
   for (const phone of `${item.sender}\n${item.body}`.match(PHONE_LIKE) ?? []) {
     if (!UNASSIGNABLE.some((re) => re.test(phone))) issues.push(`실번호 가능 꼴: ${phone}`);

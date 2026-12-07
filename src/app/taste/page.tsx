@@ -98,6 +98,13 @@ export default function TastePage() {
           <>
             <h1 ref={headingRef} tabIndex={-1} className={h2}>{C.question}</h1>
             {/* 문항의 문자 · 화면은 텍스트로만 그린다 — 링크는 누를 수 없는 글자(외부 이동 0). */}
+            {/* 상황 한 줄 — 정답이 "내가 결제 · 주문 · 신청했나"에 달린 문항만(없으면 줄 없음). */}
+            {item.context && (
+              <p className="text-[16px] leading-[1.6] text-ink-sub [word-break:keep-all]">
+                <span className="font-semibold">{C.contextLabel}</span>
+                {item.context}
+              </p>
+            )}
             <div role="group" aria-label={item.kind === "sms" ? C.messageLabel : C.screenLabel}>
               <Card title={item.sender}>
                 <p className="whitespace-pre-line break-words text-[18px] leading-[1.7]">{item.body}</p>

@@ -28,6 +28,7 @@ export const TASTE_COPY = {
   question: "이 문자, 사기일까요?",
   messageLabel: "받은 문자",
   screenLabel: "받은 화면",
+  contextLabel: "상황 ",
   guessScam: "사기 같아요",
   guessSafe: "괜찮아 보여요",
   right: "잘 찾으셨어요",
