@@ -32,8 +32,8 @@ export const ANONYMOUS_RECIPIENT_PATHS = [
  */
 export const LEGAL_PATHS = ["/privacy", "/terms", "/contact"] as const;
 
-/** §133 — 자주 묻는 질문(/faq)도 법적 고지와 같이 누구나 연다(읽기 전용 · 호출 0). */
-export const INFO_PATHS = ["/faq"] as const;
+/** §133 — 자주 묻는 질문(/faq)도 법적 고지와 같이 누구나 연다(읽기 전용 · 호출 0). 디자인 개선 1차: 30초 맛보기(/taste)도 같다(로그인 · 저장 · 호출 0). */
+export const INFO_PATHS = ["/faq", "/taste"] as const;
 
 /**
  * 익명 사용자가 /login에 왔을 때 보이는 안내(User 확정 문구 2026-10-17).

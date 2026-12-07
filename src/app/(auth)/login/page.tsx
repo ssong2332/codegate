@@ -5,7 +5,9 @@
 // States/Failure 스펙을 그대로 따른다: Loading(버튼 비활성+스피너) / Error(취소·팝업차단·
 // 네트워크 구분 안내 + 다시 시도) / Success(RouteGuard가 다음 화면으로 이동).
 import { DisplayTitle, LineIcon } from "@/components/ui";
+import Link from "next/link";
 import LegalLinks from "@/components/LegalLinks";
+import { LOGIN_BACK_LABEL, LOGIN_TITLE_LINES } from "@/lib/design/designCopy";
 import { useEffect, useRef, useState } from "react";
 import { getRedirectResult } from "firebase/auth";
 import { auth } from "@/lib/firebase";
@@ -95,52 +97,39 @@ export default function LoginPage() {
   const isLoading = viewState === "loading";
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col bg-page px-6 pb-10 pt-16">
-      {/* UX.md v1.18 P-30(세로 여백 상한) · D-62 · D-63 — 사용자 지적 "비율이 좀 별로야".
-          기존 `justify-center` 한 개를 위·아래 두 개의 탄성 스페이서로 분해했다(중앙 정렬 =
-          남는 높이를 위아래로 반씩 나눈 것과 산술적으로 동일하므로 짧은 화면 배치는 무변경).
-          **상단 스페이서에만** 상한을 걸어(D-62 = max(375×812 실측 209.02px, 256px) = 256px)
-          긴 화면에서 콘텐츠가 아래로 밀려나는 것을 끊고, 상한을 넘긴 높이는 전부 하단
-          스페이서(= 본문 ↔ 로그인 버튼 사이)에 쌓이게 한다(D-63 — 버튼의 하단 고정 유지).
-          ⛔ 뷰포트 높이에 대한 단일 규칙이다. sm:/md:/lg: 세로 분기 금지(D-57 ㄹ 계승). */}
-      {/* UX D-141(시안 E2) — 왼쪽 정렬 · 함렛 큰 제목. Google 버튼은 Google 표기 규정대로 흰 바탕 그대로 둔다. */}
-      <div className="flex flex-1 flex-col items-start text-left">
-        <div aria-hidden="true" className="max-h-[256px] flex-1" />
-        <div className="mb-6 flex h-[72px] w-[72px] items-center justify-center rounded-[8px] bg-brand-tint">
-          <svg className="text-brand" width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 2L4 5.5V11C4 16 7.4 20.4 12 21.8C16.6 20.4 20 16 20 11V5.5L12 2Z"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M8.5 11.5L11 14L15.5 9"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-        {/* 시안 A 2번 화면(UX D-132 (4)) — 왜 로그인하는지를 제목으로, 무엇이 저장되는지를 체크 목록으로. 문장은 종전 두 문장을 나눈 것이다(새 약속 0). */}
-        <DisplayTitle as="h1" size="xl" className="e2-rise text-ink">훈련 기록을 남기려면 로그인이 필요합니다</DisplayTitle>
-        <ul className="mt-5 flex w-full max-w-sm flex-col gap-3 rounded-[8px] border border-line bg-surface p-4 text-left text-[17px] leading-[1.55] text-ink">
+    // 디자인 평가 Q4(UX D-141 "로그인 = 큰 제목 + CTA 판") — 첫 화면과 같은 남색 판 · 아래 모래 판에 Google 버튼.
+    // 버튼 모양(흰 바탕 · 테두리 · 4색 로고)은 Google 표기 규정 원문 확인 전이라 그대로 두고 배치만 옮겼다.
+    // 360×640에서 넘치던 72px 아이콘 칸과 큰 위쪽 여백(pt-16 · 256px 스페이서)은 걷었다(실측 664 > 640).
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-brand text-white">
+      <header className="flex min-h-[56px] items-center px-[22px]">
+        <Link href="/" className="inline-flex min-h-[48px] items-center gap-2 text-[18px] font-semibold text-white underline underline-offset-4">
+          <span aria-hidden="true">←</span>
+          {LOGIN_BACK_LABEL}
+        </Link>
+      </header>
+      <div className="flex flex-1 flex-col items-start gap-5 px-[22px] pt-3 text-left">
+        <DisplayTitle as="h1" size="xl" className="e2-rise">
+          {LOGIN_TITLE_LINES[0]}
+          <br />
+          {LOGIN_TITLE_LINES[1]}
+        </DisplayTitle>
+        {/* 종전 두 문장 그대로(새 약속 0) — 남색 판 위라 카드 대신 줄 목록으로. */}
+        <ul className="flex w-full max-w-sm flex-col gap-3 text-[17px] leading-[1.55] text-white">
           {["Google 계정으로 로그인하면 훈련 기록이 내 계정에 저장됩니다.", "개인정보는 훈련 진행·기록 보관·서비스 오류 확인에 쓰이며, 자세한 내용은 아래 개인정보처리방침에서 볼 수 있습니다."].map((line) => (
-            <li key={line} className="flex items-start gap-2.5">
-              <LineIcon name="check" size={20} className="mt-[3px] shrink-0 text-success" />
+            <li key={line} className="flex items-start gap-2.5 [word-break:keep-all]">
+              <LineIcon name="check" size={20} className="mt-[3px] shrink-0 text-sand" />
               {line}
             </li>
           ))}
         </ul>
         {isAnonymousSession && (
-          <p role="status" className="mt-5 max-w-sm rounded-[8px] bg-brand-tint px-4 py-3 text-[17px] leading-[1.6] text-ink">
+          <p role="status" className="max-w-sm rounded-[8px] bg-brand-tint px-4 py-3 text-[17px] leading-[1.6] text-ink">
             {ANONYMOUS_LOGIN_NOTICE}
           </p>
         )}
-        <div aria-hidden="true" className="flex-1" />
       </div>
 
+      <div className="mt-5 flex flex-col gap-3 bg-sand px-[22px] pb-4 pt-5">
       <button
         type="button"
         onClick={handleSignIn}
@@ -180,7 +169,7 @@ export default function LoginPage() {
       {/* 개발 전용 — 실제 배포 빌드에는 이 블록 자체가 남지 않는다(DEV_AUTH_ENABLED 데드코드 제거).
           일반 사용자용 기능으로 오인되지 않도록 점선 테두리 + "개발 전용" 라벨로 명확히 구분한다. */}
       {process.env.NODE_ENV !== "production" && DEV_AUTH_ENABLED && (
-        <div className="mt-6 rounded-[8px] border border-dashed border-line-strong p-3">
+        <div className="rounded-[8px] border border-dashed border-line-strong p-3">
           <p className="mb-2 text-center text-[14px] font-semibold text-caution">
             개발 전용 · 배포 빌드에는 표시되지 않습니다
           </p>
@@ -210,7 +199,7 @@ export default function LoginPage() {
           ref={errorRef}
           role="alert"
           tabIndex={-1}
-          className="mt-4 flex items-center justify-center gap-2 text-[17px] text-danger outline-none"
+          className="flex items-center justify-center gap-2 text-[17px] text-danger outline-none"
         >
           <svg
             aria-hidden="true"
@@ -228,7 +217,10 @@ export default function LoginPage() {
         </p>
       )}
 
-      <LegalLinks className="mt-6" />
+      </div>
+      <div className="bg-deep">
+        <LegalLinks className="pb-6 [&_*]:text-brand-tint!" />
+      </div>
     </main>
   );
 }

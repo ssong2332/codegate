@@ -223,7 +223,8 @@ test("[G655] 랜딩 · 로그인 · 챌린지 — 함렛 큰 제목 · 랜딩 CT
   assert.ok(landing.includes("<LegalLinks"), "법적 링크 자리(SHOW_LEGAL_LINKS)가 빠졌다");
   assert.ok(landing.includes("진짜 전화 · 문자는 오지 않습니다"), "앱 안 체험 고지가 빠졌다");
   const login = codeOnly("src/app/(auth)/login/page.tsx");
-  assert.match(login, /<DisplayTitle as="h1" size="xl"[^>]*>훈련 기록을 남기려면 로그인이 필요합니다<\/DisplayTitle>/);
+  // 디자인 개선 1차(Q4) — 제목은 가치 중심 문구 상수(`LOGIN_TITLE_LINES`)로, 화면은 첫 화면과 같은 남색 판.
+  assert.match(login, /<DisplayTitle as="h1" size="xl"[^>]*>[\s\S]*\{LOGIN_TITLE_LINES\[0\]\}[\s\S]*\{LOGIN_TITLE_LINES\[1\]\}\s*<\/DisplayTitle>/);
   assert.ok(login.includes("bg-white") && login.includes("Google로 로그인"));
   const challenge = codeOnly("src/app/challenge/create/page.tsx");
   assert.ok(challenge.includes("e2-fill-up") && challenge.includes("챌린지가 만들어졌습니다"));

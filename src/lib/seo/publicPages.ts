@@ -26,6 +26,10 @@ export const PUBLIC_PAGE_META = {
     title: `가족이 보낸 사기 예방 훈련 — ${SITE_NAME}`,
     description: "가족이 보낸 훈련 링크입니다. 로그인 없이 앱 화면 안에서 사기 전화 · 문자를 받아 보고 대처법을 확인합니다.",
   },
+  "/taste": {
+    title: `30초 맛보기 — ${SITE_NAME}`,
+    description: "로그인 없이 문자 한 통이 사기인지 골라 보고 해설을 확인하는 30초 맛보기입니다.",
+  },
   "/faq": {
     title: `자주 묻는 질문 — ${SITE_NAME}`,
     description: "진짜 전화가 오는지, 돈이 나가는지, 녹음과 사진은 어디로 가는지, 가족에게 어떻게 보내는지 답합니다.",
@@ -100,6 +104,7 @@ export const APP_ROUTE_PATHS = [
   "/session/end",
   "/session/messenger",
   "/session/play",
+  "/taste",
   "/terms",
 ] as const;
 

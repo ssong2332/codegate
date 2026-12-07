@@ -8,6 +8,21 @@ import { hasGrantedConsent } from "@/lib/consent";
 import { hasVerifiedAge } from "@/lib/age";
 import { CtaPanel, DisplayTitle, LineIcon } from "@/components/ui";
 import LegalLinks from "@/components/LegalLinks";
+import { tasteCandidates } from "@/content/drills/items";
+import {
+  DAMAGE_STAT_SOURCE_LABEL,
+  DAMAGE_STAT_SOURCE_URL,
+  DAMAGE_STAT_TEXT,
+  LANDING_GAIN_LINE,
+  LANDING_TIME_LINE,
+  SERVICE_NAME,
+  TASTE_CARD_BODY,
+  TASTE_CARD_BUTTON,
+  TASTE_CARD_TITLE,
+} from "@/lib/design/designCopy";
+
+// 승인된 맛보기 문항이 1개 이상일 때만 첫 화면에 맛보기 카드를 둔다(정적 목록 — 빌드 때 정해진다).
+const HAS_TASTE = tasteCandidates().length > 0;
 
 // 리뷰 Major 2 — "받기"가 진짜 전화 · 문자로 읽히지 않게 앱 안 체험임을 밝힌다(PSTN 없음 · 인앱 모의).
 const LANDING_STEPS = ["체험 고르기", "앱에서 전화 · 문자 체험하기", "결과와 해설 보기"] as const;
@@ -65,7 +80,7 @@ export default function Home() {
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-brand text-white">
       <header className="flex min-h-[56px] items-center gap-2 px-[22px]">
         <LineIcon name="shield" className="text-white" />
-        <p className="text-[18px] font-bold">금융사기 예방 훈련</p>
+        <p className="text-[18px] font-bold">{SERVICE_NAME}</p>
         {/* §133 · UX D-162 — 자주 묻는 질문 링크는 머리줄 오른쪽(높이 0 추가). 아래 띠에 한 줄로 두면 412×780에서 45px 넘쳤다(실측). */}
         <Link href="/faq" className="ml-auto inline-flex min-h-[48px] shrink-0 items-center px-1 text-[16px] font-semibold whitespace-nowrap text-white underline underline-offset-4">
           자주 묻는 질문
@@ -89,15 +104,41 @@ export default function Home() {
           <h2 id="landing-steps-title" className="sr-only">
             훈련 순서
           </h2>
-          <ol className="flex flex-col border-t-2 border-white/40">
+          {/* 디자인 평가 Q3 — 누를 수 없는 순서 안내이므로 굵은 구분선 · 큰 번호를 걷어 행처럼 보이지 않게 한다(글자 18px 유지). */}
+          <ol className="flex flex-col gap-1 text-[18px] text-brand-tint">
             {LANDING_STEPS.map((step, i) => (
-              <li key={step} className="flex items-center gap-[14px] border-b-2 border-white/40 py-[10px] text-[18px] font-bold">
-                <span className="w-6 font-display text-[26px] font-bold text-sand">{i + 1}</span>
-                {step}
+              <li key={step}>
+                {i + 1}. {step}
               </li>
             ))}
           </ol>
         </section>
+        {/* 디자인 평가 Q2(기획 9.1) — 몇 분 · 무엇을 얻는지. 목록은 읽기 전용(링크 아님). */}
+        <ul aria-label="훈련 안내" className="e2-rise flex flex-col gap-1.5 text-[18px] font-semibold">
+          <li className="flex items-center gap-2.5">
+            <LineIcon name="clock" size={22} className="shrink-0 text-sand" />
+            {LANDING_TIME_LINE}
+          </li>
+          <li className="flex items-start gap-2.5 [word-break:keep-all]">
+            <LineIcon name="check" size={22} className="mt-[3px] shrink-0 text-sand" />
+            {LANDING_GAIN_LINE}
+          </li>
+        </ul>
+        {/* 디자인 평가 M2(기획 9.1) — 승인된 맛보기 문항이 있을 때만 보인다(빈 기능을 홍보하지 않는다 — `HAS_TASTE`는 정적 목록에서 계산). */}
+        {HAS_TASTE && (
+          <section aria-labelledby="landing-taste-title" className="e2-rise flex items-center justify-between gap-3 rounded-[8px] bg-deep p-4">
+            <div>
+              <h2 id="landing-taste-title" className="text-[18px] font-bold">{TASTE_CARD_TITLE}</h2>
+              <p className="text-[18px] text-brand-tint">{TASTE_CARD_BODY}</p>
+            </div>
+            <Link
+              href="/taste"
+              className="inline-flex min-h-[48px] shrink-0 items-center rounded-[8px] border-[1.5px] border-white bg-transparent px-4 text-[17px] font-semibold text-white"
+            >
+              {TASTE_CARD_BUTTON}
+            </Link>
+          </section>
+        )}
       </div>
       {/* UX D-144(§103) — 412×780(주소창 보임)에서 법적 고지 줄까지 한 화면에 들게 위 여백을 조금 줄였다(넘침 9 → 0). */}
       <CtaPanel
@@ -109,6 +150,18 @@ export default function Home() {
         훈련 시작하기
       </CtaPanel>
       <div className="bg-deep">
+        {/* 디자인 평가 M1 — 출처 달린 피해 수치 1줄(원문 그대로 · 운영 주체 표기 없음). 출처는 새 창으로 연다. */}
+        <p className="px-[22px] pt-4 text-[16px] leading-[1.6] text-brand-tint [word-break:keep-all]">
+          {DAMAGE_STAT_TEXT} —{" "}
+          <a
+            href={DAMAGE_STAT_SOURCE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center font-semibold text-white underline underline-offset-4"
+          >
+            {DAMAGE_STAT_SOURCE_LABEL}
+          </a>
+        </p>
         <LegalLinks className="pb-6 [&_*]:text-brand-tint!" />
       </div>
     </main>

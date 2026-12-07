@@ -1,0 +1,161 @@
+// 디자인 개선 1차(docs/research/design-review-2026-12.md Q1 ~ Q5 · M1 · M2) 시험 —
+// 문구 원문 · 리포트 주 버튼 경우표 P1 ~ P3 · 첫 화면 맛보기 카드 숨김 · /taste 배선 · 로그인 배치 · 이름 하나.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { tasteCandidates, pickTasteItem, type DrillItem } from "../../content/drills/items.ts";
+import { resolveRewindEntry } from "../rewind/rewindEntry.ts";
+import { reportPrimaryAction, resolveResultCard, type ResultCardInput } from "../report/resultCard.ts";
+import { APP_ROUTE_PATHS, PUBLIC_PAGE_META, isKnownAppPath } from "../seo/publicPages.ts";
+import { INFO_PATHS, isAnonymousOutsideRecipientFlow } from "../auth/anonymousScope.ts";
+import {
+  DAMAGE_STAT_SOURCE_LABEL,
+  DAMAGE_STAT_SOURCE_URL,
+  DAMAGE_STAT_TEXT,
+  LANDING_GAIN_LINE,
+  LANDING_TIME_LINE,
+  SERVICE_NAME,
+  TASTE_COPY,
+} from "./designCopy.ts";
+
+const read = (f: string) => readFileSync(f, "utf8");
+const codeOnly = (f: string) => read(f).replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\/[^\n]*/g, "");
+
+const ITEM: DrillItem = {
+  id: "dr-test1",
+  kind: "sms",
+  sender: "070-0000-0000",
+  body: "시험용 문자",
+  answer: "scam",
+  signals: ["a", "b"],
+  explanation: "x",
+  source: { kind: "original" },
+  reviewStatus: "approved",
+  reviewedBy: "t",
+  reviewedAt: "2026-12-07",
+  tasteEligible: true,
+};
+
+test("[DC1] 문구 원문 — 통계는 사용자 확정 그대로 · 출처 주소 · 소요 시간 · 얻는 것", () => {
+  assert.equal(DAMAGE_STAT_TEXT, "2025년 1~11월 보이스피싱 피해액 1조 1,330억 원, 21,588건");
+  assert.equal(DAMAGE_STAT_SOURCE_LABEL, "출처: 금융위원회(2025.12.30)");
+  assert.equal(DAMAGE_STAT_SOURCE_URL, "https://www.fsc.go.kr/no010101/85959");
+  assert.equal(LANDING_TIME_LINE, "한 판 약 3~5분");
+  assert.equal(LANDING_GAIN_LINE, "끝나면: 막아낸 수법과 속을 뻔한 순간을 짚어 드려요");
+  // 금지 문구(OQ-5 · X7) — 화면 문구 전부에서 점수 · 등급 · 완벽 · 이제 안전 0.
+  const all = JSON.stringify(TASTE_COPY) + LANDING_GAIN_LINE;
+  assert.ok(!/점수|등급|완벽|이제 안전/.test(all));
+});
+
+test("[DC2] 첫 화면 — 2줄 · 출처 링크 · 순서 안내는 누르는 행처럼 안 보임 · 360×640 숨김 클래스 유지", () => {
+  const page = read("src/app/page.tsx");
+  const code = codeOnly("src/app/page.tsx");
+  assert.ok(code.includes("{LANDING_TIME_LINE}") && code.includes("{LANDING_GAIN_LINE}"));
+  assert.ok(code.includes("{DAMAGE_STAT_TEXT}"));
+  assert.match(code, /<a\s+href=\{DAMAGE_STAT_SOURCE_URL\}\s+target="_blank"\s+rel="noopener noreferrer"/);
+  assert.ok(page.includes('className="landing-steps e2-rise"'));
+  const steps = code.match(/<ol[\s\S]*?<\/ol>/)?.[0] ?? "";
+  assert.ok(steps && !/border-b-2|border-t-2|font-bold|font-display/.test(steps), "순서 안내가 다시 굵은 행처럼 그려진다");
+  assert.ok(!/운영 주체|운영자|주관/.test(code), "운영 주체 표기는 두지 않는다(사용자 결정)");
+});
+
+test("[DC3] 첫 화면 맛보기 카드 — 승인 + 맛보기 문항이 있을 때만(0개 · draft · 맛보기 불가면 숨김)", () => {
+  const code = codeOnly("src/app/page.tsx");
+  assert.ok(code.includes("const HAS_TASTE = tasteCandidates().length > 0;"));
+  assert.ok(/\{HAS_TASTE && \(\s*<section/.test(code), "카드가 HAS_TASTE 밖에 있다");
+  assert.equal(tasteCandidates([]).length, 0);
+  assert.equal(tasteCandidates([{ ...ITEM, reviewStatus: "draft" }]).length, 0);
+  assert.equal(tasteCandidates([{ ...ITEM, tasteEligible: false }]).length, 0);
+  assert.equal(tasteCandidates([ITEM]).length, 1);
+  assert.equal(pickTasteItem([], () => 0), null);
+});
+
+test("[DC4] /taste — 공개 · 저장 0 · 연령 판정 재사용 · 승인 문항만 · 준비 중 상태 · 색 단독 금지", () => {
+  const code = codeOnly("src/app/taste/page.tsx");
+  assert.ok(code.includes("resolveAgeGateDecision(isAtLeast14)"));
+  assert.ok(code.includes("pickTasteItem()"));
+  assert.ok(code.includes("{C.preparing}") && TASTE_COPY.preparing === "지금은 맛보기를 준비 중이에요");
+  assert.ok(code.includes('setStep(picked ? "question" : "preparing")'), "문항 0개일 때 준비 중으로 가지 않는다");
+  assert.ok(!/firebase|@\/lib\/api|fetch\(|localStorage|sessionStorage|useCurrentUser/.test(code), "저장 · 호출 · 로그인 의존이 있다");
+  assert.ok(code.includes('LineIcon name={correct ? "check" : "alert"}'), "정답 · 오답이 아이콘 없이 색만으로 갈린다");
+  assert.ok(code.includes('aria-live="polite"') && code.includes("headingRef.current?.focus()"));
+  // 라우트 등록 — 공개 · 알려진 앱 경로 · 익명도 열림 · 검색 제목.
+  assert.ok((APP_ROUTE_PATHS as readonly string[]).includes("/taste") && isKnownAppPath("/taste"));
+  assert.ok((INFO_PATHS as readonly string[]).includes("/taste"));
+  assert.equal(isAnonymousOutsideRecipientFlow(true, "/taste"), false);
+  assert.ok(PUBLIC_PAGE_META["/taste"].title.endsWith(SERVICE_NAME));
+  assert.match(codeOnly("src/app/taste/layout.tsx"), /PUBLIC_PAGE_META\["\/taste"\]/);
+});
+
+test("[DC5] 리포트 주 버튼 경우표 P1 ~ P3 — 주 버튼은 언제나 하나", () => {
+  const base: ResultCardInput = {
+    reportStatus: "ready",
+    tacticsUsed: ["인증번호 요구", "신원정보 직접 요구"],
+    deceivedMoments: [],
+    isChallengeSession: false,
+    afterForcedReplay: false,
+    unanswered: false,
+  };
+  const card = (patch: Partial<ResultCardInput>) => resolveResultCard({ ...base, ...patch }, resolveRewindEntry);
+  const moment = [{ tactic: "인증번호 요구" }];
+  // P1 — 카드 + 다음 할 일(C5 되감기 · C6 모두 막아냄)
+  assert.equal(reportPrimaryAction(card({ deceivedMoments: moment }), true), "card");
+  assert.equal(reportPrimaryAction(card({}), false), "card");
+  // P2 — 카드 없음 + 되감기 available
+  assert.equal(reportPrimaryAction(card({ reportStatus: "pending" }), true), "rewind");
+  assert.equal(reportPrimaryAction(card({ tacticsUsed: [] }), true), "rewind");
+  // P3 — 카드 없음 + 되감기 없음
+  assert.equal(reportPrimaryAction(card({ reportStatus: "error" }), false), "scenarios");
+  assert.equal(reportPrimaryAction(card({ isChallengeSession: true }), false), "scenarios");
+  // 한 번에 주 버튼 둘이 되는 입력 조합이 없다(카드 next 있음 ∧ 아래도 primary 인 경우 0).
+  for (const status of ["pending", "ready", "error"] as const) {
+    for (const moments of [[], moment]) {
+      for (const rewind of [true, false]) {
+        const view = card({ reportStatus: status, deceivedMoments: moments });
+        const a = reportPrimaryAction(view, rewind);
+        const primaries = [a === "card", a === "rewind" && rewind, a === "scenarios"].filter(Boolean).length;
+        assert.equal(primaries, 1, `${status}/${moments.length}/${rewind}`);
+      }
+    }
+  }
+});
+
+test("[DC6] 리포트 화면 배선 — 하단 primary는 경우표로만 · 기존 버튼 전부 남음 · 카드 버튼이 주", () => {
+  const code = codeOnly("src/app/report/page.tsx");
+  assert.ok(code.includes("const primaryAction = reportPrimaryAction(resultCard, rewindEntry === \"available\");"));
+  assert.ok(code.includes('variant={primaryAction === "rewind" ? "primary" : "secondary"}'));
+  assert.ok(code.includes('variant={primaryAction === "scenarios" ? "primary" : "secondary"}'));
+  assert.equal((code.match(/variant="primary"/g) ?? []).length, 1, "고정 primary는 카드 버튼 하나뿐");
+  for (const label of ["그 순간 다시 해보기", "대화 되짚어보기(리플레이 해설)", "내가 속았던 순간 모아보기", "다른 시나리오 훈련하기", "히스토리 보기", "처음으로"]) {
+    assert.ok(code.includes(label), `지운 버튼: ${label}`);
+  }
+  assert.ok(/<details[\s\S]*더 보기[\s\S]*<\/details>/.test(code));
+  // 종료 화면 — 한 상태에 주 버튼 하나(다시 시도 / 대화 되짚어보기 / 리포트 보기는 서로 다른 상태 · 챌린지 분기).
+  const end = codeOnly("src/app/session/end/page.tsx");
+  assert.equal((end.match(/variant="primary"/g) ?? []).length, 3);
+  assert.ok(/challenge \? \(\s*<Button type="button" variant="primary" onClick=\{handleViewReplay\}>[\s\S]*?\) : \(\s*<Button type="button" variant="primary" onClick=\{handleViewReport\}>/.test(end));
+});
+
+test("[DC7] 로그인 — 남색 판 · 처음으로 링크 · Google 버튼 모양 유지 · 360×640 넘침 원인 제거", () => {
+  const code = codeOnly("src/app/(auth)/login/page.tsx");
+  assert.match(code, /<main className="[^"]*bg-brand text-white"/);
+  assert.match(code, /<Link href="\/"[^>]*>\s*<span aria-hidden="true">←<\/span>\s*\{LOGIN_BACK_LABEL\}/);
+  assert.ok(code.includes("{LOGIN_TITLE_LINES[0]}") && code.includes("{LOGIN_TITLE_LINES[1]}"));
+  assert.ok(!/pt-16|max-h-\[256px\]|h-\[72px\] w-\[72px\]/.test(code), "넘침을 만든 위쪽 여백 · 아이콘 칸이 되살아났다");
+  // Google 버튼 — 흰 바탕 · 테두리 · 4색 로고 · 라벨 그대로(브랜드 지침 원문 확인 전).
+  assert.ok(code.includes("bg-white") && code.includes("border-[1.5px] border-line-strong") && code.includes("Google로 로그인"));
+  assert.equal((code.match(/fill="#(?:EA4335|4285F4|FBBC05|34A853)"/g) ?? []).length, 4);
+  assert.ok(code.includes("ANONYMOUS_LOGIN_NOTICE") && code.includes('role="alert"'));
+  // 첫 화면 → 로그인 전환 단절 제거: 같은 판 색 · 같은 법적 링크 줄.
+  assert.ok(code.includes("bg-sand") && code.includes("<LegalLinks"));
+});
+
+test("[DC8] 이름 하나 — 탭 제목 · 머리줄 · 공유 · 매니페스트가 같은 이름으로 시작한다", () => {
+  const layout = read("src/app/layout.tsx");
+  const title = layout.match(/const SITE_TITLE = "([^"]+)";/)?.[1] ?? "";
+  assert.ok(title.startsWith(SERVICE_NAME), title);
+  assert.ok(!/백신|AI 금융사기/.test(title));
+  assert.ok(layout.includes(`siteName: "${SERVICE_NAME}"`));
+  assert.ok(read("src/app/manifest.ts").includes(`name: "${SERVICE_NAME}"`));
+  assert.ok(codeOnly("src/app/page.tsx").includes("{SERVICE_NAME}"));
+});

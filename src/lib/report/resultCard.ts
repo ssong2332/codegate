@@ -127,3 +127,17 @@ export function resolveResultCard(input: ResultCardInput, resolveRewindEntry: Re
     next: { kind: "scenarios", label: RESULT_CARD_NEXT_SCENARIOS },
   };
 }
+
+// 디자인 평가 Q1 — 리포트에서 주(남색) 버튼은 **하나만**이다. 위에서 먼저 매치:
+// | 행 | 조건 | 주 버튼 | 나머지 |
+// |---|---|---|---|
+// | P1 | 결과 카드에 다음 할 일이 있다(C5 되감기 available · C6) | `card` — 카드 안 "다음 할 일" 버튼 | 아래 되감기 · 다른 시나리오 = 보조 |
+// | P2 | 카드 없음(C1 ~ C4) · 되감기 available | `rewind` — 아래 "그 순간 다시 해보기" | 다른 시나리오 = 보조 |
+// | P3 | 카드 없음 · 되감기 없음 | `scenarios` — 아래 "다른 시나리오 훈련하기" | — |
+export type ReportPrimaryAction = "card" | "rewind" | "scenarios";
+
+export function reportPrimaryAction(card: ResultCardView, rewindAvailable: boolean): ReportPrimaryAction {
+  if (card.kind === "result" && card.next !== null) return "card"; // P1
+  if (rewindAvailable) return "rewind"; // P2
+  return "scenarios"; // P3
+}

@@ -44,6 +44,7 @@ const ALL_ROUTES = [
   "/clone/wait",
   "/contact",
   "/faq", // §133 자주 묻는 질문
+  "/taste", // 디자인 개선 1차 — 30초 맛보기(공개)
   "/grade",
   "/history",
   "/me",
