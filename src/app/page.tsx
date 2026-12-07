@@ -8,6 +8,7 @@ import { hasGrantedConsent } from "@/lib/consent";
 import { hasVerifiedAge } from "@/lib/age";
 import { CountUp, CtaPanel, DisplayTitle, LineIcon, Reveal } from "@/components/ui";
 import LegalLinks from "@/components/LegalLinks";
+import CallTrailer from "@/components/CallTrailer";
 import { tasteCandidates } from "@/content/drills/items";
 import {
   DAMAGE_AMOUNT_EOK,
@@ -84,8 +85,9 @@ export default function Home() {
   const wrap = "mx-auto w-full max-w-3xl px-[22px]";
   return (
     <main className="flex w-full flex-col bg-brand text-white">
-      {/* 1 히어로 — 360×640에서도 시작 버튼이 첫 화면 안(높이 실측). 종전 3단계 목록은 아래 섹션 3으로 옮겼다. */}
-      <section aria-labelledby="landing-hero-title" className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
+      {/* 1 히어로 — 시안 A 체험 예고편형(사용자 결정 2026-12-07). 모바일: 제목 → 휴대폰 예고편 → 시작 판(360×640에서도 첫 화면 안 · 실측).
+          넓은 화면: 왼쪽 글 · 오른쪽 휴대폰(2단 정식 배치는 다음 작업). 소개 문장은 모바일에서 히어로 바로 아래 칸으로 내린다. */}
+      <section aria-labelledby="landing-hero-title" className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col">
         <header className="flex min-h-[56px] items-center gap-2 px-[22px]">
           <LineIcon name="shield" className="text-white" />
           <p className="text-[18px] font-bold">{SERVICE_NAME}</p>
@@ -94,43 +96,55 @@ export default function Home() {
             자주 묻는 질문
           </Link>
         </header>
-        <div className="relative flex flex-1 flex-col gap-5 px-[22px] pt-3">
-          <span className="e2-rise self-start bg-sand px-[10px] py-1 text-[16px] font-bold text-ink">연습용 · 실제 돈은 오가지 않습니다</span>
-          {/* 울리는 전화 — 장식(읽지 않음) · 제목 오른쪽에 겹쳐 높이 0 추가. 고리는 기존 통화 화면 맥동(reduced-motion이면 멈춤). */}
-          <div aria-hidden="true" className="pointer-events-none absolute top-16 right-[22px] grid size-[76px] place-items-center sm:size-[96px]">
-            <span className="call-ring-pulse absolute inset-0 rounded-full border-2 border-sand" />
-            <span className="call-ring-pulse absolute inset-0 rounded-full border-2 border-sand [animation-delay:1s]" />
-            <span className="relative grid size-full place-items-center rounded-full bg-sand text-ink">
-              <LineIcon name="phone" size={34} />
-            </span>
+        <div className="flex flex-1 flex-col gap-3 px-[22px] pt-1 md:grid md:grid-cols-[1fr_auto] md:items-center md:gap-12">
+          <div className="flex flex-col gap-4">
+            <DisplayTitle as="h1" size="lg" className="e2-rise md:text-[46px]! md:leading-[1.2]!">
+              <span id="landing-hero-title">
+                사기 전화,
+                <br />
+                미리 한 번 받아 보세요
+              </span>
+            </DisplayTitle>
+            <div className="hidden flex-col gap-4 md:flex">
+              <span className="self-start bg-sand px-[10px] py-1 text-[16px] font-bold text-ink">연습용 · 실제 돈은 오가지 않습니다</span>
+              <p className="text-[19px] leading-[1.65] text-brand-tint [word-break:keep-all]">
+                AI가 사기범 역할을 맡아 앱 화면 안에서 전화와 문자를 재현합니다(진짜 전화 · 문자는 오지 않습니다). 끝나면 어디서 속을 뻔했는지 짚어 드립니다.
+              </p>
+              {/* 디자인 평가 Q2(기획 9.1) — 몇 분 · 무엇을 얻는지. 목록은 읽기 전용(링크 아님). */}
+              <ul aria-label="훈련 안내" className="flex flex-col gap-1.5 text-[18px] font-semibold">
+                <li className="flex items-center gap-2.5">
+                  <LineIcon name="clock" size={22} className="shrink-0 text-sand" />
+                  {LANDING_TIME_LINE}
+                </li>
+                <li className="flex items-start gap-2.5 [word-break:keep-all]">
+                  <LineIcon name="check" size={22} className="mt-[3px] shrink-0 text-sand" />
+                  {LANDING_GAIN_LINE}
+                </li>
+              </ul>
+            </div>
           </div>
-          <DisplayTitle as="h1" size="xl" className="e2-rise">
-            <span id="landing-hero-title">
-              사기 전화,
-              <br />
-              미리 한 번
-              <br />
-              받아 보세요
-            </span>
-          </DisplayTitle>
-          <p className="e2-rise text-[18px] leading-[1.65] text-brand-tint [word-break:keep-all]">
-            AI가 사기범 역할을 맡아 앱 화면 안에서 전화와 문자를 재현합니다(진짜 전화 · 문자는 오지 않습니다). 끝나면 어디서 속을 뻔했는지 짚어 드립니다.
-          </p>
-          {/* 디자인 평가 Q2(기획 9.1) — 몇 분 · 무엇을 얻는지. 목록은 읽기 전용(링크 아님). */}
-          <ul aria-label="훈련 안내" className="e2-rise flex flex-col gap-1.5 text-[18px] font-semibold">
-            <li className="flex items-center gap-2.5">
-              <LineIcon name="clock" size={22} className="shrink-0 text-sand" />
-              {LANDING_TIME_LINE}
-            </li>
-            <li className="flex items-start gap-2.5 [word-break:keep-all]">
-              <LineIcon name="check" size={22} className="mt-[3px] shrink-0 text-sand" />
-              {LANDING_GAIN_LINE}
-            </li>
-          </ul>
+          <CallTrailer className="w-full md:w-[340px]" />
         </div>
-        <CtaPanel className="mt-4" href="/login" noteTone="deep" note="가족에게 받은 훈련 링크가 있나요? 그 링크를 다시 눌러 주세요.">
+        <CtaPanel className="mt-4" href="/login" noteTone="deep" note="연습용 · 실제 돈은 오가지 않습니다. 받은 훈련 링크가 있다면 그 링크를 다시 눌러 주세요.">
           훈련 시작하기
         </CtaPanel>
+      </section>
+
+      {/* 1-b 모바일 소개 — 히어로에 못 넣은 소개 문장 · 시간 · 얻는 것(넓은 화면은 히어로 왼쪽에 이미 있다). */}
+      <section aria-label="훈련 소개" className="mx-auto w-full max-w-3xl px-[22px] pt-10 pb-4 md:hidden">
+        <p className="text-[18px] leading-[1.65] text-brand-tint [word-break:keep-all]">
+          AI가 사기범 역할을 맡아 앱 화면 안에서 전화와 문자를 재현합니다(진짜 전화 · 문자는 오지 않습니다). 끝나면 어디서 속을 뻔했는지 짚어 드립니다.
+        </p>
+        <ul aria-label="훈련 안내" className="mt-3 flex flex-col gap-1.5 text-[18px] font-semibold">
+          <li className="flex items-center gap-2.5">
+            <LineIcon name="clock" size={22} className="shrink-0 text-sand" />
+            {LANDING_TIME_LINE}
+          </li>
+          <li className="flex items-start gap-2.5 [word-break:keep-all]">
+            <LineIcon name="check" size={22} className="mt-[3px] shrink-0 text-sand" />
+            {LANDING_GAIN_LINE}
+          </li>
+        </ul>
       </section>
 
       {/* 2 숫자 띠 — 출처 달린 피해 수치(원문 그대로 · 다른 수치 0). 큰 숫자는 세는 모션(aria-hidden) · 스크린리더는 원문 한 문장만. */}
