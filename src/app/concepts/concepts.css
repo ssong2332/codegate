@@ -1,0 +1,74 @@
+/* [시안 · 병합 금지] 첫 화면 시안 전용 모션. transform · opacity만 · 한 번만 돈다 · reduced-motion이면 전부 끈다. */
+
+/* 시안 A 예고편 — 바탕 상태가 마지막 장면이다(애니메이션이 없으면 대사 · 짚음이 다 보이고 수신 화면은 숨김). */
+.ct-ring {
+  opacity: 0;
+  visibility: hidden;
+  animation: ct-ring-out 2.8s ease both;
+}
+@keyframes ct-ring-out {
+  0%,
+  88% {
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.ct-pulse {
+  animation: ct-pulse 1.4s cubic-bezier(0.25, 0.6, 0.35, 1) 2;
+}
+@keyframes ct-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.ct-in {
+  animation: ct-in 0.5s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+.ct-line-1 {
+  animation-delay: 3.1s;
+}
+.ct-line-2 {
+  animation-delay: 5.4s;
+}
+.ct-callout {
+  animation-delay: 7.6s;
+}
+@keyframes ct-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.ct-paused,
+.ct-paused * {
+  animation-play-state: paused !important;
+}
+
+/* 시안 C — 큰 숫자 아래 가는 줄이 한 번 그어진다. */
+.cc-rule {
+  transform-origin: left;
+  animation: cc-rule 1.2s cubic-bezier(0.32, 0.72, 0, 1) 0.3s backwards;
+}
+@keyframes cc-rule {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-ring,
+  .ct-pulse,
+  .ct-in,
+  .cc-rule {
+    animation: none !important;
+  }
+}
