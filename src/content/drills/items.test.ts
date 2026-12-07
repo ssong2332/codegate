@@ -106,3 +106,15 @@ test("맛보기 — tasteEligible인 승인 문항에서만 · 후보 없으면 
   assert.equal(pickTasteItem(items, () => 0.999)?.id, "dr-a002");
   assert.equal(pickTasteItem([item({ tasteEligible: false })]), null);
 });
+
+test("PR-2 초안 — 30개 전부 draft · 공식 출처 · scam/safe 섞임 · 맛보기 후보 5 ~ 8", () => {
+  const drafts = DRILL_ITEMS.filter((i) => i.id !== "dr-0001");
+  assert.equal(drafts.length, 30);
+  assert.ok(drafts.every((i) => i.reviewStatus === "draft"), "검수 전 문항은 draft만");
+  // scam = 수법을 본뜬 문항이라 확인한 공식 출처 필수 · safe는 그 행동을 직접 말한 자료가 있을 때만 real(나머지 original)
+  assert.ok(drafts.filter((i) => i.answer === "scam").every((i) => i.source.kind === "real"), "scam 초안마다 확인한 출처");
+  assert.equal(drafts.filter((i) => i.answer === "scam").length, 20);
+  assert.equal(drafts.filter((i) => i.answer === "safe").length, 10);
+  const taste = drafts.filter((i) => i.tasteEligible).length;
+  assert.ok(taste >= 5 && taste <= 8, `맛보기 후보 ${taste}`);
+});
