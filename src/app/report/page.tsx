@@ -33,6 +33,7 @@ import { parseMomentSeconds } from "@/lib/design/e2Layout";
 import { compareTimelineEntries } from "@/lib/report/timelineOrder";
 import PageToc, { type PageTocEntry } from "@/components/PageToc";
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
+import { RESULT_CARD_TITLE, resolveResultCard, type ResultCardView } from "@/lib/report/resultCard";
 import { buildStageNotice, type ReportStage } from "@/lib/report/stageNotice";
 import { buildRouteSummaryLine, readRouteSummary, type RouteSummaryView } from "@/lib/report/routeSummaryCopy";
 import {
@@ -465,6 +466,18 @@ export default function ReportPage() {
     isChallengeSession,
     afterForcedReplay: false,
   });
+  // 반복학습 기획 9.4(PR-7) — 맨 위 "이번 훈련 결과" 카드. 값은 위 리포트 필드만(저장 0) · 판정은 `resultCard.ts` 경우표.
+  const resultCard = resolveResultCard(
+    {
+      reportStatus: "ready",
+      tacticsUsed: report.tacticsUsed,
+      deceivedMoments: report.deceivedMoments,
+      isChallengeSession,
+      afterForcedReplay: false,
+      unanswered,
+    },
+    resolveRewindEntry,
+  );
   // T84 — 의도된 단계가 2개 미만이면 null이라 기존 단일 표면 리포트는 한 글자도 바뀌지 않는다.
   const stageNotice = buildStageNotice(report.stages, messengerSurface);
   const goToRewind = (momentIndex: number) => {
@@ -571,6 +584,13 @@ export default function ReportPage() {
           <h2 id="under14-notice-title" className="text-lg font-bold text-ink">이용 연령 안내</h2>
           <p className="mt-1 text-lg leading-relaxed text-ink-sub">{under14Notice}</p>
         </section>
+      )}
+
+      {resultCard.kind !== "hidden" && (
+        <ReportResultCard
+          view={resultCard}
+          onNext={(kind) => (kind === "rewind" ? goToRewind(0) : router.push("/scenarios"))}
+        />
       )}
 
       {/* AC-009: 한 번도 속지 않은 경우 이를 명시(요약 카드 상단, 색이 아닌 텍스트로). */}
@@ -1226,6 +1246,52 @@ function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
       <p className="text-lg font-bold leading-relaxed text-brand">{copy.action}</p>
       <p className="text-lg leading-relaxed text-ink-sub">{copy.explanation}</p>
       <p className="text-base leading-relaxed text-ink-sub">{copy.tail}</p>
+    </section>
+  );
+}
+
+/**
+ * 반복학습 기획 9.4(PR-7) — 리포트 맨 위 결과 카드. 표시 판정은 `resultCard.ts`(경우표 C1 ~ C6)가 하고 여기서는 그리기만 한다.
+ * 막대는 장식(`aria-hidden`) — 정보는 숫자 글자가 담고, 스크린리더에는 "막아낸 수법 5개 중 3개"로 읽힌다.
+ * 다음 할 일은 카드 안 1개뿐 — 아래 기존 끝 버튼 5개는 그대로다.
+ */
+function ReportResultCard({
+  view,
+  onNext,
+}: {
+  view: Exclude<ResultCardView, { kind: "hidden" }>;
+  onNext: (kind: "rewind" | "scenarios") => void;
+}) {
+  if (view.kind === "pending") {
+    return (
+      <section aria-labelledby="report-result-title" aria-busy="true" className="mx-5 mt-4 rounded-[8px] border border-line bg-white p-[18px]">
+        <h2 id="report-result-title" className="text-lg font-bold text-ink">{RESULT_CARD_TITLE}</h2>
+        <LoadingStatus label={view.label} />
+      </section>
+    );
+  }
+  const barPercent = view.total > 0 ? Math.round((view.blocked / view.total) * 100) : 0;
+  return (
+    <section aria-labelledby="report-result-title" className="mx-5 mt-4 rounded-[8px] border border-line bg-white p-[18px]">
+      <h2 id="report-result-title" className="text-lg font-bold text-ink">{RESULT_CARD_TITLE}</h2>
+      <p className="mt-2 text-[28px] font-bold leading-[1.2] text-ink">
+        <span aria-hidden="true">{view.headline}</span>
+        <span className="sr-only">{view.spokenHeadline}</span>
+      </p>
+      <div aria-hidden="true" className="mt-2 h-2 w-full overflow-hidden rounded-full bg-line">
+        <div className="h-full bg-success" style={{ width: `${barPercent}%` }} />
+      </div>
+      <p className="mt-2 text-lg leading-relaxed text-ink-sub">{view.detail}</p>
+      {view.next && (
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="text-lg font-bold text-ink">다음 할 일</p>
+          <div className="mt-2">
+            <Button type="button" variant="secondary" onClick={() => onNext(view.next!.kind)}>
+              {view.next.label}
+            </Button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
