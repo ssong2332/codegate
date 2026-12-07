@@ -100,3 +100,32 @@ test("UX-03 — 문의 화면의 운영자 이메일 줄은 mailto: 링크로 �
   assert.match(view, /<a href=\{parts\.href\}/);
   assert.match(view, /<li key=\{item\}>\{withMailtoLink\(item\)\}<\/li>/);
 });
+
+// 점검표 2026-12-07 1 · 3 · 14 — 방침이 코드의 실제 외부 전달 · 저장소 · 가림 범위와 맞는다.
+test("방침 4항에 코드로 확인한 처리 업체가 모두 있고 확인 못 한 칸은 '확인 중'이다", () => {
+  const sec = PRIVACY_POLICY.sections.find((s) => s.heading.startsWith("4."))!;
+  const text = [...(sec.paragraphs ?? []), ...(sec.items ?? [])].join("\n");
+  for (const vendor of ["Anthropic", "Modal", "Groq", "ElevenLabs", "Gemini", "Text-to-Speech", "Google Fonts", "jsDelivr", "Firebase"]) {
+    assert.ok(text.includes(vendor), `${vendor} 누락`);
+  }
+  assert.doesNotMatch(text, /확정 후 보완/);
+  assert.match(text, /확인 중/);
+  // 근거 소스가 실재한다(업체를 지어내지 않는다).
+  assert.match(readFileSync("functions/src/llm/claudeClient.ts", "utf8"), /@anthropic-ai\/sdk/);
+  assert.match(readFileSync("functions/src/voice/gsvProvider.ts", "utf8"), /signedReadUrl/);
+  assert.match(readFileSync("src/app/globals.css", "utf8"), /jsdelivr[\s\S]*fonts\.googleapis/);
+});
+
+test("7항 저장소 목록 · 가림 범위 문구가 코드와 맞는다", () => {
+  const sec = PRIVACY_POLICY.sections.find((s) => s.heading.startsWith("7."))!;
+  const text = [...(sec.paragraphs ?? []), ...(sec.items ?? [])].join("\n");
+  assert.match(text, /localStorage/);
+  assert.match(text, /sessionStorage/);
+  assert.match(text, /거부/);
+  const one = PRIVACY_POLICY.sections.find((s) => s.heading.startsWith("1."))!;
+  assert.match((one.items ?? []).join("\n"), /이름이나 말로 풀어 쓴 숫자는 가리지 못합니다/);
+  // 실제 가림 패턴(이메일 · 주민번호 · 전화 · 계좌형)에 이름 패턴은 없다.
+  const g = readFileSync("functions/src/guardrails/index.ts", "utf8");
+  assert.match(g, /EMAIL_PATTERN[\s\S]*RRN_PATTERN[\s\S]*PHONE_PATTERN[\s\S]*ACCOUNT_PATTERN/);
+  assert.doesNotMatch(g, /NAME_PATTERN/);
+});
