@@ -44,6 +44,9 @@ import {
   resolveConsentFailureView,
 } from "@/lib/challenge";
 import { Banner, Button, LoadingDots, LoadingStatus } from "@/components/ui";
+import CollectionNoticeBox from "@/components/CollectionNoticeBox";
+import { RECIPIENT_COLLECTION_NOTICE } from "@/lib/consent/collectionNotice";
+import { AGE_BLOCKED_BODY, AGE_BLOCKED_TITLE, MIN_AGE, resolveAgeGateDecision } from "@/lib/age/resolveAgeGateDecision";
 import { CHALLENGE_INVALID_LINK_MESSAGE, classifyLoadError } from "@/lib/loaderror/loadErrorView";
 
 // T181 C5(UX v1.27 D-75) — "completed" = UX-021 Error (c) 완료 안내(체험이 끝난 훈련의 링크 재진입).
@@ -70,6 +73,9 @@ export default function ChallengeJoinPage() {
   // (근거 없는 표기 금지 — 서버가 확정값을 줄 때만 화면에 나타난다).
   const [difficultyLevel, setDifficultyLevel] = useState<DifficultyLevel | null>(null);
   const [consenting, setConsenting] = useState(false);
+  // 점검표 U3 — 들어가기 전 만 14세 이상 확인(받는 분 자기신고). 미만이라고 밝히면 연령 확인 화면과 같은 차단 안내로 끝난다.
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [ageBlocked, setAgeBlocked] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
 
   const [showReportForm, setShowReportForm] = useState(false);
@@ -164,7 +170,7 @@ export default function ChallengeJoinPage() {
   };
 
   const handleConsent = async () => {
-    if (!token || consenting) return;
+    if (!token || consenting || !ageConfirmed) return;
     setConsentError(null);
     setConsenting(true);
     // §143.22 — 동의와 나란히 서버 상태를 다시 확인한다(멈췄거나 오래된 '준비 완료'만 · 진행 중이면 그대로).
@@ -231,6 +237,18 @@ export default function ChallengeJoinPage() {
         onReady={() => router.push("/session/play")}
         onExit={() => router.push("/")}
       />
+    );
+  }
+
+  if (ageBlocked) {
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
+        <p role="alert" className="flex items-center gap-2 text-lg font-semibold text-danger">
+          <span aria-hidden="true">⚠</span>
+          <span>{AGE_BLOCKED_TITLE}</span>
+        </p>
+        <p className="text-lg text-ink-sub">{AGE_BLOCKED_BODY}</p>
+      </main>
     );
   }
 
@@ -335,12 +353,12 @@ export default function ChallengeJoinPage() {
     channel === "messenger"
       ? [
           "지금부터 받는 메시지(카톡·문자)는 실제가 아닌 훈련입니다.",
-          "실제로 돈이나 개인정보가 오가지 않습니다.",
+          "실제로 돈이 오가지 않습니다. 실제 계좌번호·비밀번호는 말하거나 입력하지 마세요.",
           "대화 중 언제든 끊을 수 있습니다.",
         ]
       : [
           "지금부터 받는 전화·문자는 실제가 아닌 훈련입니다.",
-          "실제로 돈이나 개인정보가 오가지 않습니다.",
+          "실제로 돈이 오가지 않습니다. 실제 계좌번호·비밀번호는 말하거나 입력하지 마세요.",
           "통화 중 언제든 끊을 수 있습니다.",
         ];
 
@@ -399,6 +417,27 @@ export default function ChallengeJoinPage() {
         </div>
       </header>
 
+      <CollectionNoticeBox notice={RECIPIENT_COLLECTION_NOTICE} />
+
+      <div className="flex flex-col gap-2">
+        <label className="flex cursor-pointer select-none items-start gap-3 py-1">
+          <input
+            type="checkbox"
+            checked={ageConfirmed}
+            onChange={(event) => setAgeConfirmed(event.target.checked)}
+            className="mt-0.5 h-8 w-8 shrink-0 rounded-[10px] accent-brand"
+          />
+          <span className="text-[18px] font-semibold leading-[1.5] text-ink">만 {MIN_AGE}세 이상입니다.</span>
+        </label>
+        <button
+          type="button"
+          onClick={() => setAgeBlocked(resolveAgeGateDecision(false) === "blocked")}
+          className="min-h-[48px] w-fit rounded-lg px-2 text-left text-[15px] font-semibold text-ink-sub underline hover:bg-neutral-tint"
+        >
+          만 {MIN_AGE}세 미만이에요
+        </button>
+      </div>
+
       {consentError && (
         <p role="alert" className="flex items-center gap-2 text-lg text-danger">
           <span aria-hidden="true">⚠</span>
@@ -407,7 +446,7 @@ export default function ChallengeJoinPage() {
       )}
 
       {/* AC-040 — 무동의로 체험(통화)에 진입하는 버튼/경로는 이 화면에 존재하지 않는다. */}
-      <Button type="button" onClick={() => void handleConsent()} disabled={consenting}>
+      <Button type="button" onClick={() => void handleConsent()} disabled={consenting || !ageConfirmed}>
         {consenting ? (
           <span className="flex items-center justify-center gap-2" role="status">
             <LoadingDots />
