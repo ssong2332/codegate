@@ -126,7 +126,7 @@ export default function LoginPage() {
         {/* 시안 A 2번 화면(UX D-132 (4)) — 왜 로그인하는지를 제목으로, 무엇이 저장되는지를 체크 목록으로. 문장은 종전 두 문장을 나눈 것이다(새 약속 0). */}
         <DisplayTitle as="h1" size="xl" className="e2-rise text-ink">훈련 기록을 남기려면 로그인이 필요합니다</DisplayTitle>
         <ul className="mt-5 flex w-full max-w-sm flex-col gap-3 rounded-[8px] border border-line bg-surface p-4 text-left text-[17px] leading-[1.55] text-ink">
-          {["Google 계정으로 로그인하면 훈련 기록이 내 계정에 안전하게 저장됩니다.", "개인정보는 훈련 목적으로만 사용됩니다."].map((line) => (
+          {["Google 계정으로 로그인하면 훈련 기록이 내 계정에 저장됩니다.", "개인정보는 훈련 진행·기록 보관·서비스 오류 확인에 쓰이며, 자세한 내용은 아래 개인정보처리방침에서 볼 수 있습니다."].map((line) => (
             <li key={line} className="flex items-start gap-2.5">
               <LineIcon name="check" size={20} className="mt-[3px] shrink-0 text-success" />
               {line}

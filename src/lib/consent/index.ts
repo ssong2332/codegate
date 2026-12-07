@@ -14,7 +14,8 @@ import {
 import { db } from "@/lib/firebase";
 
 // 동의 문구가 바뀌면 이 버전을 올린다(Database.md consentTextVersion — "추후 문구 변경 추적").
-export const CONSENT_TEXT_VERSION = "v1";
+// v2(2026-12-07): 수집·이용 고지 4가지(목적·항목·보유·거부)를 동의 화면에 넣었다 — v1 동의자는 hasGrantedConsent가 false라 다시 동의한다.
+export const CONSENT_TEXT_VERSION = "v2";
 
 export async function grantConsent(uid: string): Promise<void> {
   await addDoc(collection(db, "users", uid, "consents"), {
@@ -29,6 +30,7 @@ export async function hasGrantedConsent(uid: string): Promise<boolean> {
   const consentsQuery = query(
     collection(db, "users", uid, "consents"),
     where("granted", "==", true),
+    where("consentTextVersion", "==", CONSENT_TEXT_VERSION),
     limit(1),
   );
   const snapshot = await getDocs(consentsQuery);

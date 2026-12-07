@@ -17,3 +17,7 @@ export type AgeGateDecision = "granted" | "blocked";
 export function resolveAgeGateDecision(isAtLeastMinAge: boolean): AgeGateDecision {
   return isAtLeastMinAge ? "granted" : "blocked";
 }
+
+/** 차단 안내 문구 — 연령 확인 화면과 받는 분 동의 화면이 같은 말을 쓴다. */
+export const AGE_BLOCKED_TITLE = `만 ${MIN_AGE}세 미만은 이 훈련 서비스를 이용할 수 없습니다.`;
+export const AGE_BLOCKED_BODY = "보호자와 함께 다른 안전 교육 자료를 확인해 주세요.";
