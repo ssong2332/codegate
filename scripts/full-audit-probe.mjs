@@ -154,7 +154,7 @@ function mirrorSubmit({ sid, ledgerKey, scenarioId, variantId, persona, turns, s
   const scammerTexts = turns.filter((t) => t.role === "scammer" && t.kind !== "interrupted").map((t) => t.text ?? "");
   const demand = b.smsDemandAmount({ transferAmount, body: smsBody ?? "" }, () => b.latestDemandAmount(scammerTexts));
   const spoken = b.spokenAccountFrom(turns.filter((t) => (t.role === "user" || t.role === "scammer") && t.kind !== "interrupted").map((t) => ({ role: t.role, text: t.text ?? "" })), w.realBankMentionsIn);
-  const my = w.resolveMyAccount({ spoken, fixedBankName: b.myBankNameFor(sid), fixedBalance: b.fictionalBalanceFor(sid), demand });
+  const my = w.resolveMyAccount({ spoken, fixedBankName: w.myBankNameFor(sid), fixedBalance: b.fictionalBalanceFor(sid), demand });
   const accounts = w.withdrawAccountsFor({ seed: sid, appBankName: my.bankName, primaryBalance: my.balance, single: my.single, demand });
   const demandWon = demand ? Number(demand.replace(/\D/g, "")) : undefined;
   const avail = (a) => w.availableBalance(ledgerKey, a);

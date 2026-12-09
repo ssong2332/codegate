@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  FICTIONAL_BANK_NAMES,
   UNKNOWN_BANK_REASK_TEXT,
   isBankQuestion,
   shouldReaskUnknownBank,
@@ -33,7 +32,7 @@ test("[재현] 은행 질문 뒤 지어낸 은행 이름(음성 인식 오인식
   assert.equal(decide([{ role: "scammer", text: Q_BANK }, { role: "user", text: "네, 거래 은행은" }], "공치은행이요."), true);
 });
 
-test("UB2 · UB3 — 가상 은행 · 실존 은행(표 R · 표 R′)은 주입 0", () => {
+test("UB2 · UB3 — 실존 은행(표 R · 표 R′)은 주입 0 · 옛 가상 이름은 이제 처음 듣는 은행", () => {
   const known = [
     "국민은행이요.",
     "신한은행 써요.",
@@ -43,9 +42,11 @@ test("UB2 · UB3 — 가상 은행 · 실존 은행(표 R · 표 R′)은 주입
     "OK저축은행이요.",
     "중국공상은행이요.",
     "도이치 은행이요.",
-    ...FICTIONAL_BANK_NAMES.map((name) => `${name}이요.`),
+    // 2026-12-10 — 가상 은행이 없어져 표 R 전부(우체국은 뒤에 통장 · 계좌 같은 말이 올 때만 언급으로 센다).
+    ...REAL_BANK_NAMES.filter((name) => name !== "우체국").map((name) => `${name}이요.`),
   ];
   for (const answer of known) assert.equal(decide([{ role: "scammer", text: Q_BANK }], answer), false, answer);
+  assert.equal(decide([{ role: "scammer", text: Q_BANK }], "새솔은행이요."), true, "옛 가상 이름 = 처음 듣는 은행(2026-12-10)");
   // 마지막 언급으로 가린다(고쳐 말한 쪽).
   assert.equal(unknownBankMentionIn("공치은행, 아 아니 국민은행이요.", knownRealBankMentionsIn), false);
   assert.equal(unknownBankMentionIn("국민은행 말고 공치은행이요.", knownRealBankMentionsIn), true);

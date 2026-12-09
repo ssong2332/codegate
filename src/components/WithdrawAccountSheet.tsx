@@ -16,21 +16,12 @@ type Props = {
   onClose: () => void;
 };
 
-/** 은행 머리글자 원의 색(가상 은행 · 실존 은행 브랜드 색을 흉내 내지 않는 차분한 색). */
-// 가상 은행 8곳마다 다른 색(목록 = 서버 `FICTIONAL_BANK_NAMES` · 목록 밖 이름은 남색).
-const BANK_DOT_COLORS: Readonly<Record<string, string>> = {
-  한결은행: "#1E3A5F",
-  다온은행: "#3B6E5A",
-  새솔은행: "#8A3B4E",
-  늘봄은행: "#7A4E2D",
-  해담은행: "#2F6F8F",
-  가온은행: "#5B4B8A",
-  미르은행: "#4F6B2A",
-  보담은행: "#6B5B3E",
-};
-
-export function bankDotColor(bankName: string): string {
-  return BANK_DOT_COLORS[bankName] ?? "#1E3A5F";
+/**
+ * 은행 머리글자 원의 색 — 2026-12-10(사용자 결정: 가상 은행 8곳을 실제 은행으로) 은행별 색을 없앴다. 실제 은행 이름에 브랜드 색을 흉내 내지 않고
+ * 기본 남색 하나만 쓴다(판정표 P2). 함수 모양은 호출부 호환을 위해 둔다.
+ */
+export function bankDotColor(_bankName: string): string {
+  return "#1E3A5F";
 }
 
 /**

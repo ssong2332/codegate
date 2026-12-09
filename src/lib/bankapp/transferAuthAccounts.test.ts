@@ -32,7 +32,8 @@ import {
   type AuthEvent,
   type AuthState,
 } from "./bankAuth.ts";
-import { FICTIONAL_BANK_NAMES, fictionalBalanceFor, hash } from "./bankApp.ts";
+import { fictionalBalanceFor, hash } from "./bankApp.ts";
+import { REAL_BANK_NAMES } from "./withdrawAccounts.ts";
 import { TRANSFER_LIMIT_PER_DAY } from "../landing/amountInput.ts";
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
@@ -47,41 +48,40 @@ const accountsLib = read("src/lib/bankapp/withdrawAccounts.ts");
 test("[T1] 출금 계좌 — 3개 · 가상 은행 3곳 · 받는 계좌 은행 제외 · 첫 계좌 = 세션 잔액 · 가운데 가림 · 결정적", () => {
   for (const seed of ["s-1", "s-2", "session-abc", ""]) {
     const balance = fictionalBalanceFor(seed);
-    const accounts = withdrawAccountsFor({ seed, appBankName: "새솔은행", primaryBalance: balance, avoidBankName: "한결은행" });
+    const accounts = withdrawAccountsFor({ seed, appBankName: "신한은행", primaryBalance: balance, avoidBankName: "우리은행" });
     assert.equal(accounts.length, 3);
     assert.deepEqual(
       accounts.map((a) => a.id),
       ["main", "other-1", "other-2"],
     );
-    assert.equal(accounts[0]!.bankName, "새솔은행");
+    assert.equal(accounts[0]!.bankName, "신한은행");
     assert.equal(accounts[0]!.balance, balance, "첫 계좌 잔액 = 종전 화면과 같은 세션 잔액");
     assert.ok(accounts[0]!.own && !accounts[1]!.own && !accounts[2]!.own);
     const banks = accounts.map((a) => a.bankName);
     assert.equal(new Set(banks).size, 3, "은행 3곳");
-    assert.ok(!banks.includes("한결은행"), "받는 계좌 은행은 내 계좌 목록에 없다");
+    assert.ok(!banks.includes("우리은행"), "받는 계좌 은행은 내 계좌 목록에 없다");
     for (const a of accounts) {
-      assert.ok(FICTIONAL_BANK_NAMES.includes(a.bankName), `가상 은행만: ${a.bankName}`);
+      assert.ok(a.id === "main" || REAL_BANK_NAMES.includes(a.bankName), `다른 은행 계좌 = 표 R: ${a.bankName}`);
       assert.match(a.maskedNumber, /^\d{3}-\*{4}-\d{4}$/);
       assert.ok(a.balance > 0);
     }
     // 다른 은행 계좌는 첫 계좌보다 적다(요구액을 다 못 채울 수 있다 — 고르면 막힌다).
     assert.ok(accounts[1]!.balance < accounts[0]!.balance && accounts[2]!.balance < accounts[0]!.balance);
-    assert.deepEqual(accounts, withdrawAccountsFor({ seed, appBankName: "새솔은행", primaryBalance: balance, avoidBankName: "한결은행" }), "결정적");
+    assert.deepEqual(accounts, withdrawAccountsFor({ seed, appBankName: "신한은행", primaryBalance: balance, avoidBankName: "우리은행" }), "결정적");
   }
-  assert.equal(accountLabel({ bankName: "새솔은행", maskedNumber: "352-****-7781" }), "새솔은행 352-****-7781");
+  assert.equal(accountLabel({ bankName: "신한은행", maskedNumber: "352-****-7781" }), "신한은행 352-****-7781");
 });
 
 test("[T1 드리프트] 잎 모듈 사본 — 은행 목록 · 해시 · 1일 한도가 원본과 같다", () => {
-  const listStart = accountsLib.indexOf("const BANKS: readonly string[] = [");
-  const names = [...accountsLib.slice(listStart, accountsLib.indexOf("];", listStart)).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, [...FICTIONAL_BANK_NAMES]);
+  // 2026-12-10 — 잎 모듈의 가상 은행 목록 사본(`const BANKS`)은 없어졌다(은행 목록 = 표 R 하나).
+  assert.ok(!accountsLib.includes("const BANKS: readonly string[] = ["), "가상 은행 목록 사본 0");
   assert.ok(accountsLib.includes(hash.toString().replace(/\r\n/g, "\n").split("\n").slice(1, 6).join("\n")), "해시 식이 bankApp.ts와 같다");
   assert.equal(DAILY_TRANSFER_LIMIT, TRANSFER_LIMIT_PER_DAY);
 });
 
 test("[T2] 판정표 W — 출금 가능 금액 · 1일 한도 · 보낸 만큼 잔액 감소 · 세션 장부 분리", () => {
   const ledger = `w-test-${Date.now()}`;
-  const [main, other] = withdrawAccountsFor({ seed: ledger, appBankName: "새솔은행", primaryBalance: 30_000_000, avoidBankName: "한결은행" });
+  const [main, other] = withdrawAccountsFor({ seed: ledger, appBankName: "신한은행", primaryBalance: 30_000_000, avoidBankName: "우리은행" });
   // W3 — 다른 은행 계좌(잔액 900만 이하)로 980만 원은 막힌다.
   assert.match(withdrawError(ledger, other!, "9,800,000") ?? "", /^잔액이 부족합니다\. 출금 가능 금액은 [\d,]+원입니다\.$/); // 2026-11-23 W3 문구
   assert.equal(withdrawError(ledger, main!, "9,800,000"), undefined, "첫 계좌(3,000만)는 통과");

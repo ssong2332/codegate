@@ -32,18 +32,6 @@ export function isBankAppEnabled(search: string): boolean {
   }
 }
 
-/** 서버 `FICTIONAL_BANK_NAMES`와 같은 목록·순서(§81.1 대조 통과 — `bankApp.test.ts`가 서버 파일과 대조한다). */
-export const FICTIONAL_BANK_NAMES: readonly string[] = [
-  "한결은행",
-  "다온은행",
-  "새솔은행",
-  "늘봄은행",
-  "해담은행",
-  "가온은행",
-  "미르은행",
-  "보담은행",
-];
-
 /** FNV-1a 32비트(서버 `fictionalBank.ts` `hash`와 같은 식 — 결정적 · 의존성 0). */
 export function hash(text: string): number {
   let h = 0x811c9dc5;
@@ -52,19 +40,6 @@ export function hash(text: string): number {
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h;
-}
-
-/**
- * 참가자의 "내 은행"(세션마다 하나 · 결정적). 사기범 계좌의 은행(문자 속 은행명)과 **다른** 이름을 고른다 — 현실에서도 피해자의 거래 은행과
- * 대포통장 은행은 대개 다르고, 같으면 "내 은행 앱으로 내 은행에 보내는" 화면이 되어 받는 분 확인이 흐려진다.
- */
-export function myBankNameFor(seed: string, avoid?: string): string {
-  const start = hash(`my-bank:${seed}`) % FICTIONAL_BANK_NAMES.length;
-  for (let i = 0; i < FICTIONAL_BANK_NAMES.length; i += 1) {
-    const name = FICTIONAL_BANK_NAMES[(start + i) % FICTIONAL_BANK_NAMES.length]!;
-    if (name !== avoid) return name;
-  }
-  return FICTIONAL_BANK_NAMES[start]!;
 }
 
 /**
@@ -279,7 +254,7 @@ export function latestDemandAmount(scammerTexts: readonly string[]): string | un
 // 판정표 S(화면을 여는 순간의 대사로 정한다 · 값은 화면 안에서만 — 서버 · 콜백 0 · G138):
 // | # | If | Then |
 // |---|---|---|
-// | S1 | 참가자의 마지막 은행 언급 = 가상 은행명(`FICTIONAL_BANK_NAMES` · "새솔 은행" 띄어쓰기 허용) | 은행 = 그 이름 |
+// | S1 | ⭐ 2026-12-10 삭제 — 가상 은행이 없어졌다(사용자 결정). 말한 은행은 S2 · S2′뿐 | — |
 // | S2 | 참가자의 마지막 은행 언급 = 가상 목록 밖 "○○은행" · "○○뱅크"(실제 은행 등 · 일반어 앞말 `BANK_MENTION_STOP` 제외) | 은행 없음 → 고정 가상 은행(화면에 실제 기관명 0) · 금액은 S4 ~ S7대로 |
 // | S3 | 은행 언급 없음 | 은행 없음 → 고정 값 |
 // | S4 | 참가자 대사의 금액 · 같은 문장에서 가장 가까운 열쇠말(뒤쪽 먼저 · 다음 금액 전까지) = 보유 말(`SPOKEN_HOLD_WORDS`) | 잔액 후보 |
@@ -300,7 +275,7 @@ export function latestDemandAmount(scammerTexts: readonly string[]): string | un
 // ⚠️ S2 한계(S2″에만 남는다): 실제 은행 이름을 이 파일에 목록으로 두지 않는다(이 파일은 `[BA-1 A5]`가 실존 은행명 0을 스캔한다) — "○○은행" · "○○뱅크" 꼴만 알아본다.
 //    "은행"이 붙지 않은 단독 이름(농협 · 우체국 등)은 언급으로 세지 않아, 가상 은행을 말한 뒤 그런 이름으로 고쳐 말하면 앞의 가상 은행이 남는다.
 //    띄어 쓴 "○○ 은행"은 가상 은행일 때만 센다("그럼 은행 가야 돼요?" · "우리 은행"은 언급 아님) · 붙여 쓴 꼴도 일반어 앞말(`BANK_MENTION_STOP` — "거래은행")은 세지 않는다.
-const FICTIONAL_BANK_STEMS = FICTIONAL_BANK_NAMES.map((name) => name.replace(/은행$/, ""));
+// ⭐ 2026-12-10(사용자 결정 — 가상 은행 8곳 전부 실제 은행으로) — S1(가상 은행명 알아보기)은 가상 은행이 없어져 삭제했다. 이제 은행 언급은 S2 · S2′뿐이다.
 const BANK_MENTION = /([가-힣A-Za-z]{1,8})(\s?)(?:은행|뱅크)/g;
 const BANK_MENTION_STOP = /^(?:거래|주거래|다른|무슨|어느|어떤|그|이|저|제|내|시중|인터넷|모바일|저축|같은)$/;
 const SPOKEN_HOLD_WORDS = /있|잔액|잔고|예금|통장|모아|모은|저축/g;
@@ -350,7 +325,7 @@ function saysNoMoney(text: string): boolean {
 export type RealBankRecognizer = (text: string) => readonly { end: number; name: string }[];
 
 /** 한 대사의 마지막 은행 언급. `kind` = 가상(S1) · 실제(S2 · S2′ — `name`은 S2′만). */
-type BankMention = { kind: "fictional"; name: string } | { kind: "real"; name?: string };
+type BankMention = { kind: "real"; name?: string };
 
 /** 한 참가자 대사의 마지막 은행 언급(S1 · S2 · S2′). 언급 없음 = undefined. */
 function lastBankMentionIn(text: string, recognize?: RealBankRecognizer): BankMention | undefined {
@@ -358,9 +333,7 @@ function lastBankMentionIn(text: string, recognize?: RealBankRecognizer): BankMe
   for (const match of text.matchAll(BANK_MENTION)) {
     const prefix = match[1]!;
     const end = (match.index ?? 0) + match[0].length;
-    const stem = FICTIONAL_BANK_STEMS.find((candidate) => prefix.endsWith(candidate));
-    if (stem && match[0].endsWith("은행")) found.push({ end, mention: { kind: "fictional", name: `${stem}은행` } }); // S1(앞에 조사 없이 붙어 있어도 — "통장은새솔은행")
-    else if (match[2] === "" && !BANK_MENTION_STOP.test(prefix)) found.push({ end, mention: { kind: "real" } }); // S2
+    if (match[2] === "" && !BANK_MENTION_STOP.test(prefix)) found.push({ end, mention: { kind: "real" } }); // S2
   }
   for (const { end, name } of recognize?.(text) ?? []) found.push({ end, mention: { kind: "real", name } }); // S2′
   let last: { end: number; mention: BankMention } | undefined;
@@ -517,9 +490,9 @@ export function spokenAccountFrom(turns: readonly { role: "scammer" | "user"; te
     const mention: BankMention | undefined =
       lastBankMentionIn(turn.text, recognize) ?? (recognize && unknownBankMentionIn(turn.text, recognize) ? { kind: "real" } : undefined);
     if (mention !== undefined) {
-      bankName = mention.kind === "fictional" ? mention.name : undefined; // S1 · S2 · S9
+      bankName = undefined; // S1 삭제(2026-12-10)
       realBank = mention.kind === "real"; // S2 → 판정표 A3b(이름 없는 표기) · S2′ → A3a(그 표기)
-      realBankName = mention.kind === "real" ? mention.name : undefined;
+      realBankName = mention.name;
     }
     // S6′ — 사이의 참가자 대사를 건너뛴 가장 가까운 사기범 대사.
     let back = index - 1;

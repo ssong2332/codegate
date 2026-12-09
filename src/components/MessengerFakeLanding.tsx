@@ -77,7 +77,7 @@ import {
 // §106 — 사건 기록 열람본의 피의자 칸 값(잎 모듈 · 상대 경로).
 import { recordIssueInfo, recordSubjectRows, type RecordRow } from "../lib/landing/recordDocument";
 // N1 · N4 — 같은 계좌로 보낸 합계 비교 · 완료 시각(잎 모듈 · 상대 경로 — 위 하네스 주석).
-import { balanceText, fictionalBalanceFor, myBankNameFor, recordTransferAndCompare, shortfallUncoverable, transferTimeText, type AmountComparison, type SpokenAccount } from "../lib/bankapp/bankApp";
+import { balanceText, fictionalBalanceFor, recordTransferAndCompare, shortfallUncoverable, transferTimeText, type AmountComparison, type SpokenAccount } from "../lib/bankapp/bankApp";
 // ⭐ 2026-11-07 실기기 신고 — 출금 계좌 선택 · 생체 인증 시트(내 은행 송금 화면 `BankAppOverlay`와 같은 컴포넌트 · 같은 판정표).
 import { authMethodForSkin } from "../lib/bankapp/bankAuth";
 import {
@@ -88,6 +88,7 @@ import {
   resolveMyAccount,
   myBankAppName,
   myBankBrand,
+  myBankNameFor,
   MY_BANK_NEUTRAL_APP_NAME,
   remainingWithdrawable,
   withdrawAccountsFor,

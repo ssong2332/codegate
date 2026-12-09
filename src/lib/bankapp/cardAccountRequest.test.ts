@@ -26,7 +26,8 @@ const read = (relative: string) => readFileSync(new URL(relative, import.meta.ur
 test("[CR1] 판정표 RQ 전 행", () => {
   assert.equal(cardAccountRequestFields(undefined, true), undefined, "RQ1 값 없음");
   assert.equal(cardAccountRequestFields({ bankName: "새솔은행", balance: 20_000_000 }, false), undefined, "RQ1 협박형");
-  assert.deepEqual(cardAccountRequestFields({ bankName: "새솔은행" }, true), { bank: "새솔은행" }, "RQ2");
+  // RQ2(가상 은행 = 이름 그대로)는 2026-12-10 가상 은행이 없어져 사라졌다 — 옛 이름 = 목록 밖 = 요청 칸 0.
+  assert.equal(cardAccountRequestFields({ bankName: "새솔은행" }, true), undefined, "RQ2 삭제 — 옛 가상 이름은 목록 밖");
   assert.deepEqual(cardAccountRequestFields({ bankName: "KB국민은행", balance: 20_000_000 }, true), { bank: "real", balance: 20_000_000 }, "RQ3 · RQ4 (재시험 14 카드)");
   assert.deepEqual(cardAccountRequestFields({ balance: 10_000 }, true), { balance: 10_000 }, "RQ4만");
   assert.equal(cardAccountRequestFields({ bankName: "없는은행", balance: 5 }, true), undefined, "목록 밖 · 범위 밖 = 0");

@@ -16,19 +16,18 @@ import {
   BANK_APP_COPY,
   BANK_APP_FLAG,
   FALLBACK_HOLDER_NAMES,
-  FICTIONAL_BANK_NAMES,
   amountFromSmsBody,
   balanceError,
   balanceText,
   fictionalBalanceFor,
   holderFromSmsBody,
   isBankAppEnabled,
-  myBankNameFor,
   nextBankAppStage,
   recipientHolderFor,
   wonText,
 } from "./bankApp.ts";
 import { PERSISTED_DEBUG_FLAGS, resolveDebugFlags } from "../realtime/debugFlags.ts";
+import { REAL_BANK_NAMES, myBankNameFor } from "./withdrawAccounts.ts";
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const stripComments = (source: string) =>
@@ -117,8 +116,9 @@ test("[BA-1 A2] 내 은행 · 잔액 — 결정적 · 사기범 계좌 은행과
     const balance = fictionalBalanceFor(seed);
     assert.equal(balance, fictionalBalanceFor(seed));
     assert.ok(balance >= 1_000_000 && balance <= 5_000_000 && balance % 10_000 === 0, `${seed}: ${balance}`);
-    for (const avoid of FICTIONAL_BANK_NAMES) assert.notEqual(myBankNameFor(seed, avoid), avoid);
-    assert.ok(FICTIONAL_BANK_NAMES.includes(myBankNameFor(seed)));
+    // 2026-12-10 — 내 은행 = 표 R 실제 은행(사용자 결정: 가상 은행 8곳 전부 실제 이름으로).
+    for (const avoid of REAL_BANK_NAMES) assert.notEqual(myBankNameFor(seed, avoid), avoid);
+    assert.ok(REAL_BANK_NAMES.includes(myBankNameFor(seed)));
   }
 });
 
@@ -158,11 +158,8 @@ test("[BA-1 A4] 입력 칸은 금액 하나 · 간편 비밀번호 키패드는 
   assert.ok(!overlayCode.includes(".invalid") && !overlayCode.includes("mockHost"));
 });
 
-test("[BA-1 A5] 실존 은행명 0 — 가상 목록 = 서버 목록 · 화면 · 문구에 실존 은행 이름 0", () => {
-  const server = read("functions/src/shared/fictionalBank.ts");
-  const start = server.indexOf("FICTIONAL_BANK_NAMES: readonly string[] = [");
-  const names = [...server.slice(start, server.indexOf("];", start)).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual([...FICTIONAL_BANK_NAMES], names);
+test("[BA-1 A5] 실존 은행명 — 화면 · 문구에는 이름 글자 0(표 R 한 곳에만 둔다)", () => {
+  // 2026-12-10 — 클라 가상 은행 목록 삭제(서버 목록과의 드리프트 단언도 함께 — 서버 목록 ⊆ 표 R은 `realBankScope.test.ts`).
   const REAL_BANKS = ["국민", "신한", "우리", "하나", "농협", "기업", "카카오뱅크", "토스", "케이뱅크", "SC제일", "씨티", "새마을", "우체국", "수협", "부산", "대구", "광주", "전북", "경남", "제주", "iM뱅크", "KB", "NH", "IBK"];
   const surfaces = [overlayCode, stripComments(lib), JSON.stringify(BANK_APP_COPY)];
   for (const surface of surfaces) {
@@ -170,7 +167,6 @@ test("[BA-1 A5] 실존 은행명 0 — 가상 목록 = 서버 목록 · 화면 �
       assert.ok(!surface.includes(`${real}은행`) && !surface.includes(`"${real}`), `실존 은행 이름: ${real}`);
     }
   }
-  for (const name of FICTIONAL_BANK_NAMES) assert.ok(!REAL_BANKS.some((real) => name.startsWith(real)), name);
 });
 
 test("[BA-1 A6] 통화 유지 — 형제 노드 · 라우팅 0 · 동시 열림 0 · 종료 래치에서 닫힘", () => {
