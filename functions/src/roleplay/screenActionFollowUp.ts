@@ -234,7 +234,7 @@ export const requestScreenActionFollowUp = onCall<RequestScreenActionFollowUpReq
     const escalate = canEscalateNow && (signalEscalate || announcement.action === "escalate");
     const announcementFree = announcement.action === "strip" ? announcement.text : signalFreeText;
     const { text: tidyText } = tidyScammerReplyMarkup(announcementFree);
-    const { text: realNameFree } = replaceRealFinancialNames(tidyText);
+    const { text: realNameFree } = replaceRealFinancialNames(tidyText, fictionalBankName);
     // §131(12) 판정표 A · §131(11) 판정표 W — 하지 않은 송금 · 사진 확인 문장 삭제 · 대화방 메시지를 통화라고 부르는 말 교정.
     const shaped = limitReplySentences(applyFictionalBank(realNameFree, fictionalBankName), MAX_SCAMMER_REPLY_SENTENCES, DEMAND_SENTENCE).text;
     // A4 — 이체 화면 제출 뒤면 송금은 화면에서 마쳤다(말이 아니라 기록) — 적게 보냈으면 "다 받았다"류는 지시가 막는다.

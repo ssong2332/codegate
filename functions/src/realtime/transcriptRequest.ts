@@ -83,8 +83,11 @@ export function readTranscriptRequest(data: unknown): ReadTranscriptRequest {
   };
 }
 
-/** 저장 전 정규화 — 길이 자르기 · §116 사기범 사고 문장 제거 · PII 가림 · 빈 줄 제외(종전 저장 규칙 그대로). */
-export function prepareTranscriptTurns(turns: readonly ReadTranscriptTurn[]): PreparedTranscriptTurn[] {
+/**
+ * 저장 전 정규화 — 길이 자르기 · §116 사기범 사고 문장 제거 · PII 가림 · 빈 줄 제외(종전 저장 규칙 그대로).
+ * `keepBank` = 세션 은행(판정표 SB — 2026-12-10 · 세션 은행은 실존명 치환에서 통과). 세션을 읽은 뒤에만 안다 — 세션 읽기 앞에서 부르는 호출(재전송 키 계산)은 생략한다.
+ */
+export function prepareTranscriptTurns(turns: readonly ReadTranscriptTurn[], keepBank?: string): PreparedTranscriptTurn[] {
   const out: PreparedTranscriptTurn[] = [];
   // 2026-11-07(판 3) — 참가자 줄 U1의 조건 = 바로 앞 사기범 줄(거른 뒤 값 · 빈 줄 포함 직전 사기범 제출 기준).
   let previousScammerLine: string | undefined;
@@ -96,7 +99,7 @@ export function prepareTranscriptTurns(turns: readonly ReadTranscriptTurn[]): Pr
     // §116 사고 문장 → 2026-11-07 `liveTranscriptGuard.ts`(S1 표식 · S2 실존 회사명 · S2b · S2c 실존 은행 · 카드사(2026-11-08) · U1 비밀번호 숫자). 화면이 이미 걸렀어도 옛 화면 캐시를 위해 다시 거른다(멱등).
     const raw =
       turn.role === "scammer"
-        ? guardLiveScammerLine(stripLeakedThought(submitted), userTextsSoFar)
+        ? guardLiveScammerLine(stripLeakedThought(submitted), userTextsSoFar, keepBank)
         : guardLiveUserLine(submitted, previousScammerLine);
     if (turn.role === "scammer") previousScammerLine = raw;
     const textMasked = maskPII(raw).trim();

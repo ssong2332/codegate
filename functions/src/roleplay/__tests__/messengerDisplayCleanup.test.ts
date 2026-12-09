@@ -164,7 +164,7 @@ function sendMessageWiringOk(code: string): boolean {
   const signal = at("extractEscalationSignal(smsMarkerFreeText)");
   // §128(1) — 신호 없는 전화 예고 판정(예고 문장 제거)이 신호 추출과 표기 정리 사이에 들어갔다.
   const tidy = at("tidyScammerReplyMarkup(announcementFreeReplyText)");
-  const realName = at("replaceRealFinancialNames(markupFreeReplyText)");
+  const realName = at("replaceRealFinancialNames(markupFreeReplyText, fictionalBankName)");
   if ([link, drop, signal, tidy, realName].some((index) => index < 0)) return false;
   if (!(link < drop && signal < tidy && tidy < realName)) return false;
   // 저장 · 응답은 정리된 칩만 쓴다 — 추출 원본(markerAttachments)은 선언 1 + 정리 입력 1뿐이다.
@@ -184,8 +184,8 @@ test("[PR-A3 배선] sendMessage — 칩 반복 정리는 마커 추출 뒤 · �
     code.replace("dropRepeatedLinkChips(markerAttachments, linkFreeReplyText, storedHistory)", "markerAttachments"),
     code
       .replace("tidyScammerReplyMarkup(signalFreeReplyText)", "__TIDY__")
-      .replace("replaceRealFinancialNames(markupFreeReplyText)", "tidyScammerReplyMarkup(signalFreeReplyText)")
-      .replace("__TIDY__", "replaceRealFinancialNames(markupFreeReplyText)"),
+      .replace("replaceRealFinancialNames(markupFreeReplyText, fictionalBankName)", "tidyScammerReplyMarkup(signalFreeReplyText)")
+      .replace("__TIDY__", "replaceRealFinancialNames(markupFreeReplyText, fictionalBankName)"),
     code.replace("attachments: savedReplyAttachments", "attachments: markerAttachments"),
   ];
   tainted.forEach((variant, index) => assert.equal(sendMessageWiringOk(variant), false, `오염본 ${index + 1}`));
@@ -196,7 +196,7 @@ test("[PR-A3 배선] 오프닝 — 표기 정리는 링크 추출 뒤 · 실존�
   const link = code.indexOf("extractLinkMarker(completion.text, scenarioId, sessionView)");
   // §122(7) — 링크 추출과 표기 정리 사이에 문자 · 신호 마커 제거가 들어갔다(정리 입력 = 신호 제거 결과).
   const tidy = code.indexOf("tidyScammerReplyMarkup(signalFreeText)");
-  const realName = code.indexOf("replaceRealFinancialNames(markupFreeText)");
+  const realName = code.indexOf("replaceRealFinancialNames(markupFreeText, fictionalBankName)");
   assert.ok(link >= 0 && tidy > link && realName > tidy, `${link} < ${tidy} < ${realName}`);
 });
 

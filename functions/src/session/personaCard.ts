@@ -8,12 +8,9 @@
 // ⭐ 술어 · 검증은 `createSession` · `createChallenge` 안에서 **한 번** 평가되고, 결과는 세션 · 챌린지 문서 `personaCard` 필드의
 //    존재/부재로만 남는다. 다른 경로(프롬프트 조립 · 통화 화면 · 리포트)는 다시 평가하지 않고 필드만 읽는다(§84.3.1).
 import type { DifficultyLevel } from "../shared/difficulty";
-import { FICTIONAL_BANK_NAMES, hasBankPlaceholder } from "../shared/fictionalBank";
+import { RETIRED_FICTIONAL_BANK_NAMES, hasBankPlaceholder } from "../shared/fictionalBank";
 import { replaceRealFinancialNames } from "../guardrails/realFinancialNames";
 import type { MessengerChannel, PersonaCard, PersonaCardInputBy, PersonaCardItem, PersonaCardKey } from "../shared/types";
-import {
-  BANK_SECURITY_VERIFY_SCAM_SCENARIO_ID,
-} from "../scenarios/publicMeta";
 import {
   personaBalanceText,
   personaCardKind,
@@ -196,9 +193,12 @@ export function readPersonaCardInput(raw: unknown, nowYearArg?: number, nowMonth
   if (readChildAcademy) input.childAcademy = readChildAcademy;
 
   // 판정표 BK · BL — 거래 은행(가상 은행 이름 · "real") · 잔액(원 · 1만 원 단위 · 1만 ~ 10억).
-  const readBank = readOptionField(bank, [...FICTIONAL_BANK_NAMES, PERSONA_BANK_REAL_INPUT]);
+  // ⭐ 2026-12-10(사용자 결정 — 가상 은행 8곳 → 실제 은행) — 화면은 이제 항상 "real"을 보낸다(실제 이름은 탭 밖으로 안 나간다 · 판정표 P6).
+  // 은퇴한 옛 가상 이름은 배포 사이 캐시된 옛 화면이 보낼 수 있어 계속 받는다(요청 거절 = 훈련 시작 실패라서). 현재 실제 이름은 받지 않는다.
+  const readBank = readOptionField(bank, [...RETIRED_FICTIONAL_BANK_NAMES, PERSONA_BANK_REAL_INPUT]);
   if (readBank === false) return { ok: false };
-  if (readBank) input.bank = readBank;
+  // 은퇴한 옛 가상 이름(캐시된 옛 화면)은 "real"과 같이 취급한다 — 프롬프트 · 카드 행에 옛 가상 이름이 흘러들지 않고, 요청도 거절하지 않는다.
+  if (readBank) input.bank = RETIRED_FICTIONAL_BANK_NAMES.includes(readBank) ? PERSONA_BANK_REAL_INPUT : readBank;
   if (balance !== undefined && balance !== null) {
     if (!isIntegerIn(balance, PERSONA_BALANCE_MIN, PERSONA_BALANCE_MAX) || balance % PERSONA_BALANCE_UNIT !== 0) return { ok: false };
     input.balance = balance;
@@ -334,10 +334,10 @@ export function resolvePersonaCardRequest(
  * 판정표 BK2 — 세션 은행(`fictionalBankName`). 은행 사칭(B) ∧ 카드 거래 은행 = 가상 은행이면 그 은행, 그 밖 = `picked`(종전 — BK1 · BK3 · BK4 · BK5).
  * `createSession`이 `pickSessionBankName` 결과를 넘긴다(⚠️ U3 예금주 고정보다 먼저 — 사용자 결정 2026-11-09).
  */
-export function sessionBankNameForCard(scenarioId: string, personaCard: PersonaCard | undefined, picked: string): string {
-  if (scenarioId !== BANK_SECURITY_VERIFY_SCAM_SCENARIO_ID) return picked;
-  const bank = personaCard?.items.find((item) => item.key === "bank")?.value;
-  return bank && FICTIONAL_BANK_NAMES.includes(bank) ? bank : picked;
+export function sessionBankNameForCard(_scenarioId: string, _personaCard: PersonaCard | undefined, picked: string): string {
+  // ⭐ 2026-12-10(사용자 결정 — 가상 은행 8곳 → 실제 은행) BK2 삭제: 카드 은행은 이제 서버에 "real"로만 오고(실제 이름은 탭 밖으로 안 나간다 · 판정표 P6) 가상 은행 이름이
+  // 없으니 "카드 가상 은행 = 세션 은행"이 일어날 수 없다. 이름 그대로 받게 되면 참가자의 은행 = 사기 계좌 은행이 되는 길이라 이 분기를 남기지 않는다(함수 모양은 호출부 · 배선 시험 유지).
+  return picked;
 }
 
 /**

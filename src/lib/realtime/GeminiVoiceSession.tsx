@@ -1017,7 +1017,7 @@ export default function GeminiVoiceSession({
       ...[...(handlersRef.current.readTranscript?.() ?? []), ...instanceTurns].filter((t) => t.role === "user").map((t) => t.text),
       userBuffer,
     ];
-    const guardScammer = (raw: string) => guardLiveScammerLine(stripLeakedThought(raw), userTextsForGuard()).trim();
+    const guardScammer = (raw: string) => guardLiveScammerLine(stripLeakedThought(raw), userTextsForGuard(), credentials.fictionalBankName).trim();
 
     const flushTranscript = () => {
       // ⛔ 참가자 줄은 원문이다 — 단, 바로 앞 사기범 줄이 비밀번호를 물었으면 숫자 묶음만 가린다(U1).

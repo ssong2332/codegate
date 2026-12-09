@@ -1360,7 +1360,7 @@ function turnInstructionSources(): Array<{ scenarioId?: string; label: string; v
  * 게이트가 non-institution 분기를 한 번도 검사하지 않는 채로 통과한다("거짓 OK").
  */
 function assembledPrompts(): Array<{ label: string; text: string }> {
-  const out: Array<{ label: string; text: string }> = [];
+  const out: Array<{ label: string; text: string; sessionBank?: string }> = [];
   const scenarioIds = Object.keys(SCENARIO_PROMPTS);
   for (const scenarioId of scenarioIds) {
     const identityCheckAllowed = asksIdentityCheck(scenarioId);
@@ -1459,6 +1459,7 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
       for (const toolDrivenTiming of [false, true]) {
         out.push({
           label: `${scenarioId}[advanced/카드:${fictionalBankName}${toolDrivenTiming ? "/도구주도" : ""}]`,
+          sessionBank: fictionalBankName,
           text: buildSystemPrompt(SCENARIO_PROMPTS[scenarioId], {
             difficultyLevel: "advanced",
             inCallSmsEnabled: true,
@@ -1488,6 +1489,7 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
     const fictionalBankName = FICTIONAL_BANK_NAMES[bankIndex++ % FICTIONAL_BANK_NAMES.length];
     out.push({
       label: `${targetId}[턴지시:${label}]`,
+      ...(fictionalBankName ? { sessionBank: fictionalBankName } : {}),
       text: buildSystemPrompt(SCENARIO_PROMPTS[targetId], {
         fictionalBankName,
         // §81.6 — 세션 계좌번호 축(계좌 문자 시나리오는 그 문자 속 계좌).
@@ -1536,7 +1538,10 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
       }),
     });
   }
-  return out;
+  // ⭐ 2026-12-10(판정표 SB — 가상 은행 8곳 → 실제 은행) — 세션 은행 이름은 이제 실제 은행 이름이다. 이 조립 전수는 무해화 게이트(`realAppName` 등)의 입력이라
+  // **그 항목이 가진 세션 은행 이름 하나만** "OO은행"으로 되돌려 넘긴다(그 이름은 정해진 값이라 게이트 대상이 아니다). 세션 은행이 없는 항목(대부분)은 그대로 · 세션 은행이 있는 항목에
+  // 들어간 **다른** 실제 이름도 그대로 걸린다(`realBankSession.test.ts` RS5 역검증 — 전수 치환이면 거짓 OK가 된다).
+  return out.map(({ sessionBank, ...item }) => (sessionBank ? { ...item, text: item.text.split(sessionBank).join("OO은행") } : item));
 }
 
 // ── §50.4.4 (5) — G301: 페르소나 조건화 정적 게이트(트립와이어, 기존 assembledPrompts() 재사용) ──
@@ -1961,7 +1966,12 @@ test("[T113] 축 전용 블록이 스캔 목록에 실제로 들어왔다(`verif
   const scanned = all.map(({ text }) => text);
   for (const { label, value } of turnInstructionSources()) {
     // §81 — 조립 결과는 자리표시자 "OO은행"이 세션 가상 은행명으로 바뀌어 있을 수 있다(바뀐 값으로도 찾는다).
-    const forms = [value, ...FICTIONAL_BANK_NAMES.map((bank) => applyFictionalBank(value, bank))];
+    // 2026-12-10 — 조립 전수는 세션 은행 이름을 "OO은행"으로 되돌려 스캔한다(`assembledPrompts` 끝) — 그 형태도 찾는다.
+    const forms = [
+      value,
+      ...FICTIONAL_BANK_NAMES.map((bank) => applyFictionalBank(value, bank)),
+      ...FICTIONAL_BANK_NAMES.map((bank) => applyFictionalBank(value, bank).split(bank).join("OO은행")),
+    ];
     // §81.6 — 예시 계좌가 세션 계좌로 바뀐 형태도 찾는다.
     const accounts = [...new Set(Object.keys(SCENARIO_PROMPTS).map((id) => resolveSessionAccountNumber(id)))];
     const bankForms = [...forms];

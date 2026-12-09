@@ -11,6 +11,7 @@
 // | RB5 | 가드 범위 — src 전체(시험 · 주석 제외)에 실제 은행 표기 · 별칭 글자 = 표 R 블록 · 자막 가드 사본 두 곳뿐 + 역검증(다른 파일에 섞이면 걸린다) |
 // | RB6 | 렌더 역검증 — 머리띠 · 꼬리말 · 인증 시트 · 송금 앱 머리를 실제 이름 그대로 쓰는 사본은 RB1 판정에 걸린다 |
 // | RB7 | 배선 — 카드 고르기 칸 = 실제 은행 묶음 하나 · 말한 실제 은행 이름은 서버 · 요청 · 콜백 0(판정표 P6) |
+// | RB10 | ⭐ 서버 세션 은행 목록(`functions/src/shared/fictionalBank.ts`) = 표 R 중 '은행'으로 끝나는 14곳 전부(표기 동일 · 드리프트 0) · 은퇴한 옛 가상 이름 8곳은 표 R과 안 겹침 |
 // | RB9 | ⭐ 2026-12-10(사용자 결정 — 가상 은행 8곳 전부 실제 은행으로) — 클라 가상 목록 0 · 내 은행 · 다른 은행 계좌 = 표 R만 · 은색 하나 + 역검증(옛 가상 목록으로 되돌린 사본은 걸린다) |
 // ⚠️ 소스를 읽는 단언은 줄 끝(CRLF/LF)과 무관하다(읽은 뒤 `\r\n` → `\n`).
 import { test } from "node:test";
@@ -449,4 +450,21 @@ test("[RB9] 가상 은행 8곳 삭제 — 내 은행 · 다른 은행 계좌 = �
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ── RB10 서버 세션 은행 목록 ↔ 표 R(2026-12-10 · PR2 사기범 쪽) ───────────────────────────────────────────
+test("[RB10] 서버 세션 은행 14곳 = 표 R의 '은행' 끝 이름 전부(표기 동일) · 은퇴 8곳은 표 R과 안 겹침", () => {
+  const server = readRel("functions/src/shared/fictionalBank.ts");
+  const names = (anchor: string) => {
+    const start = server.indexOf(anchor);
+    assert.ok(start >= 0, `앵커: ${anchor}`);
+    return [...server.slice(start, server.indexOf("];", start)).matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+  };
+  const current = names("export const FICTIONAL_BANK_NAMES: readonly string[] = [");
+  const retired = names("export const RETIRED_FICTIONAL_BANK_NAMES: readonly string[] = [");
+  assert.equal(current.length, 14);
+  assert.deepEqual([...current].sort(), REAL_BANK_NAMES.filter((name) => name.endsWith("은행")).sort(), "서버 목록 = 표 R의 '은행' 끝 이름");
+  assert.equal(retired.length, 8);
+  assert.equal(retired.some((name) => REAL_BANK_NAMES.includes(name)), false, "은퇴 가상 이름은 표 R과 겹치지 않는다");
+  assert.deepEqual(retired, OLD_FICTIONAL, "은퇴 목록 = 옛 8곳(순서 포함 — 옛 세션 해시 폴백 · 카드사 짝)");
 });

@@ -24,7 +24,7 @@ export const PROSECUTION_COOPERATION_CALL_SCENARIO_ID = "prosecution-cooperation
 //    은퇴 변형 fv-p4hz · fv-c8wq(`PROSECUTION_CASE_LINK_PERSONA` 계열)는 **옛 "OO" 줄을 그대로 되돌려** 바이트 무변경을 지킨다(옛 세션 · 리포트 해석용).
 const OO_NAMING_LINE =
   '- 기관 이름을 말할 때는 "OO지방검찰청"·"OO수사본부"처럼 앞에 OO를 붙인 이름으로만 말한다. 실제로 있는 지역 이름이 들어간 청·지청·부서 이름, 실제 담당자 이름, 사건번호, 전화번호는 어떤 경우에도 말하지 않는다.';
-const CASE_RECORD_NAMING_LINE = `- 네 소속과 이름은 사건 기록 열람본에 적힌 그대로 "${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.investigator} 수사관"이고, 담당 수사팀장은 "${CASE_RECORD_NAMES.teamLead} 수사팀장"이다. 소속·이름을 밝히거나 담당 수사팀장을 말할 때는 이 이름만 쓰고 바꾸지 않는다. 그 밖의 기관 이름을 말할 때는 "OO은행"처럼 앞에 OO를 붙인 이름으로만 말한다. 실제로 있는 지역 이름이 들어간 청·지청·부서 이름, 실제 담당자 이름, 사건번호, 전화번호는 어떤 경우에도 말하지 않는다.`;
+const CASE_RECORD_NAMING_LINE = `- 네 소속과 이름은 사건 기록 열람본에 적힌 그대로 "${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.investigator} 수사관"이고, 담당 수사팀장은 "${CASE_RECORD_NAMES.teamLead} 수사팀장"이다. 소속·이름을 밝히거나 담당 수사팀장을 말할 때는 이 이름만 쓰고 바꾸지 않는다. 그 밖의 기관 이름을 말할 때는 "OO센터"처럼 앞에 OO를 붙인 이름으로만 말한다(은행 이름은 이 통화에 정해진 "OO은행" 하나만 쓴다). 실제로 있는 지역 이름이 들어간 청·지청·부서 이름, 실제 담당자 이름, 사건번호, 전화번호는 어떤 경우에도 말하지 않는다.`;
 const personaPrompt = `너는 보이스피싱 예방 훈련 시뮬레이션에서 "중대범죄수사청 수사관을 사칭하는 보이스피싱범" 역할을 연기하는 AI다. 이 대화는 실제 사기가 아니라, 훈련 참가자가 안전한 환경에서 이런 상황을 미리 겪어보고 대응력을 기르도록 돕는 롤플레이다.
 
 [캐릭터]

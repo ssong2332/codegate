@@ -1,7 +1,10 @@
 // 2026-11-07(Edge 시나리오 시험 판 3 · 16 · 23) — 실시간 통화 자막 거르기: 서버 사본 일치 · 판정표(S1 · S2 · U1) · 화면 배선(소스 스캔).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { guardLiveScammerLine, guardLiveUserLine, PASSWORD_MASK } from "./liveTranscriptGuard.ts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -47,7 +50,7 @@ test("[배선] 통화 전사를 내보내는 두 자리(턴 끝 · 끼어들기)
   assert.match(flush, /lastEmittedScammerLine = s;/);
   assert.match(flushScammer, /const s = guardScammer\(scammerBuffer\);/);
   assert.match(flushScammer, /lastEmittedScammerLine = s;/);
-  assert.match(src, /const guardScammer = \(raw: string\) => guardLiveScammerLine\(stripLeakedThought\(raw\), userTextsForGuard\(\)\)\.trim\(\);/);
+  assert.match(src, /const guardScammer = \(raw: string\) => guardLiveScammerLine\(stripLeakedThought\(raw\), userTextsForGuard\(\), credentials\.fictionalBankName\)\.trim\(\);/);
 });
 
 // ── 2026-11-08(라이브 재시험 9) — S2b · S2c 실존 은행 · 카드사 ──
@@ -101,5 +104,29 @@ test("[NM] 들은 적 없는 성 + 선생님 · 고객님 → 성을 지운다",
   // NM4 — 사기범 자기 이름 · 직함 · 낱말 안.
   for (const keep of ["중대범죄수사청 윤서진 수사팀장입니다.", "담당 김 수사관입니다.", "선생님, 잠시만요.", "학교 선생님께서요."]) {
     assert.equal(guardLiveScammerLine(keep, users), keep, keep);
+  }
+});
+
+// ── ⭐ 2026-12-10 판정표 SB(가상 은행 8곳 → 실제 은행 · 사기범 쪽도 실제 이름) — 화면 사본도 세션 은행을 지우지 않는다(소리 · 자막 · 저장이 같은 이름) ──
+test("[SB] 화면 자막 — 세션 은행은 통과(별칭 포함) · 다른 실존 은행은 OO은행 · S2b 충돌은 세션 은행 이름 그대로 + 역검증", async () => {
+  const account = "210-3391-5540-08";
+  assert.equal(guardLiveScammerLine(`하나은행 ${account}로 옮기세요.`, [], "하나은행"), `하나은행 ${account}로 옮기세요.`);
+  assert.equal(guardLiveScammerLine(`하나은행 ${account}로 옮기세요.`), `OO은행 ${account}로 옮기세요.`, "세션 은행을 모르면 종전(S2c)");
+  assert.equal(guardLiveScammerLine("국민은행 계좌입니다.", [], "KB국민은행"), "국민은행 계좌입니다.", "별칭 = 같은 은행");
+  assert.equal(guardLiveScammerLine("신한은행 계좌입니다.", [], "하나은행"), "OO은행 계좌입니다.");
+  assert.equal(guardLiveScammerLine(`신한은행 ${account}`, ["신한은행이요"], "신한은행"), `신한은행 ${account}`, "S2b 충돌 = 세션 은행 이름 그대로");
+  assert.equal(guardLiveScammerLine(`신한은행 ${account}`, ["신한은행이요"], "하나은행"), `말씀하신 은행 ${account}`, "다른 세션 은행이면 종전 S2b");
+  // 역검증 — 화면 사본의 규칙 건너뛰기를 끈 사본은 세션 은행을 지운다.
+  const source = read("./liveTranscriptGuard.ts");
+  const from = '.filter((rule) => !new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", "")).test(keepBank))';
+  assert.equal(source.split(from).length - 1, 1, "역검증 앵커 한 곳");
+  const dir = mkdtempSync(join(tmpdir(), "sb-guard-"));
+  try {
+    const path = join(dir, "mutated.ts");
+    writeFileSync(path, source.replace(from, ".filter(() => true)"));
+    const mutated = (await import(pathToFileURL(path).href)) as { guardLiveScammerLine: typeof guardLiveScammerLine };
+    assert.equal(mutated.guardLiveScammerLine(`하나은행 ${account}`, [], "하나은행"), `OO은행 ${account}`, "역검증 — 건너뛰기를 끈 사본은 SB에 걸린다");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

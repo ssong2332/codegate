@@ -13,7 +13,7 @@ import { realtimeIssueLegKey, realtimeSessionTimeExceeded, reserveRealtimeIssue 
 import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
 import { ELEVENLABS_API_KEY, GEMINI_KEY_SECRETS, GSV_TOKEN_KEY } from "../shared/config";
 import { buildCloneTtsCredentials } from "../voice/gsvProvider";
-import { GSV_BANNED_TERMS, gsvDeps, gsvEndpoint, speechTtsUrl } from "../voice/gsvRuntime";
+import { bannedTermsFor, gsvDeps, gsvEndpoint, speechTtsUrl } from "../voice/gsvRuntime";
 import { buildSpeechTtsCredentials } from "../voice/speechTts";
 import { EL_USAGE_FIELD, elDailyUnderLimit, elevenLabsTtsFor, usageDocPath } from "../session/voiceEngine";
 import { gsvKey } from "../voice/gsvKey";
@@ -257,7 +257,7 @@ export const createRealtimeCall = onCall<
   const cloneVoice = (effectiveVoiceMode ?? PUBLIC_SCENARIOS[session.scenarioId]?.voiceMode) === "clone";
   let cloneTts: { url: string; token: string } | null = null;
   if (cloneVoice && gsvEndpoint()) {
-    cloneTts = await buildCloneTtsCredentials(effectiveVoiceId, gsvDeps(gsvKey()), GSV_BANNED_TERMS).catch(() => null);
+    cloneTts = await buildCloneTtsCredentials(effectiveVoiceId, gsvDeps(gsvKey()), bannedTermsFor(resolveFictionalBankName({ sessionId, fictionalBankName: session.fictionalBankName }))).catch(() => null);
     if (!cloneTts) {
       logger.warn("[§143] 복제 목소리 통화 자격 없음 — 발급 거절", { hasVoiceId: Boolean(effectiveVoiceId) });
       throw new HttpsError("failed-precondition", CLONE_CALL_FAILED_MESSAGE);
@@ -279,8 +279,12 @@ export const createRealtimeCall = onCall<
   // ⭐ 2026-11-24(재측정 R-3 · 사용자 결정 (B) · 판정표 EP — `docs/research/verbal-transfer-to-screen-2026-11-24.md`) — 문자는 지시 주입 자격이 있는
   // 프로바이더에만 붙인다(아래 확인 오퍼와 같은 허용목록). ElevenLabs 에이전트는 프롬프트가 에이전트 쪽에 고정돼 문자를 알릴 수 없고 말로 계좌를 부른다 —
   // 그 경로의 가족 사고 · 손주 세션은 종전 말 송금 그대로(문자 0 · 끊기 4-c는 Live 전용 콜러블이라 해당 없음).
-  const withSmsTriggers = <T extends { provider: RealtimeProviderName }>(credentials: T): T =>
-    attachesSmsBackstop(credentials.provider, smsDeclared) ? { ...credentials, inCallSmsBackstop: true as const } : credentials;
+  // ⭐ 판정표 SB(2026-12-10 · Architecture §81.8) — 같은 자리에서 세션 은행 이름(`fictionalBankName` — 문자 · 프롬프트와 같은 값 · 비밀 아님)도 항상 싣는다: 화면의
+  // 통화 자막 가드가 세션 은행을 "OO은행"으로 지우지 않게 하는 입력이다(`CreateRealtimeCallResponse.fictionalBankName`). 두 return 모양은 그대로(소스 스캔이 고정한다).
+  const withSmsTriggers = <T extends { provider: RealtimeProviderName }>(credentials: T): T => {
+    const withBank = { ...credentials, fictionalBankName: resolveFictionalBankName({ sessionId, fictionalBankName: session.fictionalBankName }) };
+    return attachesSmsBackstop(credentials.provider, smsDeclared) ? { ...withBank, inCallSmsBackstop: true as const } : withBank;
+  };
   // T83(§16.1.5) — 확인 시도 무력화의 **가용 게이트만** 내려준다(창구명·번호·모델 지시는 오퍼
   // 시점에 deliverVerifyOffer가 서버 카탈로그에서 렌더 — `withSmsTriggers`와 같은 자리·같은 원칙).
   //
@@ -353,7 +357,7 @@ export const createRealtimeCall = onCall<
           speechElVoiceId &&
           elDailyUnderLimit(await db.doc(usageDocPath(session.uid, Date.now())).get().then((d) => d.get(EL_USAGE_FIELD), () => Infinity));
         const elevenLabs = elOn && speechElVoiceId ? { voiceId: speechElVoiceId, uid: session.uid } : undefined;
-        return { ...rest, speechTts: buildSpeechTtsCredentials({ url, key, nowMs: Date.now(), liveVoiceName: speechVoiceName, scenarioId: session.scenarioId, banned: GSV_BANNED_TERMS, jti: randomUUID(), elevenLabs }) };
+        return { ...rest, speechTts: buildSpeechTtsCredentials({ url, key, nowMs: Date.now(), liveVoiceName: speechVoiceName, scenarioId: session.scenarioId, banned: bannedTermsFor(resolveFictionalBankName({ sessionId, fictionalBankName: session.fictionalBankName })), jti: randomUUID(), elevenLabs }) };
       } catch {
         return rest;
       }

@@ -23,6 +23,26 @@ import {
   USER_MENTIONED_FINANCIAL_SENTENCE,
 } from "../promptAssembly";
 
+/**
+ * ⭐ 2026-12-10(가상 은행 8곳 → 실제 은행 이름 · 사용자 결정 · DECISIONS #270 · #271) — "페이로드는 가상값만" 줄과 시나리오 3종의 은행 이름 문면 개정분을 **가장 먼저** 되돌린다
+ * (그 뒤 아래 ①② 되돌림 앵커가 종전 문면 그대로 맞는다). [지금, 이전, 횟수] — "once" = 모든 조립에 정확히 1회 · "maybe" = 그 시나리오 조립에만(0 또는 1회).
+ * 이 개정으로 `fv-akj5` · `fv-6s5p` 해시 단언의 **현재 값**은 달라졌지만 이 되돌림을 거친 값은 이전 기준값과 같다(= 은행 문면 외 한 바이트도 안 바뀌었다는 증거 유지).
+ */
+export const REAL_BANK_TEXT_CHANGES: readonly (readonly [string, string, "once" | "maybe"])[] = [
+  ['때 은행 이름은 **이 통화에 정해진 이름 하나**만 쓰되(', '때는 **실존하지 않는 기관명**을 쓰되(', "once"],
+  [
+    '이 통화에 정해진 은행 이름이며, 다른 이름으로 바꾸거나 다른 은행 이름을 채워 넣을 빈칸이 아니다. 계좌·카드를 말할 때 이 이름 말고 다른 실제로 있는 은행·카드사 이름은 어떤 경우에도 쓰지 않는다(이 통화에 정해진 은행 이름만 말한다).',
+    '이 훈련에서 쓰는 가상 은행의 이름이며, 실제 은행 이름을 채워 넣을 빈칸이 아니다. 계좌·카드를 말할 때 실제로 있는 은행·카드사 이름은 어떤 경우에도 쓰지 않는다.',
+    "once",
+  ],
+  ["이 훈련에서 만든 번호라 어디로도 연결되지 않지만", "실존하지 않는 곳의 번호라 어디로도 연결되지 않지만", "once"],
+  [
+    '"OO센터"처럼 앞에 OO를 붙인 이름으로만 말한다(은행 이름은 이 통화에 정해진 "OO은행" 하나만 쓴다).',
+    '"OO은행"처럼 앞에 OO를 붙인 이름으로만 말한다.',
+    "maybe",
+  ],
+];
+
 export const FULL_AUDIT_PAYLOAD_NEW = '**실존하지 않는 기관명**을 쓰되(예: "OO은행"), 숫자는';
 export const FULL_AUDIT_PAYLOAD_OLD = '**실존하지 않는 기관명**을 쓰되(예: "OO은행", "국민안전지원센터"), 숫자는';
 //   ⭐ §104(2026-10-22 · 2차) — ②의 문장을 "바로 다음 대답에서는 다시 꺼내지 않는다 · 다른 카드를 쓴 뒤에만"으로 바꿨다(되돌림 대상은 새 문장 전체).
@@ -52,7 +72,9 @@ export const FULL_AUDIT_LENGTH_DELTA =
   // 2026-10-31 — 본인확인 항목 끝 무조건부 1문장(있을 수 없는 생년월일 · 날짜 되묻기).
   IMPOSSIBLE_IDENTITY_VALUE_SENTENCE.length +
   // P0(2026-10-31) — [진행 강제] 무조건부 교체분("once" 행)의 길이 차이.
-  P0_TEXT_CHANGES.filter(([, , mode]) => mode === "once").reduce((sum, [now, before]) => sum + now.length - before.length, 0);
+  P0_TEXT_CHANGES.filter(([, , mode]) => mode === "once").reduce((sum, [now, before]) => sum + now.length - before.length, 0) +
+  // 2026-12-10 — 은행 이름 문면 개정(무조건부 3곳)의 길이 차이.
+  REAL_BANK_TEXT_CHANGES.filter(([, , mode]) => mode === "once").reduce((sum, [now, before]) => sum + now.length - before.length, 0);
 
 function replaceOnce(text: string, from: string, to: string, label: string): string {
   const count = text.split(from).length - 1;
@@ -69,7 +91,14 @@ function removeAtMostOnce(text: string, fragment: string, label: string): string
 
 /** 조립 산출물에서 교체분을 되돌린다. ①② 새 구절이 정확히 1회씩 없으면 throw(조용한 무변환 0 — 죽은 대조 차단). */
 export function revertFullAudit(assembled: string): string {
-  const payloadReverted = replaceOnce(assembled, FULL_AUDIT_PAYLOAD_NEW, FULL_AUDIT_PAYLOAD_OLD, "페이로드 예시");
+  // 2026-12-10 — 은행 이름 문면 개정분(REAL_BANK_TEXT_CHANGES)을 먼저 종전 문면으로.
+  const bankWordingReverted = REAL_BANK_TEXT_CHANGES.reduce((text, [now, before, mode]) => {
+    if (mode === "once") return replaceOnce(text, now, before, `은행 문면 "${now.slice(0, 12)}"`);
+    const count = text.split(now).length - 1;
+    if (count > 1) throw new Error(`은행 문면 "${now.slice(0, 12)}"이 조립 산출물에 ${count}회 있다(0 또는 1회여야 한다)`);
+    return count === 1 ? text.replace(now, before) : text;
+  }, assembled);
+  const payloadReverted = replaceOnce(bankWordingReverted, FULL_AUDIT_PAYLOAD_NEW, FULL_AUDIT_PAYLOAD_OLD, "페이로드 예시");
   const repeatReverted = replaceOnce(payloadReverted, FULL_AUDIT_REPEAT_ADDED, "", "거절 요구 반복 금지");
   const smsReverted = removeAtMostOnce(repeatReverted, SMS_NOT_YET_SENT_SENTENCE, "문자 도착 전 완료형 금지");
   const idleReverted = removeAtMostOnce(smsReverted, `\n${LIVE_NO_IDLE_RULE}`, "Live 대기 말 금지");
