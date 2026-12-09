@@ -14,6 +14,7 @@
 //     --out <폴더> --tag <이름> [--scenario card-company-impersonation] [--variant fv-k3dn] [--leg 0] [--gain-db 0] [--overlap-ms 0]
 //   --gain-db   참가자 음성 크기(dB · 음수 = 작게)
 //   --overlap-ms 사기범 재생이 끝나기 이 시간 전에 말하기 시작(겹쳐 말하기 — 게이트가 앞부분을 버린다)
+//   --bank NAME  2026-12-10 세션 은행(`fictionalBankName`)을 주입한다(실제 은행 이름 · 판정표 SB 확인용). 부재 = 종전(필드 없음 → 은퇴 가상 이름 해시 폴백).
 //   --leg none  레그 없이(callLeg 미지정) 토큰 발급
 //   --bank-reask  2026-12-02 주거래 은행 답 판정표 UB 흉내(처음 듣는 은행 되묻기 주입 · 이벤트 inText · bankReaskInjected) — `node --experimental-strip-types`로 실행
 //   --model M   2026-12-03 Gemini 4 Live A/B — 토큰 잠금 모델 · 연결 모델만 M으로 덮는다(운영 상수 무변경 · 나머지 설정 그대로).
@@ -181,7 +182,7 @@ const creds = await provider.createCallCredentials({
   scenarioId,
   voiceId: "",
   difficultyLevel: "advanced",
-  fictionalBankName: undefined,
+  fictionalBankName: argVal("--bank", "") || undefined,
   ...(variant ? { flowVariantId: variant } : {}),
   channel: undefined,
   hangupRelay: undefined,
