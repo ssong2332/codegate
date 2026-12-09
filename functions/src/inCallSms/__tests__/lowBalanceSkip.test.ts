@@ -131,3 +131,24 @@ test("[PB0 · PB3 배선] 청소년 기준 · 통장 없음이 LB 판정 앞에�
   assert.ok(index.includes("minorDemandWon: sessionMinorDemandWon(session, spokenBalanceWonFrom(request.data?.spokenBalanceWon))"), "D5");
   assert.ok(index.indexOf("effectiveParticipantFacts(session)") < index.indexOf("accountAskHoldTarget("), "상황값이 AK3 · LB보다 먼저");
 });
+
+// ── 2026-12-09 AK3 레그 오프셋(후속 레그에서 보류가 앞 레그 길이만큼 늘어남) ──
+import { accountAskHoldTarget, ACCOUNT_ASK_EXTRA_TURNS } from "../lowBalanceSkip";
+
+test("[AK3 레그 오프셋] 후속 레그 — 세션 누적 발화가 오프셋 + 하한 + EXTRA에 닿으면 풀리고 그 직전엔 보류", () => {
+  const offsets = [0, 4, 8, 12];
+  const declared = resolveDeclaredSms(SCENARIO, "fv-j7cr", { relay: { legIndex: 3, legStartUserTurns: offsets } }).declared;
+  const target = declared.find((d) => d.required)!;
+  const opensAt = target.explicitNotBeforeUserTurns ?? target.notBeforeUserTurns;
+  assert.ok(opensAt >= offsets[3], "declared 하한은 레그 오프셋이 더해진 세션 누적 기준");
+  const limit = opensAt + ACCOUNT_ASK_EXTRA_TURNS;
+  assert.equal(accountAskHoldTarget(SCENARIO, declared, [], limit - 1, false, false), target.smsId, "직전 = 보류");
+  assert.equal(accountAskHoldTarget(SCENARIO, declared, [], limit, false, false), undefined, "도달 = 풀림");
+});
+
+test("[AK3 배선] index.ts는 세션 누적 userTurns를 넘긴다(이 통화 안 발화 custodyTurns 아님)", () => {
+  const index = readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8").replace(/\r\n/g, "\n");
+  const call = index.slice(index.indexOf("accountAskHoldTarget(\n"), index.indexOf("if (accountAskHold !== undefined)"));
+  assert.match(call, /\(await readDeliveredSms\(sessionRef\)\)\.map\(\(d\) => d\.smsId\),\n\s+userTurns,/);
+  assert.ok(!call.includes("custodyTurns"));
+});
