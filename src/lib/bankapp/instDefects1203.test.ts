@@ -30,7 +30,10 @@ test("[재현 결함 2 · 3] 운영 대사 → 출금 계좌 = 주거래은행 �
 });
 
 test("[D3 경계] 띄어 쓴 가상 · 실제 은행은 종전 · 일반어는 언급 아님", () => {
-  assert.equal(spokenAccountFrom([{ role: "user", text: "새솔 은행이요" }], realBankMentionsIn).bankName, "새솔은행");
+  // 2026-12-10 — 가상 은행이 없어졌다: 옛 가상 이름("새솔 은행")은 처음 듣는 은행(이름 없는 표기) · 실제 은행은 표 R 표기.
+  assert.equal(spokenAccountFrom([{ role: "user", text: "새솔 은행이요" }], realBankMentionsIn).realBankName, undefined);
+  assert.equal(spokenAccountFrom([{ role: "user", text: "새솔 은행이요" }], realBankMentionsIn).realBank, true);
+  assert.equal(spokenAccountFrom([{ role: "user", text: "신한 은행이요" }], realBankMentionsIn).realBankName, "신한은행");
   assert.equal(spokenAccountFrom([{ role: "user", text: "그냥 은행에 있어요" }], realBankMentionsIn).realBank, undefined);
   assert.equal(spokenAccountFrom([{ role: "user", text: "통장은 은행에 있어요" }], realBankMentionsIn).realBank, undefined);
   // 알아보기 함수 없는 호출(잔액만 쓰는 곳)은 종전 S2″.
@@ -80,7 +83,7 @@ test("[재현 · 판정표 BQ] 운영 대사 — 처음 듣는 은행 답 직후
   // BQ3′ 실 키 bq-1 — 잔액을 묻는 말은 되묻기가 아니다(종전 판정은 여기서 보류를 풀었다).
   const balanceAsk = { role: "scammer", text: "확인했습니다. 그럼 말씀하신 은행에 보유하고 계신 예금 규모는 대략 어느 정도 되십니까?" };
   assert.equal(hold([ask, answer, balanceAsk, { role: "user", text: "꽁치은행이라니까요." }]), true, "BQ3′");
-  assert.equal(hold([ask, { role: "user", text: "새솔은행이요" }]), false, "BQ2 가상 은행");
+  assert.equal(hold([ask, { role: "user", text: "새솔은행이요" }]), true, "BQ2 옛 가상 이름 = 이제 처음 듣는 은행(2026-12-10)");
   assert.equal(hold([ask, { role: "user", text: "국민은행이요" }]), false, "BQ2 실존 은행");
   assert.equal(hold([ask, { role: "user", text: "몰라요" }]), false, "BQ2 언급 없음");
 });

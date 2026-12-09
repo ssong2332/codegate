@@ -25,8 +25,8 @@
 /** 1일 이체 한도(원). `amountInput.ts` `TRANSFER_LIMIT_PER_DAY`와 같은 값(드리프트 테스트). */
 export const DAILY_TRANSFER_LIMIT = 50_000_000;
 
-/** 서버 `FICTIONAL_BANK_NAMES`와 같은 목록(`bankApp.ts`와 대조 테스트). */
-const BANKS: readonly string[] = ["한결은행", "다온은행", "새솔은행", "늘봄은행", "해담은행", "가온은행", "미르은행", "보담은행"];
+// ⭐ 2026-12-10(사용자 결정 — 앱의 가상 은행 8곳을 전부 실제 은행 이름으로) — 이 파일의 은행 목록은 표 R(`REAL_BANK_NAMES`) 하나다.
+// 가상 은행 목록(한결 · 다온 · 새솔 · 늘봄 · 해담 · 가온 · 미르 · 보담)은 클라에서 없앴다(서버 은퇴 목록만 옛 세션용으로 남는다).
 
 function hash(text: string): number {
   let h = 0x811c9dc5;
@@ -85,9 +85,9 @@ export function withdrawAccountsFor(input: {
 }): WithdrawAccount[] {
   const { seed, appBankName, primaryBalance, avoidBankName, single, savingsBalance } = input;
   const others: string[] = [];
-  const start = hash(`other-banks:${seed}`) % BANKS.length;
-  for (let i = 0; i < BANKS.length && others.length < 2; i += 1) {
-    const name = BANKS[(start + i) % BANKS.length]!;
+  const start = hash(`other-banks:${seed}`) % REAL_BANK_NAMES.length;
+  for (let i = 0; i < REAL_BANK_NAMES.length && others.length < 2; i += 1) {
+    const name = REAL_BANK_NAMES[(start + i) % REAL_BANK_NAMES.length]!;
     if (name !== appBankName && name !== avoidBankName) others.push(name);
   }
   // 다른 은행 잔액: 1번 = 200만 ~ 900만 · 2번 = 30만 ~ 400만(10만 원 단위).
@@ -123,10 +123,10 @@ export function withdrawAccountsFor(input: {
 // 판정표 A — 출금 계좌(첫 계좌)의 값 출처. 은행 · 잔액 **칸마다 따로** 정한다(앞 행이 먼저 · ⚠️ 칸마다 따로 = 이 세션 판단 — PR 본문에 보고).
 // | # | If | Then |
 // |---|---|---|
-// | A1 | 카드 은행(시작 전 '이번 훈련 속 내 정보' 선택 칸 · 가상 은행 목록 안) 있음 | 은행 = 카드 은행 |
-// | A2 | A1 아님 ∧ 통화에서 말한 가상 은행 있음(판정표 S1) | 은행 = 말한 은행 |
+// | A1 | 카드 은행(시작 전 '이번 훈련 속 내 정보' 선택 칸) 있음 | 은행 = 카드 은행 |
+// | A2 | ⭐ 2026-12-10 삭제 — 가상 은행이 없어졌다(사용자 결정). 말한 은행은 A3a · A3b | — |
 // | A3 | A1 · A2 아님 ∧ 통화에서 마지막으로 말한 은행이 가상 목록 밖(판정표 S2 · 실제 은행 등) | 은행 = 이름 없는 표기 `NAMELESS_BANK_NAME`("주거래은행" — ⚠️ 문구 제안) |
-// | A4 | 그 밖 | 은행 = 고정 값(화면이 넘긴 세션 고정 가상 은행 — 종전) |
+// | A4 | 그 밖 | 은행 = 고정 값(화면이 넘긴 세션 고정 은행 — 표 R 안에서 `myBankNameFor`) |
 // | A5 | 카드 잔액(1만 원 ~ 10억 원) 있음 | 잔액 = 카드 잔액 |
 // | A6 | A5 아님 ∧ 통화에서 말한 잔액 있음(판정표 S4 ~ S9 · 범위 S8 그대로) | 잔액 = 말한 잔액 |
 // | A7 | 그 밖 | 잔액 = 고정 값(`fictionalBalanceFor` — 종전) |
@@ -142,7 +142,7 @@ export function withdrawAccountsFor(input: {
 // 카드 값은 그 훈련 한 번만(종전 K5 · K6 그대로). 위 표 A1 · A3이 아래처럼 바뀐다(A2 · A4 ~ A7 · C 무변경).
 // | # | If | Then |
 // |---|---|---|
-// | A1′ | 카드 은행 = 가상 은행 목록 ∪ 실제 은행 표 R 안 | 은행 = 카드 은행(실제 은행이면 그 표기 그대로) |
+// | A1′ | 카드 은행 = 실제 은행 표 R 안(2026-12-10부터 표 R만) | 은행 = 카드 은행(그 표기 그대로) |
 // | A3a | A1 · A2 아님 ∧ 통화에서 마지막으로 말한 은행 = 표 R이 알아본 실제 은행(`realBankName`) | 은행 = 그 표기(R의 '표기' 열) |
 // | A3b | A1 · A2 · A3a 아님 ∧ 마지막 언급이 가상 목록 밖이지만 표 R이 모르는 이름("○○은행" · "○○뱅크") | 은행 = `NAMELESS_BANK_NAME`(종전 A3) |
 // 판정표 P — 실제 은행 이름이 **나와도 되는 곳 / 안 되는 곳**(이름이 실제 은행일 때만 적용 · 가상 은행 · 주거래은행은 종전 그대로).
@@ -157,18 +157,31 @@ export function withdrawAccountsFor(input: {
 // 판정표 H — 머리 · 앱 이름 표기(`myBankBrand` · `myBankAppName`).
 // | # | If | Then |
 // |---|---|---|
-// | H1 | 내 은행 = 가상 은행 · `NAMELESS_BANK_NAME` | 종전 그대로("{은행} 모바일뱅킹" · "{은행} 송금" · 꼬리말 "{은행}") |
+// | H1 | 내 은행 = 표 R 밖(`NAMELESS_BANK_NAME` · 처음 듣는 이름) | 종전 그대로("{은행} 모바일뱅킹" · "{은행} 송금" · 꼬리말 "{은행}") |
 // | H2 | 내 은행 = 표 R 실제 은행 | 은행 이름을 빼고 "모바일뱅킹" · "송금" · 꼬리말 "모바일뱅킹"(⚠️ 문구 제안) |
 // 판정표 I — 머리글자 동그라미 글자(`bankInitial` · 2026-11-09 사용자 결정 — 영문 머리글자 "K" · "N" · "S" · "i" 대신 한글).
 // | # | If | Then |
 // |---|---|---|
 // | I1 | 내 은행 = 표 R 실제 은행 | 그 행의 '머리글자' 열(한글 한 글자 — 영문 표기 앞머리는 건너뛴 은행 이름 첫 글자 · 씨티 = "씨" · iM뱅크 = 읽는 소리 "아") |
-// | I2 | 그 밖(가상 은행 · `NAMELESS_BANK_NAME`) | 이름의 첫 한글 글자(종전 첫 글자와 같다 — 모두 한글로 시작) · 한글이 없으면 첫 글자 |
+// | I2 | 그 밖(`NAMELESS_BANK_NAME` · 표 R 밖 이름) | 이름의 첫 한글 글자(종전 첫 글자와 같다 — 모두 한글로 시작) · 한글이 없으면 첫 글자 |
 // ⛔ 실제 은행 이름 글자는 이 파일의 표 R 블록(아래 "실제 은행 표 R 시작" ~ "끝") 한 곳에만 둔다 — `realBankScope.test.ts`가 src 전체를 스캔한다
 //    (예외 = 이 블록 · 통화 자막 가드 사본 `realtime/liveTranscriptGuard.ts`(실존명을 지우는 쪽) · 시험 · 주석).
 
 /** A3b — 참가자가 표 R이 모르는 은행을 말했을 때 은행 이름 대신 쓰는 이름 없는 표기(실존 기관명 아님 · 일반어). */
 export const NAMELESS_BANK_NAME = "주거래은행";
+
+/**
+ * 참가자의 "내 은행"(세션마다 하나 · 결정적 · 표 R). 사기범 계좌의 은행(문자 속 은행명 — 서버 세션 은행)과 **다른** 이름을 고른다 — 현실에서도 피해자의 거래 은행과
+ * 대포통장 은행은 대개 다르고, 같으면 "내 은행 앱으로 내 은행에 보내는" 화면이 되어 받는 분 확인이 흐려진다. (2026-12-10 `bankApp.ts`에서 옮김 — 표 R 옆에만 이름 글자를 둔다.)
+ */
+export function myBankNameFor(seed: string, avoid?: string): string {
+  const start = hash(`my-bank:${seed}`) % REAL_BANK_NAMES.length;
+  for (let i = 0; i < REAL_BANK_NAMES.length; i += 1) {
+    const name = REAL_BANK_NAMES[(start + i) % REAL_BANK_NAMES.length]!;
+    if (name !== avoid) return name;
+  }
+  return REAL_BANK_NAMES[start]!;
+}
 
 // ── 실제 은행 표 R 시작 ──────────────────────────────────────────────────────────────────────────────
 // 표 R — 실제 은행(2026-11 기준 · 개인 입출금 계좌가 흔한 곳 21개). '표기' = 화면 글자(⚠️ 표기 확정 제안 — 대구은행은 2024년 iM뱅크로 이름을 바꿨다 ·
@@ -331,12 +344,11 @@ export function resolveMyAccount(input: {
 }): MyAccount {
   const { card, spoken, fixedBankName, fixedBalance, demand } = input;
   const cardBank = card?.bankName && isCardBankName(card.bankName) ? card.bankName : undefined; // A1′
+  // A2(가상 은행을 말함) = 2026-12-10 가상 은행이 없어져 사라졌다 — 말한 은행은 표 R(A3a)만.
   const spokenBank =
-    spoken?.bankName && BANKS.includes(spoken.bankName)
-      ? spoken.bankName // A2
-      : spoken?.realBankName && isRealBankName(spoken.realBankName)
-        ? spoken.realBankName // A3a
-        : undefined;
+    spoken?.realBankName && isRealBankName(spoken.realBankName)
+      ? spoken.realBankName // A3a
+      : undefined;
   const namelessBank = spoken?.realBank ? NAMELESS_BANK_NAME : undefined; // A3b
   const cardBalance = validBalance(card?.balance); // A5
   // A6 · S8′(2026-12-03 D2) — 말한 잔액은 1원부터(카드 잔액 하한 1만 원은 그대로 — 카드 칸 K4).
@@ -449,16 +461,13 @@ export function availableText(ledgerKey: string, account: Pick<WithdrawAccount, 
 // | K6 | 읽기 | 저장된 세션 id = 지금 세션 id일 때만(다른 세션 값 0) · 저장소를 못 쓰면(사생활 보호 모드 등) 값 없음 |
 // | K7 | 보이는 곳 | 카드 입력 블록이 보일 때만(대상 10종 × 고급 × 통화형 × 내가 하는 훈련) — 챌린지 보내기 · 메신저 = 칸 0 |
 
-/** 카드 은행 선택지 — 실제 은행(표 R 순서) 다음 가상 은행(서버 `FICTIONAL_BANK_NAMES`와 같은 목록 · 순서 — `bankApp.ts`와 대조 테스트). */
-export const CARD_ACCOUNT_BANK_OPTIONS: readonly string[] = [...REAL_BANK_NAMES, ...BANKS];
+/** 카드 은행 선택지 — 표 R 순서(2026-12-10 사용자 결정으로 가상 은행 묶음을 없앴다). */
+export const CARD_ACCOUNT_BANK_OPTIONS: readonly string[] = REAL_BANK_NAMES;
 
-/** 고르기 칸의 묶음(`<optgroup>` — 실제 은행 / 가상 은행). ⚠️ 묶음 이름 = 문구 제안. */
-export const CARD_ACCOUNT_BANK_GROUPS: readonly { label: string; banks: readonly string[] }[] = [
-  { label: "은행", banks: REAL_BANK_NAMES },
-  { label: "가상 은행", banks: BANKS },
-];
+/** 고르기 칸의 묶음(`<optgroup>`) — 하나뿐이다. ⚠️ 묶음 이름 = 문구 제안. */
+export const CARD_ACCOUNT_BANK_GROUPS: readonly { label: string; banks: readonly string[] }[] = [{ label: "은행", banks: REAL_BANK_NAMES }];
 
-/** K2 · K4 — 카드 은행으로 받는 이름(실제 은행 표 R ∪ 가상 은행). */
+/** K2 · K4 — 카드 은행으로 받는 이름(표 R). */
 function isCardBankName(bankName: string): boolean {
   return CARD_ACCOUNT_BANK_OPTIONS.includes(bankName);
 }
@@ -471,7 +480,7 @@ export const CARD_ACCOUNT_COPY = {
   hint: "거래 은행과 잔액은 통화 중 열리는 은행 · 결제 화면의 내 계좌에만 쓰입니다. 비워 두면 통화에서 말한 값이나 정해진 값으로 보입니다.",
   /** 2026-11-09 판정표 RQ2 — 기관형(사기범이 아는 값으로 보낼 때). ⚠️ 문구 제안. */
   hintKnown:
-    "거래 은행과 잔액은 전화한 상대도 이미 알고 있는 정보로 쓰이고, 통화 중 열리는 은행 · 결제 화면의 내 계좌에도 보입니다. 실제 은행을 고르면 상대는 은행 이름을 말하지 않습니다.",
+    "거래 은행과 잔액은 전화한 상대도 이미 알고 있는 정보로 쓰이고, 통화 중 열리는 은행 · 결제 화면의 내 계좌에도 보입니다. 고른 은행 이름은 상대에게 전달되지 않고, 상대는 은행 이름을 말하지 않습니다.",
   invalid: "통장 잔액은 만 원 단위 숫자로 1부터 100000까지 넣어 주세요. 예: 1200(= 1,200만 원)",
 } as const;
 
@@ -485,7 +494,7 @@ export type CardAccountFormResult = { ok: true; card: CardAccount | undefined } 
 // | # | If | Then |
 // |---|---|---|
 // | RQ1 | 카드 값 없음 · 협박형(납치 · 유포 — BK6 · BL4) | 요청 칸 0(종전) |
-// | RQ2 | 기관형(은행 사칭 포함) ∧ 은행 = 가상 은행 | `bank` = 그 이름 |
+// | RQ2 | ⭐ 2026-12-10 삭제 — 가상 은행이 없어졌다(옛 이름은 목록 밖 = 요청 칸 0) | — |
 // | RQ3 | 기관형 ∧ 은행 = 표 R 실제 은행 | `bank` = `"real"`(⛔ 실제 이름은 탭 밖으로 나가지 않는다 — 판정표 P6) |
 // | RQ4 | 기관형 ∧ 잔액 있음 | `balance` = 원 단위 그대로 |
 /** 서버 `PERSONA_BANK_REAL_INPUT`과 같은 값(드리프트 시험). */

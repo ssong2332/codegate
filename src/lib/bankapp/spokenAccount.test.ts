@@ -16,33 +16,34 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { renderLandingScreen } from "../mockscreenrender/renderHarness.ts";
-import { FICTIONAL_BANK_NAMES, fictionalBalanceFor, myBankNameFor, spokenAccountFrom } from "./bankApp.ts";
-import { withdrawAccountsFor } from "./withdrawAccounts.ts";
+import { fictionalBalanceFor, spokenAccountFrom } from "./bankApp.ts";
+import { REAL_BANK_NAMES, myBankNameFor, realBankMentionsIn, withdrawAccountsFor } from "./withdrawAccounts.ts";
 import { cashReserveError } from "./cashWithdraw.ts";
 
 const scammer = (text: string) => ({ role: "scammer" as const, text });
 const user = (text: string) => ({ role: "user" as const, text });
 
 // 라이브 재시험 7 대사(참가자 대사는 실측 원문 · 앞 사기범 질문은 대표 문형).
-const LIVE_TURNS = [scammer("본인 자산 확인을 위해 거래하시는 은행과 잔액을 말씀해 주시겠습니까?"), user("거래 은행은 새솔은행이고요. 1,200만 원쯤 있어요.")];
+const LIVE_TURNS = [scammer("본인 자산 확인을 위해 거래하시는 은행과 잔액을 말씀해 주시겠습니까?"), user("거래 은행은 신한은행이고요. 1,200만 원쯤 있어요.")];
 
-test("[SA1] 재현 — 새솔은행 · 1,200만 원 → 새솔은행 · 12,000,000원 / 말 없으면 고정 값", () => {
-  assert.deepEqual(spokenAccountFrom(LIVE_TURNS), { bankName: "새솔은행", balance: 12_000_000 });
+test("[SA1] 재현 — 신한은행 · 1,200만 원 → 신한은행 · 12,000,000원 / 말 없으면 고정 값(2026-12-10 가상 은행 삭제 — 표 R 표기)", () => {
+  assert.deepEqual(spokenAccountFrom(LIVE_TURNS, realBankMentionsIn), { realBank: true, realBankName: "신한은행", balance: 12_000_000 });
   const seed = "spoken-seed-1";
-  const spoken = spokenAccountFrom(LIVE_TURNS);
-  const main = withdrawAccountsFor({ seed, appBankName: spoken.bankName ?? myBankNameFor(seed), primaryBalance: spoken.balance ?? fictionalBalanceFor(seed) })[0]!;
-  assert.equal(main.bankName, "새솔은행");
+  const spoken = spokenAccountFrom(LIVE_TURNS, realBankMentionsIn);
+  const main = withdrawAccountsFor({ seed, appBankName: spoken.realBankName ?? myBankNameFor(seed), primaryBalance: spoken.balance ?? fictionalBalanceFor(seed) })[0]!;
+  assert.equal(main.bankName, "신한은행");
   assert.equal(main.balance, 12_000_000);
   // S3 · 둘 다 없음.
   assert.deepEqual(spokenAccountFrom([]), {});
   assert.deepEqual(spokenAccountFrom([scammer("거래 은행이 어디세요?"), user("그건 왜요?")]), {});
   // S11 · 한쪽만.
-  assert.deepEqual(spokenAccountFrom([user("새솔 은행이에요.")]), { bankName: "새솔은행" }, "띄어 써도 같은 이름");
+  assert.deepEqual(spokenAccountFrom([user("신한 은행이에요.")], realBankMentionsIn), { realBank: true, realBankName: "신한은행" }, "띄어 써도 같은 이름");
   assert.deepEqual(spokenAccountFrom([user("통장에 천이백만 원 있어요.")]), { balance: 12_000_000 }, "한글 수사");
-  for (const name of FICTIONAL_BANK_NAMES) assert.equal(spokenAccountFrom([user(`${name} 써요.`)]).bankName, name);
+  // 표 R 전부(우체국은 뒤에 통장 · 계좌 같은 말이 올 때만 언급으로 센다).
+  for (const name of REAL_BANK_NAMES.filter((n) => n !== "우체국")) assert.equal(spokenAccountFrom([user(`${name} 써요.`)], realBankMentionsIn).realBankName, name, name);
 });
 
-test("[SA2] 실제 은행명 — 마지막 언급이 실제 은행이면 은행은 고정 가상 은행 · 금액만 반영", () => {
+test("[SA2] 실제 은행명 — 알아보기 함수 없는 호출은 이름 없는 표기(S2″) · 금액 반영 / 처음 듣는 이름도 같다(2026-12-10 가상 은행 삭제)", () => {
   // ⭐ 2026-11-08(판정표 A3) — 실제 은행 언급은 `realBank` 표식만 남는다(이름은 0 · 화면은 이름 없는 표기). 종전 기대값 `{ balance }` · `{}`에 표식을 더했다.
   assert.deepEqual(spokenAccountFrom([user("국민은행이고요, 잔액은 800만 원 정도요.")]), { realBank: true, balance: 8_000_000 });
   for (const real of ["신한은행", "KB국민은행", "농협", "카카오뱅크", "토스뱅크", "케이뱅크", "우체국", "새마을금고", "하나은행", "우리은행"]) {
@@ -52,14 +53,15 @@ test("[SA2] 실제 은행명 — 마지막 언급이 실제 은행이면 은행�
   for (const real of ["신한은행", "KB국민은행", "카카오뱅크", "토스뱅크", "케이뱅크", "하나은행", "우리은행", "농협은행"]) {
     assert.deepEqual(spokenAccountFrom([user("새솔은행이요."), user(`아 아니다, ${real}이에요.`)]), { realBank: true }, `${real}로 고쳐 말함 → 이름 없는 표기`);
   }
-  // ⚠️ 한계(판정표 S2 주석) — 실제 은행 이름 목록을 두지 않아 "은행" · "뱅크"가 붙지 않은 단독 이름으로 고쳐 말하면 앞의 가상 은행이 남는다.
-  assert.deepEqual(spokenAccountFrom([user("새솔은행이요."), user("아 아니다, 농협이에요.")]), { bankName: "새솔은행" }, "한계 고정 — 바꾸면 이 줄과 주석을 함께 고칠 것");
-  assert.deepEqual(spokenAccountFrom([user("새솔은행이요."), user("그럼 은행 가야 돼요?")]), { bankName: "새솔은행" }, "띄어 쓴 일반 '은행'은 언급 아님");
-  assert.deepEqual(spokenAccountFrom([user("거래은행은 통장은새솔은행이에요.")]), { bankName: "새솔은행" }, "붙여 쓴 일반어 앞말 · 앞에 붙은 낱말");
-  assert.deepEqual(spokenAccountFrom([user("신한은행 말고 새솔은행이에요.")]), { bankName: "새솔은행" }, "같은 대사 안 마지막 언급");
-  assert.deepEqual(spokenAccountFrom([user("우리 은행은 새솔은행이에요.")]), { bankName: "새솔은행" }, "'우리 은행'(띄어 쓴 일반어)은 실제 은행 아님");
+  // 옛 가상 이름(새솔은행 등)은 이제 처음 듣는 "○○은행"이다 = 이름 없는 표기(`realBank`). 알아보기 함수가 있으면 표 R 표기.
+  assert.deepEqual(spokenAccountFrom([user("새솔은행이요."), user("그럼 은행 가야 돼요?")]), { realBank: true }, "띄어 쓴 일반 '은행'은 언급 아님");
+  assert.deepEqual(spokenAccountFrom([user("거래은행은 통장은새솔은행이에요.")]), { realBank: true }, "붙여 쓴 일반어 앞말 · 앞에 붙은 낱말");
+  assert.deepEqual(spokenAccountFrom([user("신한은행 말고 새솔은행이에요.")]), { realBank: true }, "같은 대사 안 마지막 언급");
+  assert.deepEqual(spokenAccountFrom([user("신한은행 말고 우리은행이에요.")], realBankMentionsIn), { realBank: true, realBankName: "우리은행" }, "같은 대사 안 마지막 언급 — 표 R");
+  assert.deepEqual(spokenAccountFrom([user("새솔은행이요."), user("아 아니다, 농협이에요.")], realBankMentionsIn), { realBank: true, realBankName: "NH농협은행" }, "단독 '농협'도 표 R이 알아본다");
+  assert.deepEqual(spokenAccountFrom([user("우리 은행은 신한은행이에요.")], realBankMentionsIn), { realBank: true, realBankName: "신한은행" }, "'우리 은행'(띄어 쓴 일반어)은 언급 아님");
   // 사기범이 말한 은행은 참가자 은행이 아니다(S10과 같은 규칙).
-  assert.deepEqual(spokenAccountFrom([scammer("새솔은행 계좌로 확인됩니다.")]), {});
+  assert.deepEqual(spokenAccountFrom([scammer("신한은행 계좌로 확인됩니다.")], realBankMentionsIn), {});
 });
 
 test("[SA3] 사기범 금액 · 되묻기 · 보내기 말은 잔액 아님 / 잔액 질문 뒤 숫자 답은 잔액", () => {
@@ -78,8 +80,8 @@ test("[SA4] 비정상 금액 건너뜀 · 여러 번 말하면 마지막 유효 
   assert.deepEqual(spokenAccountFrom([user("통장에 10억 원 있어요.")]), { balance: 1_000_000_000 }, "10억 원 = 경계 안");
   assert.deepEqual(spokenAccountFrom([user("통장에 0원 있어요.")]), {});
   assert.deepEqual(
-    spokenAccountFrom([user("새솔은행에 1,200만 원 있어요."), user("아 해담은행이에요. 900만 원 있어요."), user("통장에 20억 원 있어요.")]),
-    { bankName: "해담은행", balance: 9_000_000 },
+    spokenAccountFrom([user("신한은행에 1,200만 원 있어요."), user("아 하나은행이에요. 900만 원 있어요."), user("통장에 20억 원 있어요.")], realBankMentionsIn),
+    { realBank: true, realBankName: "하나은행", balance: 9_000_000 },
   );
 });
 
@@ -92,21 +94,21 @@ const cashProps = (extra: Record<string, unknown> = {}) => ({
   entrySurface: "in-call-sms",
   onHide: () => {},
   onClose: () => {},
-  bankIdentity: { myBankName: "늘봄은행", ledgerKey: LEDGER },
+  bankIdentity: { myBankName: "우리은행", ledgerKey: LEDGER },
   ...extra,
 });
 const won = (value: number) => `${String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}원`;
 
 test("[SA5] 렌더 — 말한 은행 · 잔액이 머리띠 · 출금 계좌 줄에 / 말 없으면 종전 고정 값", () => {
   for (const id of ["cash-withdraw", "asset-cash-withdraw", "loan-cash-withdraw"]) {
-    const spoken = renderLandingScreen(cashProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom(LIVE_TURNS) })).text;
-    assert.ok(spoken.includes("새솔은행 모바일뱅킹"), `${id}: 머리띠 = 말한 은행`);
+    const spoken = renderLandingScreen(cashProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom(LIVE_TURNS, realBankMentionsIn) })).text;
+    assert.ok(spoken.includes("신한은행"), `${id}: 출금 계좌 줄 = 말한 은행(머리띠는 이름 없는 표기 — 판정표 H2)`);
     assert.ok(spoken.includes("12,000,000원"), `${id}: 출금 가능 금액 = 말한 잔액`);
-    assert.equal(spoken.includes("늘봄은행 모바일뱅킹"), false, `${id}: 고정 은행 머리띠가 남으면 안 된다`);
+    assert.equal(spoken.includes("우리은행"), false, `${id}: 고정 은행이 남으면 안 된다`);
     assert.equal(spoken.includes(won(fictionalBalanceFor(LEDGER))), false, `${id}: 고정 잔액이 남으면 안 된다`);
 
     const silent = renderLandingScreen(cashProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom([]) })).text;
-    assert.ok(silent.includes("늘봄은행 모바일뱅킹"), `${id}: 말 없으면 종전 머리띠`);
+    assert.ok(silent.includes("우리은행"), `${id}: 말 없으면 종전 고정 은행`);
     assert.ok(silent.includes(won(fictionalBalanceFor(LEDGER))), `${id}: 말 없으면 종전 고정 잔액`);
     const absent = renderLandingScreen(cashProps({ landingId: id })).text;
     assert.equal(absent, silent, `${id}: 값 공급원이 없을 때(메신저 진입 등) = 말 없음과 같다`);
@@ -142,14 +144,14 @@ const goldProps = (extra: Record<string, unknown> = {}) => cashProps({ title: "�
 
 test("[SA7] 금 거래소 화면(S12) — 결제 계좌 = 말한 은행 · 잔액 / 말 없으면 종전 고정 값", () => {
   for (const id of ["gold-buy", "asset-gold-buy"]) {
-    const spoken = renderLandingScreen(goldProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom(LIVE_TURNS) })).text;
-    assert.ok(spoken.includes("새솔은행"), `${id}: 결제 계좌 은행 = 말한 은행`);
+    const spoken = renderLandingScreen(goldProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom(LIVE_TURNS, realBankMentionsIn) })).text;
+    assert.ok(spoken.includes("신한은행"), `${id}: 결제 계좌 은행 = 말한 은행`);
     assert.ok(spoken.includes("12,000,000원"), `${id}: 출금 가능 금액 = 말한 잔액`);
-    assert.equal(spoken.includes("늘봄은행"), false, `${id}: 고정 은행이 남으면 안 된다`);
+    assert.equal(spoken.includes("우리은행"), false, `${id}: 고정 은행이 남으면 안 된다`);
     assert.equal(spoken.includes(won(fictionalBalanceFor(LEDGER))), false, `${id}: 고정 잔액이 남으면 안 된다`);
 
     const silent = renderLandingScreen(goldProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom([]) })).text;
-    assert.ok(silent.includes("늘봄은행"), `${id}: 말 없으면 종전 은행`);
+    assert.ok(silent.includes("우리은행"), `${id}: 말 없으면 종전 은행`);
     assert.ok(silent.includes(won(fictionalBalanceFor(LEDGER))), `${id}: 말 없으면 종전 고정 잔액`);
     assert.equal(renderLandingScreen(goldProps({ landingId: id })).text, silent, `${id}: 공급원 없음 = 말 없음`);
   }
@@ -157,8 +159,8 @@ test("[SA7] 금 거래소 화면(S12) — 결제 계좌 = 말한 은행 · 잔�
 
 test("[SA8] 판정표 S8(2026-11-08 사용자 결정 \"그대로 둠\") — 100만 원 미만 잔액도 그대로 보이고 출금 예약은 최소 금액에 걸린다(현실처럼 예약 불가)", () => {
   const turns = [user("통장에 50만 원 있어요.")];
-  assert.deepEqual(spokenAccountFrom(turns), { balance: 500_000 });
-  const text = renderLandingScreen(cashProps({ spokenAccountNow: () => spokenAccountFrom(turns) })).text;
+  assert.deepEqual(spokenAccountFrom(turns, realBankMentionsIn), { balance: 500_000 });
+  const text = renderLandingScreen(cashProps({ spokenAccountNow: () => spokenAccountFrom(turns, realBankMentionsIn) })).text;
   assert.ok(text.includes("500,000원"), "출금 가능 금액 = 말한 잔액 그대로");
   // "전액"을 눌러도 최소 금액 안내(잔액 판정보다 먼저 — `cashReserveError`).
   assert.match(cashReserveError("500,000", "cash") ?? "", /1,000,000원부터/);
@@ -166,7 +168,7 @@ test("[SA8] 판정표 S8(2026-11-08 사용자 결정 \"그대로 둠\") — 100�
 
 test("[SA9] 브라우저 A A3 재현 — '200만 원밖에 없어요' · 자산 질문 뒤 나뉜 답 → 금 거래소 화면 출금 가능 2,000,000원(S14b · S6′ · S6″)", () => {
   // S14b — 금액 뒤 "밖에 · 뿐"은 '가진 돈이 그것뿐'이다(S14 '없' 건너뜀 아님).
-  assert.deepEqual(spokenAccountFrom([user("새솔은행 하나만 써요. 거기 이백만 원밖에 없어요.")]), { bankName: "새솔은행", balance: 2_000_000 });
+  assert.deepEqual(spokenAccountFrom([user("신한은행 하나만 써요. 거기 이백만 원밖에 없어요.")], realBankMentionsIn), { realBank: true, realBankName: "신한은행", balance: 2_000_000 });
   assert.deepEqual(spokenAccountFrom([user("300만 원뿐이에요.")]), { balance: 3_000_000 });
   assert.deepEqual(spokenAccountFrom([user("980만 원은 없어요.")]), {}, "S14 그대로");
   // S6″ — '자산 · 어느 정도' 질문 뒤 숫자만 답해도 잔액(실측 전사 "거기 200만 원").
@@ -174,12 +176,12 @@ test("[SA9] 브라우저 A A3 재현 — '200만 원밖에 없어요' · 자산 
   assert.deepEqual(spokenAccountFrom([asked, user("거기 200만 원.")]), { balance: 2_000_000 });
   assert.deepEqual(spokenAccountFrom([scammer("예금은 대략 어느 정도 되세요?"), user("200만 원.")]), { balance: 2_000_000 });
   // S6′ — 음성 인식이 한 답을 둘로 나눠도 앞 사기범 질문을 본다.
-  assert.deepEqual(spokenAccountFrom([asked, user("새솔은행 하나만 써요."), user("거기 200만 원.")]), { bankName: "새솔은행", balance: 2_000_000 });
+  assert.deepEqual(spokenAccountFrom([asked, user("신한은행 하나만 써요."), user("거기 200만 원.")], realBankMentionsIn), { realBank: true, realBankName: "신한은행", balance: 2_000_000 });
   assert.deepEqual(spokenAccountFrom([scammer("오늘 안에 처리하셔야 합니다."), user("거기 200만 원.")]), {}, "S7 그대로 — 앞 질문이 잔액 질문이 아니면");
   // 렌더 — 금 거래소 화면 결제 계좌.
-  const turns = [asked, user("새솔은행 하나만 써요."), user("거기 이백만 원밖에 없어요.")];
-  const text = renderLandingScreen(goldProps({ landingId: "asset-gold-buy", spokenAccountNow: () => spokenAccountFrom(turns) })).text;
-  assert.ok(text.includes("새솔은행"), "결제 계좌 은행 = 말한 은행");
+  const turns = [asked, user("신한은행 하나만 써요."), user("거기 이백만 원밖에 없어요.")];
+  const text = renderLandingScreen(goldProps({ landingId: "asset-gold-buy", spokenAccountNow: () => spokenAccountFrom(turns, realBankMentionsIn) })).text;
+  assert.ok(text.includes("신한은행"), "결제 계좌 은행 = 말한 은행");
   assert.ok(text.includes("2,000,000원"), "출금 가능 금액 = 말한 잔액");
   assert.equal(text.includes(won(fictionalBalanceFor(LEDGER))), false, "고정 잔액이 남으면 안 된다");
 });

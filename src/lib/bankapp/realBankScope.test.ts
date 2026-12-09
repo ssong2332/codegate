@@ -10,7 +10,8 @@
 // | RB4 | 판정표 H — 가상 · 주거래은행 = 종전 표기 / 실제 은행 = 이름 뺀 중립 표기 |
 // | RB5 | 가드 범위 — src 전체(시험 · 주석 제외)에 실제 은행 표기 · 별칭 글자 = 표 R 블록 · 자막 가드 사본 두 곳뿐 + 역검증(다른 파일에 섞이면 걸린다) |
 // | RB6 | 렌더 역검증 — 머리띠 · 꼬리말 · 인증 시트 · 송금 앱 머리를 실제 이름 그대로 쓰는 사본은 RB1 판정에 걸린다 |
-// | RB7 | 배선 — 카드 고르기 칸 = 실제 → 가상 묶음 · 말한 실제 은행 이름은 서버 · 요청 · 콜백 0(판정표 P6) |
+// | RB7 | 배선 — 카드 고르기 칸 = 실제 은행 묶음 하나 · 말한 실제 은행 이름은 서버 · 요청 · 콜백 0(판정표 P6) |
+// | RB9 | ⭐ 2026-12-10(사용자 결정 — 가상 은행 8곳 전부 실제 은행으로) — 클라 가상 목록 0 · 내 은행 · 다른 은행 계좌 = 표 R만 · 은색 하나 + 역검증(옛 가상 목록으로 되돌린 사본은 걸린다) |
 // ⚠️ 소스를 읽는 단언은 줄 끝(CRLF/LF)과 무관하다(읽은 뒤 `\r\n` → `\n`).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { poisonedComponentSource, renderLandingScreen } from "../mockscreenrender/renderHarness.ts";
-import { FICTIONAL_BANK_NAMES, fictionalBalanceFor, myBankNameFor, spokenAccountFrom } from "./bankApp.ts";
+import { fictionalBalanceFor, spokenAccountFrom } from "./bankApp.ts";
 import {
   CARD_ACCOUNT_BANK_GROUPS,
   CARD_ACCOUNT_BANK_OPTIONS,
@@ -30,6 +31,7 @@ import {
   loadCardAccount,
   myBankAppName,
   myBankBrand,
+  myBankNameFor,
   readCardAccountForm,
   realBankMentionsIn,
   resolveMyAccount,
@@ -45,7 +47,8 @@ const scammer = (text: string) => ({ role: "scammer" as const, text });
 const LEDGER = "real-bank-scope-01";
 const FIXED_BANK = myBankNameFor(LEDGER);
 const FIXED_BALANCE = fictionalBalanceFor(LEDGER);
-const REAL = "KB국민은행";
+// 고정 내 은행(표 R)과 겹치지 않게 고른다(겹치면 "카드 값이 쓰였다"와 "고정 값이 남았다"를 가를 수 없다).
+const REAL = FIXED_BANK === "KB국민은행" ? "신한은행" : "KB국민은행";
 
 // ── RB1 재현 · 렌더 판정 ───────────────────────────────────────────────────────────────────────────────────────
 const baseProps = (extra: Record<string, unknown>) => ({
@@ -84,39 +87,40 @@ function scopeViolations(markup: string, text: string, name: string): string[] {
   return violations;
 }
 
-test("[RB1] 재현 — 값 0 = 종전 가상 3개 / 카드 실제 은행 = 그 계좌 하나 · 계좌 줄에만 실제 이름(머리 · 꼬리말 · 속성 0)", () => {
-  // 신고 그대로: 값이 없으면 가상 은행 3개(실제 은행 0).
+test("[RB1] 재현 — 값 0 = 표 R 3개 / 카드 실제 은행 = 그 계좌 하나 · 계좌 줄에만 실제 이름(머리 · 꼬리말 · 속성 0)", () => {
+  // 2026-12-10(사용자 결정 — 가상 은행 8곳 전부 실제 은행으로): 값이 없어도 3개 모두 표 R 은행(종전: 가상 은행). 실제 이름은 계좌 줄에만 나온다(판정표 P).
   const before = resolveMyAccount({ fixedBankName: FIXED_BANK, fixedBalance: FIXED_BALANCE });
   const list = withdrawAccountsFor({ seed: LEDGER, appBankName: before.bankName, primaryBalance: before.balance, single: before.single });
   assert.equal(list.length, 3);
-  assert.ok(list.every((account) => FICTIONAL_BANK_NAMES.includes(account.bankName)), "값 0 = 가상 은행만(종전)");
+  assert.ok(list.every((account) => REAL_BANK_NAMES.includes(account.bankName)), "값 0 = 표 R 은행만");
 
   const card = () => ({ bankName: REAL, balance: 7_350_000 });
   for (const [name, props] of SCREENS) {
     const silent = renderLandingScreen(props);
-    assert.equal(REAL_BANK_NAMES.some((real) => silent.text.includes(real)), false, `${name}: 값 0이면 실제 은행 이름 0`);
+    // 값 0이어도 실제 이름은 계좌 줄에만(머리 · 꼬리말 · 속성 0 — 판정표 P · H2).
+    for (const real of REAL_BANK_NAMES) assert.deepEqual(scopeViolations(silent.markup, silent.text, real), [], `${name}: ${real} 계좌 줄에만`);
 
     const carded = renderLandingScreen({ ...props, cardAccountNow: card });
     assert.ok(new RegExp(`^${REAL} \\d{3}-\\*{4}-\\d{4}$`, "m").test(carded.text), `${name}: 출금 · 결제 계좌 줄 = 실제 은행`);
     assert.ok(carded.text.includes("7,350,000원"), `${name}: 카드 잔액`);
     assert.deepEqual(scopeViolations(carded.markup, carded.text, REAL), [], `${name}: 실제 이름은 계좌 줄에만`);
     assert.equal(carded.text.includes(FIXED_BANK), false, `${name}: 고정 가상 은행이 남지 않는다('내 은행' 둘 0)`);
-    assert.equal(FICTIONAL_BANK_NAMES.filter((bank) => bank !== "새솔은행").some((bank) => carded.text.includes(bank)), false, `${name}: 다른 가상 계좌 숨김(C1)`);
+    assert.equal(REAL_BANK_NAMES.filter((bank) => bank !== REAL).some((bank) => carded.text.includes(bank)), false, `${name}: 다른 은행 계좌 숨김(C1)`);
     if (name.includes("이체")) assert.ok(carded.markup.includes("100-2043-7788-21"), `${name}: 받는 계좌(사기 쪽)는 그대로`);
   }
   // 출금 예약 = 내 은행 사이트 머리 · 꼬리말 — 실제 은행이면 이름을 뺀 중립 표기(판정표 H2).
   const cash = renderLandingScreen({ ...SCREENS[4]![1], cardAccountNow: card }).text.split("\n");
   assert.ok(cash.filter((line) => line === MY_BANK_NEUTRAL_APP_NAME).length >= 2, "머리띠 · 꼬리말 = '모바일뱅킹'");
-  // 가상 은행 카드면 종전 그대로(H1).
-  const fictional = renderLandingScreen({ ...SCREENS[4]![1], cardAccountNow: () => ({ bankName: "보담은행" }) }).text;
-  assert.ok(fictional.includes("보담은행 모바일뱅킹"), "가상 은행 = 종전 머리띠");
+  // 표 R이 모르는 은행(주거래은행)이면 종전 그대로(H1).
+  const nameless = renderLandingScreen({ ...SCREENS[4]![1], spokenAccountNow: () => ({ realBank: true }) }).text;
+  assert.ok(nameless.includes(`${NAMELESS_BANK_NAME} 모바일뱅킹`), "주거래은행 = 종전 머리띠");
 });
 
 // ── RB2 판정표 A′ ────────────────────────────────────────────────────────────────────────────────────────────
 const A_ROWS: { row: string; card?: { bankName?: string }; spoken?: Parameters<typeof resolveMyAccount>[0]["spoken"]; bank: string; single: boolean }[] = [
   { row: "A1′ 카드 실제 은행", card: { bankName: REAL }, bank: REAL, single: true },
   { row: "A1′ 카드 실제 > 말한 실제", card: { bankName: REAL }, spoken: { realBank: true, realBankName: "신한은행" }, bank: REAL, single: true },
-  { row: "A1′ 카드 가상 > 말한 실제", card: { bankName: "보담은행" }, spoken: { realBank: true, realBankName: "신한은행" }, bank: "보담은행", single: true },
+  { row: "카드 옛 가상 이름(목록 밖 · 2026-12-10) = 무시 → 말한 실제", card: { bankName: "보담은행" }, spoken: { realBank: true, realBankName: "신한은행" }, bank: "신한은행", single: true },
   { row: "A3a 말한 실제 은행(표 R)", spoken: { realBank: true, realBankName: "NH농협은행" }, bank: "NH농협은행", single: true },
   { row: "A3b 표 R이 모르는 은행", spoken: { realBank: true }, bank: NAMELESS_BANK_NAME, single: true },
   { row: "표 R 밖 표기는 이름으로 쓰지 않는다(A3b로)", spoken: { realBank: true, realBankName: "국민은행" }, bank: NAMELESS_BANK_NAME, single: true },
@@ -135,7 +139,7 @@ test("[RB2] 판정표 A1′ · A3a · A3b + 역검증", async () => {
   assert.deepEqual(failedRows(resolveMyAccount), []);
   const source = readFileSync(new URL("./withdrawAccounts.ts", import.meta.url), "utf8");
   const mutations: [string, string, string][] = [
-    ["카드에서 실제 은행을 거름(종전)", "return CARD_ACCOUNT_BANK_OPTIONS.includes(bankName);", "return BANKS.includes(bankName);"],
+    ["카드에서 실제 은행을 거름(종전)", "return CARD_ACCOUNT_BANK_OPTIONS.includes(bankName);", "return false;"],
     ["알아본 이름을 버림(종전 A3)", "? spoken.realBankName // A3a", "? undefined // A3a"],
   ];
   const dir = mkdtempSync(join(tmpdir(), "real-bank-scope-"));
@@ -212,7 +216,7 @@ test("[RB3] 판정표 S2′ — 표 R 전 행 · 오탐 0 · 고쳐 말하면 �
   assert.deepEqual(spokenAccountFrom(turns), { realBank: true, balance: 8_000_000 }, "S2″ — 함수 없으면 종전(이름 0)");
   // 마지막 언급(S9) — 가상 ↔ 실제를 고쳐 말함.
   assert.deepEqual(spokenAccountFrom([user("새솔은행이요."), user("아 아니다, 농협이에요.")], realBankMentionsIn), { realBank: true, realBankName: "NH농협은행" }, "종전 S2 한계가 풀린다");
-  assert.deepEqual(spokenAccountFrom([user("신한은행 말고 새솔은행이에요.")], realBankMentionsIn), { bankName: "새솔은행" });
+  assert.deepEqual(spokenAccountFrom([user("신한은행 말고 새솔은행이에요.")], realBankMentionsIn), { realBank: true }, "마지막 언급이 처음 듣는 은행 = A3b");
   assert.deepEqual(spokenAccountFrom([user("새솔은행 말고 신한은행이에요.")], realBankMentionsIn), { realBank: true, realBankName: "신한은행" });
   assert.deepEqual(spokenAccountFrom([user("미래은행이에요.")], realBankMentionsIn), { realBank: true }, "표 R이 모르는 '○○은행' = A3b");
   // 사기범이 말한 실제 은행은 참가자 은행이 아니다(S10).
@@ -223,8 +227,8 @@ test("[RB3] 판정표 S2′ — 표 R 전 행 · 오탐 0 · 고쳐 말하면 �
   assert.deepEqual(scopeViolations(said.markup, said.text, REAL), []);
 });
 
-test("[RB4] 판정표 H — 가상 · 주거래은행 = 종전 / 실제 은행 = 이름 뺀 표기", () => {
-  for (const bank of FICTIONAL_BANK_NAMES) {
+test("[RB4] 판정표 H — 표 R 밖(주거래은행 · 처음 듣는 이름) = 종전 / 실제 은행 = 이름 뺀 표기", () => {
+  for (const bank of ["새솔은행", NAMELESS_BANK_NAME]) {
     assert.equal(myBankAppName(bank), `${bank} 모바일뱅킹`, `H1 ${bank}`);
     assert.equal(myBankAppName(bank, "송금"), `${bank} 송금`);
     assert.equal(myBankBrand(bank), bank);
@@ -235,7 +239,7 @@ test("[RB4] 판정표 H — 가상 · 주거래은행 = 종전 / 실제 은행 =
     assert.equal(myBankAppName(bank, "송금"), "송금");
     assert.equal(myBankBrand(bank), "");
   }
-  assert.equal(REAL_BANK_NAMES.some((bank) => FICTIONAL_BANK_NAMES.includes(bank) || bank === NAMELESS_BANK_NAME), false, "표 R · 가상 · 주거래은행 겹침 0");
+  assert.equal(REAL_BANK_NAMES.includes(NAMELESS_BANK_NAME), false, "표 R · 주거래은행 겹침 0");
 });
 
 // ── RB5 가드 범위 ───────────────────────────────────────────────────────────────────────────────────────────
@@ -339,9 +343,9 @@ test("[RB6] 렌더 역검증 — 머리 · 꼬리말 · 인증 앱 이름을 실
 });
 
 // ── RB7 배선 ────────────────────────────────────────────────────────────────────────────────────────────────
-test("[RB7] 배선 — 카드 칸 = 실제 → 가상 묶음 · 카드 값 그 훈련 한 번 · 실제 이름은 서버 · 요청 · 콜백 0", () => {
-  assert.deepEqual(CARD_ACCOUNT_BANK_GROUPS.map((group) => group.banks), [REAL_BANK_NAMES, FICTIONAL_BANK_NAMES]);
-  assert.deepEqual(CARD_ACCOUNT_BANK_OPTIONS, [...REAL_BANK_NAMES, ...FICTIONAL_BANK_NAMES]);
+test("[RB7] 배선 — 카드 칸 = 실제 은행 묶음 하나(2026-12-10 가상 묶음 삭제) · 카드 값 그 훈련 한 번 · 실제 이름은 서버 · 요청 · 콜백 0", () => {
+  assert.deepEqual(CARD_ACCOUNT_BANK_GROUPS.map((group) => group.banks), [REAL_BANK_NAMES]);
+  assert.deepEqual(CARD_ACCOUNT_BANK_OPTIONS, [...REAL_BANK_NAMES]);
   const fields = readRel("src/components/CardAccountFields.tsx");
   assert.ok(fields.includes("<optgroup key={group.label} label={group.label}>") && !/<input[^>]*bank/i.test(fields), "고르기만(자유 입력 0)");
   for (const name of REAL_BANK_NAMES) assert.deepEqual(readCardAccountForm({ bankName: name, balanceManwon: "" }), { ok: true, card: { bankName: name } }, `K2 ${name}`);
@@ -380,7 +384,7 @@ test("[RB8] 판정표 I — 실제 은행 동그라미 = 한글 한 글자(I1) �
     assert.match(bankInitial(name), /^[가-힣]$/, `${name}: 한글 한 글자(영문 0)`);
   }
   // I2 — 가상 8곳 · 주거래은행 = 종전 첫 글자 그대로 · 한글 없는 이름은 첫 글자.
-  for (const name of [...FICTIONAL_BANK_NAMES, NAMELESS_BANK_NAME]) assert.equal(bankInitial(name), name.slice(0, 1), `${name}: 종전과 같다`);
+  for (const name of ["새솔은행", NAMELESS_BANK_NAME]) assert.equal(bankInitial(name), name.slice(0, 1), `${name}: 종전과 같다`);
   assert.equal(bankInitial("ABC"), "A");
   // 역검증 — 종전 규칙(첫 글자)이면 영문 4곳이 남고, 표 없이 '첫 한글'만 쓰면 씨티 · iM뱅크가 틀린다.
   assert.deepEqual(REAL_BANK_NAMES.filter((name) => /^[A-Za-z]$/.test(name.slice(0, 1))).length, 6, "종전 첫 글자 = 영문 6곳(K · N · I · S · S · i)");
@@ -395,8 +399,8 @@ test("[RB8] 판정표 I — 실제 은행 동그라미 = 한글 한 글자(I1) �
     assert.ok(dots.includes(INITIALS[name]!), `${name}: 동그라미 '${INITIALS[name]}' (실제 ${JSON.stringify(dots)})`);
     assert.equal(dots.some((dot) => /[A-Za-z]/.test(dot!)), false, `${name}: 영문 동그라미 0`);
   }
-  const fictional = dotInitials(renderLandingScreen({ ...props, cardAccountNow: () => ({ bankName: "보담은행" }) }).markup);
-  assert.ok(fictional.includes("보"), "가상 은행 = 종전 첫 글자");
+  const nameless = dotInitials(renderLandingScreen({ ...props, spokenAccountNow: () => ({ realBank: true }) }).markup);
+  assert.ok(nameless.includes("주"), "주거래은행 = 종전 첫 글자");
 
   // 역검증 — 동그라미를 종전 첫 글자로 되돌린 사본은 걸린다.
   const original = readFileSync(SHEET_PATH, "utf8");
@@ -404,4 +408,45 @@ test("[RB8] 판정표 I — 실제 은행 동그라미 = 한글 한 글자(I1) �
   assert.notEqual(poisoned, original, "오염 지점이 있다");
   const leaked = dotInitials(renderLandingScreen({ ...props, cardAccountNow: () => ({ bankName: REAL }) }, new Map([[SHEET_PATH, poisoned]])).markup);
   assert.ok(leaked.includes("K") && !leaked.includes("국"), `사본 = 'K'(판정이 잡는다 · ${JSON.stringify(leaked)})`);
+});
+
+// ── RB9 가상 은행 삭제(2026-12-10) ─────────────────────────────────────────────────────────
+const OLD_FICTIONAL = ["한결은행", "다온은행", "새솔은행", "늘봄은행", "해담은행", "가온은행", "미르은행", "보담은행"];
+
+test("[RB9] 가상 은행 8곳 삭제 — 내 은행 · 다른 은행 계좌 = 표 R만 · 클라에 옛 이름 목록 0 · 시트 색 하나", async () => {
+  const seeds = Array.from({ length: 60 }, (_, i) => `rb9-seed-${i}`);
+  for (const seed of seeds) {
+    const mine = myBankNameFor(seed);
+    assert.ok(REAL_BANK_NAMES.includes(mine), `${seed}: 내 은행 = 표 R(${mine})`);
+    for (const avoid of REAL_BANK_NAMES) assert.notEqual(myBankNameFor(seed, avoid), avoid, `${seed}: 사기 계좌 은행(${avoid})과 다르다`);
+    const accounts = withdrawAccountsFor({ seed, appBankName: mine, primaryBalance: 3_000_000 });
+    assert.ok(accounts.every((account) => REAL_BANK_NAMES.includes(account.bankName)), `${seed}: 출금 계좌 3개 전부 표 R`);
+    assert.equal(new Set(accounts.map((account) => account.bankName)).size, 3, `${seed}: 은행 3곳(겹침 0)`);
+  }
+  // 서로 다른 은행이 실제로 고르게 쓰인다(한 이름으로 굳지 않는다).
+  assert.ok(new Set(seeds.map((seed) => myBankNameFor(seed))).size >= 10, "표 R 안에서 골고루");
+  // 옛 가상 이름 8개는 클라 소스(시험 제외)에 어느 목록 · 리터럴로도 남지 않는다(주석 제외).
+  for (const path of ["src/lib/bankapp/bankApp.ts", "src/lib/bankapp/withdrawAccounts.ts", "src/components/WithdrawAccountSheet.tsx", "src/components/CardAccountFields.tsx"]) {
+    const code = stripComments(readRel(path));
+    for (const name of OLD_FICTIONAL) assert.equal(code.includes(name), false, `${path}: 옛 가상 이름 0(${name})`);
+  }
+  assert.equal(CARD_ACCOUNT_BANK_GROUPS.length, 1, "고르기 묶음 하나");
+  // 시트 색 = 기본 남색 하나(은행별 색 · 브랜드 색 흉내 0).
+  const sheetSource = readRel("src/components/WithdrawAccountSheet.tsx");
+  assert.equal(/BANK_DOT_COLORS|#8A3B4E|#3B6E5A/.test(sheetSource), false, "은행별 색 표 0");
+  assert.ok(/export function bankDotColor\(_bankName: string\): string \{\s*return "#1E3A5F";/.test(sheetSource), "색 하나");
+
+  // 역검증 — 내 은행을 옛 가상 목록에서 고르는 사본은 위 판정에 걸린다.
+  const source = readFileSync(new URL("./withdrawAccounts.ts", import.meta.url), "utf8");
+  const from = "const start = hash(`my-bank:${seed}`) % REAL_BANK_NAMES.length;";
+  assert.equal(source.split(from).length - 1, 1, "역검증 앵커");
+  const dir = mkdtempSync(join(tmpdir(), "rb9-"));
+  try {
+    const path = join(dir, "mutated.ts");
+    writeFileSync(path, source.replace(from, `return ${JSON.stringify(OLD_FICTIONAL[0])};\n  const start = hash(\`my-bank:\${seed}\`) % REAL_BANK_NAMES.length;`));
+    const mutated = (await import(pathToFileURL(path).href)) as { myBankNameFor: typeof myBankNameFor };
+    assert.equal(REAL_BANK_NAMES.includes(mutated.myBankNameFor(seeds[0]!)), false, "역검증 — 옛 이름을 돌려주는 사본은 '표 R 안' 판정에 걸린다");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

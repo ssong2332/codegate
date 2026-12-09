@@ -17,13 +17,15 @@ import { tmpdir } from "node:os";
 import { join, resolve as resolvePath } from "node:path";
 import { pathToFileURL } from "node:url";
 import { COMPONENT_PATH, renderLandingScreen } from "../mockscreenrender/renderHarness.ts";
-import { FICTIONAL_BANK_NAMES, fictionalBalanceFor, myBankNameFor, spokenAccountFrom } from "./bankApp.ts";
+import { fictionalBalanceFor, spokenAccountFrom } from "./bankApp.ts";
 import {
   CARD_ACCOUNT_BANK_OPTIONS,
   NAMELESS_BANK_NAME,
   REAL_BANK_NAMES,
   loadCardAccount,
+  myBankNameFor,
   readCardAccountForm,
+  realBankMentionsIn,
   resolveMyAccount,
   saveCardAccount,
   withdrawAccountsFor,
@@ -38,7 +40,7 @@ const LEDGER = "my-account-source-01";
 const FIXED_BANK = myBankNameFor(LEDGER);
 const FIXED_BALANCE = fictionalBalanceFor(LEDGER);
 // 카드 값은 고정 값과 겹치지 않게 고른다(겹치면 "카드 값이 쓰였다"와 "고정 값이 남았다"를 가를 수 없다).
-const CARD_BANK = FICTIONAL_BANK_NAMES.find((name) => name !== FIXED_BANK)!;
+const CARD_BANK = REAL_BANK_NAMES.find((name) => name !== FIXED_BANK)!;
 const CARD_BALANCE = 7_350_000;
 
 test("[MA1] 재현 — 값 0이면 종전 3개(신고 화면) / 카드 값이 있으면 그 계좌 하나만", () => {
@@ -58,16 +60,16 @@ test("[MA1] 재현 — 값 0이면 종전 3개(신고 화면) / 카드 값이 �
 });
 
 /** 판정표 A 전 행(입력 → 기대). */
-const A_ROWS: { row: string; card?: { bankName?: string; balance?: number }; spoken?: { bankName?: string; balance?: number; realBank?: true }; bank: string; balance: number; single: boolean }[] = [
-  { row: "A1 카드 은행 > 말한 은행", card: { bankName: CARD_BANK }, spoken: { bankName: "보담은행" }, bank: CARD_BANK, balance: FIXED_BALANCE, single: true },
+const A_ROWS: { row: string; card?: { bankName?: string; balance?: number }; spoken?: { bankName?: string; balance?: number; realBank?: true; realBankName?: string }; bank: string; balance: number; single: boolean }[] = [
+  { row: "A1 카드 은행 > 말한 은행", card: { bankName: CARD_BANK }, spoken: { realBank: true, realBankName: "부산은행" }, bank: CARD_BANK, balance: FIXED_BALANCE, single: true },
   { row: "A1 카드 은행 > 실제 은행 언급", card: { bankName: CARD_BANK }, spoken: { realBank: true }, bank: CARD_BANK, balance: FIXED_BALANCE, single: true },
-  { row: "A2 말한 가상 은행", spoken: { bankName: "보담은행" }, bank: "보담은행", balance: FIXED_BALANCE, single: true },
+  { row: "A3a 말한 실제 은행(표 R 표기) — A2 가상 은행은 2026-12-10 삭제", spoken: { realBank: true, realBankName: "부산은행" }, bank: "부산은행", balance: FIXED_BALANCE, single: true },
   { row: "A3 실제 은행 → 이름 없는 표기", spoken: { realBank: true }, bank: NAMELESS_BANK_NAME, balance: FIXED_BALANCE, single: true },
   { row: "A4 값 0", bank: FIXED_BANK, balance: FIXED_BALANCE, single: false },
   { row: "A5 카드 잔액 > 말한 잔액", card: { balance: CARD_BALANCE }, spoken: { balance: 30_000_000 }, bank: FIXED_BANK, balance: CARD_BALANCE, single: true },
   { row: "A6 말한 잔액", spoken: { balance: 30_000_000 }, bank: FIXED_BANK, balance: 30_000_000, single: true },
   { row: "칸마다 따로 — 카드 은행 + 말한 잔액", card: { bankName: CARD_BANK }, spoken: { balance: 30_000_000 }, bank: CARD_BANK, balance: 30_000_000, single: true },
-  { row: "칸마다 따로 — 말한 은행 + 카드 잔액", card: { balance: CARD_BALANCE }, spoken: { bankName: "보담은행" }, bank: "보담은행", balance: CARD_BALANCE, single: true },
+  { row: "칸마다 따로 — 말한 은행 + 카드 잔액", card: { balance: CARD_BALANCE }, spoken: { realBank: true, realBankName: "부산은행" }, bank: "부산은행", balance: CARD_BALANCE, single: true },
   { row: "목록 밖 카드 은행 · 범위 밖 잔액 = 없음", card: { bankName: "국민은행", balance: 5_000 }, bank: FIXED_BANK, balance: FIXED_BALANCE, single: false },
   { row: "S8과 같은 범위 밖 말한 잔액 = 없음", spoken: { balance: 2_000_000_000 }, bank: FIXED_BANK, balance: FIXED_BALANCE, single: false },
 ];
@@ -107,9 +109,9 @@ test("[MA2] 판정표 A · C 전 행 + 역검증(우선순위 · 계좌 수를 �
 
 test("[MA3] 실제 은행을 말함 → '주거래은행' 표기 · 실제 이름 0 · 고정 은행도 0", () => {
   const turns = [scammer("거래하시는 은행이랑 잔액이 어떻게 되세요?"), user("국민은행이고요, 800만 원 있어요.")];
-  const spoken = spokenAccountFrom(turns);
+  const spoken = spokenAccountFrom(turns); // 알아보기 함수 없는 호출 = 이름은 싣지 않고 표식만
   assert.deepEqual(spoken, { realBank: true, balance: 8_000_000 }, "이름은 싣지 않고 표식만");
-  assert.equal(FICTIONAL_BANK_NAMES.includes(NAMELESS_BANK_NAME), false, "가상 은행 목록과 겹치지 않는다(목록 은행으로 오인 0)");
+  assert.equal(REAL_BANK_NAMES.includes(NAMELESS_BANK_NAME), false, "표 R과 겹치지 않는다(목록 은행으로 오인 0)");
   const text = renderLandingScreen(cashProps({ spokenAccountNow: () => spokenAccountFrom(turns) })).text;
   assert.ok(text.includes(`${NAMELESS_BANK_NAME} 모바일뱅킹`), "머리띠 = 이름 없는 표기");
   assert.ok(text.includes("8,000,000원"), "잔액 = 말한 값");
@@ -118,10 +120,11 @@ test("[MA3] 실제 은행을 말함 → '주거래은행' 표기 · 실제 이�
 });
 
 test("[MA4] 판정표 K — 카드 칸 읽기 · 저장 · 다른 세션 0 · 저장소 이상", () => {
-  // ⭐ 2026-11-09 사용자 결정 — 고르기 목록 = 실제 은행(표 R) 다음 가상 은행(종전: 가상 은행만). 자유 입력 0은 그대로.
-  assert.deepEqual(CARD_ACCOUNT_BANK_OPTIONS, [...REAL_BANK_NAMES, ...FICTIONAL_BANK_NAMES], "고르기 목록 = 실제 은행 + 가상 은행");
+  // ⭐ 2026-12-10 사용자 결정 — 고르기 목록 = 표 R 실제 은행만(가상 은행 묶음 삭제). 자유 입력 0은 그대로.
+  assert.deepEqual(CARD_ACCOUNT_BANK_OPTIONS, [...REAL_BANK_NAMES], "고르기 목록 = 실제 은행");
+  assert.deepEqual(readCardAccountForm({ bankName: "한결은행", balanceManwon: "" }), { ok: false }, "옛 가상 이름 = 목록 밖(K4)");
   assert.deepEqual(readCardAccountForm({ bankName: "", balanceManwon: "" }), { ok: true, card: undefined }, "K1");
-  assert.deepEqual(readCardAccountForm({ bankName: "새솔은행", balanceManwon: "1,200" }), { ok: true, card: { bankName: "새솔은행", balance: 12_000_000 } }, "K2 · K3");
+  assert.deepEqual(readCardAccountForm({ bankName: "신한은행", balanceManwon: "1,200" }), { ok: true, card: { bankName: "신한은행", balance: 12_000_000 } }, "K2 · K3");
   assert.deepEqual(readCardAccountForm({ bankName: "", balanceManwon: "100000" }), { ok: true, card: { balance: 1_000_000_000 } }, "K3 상한 = 10억");
   assert.deepEqual(readCardAccountForm({ bankName: "", balanceManwon: "1" }), { ok: true, card: { balance: 10_000 } }, "K3 하한 = 1만");
   for (const balanceManwon of ["0", "100001", "12.5", "천만", "-3"]) assert.deepEqual(readCardAccountForm({ bankName: "", balanceManwon }), { ok: false }, `K4 ${balanceManwon}`);
@@ -129,8 +132,8 @@ test("[MA4] 판정표 K — 카드 칸 읽기 · 저장 · 다른 세션 0 · �
 
   const memory = new Map<string, string>();
   const store = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) };
-  saveCardAccount("s-1", { bankName: "새솔은행", balance: 12_000_000 }, store);
-  assert.deepEqual(loadCardAccount("s-1", store), { bankName: "새솔은행", balance: 12_000_000 }, "K5 · K6");
+  saveCardAccount("s-1", { bankName: "신한은행", balance: 12_000_000 }, store);
+  assert.deepEqual(loadCardAccount("s-1", store), { bankName: "신한은행", balance: 12_000_000 }, "K5 · K6");
   assert.equal(loadCardAccount("s-2", store), undefined, "K6 다른 세션 값 0");
   saveCardAccount("s-1", undefined, store);
   assert.equal(memory.size, 0, "K1 값 없음 = 지움");
@@ -155,7 +158,7 @@ const baseProps = (extra: Record<string, unknown>) => ({
 });
 const cashProps = (extra: Record<string, unknown> = {}) => baseProps({ title: "예탁금 현금 · 수표 출금 예약", landingId: "cash-withdraw", ...extra });
 const CARD = () => ({ bankName: CARD_BANK, balance: CARD_BALANCE });
-const SAID = () => spokenAccountFrom([user("거래 은행은 보담은행이고요. 3,000만 원 있어요.")]);
+const SAID = () => spokenAccountFrom([user("거래 은행은 부산은행이고요. 3,000만 원 있어요.")], realBankMentionsIn);
 
 const SCREENS: [string, Record<string, unknown>][] = [
   ["상품권(신고 화면)", baseProps({ title: "문화상품권 구매", landingId: "voucher-purchase" })],
@@ -174,7 +177,7 @@ const SCREENS: [string, Record<string, unknown>][] = [
 ];
 
 test("[MA5] 렌더 — 출금 계좌가 나오는 화면 전부 카드 값 → 말한 값 / 값 0 = 종전", () => {
-  assert.ok(CARD_BANK !== "보담은행" && FIXED_BANK !== "보담은행", "시험 값끼리 겹치지 않는다");
+  assert.ok(CARD_BANK !== "부산은행" && FIXED_BANK !== "부산은행", "시험 값끼리 겹치지 않는다");
   for (const [name, props] of SCREENS) {
     const silent = renderLandingScreen(props).text;
     assert.ok(silent.includes(won(FIXED_BALANCE)), `${name}: 값 0 = 종전 고정 잔액`);
@@ -183,10 +186,10 @@ test("[MA5] 렌더 — 출금 계좌가 나오는 화면 전부 카드 값 → �
     assert.ok(carded.includes(CARD_BANK), `${name}: 카드 은행(말한 은행보다 먼저)`);
     assert.ok(carded.includes(won(CARD_BALANCE)), `${name}: 카드 잔액(말한 잔액보다 먼저)`);
     assert.equal(carded.includes(won(FIXED_BALANCE)), false, `${name}: 고정 잔액이 남으면 안 된다`);
-    assert.equal(carded.includes("보담은행"), false, `${name}: 말한 은행은 카드에 밀린다`);
+    assert.equal(carded.includes("부산은행"), false, `${name}: 말한 은행은 카드에 밀린다`);
 
     const said = renderLandingScreen({ ...props, spokenAccountNow: SAID }).text;
-    assert.ok(said.includes("보담은행") && said.includes("30,000,000원"), `${name}: 카드 없으면 말한 값`);
+    assert.ok(said.includes("부산은행") && said.includes("30,000,000원"), `${name}: 카드 없으면 말한 값`);
   }
   // 대출 신청 — 입금 계좌(= 뒤 이체 화면의 첫 출금 계좌)도 같은 판정. 첫 단계에는 계좌가 없어 한도 단계로 렌더한다.
   const loanSource = read("../../components/MessengerFakeLanding.tsx");

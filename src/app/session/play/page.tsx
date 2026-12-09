@@ -233,8 +233,8 @@ import {
 import { buildRecents, officialNumberForTitle, type PhoneCallLog } from "@/lib/callLegs/phoneApp";
 import { priorIdentityMemo } from "@/lib/callLegs/priorIdentity";
 import BankAppOverlay from "@/components/BankAppOverlay";
-import { bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, myBankNameFor, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
-import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
+import { bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
+import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, myBankNameFor, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
 import { custodySplit, REMAINING_SAFE_TRANSFER_LANDING_ID, withPendingUserTurn, type CustodySplit } from "@/lib/bankapp/custodyRemaining";
 import { LOAN_DISBURSED_SMS_ID, LOAN_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/loanFlow";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";

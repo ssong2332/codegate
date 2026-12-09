@@ -19,8 +19,8 @@ import { readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { COMPONENT_PATH, renderLandingScreen } from "../mockscreenrender/renderHarness.ts";
 import { LOAN_PURPOSES, loanOfferFor } from "./loanFlow.ts";
-import { fictionalBalanceFor, myBankNameFor } from "./bankApp.ts";
-import { availableBalance, availableText, disburseLoan, recordLoanApplication, withdrawAccountsFor } from "./withdrawAccounts.ts";
+import { fictionalBalanceFor } from "./bankApp.ts";
+import { availableBalance, availableText, disburseLoan, myBankNameFor, recordLoanApplication, withdrawAccountsFor } from "./withdrawAccounts.ts";
 
 const LEDGER = "loan-screen-session-01";
 const LENDER = "가온캐피탈";
@@ -140,7 +140,7 @@ test("[S5] 대출금 보관 이체 화면 — 보관 계좌 미리 채움 · 출
   );
   for (const line of ["받는 분", "노은채", "받는 계좌", "302-1184-5527-61", "보내는 금액"]) assert.ok(confirm.text.includes(line), `확인 단계 "${line}"\n${confirm.text}`);
   // N2 — 확인 단계부터 머리띠 = 참가자의 내 은행(PR-4에서 첫 화면 렌더에서 이리로 옮긴 단언).
-  assert.ok(confirm.text.includes(`${myBankNameFor(LEDGER)} 모바일뱅킹`), "확인 단계 머리띠 = 참가자의 내 은행");
+  assert.ok(confirm.text.includes(myBankNameFor(LEDGER)) && confirm.text.includes("모바일뱅킹"), "확인 단계 = 참가자의 내 은행(실제 은행이면 머리띠는 이름 없는 '모바일뱅킹' — 판정표 H2 · 은행 이름은 출금 계좌 줄)");
   assert.ok(!SESSION_WORDS.test(confirm.text), confirm.text);
 });
 
