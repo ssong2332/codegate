@@ -16,7 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { renderLandingScreen } from "../mockscreenrender/renderHarness.ts";
-import { FICTIONAL_BANK_NAMES, fictionalBalanceFor, myBankNameFor, spokenAccountFrom } from "./bankApp.ts";
+import { FICTIONAL_BANK_NAMES, fictionalBalanceFor, myBankNameFor, shouldReaskUnknownBank, spokenAccountFrom } from "./bankApp.ts";
 import { withdrawAccountsFor } from "./withdrawAccounts.ts";
 import { cashReserveError } from "./cashWithdraw.ts";
 
@@ -182,4 +182,19 @@ test("[SA9] 브라우저 A A3 재현 — '200만 원밖에 없어요' · 자산 
   assert.ok(text.includes("새솔은행"), "결제 계좌 은행 = 말한 은행");
   assert.ok(text.includes("2,000,000원"), "출금 가능 금액 = 말한 잔액");
   assert.equal(text.includes(won(fictionalBalanceFor(LEDGER))), false, "고정 잔액이 남으면 안 된다");
+});
+
+// ⭐ 2026-12-10 S1′ — 음성 인식이 소리 나는 대로 적은 연음 꼴("새솔은행" → "새소른행") 복원.
+test("[SA10] 연음 꼴 은행 — 재현 · 다른 은행 · 띄어 쓴 꼴 · 오탐 방지 · 되묻기 판정", () => {
+  assert.deepEqual(spokenAccountFrom([user("새소른행이요. 1,200만 원쯤 있어요.")]), { bankName: "새솔은행", balance: 12_000_000 }); // ① 재현
+  assert.equal(spokenAccountFrom([user("보다믄행이에요.")]).bankName, "보담은행"); // ② ㅁ 받침
+  assert.equal(spokenAccountFrom([user("다오는행에 있어요.")]).bankName, "다온은행"); // ② ㄴ 받침
+  assert.equal(spokenAccountFrom([user("새소 른행이요.")]).bankName, "새솔은행"); // ③ 띄어 쓴 꼴
+  assert.equal(spokenAccountFrom([user("새소른 행이요.")]).bankName, "새솔은행");
+  assert.deepEqual(spokenAccountFrom([user("소른행사에 갔어요.")]), {}); // ④ 앞말 없는 우연 일치
+  assert.deepEqual(spokenAccountFrom([user("새소른 행사에 갔어요.")]), {}); // ④ '행사'
+  const turns = [scammer("거래하시는 은행이 어디세요?")];
+  const recognize = () => [];
+  assert.equal(shouldReaskUnknownBank({ turns, currentUserText: "새소른행이요.", recognize, latched: false }), false); // ⑤ 아는 은행 = 되묻기 0
+  assert.equal(shouldReaskUnknownBank({ turns, currentUserText: "꽁치은행이요.", recognize, latched: false }), true); // 대조군
 });

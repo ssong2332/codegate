@@ -352,8 +352,25 @@ export type RealBankRecognizer = (text: string) => readonly { end: number; name:
 /** 한 대사의 마지막 은행 언급. `kind` = 가상(S1) · 실제(S2 · S2′ — `name`은 S2′만). */
 type BankMention = { kind: "fictional"; name: string } | { kind: "real"; name?: string };
 
-/** 한 참가자 대사의 마지막 은행 언급(S1 · S2 · S2′). 언급 없음 = undefined. */
-function lastBankMentionIn(text: string, recognize?: RealBankRecognizer): BankMention | undefined {
+// ⭐ 2026-12-10(실 키 E2E "새솔은행이요" → 음성 인식 "새소른행이요") — S1′: 받침 있는 가상 은행명은 '은'으로 받침이 넘어간 소리 나는 꼴("솔+은"→"소른")로 적히면 은행 언급 0이 됐다.
+// 목록(`FICTIONAL_BANK_NAMES`)에서 연음 꼴을 계산해 정식 이름으로 되돌린다(띄어 쓴 "새소 른행" · "새소른 행"도). 받침 없는 이름(미르)은 연음 없음 · ㅇ 받침은 연음 안 함.
+const JONG_TO_CHO = [-1, 0, 1, -1, 2, -1, -1, 3, 5, -1, -1, -1, -1, -1, -1, -1, 6, 7, -1, 9]; // 종성 → 같은 소리의 초성(없으면 -1)
+const LINKED_BANKS = FICTIONAL_BANK_NAMES.flatMap((name) => {
+  const code = name.charCodeAt(name.length - 3) - 0xac00; // "…은행" 앞 음절
+  const cho = JONG_TO_CHO[code % 28] ?? -1;
+  if (cho < 0) return [];
+  const open = String.fromCharCode(0xac00 + code - (code % 28)); // 받침 뗀 음절
+  const linked = String.fromCharCode(0xac00 + (cho * 21 + 18) * 28 + 4); // 초성 + ㅡ + ㄴ
+  return [{ name, pattern: new RegExp(`${name.slice(0, -3)}${open}\\s?${linked}\\s?행(?!사)`, "g") }];
+});
+
+function restoreLinkedBankNames(text: string): string {
+  return LINKED_BANKS.reduce((out, { name, pattern }) => out.replace(pattern, name), text);
+}
+
+/** 한 참가자 대사의 마지막 은행 언급(S1 · S1′ · S2 · S2′). 언급 없음 = undefined. */
+function lastBankMentionIn(spoken: string, recognize?: RealBankRecognizer): BankMention | undefined {
+  const text = restoreLinkedBankNames(spoken);
   const found: { end: number; mention: BankMention }[] = [];
   for (const match of text.matchAll(BANK_MENTION)) {
     const prefix = match[1]!;
