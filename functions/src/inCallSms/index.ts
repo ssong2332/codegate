@@ -250,14 +250,14 @@ export const deliverInCallSms = onCall<
     session.scenarioId,
     declared,
     (await readDeliveredSms(sessionRef)).map((d) => d.smsId),
-    custodyTurns,
+    userTurns, // 세션 누적 — declared 하한(레그 오프셋 포함)과 같은 단위(이 통화 안 발화를 쓰면 후속 레그에서 보류가 늘어난다)
     spokenBalanceWonFrom(request.data?.spokenBalanceWon) !== undefined ||
       cardBalanceWonFrom(session.personaCard?.items) !== undefined ||
       sessionChallengeCustom(session)?.demandWon !== undefined,
     AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || (noAccount && minorSession), // PB3 — 통장 없는 참가자에겐 은행 · 잔액을 묻지 않는다(이체 문자를 건너뛴다)
   );
   if (accountAskHold !== undefined) {
-    logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, userTurns, turnsSinceLegStart: custodyTurns });
+    logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, sessionUserTurns: userTurns });
     return trigger === "backstop"
       ? { status: "waiting" }
       : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(ACCOUNT_ASK_FIRST_INSTRUCTION, trigger) };
