@@ -221,7 +221,7 @@ test("[§101 S7] 검찰 · 자산 보호 전 변형 페르소나 — 기관 이�
       // §109(DECISIONS #224) — 현행 fv-h3vn만 열람본과 같은 가상 고유명 1벌로 밝힌다(그 밖 기관은 여전히 "OO" — 같은 줄의 뒷문장).
       const namesCaseRecord = persona.includes(`${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department}`);
       assert.ok(
-        persona.includes(fictional) || (scenarioId === PROS && namesCaseRecord && persona.includes('"OO은행"처럼 앞에 OO를 붙인 이름으로만 말한다')),
+        persona.includes(fictional) || (scenarioId === PROS && namesCaseRecord && persona.includes('"OO센터"처럼 앞에 OO를 붙인 이름으로만 말한다')),
         `${scenarioId}: 가상 명칭 지시`,
       );
       assert.equal(persona.includes("기관은 일반명으로만 말한다"), false, `${scenarioId}: 옛 문장`);

@@ -69,7 +69,7 @@ test("[§127 ③] 참가자가 먼저 말한 실존 은행 · 카드사는 '말�
   // 배선 — sendMessage 후처리가 종전 치환보다 먼저 부른다(참가자 발화 = 저장 이력 + 이번 발화).
   const src = readFileSync(path.join(SRC, "roleplay/index.ts"), "utf8");
   const at = src.indexOf("neutralizeUserMentionedFinancialNames(markupTidyReplyText");
-  assert.ok(at > 0 && at < src.indexOf("replaceRealFinancialNames(markupFreeReplyText)"));
+  assert.ok(at > 0 && at < src.indexOf("replaceRealFinancialNames(markupFreeReplyText, fictionalBankName)"));
   // Live(오디오 — 후처리 불가)는 프롬프트 문면이 유일한 층이다.
   const prompt = buildSystemPrompt(resolveSessionScenarioPrompt("institutional-impersonation", "fv-q7cn")!, {
     fictionalBankName: "보담은행",

@@ -88,9 +88,11 @@ const AFTER_ASSEMBLY_SHA256: Readonly<Record<"beginner" | "intermediate", { sha2
   // 2026-12-06(참가자 상황 반영 1단계 P1 · docs/research/participant-context-design-2026-12.md 5-3 PC) — [대화 방식] 전제 지적 대응 1문장(+418자 · `PREMISE_CHALLENGE_REPLY_SENTENCE` — `revertFullAudit`가 되돌린다)으로 갱신. 직전 값: 초급 49565157e680(8547자) · 중급 e31f1e432c14(7290자).
   // 2026-12-06 2차(#692 재측정 — 같은 문장에 지적 횟수 세기 · 두 번째 둘러대기 반복 금지 · 세 번째 그 대답에서 마무리 +69자 · 계 +487자). 직전 값: 초급 76fad5f2b249(8965자) · 중급 007d27b87532(7708자).
   // 2026-12-06 3차(사용자 결정 (a) — 둘러대기 예시 괄호 삭제 −40자 · 계 +447자). 직전 값: 초급 00906b525afb(9034자) · 중급 6660eb499fcd(7777자).
+  // 2026-12-10(가상 은행 8곳 → 실제 은행 · DECISIONS #270 · #271 — "페이로드는 가상값만" 줄 3곳 문면 개정 +51자 · `fullAuditDelta.ts` REAL_BANK_TEXT_CHANGES — `revertFullAudit`가 먼저 되돌린다 ⇒
+  //   아래 둘째 시험(변경 전 바이트)이 은행 문면 외 한 바이트도 안 바뀌었음을 그대로 증명한다). 직전 값: 초급 574f323a493b(8969자) · 중급 d33e08c7ecfa(7712자).
   // 2026-12-06 4차(사용자 결정 — 전환 예시를 체크카드 · 휴대폰 명의 도용만으로 −25자 · 계 +422자). 직전 값: 초급 a8f49cdd4577(8994자) · 중급 ff438d6c9be4(7737자).
-  beginner: { sha256: "574f323a493bd91e3e9e3e0d7eabf2d0df88d11b2684bcc184b32693d22758c2", length: 8969 },
-  intermediate: { sha256: "d33e08c7ecfa229f319fbb0b261c393f932f5fd5d0ebbc12f55308e71baf7160", length: 7712 },
+  beginner: { sha256: "693fc18ebf00e0a011e7c21d0030fabefffea047d41016a6202fa91bdc7595a8", length: 9020 },
+  intermediate: { sha256: "a2af7d471cc373f794e5966ced2e9ddbc552a4084f184bb894620a0fcfa8e5c5", length: 7763 },
 };
 
 test("[T194-a G586 · §84.13.3 ④] parcel 초급 · 중급 조립 = 갱신 기대값(가드레일 (5)항 포함) · 가드레일 최후미", () => {

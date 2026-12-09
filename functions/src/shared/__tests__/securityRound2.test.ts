@@ -422,7 +422,7 @@ test("[전사 재전송 배선] submitRealtimeTranscript — 표시 문서를 �
   assert.ok(readBatch < handler.indexOf('const historySnap = await tx.get(messagesRef.orderBy("turnIndex", "asc"));'));
   assert.ok(handler.indexOf("tx.create(batchRef, { written: count, createdAt: Timestamp.fromMillis(baseTime) });") > handler.indexOf("prepared.forEach("));
   assert.equal(/status !== "active"|status === "ended"/.test(handler), false, "종료된 세션 전사 제출을 막으면 안 된다");
-  assert.match(handler, /collection\("transcriptBatches"\)\.doc\(transcriptBatchKey\(batchId, prepared\)\)/);
+  assert.match(handler, /collection\("transcriptBatches"\)\.doc\(transcriptBatchKey\(batchId, keyTurns\)\)/);
 });
 
 test("[규칙 · 인덱스] 새 카운터 문서는 기존 전면 거부 규칙 아래 경로라 firestore.rules · 인덱스 변경이 없다", () => {

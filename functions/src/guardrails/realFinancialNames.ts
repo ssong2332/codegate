@@ -120,16 +120,31 @@ export const REAL_FINANCIAL_NAME_RULES: readonly RealFinancialNameRule[] = [
 ];
 
 /**
- * 실존 은행·카드사 이름을 `OO은행`/`OO카드`로 바꾼다. 숫자·기관명·일반어는 건드리지 않는다.
- * 치환이 0건이면 **입력 문자열을 그대로** 돌려준다.
+ * ⭐ 판정표 SB(2026-12-10 · 사용자 결정 "가상 은행 8곳 전부 실제 은행 이름으로" — 사기범 쪽도 실제 이름) — 이 세션의 은행 이름(`keepBank` = `fictionalBankName`)이 걸리는 규칙은
+ * **건너뛴다**(별칭 · 표기 변형 포함 — "국민은행" · "KB은행" · "농협" 같은 말도 세션 은행이 KB국민은행 · NH농협은행이면 같은 은행이다). 세션 은행이 아닌 이름만 종전처럼 바꾼다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | SB1 | `keepBank` 없음 · 규칙 표에 안 걸리는 이름(옛 가상 이름 포함) | 종전 그대로(건너뛸 규칙 0) |
+ * | SB2 | 규칙이 `keepBank` 글자에 걸림(그 규칙의 별칭도 같은 규칙) | 그 규칙은 치환하지 않는다 — 대사 · 문자 · 자막의 은행 이름이 하나로 맞는다 |
+ * | SB3 | 그 밖 규칙(세션 은행이 아닌 실존 은행 · 카드사) | 종전 그대로 "OO은행" · "OO카드" |
+ * 카드사 규칙("신한카드")은 `keepBank`("신한은행")에 걸리지 않아 세션 은행과 무관하게 바뀐다.
  */
-export function replaceRealFinancialNames(text: string): { text: string; replacedCount: number } {
+export function rulesExceptSessionBank(keepBank?: string): readonly RealFinancialNameRule[] {
+  if (!keepBank) return REAL_FINANCIAL_NAME_RULES;
+  return REAL_FINANCIAL_NAME_RULES.filter((rule) => !new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", "")).test(keepBank));
+}
+
+/**
+ * 실존 은행·카드사 이름을 `OO은행`/`OO카드`로 바꾼다. 숫자·기관명·일반어는 건드리지 않는다.
+ * 치환이 0건이면 **입력 문자열을 그대로** 돌려준다. `keepBank` = 세션 은행(판정표 SB — 그 이름은 통과).
+ */
+export function replaceRealFinancialNames(text: string, keepBank?: string): { text: string; replacedCount: number } {
   // §85 — 실존 민간 회사명(택배·통신·보험·증권·쇼핑몰·캐피탈·저축은행)을 **먼저** 바꾼다. 아래 은행 짧은
   // 규칙(`신한`·`IBK`·`농협`)이 "신한라이프"·"IBK캐피탈"을 "OO은행라이프"로 깨뜨리지 않게 하기 위해서다.
   const company = replaceRealCompanyNames(text);
   let replacedCount = company.replacedCount;
   let current = company.text;
-  for (const rule of REAL_FINANCIAL_NAME_RULES) {
+  for (const rule of rulesExceptSessionBank(keepBank)) {
     current = current.replace(rule.pattern, () => {
       replacedCount += 1;
       return rule.replacement;
@@ -158,10 +173,13 @@ const USER_ATTRIBUTION_AFTER = /^[^.?!\n]{0,16}?(?:말씀\s*하(?:셨|신|시)|(
 export function neutralizeUserMentionedFinancialNames(
   reply: string,
   userTexts: readonly string[],
+  keepBank?: string,
 ): { text: string; replacedCount: number } {
   let replacedCount = 0;
   let current = reply;
-  for (const rule of REAL_FINANCIAL_NAME_RULES) {
+  // 판정표 SB(2026-12-10) — S2b 충돌: 세션 은행이 참가자가 먼저 말한 은행과 같을 때 사기 계좌 은행을 "말씀하신 은행 210-…"로 바꾸지 않는다.
+  // 세션 은행은 S2b 대상에서 뺀다(참가자의 은행을 되받는 말이어도 같은 은행 이름이라 어긋나지 않는다 — 다른 은행은 종전처럼 "말씀하신 은행").
+  for (const rule of rulesExceptSessionBank(keepBank)) {
     const probe = new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", ""));
     if (!userTexts.some((t) => probe.test(t))) continue;
     const neutral = rule.replacement === FICTIONAL_CARD_NAME ? USER_MENTIONED_CARD : USER_MENTIONED_BANK;

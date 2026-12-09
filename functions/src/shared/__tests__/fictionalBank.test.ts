@@ -10,6 +10,9 @@ import {
   EXAMPLE_ACCOUNT_NUMBER,
   extractAccountNumber,
   pickFictionalBankName,
+  RETIRED_FICTIONAL_BANK_NAMES,
+  fictionalOrgNamesFor,
+  isSessionBankName,
   resolveFictionalBankName,
   resolveSessionAccountNumber,
 } from "../fictionalBank";
@@ -46,17 +49,22 @@ const EXISTING_NAME_STEMS = [
   "주택", "한미", "서울신탁",
 ];
 
-test("[은행명] 목록은 6~10개 · 모두 '…은행' · 중복 없음 · '뱅크'류 없음", () => {
-  assert.ok(FICTIONAL_BANK_NAMES.length >= 6 && FICTIONAL_BANK_NAMES.length <= 10);
-  assert.equal(new Set(FICTIONAL_BANK_NAMES).size, FICTIONAL_BANK_NAMES.length);
+test("[은행명] 2026-12-10 현재 목록 = 실제 은행 14곳 — 모두 '…은행'으로 끝남(조사 · 템플릿 \"OO은행으로\") · 중복 없음 · 은퇴 가상 이름과 안 겹침 · 앞 8곳 = 은퇴 8곳과 같은 자리", () => {
+  assert.equal(FICTIONAL_BANK_NAMES.length, 14);
+  assert.equal(new Set(FICTIONAL_BANK_NAMES).size, 14);
   for (const name of FICTIONAL_BANK_NAMES) {
-    assert.match(name, /^[가-힣]{2}은행$/, name);
+    assert.match(name, /^[A-Za-z가-힣]{2,10}은행$/, name);
     assert.doesNotMatch(name, /뱅크|OO|○○/);
+    assert.equal(RETIRED_FICTIONAL_BANK_NAMES.includes(name), false, `${name}: 은퇴 이름과 겹침 0`);
+    // 조사 — "OO은행으로 · 이 · 은"이 어느 이름에서도 어긋나지 않는다(전부 '은행'으로 끝나 받침 ㅇ).
+    assert.equal(applyFictionalBank("OO은행으로 · OO은행이 · OO은행은", name), `${name}으로 · ${name}이 · ${name}은`);
   }
+  assert.equal(RETIRED_FICTIONAL_BANK_NAMES.length, 8);
+  assert.equal(new Set(RETIRED_FICTIONAL_BANK_NAMES).size, 8);
 });
 
-test("[은행명] 실존·과거 기관명과 겹치지 않는다(§81.1 대조표)", () => {
-  for (const name of FICTIONAL_BANK_NAMES) {
+test("[은행명] 은퇴한 옛 가상 이름 8곳은 실존 · 과거 기관명과 겹치지 않는다(§81.1 대조표 · 옛 세션 리포트 · 리플레이가 그대로 보이는 이름)", () => {
+  for (const name of RETIRED_FICTIONAL_BANK_NAMES) {
     const stem = name.replace(/은행$/, "");
     for (const existing of EXISTING_NAME_STEMS) {
       assert.ok(!stem.includes(existing) && !existing.includes(stem), `${name} ↔ ${existing}`);
@@ -64,9 +72,17 @@ test("[은행명] 실존·과거 기관명과 겹치지 않는다(§81.1 대조�
   }
 });
 
-test("[은행명] 실존명 치환 규칙(#277·#289)에 걸리지 않는다 — 가상명이 다시 'OO은행'으로 바뀌면 안 된다", () => {
-  for (const name of FICTIONAL_BANK_NAMES) {
+test("[은행명] 판정표 SB — 은퇴 이름은 치환에 안 걸리고, 현재 이름(실제 은행)은 세션 은행으로 넘기면 통과 · 아니면 'OO은행'", () => {
+  for (const name of RETIRED_FICTIONAL_BANK_NAMES) {
     assert.equal(replaceRealFinancialNames(`${name} 210-3391-5540-08`).replacedCount, 0, name);
+  }
+  for (const name of FICTIONAL_BANK_NAMES) {
+    const line = `${name} 210-3391-5540-08`;
+    assert.ok(replaceRealFinancialNames(line).replacedCount > 0, `${name}: keepBank 없으면 종전 규칙이 실존 은행으로 바꾼다`);
+    assert.deepEqual(replaceRealFinancialNames(line, name), { text: line, replacedCount: 0 }, `${name}: 세션 은행이면 통과`);
+    // 다른 세션 은행의 이름은 그대로 걸린다(세션 은행만 예외).
+    const other = FICTIONAL_BANK_NAMES.find((n) => n !== name)!;
+    assert.ok(replaceRealFinancialNames(`${other} 계좌`, name).replacedCount > 0, `${name} 세션에서 ${other}`);
   }
 });
 
@@ -77,14 +93,22 @@ test("[은행명] 배정 — 새 세션은 목록 안에서 고르고, 저장값
   assert.equal(resolveFictionalBankName({ sessionId: "s1", fictionalBankName: "다온은행" }), "다온은행");
   const legacy = resolveFictionalBankName({ sessionId: "legacy-session-123" });
   assert.equal(resolveFictionalBankName({ sessionId: "legacy-session-123" }), legacy, "같은 세션은 항상 같은 이름");
-  assert.ok(FICTIONAL_BANK_NAMES.includes(legacy));
+  assert.ok(RETIRED_FICTIONAL_BANK_NAMES.includes(legacy), "필드 없는 세션 = 은퇴 8곳 중(옛 세션에 보이던 이름 그대로)");
   assert.equal(
-    resolveFictionalBankName({ sessionId: "legacy-session-123", fictionalBankName: "신한은행" }),
+    resolveFictionalBankName({ sessionId: "legacy-session-123", fictionalBankName: "아무은행" }),
     legacy,
     "목록 밖 저장값(오염)은 쓰지 않는다",
   );
+  // 2026-12-10 — 저장 값 = 현재 목록(실제 은행) · 은퇴 목록(옛 가상 이름) 둘 다 그대로.
+  for (const name of [...FICTIONAL_BANK_NAMES, ...RETIRED_FICTIONAL_BANK_NAMES]) {
+    assert.equal(resolveFictionalBankName({ sessionId: "s", fictionalBankName: name }), name);
+    assert.equal(isSessionBankName(name), true);
+  }
   const spread = new Set(Array.from({ length: 200 }, (_, i) => resolveFictionalBankName({ sessionId: `sess-${i}` })));
-  assert.equal(spread.size, FICTIONAL_BANK_NAMES.length, "해시 폴백이 목록 전체에 퍼진다");
+  assert.equal(spread.size, RETIRED_FICTIONAL_BANK_NAMES.length, "해시 폴백이 은퇴 목록 전체에 퍼진다(14곳으로 나누면 옛 세션 이름이 바뀐다)");
+  // 카드사 · 캐피탈 짝 — 은퇴 이름은 옛 index 그대로 · 현재 앞 8곳이 같은 자리 · 나머지 6곳은 % 8.
+  RETIRED_FICTIONAL_BANK_NAMES.forEach((name, i) => assert.deepEqual(fictionalOrgNamesFor(name), fictionalOrgNamesFor(FICTIONAL_BANK_NAMES[i]!), `${name} ↔ ${FICTIONAL_BANK_NAMES[i]}`));
+  assert.deepEqual(fictionalOrgNamesFor(FICTIONAL_BANK_NAMES[8]!), fictionalOrgNamesFor(FICTIONAL_BANK_NAMES[0]!));
 });
 
 test("[은행명] 자리표시자 치환 — 'OO은행'·'○○은행'·표기 변형(띄어쓰기·소문자·전각) 모두, 없으면 입력 그대로, 멱등", () => {

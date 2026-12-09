@@ -109,11 +109,11 @@ test("[U3] 세션 은행명 판정표 — 계좌 문자 예금주 · 메신저 �
   };
   // 신고 재현 — fv-x7ue(피해금 이관 문자 예금주 오현수)는 세션이 몇 번이든 같은 은행.
   assert.equal(resolveRouteAccountHolder(CARD, "fv-x7ue"), "오현수");
-  assert.equal(pickSessionBankName(CARD, "fv-x7ue", never), "미르은행");
-  assert.equal(pickSessionBankName(CARD, "fv-w3dq", never), "미르은행");
+  assert.equal(pickSessionBankName(CARD, "fv-x7ue", never), "부산은행"); // 2026-12-10 — 옛 미르은행 → 부산은행(1:1 치환)
+  assert.equal(pickSessionBankName(CARD, "fv-w3dq", never), "부산은행");
   // 메신저 변형(계좌 문자 없음 · 가상 예금주).
   assert.equal(resolveRouteAccountHolder("messenger-child-impersonation-kakao", "fv-tdgg"), "박지훈");
-  assert.equal(pickSessionBankName("messenger-child-impersonation-kakao", "fv-tdgg", never), "가온은행");
+  assert.equal(pickSessionBankName("messenger-child-impersonation-kakao", "fv-tdgg", never), "IBK기업은행"); // 옛 가온은행
   // 예금주 없음(fv-akj5 — 문자 선언 0 · 예시 계좌 낭독) — 종전대로 무작위(주입한 값이 그대로 고른다).
   assert.equal(resolveRouteAccountHolder(CARD, "fv-akj5"), undefined);
   assert.equal(pickSessionBankName(CARD, "fv-akj5", () => 0), FICTIONAL_BANK_NAMES[0]);

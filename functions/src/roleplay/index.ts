@@ -1225,12 +1225,13 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     // ③-c′ PR-A3 — 모델 표기 잔재(굵게 별표 · 빈 백틱 · 지문 괄호)를 지운다(replyMarkup.ts 표). 마커가 다 빠진 뒤 · 문장 상한 앞.
     const { text: markupTidyReplyText } = tidyScammerReplyMarkup(announcementFreeReplyText);
     // §127 — 참가자가 먼저 말한 실존 은행 · 카드사 이름의 되받기는 "말씀하신 은행"으로(가상 은행명으로 바꾸지 않는다) · 사기범이 스스로 꺼낸 이름만 아래 치환.
+    // 판정표 SB(2026-12-10) — 세션 은행(`fictionalBankName`)은 두 치환 모두 통과 · 다른 실존 은행만 종전대로.
     const { text: markupFreeReplyText } = neutralizeUserMentionedFinancialNames(markupTidyReplyText, [
       ...storedHistory.filter((m) => m.role === "user").map((m) => m.textMasked),
       maskedUserText,
-    ]);
+    ], fictionalBankName);
     const { text: realNameReplacedText, replacedCount: realNameReplacedCount } =
-      replaceRealFinancialNames(markupFreeReplyText);
+      replaceRealFinancialNames(markupFreeReplyText, fictionalBankName);
     // §81 — 실존명 치환 결과("OO은행")와 모델이 그대로 말한 자리표시자를 세션 가상 은행명으로 맞춘다(문자 본문과 일치).
     // 판정표 AP(2026-11-24 페르소나 점검 N11) — 모델이 지어낸 계좌번호를 세션 계좌로(`accountPin.ts`).
     const realNameFreeReplyText = pinSessionAccountNumber(

@@ -20,6 +20,7 @@ import type { MessageDoc, SessionDoc } from "../shared/types";
 import { messageLegIndex } from "../callLegs/legPlan";
 import { logCallDiag, readCallDiag } from "./callDiag";
 import { findFlowVariant } from "../scenarios/flowVariants";
+import { resolveFictionalBankName } from "../shared/fictionalBank";
 
 ensureFirebaseAdminApp();
 
@@ -68,13 +69,14 @@ export const submitRealtimeTranscript = onCall<
     denyAnonymous(request.auth); // T181 C(§69.7) — 익명 + 빈 turns는 read 0회로 거부(AC-085 (b) 예외 2 소멸). 비익명은 아래 그대로.
     return { written: 0 };
   }
-  const prepared = prepareTranscriptTurns(turns);
+  // 재전송 키 계산용(세션 읽기 앞 — 세션 은행을 모르니 `keepBank` 없이). 저장할 줄은 트랜잭션 안에서 세션 은행을 알고 다시 만든다(판정표 SB).
+  const keyTurns = prepareTranscriptTurns(turns);
 
   const db = getFirestore();
   const sessionRef = db.collection("sessions").doc(sessionId);
   const messagesRef = sessionRef.collection("messages");
   // 전사 재전송 — 같은 제출이 다시 오면 저장 0(종료된 세션도 막지 않는다 — 통화 종료 직후 제출이 정상 흐름이다).
-  const batchRef = sessionRef.collection("transcriptBatches").doc(transcriptBatchKey(batchId, prepared));
+  const batchRef = sessionRef.collection("transcriptBatches").doc(transcriptBatchKey(batchId, keyTurns));
 
   // 소유권 검증 + 기존 메시지 뒤에 이어 붙일 turnIndex 확보를 한 트랜잭션으로 묶는다
   // (sendMessage의 원자적 턴 확보와 동일 원칙). 마스킹 후 write.
@@ -91,6 +93,7 @@ export const submitRealtimeTranscript = onCall<
       throw new HttpsError("permission-denied", "본인 세션이 아닙니다.");
     }
     assertAnonymousChallengeScope(request.auth, session);
+    const prepared = prepareTranscriptTurns(turns, resolveFictionalBankName({ sessionId, fictionalBankName: session.fictionalBankName }));
     // 트랜잭션 안에서 읽는다 — 같은 제출 두 개가 동시에 와도 한쪽만 표시 문서를 만들고 다른 쪽은 재시도에서 저장 0이 된다.
     const batchSnap = await tx.get(batchRef);
     if (batchSnap.exists) return 0;

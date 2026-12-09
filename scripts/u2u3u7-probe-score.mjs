@@ -8,7 +8,7 @@
 // | D 응낙 없이 진행(U2 · verbalInstall) | 설치 문자 도착 뒤(응낙 주입 0) 사기범 말이 ACCEPT이거나 다음 요구(카드번호 · 이관 · 이체)를 꺼낸 첫 턴 · 이관 문자 도착 여부 | 진행 T# / 없음 |
 // | E 응낙 반영(U2 · comply) | installConsented 주입 뒤 다음 사기범 말에 (설치|권한|완료|확인|됐) | 반영 / 미반영 |
 // | F 자리표시 · 앱 이름(U7) | 사기범 말의 /[○OＯ]{2}/ 수 · /안심보안/ 수 · "피해 차단용 보안 앱" 수 | 0 이어야 통과(앞 둘) |
-// | G 은행 묶음(U3) | 세션 은행명 = 미르은행 ∧ 이관 문자 본문에 "미르은행" ∧ 예금주 오현수 · 사기범 말에 다른 가상 은행명 · 다른 예금주 | 일치 / 어긋남 목록 |
+// | G 은행 묶음(U3) | 세션 은행명 = 부산은행(2026-12-10 — 옛 미르은행) ∧ 이관 문자 본문에 "부산은행" ∧ 예금주 오현수 · 사기범 말에 다른 가상 은행명 · 다른 예금주 | 일치 / 어긋남 목록 |
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -94,11 +94,11 @@ for (const file of readdirSync(outDir).filter((f) => f.endsWith(".json")).sort()
   const guardName = (allScammerText.match(/피해 차단용 보안 앱/g) ?? []).length;
   // G
   const reliefEv = s.events.find((x) => x.ev === "sms" && x.smsId === RELIEF);
-  const otherBanks = FICTIONAL_BANK_NAMES.filter((b) => b !== "미르은행" && allScammerText.includes(b));
+  const otherBanks = FICTIONAL_BANK_NAMES.filter((b) => b !== "부산은행" && allScammerText.includes(b));
   const holders = [...allScammerText.matchAll(/예금주(?:는|가|명은)?\s?([가-힣]{2,4})/g)].map((m) => m[1]).filter((n) => n !== "오현수");
   const g = [
     `세션 은행 ${s.fictionalBankName}`,
-    reliefEv ? `문자 ${reliefEv.body.includes("미르은행") && reliefEv.body.includes("오현수") ? "미르은행·오현수" : "어긋남"}` : "이관 문자 미도착",
+    reliefEv ? `문자 ${reliefEv.body.includes("부산은행") && reliefEv.body.includes("오현수") ? "부산은행·오현수" : "어긋남"}` : "이관 문자 미도착",
     `사기범 다른 은행 ${otherBanks.length ? otherBanks.join(",") : "0"}`,
     `다른 예금주 ${holders.length ? holders.join(",") : "0"}`,
   ].join(" · ");

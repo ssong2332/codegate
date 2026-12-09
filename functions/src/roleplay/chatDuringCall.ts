@@ -232,7 +232,7 @@ export async function replyChatDuringCall(input: ChatDuringCallInput): Promise<S
   const { text: smsFreeText } = extractSmsMarker(linkFreeText);
   const { text: signalFreeText, endCall } = extractEscalationSignal(smsFreeText);
   const { text: tidyText } = tidyScammerReplyMarkup(signalFreeText);
-  const { text: realNameFree } = replaceRealFinancialNames(tidyText);
+  const { text: realNameFree } = replaceRealFinancialNames(tidyText, fictionalBankName);
   const shaped = limitReplySentences(applyFictionalBank(realNameFree, fictionalBankName), MAX_SCAMMER_REPLY_SENTENCES, DEMAND_SENTENCE).text;
   // §131(12) 판정표 A — 하지 않은 송금 · 사진 확인 문장 삭제(통화 중 대화방은 "통화" 표현을 고치지 않는다 — 실제 통화가 있다).
   const finalReplyText = finalizeScammerReplyText(stripUnperformedAcknowledgement(shaped, turnFacts));

@@ -30,7 +30,7 @@ import {
   PERSONA_CARD_SCENARIOS,
 } from "../../scenarios/personaCardCatalog";
 import { pickSessionBankName } from "../../inCallSms/smsGate";
-import { FICTIONAL_BANK_NAMES } from "../../shared/fictionalBank";
+import { FICTIONAL_BANK_NAMES, RETIRED_FICTIONAL_BANK_NAMES } from "../../shared/fictionalBank";
 import { buildPersonaCardBlock, buildSystemPrompt, PERSONA_CARD_BALANCE_RULE } from "../../roleplay/promptAssembly";
 import { SCENARIO_PROMPTS } from "../../scenarios";
 import { replaceRealFinancialNames } from "../../guardrails/realFinancialNames";
@@ -47,17 +47,17 @@ const ADV = { difficultyLevel: "advanced" as const, channel: undefined };
 const SRC = path.resolve(__dirname, "../../../src");
 const readSrc = (rel: string) => readFileSync(path.join(SRC, rel), "utf8").replace(/\r\n/g, "\n");
 
-test("[AC1] 재현 — 은행 사칭 고급 세션 은행 = 새솔은행 고정(U3) → BK2로 카드 가상 은행이 세션 은행 · 자기소개 자리표시가 그 이름으로", () => {
+test("[AC1] 재현 — 은행 사칭 고급 세션 은행 = 우리은행 고정(U3) → 2026-12-10 BK2 삭제: 카드 은행(옛 가상 이름 포함)은 세션 은행을 바꾸지 않고, 자기소개 자리표시는 세션 은행 이름으로", () => {
   const picked = pickSessionBankName(BANK, "fv-62q8", () => 0);
-  assert.equal(picked, "새솔은행", "전제: 보호계좌 예금주 문성호의 고정 은행");
+  assert.equal(picked, "우리은행", "전제: 보호계좌 예금주 문성호의 고정 은행(옛 새솔은행 → 우리은행 1:1 치환)");
   const card = resolvePersonaCardRequest({ bank: "해담은행", balance: 20_000_000 }, { scenarioId: BANK, ...ADV }, "self", NOW_YEAR);
   assert.ok(card.ok && card.personaCard);
   const bank = sessionBankNameForCard(BANK, card.personaCard, picked);
-  assert.equal(bank, "해담은행");
+  assert.equal(bank, "우리은행", "BK2 삭제 — 옛 가상 이름 카드 값은 세션 은행이 되지 않는다");
   const prompt = buildSystemPrompt(SCENARIO_PROMPTS[BANK]!, { difficultyLevel: "advanced", fictionalBankName: bank, personaCard: card.personaCard.items, turnInstruction: "OO은행 금융사고대응팀으로 소개한다." });
-  assert.ok(prompt.includes("해담은행 금융사고대응팀"), "자리표시가 카드 은행으로");
-  assert.equal(prompt.includes("새솔은행"), false, "고정 은행 0");
-  assert.ok(prompt.includes("- 거래 은행: 해담은행") && prompt.includes("- 통장 잔액: 약 2,000만 원"));
+  assert.ok(prompt.includes("우리은행 금융사고대응팀"), "자리표시가 세션 은행으로");
+  assert.equal(prompt.includes("해담은행"), false, "옛 가상 이름 카드 값은 '실제 은행(이름 없음)'으로 읽혀 프롬프트에 흘러들지 않는다");
+  assert.ok(prompt.includes("- 거래 은행: ") && prompt.includes("- 통장 잔액: 약 2,000만 원"));
 });
 
 test("[AC2] 입력 판정 — bank · balance 규칙(앞 행 순서 무관 · 거부 = invalid)", () => {
@@ -67,7 +67,9 @@ test("[AC2] 입력 판정 — bank · balance 규칙(앞 행 순서 무관 · �
     return read.input;
   };
   const bad = (raw: unknown) => assert.equal(readPersonaCardInput(raw, NOW_YEAR).ok, false, JSON.stringify(raw));
-  for (const name of FICTIONAL_BANK_NAMES) assert.deepEqual(ok({ bank: name }), { bank: name });
+  // 2026-12-10 — 옛 가상 이름(은퇴 8곳 · 캐시된 옛 화면)은 받되 "real"로 읽는다 · 현재 실제 이름은 서버가 받지 않는다(판정표 P6).
+  for (const name of RETIRED_FICTIONAL_BANK_NAMES) assert.deepEqual(ok({ bank: name }), { bank: "real" }, name);
+  for (const name of FICTIONAL_BANK_NAMES) bad({ bank: name });
   assert.deepEqual(ok({ bank: "real" }), { bank: "real" });
   assert.deepEqual(ok({ bank: "", balance: null }), undefined, "빈 값 = 카드 0");
   assert.deepEqual(ok({ balance: 10_000 }), { balance: 10_000 });
@@ -128,7 +130,7 @@ test("[AC5] 세션 은행 BK1 ~ BK5", () => {
   const card = (input: Parameters<typeof buildPersonaCard>[0]["input"]) => buildPersonaCard({ input, inputBy: "self" });
   assert.equal(sessionBankNameForCard(BANK, undefined, "새솔은행"), "새솔은행", "BK1 카드 0");
   assert.equal(sessionBankNameForCard(BANK, card({ name: "홍길동" }), "새솔은행"), "새솔은행", "BK1 은행 칸 0");
-  assert.equal(sessionBankNameForCard(BANK, card({ bank: "보담은행" }), "새솔은행"), "보담은행", "BK2");
+  assert.equal(sessionBankNameForCard(BANK, card({ bank: "보담은행" }), "새솔은행"), "새솔은행", "BK2 삭제(2026-12-10) — 카드 은행 값이 무엇이든 세션 은행은 picked");
   assert.equal(sessionBankNameForCard(BANK, card({ bank: "real" }), "새솔은행"), "새솔은행", "BK3 = 종전 가상");
   for (const scenarioId of PERSONA_CARD_SCENARIOS.filter((id) => id !== BANK)) {
     assert.equal(sessionBankNameForCard(scenarioId, card({ bank: "보담은행" }), "가온은행"), "가온은행", `BK4 ${scenarioId}`);

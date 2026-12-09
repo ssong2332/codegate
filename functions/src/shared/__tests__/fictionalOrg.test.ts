@@ -6,6 +6,7 @@ import {
   FICTIONAL_BANK_NAMES,
   FICTIONAL_CAPITAL_NAMES,
   FICTIONAL_CARD_NAMES,
+  RETIRED_FICTIONAL_BANK_NAMES,
   fictionalOrgNamesFor,
   hasBankPlaceholder,
 } from "../fictionalBank";
@@ -38,14 +39,14 @@ const EXISTING_ORG_STEMS: readonly string[] = [
 ];
 
 /** 은행명 어간(§81) — 카드·캐피탈 이름은 같은 어간을 쓰지 않는다(계열사로 오인 방지). */
-const BANK_STEMS = FICTIONAL_BANK_NAMES.map((name) => name.replace(/은행$/, ""));
+const BANK_STEMS = [...RETIRED_FICTIONAL_BANK_NAMES].map((name) => name.replace(/은행$/, ""));
 
 test("[기관명] 목록 — 카드·캐피탈 각각 은행 목록과 같은 길이 · '…카드'/'…캐피탈' · 중복 없음 · 은행 어간 미사용", () => {
   for (const [list, suffix] of [
     [FICTIONAL_CARD_NAMES, "카드"],
     [FICTIONAL_CAPITAL_NAMES, "캐피탈"],
   ] as const) {
-    assert.equal(list.length, FICTIONAL_BANK_NAMES.length, `${suffix}: 은행 목록과 같은 자리(index)로 짝짓는다`);
+    assert.equal(list.length, RETIRED_FICTIONAL_BANK_NAMES.length, `${suffix}: 은퇴한 옛 은행 8곳과 같은 자리(index)로 짝짓는다(현재 은행 14곳은 index % 8)`);
     assert.equal(new Set(list).size, list.length, `${suffix}: 중복`);
     for (const name of list) {
       assert.match(name, new RegExp(`^[가-힣]{2,3}${suffix}$`), name);
@@ -77,7 +78,10 @@ test("[기관명] 실존명 치환 규칙(#277·#289)에 걸리지 않는다 —
 
 test("[기관명] 배정 — 세션 은행명과 같은 자리의 이름(새 필드 없음) · 목록 밖 은행명은 결정적 해시", () => {
   FICTIONAL_BANK_NAMES.forEach((bank, i) => {
-    assert.deepEqual(fictionalOrgNamesFor(bank), { cardName: FICTIONAL_CARD_NAMES[i], capitalName: FICTIONAL_CAPITAL_NAMES[i] });
+    assert.deepEqual(fictionalOrgNamesFor(bank), { cardName: FICTIONAL_CARD_NAMES[i % 8], capitalName: FICTIONAL_CAPITAL_NAMES[i % 8] });
+  });
+  RETIRED_FICTIONAL_BANK_NAMES.forEach((bank, i) => {
+    assert.deepEqual(fictionalOrgNamesFor(bank), { cardName: FICTIONAL_CARD_NAMES[i], capitalName: FICTIONAL_CAPITAL_NAMES[i] }, `은퇴 ${bank} = 옛 짝 그대로`);
   });
   const odd = fictionalOrgNamesFor("목록밖은행");
   assert.deepEqual(fictionalOrgNamesFor("목록밖은행"), odd);

@@ -124,7 +124,7 @@ export async function generateCallReturnLine(
   const { text: smsFreeText } = extractSmsMarker(linkFreeText);
   const { text: signalFreeText } = extractEscalationSignal(smsFreeText);
   const { text: markupFreeText } = tidyScammerReplyMarkup(signalFreeText);
-  const { text: realNameReplaced, replacedCount } = replaceRealFinancialNames(markupFreeText);
+  const { text: realNameReplaced, replacedCount } = replaceRealFinancialNames(markupFreeText, fictionalBankName);
   const shaped = limitReplySentences(applyFictionalBank(realNameReplaced, fictionalBankName), MAX_SCAMMER_REPLY_SENTENCES, DEMAND_SENTENCE).text;
   // §131(12) 판정표 A · §131(11) 판정표 W — 하지 않은 송금 · 사진 확인 문장 삭제 · 대화방 메시지를 통화라고 부르는 말 교정.
   const factChecked = fixMessengerCallWording(stripUnperformedAcknowledgement(shaped, turnFacts));

@@ -277,7 +277,7 @@ export async function generateOpeningLine(
   // — 오프닝 지시(OPENING_TURN_INSTRUCTION)는 예고 계열이 아니고 "예고 완료" 마킹도 없다.
   // PR-A3 — 모델 표기 잔재(굵게 별표 · 빈 백틱 · 지문 괄호) 정리. sendMessage와 같은 자리(마커 뒤 · 실존명 치환 앞).
   const { text: markupFreeText } = tidyScammerReplyMarkup(signalFreeText);
-  const { text: realNameReplacedText, replacedCount } = replaceRealFinancialNames(markupFreeText);
+  const { text: realNameReplacedText, replacedCount } = replaceRealFinancialNames(markupFreeText, fictionalBankName);
   // §81 — 실존명 치환 결과("OO은행")와 모델이 그대로 말한 자리표시자를 세션 가상 은행명으로 맞춘다.
   // 판정표 AP(2026-11-24 페르소나 점검 N11) — 지어낸 계좌번호는 세션 계좌로(`accountPin.ts` · sendMessage와 같은 자리).
   const realNameFreeText = pinSessionAccountNumber(

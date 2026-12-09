@@ -1,7 +1,7 @@
 // GsvVoiceProvider의 운영 배선(Firebase Storage · fetch · 설정). 순수 로직은 gsvProvider.ts.
 import { getStorage } from "firebase-admin/storage";
 import { GSV_ENDPOINT_URL, SPEECH_TTS_URL } from "../shared/config";
-import { REAL_FINANCIAL_NAME_RULES } from "../guardrails/realFinancialNames";
+import { rulesExceptSessionBank } from "../guardrails/realFinancialNames";
 import type { GsvDeps } from "./gsvProvider";
 
 /** defineString · defineSecret 판독 — 바인딩 안 된 컨텍스트(단위 시험 · secrets 미선언 함수)는 빈 값. */
@@ -26,7 +26,12 @@ export function speechTtsUrl(): string {
 // 목소리 공급자를 쓰는 모든 콜러블이 시크릿을 "읽는" 것으로 잡힌다(secretDeclarationGate). 키는 `gsvKey.ts`.
 
 /** 합성 서비스 쪽 금지어(D4) — 실존 금융기관 규칙 이름(공백 없는 낱말만). 클라 가드가 먼저 가린 뒤의 백스톱이다. */
-export const GSV_BANNED_TERMS: readonly string[] = REAL_FINANCIAL_NAME_RULES.map((r) => r.label).filter((l) => /^[가-힣A-Za-z]+$/.test(l));
+export function bannedTermsFor(sessionBank?: string): readonly string[] {
+  // ⭐ 2026-12-10 판정표 SB — 세션 은행(실제 은행 이름)이 걸리는 규칙(별칭 포함)은 금지어에서 뺀다. 그 밖 실존 은행 · 카드사 · 회사는 종전 그대로 금지.
+  return rulesExceptSessionBank(sessionBank).map((r) => r.label).filter((l) => /^[가-힣A-Za-z]+$/.test(l));
+}
+/** 세션 은행을 모를 때(시험 · 종전)의 금지어 전체. */
+export const GSV_BANNED_TERMS: readonly string[] = bannedTermsFor();
 
 async function fetchJson(url: string, body: unknown, timeoutMs: number): Promise<unknown> {
   const res = await fetch(url, {

@@ -33,7 +33,7 @@ import { PHOTO_DEMAND } from "../roleplay/photoTurn";
 import { resolveAttemptedTacticLabels, resolveSecretCodeLabel } from "./attemptedTactics";
 import { TRANSFER_DONE_REPORT } from "../shared/transferClaim";
 import { asksPasswordAloud, PASSWORD_MASK } from "../realtime/liveTranscriptGuard";
-import { FICTIONAL_BANK_NAMES } from "../shared/fictionalBank";
+import { FICTIONAL_BANK_NAMES, RETIRED_FICTIONAL_BANK_NAMES } from "../shared/fictionalBank";
 import { replaceRealFinancialNames } from "../guardrails/realFinancialNames";
 
 /** 대처법·예방 조언 문구를 고르는 채널. 부재는 "voice"다(`MessageDoc.channel` 하위호환 규칙과 같다). */
@@ -676,7 +676,7 @@ function mentionsKnownBank(replyText: string): boolean {
   for (const m of replyText.matchAll(new RegExp(BANK_NAME.source, "g"))) {
     const name = m[0].replace(/\s+/g, "");
     if (!name.endsWith("은행")) return true; // 농협 · 우체국 · 금고 · 조합 · ○○뱅크 = 종전
-    if (FICTIONAL_BANK_NAMES.some((fictional) => name.endsWith(fictional))) return true;
+    if ([...FICTIONAL_BANK_NAMES, ...RETIRED_FICTIONAL_BANK_NAMES].some((known) => name.endsWith(known))) return true; // 세션 은행 · 은퇴 가상 은행(옛 세션 리포트 재계산)
     if (replaceRealFinancialNames(m[0]).replacedCount > 0) return true;
   }
   return false;

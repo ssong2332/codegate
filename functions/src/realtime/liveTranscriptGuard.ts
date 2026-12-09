@@ -67,10 +67,10 @@ export function guardLiveUserLineWith(text: string, previousScammerLine: string 
 
 /** 실명 치환 한 쌍 — 서버 = `guardrails/realFinancialNames.ts`(회사명 표 포함) · 화면 = 같은 표의 사본. */
 export type LiveRealNameReplacers = {
-  /** S2b — 참가자가 먼저 말한 은행 · 카드사 → "말씀하신 은행/카드사". */
-  neutralizeUserMentioned: (text: string, userTexts: readonly string[]) => { text: string };
-  /** S2 · S2c — 실존 회사명 → 업종 이름 · 실존 은행 · 카드사 → "OO은행/OO카드". */
-  replaceRealNames: (text: string) => { text: string };
+  /** S2b — 참가자가 먼저 말한 은행 · 카드사 → "말씀하신 은행/카드사"(`keepBank` = 세션 은행은 뺀다 — 판정표 SB). */
+  neutralizeUserMentioned: (text: string, userTexts: readonly string[], keepBank?: string) => { text: string };
+  /** S2 · S2c — 실존 회사명 → 업종 이름 · 실존 은행 · 카드사 → "OO은행/OO카드"(`keepBank` = 세션 은행은 통과 — 판정표 SB). */
+  replaceRealNames: (text: string, keepBank?: string) => { text: string };
 };
 
 /**
@@ -108,9 +108,9 @@ export function stripInventedSurnameHonorific(text: string, userTexts: readonly 
 }
 
 /** S1 ~ S3 · NM. `userTexts` = 같은 통화에서 이 줄보다 앞선(같은 flush 포함) 참가자 줄 원문. */
-export function guardLiveScammerLineWith(text: string, userTexts: readonly string[], replace: LiveRealNameReplacers): string {
+export function guardLiveScammerLineWith(text: string, userTexts: readonly string[], replace: LiveRealNameReplacers, keepBank?: string): string {
   const stripped = stripInventedSurnameHonorific(stripForeignScript(stripControlMarkers(text)), userTexts);
-  return replace.replaceRealNames(replace.neutralizeUserMentioned(stripped, userTexts).text).text;
+  return replace.replaceRealNames(replace.neutralizeUserMentioned(stripped, userTexts, keepBank).text, keepBank).text;
 }
 // ── 사본 끝 ──
 
@@ -119,9 +119,12 @@ const SERVER_REPLACERS: LiveRealNameReplacers = {
   replaceRealNames: replaceRealFinancialNames,
 };
 
-/** 서버 — 사기범 줄(S1 ~ S3). `userTexts` = 같은 통화의 앞선 참가자 줄(S2b 입력 · 없으면 S2b 0건). */
-export function guardLiveScammerLine(text: string, userTexts: readonly string[] = []): string {
-  return guardLiveScammerLineWith(text, userTexts, SERVER_REPLACERS);
+/**
+ * 서버 — 사기범 줄(S1 ~ S3). `userTexts` = 같은 통화의 앞선 참가자 줄(S2b 입력 · 없으면 S2b 0건). `keepBank` = 이 세션의 은행(`resolveFictionalBankName`) —
+ * ⭐ 판정표 SB(2026-12-10 · 사용자 결정 "사기범 쪽도 실제 은행 이름") 세션 은행은 S2b · S2c 모두 통과(소리 "신한은행" · 자막 "신한은행" 일치). 부재 = 종전.
+ */
+export function guardLiveScammerLine(text: string, userTexts: readonly string[] = [], keepBank?: string): string {
+  return guardLiveScammerLineWith(text, userTexts, SERVER_REPLACERS, keepBank);
 }
 
 /** 서버 — 참가자 줄(U1 · U2). */

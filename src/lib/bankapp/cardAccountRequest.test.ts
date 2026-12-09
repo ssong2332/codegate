@@ -53,7 +53,7 @@ test("[CR3] 드리프트 — 서버 판정 값과 같다", () => {
   assert.ok(catalog.includes(`export const PERSONA_BANK_REAL_INPUT = "${CARD_BANK_REAL_REQUEST}";`));
   assert.ok(catalog.includes("export const PERSONA_BALANCE_MIN = 10_000;") && catalog.includes("export const PERSONA_BALANCE_MAX = 1_000_000_000;"));
   const server = read("../../../functions/src/session/personaCard.ts");
-  assert.ok(server.includes("readOptionField(bank, [...FICTIONAL_BANK_NAMES, PERSONA_BANK_REAL_INPUT])"), "서버는 가상 은행 ∪ real만 받는다");
+  assert.ok(server.includes("readOptionField(bank, [...RETIRED_FICTIONAL_BANK_NAMES, PERSONA_BANK_REAL_INPUT])"), "서버는 은퇴한 옛 가상 이름(캐시된 옛 화면) ∪ real만 받는다 — 현재 실제 이름은 받지 않는다(판정표 P6)");
 });
 
 test("[CR4] 배선 — 난이도 화면 · 안내", () => {

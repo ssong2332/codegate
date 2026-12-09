@@ -63,6 +63,11 @@ export type CreateRealtimeCallResponse = {
     failureInstruction: string;
   };
   /**
+   * ⭐ 판정표 SB(2026-12-10 · Architecture §81.7) — 이 세션의 은행 이름(`resolveFictionalBankName` — 문자 · 대사 · 프롬프트와 같은 값). 화면의 통화 자막 · 전사 거르기가
+   * 실존 은행 이름을 "OO은행"으로 지울 때 **세션 은행은 지우지 않게** 하는 입력이다(소리 "신한은행" · 자막 "신한은행" 일치). 항상 실린다. functions/src/realtime/callTypes.ts와 1:1.
+   */
+  fictionalBankName?: string;
+  /**
    * §142(다통화 변형) — 이번 통화의 레그(서버 `relay`가 원천). 클라는 통화 화면 발신자 라벨을 이 값으로 바꾼다. 부재 = 다통화 아님(종전).
    */
   /** 2026-12-06 P2 — `participantContext` = 이 통화의 화면이 참가자 대사 파서 · 맥락 주입을 켠다(1단계 = fv-j7cr만 · 서버 `usesParticipantContext`). */
