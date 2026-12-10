@@ -28,6 +28,7 @@
 // (`src/components/mockScreenCopy.test.ts`)가 문자열을 직접 대조한다.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import PhoneIcon from "./PhoneIcon";
+import MyAccountPick from "./MyAccountPick";
 import { Button } from "./ui";
 // ⚠️ 상대 경로로 import한다 — 렌더 게이트 하네스(`src/lib/mockscreenrender/renderHarness.ts`)가 CommonJS require로
 // 이 파일을 불러와 `@/` 별칭을 풀지 못한다. 토큰 모듈은 값 import가 없는 잎 모듈이다.
@@ -312,6 +313,19 @@ export default function MessengerFakeLanding({
   // ⭐ PR-1 — 바깥 틀 판정표(LC1 ~ LC6). 틀 안 단추는 동작하는 것만: "‹ 문자"(문자함 = 숨기기 · 문자형 메신저 = 닫기) · ✕ · '◀ 메시지'.
   const chrome = landingChromeFor({ entrySurface, messengerSurface, skin, callBarShown });
   const backAction = entrySurface === "in-call-sms" ? onHide : onClose;
+  // ⭐ 2026-12-10 판정표 PK — 내 계좌를 여는 화면(이체 · 출금 예약 · 금 구매 · 상품권 · 대출 입금)의 장부 열쇠. 그 밖 화면 · 열쇠 없음 = 빈 값(고르기 단계 0).
+  const accountPickLedger =
+    landingKind === "app-install" || landingId === undefined
+      ? ""
+      : landingId === "loan-apply" && loanContext
+        ? loanContext.ledgerKey
+        : voucherPayer === "guardian" && VOUCHER_LANDINGS.includes(landingId)
+          ? "" // 보호자 카드 갈래 = 고정 가상 카드라 내 계좌가 없다
+          : GOLD_LANDINGS.includes(landingId) || CASH_LANDINGS.includes(landingId) || VOUCHER_LANDINGS.includes(landingId)
+          ? (bankIdentity?.ledgerKey ?? "")
+          : BANK_TRANSFER_LANDINGS.includes(landingId)
+            ? (prefilledTransfer?.ledgerKey ?? bankIdentity?.ledgerKey ?? "")
+            : "";
   // ⭐ PR-3 판정표 P1 ~ P6 — 구매 화면 4종만 사이트 계열 바탕 · 진행 막대 색(그 밖 = 종전 `LANDING_PAGE_TOKENS`). 분기 조건은 아래 서브 컴포넌트 선택과 같다.
   const purchaseFamily: PurchaseFamilyId | undefined =
     landingKind === "credential-form" &&
@@ -504,6 +518,7 @@ export default function MessengerFakeLanding({
             **안쪽**에서만 일어나며, 조회 결과가 kind를 바꾸는 경로는 존재하지 않는다. */}
         {/* ⚠️ T194-a — `app-install`도 상황별 콘텐츠를 갖게 됐다(`subsidy-install` · `parcel-install` 2종 — UF-012 v1.38
             "콘텐츠 1벌"). 조회는 여전히 서브 컴포넌트 안쪽 · 정확 일치 · 같은 kind 기본 문구 폴백이다(INSTALL_LANDING_COPY). */}
+        <AccountPickGate key={landingId ?? ""} ledgerKey={accountPickLedger} spokenAccountNow={spokenAccountNow} cardAccountNow={cardAccountNow}>
         {landingKind === "app-install" ? (
           <AppInstallMockup
             landingId={landingId}
@@ -579,6 +594,7 @@ export default function MessengerFakeLanding({
             skin={skin}
           />
         )}
+        </AccountPickGate>
       </div>
       {chrome.frame === "device-bottom" && (
         // ⭐ PR-1 — iOS형 아래 떠 있는 주소 막대(iOS 26 Safari 기본 '컴팩트' 배치 근사): "‹ 문자" + 가운데 주소. 아이콘 · ⋯ 없음(O1 b).
@@ -1701,6 +1717,27 @@ function SitePayBar({
 }
 
 /**
+ * ⭐ 2026-12-10 판정표 PK — 값 출처가 없으면(말한 은행 · 카드 값 · 이미 고른 값 0) 내 계좌 화면을 열기 전에 은행 · 잔액을 직접 고르게 한다.
+ * 판정은 이 화면이 열릴 때 한 번만(고른 뒤 `children`이 새로 마운트되어 고른 값을 읽는다). 열쇠가 빈 값이면 개입하지 않는다.
+ */
+function AccountPickGate({
+  ledgerKey,
+  spokenAccountNow,
+  cardAccountNow,
+  children,
+}: {
+  ledgerKey: string;
+  spokenAccountNow?: () => SpokenAccount;
+  cardAccountNow?: () => CardAccount | undefined;
+  children: ReactNode;
+}) {
+  const [needsPick, setNeedsPick] = useState(
+    () => ledgerKey !== "" && !resolveMyAccount({ card: cardAccountNow?.(), spoken: spokenAccountNow?.(), fixedBankName: "", fixedBalance: 0, ledgerKey }).single,
+  );
+  return needsPick ? <MyAccountPick ledgerKey={ledgerKey} onDone={() => setNeedsPick(false)} /> : <>{children}</>;
+}
+
+/**
  * ⭐ 2026-11-07(Edge 재시험 2 S7 · 사용자 결정 D-G1 ~ D-G6 "앱 안 화면으로 바꾸기") — 금 거래소 구매 화면(`GOLD_LANDINGS`). 기관 고급 금 구매형 · 자산 보호 고급 금형의
  * 결말 "예금을 찾아 금을 사서 제출"을 앱 안에서 겪게 한다(실제 거래소 · 금은방으로 가지 않는다).
  * 흐름: ① 상품 · 수량 · 결제 계좌 → ② 주문 확인 + 고액 구매 확인(구매 목적 · 수사기관 안내 여부) → ③ 결제 인증(생체 인증 시트) → ④ 구매 완료 · 품질 보증서 번호.
@@ -1744,7 +1781,7 @@ function GoldBuyMockup({
   const [spoken] = useState<SpokenAccount>(() => spokenAccountNow?.() ?? {});
   // ⭐ 2026-11-08 판정표 A · C(`withdrawAccounts.ts`) — 카드 값 → 말한 값 → 고정 값 · 참가자 쪽 값이 있으면 그 계좌 하나만.
   const [mine] = useState(() =>
-    resolveMyAccount({ card: cardAccountNow?.(), spoken, fixedBankName: bankIdentity?.myBankName ?? myBankNameFor(ledger), fixedBalance: fictionalBalanceFor(ledger) }),
+    resolveMyAccount({ card: cardAccountNow?.(), spoken, fixedBankName: bankIdentity?.myBankName ?? myBankNameFor(ledger), fixedBalance: fictionalBalanceFor(ledger), ledgerKey: ledger }),
   );
   const appBankName = mine.bankName;
   const [accounts] = useState(() => withdrawAccountsFor({ seed: ledger, appBankName, primaryBalance: mine.balance, single: mine.single }));
@@ -2164,7 +2201,7 @@ function CashWithdrawMockup({
   const [spoken] = useState<SpokenAccount>(() => spokenAccountNow?.() ?? {});
   // ⭐ 2026-11-08 판정표 A · C(`withdrawAccounts.ts`) — 카드 값 → 말한 값 → 고정 값 · 참가자 쪽 값이 있으면 그 계좌 하나만.
   const [mine] = useState(() =>
-    resolveMyAccount({ card: cardAccountNow?.(), spoken, fixedBankName: bankIdentity?.myBankName ?? myBankNameFor(ledger), fixedBalance: fictionalBalanceFor(ledger) }),
+    resolveMyAccount({ card: cardAccountNow?.(), spoken, fixedBankName: bankIdentity?.myBankName ?? myBankNameFor(ledger), fixedBalance: fictionalBalanceFor(ledger), ledgerKey: ledger }),
   );
   const appBankName = mine.bankName;
   const [accounts] = useState(() => withdrawAccountsFor({ seed: ledger, appBankName, primaryBalance: mine.balance, single: mine.single }));
@@ -2554,6 +2591,7 @@ function VoucherPurchaseMockup({
       spoken: spokenAccountNow?.(),
       fixedBankName: bankIdentity?.myBankName ?? myBankNameFor(ledger),
       fixedBalance: fictionalBalanceFor(ledger),
+      ledgerKey: ledger,
     }),
   );
   const appBankName = mine.bankName;
@@ -2962,7 +3000,7 @@ function LoanApplyMockup({ ledgerKey, lenderName, skin, returnLabel, onClose, on
   const offer = loanOfferFor(ledgerKey);
   // ⭐ 2026-11-08 판정표 A — 입금 계좌는 뒤의 대출금 보관 이체 화면의 첫 출금 계좌와 같은 계좌다(같은 판정 · 같은 장부 열쇠 "main").
   const [mine] = useState(() =>
-    resolveMyAccount({ card: cardAccountNow?.(), spoken: spokenAccountNow?.(), fixedBankName: myBankNameFor(ledgerKey), fixedBalance: fictionalBalanceFor(ledgerKey) }),
+    resolveMyAccount({ card: cardAccountNow?.(), spoken: spokenAccountNow?.(), fixedBankName: myBankNameFor(ledgerKey), fixedBalance: fictionalBalanceFor(ledgerKey), ledgerKey }),
   );
   const appBankName = mine.bankName;
   const depositAccount = withdrawAccountsFor({ seed: ledgerKey, appBankName, primaryBalance: mine.balance, single: mine.single })[0]!;
@@ -3267,6 +3305,7 @@ function CredentialFormMockup({
       fixedBankName: prefilledTransfer?.myBankName ?? myBankNameFor(ledger, prefilledTransfer?.bankName),
       fixedBalance: fictionalBalanceFor(ledger),
       demand,
+      ledgerKey: ledger,
     });
     return { ...account, savings: custody?.other };
   });

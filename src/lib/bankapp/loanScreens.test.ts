@@ -34,6 +34,8 @@ const loanProps = (extra: Record<string, unknown> = {}) => ({
   onHide: () => {},
   onClose: () => {},
   loanContext: { ledgerKey: LEDGER, lenderName: LENDER },
+  // 2026-12-10 판정표 PK — 값 출처 0이면 고르기 단계가 서므로 이 시험은 고정 값을 카드 값으로 준다(고르기 단계 자체 = `pickAccount.test.ts`).
+  cardAccountNow: () => ({ bankName: myBankNameFor(LEDGER), balance: fictionalBalanceFor(LEDGER) }),
   ...extra,
 });
 
@@ -121,6 +123,7 @@ const keepProps = (ledgerKey: string) => ({
   onClose: () => {},
   prefilledAccount: "302-1184-5527-61",
   prefilledTransfer: { bankName: "누리은행", holder: "노은채", myBankName: myBankNameFor(ledgerKey), ledgerKey },
+  cardAccountNow: () => ({ bankName: myBankNameFor(ledgerKey), balance: fictionalBalanceFor(ledgerKey) }), // 판정표 PK — 값 출처 0이면 고르기 단계
 });
 
 test("[S5] 대출금 보관 이체 화면 — 보관 계좌 미리 채움 · 출금 계좌 · 확인 단계 받는 분 · 금지어 0", () => {

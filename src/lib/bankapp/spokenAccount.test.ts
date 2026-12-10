@@ -108,8 +108,8 @@ test("[SA5] 렌더 — 말한 은행 · 잔액이 머리띠 · 출금 계좌 줄
     assert.equal(spoken.includes(won(fictionalBalanceFor(LEDGER))), false, `${id}: 고정 잔액이 남으면 안 된다`);
 
     const silent = renderLandingScreen(cashProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom([]) })).text;
-    assert.ok(silent.includes("우리은행"), `${id}: 말 없으면 종전 고정 은행`);
-    assert.ok(silent.includes(won(fictionalBalanceFor(LEDGER))), `${id}: 말 없으면 종전 고정 잔액`);
+    assert.ok(silent.includes("내 출금 계좌를 알려 주세요"), `${id}: 판정표 PK — 말 없음(값 출처 0)이면 종전 고정 값 대신 은행 · 잔액 고르기 단계(고정 값이 화면에 안 남는다)`);
+    assert.equal(silent.includes(won(fictionalBalanceFor(LEDGER))), false, `${id}: 말 없으면 고정 잔액 0`);
     const absent = renderLandingScreen(cashProps({ landingId: id })).text;
     assert.equal(absent, silent, `${id}: 값 공급원이 없을 때(메신저 진입 등) = 말 없음과 같다`);
   }
@@ -137,7 +137,7 @@ test("[SA6] 배선 — 참가자 · 사기범 대사 순서대로 · 화면 안�
   assert.ok(gold.includes("const [spoken] = useState<SpokenAccount>(() => spokenAccountNow?.() ?? {});"), "금 화면도 여는 순간 한 번 읽는다");
   for (const call of gold.match(/(onCredentialSubmit|onHeld)\([^)]*\)/g) ?? []) assert.ok(call === "onCredentialSubmit()" || call === "onHeld()", call);
   // 2026-11-08(사용자 결정 D2 — 출금 계좌가 나오는 화면 전부) — 종전 2곳(출금 예약 · 금) → 5곳(+ 대출 신청 · 상품권 · 이체 화면).
-  assert.equal((landing.match(/spokenAccountNow=\{spokenAccountNow\}/g) ?? []).length, 5, "출금 계좌가 나오는 화면 5곳에 넘긴다");
+  assert.equal((landing.match(/spokenAccountNow=\{spokenAccountNow\}/g) ?? []).length, 6, "출금 계좌가 나오는 화면 5곳 + 고르기 관문에 넘긴다(판정표 PK)");
 });
 
 const goldProps = (extra: Record<string, unknown> = {}) => cashProps({ title: "골드바 구매", landingId: "gold-buy", ...extra });
@@ -151,8 +151,8 @@ test("[SA7] 금 거래소 화면(S12) — 결제 계좌 = 말한 은행 · 잔�
     assert.equal(spoken.includes(won(fictionalBalanceFor(LEDGER))), false, `${id}: 고정 잔액이 남으면 안 된다`);
 
     const silent = renderLandingScreen(goldProps({ landingId: id, spokenAccountNow: () => spokenAccountFrom([]) })).text;
-    assert.ok(silent.includes("우리은행"), `${id}: 말 없으면 종전 은행`);
-    assert.ok(silent.includes(won(fictionalBalanceFor(LEDGER))), `${id}: 말 없으면 종전 고정 잔액`);
+    assert.ok(silent.includes("내 출금 계좌를 알려 주세요"), `${id}: 판정표 PK — 말 없음(값 출처 0)이면 종전 고정 값 대신 은행 · 잔액 고르기 단계(고정 값이 화면에 안 남는다)`);
+    assert.equal(silent.includes(won(fictionalBalanceFor(LEDGER))), false, `${id}: 말 없으면 고정 잔액 0`);
     assert.equal(renderLandingScreen(goldProps({ landingId: id })).text, silent, `${id}: 공급원 없음 = 말 없음`);
   }
 });

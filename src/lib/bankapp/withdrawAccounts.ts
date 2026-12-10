@@ -325,6 +325,25 @@ function validBalance(value: number | undefined): number | undefined {
   return value !== undefined && Number.isSafeInteger(value) && value >= MY_ACCOUNT_BALANCE_MIN && value <= MY_ACCOUNT_BALANCE_MAX ? value : undefined;
 }
 
+// ⭐ 2026-12-10 사용자 결정(운영 실 키 E2E — 음성 인식이 은행 답을 놓쳐 화면이 기본값 은행으로 어긋남) — "화면에서 직접 고르기".
+// 판정표 PK — 값 출처가 하나도 없을 때(판정표 C2 = `single` false)의 내 출금 계좌.
+// | # | If | Then |
+// |---|---|---|
+// | PK1 | 카드 · 말한 값 · 고른 값 중 하나라도 있음(`single` true) | 종전 그대로(고르기 화면 0) |
+// | PK2 | 값 출처 0(`single` false) ∧ 내 계좌를 여는 화면(이체 · 출금 예약 · 금 구매 · 상품권 · 대출 입금 · 내 은행 송금) | 화면을 열기 전에 은행(표 R) + 잔액을 고르는 단계 — 기본값으로 채우지 않는다 |
+// | PK3 | 고름(`recordPickedAccount` — 표 R 안 은행 · 잔액 1만 원 ~ 10억 원) | 그 세션의 내 계좌 = 고른 값 · 그 계좌 하나만(C1) · 이후 모든 화면에 같게(탭 메모리 · 서버 0 · G138) |
+// | PK4 | 고른 값이 있고 말한 값 · 카드 값도 있음 | 카드 값 · 말한 값이 먼저(종전 — 보관 계좌 화면의 남은 예금 판정 R 보존) · 고른 값은 그 뒤 |
+// 서버 판정표 AK3(상한 뒤 문자 발송)은 그대로다 — 이 표는 화면 쪽만.
+const pickedAccounts = new Map<string, { bankName: string; balance: number }>();
+
+/** 판정표 PK3 — 참가자가 화면에서 고른 내 계좌를 적는다(표 R 밖 은행 · 범위 밖 잔액은 거절 = false). */
+export function recordPickedAccount(ledgerKey: string, bankName: string, balance: number): boolean {
+  const valid = validBalance(balance);
+  if (ledgerKey === "" || !isRealBankName(bankName) || valid === undefined) return false;
+  pickedAccounts.set(ledgerKey, { bankName, balance: valid });
+  return true;
+}
+
 export type MyAccount = {
   /** 첫 계좌 은행 이름(가상 은행 · 표 R 실제 은행 · `NAMELESS_BANK_NAME`). 머리띠에는 그대로 쓰지 않는다 — `myBankAppName`(판정표 H). */
   bankName: string;
@@ -341,8 +360,11 @@ export function resolveMyAccount(input: {
   fixedBalance: number;
   /** 판정표 M5 — 이 화면의 요구액(부재 = Z4′). */
   demand?: string;
+  /** 판정표 PK — 이 세션 장부 열쇠(있으면 화면에서 고른 계좌를 값 출처로 읽는다). */
+  ledgerKey?: string;
 }): MyAccount {
-  const { card, spoken, fixedBankName, fixedBalance, demand } = input;
+  const { card, spoken, fixedBankName, fixedBalance, demand, ledgerKey } = input;
+  const picked = ledgerKey ? pickedAccounts.get(ledgerKey) : undefined; // PK3
   const cardBank = card?.bankName && isCardBankName(card.bankName) ? card.bankName : undefined; // A1′
   // A2(가상 은행을 말함) = 2026-12-10 가상 은행이 없어져 사라졌다 — 말한 은행은 표 R(A3a)만.
   const spokenBank =
@@ -354,10 +376,10 @@ export function resolveMyAccount(input: {
   // A6 · S8′(2026-12-03 D2) — 말한 잔액은 1원부터(카드 잔액 하한 1만 원은 그대로 — 카드 칸 K4).
   const spokenBalance =
     spoken?.balance !== undefined && Number.isSafeInteger(spoken.balance) && spoken.balance >= 1 && spoken.balance <= MY_ACCOUNT_BALANCE_MAX ? spoken.balance : undefined;
-  const bankName = cardBank ?? spokenBank ?? namelessBank ?? fixedBankName; // A4
+  const bankName = cardBank ?? spokenBank ?? namelessBank ?? picked?.bankName ?? fixedBankName; // A4 · PK4
   const noMoney = cardBalance === undefined && spokenBalance === undefined && spoken?.noMoney === true ? 0 : undefined; // Z3
-  const balance = cardBalance ?? spokenBalance ?? noMoney ?? enoughDemandBalance(fixedBalance, demand); // Z1 · Z2 · Z3 · M5 · Z4′
-  const single = [cardBank, spokenBank, namelessBank, cardBalance, spokenBalance, noMoney].some((value) => value !== undefined); // C1 · C2
+  const balance = cardBalance ?? spokenBalance ?? noMoney ?? picked?.balance ?? enoughDemandBalance(fixedBalance, demand); // Z1 · Z2 · Z3 · M5 · Z4′
+  const single = [cardBank, picked, spokenBank, namelessBank, cardBalance, spokenBalance, noMoney].some((value) => value !== undefined); // C1 · C2
   return { bankName, balance, single };
 }
 

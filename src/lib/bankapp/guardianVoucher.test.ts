@@ -23,6 +23,7 @@ const base = (extra: Record<string, unknown> = {}) => ({
   onClose: () => {},
   onCredentialSubmit: () => {},
   bankIdentity: { myBankName: "새솔은행", ledgerKey: LEDGER },
+  cardAccountNow: () => ({ balance: 5_000_000 }), // 판정표 PK — 값 출처 0이면 고르기 단계(잔액만 줘 은행은 고정 값 그대로 · 보호자 갈래는 계좌가 없어 무관)
   ...extra,
 });
 function overridden(replacements: readonly [string, string][]): Map<string, string> {
