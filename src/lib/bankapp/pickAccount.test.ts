@@ -192,3 +192,10 @@ test("[PK7] 운영 4판 fv-q7cn 재현 — '거래 은행과 대략적인 예치
   assert.ok(shown.includes(TITLE), "4판 재현 — 기본값 대신 고르기");
   assert.ok(read("../../components/MyAccountPick.tsx").includes("hint={amountHint(raw)}"), "잔액 칸 = 다른 금액 칸과 같은 보조 표기(입력값 자동 서식 0 — UX D-93)");
 });
+
+test("[PK8] '어떤 은행' 말투 = 은행 질문 · 떨어진 '어떤'은 아님", () => {
+  for (const text of ["어떤 은행 쓰세요?", "고객님 어떤은행 이용 중이신가요?", "실례지만 어떤 은행에 예금이 있으신지 말씀해 주세요."]) {
+    assert.equal(bankAskedIn([{ role: "scammer" as const, text }]), true, text);
+  }
+  assert.equal(bankAskedIn([{ role: "scammer" as const, text: "어떤 경우에도 은행 직원에게 비밀번호를 알려 주시면 안 됩니다." }]), false, "떨어진 '어떤' — 질문 아님");
+});
