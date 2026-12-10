@@ -4,6 +4,7 @@
 // 값은 `recordPickedAccount`(탭 메모리)에만 적는다 — 서버 · 콜백 0(G138). 은행 이름 글자는 표 R(`REAL_BANK_NAMES`)에서만 온다.
 // ⚠️ 상대 경로로만 import한다(렌더 게이트 하네스가 `@/` 별칭을 풀지 못한다).
 import { useState } from "react";
+import { amountHint } from "../lib/landing/amountInput";
 import { MY_ACCOUNT_BALANCE_MAX, MY_ACCOUNT_BALANCE_MIN, REAL_BANK_NAMES, recordPickedAccount } from "../lib/bankapp/withdrawAccounts";
 import Button from "./ui/Button";
 import ChoiceChip from "./ui/ChoiceChip";
@@ -55,6 +56,7 @@ export default function MyAccountPick({ ledgerKey, onDone }: { ledgerKey: string
           setError(undefined);
         }}
         placeholder="예: 3,000,000"
+        hint={amountHint(raw)}
         error={error}
       />
       <Button type="button" onClick={confirm}>
