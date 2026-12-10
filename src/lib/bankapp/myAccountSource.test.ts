@@ -211,8 +211,8 @@ test("[MA6] 배선 — 페이지 · 문자 오버레이 · 내 은행 송금 · 
   const overlay = read("../../components/InCallSmsOverlay.tsx");
   assert.ok(overlay.includes("cardAccountNow={cardAccountNow}"));
   const landing = read("../../components/MessengerFakeLanding.tsx");
-  assert.equal((landing.match(/cardAccountNow=\{cardAccountNow\}/g) ?? []).length, 5, "출금 계좌가 나오는 화면 5곳");
-  assert.equal((landing.match(/resolveMyAccount\(/g) ?? []).length, 5, "다섯 화면이 같은 판정 함수 하나를 쓴다(복사본 0)");
+  assert.equal((landing.match(/cardAccountNow=\{cardAccountNow\}/g) ?? []).length, 6, "출금 계좌가 나오는 화면 5곳 + 고르기 관문(판정표 PK)");
+  assert.equal((landing.match(/resolveMyAccount\(/g) ?? []).length, 6, "다섯 화면 + 고르기 관문(판정표 PK)이 같은 판정 함수 하나를 쓴다(복사본 0)");
   for (const call of landing.match(/(onCredentialSubmit|onHeld|onSubmit)\([^)]*\)/g) ?? []) assert.ok(!/card|mine|balance/i.test(call), `콜백에 값 0: ${call}`);
 
   const difficulty = read("../../app/scenarios/difficulty/page.tsx");

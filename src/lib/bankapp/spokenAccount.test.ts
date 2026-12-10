@@ -120,7 +120,7 @@ test("[SA6] 배선 — 참가자 · 사기범 대사 순서대로 · 화면 안�
   assert.ok(
     // ⭐ 2026-11-09 S2′ — 실제 은행 알아보기 함수(`realBankMentionsIn`)를 함께 넘긴다.
     // 2026-11-17 감사 1 — 미제출 턴 = 재시도 큐 + 아직 안 보낸 턴(제출된 턴은 `messages` 구독에 있다).
-    page.includes("return { ...spokenAccountFrom(withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText), realBankMentionsIn), ...(custody ? { custody } : {}) };"), // C6 판정표 R — 판정 값을 붙인다 · 2026-12-04 D1 — 턴 끝 전 발화 포함
+    page.includes("return { ...spokenAccountFrom(withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText), realBankMentionsIn), ...(custody ? { custody } : {}), ...(bankAskedIn([...messages, ...unsubmittedTurns()]) ? { bankAsked: true as const } : {}) };"), // C6 판정표 R — 판정 값을 붙인다 · 2026-12-04 D1 — 턴 끝 전 발화 포함
     "페이지 — 올린 대사 + 실시간 전사(역할 포함)로 여는 순간 값을 만든다",
   );
   const overlay = readFileSync(new URL("../../components/InCallSmsOverlay.tsx", import.meta.url), "utf8");
@@ -137,7 +137,7 @@ test("[SA6] 배선 — 참가자 · 사기범 대사 순서대로 · 화면 안�
   assert.ok(gold.includes("const [spoken] = useState<SpokenAccount>(() => spokenAccountNow?.() ?? {});"), "금 화면도 여는 순간 한 번 읽는다");
   for (const call of gold.match(/(onCredentialSubmit|onHeld)\([^)]*\)/g) ?? []) assert.ok(call === "onCredentialSubmit()" || call === "onHeld()", call);
   // 2026-11-08(사용자 결정 D2 — 출금 계좌가 나오는 화면 전부) — 종전 2곳(출금 예약 · 금) → 5곳(+ 대출 신청 · 상품권 · 이체 화면).
-  assert.equal((landing.match(/spokenAccountNow=\{spokenAccountNow\}/g) ?? []).length, 5, "출금 계좌가 나오는 화면 5곳에 넘긴다");
+  assert.equal((landing.match(/spokenAccountNow=\{spokenAccountNow\}/g) ?? []).length, 6, "출금 계좌가 나오는 화면 5곳 + 고르기 관문에 넘긴다(판정표 PK)");
 });
 
 const goldProps = (extra: Record<string, unknown> = {}) => cashProps({ title: "골드바 구매", landingId: "gold-buy", ...extra });

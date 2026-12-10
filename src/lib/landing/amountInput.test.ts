@@ -70,6 +70,6 @@ test("[C5 메신저] 대화방 이체 화면도 참가자가 먼저 말한 잔�
   ];
   assert.equal(spokenAccountFrom(turns).balance, 500_000);
   const room = readFileSync(new URL("../../components/MessengerChatRoom.tsx", import.meta.url), "utf8");
-  assert.match(room, /spokenAccountNow=\{\(\) => spokenAccountFrom\(messages, realBankMentionsIn\)\}/, "기본 이체 화면 배선");
+  assert.match(room, /spokenAccountNow=\{\(\) => \(\{ \.\.\.spokenAccountFrom\(messages, realBankMentionsIn\), \.\.\.\(bankAskedIn\(messages\) \? \{ bankAsked: true as const \} : \{\}\) \}\)\}/, "기본 이체 화면 배선(2026-12-10 판정표 PK2′ — 은행 질문 사실을 붙인다)");
   assert.match(room, /balance=\{spokenAccountFrom\(messages\)\.balance \?\? enoughDemandBalance/, "내 은행 송금 화면(진단 플래그) 배선");
 });

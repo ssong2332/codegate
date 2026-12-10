@@ -304,6 +304,8 @@ export type SpokenAccount = {
   noMoney?: true;
   /** ⭐ C6 판정표 R(`custodyRemaining.ts`) — 통화 화면이 붙인다(이 함수는 채우지 않는다). 보관 계좌 화면만 읽는다. */
   custody?: { base?: number; other?: number; remainingWon?: number };
+  /** ⭐ 2026-12-10 판정표 PK2′ — 이 세션에서 사기범이 거래 은행을 물은 적 있다(`bankAskedIn`). 통화 · 대화방 화면이 붙인다(이 함수는 채우지 않는다). */
+  bankAsked?: true;
 };
 
 // ⭐ 2026-11-23 판정표 Z3 · S13 · S14(사용자 결정 — 잔액 부족 판정 · `withdrawAccounts.ts` 판정표 Z):
@@ -370,6 +372,11 @@ const SPACED_BANK_PARTICLE = /[은는이가을를도에의와과랑만]$/;
 /** UB1 — 사기범 대사가 거래 은행을 묻는가. */
 export function isBankQuestion(scammerLine: string): boolean {
   return BANK_QUESTION_NOUN.test(scammerLine) && BANK_QUESTION_CUE.test(scammerLine);
+}
+
+/** ⭐ 2026-12-10 판정표 PK2′ — 이 세션 사기범 발화 중 거래 은행 질문(UB1 `isBankQuestion` 재사용)이 한 번이라도 있는가. */
+export function bankAskedIn(turns: readonly { role: string; text: string }[]): boolean {
+  return turns.some((turn) => turn.role === "scammer" && isBankQuestion(turn.text));
 }
 
 /** UB1 · UB1′ · UB2 — 참가자 답의 마지막 은행 언급이 가상도 실존도 아닌 "○○은행"인가. `recognize` = 실존 판정(`knownRealBankMentionsIn`). */

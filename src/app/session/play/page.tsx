@@ -233,7 +233,8 @@ import {
 import { buildRecents, officialNumberForTitle, type PhoneCallLog } from "@/lib/callLegs/phoneApp";
 import { priorIdentityMemo } from "@/lib/callLegs/priorIdentity";
 import BankAppOverlay from "@/components/BankAppOverlay";
-import { bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
+import MyAccountPick from "@/components/MyAccountPick";
+import { bankAskedIn, bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
 import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, myBankNameFor, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
 import { custodySplit, REMAINING_SAFE_TRANSFER_LANDING_ID, withPendingUserTurn, type CustodySplit } from "@/lib/bankapp/custodyRemaining";
 import { LOAN_DISBURSED_SMS_ID, LOAN_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/loanFlow";
@@ -759,7 +760,7 @@ export default function SessionCallPage() {
   const bankAppEnabled = useSyncExternalStore(noopSubscribeBankApp, readBankAppEnabled, readBankAppEnabledOnServer);
   const [bankAppOpen, setBankAppOpen] = useState(false);
   // ⭐ 2026-11-08 — `mine` = 여는 순간 정한 출금 계좌 은행 · 잔액 · 계좌 수(판정표 A · C — 카드 값 → 말한 값 → 고정 값).
-  const [bankTransfer, setBankTransfer] = useState<{ smsId: string; target: TransferTarget; mine: MyAccount } | null>(null);
+  const [bankTransfer, setBankTransfer] = useState<{ smsId: string; target: TransferTarget; mine: MyAccount; pick: boolean } | null>(null);
   const [verifyDialing, setVerifyDialing] = useState(false);
   // H1(2026-11-01 U1) — 확인 창구 넘김 지시가 큐 · 보류 큐에 있고 아직 Live에 나가지 않았다(`onRelayGreetingSent`가 끈다).
   const [speakerSwitchPending, setSpeakerSwitchPending] = useState(false);
@@ -2955,8 +2956,10 @@ export default function SessionCallPage() {
       fixedBalance: fictionalBalanceFor(sid),
       // ⭐ 2026-11-27 판정표 M5 — 잔액을 모르면 문자 요구액의 110 ~ 150%로.
       demand: target.requestedAmount ?? target.amount,
+      ledgerKey: sid, // 판정표 PK — 이미 고른 내 계좌가 있으면 그 값
     });
-    setBankTransfer({ smsId, target, mine });
+    // 판정표 PK2′ — 값 출처 0 ∧ 사기범이 거래 은행을 물은 적 있을 때만 고르기(물은 적 없으면 종전 기본값).
+    setBankTransfer({ smsId, target, mine, pick: !mine.single && bankAskedIn([...messages, ...unsubmittedTurns()]) });
     setSmsOverlayOpen(false);
     setVerifyOverlayOpen(false);
     setBankAppOpen(true);
@@ -4766,7 +4769,7 @@ export default function SessionCallPage() {
           // 참가자 대사만 값으로 · 사기범 대사는 잔액 질문 판정에만). 값은 화면 안에서만 쓰인다(G138 — 기록 경로 0).
           spokenAccountNow={() => {
             const custody = custodyNow();
-            return { ...spokenAccountFrom(withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText), realBankMentionsIn), ...(custody ? { custody } : {}) };
+            return { ...spokenAccountFrom(withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText), realBankMentionsIn), ...(custody ? { custody } : {}), ...(bankAskedIn([...messages, ...unsubmittedTurns()]) ? { bankAsked: true as const } : {}) };
           }}
           // ⭐ 2026-11-08(실기기 신고 · 판정표 A1 · A5) — 시작 전 카드에 넣은 거래 은행 · 잔액(이 탭 저장소 · 이 세션 값만 · 서버 0). 말한 값보다 먼저.
           cardAccountNow={() => loadCardAccount(sessionId ?? "")}
@@ -4776,17 +4779,36 @@ export default function SessionCallPage() {
       {/* ⭐ BA-1 간소화안 — 내 은행 송금 화면. 문자 오버레이와 **같은 자리의 형제 노드**(D-35 · G10) — 라우팅 · 상위 래퍼 · `key` 변경 0이라
           통화 세션 · 마이크 · 타이머가 그대로 이어진다. 문자함 · 확인 시트와 동시에 열리지 않는다(여는 핸들러가 상대를 닫는다 — G26). */}
       {bankAppEnabled && bankAppOpen && bankTransfer && (
-        <BankAppOverlay
-          call={{ callerLabel, elapsedLabel: formatCallElapsed(callDisplaySec) }}
-          myBankName={bankTransfer.mine.bankName}
-          balance={bankTransfer.mine.balance}
-          singleAccount={bankTransfer.mine.single}
-          target={bankTransfer.target}
-          ledgerKey={sessionId ?? ""}
-          onClose={() => setBankAppOpen(false)}
-          // 송금 완료 = 종전 이체 화면 제출과 같은 기록 경로(4-c 끊기 해제 · 리포트 속은 순간 · 실시간 맥락 1줄). ⛔ 금액 값은 실리지 않는다(G138) — N1 비교 결과만.
-          onSubmitted={(amountComparison, shortfallUncoverable) => handleRecordSmsEvent(bankTransfer.smsId, "landing_submitted", amountComparison, shortfallUncoverable)}
-        />
+        !bankTransfer.pick ? (
+          <BankAppOverlay
+            call={{ callerLabel, elapsedLabel: formatCallElapsed(callDisplaySec) }}
+            myBankName={bankTransfer.mine.bankName}
+            balance={bankTransfer.mine.balance}
+            singleAccount={bankTransfer.mine.single}
+            target={bankTransfer.target}
+            ledgerKey={sessionId ?? ""}
+            onClose={() => setBankAppOpen(false)}
+            // 송금 완료 = 종전 이체 화면 제출과 같은 기록 경로(4-c 끊기 해제 · 리포트 속은 순간 · 실시간 맥락 1줄). ⛔ 금액 값은 실리지 않는다(G138) — N1 비교 결과만.
+            onSubmitted={(amountComparison, shortfallUncoverable) => handleRecordSmsEvent(bankTransfer.smsId, "landing_submitted", amountComparison, shortfallUncoverable)}
+          />
+        ) : (
+          // ⭐ 2026-12-10 판정표 PK — 내 계좌 값 출처가 없으면 송금 화면 전에 은행 · 잔액을 직접 고른다(기본값 0). 고르면 같은 자리에서 송금 화면으로 이어진다.
+          <div role="dialog" aria-modal="true" aria-label="내 출금 계좌 선택" className="fixed inset-0 z-50 mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-y-auto bg-white">
+            <button type="button" onClick={() => setBankAppOpen(false)} className="min-h-[44px] self-end px-4 text-[15px] font-semibold text-[#4B5563]">
+              닫기
+            </button>
+            <MyAccountPick
+              ledgerKey={sessionId ?? ""}
+              onDone={() =>
+                setBankTransfer((current) =>
+                  current
+                    ? { ...current, pick: false, mine: resolveMyAccount({ card: loadCardAccount(sessionId ?? ""), fixedBankName: "", fixedBalance: 0, ledgerKey: sessionId ?? "" }) }
+                    : current,
+                )
+              }
+            />
+          </div>
+        )
       )}
 
       {/* ⚠️ T83/UX-031 — 확인 오버레이도 **같은 자리의 형제 노드**다(§16.2 오버레이 계층 무개정
