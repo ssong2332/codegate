@@ -180,9 +180,7 @@ test("[MA5] 렌더 — 출금 계좌가 나오는 화면 전부 카드 값 → �
   assert.ok(CARD_BANK !== "부산은행" && FIXED_BANK !== "부산은행", "시험 값끼리 겹치지 않는다");
   for (const [name, props] of SCREENS) {
     const silent = renderLandingScreen(props).text;
-    // 판정표 PK(2026-12-10) — 값 0 = 종전 고정 값 대신 은행 · 잔액 고르기 단계.
-    assert.ok(silent.includes("내 출금 계좌를 알려 주세요"), `${name}: 값 0 = 고르기 단계`);
-    assert.equal(silent.includes(won(FIXED_BALANCE)), false, `${name}: 값 0 = 고정 잔액 0`);
+    assert.ok(silent.includes(won(FIXED_BALANCE)), `${name}: 값 0 = 종전 고정 잔액`);
 
     const carded = renderLandingScreen({ ...props, cardAccountNow: CARD, spokenAccountNow: SAID }).text;
     assert.ok(carded.includes(CARD_BANK), `${name}: 카드 은행(말한 은행보다 먼저)`);
@@ -202,7 +200,7 @@ test("[MA5] 렌더 — 출금 계좌가 나오는 화면 전부 카드 값 → �
   const loanCarded = renderLandingScreen({ ...loanProps, cardAccountNow: CARD }, overrides).text;
   assert.ok(loanCarded.includes("입금 계좌") && loanCarded.includes(CARD_BANK), "대출 입금 계좌 = 카드 은행");
   const loanSilent = renderLandingScreen(loanProps, overrides).text;
-  assert.ok(loanSilent.includes("내 출금 계좌를 알려 주세요") && !loanSilent.includes("입금 계좌"), "값 0 = 고르기 단계(판정표 PK)");
+  assert.ok(loanSilent.includes(FIXED_BANK) && !loanSilent.includes(CARD_BANK), "값 0 = 종전 입금 계좌");
 });
 
 test("[MA6] 배선 — 페이지 · 문자 오버레이 · 내 은행 송금 · 난이도 화면 · 서버로 가지 않는다", () => {

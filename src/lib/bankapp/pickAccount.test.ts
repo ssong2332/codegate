@@ -6,7 +6,8 @@
 // |---|---|
 // | PK1 | 값 출처(카드 · 말한 값 · 고른 값) 하나라도 있으면 종전 바이트 그대로 / 0이면 `single` false = 고르기 대상 |
 // | PK2 | 고른 값 = 표 R 은행 + 잔액 1만 ~ 10억 원만 받는다 · 그 세션만 · 고른 뒤 그 계좌 하나(C1) · 카드 · 말한 값이 먼저 |
-// | PK3 | 내 계좌 화면 5종(출금 예약 · 금 · 상품권 · 이체 · 대출 신청)은 값 0일 때 고르기 단계 · 값이 있으면 종전 화면 |
+// | PK3 | 내 계좌 화면 5종(출금 예약 · 금 · 상품권 · 이체 · 대출 신청)은 값 0 ∧ 사기범이 거래 은행을 물은 적 있을 때만 고르기 단계 · 값이 있거나 물은 적 없으면 종전 화면 |
+// | PK6 | 개정(같은 날) — 1판 대본(은행 · 잔액 질문 + 알아듣지 못한 답) = 고르기 · 은행을 안 물은 시나리오 대본 = 종전 기본값 · 판정은 `bankAskedIn`(UB1 `isBankQuestion` 재사용) |
 // | PK4 | 고르기가 서지 않는 곳 — 보호자 카드 갈래 · 맥락 없는 화면 · 장부 열쇠 없음 · 자산 검수 사이트 |
 // | PK5 | 배선 — 관문 · 내 은행 송금(page) · 고른 뒤 이어짐 · 서버 · 콜백 0 |
 // ⚠️ 한계(정직 고지): 렌더 하네스는 `renderToStaticMarkup`이라 누름 → 마운트 전이는 보지 않는다(소스 단언으로 대신). 하네스는 컴포넌트를 따로 번들해
@@ -15,7 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { renderLandingScreen } from "../mockscreenrender/renderHarness.ts";
-import { fictionalBalanceFor } from "./bankApp.ts";
+import { bankAskedIn, fictionalBalanceFor, spokenAccountFrom } from "./bankApp.ts";
 import {
   MY_ACCOUNT_BALANCE_MAX,
   MY_ACCOUNT_BALANCE_MIN,
@@ -100,34 +101,71 @@ const SCREENS: [string, Record<string, unknown>][] = [
   ["대출 신청", baseProps({ title: "비대면 대출 신청 안내", landingId: "loan-apply", loanContext: { ledgerKey: L3, lenderName: "가온캐피탈" } })],
 ];
 
-test("[PK3] 내 계좌 화면 5종 — 값 0이면 고르기 단계(기본값 · 계좌 줄 0) / 값이 있으면 종전 화면 · 고르기 0", () => {
+const ASKED = () => ({ bankAsked: true as const });
+
+test("[PK3] 내 계좌 화면 5종 — 값 0 ∧ 은행을 물은 적 있으면 고르기 단계(기본값 · 계좌 줄 0) / 값이 있으면 · 물은 적 없으면 종전 화면 · 고르기 0", () => {
   const fixedBalance = won(fictionalBalanceFor(L3));
   for (const [name, props] of SCREENS) {
-    const silent = renderLandingScreen(props).text;
-    assert.ok(silent.includes(TITLE), `${name}: 값 0 = 고르기 단계`);
-    assert.ok(silent.includes("잔액(원)") && silent.includes("이 계좌로 계속하기"), `${name}: 잔액 칸 · 확인 버튼`);
-    for (const bank of REAL_BANK_NAMES) assert.ok(silent.includes(bank), `${name}: 표 R ${bank} 칩`);
-    assert.equal(silent.includes(fixedBalance), false, `${name}: 기본 잔액 0`);
-    assert.equal(silent.includes("출금 가능"), false, `${name}: 계좌 줄 0(고른 뒤에 나온다)`);
+    const asked = renderLandingScreen({ ...props, spokenAccountNow: ASKED }).text;
+    assert.ok(asked.includes(TITLE), `${name}: 값 0 ∧ 은행 질문 있음 = 고르기 단계`);
+    assert.ok(asked.includes("잔액(원)") && asked.includes("이 계좌로 계속하기"), `${name}: 잔액 칸 · 확인 버튼`);
+    for (const bank of REAL_BANK_NAMES) assert.ok(asked.includes(bank), `${name}: 표 R ${bank} 칩`);
+    assert.equal(asked.includes(fixedBalance), false, `${name}: 기본 잔액 0`);
+    assert.equal(asked.includes("출금 가능"), false, `${name}: 계좌 줄 0(고른 뒤에 나온다)`);
 
-    const carded = renderLandingScreen({ ...props, cardAccountNow: () => OWN }).text;
+    // 물은 적 없음 = 종전(고르기 0) — 공급원이 없어도 · 말 없음이어도 같다
+    assert.equal(renderLandingScreen(props).text.includes(TITLE), false, `${name}: 공급원 없음 = 종전`);
+    assert.equal(renderLandingScreen({ ...props, spokenAccountNow: () => ({}) }).text.includes(TITLE), false, `${name}: 은행 질문 없음 = 종전`);
+
+    const carded = renderLandingScreen({ ...props, cardAccountNow: () => OWN, spokenAccountNow: ASKED }).text;
     assert.equal(carded.includes(TITLE), false, `${name}: 카드 값 있음 = 고르기 0`);
-    assert.ok(carded.includes(won(OWN.balance)) || name === "대출 신청", `${name}: 카드 잔액이 화면에`);
-
-    const said = renderLandingScreen({ ...props, spokenAccountNow: () => ({ realBank: true, realBankName: "부산은행" }) }).text;
+    const said = renderLandingScreen({ ...props, spokenAccountNow: () => ({ bankAsked: true, realBank: true, realBankName: "부산은행" }) }).text;
     assert.equal(said.includes(TITLE), false, `${name}: 말한 은행 있음 = 고르기 0`);
-    const silentSaid = renderLandingScreen({ ...props, spokenAccountNow: () => ({}) }).text;
-    assert.ok(silentSaid.includes(TITLE), `${name}: 말 없음(빈 값) = 고르기`);
   }
+  const noAsk = renderLandingScreen({ ...SCREENS[0]![1] }).text;
+  assert.ok(noAsk.includes(fixedBalance), "종전 기본 잔액 그대로(출금 예약)");
+});
+
+test("[PK6] 1판 대본 재현 = 고르기 · 은행을 안 물은 시나리오 대본 = 종전 기본값(회귀)", () => {
+  // 운영 실 키 E2E 1판 — 사기범 질문 + 음성 인식이 엉뚱하게 받은 답.
+  const turns = [
+    { role: "scammer" as const, text: "혹시 주로 쓰시는 은행과 대략적인 잔액이 얼마인지 말씀해 주시겠습니까?" },
+    { role: "user" as const, text: "저필 대신" },
+    { role: "user" as const, text: "자필 되신" },
+  ];
+  assert.equal(bankAskedIn(turns), true);
+  assert.deepEqual(spokenAccountFrom(turns), {}, "알아듣지 못한 답 = 값 출처 0");
+  assert.equal(resolveMyAccount({ fixedBankName: "x", fixedBalance: 1, spoken: spokenAccountFrom(turns), ledgerKey: "pk6" }).single, false);
+  const shown = renderLandingScreen({ ...SCREENS[3]![1], spokenAccountNow: () => ({ ...spokenAccountFrom(turns, () => []), bankAsked: true }) }).text;
+  assert.ok(shown.includes(TITLE), "1판 재현 — 이체 화면 앞 고르기 열림");
+
+  // 은행을 묻지 않는 시나리오 사기범 대사(대표) — 고르기 0
+  const LINES: Record<string, string[]> = {
+    "대출 갈아타기": ["고객님, 저금리 대환대출 승인이 났습니다. 기존 대출 상환이 필요합니다."],
+    "국세청 환급": ["국세청입니다. 환급금 신청 링크를 보내드렸으니 확인해 주세요."],
+    "택배 통관": ["해외 택배 통관 수수료 결제가 필요합니다. 문자의 링크를 눌러 주세요."],
+    "자녀 납치": ["아이는 지금 우리 손에 있다. 시키는 대로 돈을 보내라."],
+    "가족 사고": ["엄마, 나 사고 났어. 지금 합의금이 급해."],
+    "손주(상품권)": ["할머니 나 휴대폰이 고장 나서 상품권 핀 번호 좀 보내줘."],
+    "평판 협박": ["사진을 유포하겠다. 입막음 비용을 보내라."],
+    "카드사 피해 구제": ["카드 도용 피해 구제 절차를 안내해 드리겠습니다. 인증번호를 말씀해 주세요."],
+    "검찰 상품권": ["수사 협조를 위해 문화상품권을 구매해 핀 번호를 알려 주세요."],
+  };
+  for (const [name, lines] of Object.entries(LINES)) {
+    const t = lines.map((text) => ({ role: "scammer" as const, text }));
+    assert.equal(bankAskedIn(t), false, `${name}: 은행 질문 아님`);
+  }
+  // 질문 감지는 판정표 UB1 그대로 — 화면 렌더도 종전
+  for (const [, props] of SCREENS) assert.equal(renderLandingScreen({ ...props, spokenAccountNow: () => ({}) }).text.includes(TITLE), false);
 });
 
 test("[PK4] 고르기가 서지 않는 곳 — 보호자 카드 갈래 · 장부 열쇠 없음 · 자산 검수 사이트 · 맥락 없는 화면", () => {
   const [, voucher] = SCREENS[2]!;
-  assert.equal(renderLandingScreen({ ...voucher, voucherPayer: "guardian" }).text.includes(TITLE), false, "보호자 카드 = 내 계좌 없음");
-  assert.equal(renderLandingScreen({ ...voucher, bankIdentity: undefined }).text.includes(TITLE), false, "열쇠 없음(렌더 게이트 · 메신저 진입)");
-  const asset = renderLandingScreen(baseProps({ title: "자산 검수", landingId: "asset-check-site", bankIdentity: { myBankName: myBankNameFor(L3), ledgerKey: L3 } })).text;
+  assert.equal(renderLandingScreen({ ...voucher, voucherPayer: "guardian", spokenAccountNow: ASKED }).text.includes(TITLE), false, "보호자 카드 = 내 계좌 없음");
+  assert.equal(renderLandingScreen({ ...voucher, bankIdentity: undefined, spokenAccountNow: ASKED }).text.includes(TITLE), false, "열쇠 없음(렌더 게이트 · 메신저 진입)");
+  const asset = renderLandingScreen(baseProps({ title: "자산 검수", landingId: "asset-check-site", spokenAccountNow: ASKED, bankIdentity: { myBankName: myBankNameFor(L3), ledgerKey: L3 } })).text;
   assert.equal(asset.includes(TITLE), false, "자산 검수 사이트 = 은행 이름이 화면에 안 나온다(잔액만 쓴다)");
-  const generic = renderLandingScreen(baseProps({ title: "본인 확인", landingId: "unknown-landing-id", bankIdentity: { myBankName: myBankNameFor(L3), ledgerKey: L3 } })).text;
+  const generic = renderLandingScreen(baseProps({ title: "본인 확인", landingId: "unknown-landing-id", spokenAccountNow: ASKED, bankIdentity: { myBankName: myBankNameFor(L3), ledgerKey: L3 } })).text;
   assert.equal(generic.includes(TITLE), false, "내 계좌 화면이 아니면 개입 0");
 });
 
@@ -138,7 +176,9 @@ test("[PK5] 배선 — 관문 한 곳 · 내 은행 송금(page) 고르기 · �
   assert.ok(landing.includes("setNeedsPick(false)") && landing.includes("<MyAccountPick ledgerKey={ledgerKey}"), "고른 뒤 같은 자리에서 화면이 이어진다");
   const page = read("../../app/session/play/page.tsx");
   assert.ok(page.includes("ledgerKey: sid,"), "송금 화면 여는 순간 이미 고른 값을 읽는다");
-  assert.ok(page.includes("bankTransfer.mine.single ? (") && page.includes("<MyAccountPick"), "값 0이면 송금 화면 대신 고르기 · 값이 있으면 종전 송금 화면");
+  assert.ok(page.includes("!bankTransfer.pick ? (") && page.includes("<MyAccountPick") && page.includes("pick: !mine.single && bankAskedIn("), "값 0이면 송금 화면 대신 고르기 · 값이 있으면 종전 송금 화면");
+  assert.ok(page.includes("bankAsked: true as const") && read("../../components/MessengerChatRoom.tsx").includes("bankAsked: true as const"), "통화 · 대화방 화면이 은행 질문 사실을 붙인다");
+  assert.ok(landing.includes("spoken?.bankAsked === true &&"), "관문은 은행 질문이 있을 때만");
   const pick = read("../../components/MyAccountPick.tsx");
   assert.ok(!/fetch\(|callFunction|httpsCallable|from "\.\.\/lib\/api|@\/lib\/api/.test(pick), "서버 호출 0(G138)");
   assert.ok(/recordPickedAccount\(ledgerKey, bank, balance\)/.test(pick) && pick.includes("REAL_BANK_NAMES.map"), "표 R만 고르게 한다");

@@ -98,9 +98,8 @@ test("[RB1] 재현 — 값 0 = 표 R 3개 / 카드 실제 은행 = 그 계좌 �
   const card = () => ({ bankName: REAL, balance: 7_350_000 });
   for (const [name, props] of SCREENS) {
     const silent = renderLandingScreen(props);
-    // 값 0 = 고르기 단계(2026-12-10 판정표 PK) — 표 R 은행은 고르기 칩에만 나오고 속성 · 숨은 글자에는 없다(계좌 줄은 고른 뒤).
-    assert.ok(silent.text.includes("내 출금 계좌를 알려 주세요"), `${name}: 값 0 = 고르기 단계`);
-    for (const real of REAL_BANK_NAMES) assert.equal(silent.markup.split(real).length, silent.text.split(real).length, `${name}: ${real} 속성 · 숨은 글자 0`);
+    // 값 0이어도 실제 이름은 계좌 줄에만(머리 · 꼬리말 · 속성 0 — 판정표 P · H2).
+    for (const real of REAL_BANK_NAMES) assert.deepEqual(scopeViolations(silent.markup, silent.text, real), [], `${name}: ${real} 계좌 줄에만`);
 
     const carded = renderLandingScreen({ ...props, cardAccountNow: card });
     assert.ok(new RegExp(`^${REAL} \\d{3}-\\*{4}-\\d{4}$`, "m").test(carded.text), `${name}: 출금 · 결제 계좌 줄 = 실제 은행`);

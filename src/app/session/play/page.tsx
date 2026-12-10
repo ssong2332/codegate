@@ -234,7 +234,7 @@ import { buildRecents, officialNumberForTitle, type PhoneCallLog } from "@/lib/c
 import { priorIdentityMemo } from "@/lib/callLegs/priorIdentity";
 import BankAppOverlay from "@/components/BankAppOverlay";
 import MyAccountPick from "@/components/MyAccountPick";
-import { bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
+import { bankAskedIn, bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
 import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, myBankNameFor, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
 import { custodySplit, REMAINING_SAFE_TRANSFER_LANDING_ID, withPendingUserTurn, type CustodySplit } from "@/lib/bankapp/custodyRemaining";
 import { LOAN_DISBURSED_SMS_ID, LOAN_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/loanFlow";
@@ -760,7 +760,7 @@ export default function SessionCallPage() {
   const bankAppEnabled = useSyncExternalStore(noopSubscribeBankApp, readBankAppEnabled, readBankAppEnabledOnServer);
   const [bankAppOpen, setBankAppOpen] = useState(false);
   // ⭐ 2026-11-08 — `mine` = 여는 순간 정한 출금 계좌 은행 · 잔액 · 계좌 수(판정표 A · C — 카드 값 → 말한 값 → 고정 값).
-  const [bankTransfer, setBankTransfer] = useState<{ smsId: string; target: TransferTarget; mine: MyAccount } | null>(null);
+  const [bankTransfer, setBankTransfer] = useState<{ smsId: string; target: TransferTarget; mine: MyAccount; pick: boolean } | null>(null);
   const [verifyDialing, setVerifyDialing] = useState(false);
   // H1(2026-11-01 U1) — 확인 창구 넘김 지시가 큐 · 보류 큐에 있고 아직 Live에 나가지 않았다(`onRelayGreetingSent`가 끈다).
   const [speakerSwitchPending, setSpeakerSwitchPending] = useState(false);
@@ -2958,7 +2958,8 @@ export default function SessionCallPage() {
       demand: target.requestedAmount ?? target.amount,
       ledgerKey: sid, // 판정표 PK — 이미 고른 내 계좌가 있으면 그 값
     });
-    setBankTransfer({ smsId, target, mine });
+    // 판정표 PK2′ — 값 출처 0 ∧ 사기범이 거래 은행을 물은 적 있을 때만 고르기(물은 적 없으면 종전 기본값).
+    setBankTransfer({ smsId, target, mine, pick: !mine.single && bankAskedIn([...messages, ...unsubmittedTurns()]) });
     setSmsOverlayOpen(false);
     setVerifyOverlayOpen(false);
     setBankAppOpen(true);
@@ -4768,7 +4769,7 @@ export default function SessionCallPage() {
           // 참가자 대사만 값으로 · 사기범 대사는 잔액 질문 판정에만). 값은 화면 안에서만 쓰인다(G138 — 기록 경로 0).
           spokenAccountNow={() => {
             const custody = custodyNow();
-            return { ...spokenAccountFrom(withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText), realBankMentionsIn), ...(custody ? { custody } : {}) };
+            return { ...spokenAccountFrom(withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText), realBankMentionsIn), ...(custody ? { custody } : {}), ...(bankAskedIn([...messages, ...unsubmittedTurns()]) ? { bankAsked: true as const } : {}) };
           }}
           // ⭐ 2026-11-08(실기기 신고 · 판정표 A1 · A5) — 시작 전 카드에 넣은 거래 은행 · 잔액(이 탭 저장소 · 이 세션 값만 · 서버 0). 말한 값보다 먼저.
           cardAccountNow={() => loadCardAccount(sessionId ?? "")}
@@ -4778,7 +4779,7 @@ export default function SessionCallPage() {
       {/* ⭐ BA-1 간소화안 — 내 은행 송금 화면. 문자 오버레이와 **같은 자리의 형제 노드**(D-35 · G10) — 라우팅 · 상위 래퍼 · `key` 변경 0이라
           통화 세션 · 마이크 · 타이머가 그대로 이어진다. 문자함 · 확인 시트와 동시에 열리지 않는다(여는 핸들러가 상대를 닫는다 — G26). */}
       {bankAppEnabled && bankAppOpen && bankTransfer && (
-        bankTransfer.mine.single ? (
+        !bankTransfer.pick ? (
           <BankAppOverlay
             call={{ callerLabel, elapsedLabel: formatCallElapsed(callDisplaySec) }}
             myBankName={bankTransfer.mine.bankName}
@@ -4801,7 +4802,7 @@ export default function SessionCallPage() {
               onDone={() =>
                 setBankTransfer((current) =>
                   current
-                    ? { ...current, mine: resolveMyAccount({ card: loadCardAccount(sessionId ?? ""), fixedBankName: "", fixedBalance: 0, ledgerKey: sessionId ?? "" }) }
+                    ? { ...current, pick: false, mine: resolveMyAccount({ card: loadCardAccount(sessionId ?? ""), fixedBankName: "", fixedBalance: 0, ledgerKey: sessionId ?? "" }) }
                     : current,
                 )
               }

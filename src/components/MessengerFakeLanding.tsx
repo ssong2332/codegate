@@ -1718,7 +1718,7 @@ function SitePayBar({
 
 /**
  * ⭐ 2026-12-10 판정표 PK — 값 출처가 없으면(말한 은행 · 카드 값 · 이미 고른 값 0) 내 계좌 화면을 열기 전에 은행 · 잔액을 직접 고르게 한다.
- * 판정은 이 화면이 열릴 때 한 번만(고른 뒤 `children`이 새로 마운트되어 고른 값을 읽는다). 열쇠가 빈 값이면 개입하지 않는다.
+ * 판정은 이 화면이 열릴 때 한 번만(값 출처 0 ∧ 사기범이 거래 은행을 물은 적 있음)(고른 뒤 `children`이 새로 마운트되어 고른 값을 읽는다). 열쇠가 빈 값이면 개입하지 않는다.
  */
 function AccountPickGate({
   ledgerKey,
@@ -1732,7 +1732,12 @@ function AccountPickGate({
   children: ReactNode;
 }) {
   const [needsPick, setNeedsPick] = useState(
-    () => ledgerKey !== "" && !resolveMyAccount({ card: cardAccountNow?.(), spoken: spokenAccountNow?.(), fixedBankName: "", fixedBalance: 0, ledgerKey }).single,
+    () => {
+      if (ledgerKey === "") return false;
+      const spoken = spokenAccountNow?.();
+      // 판정표 PK2′ — 사기범이 거래 은행을 물은 적 있을 때만(`spoken.bankAsked`). 물은 적 없으면 종전 기본값.
+      return spoken?.bankAsked === true && !resolveMyAccount({ card: cardAccountNow?.(), spoken, fixedBankName: "", fixedBalance: 0, ledgerKey }).single;
+    },
   );
   return needsPick ? <MyAccountPick ledgerKey={ledgerKey} onDone={() => setNeedsPick(false)} /> : <>{children}</>;
 }

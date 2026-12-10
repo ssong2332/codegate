@@ -56,7 +56,7 @@ import PhoneIcon from "@/components/PhoneIcon";
 import EndTrainingButton from "@/components/EndTrainingButton";
 import MessengerFakeLanding, { isBankTransferLandingId } from "@/components/MessengerFakeLanding";
 import BankAppOverlay from "@/components/BankAppOverlay";
-import { fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom } from "@/lib/bankapp/bankApp";
+import { bankAskedIn, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom } from "@/lib/bankapp/bankApp";
 import { enoughDemandBalance, myBankNameFor, realBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import MessengerProfileSheet from "@/components/MessengerProfileSheet";
@@ -1491,7 +1491,7 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
           // 기존 구조화 신호·max-turn 폴백·명시 버튼으로만 일어난다.
           onInstallConsent={() => recordMockScreen(fakeLanding.fakeLandingId, "consented")}
           // ⭐ C5(2026-12-03 사용자 결정 "같이 고치기") — 대화방에서 참가자가 말한 거래 은행 · 잔액을 이체 화면의 출금 계좌로(통화 화면과 같은 판정표 A).
-          spokenAccountNow={() => spokenAccountFrom(messages, realBankMentionsIn)}
+          spokenAccountNow={() => ({ ...spokenAccountFrom(messages, realBankMentionsIn), ...(bankAskedIn(messages) ? { bankAsked: true as const } : {}) })}
           // T123/AC-080 — 가짜 랜딩 폼을 **제출한 사실**만 기록한다(기존 recordMockScreen 재사용 —
           // 1회 재시도·비차단 정책까지 그대로 상속). 리포트 생성 시 속은 순간 1건으로 승격된다.
           // ⛔ 참가자가 입력한 계좌번호·예금주명은 이 경로에 실리지 않는다(콜백이 무인자다 — G138).

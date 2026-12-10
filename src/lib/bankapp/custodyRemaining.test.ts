@@ -85,7 +85,7 @@ test("[CR3] 렌더 — 보관 계좌 화면은 적금 계좌(남은 예금 200�
 test("[CR4] 배선 — 출금 경계 · 말한 값의 판정 값 · 세 요청 · 화면", () => {
   const page = read("src/app/session/play/page.tsx");
   assert.match(page, /fakeLandingId !== REMAINING_SAFE_TRANSFER_LANDING_ID\) \{\n\s+withdrawTurnRef\.current = messages\.length \+ unsubmittedTurns\(\)\.length;/);
-  assert.match(page, /return \{ \.\.\.spokenAccountFrom\(withPendingUserTurn\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\], liveTurnPhaseRef\.current\.pendingUserText\), realBankMentionsIn\), \.\.\.\(custody \? \{ custody \} : \{\}\) \};/);
+  assert.match(page, /return \{ \.\.\.spokenAccountFrom\(withPendingUserTurn\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\], liveTurnPhaseRef\.current\.pendingUserText\), realBankMentionsIn\), \.\.\.\(custody \? \{ custody \} : \{\}\), \.\.\.\(bankAskedIn\(\[\.\.\.messages, \.\.\.unsubmittedTurns\(\)\]\) \? \{ bankAsked: true as const \} : \{\}\) \};/); // 2026-12-10 판정표 PK2′
   assert.match(page, /\.\.\.spokenBalanceField\(spokenBalanceNowRef\.current\(\), custodyRemainingNowRef\.current\(\)\),/, "백스톱");
   assert.match(page, /\.balance, custodyRemainingNowRef\.current\(text\)\) \}\);/, "텍스트 폴백");
   assert.match(read("src/lib/realtime/GeminiVoiceSession.tsx"), /spokenBalanceField\(handlersRef\.current\.getSpokenBalanceWon\?\.\(\), handlersRef\.current\.getCustody\?\.\(\)\)/, "Live 도구");

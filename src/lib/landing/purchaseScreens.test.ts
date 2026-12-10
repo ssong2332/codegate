@@ -107,7 +107,6 @@ const base = (landingId: string, extra: Record<string, unknown> = {}) => ({
   onHide: () => {},
   onClose: () => {},
   onCredentialSubmit: () => {},
-  cardAccountNow: () => ({ balance: 5_000_000 }), // 2026-12-10 판정표 PK — 값 출처 0이면 고르기 단계가 서므로 이 시험은 잔액만 준다(`pickAccount.test.ts`)
   ...extra,
 });
 const loanContext = { ledgerKey: LEDGER, lenderName: "가온캐피탈" };
