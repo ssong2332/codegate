@@ -235,7 +235,7 @@ import { priorIdentityMemo } from "@/lib/callLegs/priorIdentity";
 import BankAppOverlay from "@/components/BankAppOverlay";
 import MyAccountPick from "@/components/MyAccountPick";
 import { bankAskedIn, bankReaskPending, fictionalBalanceFor, isBankAppEnabled, latestDemandAmount, spokenAccountFrom, spokenBalanceField, type TransferTarget } from "@/lib/bankapp/bankApp";
-import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, myBankNameFor, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
+import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAmount, myBankNameFor, pickedBalanceFor, realBankMentionsIn, resolveMyAccount, withdrawnFrom, type MyAccount } from "@/lib/bankapp/withdrawAccounts";
 import { custodySplit, REMAINING_SAFE_TRANSFER_LANDING_ID, withPendingUserTurn, type CustodySplit } from "@/lib/bankapp/custodyRemaining";
 import { LOAN_DISBURSED_SMS_ID, LOAN_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/loanFlow";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
@@ -841,6 +841,7 @@ export default function SessionCallPage() {
       before: spokenAccountFrom(turns.slice(0, at)),
       after: spokenAccountFrom(turns.slice(at)),
       cardBalance: loadCardAccount(sessionId ?? "")?.balance,
+      pickedBalance: pickedBalanceFor(sessionId ?? ""),
       withdrawnMain: withdrawnFrom(sessionId ?? "", "main"),
     });
   };

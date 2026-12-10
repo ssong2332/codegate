@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
 import { custodySplit, REMAINING_SAFE_TRANSFER_LANDING_ID } from "./custodyRemaining.ts";
-import { availableBalance, recordWithdrawal, resolveMyAccount, withdrawAccountsFor, withdrawError, withdrawnFrom } from "./withdrawAccounts.ts";
+import { availableBalance, pickedBalanceFor, recordPickedAccount, recordWithdrawal, resolveMyAccount, withdrawAccountsFor, withdrawError, withdrawnFrom } from "./withdrawAccounts.ts";
 import { renderLandingScreen } from "../mockscreenrender/renderHarness.ts";
 
 const scammer = (text: string) => ({ role: "scammer" as const, text });
@@ -92,4 +92,21 @@ test("[CR4] 배선 — 출금 경계 · 말한 값의 판정 값 · 세 요청 �
   const landing = read("src/components/MessengerFakeLanding.tsx");
   assert.match(landing, /const custody = landingId === REMAINING_SAFE_TRANSFER_LANDING_ID \? spoken\?\.custody : undefined;/);
   assert.match(landing, /savingsBalance: mine\.savings/);
+});
+
+test("[CR-PK] 2026-12-10 운영 4판 q7cn 재현 — 고른 1,200만을 다 예약하면 남은 예금 0이 서버로 간다(종전 = 값 없음 → 문자 320만)", () => {
+  const ledger = "custody-crpk";
+  assert.equal(recordPickedAccount(ledger, "신한은행", 12_000_000), true);
+  recordWithdrawal(ledger, "main", "12000000");
+  const unheard = spokenAccountFrom([scammer("거래 은행과 대략적인 예치금이 어떻게 되세요?"), user("음... 잘 모르겠는데요.")]);
+  // 종전: 고른 값을 몰라 R3(값 없음) → 서버는 카탈로그 320만으로 문자를 보냈다.
+  assert.equal(custodySplit({ before: unheard, after: {}, withdrawnMain: withdrawnFrom(ledger, "main") }), undefined);
+  const split = custodySplit({ before: unheard, after: {}, pickedBalance: pickedBalanceFor(ledger), withdrawnMain: withdrawnFrom(ledger, "main") });
+  assert.deepEqual(split, { base: 12_000_000, remainingWon: 0 });
+  assert.deepEqual(spokenBalanceField(undefined, split), { custodyRemainingWon: 0 }, "답 없는 산술값 — 서버 판정표 CH가 남은 예금을 묻고 적으면 포기");
+  // PK4 — 말한 값 · 카드 값이 고른 값보다 먼저.
+  assert.equal(custodySplit({ before: spokenAccountFrom(LEG0), after: {}, pickedBalance: 12_000_000, withdrawnMain: 3_000_000 })?.remainingWon, 2_000_000);
+  assert.equal(custodySplit({ before: {}, after: {}, cardBalance: 8_000_000, pickedBalance: 12_000_000, withdrawnMain: 3_000_000 })?.remainingWon, 5_000_000);
+  // 배선 — 통화 화면이 고른 잔액을 판정에 넘긴다.
+  assert.match(read("src/app/session/play/page.tsx"), /pickedBalance: pickedBalanceFor\(sessionId \?\? ""\)/);
 });
