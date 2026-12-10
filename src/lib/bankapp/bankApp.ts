@@ -364,8 +364,8 @@ function lastBankMentionIn(text: string, recognize?: RealBankRecognizer): BankMe
 // | UB8 | 시점 — 전사 조각이 사기범 대답이 나가기 전에 오면 그 대답에, 늦으면 다음 대답에 반영된다 | 문면은 "다음 대답 첫 문장 · 아직 되묻지 않았으면"으로 두 경우를 다 덮는다(실측으로 확인할 몫) |
 // ⚠️ 한계: 단독 이름(은행 없이 "꽁치요")은 언급이 아니라 UB4 — 지시문 G2 · G3′가 맡는다.
 const BANK_QUESTION_NOUN = /은행|금융\s?기관/;
-// 거래\s?은행 — 2026-12-10 운영 4판 fv-q7cn "거래 은행과 대략적인 예치금"(서버 AK3 묻기 줄과 같은 말투)을 놓침.
-const BANK_QUESTION_CUE = /어디|어느|무슨|거래\s?하|거래\s?은행|주거래|쓰시|이용\s?하/;
+// 거래\s?은행 — 2026-12-10 운영 4판 fv-q7cn "거래 은행과 대략적인 예치금"(서버 AK3 묻기 줄과 같은 말투)을 놓침. 어떤\s?은행 — 같은 날 사용자 결정("어떤 은행 쓰세요"). "어떤"만 단독으로 두지 않는다(은행 언급과 떨어진 "어떤 경우에도" 오탐).
+const BANK_QUESTION_CUE = /어디|어느|무슨|거래\s?하|거래\s?은행|어떤\s?은행|주거래|쓰시|이용\s?하/;
 const SPACED_BANK = /([가-힣A-Za-z]+)\s+(은행|뱅크)/g;
 const SPACED_BANK_STOP = /^(?:저희|그냥|아무|모든|여러|한|두|그런|이런|저런)$/;
 const SPACED_BANK_PARTICLE = /[은는이가을를도에의와과랑만]$/;
