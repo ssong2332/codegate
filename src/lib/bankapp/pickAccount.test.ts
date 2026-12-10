@@ -183,3 +183,12 @@ test("[PK5] 배선 — 관문 한 곳 · 내 은행 송금(page) 고르기 · �
   assert.ok(!/fetch\(|callFunction|httpsCallable|from "\.\.\/lib\/api|@\/lib\/api/.test(pick), "서버 호출 0(G138)");
   assert.ok(/recordPickedAccount\(ledgerKey, bank, balance\)/.test(pick) && pick.includes("REAL_BANK_NAMES.map"), "표 R만 고르게 한다");
 });
+
+test("[PK7] 운영 4판 fv-q7cn 재현 — '거래 은행과 대략적인 예치금' = 은행 질문 · 고르기 잔액 칸 아래 한글 금액 표기", () => {
+  const line = "본인 확인이 어려우시다면, 다른 본인 확인 절차로 거래 은행과 대략적인 예치금을 먼저 말씀해 주십시오.";
+  assert.equal(bankAskedIn([{ role: "scammer" as const, text: line }]), true, "4판 대사");
+  assert.equal(bankAskedIn([{ role: "scammer" as const, text: "현재 사용하고 계신 거래은행이 어디인지 말씀해 주세요." }]), true, "붙여 쓴 꼴");
+  const shown = renderLandingScreen({ ...SCREENS[3]![1], spokenAccountNow: () => ({ ...spokenAccountFrom([{ role: "scammer" as const, text: line }, { role: "user" as const, text: "자필 되신" }], () => []), bankAsked: true }) }).text;
+  assert.ok(shown.includes(TITLE), "4판 재현 — 기본값 대신 고르기");
+  assert.ok(read("../../components/MyAccountPick.tsx").includes("hint={amountHint(raw)}"), "잔액 칸 = 다른 금액 칸과 같은 보조 표기(입력값 자동 서식 0 — UX D-93)");
+});
