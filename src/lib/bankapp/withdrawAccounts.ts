@@ -332,7 +332,7 @@ function validBalance(value: number | undefined): number | undefined {
 // | PK1 | 카드 · 말한 값 · 고른 값 중 하나라도 있음(`single` true) | 종전 그대로(고르기 화면 0) |
 // | PK2 | ⭐ 개정(같은 날 사용자 결정) 값 출처 0(`single` false) ∧ 이 세션에서 사기범이 거래 은행을 물은 적 있음(`bankAskedIn`) ∧ 내 계좌를 여는 화면 — 물은 적 없으면 종전 기본값(고르기 0)
 // | PK2(초안) | 값 출처 0(`single` false) ∧ 내 계좌를 여는 화면(이체 · 출금 예약 · 금 구매 · 상품권 · 대출 입금 · 내 은행 송금) | 화면을 열기 전에 은행(표 R) + 잔액을 고르는 단계 — 기본값으로 채우지 않는다 |
-// | PK3 | 고름(`recordPickedAccount` — 표 R 안 은행 · 잔액 1만 원 ~ 10억 원) | 그 세션의 내 계좌 = 고른 값 · 그 계좌 하나만(C1) · 이후 모든 화면에 같게(탭 메모리 · 서버 0 · G138) |
+// | PK3 | 고름(`recordPickedAccount` — 표 R 안 은행 · 잔액 1만 원 ~ 10억 원) | 그 세션의 내 계좌 = 고른 값 · 그 계좌 하나만(C1) · 이후 모든 화면에 같게(탭 메모리 · G138) · 서버에는 고른 값이 아니라 판정표 R의 남은 예금(`custodyRemainingWon`)만 간다(2026-12-10) |
 // | PK4 | 고른 값이 있고 말한 값 · 카드 값도 있음 | 카드 값 · 말한 값이 먼저(종전 — 보관 계좌 화면의 남은 예금 판정 R 보존) · 고른 값은 그 뒤 |
 // 서버 판정표 AK3(상한 뒤 문자 발송)은 그대로다 — 이 표는 화면 쪽만.
 const pickedAccounts = new Map<string, { bankName: string; balance: number }>();
@@ -343,6 +343,11 @@ export function recordPickedAccount(ledgerKey: string, bankName: string, balance
   if (ledgerKey === "" || !isRealBankName(bankName) || valid === undefined) return false;
   pickedAccounts.set(ledgerKey, { bankName, balance: valid });
   return true;
+}
+
+/** 판정표 PK3 — 고른 잔액(보관 계좌 문자 금액 계산 `custodySplit`에만 · 2026-12-10 사용자 결정 "남은 금액 서버로"). */
+export function pickedBalanceFor(ledgerKey: string): number | undefined {
+  return pickedAccounts.get(ledgerKey)?.balance;
 }
 
 export type MyAccount = {

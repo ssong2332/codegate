@@ -36,10 +36,11 @@ export function withPendingUserTurn<T extends { role: "scammer" | "user"; text: 
 }
 
 /** 판정표 R. `before` · `after` = 마지막 출금 화면 제출 전 · 뒤 대사의 말한 값 · `withdrawnMain` = 이 세션에서 주 계좌로 나간 합계(`withdrawnFrom`). */
-export function custodySplit(input: { before: Spoken; after: Spoken; cardBalance?: number; withdrawnMain: number }): CustodySplit | undefined {
-  const { before, after, cardBalance, withdrawnMain } = input;
+// 2026-12-10 사용자 결정(운영 4판 q7cn — 고른 1,200만을 다 예약한 뒤 보관 이체 화면 출금 가능 0 · 문자 320만) — 화면에서 고른 잔액(판정표 PK3)도 출금 전 잔액 원천(말한 값 뒤 · PK4).
+export function custodySplit(input: { before: Spoken; after: Spoken; cardBalance?: number; pickedBalance?: number; withdrawnMain: number }): CustodySplit | undefined {
+  const { before, after, cardBalance, pickedBalance, withdrawnMain } = input;
   if (withdrawnMain <= 0) return undefined; // R3
-  const base = cardBalance ?? before.balance ?? (before.noMoney ? 0 : undefined);
+  const base = cardBalance ?? before.balance ?? (before.noMoney ? 0 : undefined) ?? pickedBalance;
   const other = after.balance ?? (after.noMoney ? 0 : undefined);
   if (other !== undefined) return { ...(base !== undefined ? { base } : {}), other, remainingWon: other }; // R1
   if (base !== undefined) return { base, remainingWon: Math.max(0, base - withdrawnMain) }; // R2
