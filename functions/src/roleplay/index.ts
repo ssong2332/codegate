@@ -796,8 +796,21 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     // 앱 진행 지시(문자 · 확인 · 응낙 · 인증번호 대조 · 확인 결과)가 있는 턴에는 싣지 않는다(G31 — 그 지시가 이미 다음 국면을 정한다).
     // D4 2차(Edge 재시험 2) — 초급에서 참가자가 거절 · 의심하면 그 턴에만 물러섬 · 마무리 1줄(`beginnerRetreat.ts` 판정표 B).
     // 그 턴에는 반대 방향("다른 수법 · 다른 요구를 꺼내라")인 반복 차단 지시를 싣지 않는다. 앱 진행 지시가 있는 턴은 제외(G31 — 반복 차단과 같은 조건).
+    // M1 G4m-goal(판정표 G) — 메신저 단계에서 목표 화면 행동을 마쳤고 남은 통화 전환 · 결정 화면이 없으면 '준비'. 준비 뒤 신호 없는 대답이 2회째(서버가 센 값)거나
+    // 서버가 끝내라고 지시한 대답이면 서버가 마무리 1줄 + goal로 끝맺는다. 준비면 G4m(give_up)은 끈다(송금한 참가자를 '포기'로 끝내지 않는다).
+    const messengerGoalIsReady = messengerGoalReady({
+      messengerStage: session.channel === "messenger",
+      hangupSignalAllowed: hangupMode === "signal",
+      decisionScreenPending,
+      // 남은 통화 전환 예정 = 지금 넘어갈 수 있고 아직 한 번도 넘어가지 않았다(넘어갔다 돌아온 뒤에는 예정 없음).
+      transitionPlanned:
+        resolveTransitionNow(session, PUBLIC_SCENARIOS) !== undefined &&
+        !(session.channelHistory ?? []).some((entry) => entry.from === "messenger" && entry.to === "voice"),
+      goalActionDone,
+    });
+    // 2026-12-11 34v5 — 목표 화면 행동을 마친 메신저(G4m-goal 준비)에서는 초급 물러섬을 판정하지 않는다(송금한 참가자에게 "직접 확인해 봐"로 물러서지 않고 G4m-goal이 끝맺는다).
     const beginnerRetreatKind =
-      turnChoice === "none" && !otpCheckInstruction && !confirmPlan?.instruction
+      turnChoice === "none" && !otpCheckInstruction && !confirmPlan?.instruction && !messengerGoalIsReady
         ? decideBeginnerRetreat(
             difficultyLevel,
             maskedUserText,
@@ -1176,18 +1189,6 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       : endCallConsistency;
     // §129 D13 판정표 C — 메신저 단계의 포기 신호인데 참가자가 거절 · 의심 없이 따라오는 중이면 목표로 기록한다(끝내는 것은 그대로).
     const giveUpCheck = reclassifyMessengerGiveUp(endCallCheck.endCall, maskedUserText, session.channel === "messenger");
-    // M1 G4m-goal(판정표 G) — 메신저 단계에서 목표 화면 행동을 마쳤고 남은 통화 전환 · 결정 화면이 없으면 '준비'. 준비 뒤 신호 없는 대답이 2회째(서버가 센 값)거나
-    // 서버가 끝내라고 지시한 대답이면 서버가 마무리 1줄 + goal로 끝맺는다. 준비면 G4m(give_up)은 끈다(송금한 참가자를 '포기'로 끝내지 않는다).
-    const messengerGoalIsReady = messengerGoalReady({
-      messengerStage: session.channel === "messenger",
-      hangupSignalAllowed: hangupMode === "signal",
-      decisionScreenPending,
-      // 남은 통화 전환 예정 = 지금 넘어갈 수 있고 아직 한 번도 넘어가지 않았다(넘어갔다 돌아온 뒤에는 예정 없음).
-      transitionPlanned:
-        resolveTransitionNow(session, PUBLIC_SCENARIOS) !== undefined &&
-        !(session.channelHistory ?? []).some((entry) => entry.from === "messenger" && entry.to === "voice"),
-      goalActionDone,
-    });
     const messengerEndInstructedNow = messengerEndInstructed({
       beginnerRetreatKind,
       repeatBreakKind,

@@ -700,3 +700,26 @@ test("[QC 배선] 세션 컴포넌트 — 턴 경계 · 참가자 발화 · 정�
   assert.ok(src.includes("...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),"), "끊기 요청");
   assert.ok(src.includes("if (handlersRef.current.isHangupLatched()) return; // G510"), "래치 뒤 0");
 });
+
+// ── 2026-12-11 운영 E2E 재확인 V5 남은 구멍(m3hd 거절 b07281ad) — 끊기(give_up)가 4행에 막힌 뒤 모델이 말 없이 멈춤(빈 마감 → 넛지 0) ──
+test("[V5 재현] 4행 give_up 막힘 뒤 빈 마감만 오면 침묵 확인이 걸리지 않는다 → 막힘 응답 시각으로 다시 건다(끝내기 뒤면 끝내기 한 번 더)", async () => {
+  const { INITIAL_QUIET_CHECK_STATE, QUIET_CHECK_SEC, QUIET_END_SEC, rearmQuietAfterBlockedGiveUp, stepQuietCheck } = await import("./stallRecovery.ts");
+  const idle = { modelIdle: true, userSpeakingLocally: false, otherNudgeArmed: false };
+  // 재현: 참가자 거절(대기 해제) → 모델이 말 없이 end_call → 막힘 → 빈 마감(scammerTurn 0) → 몇 분이 지나도 신호 0.
+  const afterRefusal = stepQuietCheck(INITIAL_QUIET_CHECK_STATE, { type: "userSpeech", nowMs: 0 }).state;
+  assert.equal(stepQuietCheck(afterRefusal, { type: "tick", nowMs: 150_000, ...idle }).fire, null);
+  // 고침: 막힘 응답 때 다시 건다 → 확인 신호.
+  const rearmed = rearmQuietAfterBlockedGiveUp(afterRefusal, 1_000);
+  assert.equal(stepQuietCheck(rearmed, { type: "tick", nowMs: 1_000 + QUIET_CHECK_SEC * 1000, ...idle }).fire, "check");
+  // 끝내기 신호(stage 2) 뒤 give_up이 또 막히면 끝내기 신호가 한 번 더 나갈 수 있다(반복은 서버 막힘 상한이 묶는다).
+  const again = rearmQuietAfterBlockedGiveUp({ armedAt: null, stage: 2 }, 5_000);
+  assert.deepEqual(again, { armedAt: 5_000, stage: 1 });
+  assert.equal(stepQuietCheck(again, { type: "tick", nowMs: 5_000 + QUIET_END_SEC * 1000, ...idle }).fire, "end");
+});
+
+test("[V5 배선] end_call 응답이 give_up의 4행 막힘이면 침묵 확인을 다시 건다(goal 막힘 · 다른 status는 종전)", () => {
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes('if (result.status === "blocked_transfer" && endCallReason === "give_up") {'), "조건");
+  assert.ok(src.includes("quietCheckState = rearmQuietAfterBlockedGiveUp(quietCheckState, performance.now());"), "다시 걸기");
+  assert.ok(src.includes("kind: endCallReason,"), "같은 사유를 서버에 넘긴다");
+});

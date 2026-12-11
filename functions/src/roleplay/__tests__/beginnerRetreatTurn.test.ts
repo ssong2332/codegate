@@ -68,7 +68,7 @@ test("[D4 2차] 턴 지시 자리(초급 블록 뒤 · 가드레일 앞)에 실�
 
 test("[D4 2차] 텍스트 턴 배선 — 판정 결과를 턴 지시에 싣고, 그 턴에는 반복 차단 지시를 판정하지 않는다", () => {
   const src = fs.readFileSync(path.resolve(__dirname, "../../../src/roleplay/index.ts"), "utf8").replace(/\r\n/g, "\n");
-  assert.match(src, /const beginnerRetreatKind =\n\s*turnChoice === "none" && !otpCheckInstruction && !confirmPlan\?\.instruction\n\s*\? decideBeginnerRetreat\(\n\s*difficultyLevel,\n\s*maskedUserText,/);
+  assert.match(src, /const beginnerRetreatKind =\n\s*turnChoice === "none" && !otpCheckInstruction && !confirmPlan\?\.instruction && !messengerGoalIsReady\n\s*\? decideBeginnerRetreat\(\n\s*difficultyLevel,\n\s*maskedUserText,/);
   assert.match(src, /turnChoice === "none" && !otpCheckInstruction && !confirmPlan\?\.instruction && !beginnerRetreatKind\n\s*\? decideRepeatBreak\(/);
   assert.match(src, /repeatBreakInstruction\(repeatBreakKind\),\n\s*beginnerRetreatInstruction\(beginnerRetreatKind\),/);
 });

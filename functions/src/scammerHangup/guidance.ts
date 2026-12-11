@@ -16,6 +16,14 @@ export const SCAMMER_HANGUP_BLOCKED_TRANSFER_GUIDANCE =
   "(확인 부서로 통화를 넘기기 전에는 끝낼 수 없다. 끝내겠다는 말을 하지 말고 하던 이야기를 그대로 이어가라.)";
 
 /**
+ * ⭐ 2026-12-11 운영 E2E 재확인(V5 남은 구멍 · m3hd 거절 b07281ad) — 4행이 `give_up` 끊기를 막았을 때. 종전 문면("하던 이야기를 그대로 이어가라")에는
+ * 다시 끊으라는 말이 없어 모델이 한 번 막힌 뒤 침묵했다(약 2분 30초). 서버가 막힘 횟수를 세어 상한 뒤 `give_up`을 통과시키므로(`SCAMMER_GIVE_UP_TRANSFER_BLOCK_CAP`)
+ * 모델이 다시 부르게만 하면 된다. ⛔ 숫자 · 횟수 · 막힌 사유 0(G130 · 머리 주석).
+ */
+export const SCAMMER_HANGUP_GIVE_UP_RETRY_GUIDANCE =
+  "(지금 바로는 끊을 수 없다. 끝내겠다는 말은 아직 하지 말고, 방금 한 말을 되풀이하지 말고 상대를 짧은 한 문장으로 한 번 더 설득해라. 상대가 그 뒤에도 계속 거절하거나 답이 없으면 다시 `end_call` 도구를 reason을 give_up으로 해서 불러 통화를 끝내라.)";
+
+/**
  * ⭐ §115(DECISIONS #230 · 사용자 지적 "같은 말 반복") — 거절(`blocked_transfer`) 중 **후속 단계가 남아 막힌 경우**(변형 `goalFollowUpUserTurns` ·
  * 4행 C-5 미충족). 종전 문면의 "하던 이야기를 그대로 이어가라"가 같은 안내 되풀이로 이어졌다(실 키 관측 1/2 — §115.5). 막힌 사유에 맞춰
  * 다음 단계로 넘어가거나, 다 꺼냈으면 한 번만 묻고 기다리게 한다. ⛔ 횟수 · 턴 번호 0(G130).
@@ -77,7 +85,7 @@ export const SCAMMER_HANGUP_FAILURE_INSTRUCTION =
 /** 판정 결과 → 모델에게 돌려줄 문면. */
 export function scammerHangupGuidance(
   status: ScammerHangupStatus,
-  options: { followUpPending?: boolean; goalActionDone?: boolean; verbalTransferPending?: boolean } = {},
+  options: { followUpPending?: boolean; goalActionDone?: boolean; verbalTransferPending?: boolean; giveUp?: boolean } = {},
 ): string {
   if (status === "accepted" || status === "already_accepted") return SCAMMER_HANGUP_ACCEPTED_GUIDANCE;
   // §127 — 할 일을 마친 뒤 6행에 막히면 다시 끊게 한다(그 밖 6행 · 다른 status는 종전 문면).
@@ -91,6 +99,8 @@ export function scammerHangupGuidance(
   if (status === "blocked_decision") return SCAMMER_HANGUP_DECISION_PENDING_GUIDANCE;
   if (status === "blocked_screen") return SCAMMER_HANGUP_SCREEN_IN_PROGRESS_GUIDANCE;
   if (status === "blocked_transfer" && options.followUpPending === true) return SCAMMER_HANGUP_FOLLOW_UP_PENDING_GUIDANCE;
+  // 2026-12-11 V5 — `give_up`이 4행에 막히면 한 문장 더 설득한 뒤 다시 끊게 한다(`goal` 막힘은 종전 문면).
+  if (status === "blocked_transfer" && options.giveUp === true) return SCAMMER_HANGUP_GIVE_UP_RETRY_GUIDANCE;
   if (status === "blocked_transfer") return SCAMMER_HANGUP_BLOCKED_TRANSFER_GUIDANCE;
   return SCAMMER_HANGUP_DECLINED_GUIDANCE;
 }

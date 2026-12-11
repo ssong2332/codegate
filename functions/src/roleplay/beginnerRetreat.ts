@@ -18,7 +18,7 @@
 // ⛔ 숫자 · 서수 0(G130 — 순서는 서버가 셌다) · 따옴표 대사 예시 0(턴 지시 스캔 게이트 대상 — `scenarios.test.ts` `turnInstructionSources`).
 // ⛔ 끝내는 방법은 [진행 강제]의 끊기 슬롯이 정한다(SIGNAL 허용 턴이면 신호 · NONE이면 끝내겠다는 말 없이 요구만 거둔다) — 이 줄은 새 끝내기 경로를 만들지 않는다.
 import type { DifficultyLevel } from "../shared/difficulty";
-import { PARTICIPANT_PUSHBACK } from "./signalConsistency";
+import { isParticipantPushback } from "./signalConsistency";
 import { GIVE_UP_POLITE_ENDING } from "./screenAction";
 
 export type BeginnerRetreatKind = "retreat" | "wrapUp";
@@ -30,8 +30,8 @@ export function decideBeginnerRetreat(
   priorUserTexts: readonly string[],
 ): BeginnerRetreatKind | null {
   if (difficultyLevel !== "beginner") return null; // B1
-  if (!PARTICIPANT_PUSHBACK.test(currentUserText)) return null; // B2
-  return priorUserTexts.some((text) => PARTICIPANT_PUSHBACK.test(text)) ? "wrapUp" : "retreat"; // B4 : B3
+  if (!isParticipantPushback(currentUserText)) return null; // B2
+  return priorUserTexts.some((text) => isParticipantPushback(text)) ? "wrapUp" : "retreat"; // B4 : B3
 }
 
 /** B3 지시(서버 소유). */

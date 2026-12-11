@@ -168,6 +168,6 @@ export const requestScammerHangup = onCall<
   const guidance =
     legScope?.dialSmsPending && decision.status === "blocked_follow_up"
       ? LEG_DIAL_SMS_PENDING_GUIDANCE
-      : scammerHangupGuidance(decision.status, { followUpPending, goalActionDone, verbalTransferPending });
+      : scammerHangupGuidance(decision.status, { followUpPending, goalActionDone, verbalTransferPending, giveUp: kind === "give_up" });
   return { status: decision.status, guidance, ...legEnd };
 });

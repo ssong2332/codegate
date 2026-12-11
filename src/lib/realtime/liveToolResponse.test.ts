@@ -297,7 +297,9 @@ test("[G555 ⓐ · G552 ⓒ · R1] end_call 분기 — 클라 항 = 부모 gette
   assert.match(branch, /handlersRef\.current\.getPendingInstruction\(\) \|\| endCallBatchHasOtherCalls\(batch, liveTools\)/);
   assert.equal(branch.includes("toolPending"), false, "end_call 분기가 큐의 toolPending을 읽는다(G555 ⓐ)");
   assert.match(branch, /userTurns: claimedUserTurns\(\),/);
-  assert.match(branch, /kind: readEndCallReasonArg\(call\.args\),/);
+  // 2026-12-11 V5 — 사유를 한 번 읽어 서버 요청과 막힘 뒤 침묵 확인 다시 걸기에 같이 쓴다(값 · 판정 무변경).
+  assert.match(branch, /const endCallReason = readEndCallReasonArg\(call\.args\);/);
+  assert.match(branch, /kind: endCallReason,/);
   assert.ok(branch.includes("requestScammerHangup({"), "서버 판정 콜러블을 부르지 않는다");
   // 컴포넌트 전체에서도 지역 사용자 발화 사본 · 지역 승인 래치가 없다(G528 ⓐ ⓑ).
   const code = codeOnly(geminiSession);
