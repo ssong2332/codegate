@@ -505,3 +505,46 @@ export function messengerEndInstructed(input: {
   const hostile = (text: string | undefined) => text !== undefined && HOSTILE_PARTICIPANT.test(text.replace(/ㅋ{2,}|ㅎ{2,}|하하+/g, " "));
   return input.repeatBreakKind === "hostile" && input.recentUserTexts.length >= 3 && input.recentUserTexts.slice(-3).every(hostile); // E2 · E3
 }
+
+/**
+ * ⭐ 2026-12-11 사용자 결정 M1 goal 쪽(운영 E2E — tvq2 577634c8 화면 제출 뒤 사전 판정 accepted 7회 · 종료 0 · 34v5 2461b4a3 송금 뒤 wrapUp) — 판정표 G 행 G4m-goal.
+ * 목표 화면을 마친 참가자에게 사기범이 대화방을 나가지 않으면 서버가 마무리 1줄 + `goal`로 끝맺는다(→ "상대방이 채팅방을 나갔습니다" · 리포트).
+ * | # | If | Then |
+ * |---|---|---|
+ * | GR0 | 메신저 단계 아님 · 사전 판정 신호 허용 아님 · 결정 화면 대기 · 남은 통화 전환 예정(`transitionPlanned` — tdgg처럼 설치 뒤 목소리 복제 통화로 넘어갈 루트) · 목표 화면 행동 전 | 준비 아님(종전) |
+ * | GR1 | 그 밖 | 준비(`messengerGoalReady`) — 준비면 G4m(give_up)을 끈다(송금한 참가자를 '포기'로 끝내지 않는다) |
+ * | G4m-goal | 준비 ∧ 이번 대답에 끊기 신호 없음 ∧ (서버가 센 '준비 뒤 신호 없는 대답'이 이번까지 `MESSENGER_GOAL_NO_SIGNAL_REPLIES`회 ∨ 서버가 이번에 끝내라고 지시함) | 마무리 1줄 + `goal` |
+ * ⚠️ N = 2는 사용자 결정(판단값).
+ */
+export const MESSENGER_GOAL_NO_SIGNAL_REPLIES = 2;
+
+export function messengerGoalReady(input: {
+  messengerStage: boolean;
+  hangupSignalAllowed: boolean;
+  decisionScreenPending: boolean;
+  transitionPlanned: boolean;
+  goalActionDone: boolean;
+}): boolean {
+  return input.messengerStage && input.hangupSignalAllowed && !input.decisionScreenPending && !input.transitionPlanned && input.goalActionDone; // GR0 · GR1
+}
+
+export function decideMessengerGoalExit(input: {
+  ready: boolean;
+  endCall: "goal" | "give_up" | undefined;
+  /** 서버가 센 직전까지의 '준비 뒤 신호 없는 대답' 수(세션 `messengerGoalNoSignalReplies`). */
+  priorNoSignalReplies: number;
+  endInstructed: boolean;
+}): boolean {
+  if (!input.ready || input.endCall !== undefined) return false;
+  return input.endInstructed || input.priorNoSignalReplies + 1 >= MESSENGER_GOAL_NO_SIGNAL_REPLIES;
+}
+
+/** G4m-goal 마무리 1줄(새 요구 0 · 숫자 0). 반말 대사면 반말 · 그 밖 존댓말(`screenGiveUpReply`와 같은 판정). */
+export const MESSENGER_GOAL_EXIT_REPLY = {
+  casual: "알겠어, 고마워. 이따 다시 연락할게.",
+  polite: "네, 확인했습니다. 이만 마치겠습니다.",
+} as const;
+
+export function messengerGoalExitReply(modelText: string): string {
+  return GIVE_UP_POLITE_ENDING.test(modelText) ? MESSENGER_GOAL_EXIT_REPLY.polite : MESSENGER_GOAL_EXIT_REPLY.casual;
+}

@@ -49,7 +49,7 @@ test("[R19 배선] sendMessage — A의 포기 단계 판정을 G에 넘긴다 �
   const roleplay = read("roleplay/index.ts");
   assert.ok(roleplay.includes("advanceDemand: advanceGate.blocked && advanceGate.giveUpStage,"));
   const gate = roleplay.indexOf("const advanceGate = decideStageAdvanceGate({");
-  const forced = roleplay.indexOf("const forcedScreenGiveUp = decideForcedScreenGiveUp({");
+  const forced = roleplay.indexOf("const forcedScreenGiveUp = !forcedMessengerGoal && decideForcedScreenGiveUp({");
   const giveUpLine = roleplay.indexOf(': advanceGate.giveUpStage && endCallSignal === "give_up"\n        ? screenGiveUpReply(farewellGuard.text)');
   // D4 3차(2026-11-08) — G 교체 결과 이름 `screenShapedReplyText`. 그 뒤 초급 판정표 V가 오지만 포기 1줄은 V에 걸리지 않는다
   // (`beginnerRetreatTurn.test.ts` [D4 3차 · V1 · V4]) — 대사를 바꾸는 마지막 교체는 여전히 G다.

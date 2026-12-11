@@ -9,7 +9,17 @@ import { isLegScreenHoldPending } from "../goalAction";
 import { findFlowVariant } from "../../scenarios/flowVariants";
 import { resolveDeclaredSms, type DeliveredSmsRecord } from "../../inCallSms/smsGate";
 import { giveUpEndsTraining, planLegStart } from "../../callLegs/legPlan";
-import { decideForcedScreenGiveUp, messengerEndInstructed } from "../../roleplay/screenAction";
+import {
+  decideForcedScreenGiveUp,
+  decideMessengerGoalExit,
+  MESSENGER_GOAL_EXIT_REPLY,
+  MESSENGER_GOAL_NO_SIGNAL_REPLIES,
+  messengerEndInstructed,
+  messengerGoalExitReply,
+  messengerGoalReady,
+} from "../../roleplay/screenAction";
+import { resolveTransitionNow } from "../../scenarios/escalation";
+import { PUBLIC_SCENARIOS } from "../../scenarios/publicMeta";
 
 // 2026-12-11 운영 E2E 결함(사용자 결정 V5 · V3 · M1 + 원인 확인 V6) — 원장 세션 상황을 재현한다.
 
@@ -213,6 +223,57 @@ test("[M1 재현] 초급 마무리(wrapUp) · 적대 지속 두 대답째 + 신�
 
 test("[M1 배선] sendMessage가 메신저 끝내기 지시를 판정표 G에 넘긴다(대사 교체 · give_up 신호 · 세션 끝 = 종전 길)", () => {
   const fallback = code("roleplay/index.ts");
-  assert.match(fallback, /endInstructed: messengerEndInstructed\(\{\s*beginnerRetreatKind,\s*repeatBreakKind,\s*recentUserTexts: [^\n]+maskedUserText\],\s*escalating: signalEscalate,\s*\}\)/);
-  assert.ok(fallback.includes('const endCallSignal = forcedScreenGiveUp ? ("give_up" as const) : giveUpCheck.endCall;'));
+  assert.match(fallback, /const messengerEndInstructedNow = messengerEndInstructed\(\{\s*beginnerRetreatKind,\s*repeatBreakKind,\s*recentUserTexts: [^\n]+maskedUserText\],\s*escalating: signalEscalate,\s*\}\)/);
+  assert.ok(fallback.includes("endInstructed: messengerEndInstructedNow && !messengerGoalIsReady,"), "목표 준비면 G4m(give_up)을 끈다");
+  assert.ok(fallback.includes('const endCallSignal = forcedMessengerGoal ? ("goal" as const) : forcedScreenGiveUp ? ("give_up" as const) : giveUpCheck.endCall;'));
+});
+
+// ── M1 goal 쪽(사용자 결정 2026-12-11) — tvq2 doubt_comply 577634c8: 제출 뒤 사전 판정 accepted 7회 · 종료 0 ──
+const READY = { messengerStage: true, hangupSignalAllowed: true, decisionScreenPending: false, transitionPlanned: false, goalActionDone: true };
+
+test("[M1 goal 재현] tvq2 제출 뒤 — 준비 뒤 신호 없는 대답 1회째는 두고 2회째(서버가 센 값)에 goal로 끝맺음 · 마무리 1줄", () => {
+  assert.equal(MESSENGER_GOAL_NO_SIGNAL_REPLIES, 2);
+  const ready = messengerGoalReady(READY);
+  assert.equal(ready, true);
+  assert.equal(decideMessengerGoalExit({ ready, endCall: undefined, priorNoSignalReplies: 0, endInstructed: false }), false, "1회째");
+  assert.equal(decideMessengerGoalExit({ ready, endCall: undefined, priorNoSignalReplies: 1, endInstructed: false }), true, "2회째");
+  // 모델이 스스로 끝내면 서버는 손대지 않는다.
+  assert.equal(decideMessengerGoalExit({ ready, endCall: "goal", priorNoSignalReplies: 5, endInstructed: false }), false);
+  // 준비 아님 칸: 결정 화면 대기 · 목표 화면 행동 전 · 신호 허용 아님(너무 이름) · 메신저 단계 아님.
+  for (const off of [{ decisionScreenPending: true }, { goalActionDone: false }, { hangupSignalAllowed: false }, { messengerStage: false }]) {
+    assert.equal(messengerGoalReady({ ...READY, ...off }), false, JSON.stringify(off));
+  }
+  assert.equal(messengerGoalExitReply("네 확인했어요."), MESSENGER_GOAL_EXIT_REPLY.polite);
+  assert.equal(messengerGoalExitReply("응 고마워"), MESSENGER_GOAL_EXIT_REPLY.casual);
+  assert.doesNotMatch(MESSENGER_GOAL_EXIT_REPLY.polite + MESSENGER_GOAL_EXIT_REPLY.casual, /\d|원|계좌|송금|보내/);
+});
+
+test("[M1 goal 반대 사례] tdgg — 설치 뒤 목소리 복제 통화로 넘어갈 루트(전환 예정)는 신호 없는 대답이 이어져도 끝내지 않는다", () => {
+  const tdgg = findFlowVariant("fv-tdgg")!;
+  const session = { scenarioId: tdgg.scenarioId, difficultyLevel: tdgg.level, channel: "messenger" as const, voiceSelectionSource: "recorded" };
+  const planned = resolveTransitionNow(session, PUBLIC_SCENARIOS) !== undefined;
+  assert.equal(planned, true, "tdgg는 녹음 목소리면 통화 전환이 남아 있다");
+  const ready = messengerGoalReady({ ...READY, transitionPlanned: planned });
+  assert.equal(ready, false);
+  assert.equal(decideMessengerGoalExit({ ready, endCall: undefined, priorNoSignalReplies: 9, endInstructed: true }), false);
+});
+
+test("[M1 goal 재현] 34v5 송금 뒤 wrapUp — 포기(give_up)가 아니라 goal로 끝맺음(G4m-goal이 먼저)", () => {
+  const ready = messengerGoalReady(READY);
+  const endInstructed = messengerEndInstructed({ beginnerRetreatKind: "wrapUp", repeatBreakKind: null, recentUserTexts: ["보냈어요"], escalating: false });
+  assert.equal(endInstructed, true);
+  const goal = decideMessengerGoalExit({ ready, endCall: undefined, priorNoSignalReplies: 0, endInstructed });
+  assert.equal(goal, true, "끝내라는 지시면 1회째라도 goal");
+  // 배선과 같은 식: goal이면 give_up 판정을 하지 않고 · 준비면 G4m(give_up) 입력이 꺼진다.
+  const forcedGiveUp = !goal && decideForcedScreenGiveUp({ escalatedCall: false, messengerStage: true, endCall: undefined, hangupSignalAllowed: true, facts: [], userTurns: 8, endInstructed: endInstructed && !ready });
+  assert.equal(forcedGiveUp, false);
+});
+
+test("[M1 goal 배선] 카운터는 finalize 트랜잭션에서 서버가 센다 · 대사는 마무리 1줄", () => {
+  const fallback = code("roleplay/index.ts");
+  assert.match(fallback, /priorNoSignalReplies: session\.messengerGoalNoSignalReplies \?\? 0,/);
+  assert.match(fallback, /const nextGoalNoSignalReplies = messengerGoalIsReady && endCallSignal === undefined \? \(session\.messengerGoalNoSignalReplies \?\? 0\) \+ 1 : 0;/);
+  assert.match(fallback, /update\.messengerGoalNoSignalReplies = nextGoalNoSignalReplies;/);
+  assert.match(fallback, /forcedMessengerGoal \? messengerGoalExitReply\(calledShapedReplyText\) : screenShapedReplyText/);
+  assert.match(fallback, /const forcedScreenGiveUp = !forcedMessengerGoal && decideForcedScreenGiveUp\(\{/);
 });
