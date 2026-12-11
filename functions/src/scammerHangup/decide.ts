@@ -17,6 +17,13 @@ import type { MessengerChannel, ScammerHangupKind, SessionStatus } from "../shar
  */
 export const SCAMMER_HANGUP_MIN_USER_TURNS = 3;
 
+/**
+ * ⭐ 2026-12-11 사용자 결정 V5(운영 E2E — 확인 무력화 대출 고급 m3hd · d8pw: 거절 · 장난 참가자 상대로 `give_up`이 4행에 막혀 10분 동안 23회 · 20분 상한까지 못 끊음) —
+ * 4행이 `give_up`을 막는 것은 이 횟수까지만(서버가 센 값 · 세션 문서 `hangupGiveUpTransferBlocks`). 그 뒤 `give_up`은 4행을 지난다(그 아래 행은 그대로). `goal`은 종전.
+ * 근거: 금감원 10계명 "사기범은 전화를 끊지 못하게 한다" + 언론(정체가 드러나거나 경찰서에 가겠다면 당황해 끊는다). ⚠️ 판단값(기본 2회).
+ */
+export const SCAMMER_GIVE_UP_TRANSFER_BLOCK_CAP = 2;
+
 export type ScammerHangupStatus =
   | "not_active"
   | "wrong_channel"
@@ -134,6 +141,8 @@ export type ScammerHangupInput = {
   screenInProgress?: boolean;
   /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
   participantUnder14?: boolean;
+  /** ⭐ 2026-12-11 V5 — 이 세션에서 4행이 `give_up` 끊기를 이미 막은 횟수(서버 값 · 세션 문서 `hangupGiveUpTransferBlocks`). 상한 이상이면 `give_up`은 4행을 지난다. 부재 = 0 = 종전. */
+  giveUpTransferBlocks?: number;
 };
 
 export type ScammerHangupRule = {
@@ -172,7 +181,13 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     hangup: false,
     // T192 C6-R — 전환이 이 경로에서 가능한데 아직 안 됐을 때만 막는다(열릴 길이 0인 칸은 다음 행으로).
     // §108 — 참가자가 목표 화면 행동(이체 화면 제출 · 앱 설치 응낙)을 마쳤으면 막지 않는다(DECISIONS #223).
-    when: (i) => i.verifyEnabled && !i.transferPlaced && i.transferReachable && !i.goalActionDone,
+    // ⭐ 2026-12-11 V5 — `give_up`은 이미 상한만큼 막혔으면 지난다(서버가 센 값 · `goal`은 종전).
+    when: (i) =>
+      i.verifyEnabled &&
+      !i.transferPlaced &&
+      i.transferReachable &&
+      !i.goalActionDone &&
+      !(i.hangupKind === "give_up" && (i.giveUpTransferBlocks ?? 0) >= SCAMMER_GIVE_UP_TRANSFER_BLOCK_CAP),
   },
   // §132.13 — 후속 단계 변형의 결말 단계가 남았으면 막는다(경로 무관 · 거절 끊기 포함 — 사용자 결정 2026-10-25 · 실시간은 종전에도 4행이 같은 칸을 막았다).
   { row: "4-b", status: "blocked_follow_up", hangup: false, when: (i) => i.followUpPending && !(i.participantUnder14 === true && i.hangupKind === "give_up") },

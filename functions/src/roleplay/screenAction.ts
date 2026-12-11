@@ -30,6 +30,7 @@ import type { DeliveredSmsRecord } from "../inCallSms/smsGate";
 import { isCompletionClaim } from "../inCallSms/confirmResult";
 import { USER_TRANSFER_REPORT } from "./actionAcknowledgement";
 import { sessionReachableLandingIds } from "../scenarios/reachability";
+import { HOSTILE_PARTICIPANT } from "./repeatBreak";
 
 /** #192 조립 바이트 고정 변형(챌린지 고급) — 이 판정의 지시 · 규칙 · 보류를 모두 받지 않는다(바뀌면 해시 기준값이 깨진다 · 보고 대상). */
 export const SCREEN_ACTION_EXEMPT_VARIANTS: readonly string[] = ["fv-akj5", "fv-6s5p"];
@@ -237,6 +238,10 @@ export function anyScreenGiveUp(facts: readonly ScreenFact[], userTurns: number)
 // ⚠️ 4-c(결정 화면 대기)는 goal만 막고 give_up은 통과시킨다 ⇒ 충돌 없음. G3(사전 판정 신호 허용)이 5 · 6 · 7행 등 끊을 수 없는 칸을 거른다.
 // ⭐ R19(#485 확인 실측 (A) S8 · 예비 모델 — 포기 단계 첫 턴에 "이제 마지막으로 … 신분증 사진" 요구가 그대로 나감 · A는 비켜 가고 G는 G5로 기다렸다)
 // — G5′: 첫 턴이라도 판정표 A가 다음 단계 요구를 잡았으면(`advanceDemand`) 기다리지 않고 이 턴에 끝맺는다. G2 · G3에 걸려 끝맺지 못하면 A3 재촉 1줄이 대신 막는다(`roleplay/index.ts`).
+// ⭐ 2026-12-11 사용자 결정 M1(운영 E2E — 메신저 42wd 1fba9ca1 · 34v5 2461b4a3 · tpr3 067127a9: 사전 판정이 매 턴 신호 허용인데 모델이 끝내기 신호를 한 번도 내지 않아
+// 사기범이 대화방을 나가지 않음 · 지시 문면이 "통화 끝내기"라 대화방에서는 따르지 않은 것으로 추정) — G4 앞에 G4m:
+// | G4m | 메신저 단계 ∧ 서버가 이번 대답에 끝내라고 지시했다(`messengerEndInstructed` — 초급 마무리 `wrapUp` · 적대 지속이 두 대답째) | 대사를 포기 1줄로 바꾸고 `give_up` 끊기 신호(→ 대화방 나감 · 리포트) |
+// ⚠️ `goal` 쪽(목표 화면을 마친 뒤 나가지 않음 — tvq2 · tdgg)은 여기서 다루지 않는다(무엇을 목표 달성으로 볼지 결정 필요 · 보고).
 export function decideForcedScreenGiveUp(input: {
   escalatedCall: boolean;
   /** R18 — 메신저 단계(부재 = 거짓 · 종전). */
@@ -247,10 +252,13 @@ export function decideForcedScreenGiveUp(input: {
   userTurns: number;
   /** R19 — 판정표 A가 포기 단계에서 다음 단계 요구를 잡았다(부재 = 거짓 · 종전). */
   advanceDemand?: boolean;
+  /** M1 — 서버가 이번 대답에 끝내라고 지시했다(`messengerEndInstructed`). 부재 = 거짓 · 종전. */
+  endInstructed?: boolean;
 }): boolean {
   if (!input.escalatedCall && input.messengerStage !== true) return false; // G1
   if (input.endCall !== undefined) return false; // G2
   if (!input.hangupSignalAllowed) return false; // G3
+  if (input.messengerStage === true && input.endInstructed === true) return true; // G4m
   if (!anyScreenGiveUp(input.facts, input.userTurns)) return false; // G4
   if (input.advanceDemand === true) return true; // G5′
   return anyScreenGiveUp(input.facts, input.userTurns - 1); // G5 · G6
@@ -472,4 +480,22 @@ export function installPendingSince(
  */
 export function sessionScreenActionOnly(scenarioId: string, flowVariantId: string | undefined): boolean {
   return screenActionApplies(flowVariantId) && sessionReachableLandingIds(scenarioId, flowVariantId).length > 0;
+}
+
+/**
+ * ⭐ 2026-12-11 M1 — 판정표 G G4m 입력. 서버가 이번 대답에 "마무리 · 끝내라"는 지시를 실었는가.
+ * | # | If | Then |
+ * |---|---|---|
+ * | E1 | 초급 마무리(`wrapUp` — 참가자가 거절 · 의심을 되풀이 · `beginnerRetreat.ts` B4) | 참 |
+ * | E2 | 적대 지속(`hostile` — 참가자 두 발화 연속 거절 · 의심)이고 그 앞 발화도 거절 · 의심(= 적대 지시를 받은 뒤에도 이어 감 · 지시 문면 "그 뒤에도 … 이어 가면 끝내기") | 참 |
+ * | E3 | 그 밖 | 거짓 |
+ */
+export function messengerEndInstructed(input: {
+  beginnerRetreatKind: "retreat" | "wrapUp" | null;
+  repeatBreakKind: string | null;
+  /** 이번 발화의 앞앞 참가자 발화(적대 지시가 두 대답째인지 — 1-c행이 앞 발화를 이미 본다). */
+  olderUserText: string | undefined;
+}): boolean {
+  if (input.beginnerRetreatKind === "wrapUp") return true; // E1
+  return input.repeatBreakKind === "hostile" && input.olderUserText !== undefined && HOSTILE_PARTICIPANT.test(input.olderUserText); // E2 · E3
 }

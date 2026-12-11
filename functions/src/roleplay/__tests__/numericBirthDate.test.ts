@@ -101,7 +101,8 @@ test("[ND3] 폴백 끊기 판정 — under14면 발화 1회째도 사전 판정�
 test("[ND3 배선] sendMessage — 판독 결과가 끊기 사실에 · 승인되면 세션 끝(레그 끝 · 메신저 복귀 아님) · 직전 사기범 대사 · 이번 턴 원문", () => {
   const src = read("functions", "src", "roleplay", "index.ts");
   assert.match(src, /\.\.\.\(participantReading\.under14 \? \{ participantUnder14: true \} : \{\}\),/);
-  assert.match(src, /const under14End = hangupAccepted && participantReading\.under14;/);
+  // 2026-12-11 V3 — 다통화 변형(fv-j7cr · fv-k3dn) 레그 give_up 승인도 같은 길(세션 끝).
+  assert.match(src, /const under14End = \(hangupAccepted && participantReading\.under14\) \|\| giveUpLegEnd;/);
   assert.match(src, /const legEnded = hangupAccepted && legScope !== undefined && !under14End;/);
   assert.match(src, /const hangupEnded = hangupAccepted && \(!escalatedCall \|\| under14End\);/);
   assert.match(src, /const hangupToMessenger = hangupAccepted && escalatedCall && !under14End;/);

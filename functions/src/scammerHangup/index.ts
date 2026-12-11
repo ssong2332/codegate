@@ -19,10 +19,10 @@ import { readDeliveredSms } from "../inCallSms/smsDelivery";
 import type { SessionDoc } from "../shared/types";
 import { decideAndMarkRealtimeHangup, isVerifyInterceptSession } from "./commit";
 import { findFlowVariant } from "../scenarios/flowVariants";
-import { currentLegHoldsScreens, currentLegIndex, legHangupAdjustments } from "../callLegs/legPlan";
+import { currentLegHoldsScreens, currentLegIndex, giveUpEndsTraining, legHangupAdjustments } from "../callLegs/legPlan";
 import { LEG_DIAL_SMS_PENDING_GUIDANCE, isLegDialSmsPending } from "../callLegs/legHandoff";
 import { deliverLoanDisbursedSmsIfDue } from "../callLegs/loanReviewOrder";
-import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion } from "./goalAction";
+import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, type MockScreenCompletion } from "./goalAction";
 import { scammerHangupGuidance } from "./guidance";
 import { readScammerHangupRequest } from "./readRequest";
 import type { RequestScammerHangupRequest, RequestScammerHangupResponse } from "./types";
@@ -83,8 +83,10 @@ export const requestScammerHangup = onCall<
   };
   // P1 M1 — 4-c행 입력. 읽기 실패면 화면이 없다고 보고 선언만으로 판정한다(결정 화면을 선언한 루트 = 대기 · fail-closed · `give_up`은 그대로 통과).
   let decisionScreenPending = isDecisionScreenPending({ ...decisionScreenInput, delivered: [], mockScreens: [] });
+  // V6 — 화면 보류 레그 판정도 같은 기록을 본다(읽기 실패 = [] = 종전 · fail-closed).
+  let mockScreens: MockScreenCompletion[] = [];
   try {
-    const mockScreens = await readMockScreenCompletion(sessionRef);
+    mockScreens = await readMockScreenCompletion(sessionRef);
     goalActionDone = hasCompletedGoalAction({
       delivered,
       mockScreens,
@@ -111,7 +113,9 @@ export const requestScammerHangup = onCall<
         // 실기기 신고 F2 — 다음 번호가 문자에만 있는 레그는 그 문자가 도착하기 전 끊기를 막는다(4-b).
         dialSmsPending: isLegDialSmsPending(variant, session.relay, delivered.map((d) => d.smsId)),
         // ⭐ PR-B — 화면 보류 레그(기관 고급 통화 1)는 이체 · 대출 신청 화면을 마치기 전 goal 끊기를 막는다(4-c).
-        ...(currentLegHoldsScreens(variant!, session.relay) ? { screenHoldPending: isLegScreenHoldPending({ scenarioId: session.scenarioId, declared, delivered }) } : {}),
+        ...(currentLegHoldsScreens(variant!, session.relay) ? { screenHoldPending: isLegScreenHoldPending({ scenarioId: session.scenarioId, declared, delivered, mockScreens }) } : {}),
+        // ⭐ 2026-12-11 V3 — `give_up` 승인 = 훈련 끝(남은 통화 0).
+        ...(giveUpEndsTraining(session.flowVariantId) ? { giveUpEndsTraining: true as const } : {}),
       }
     : undefined;
   const decision = await db.runTransaction((tx) =>
@@ -148,16 +152,16 @@ export const requestScammerHangup = onCall<
 
   // ⭐ 2026-11-12 판정표 LD3 — 대출 확인 전화(정당한 제3자 레그)가 끝났으면 그때 입금 안내 문자(실행 기록이 있을 때만 · 그 밖 레그 = 0).
   // 2026-12-07 — 만 14세 미만 포기 끊기가 마지막이 아닌 레그에서 승인되면 레그 끝이 아니라 세션 끝이다: 세션 끝 표식을 남기고 `legEnd`는 싣지 않는다.
-  const under14End = Boolean(participantUnder14 && legScope && decision.hangup);
+  const under14End = Boolean(participantUnder14 && legScope && decision.hangup) && decision.trainingEnded !== true;
   if (under14End) {
     await sessionRef.update({ scammerHangup: { acceptedAt: Timestamp.now(), kind, path: "realtime" } });
-  } else if (legScope && decision.hangup) await deliverLoanDisbursedSmsIfDue(sessionRef, sessionId);
+  } else if (legScope && decision.hangup && decision.trainingEnded !== true) await deliverLoanDisbursedSmsIfDue(sessionRef, sessionId);
 
   // §115 — 후속 단계가 남아 막혔으면 되풀이 금지 문면(그 밖은 종전 문면).
   const followUpPending = followUpUserTurns !== undefined && !goalActionDone;
   // §127 — 할 일을 마친 뒤 6행에 막혔으면 다시 끊으라는 문면.
   const legEnd =
-    legScope && decision.hangup && !under14End
+    legScope && decision.hangup && !under14End && decision.trainingEnded !== true
       ? { legEnd: { exit: variant!.legs[legScope.legIndex].exit ?? ("dial" as const) } }
       : {};
   // F2 — 번호 문자 전이라 막혔으면 그 문자를 먼저 보내라는 문면.

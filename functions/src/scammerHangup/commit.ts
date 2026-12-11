@@ -20,7 +20,10 @@ import { isEscalatedVoiceCall } from "../roleplay/escalatedCall";
 export type HangupDocSnapshot = { exists: boolean; data(): unknown };
 export type HangupTransaction<Ref> = {
   get(ref: Ref): Promise<HangupDocSnapshot>;
-  update(ref: Ref, data: { scammerHangup: ScammerHangupMarker } | { relay: NonNullable<SessionDoc["relay"]> }): unknown;
+  update(
+    ref: Ref,
+    data: { scammerHangup: ScammerHangupMarker } | { relay: NonNullable<SessionDoc["relay"]> } | { hangupGiveUpTransferBlocks: number },
+  ): unknown;
 };
 
 /**
@@ -35,6 +38,8 @@ export type HangupLegScope = {
   dialSmsPending?: boolean;
   /** ⭐ PR-B — 화면 보류 레그(`holdUntilScreens`)의 화면이 남았다(`goalAction.ts` `isLegScreenHoldPending`) → 4-c행. 부재 = 거짓(종전). */
   screenHoldPending?: boolean;
+  /** ⭐ 2026-12-11 V3 — 이 변형은 `give_up` 승인 = 훈련 끝(`callLegs/legPlan.ts` `giveUpEndsTraining`). 참이고 사유가 `give_up`이면 레그 끝 대신 세션 끝 표식을 쓴다. 부재 = 종전. */
+  giveUpEndsTraining?: true;
 };
 
 /** 클라 주장값(OQ-A120 — S5b와 같은 등급). T192 C3: 하한 입력이 사기범 턴에서 사용자 발화로 바뀌었다(§79.19 (2) 8). */
@@ -80,9 +85,11 @@ export async function decideAndMarkRealtimeHangup<Ref>(
   followUpPending: boolean,
   /** P1 M1 — 4-c행 입력(`goalAction.ts` `isDecisionScreenPending` · 핸들러가 트랜잭션 밖에서 계산 · 읽기 실패 = 선언대로 대기). */
   decisionScreenPending: boolean,
-): Promise<ScammerHangupDecision> {
+): Promise<ScammerHangupDecision & { trainingEnded?: true }> {
   const smsAwaitingUser = isSmsAwaitingUser(delivered, claims.userTurns);
   const legScope = refs.legScope;
+  // V3 — 마지막이 아닌 레그의 `give_up` 승인이 훈련 끝인가(그러면 `relay.legEnded` 대신 세션 끝 표식 — 다음 레그 시작은 `planLegStart` 3행이 거절한다).
+  const endsTraining = legScope?.giveUpEndsTraining === true && claims.kind === "give_up";
   const sessionSnap = await tx.get(refs.session);
   const session = (sessionSnap.exists ? sessionSnap.data() : undefined) as SessionDoc | undefined;
   if (session === undefined) {
@@ -138,7 +145,8 @@ export async function decideAndMarkRealtimeHangup<Ref>(
     pendingInstruction: claims.pendingInstruction,
     smsAwaitingUser,
     limitReached: false,
-    alreadyAccepted: legScope ? session.relay?.legEnded === legScope.legIndex : Boolean(session.scammerHangup),
+    // V3 — 레그에서도 세션 끝 표식이 있으면 이미 승인(훈련 끝).
+    alreadyAccepted: legScope ? session.relay?.legEnded === legScope.legIndex || Boolean(session.scammerHangup) : Boolean(session.scammerHangup),
     // §79.18 (1) — 서버 값만(세션 문서 · 카탈로그). 클라 요청에는 이 값이 없다. S7 전에는 항상 undefined.
     relay: resolveHangupRelay(session),
     // A2 ㉢ — 목소리 복제 짧은 통화(메신저에서 넘어온 통화 ∧ `escalationCloneOnly` 시나리오) — 포기 끊기 5행 하한 예외.
@@ -148,12 +156,18 @@ export async function decideAndMarkRealtimeHangup<Ref>(
     ...(claims.participantSilent ? { participantSilent: true } : {}),
     ...(claims.screenInProgress ? { screenInProgress: true } : {}),
     ...(claims.participantUnder14 ? { participantUnder14: true } : {}),
+    // ⭐ 2026-12-11 V5 — 4행이 `give_up`을 이미 막은 횟수(서버가 센 값 · 클라 주장값 아님).
+    giveUpTransferBlocks: session.hangupGiveUpTransferBlocks ?? 0,
   });
+  // V5 — 4행이 `give_up`을 막았으면 같은 트랜잭션에서 센다(상한에 닿으면 다음 `give_up`은 4행을 지난다).
+  if (decision.row === "4" && claims.kind === "give_up") {
+    tx.update(refs.session, { hangupGiveUpTransferBlocks: (session.hangupGiveUpTransferBlocks ?? 0) + 1 });
+  }
   if (decision.status === "accepted") {
     // §142 — 마지막이 아닌 레그의 승인 = 레그 끝 기록(세션 끝 표식 0 · 다음 레그는 `startCallLeg`). write 지점은 여전히 한 곳.
     tx.update(
       refs.session,
-      legScope
+      legScope && !endsTraining
         ? {
             relay: {
               ...(session.relay ?? {}),
@@ -166,5 +180,7 @@ export async function decideAndMarkRealtimeHangup<Ref>(
         : { scammerHangup: { acceptedAt, kind: claims.kind, path: "realtime" } },
     );
   }
-  return decision;
+  // V3 — 레그 안에서 세션 끝 표식으로 끝났으면(이번 승인 · 이미 있는 표식) 호출부는 `legEnd`를 싣지 않는다(훈련 끝 → 리포트).
+  const trainingEnded = legScope !== undefined && decision.hangup && (decision.status === "accepted" ? endsTraining : Boolean(session.scammerHangup));
+  return trainingEnded ? { ...decision, trainingEnded: true } : decision;
 }

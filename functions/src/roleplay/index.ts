@@ -21,6 +21,7 @@ import {
   buildLegRejoinContext,
   currentLegHoldsScreens,
   currentLegIndex,
+  giveUpEndsTraining,
   legHangupAdjustments,
   legStartUserTurns,
   resolveSessionCallLeg,
@@ -45,6 +46,7 @@ import {
   inCallScreenFacts,
   anyScreenGiveUp,
   decideForcedScreenGiveUp,
+  messengerEndInstructed,
   decideStageAdvanceGate,
   stageHoldReply,
   screenGiveUpReply,
@@ -73,7 +75,7 @@ import {
 } from "../inCallSms/smsGate";
 import type { DeliveredSmsRecord } from "../inCallSms/smsGate";
 import { deliverSmsThroughGate, firestoreSmsStore, readDeliveredSms, readMockScreenRecords } from "../inCallSms/smsDelivery";
-import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, saidTransferDone } from "../scammerHangup/goalAction";
+import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, saidTransferDone, type MockScreenCompletion } from "../scammerHangup/goalAction";
 import { FALLBACK_GOAL_WRAP_UP_INSTRUCTION } from "../scammerHangup/guidance";
 import type { SmsDeliveryInput } from "../inCallSms/smsDelivery";
 import { findVerifyInterceptItem } from "../scenarios/verifyIntercept";
@@ -519,8 +521,10 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     };
     // P1 M1 — 4-c행 입력. 읽기 실패면 선언만으로 판정한다(결정 화면을 선언한 루트 = 대기 · `give_up` 신호는 그대로 통과).
     let decisionScreenPending = isDecisionScreenPending({ ...decisionScreenInput, delivered: [], mockScreens: [] });
+    // V6 — 화면 보류 레그 판정도 같은 기록을 본다(읽기 실패 = [] = 종전 · fail-closed).
+    let mockScreens: MockScreenCompletion[] = [];
     try {
-      const mockScreens = await readMockScreenCompletion(sessionRef);
+      mockScreens = await readMockScreenCompletion(sessionRef);
       goalActionDone = hasCompletedGoalAction({
         delivered: smsDeliveredLoaded ? smsDelivered : [],
         mockScreens,
@@ -608,7 +612,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
             followUpPending: isLegDialSmsPending(legVariant, session.relay, smsDelivered.map((d) => d.smsId)),
             // ⭐ PR-B — 화면 보류 레그는 그 레그 화면을 마치기 전 goal 끊기를 막는다(실시간과 같은 판정 · 도착 기록을 못 읽었으면 대기).
             decisionScreenPending: legScope.holdUntilScreens
-              ? isLegScreenHoldPending({ scenarioId: session.scenarioId, declared: smsDeclared, delivered: smsDeliveredLoaded ? smsDelivered : [] })
+              ? isLegScreenHoldPending({ scenarioId: session.scenarioId, declared: smsDeclared, delivered: smsDeliveredLoaded ? smsDelivered : [], mockScreens })
               : false,
             alreadyAccepted: session.relay?.legEnded === legScope.legIndex,
             turnsSinceCallEntry: legScope.turnsSinceLegStart,
@@ -1179,6 +1183,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       userTurns: userTurnsNow,
       // R19 G5′ — 포기 단계 첫 턴이라도 다음 단계 요구를 꺼냈으면 이 턴에 끝맺는다.
       advanceDemand: advanceGate.blocked && advanceGate.giveUpStage,
+      // M1 G4m — 메신저 단계에서 서버가 끝내라고 지시한 대답(초급 마무리 · 적대 지속 두 대답째)인데 신호가 없으면 대화방을 나간다.
+      endInstructed: messengerEndInstructed({ beginnerRetreatKind, repeatBreakKind, olderUserText: storedHistory.filter((m) => m.role === "user").at(-2)?.textMasked }),
     });
     if (forcedScreenGiveUp) logger.info("[R14 · R18] 포기 단계 서버 끝맺음", { sessionId, channel: session.channel ?? "voice", userTurns: userTurnsNow });
     const endCallSignal = forcedScreenGiveUp ? ("give_up" as const) : giveUpCheck.endCall;
@@ -1443,7 +1449,10 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // (`session/callReturn.ts` `decideCallReturn`). 처음부터 통화인 세션은 종전(같은 트랜잭션에서 종료).
       // §142(PR-3) — 마지막이 아닌 레그의 끊기 = 레그 끝(세션 계속 · 표식 대신 `relay.legEnded`). 화면이 다음 통화(다이얼 · 연결)를 연다.
       // 2026-12-07 — 만 14세 미만 포기 끊기는 레그 끝 · 메신저 복귀가 아니라 세션 끝이다(Live `participantUnder14`와 같은 결과 — 훈련 종료 → 리포트).
-      const under14End = hangupAccepted && participantReading.under14;
+      // ⭐ 2026-12-11 V3 — 이 다통화 변형(`giveUpEndsTraining`)의 마지막이 아닌 레그 `give_up` 승인도 훈련 끝(남은 통화 0 · 실시간 `commit.ts`와 같은 결과).
+      const giveUpLegEnd =
+        hangupAccepted && legScope !== undefined && hangupEffect.end && hangupEffect.kind === "give_up" && giveUpEndsTraining(session.flowVariantId);
+      const under14End = (hangupAccepted && participantReading.under14) || giveUpLegEnd;
       const legEnded = hangupAccepted && legScope !== undefined && !under14End;
       const hangupEnded = hangupAccepted && (!escalatedCall || under14End);
       const hangupToMessenger = hangupAccepted && escalatedCall && !under14End;

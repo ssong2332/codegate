@@ -138,7 +138,8 @@ test("[§79.5 배선] 콜러블은 트랜잭션 안에서 판정한다 · 세션
     assert.ok(!src.includes(forbidden), `index.ts에 \`${forbidden}\`가 있다 — 이 콜러블은 세션을 끝내지 않고 시크릿을 쓰지 않는다`);
   }
   const commit = stripComments(readFileSync(path.resolve(__dirname, "../../../src/scammerHangup/commit.ts"), "utf8"));
-  assert.equal(commit.split("tx.update(").length - 1, 1, "commit.ts의 write 지점은 표식 1곳뿐이어야 한다");
+  // 2026-12-11 V5 — 4행 give_up 막힘 카운터 write 1곳이 더해졌다(표식 · 레그 끝 1곳 + 카운터 1곳).
+  assert.equal(commit.split("tx.update(").length - 1, 2, "commit.ts의 write 지점은 표식 1곳 + V5 카운터 1곳뿐이어야 한다");
 });
 
 // ── T192 C3 — 6행 서버 항(문자 대기 · §79.19 (4) · G554) · 판독 순서(G558) ────────────────────────────
