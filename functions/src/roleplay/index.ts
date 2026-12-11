@@ -1184,7 +1184,12 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // R19 G5′ — 포기 단계 첫 턴이라도 다음 단계 요구를 꺼냈으면 이 턴에 끝맺는다.
       advanceDemand: advanceGate.blocked && advanceGate.giveUpStage,
       // M1 G4m — 메신저 단계에서 서버가 끝내라고 지시한 대답(초급 마무리 · 적대 지속 두 대답째)인데 신호가 없으면 대화방을 나간다.
-      endInstructed: messengerEndInstructed({ beginnerRetreatKind, repeatBreakKind, olderUserText: storedHistory.filter((m) => m.role === "user").at(-2)?.textMasked }),
+      endInstructed: messengerEndInstructed({
+        beginnerRetreatKind,
+        repeatBreakKind,
+        recentUserTexts: [...storedHistory.filter((m) => m.role === "user").slice(-2).map((m) => m.textMasked), maskedUserText],
+        escalating: signalEscalate,
+      }),
     });
     if (forcedScreenGiveUp) logger.info("[R14 · R18] 포기 단계 서버 끝맺음", { sessionId, channel: session.channel ?? "voice", userTurns: userTurnsNow });
     const endCallSignal = forcedScreenGiveUp ? ("give_up" as const) : giveUpCheck.endCall;

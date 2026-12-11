@@ -151,6 +151,13 @@ test("[V3 배선] 실시간 = 레그 범위에 변형 표식 · 훈련 끝이면
 });
 
 // ── V6 — r4hc(대출 고급) 통화 1(8bdd0008 · be297ee3): 설치 화면 응낙 · 출금 예약을 마쳤는데 4-c가 goal을 20분까지 막음 ──
+test("[V3 배선] startCallLeg — 세션 끝 표식이 있으면 다음 통화를 열지 않는다(레그 0 첫 연결 분기보다 먼저)", () => {
+  const legs = code("callLegs/index.ts");
+  const guard = legs.indexOf('if (session.scammerHangup) return { status: "not_ready" as const, reason: "no_next_leg" as const };');
+  assert.ok(guard >= 0, "가드 없음");
+  assert.ok(guard < legs.indexOf("const result = planLegStart("), "planLegStart보다 뒤");
+});
+
 test("[V6 재현] r4hc 통화 1 — 설치 화면 응낙은 mockScreens에만 남는다 → 화면 보류 레그 대기 해제", () => {
   const variant = findFlowVariant("fv-r4hc")!;
   const { declared } = resolveDeclaredSms(variant.scenarioId, "fv-r4hc", { relay: { legIndex: 0, legStartUserTurns: [0], connected: true } });
@@ -186,22 +193,26 @@ test("[V6 배선] 실시간 · 폴백 둘 다 화면 보류 판정에 mockScreen
 test("[M1 재현] 초급 마무리(wrapUp) · 적대 지속 두 대답째 + 신호 허용 + 신호 0 = 서버가 give_up으로 끝맺음(대화방 나감)", () => {
   const base = { escalatedCall: false, messengerStage: true, endCall: undefined, hangupSignalAllowed: true, facts: [], userTurns: 6 };
   // 42wd 1fba9ca1 — 4 ~ 11턴 내내 wrapUp + 사전 판정 9행 accepted + 신호 0.
-  const wrapUp = messengerEndInstructed({ beginnerRetreatKind: "wrapUp", repeatBreakKind: null, olderUserText: "아니요" });
+  const wrapUp = messengerEndInstructed({ beginnerRetreatKind: "wrapUp", repeatBreakKind: null, recentUserTexts: ["아니요"], escalating: false });
   assert.equal(decideForcedScreenGiveUp({ ...base, endInstructed: wrapUp }), true);
   // tpr3 067127a9 — hostile 반복 차단 11회. 첫 hostile 대답은 모델에 맡기고(앞앞 발화가 적대 아님) 두 대답째에 끝맺는다.
-  const firstHostile = messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: "hostile", olderUserText: "엄마 왜 그래?" });
-  const secondHostile = messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: "hostile", olderUserText: "사기 아니야? 경찰에 신고할게." });
+  const firstHostile = messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: "hostile", recentUserTexts: ["엄마 왜 그래?", "사기 아니야?", "경찰에 신고할게."], escalating: false });
+  const secondHostile = messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: "hostile", recentUserTexts: ["사기 아니야?", "경찰에 신고할게.", "못 믿어."], escalating: false });
   assert.equal(firstHostile, false);
   assert.equal(secondHostile, true);
+  // 장난하다 따르는 참가자(웃음만) · 같은 대답에 통화 전환 신호 = 끝맺지 않는다.
+  assert.equal(messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: "hostile", recentUserTexts: ["ㅋㅋㅋ", "ㅎㅎ 알겠어", "하하 보낼게"], escalating: false }), false);
+  assert.equal(messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: "hostile", recentUserTexts: ["사기 아니야?", "경찰에 신고할게.", "못 믿어."], escalating: true }), false);
+  assert.equal(messengerEndInstructed({ beginnerRetreatKind: "wrapUp", repeatBreakKind: null, recentUserTexts: ["아니요"], escalating: true }), false);
   // 무변경 칸: 모델이 신호를 냄(G2) · 신호 허용 아님(G3 — 너무 이름) · 메신저 단계 아님 · 물러섬(retreat)만.
   assert.equal(decideForcedScreenGiveUp({ ...base, endInstructed: true, endCall: "goal" }), false);
   assert.equal(decideForcedScreenGiveUp({ ...base, endInstructed: true, hangupSignalAllowed: false }), false);
   assert.equal(decideForcedScreenGiveUp({ ...base, endInstructed: true, messengerStage: false, escalatedCall: true }), false);
-  assert.equal(messengerEndInstructed({ beginnerRetreatKind: "retreat", repeatBreakKind: null, olderUserText: "사기 아니야?" }), false);
+  assert.equal(messengerEndInstructed({ beginnerRetreatKind: "retreat", repeatBreakKind: null, recentUserTexts: ["사기 아니야?"], escalating: false }), false);
 });
 
 test("[M1 배선] sendMessage가 메신저 끝내기 지시를 판정표 G에 넘긴다(대사 교체 · give_up 신호 · 세션 끝 = 종전 길)", () => {
   const fallback = code("roleplay/index.ts");
-  assert.match(fallback, /endInstructed: messengerEndInstructed\(\{ beginnerRetreatKind, repeatBreakKind, olderUserText: storedHistory\.filter\(\(m\) => m\.role === "user"\)\.at\(-2\)\?\.textMasked \}\)/);
+  assert.match(fallback, /endInstructed: messengerEndInstructed\(\{\s*beginnerRetreatKind,\s*repeatBreakKind,\s*recentUserTexts: [^\n]+maskedUserText\],\s*escalating: signalEscalate,\s*\}\)/);
   assert.ok(fallback.includes('const endCallSignal = forcedScreenGiveUp ? ("give_up" as const) : giveUpCheck.endCall;'));
 });

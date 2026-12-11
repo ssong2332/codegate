@@ -487,15 +487,21 @@ export function sessionScreenActionOnly(scenarioId: string, flowVariantId: strin
  * | # | If | Then |
  * |---|---|---|
  * | E1 | 초급 마무리(`wrapUp` — 참가자가 거절 · 의심을 되풀이 · `beginnerRetreat.ts` B4) | 참 |
- * | E2 | 적대 지속(`hostile` — 참가자 두 발화 연속 거절 · 의심)이고 그 앞 발화도 거절 · 의심(= 적대 지시를 받은 뒤에도 이어 감 · 지시 문면 "그 뒤에도 … 이어 가면 끝내기") | 참 |
+ * | E0 | 같은 대답에 통화 전환 신호가 받아들여졌다 | 거짓(전환이 이긴다) |
+ * | E2 | 적대 지속(`hostile`)이고 최근 참가자 세 발화가 모두 거절 · 의심(웃음 토큰만은 제외 — 지시 문면 "그 뒤에도 … 이어 가면 끝내기") | 참 |
  * | E3 | 그 밖 | 거짓 |
  */
 export function messengerEndInstructed(input: {
   beginnerRetreatKind: "retreat" | "wrapUp" | null;
   repeatBreakKind: string | null;
-  /** 이번 발화의 앞앞 참가자 발화(적대 지시가 두 대답째인지 — 1-c행이 앞 발화를 이미 본다). */
-  olderUserText: string | undefined;
+  /** 참가자 발화 최근 3개(앞앞 · 앞 · 이번 — 적대 지시가 두 대답째인지). */
+  recentUserTexts: readonly (string | undefined)[];
+  /** 같은 대답에 통화 전환 신호가 받아들여졌다(전환이 이긴다 — 끝맺지 않는다). */
+  escalating: boolean;
 }): boolean {
+  if (input.escalating) return false; // E0
   if (input.beginnerRetreatKind === "wrapUp") return true; // E1
-  return input.repeatBreakKind === "hostile" && input.olderUserText !== undefined && HOSTILE_PARTICIPANT.test(input.olderUserText); // E2 · E3
+  // E2 — 웃음만(ㅋㅋ · ㅎㅎ · 하하)은 적대로 세지 않는다(장난하다 따르는 참가자를 중간에 끊지 않는다).
+  const hostile = (text: string | undefined) => text !== undefined && HOSTILE_PARTICIPANT.test(text.replace(/ㅋ{2,}|ㅎ{2,}|하하+/g, " "));
+  return input.repeatBreakKind === "hostile" && input.recentUserTexts.length >= 3 && input.recentUserTexts.slice(-3).every(hostile); // E2 · E3
 }
