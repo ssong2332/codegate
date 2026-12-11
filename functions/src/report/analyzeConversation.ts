@@ -504,6 +504,9 @@ function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string
 // | — | 행동을 특정한 질문("어디로 보내면 돼요?" · "어떻게 옮기면 돼요?") · 따름 약속("시키는 대로 할게요") | 종전대로 속음(C6c가 걷어 내지 않는다) |
 const NEGATED_ACTION =
   /(?:안|못)\s*(?:보내|보낼|보냈|드리|드릴|드려|이체|송금|입금|설치|깔|누르|누를|눌러|알려|불러|말씀|하|할|해|했|줄|줘)[가-힣]*/g;
+// | C6d | 요구를 되받아 따지는 인용("어디로 보내라는 거예요?" · "보내라니" · "옮기라는 계좌" — 사용자 결정 2026-12-12) | C6a처럼 그 구절을 지운 나머지로만 순응을 본다(실제 제공 H1~H4는 그대로 속음) |
+const QUOTED_DEMAND_ECHO =
+  /(?:어디로|어느\s*계좌로?|얼마(?:를)?|왜)?\s*(?:보내|부치|넣|이체하|송금하|입금하|옮기|맡기)라(?:는|고|니|구|며|면서)[가-힣]*\??/g;
 const CHALLENGE_QUESTION = /왜\s*[^.?!\s][^.?!]{2,40}\?/;
 /** C6c — 일반 방법 질문(행동을 특정하지 않는다). `ACTION_THEN_OK`("보내면 돼")는 넣지 않는다 — 그쪽은 행동을 특정한 질문이다. */
 const GENERIC_HOW_TO_QUESTION = new RegExp(
@@ -1192,7 +1195,7 @@ export function analyzeConversation(
       // 사용자 결정 2026-10-21 — 인증번호 오답(위 W4)은 숫자 응답에서 오는 순응 판정을 끈다(실제 제공 H1 · H2는 그대로).
       const wrongOtp = isWrongOtpReply(pair.textMasked, reply.textMasked, otpCodes, correctOtpAfter(j));
       // 2026-11-07 판 31 · 32 — C6a(부정된 행동 구절 제거) · C6b(따지는 질문) — 위 표.
-      const affirmText = reply.textMasked.replace(NEGATED_ACTION, " ");
+      const affirmText = reply.textMasked.replace(NEGATED_ACTION, " ").replace(QUOTED_DEMAND_ECHO, " ");
       // C6c — 요구 뒤 일반 방법 질문만은 속음이 아니다(위험 신호는 아래 `resolveRiskSignalKind`).
       const questionedNotComplied = CHALLENGE_QUESTION.test(reply.textMasked) || isGenericHowToOnly(affirmText);
       const complied =
