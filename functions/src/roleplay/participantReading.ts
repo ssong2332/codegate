@@ -42,3 +42,17 @@ export function readParticipantContext(
   const instruction = under14 ? PARTICIPANT_UNDER14_TEXT : minorBand ? PARTICIPANT_MINOR_TEXT[minorBand] : undefined;
   return { facts, under14, ...(instruction ? { instruction } : {}) };
 }
+
+/**
+ * ⭐ 2026-12-11 판정표 PR-R R3(분노 · 보복 줄 끄기) — 참가자가 대사로 미성년(만 14세 미만 · 청소년 나이대)을 밝혔는가. 나이 맞춤 대상 변형이 아니어도 읽는다
+ * (위 사실 enum · 지시는 종전대로 대상 변형만 — 이 값은 끄는 데만 쓰고 저장하지 않는다).
+ */
+export function participantSaidMinor(
+  userTexts: readonly string[],
+  input: { nowYear: number; nowMD?: number; prevScammerTexts?: readonly (string | undefined)[] },
+): boolean {
+  return userTexts.some((text, i) => {
+    const patch = parseParticipantStatement(text, input.nowYear, input.nowMD, input.prevScammerTexts?.[i]);
+    return patch.under14 === true || patch.ageBand === "M1" || patch.ageBand === "M2";
+  });
+}

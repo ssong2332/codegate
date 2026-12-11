@@ -66,6 +66,7 @@ test("[읽는 곳] 리포트 · 리플레이는 participantFacts를 읽지 않�
     "realtime/index.ts",
     "realtime/types.ts",
     "roleplay/index.ts", // P3a — 텍스트 폴백 레그 프롬프트도 같은 유효 사실을 쓴다
+    "roleplay/promptAssembly.ts", // 2026-12-11 PR-R — 카드 나이대 판독 함수만 가져온다(`../callLegs/participantFacts` import 경로 글자 · 세션 사실 필드 읽기 0)
     "scenarios/flowVariants.ts",
     "session/cardBalanceFit.ts", // P3a — 청소년 소액 금액(D5) 입력형
     "shared/types.ts",

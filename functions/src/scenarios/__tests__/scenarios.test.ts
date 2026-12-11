@@ -1471,6 +1471,8 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
             fictionalBankName,
             personaCard,
             ...(toolDrivenTiming ? { liveSpeechStyle: true } : {}),
+            // 2026-12-11 PR-R — 이 옵션은 줄을 빼기만 한다(true = 분노 · 보복 줄 0). false 조립본이 상위 집합이라 이것 하나로 그 줄의 인용구까지 스캔된다.
+            participantMinor: false,
           }),
         });
       }

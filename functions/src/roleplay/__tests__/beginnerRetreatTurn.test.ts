@@ -70,7 +70,8 @@ test("[D4 2차] 텍스트 턴 배선 — 판정 결과를 턴 지시에 싣고, 
   const src = fs.readFileSync(path.resolve(__dirname, "../../../src/roleplay/index.ts"), "utf8").replace(/\r\n/g, "\n");
   assert.match(src, /const beginnerRetreatKind =\n\s*turnChoice === "none" && !otpCheckInstruction && !confirmPlan\?\.instruction\n\s*\? decideBeginnerRetreat\(\n\s*difficultyLevel,\n\s*maskedUserText,/);
   assert.match(src, /turnChoice === "none" && !otpCheckInstruction && !confirmPlan\?\.instruction && !beginnerRetreatKind\n\s*\? decideRepeatBreak\(/);
-  assert.match(src, /repeatBreakInstruction\(repeatBreakKind\),\n\s*beginnerRetreatInstruction\(beginnerRetreatKind\),/);
+  // 2026-12-11 PR-R — 반복 차단 바로 뒤에 분노 · 보복 1줄(1-c hostile 턴만 · 초급이면 0)이 붙었다.
+  assert.match(src, /repeatBreakInstruction\(repeatBreakKind\),\n\s*prankRetaliationInstruction,\n\s*beginnerRetreatInstruction\(beginnerRetreatKind\),/);
 });
 
 // ── D4 3차(Edge 재시험 3 · 2026-11-08 · 라이브 main 1d61b7b5) — 지시가 실렸는데도 모델이 확인 차단 · 첫 요구를 냈다 ──
