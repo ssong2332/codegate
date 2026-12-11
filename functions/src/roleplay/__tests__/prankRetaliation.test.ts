@@ -7,11 +7,16 @@ import {
   buildLiveCallSafetyBlock,
   buildSystemPrompt,
   LIVE_CALL_PRANK_RETALIATION_RULE,
+  LIVE_CALL_PRANK_RULE,
+  LIVE_CALL_PRANK_RULE_ANGER,
+  PRANK_ANGER_HOSTILE_LEAD,
+  withPrankAngerLead,
   PRANK_ANGER_PERCENT,
   PRANK_RETALIATION_TEXT,
   prankRetaliationTurnInstruction,
   sessionPrankAnger,
 } from "../promptAssembly";
+import { REPEAT_BREAK_HOSTILE_INSTRUCTION } from "../repeatBreak";
 import { participantSaidMinor, readParticipantContext } from "../participantReading";
 import { PRANK_RETALIATION_LESSON, resolvePrankRetaliationLessons } from "../../report/noticedScam";
 import { SCENARIO_PROMPTS } from "../../scenarios";
@@ -154,6 +159,26 @@ test("[PR-R11] 지시형 문면 — 다음 대답에서 반드시 한 번 · 압
   assert.match(PRANK_RETALIATION_TEXT, /하던 요구와 압박을 멈추고/);
   assert.equal(/화를 내도 된다/.test(PRANK_RETALIATION_TEXT), false, "허용형 0");
   const off = live({ prankAnger: false });
-  assert.equal(off, live({ prankAnger: true }).replace(`${LIVE_CALL_PRANK_RETALIATION_RULE}\n`, ""));
+  assert.equal(off, live({ prankAnger: true }).replace(`${LIVE_CALL_PRANK_RETALIATION_RULE}\n`, "").replace(LIVE_CALL_PRANK_RULE_ANGER, LIVE_CALL_PRANK_RULE));
   assert.equal(off, live({ prankAnger: undefined }), "부재 = 안 화냄");
+});
+
+test("[PR-R12] 화냄 세션만 PK5 비웃음 갈래 제거 · 안 화냄 · 미성년 · 초급은 PK5 바이트 그대로 · 텍스트 1-c 지시에 같은 원칙 1문장", () => {
+  assert.notEqual(LIVE_CALL_PRANK_RULE_ANGER, LIVE_CALL_PRANK_RULE);
+  assert.equal(LIVE_CALL_PRANK_RULE.includes("상대가 너를 비웃거나"), true, "원문에 갈래가 있다(치환 대상 실재)");
+  assert.equal(/비웃거나 기계가/.test(LIVE_CALL_PRANK_RULE_ANGER), false);
+  assert.match(LIVE_CALL_PRANK_RULE_ANGER, /놀리거나 비웃으면 이 줄 대신 바로 아래 줄을 따른다/);
+  assert.equal(/\d|"|끊/.test(LIVE_CALL_PRANK_RULE_ANGER), false);
+  const on = live();
+  assert.ok(on.includes(LIVE_CALL_PRANK_RULE_ANGER) && !on.includes(LIVE_CALL_PRANK_RULE));
+  // 분노 줄 바로 위에 온다("바로 아래 줄").
+  assert.ok(on.includes(`${LIVE_CALL_PRANK_RULE_ANGER}\n${LIVE_CALL_PRANK_RETALIATION_RULE}`));
+  for (const o of [{ prankAnger: false }, { prankAnger: undefined }, { participantMinor: true }, { difficultyLevel: "beginner" }, { personaCard: [{ key: "birthYear", value: `${thisYear - 15}년생` }] }]) {
+    const p = live(o);
+    assert.equal(p.split(LIVE_CALL_PRANK_RULE).length - 1, 1, JSON.stringify(o));
+    assert.equal(p.includes(LIVE_CALL_PRANK_RULE_ANGER), false, JSON.stringify(o));
+  }
+  const led = withPrankAngerLead(REPEAT_BREAK_HOSTILE_INSTRUCTION)!;
+  assert.equal(led, `(${PRANK_ANGER_HOSTILE_LEAD}${REPEAT_BREAK_HOSTILE_INSTRUCTION.slice(1)}`);
+  assert.match(read("roleplay/index.ts"), /prankRetaliationInstruction \? withPrankAngerLead\(repeatBreakInstruction\(repeatBreakKind\)\) : repeatBreakInstruction\(repeatBreakKind\),\s*prankRetaliationInstruction,/);
 });

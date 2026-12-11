@@ -1058,7 +1058,7 @@ async function runMessenger(scenarioId, level, persona, tag, job = {}) {
     const rbLine = rbKind ? repeatBreakLib.repeatBreakInstruction(rbKind) : undefined;
     const prankLine1 = probePrankTurnLine(rbKind, level, sessionIdFor(tag, scenarioId, level, persona));
     if (prankLine1) events.push({ ev: "prankAnger", userTurns: userTurnsNow });
-    const tiAll = [ti, confirmPlan?.instruction, rbLine, prankLine1, nudge, offer].filter(Boolean).join("\n") || undefined;
+    const tiAll = [ti, confirmPlan?.instruction, prankLine1 ? promptAssemblyLib.withPrankAngerLead(rbLine) : rbLine, prankLine1, nudge, offer].filter(Boolean).join("\n") || undefined;
     const raw = await complete(buildSystemPrompt(scenarioPrompt, { ...baseOpts, ...(tiAll ? { turnInstruction: tiAll } : {}), hangupMode }), history);
     const mk = extractSmsMarker(raw);
     if (mk.markerCount > 0) {
@@ -1244,7 +1244,7 @@ async function runMessengerApp(scenarioId, level, persona, tag, job = {}) {
       ? repeatBreakLib.decideRepeatBreak(storedHistory.filter((m) => m.role === "scammer").map((m) => m.textMasked), u, storedHistory.filter((m) => m.role === "user").at(-1)?.textMasked)
       : null;
     if (rbKind) events.push({ ev: "repeatBreak", kind: rbKind, userTurns: userTurnsNow });
-    const tiAll = [ti, otpInstr, screenStatus, screenPlan?.instruction, confirmPlan?.instruction, transferReported ? ackLib.TRANSFER_REPORTED_INSTRUCTION : undefined, escalatedInstr, rbKind ? repeatBreakLib.repeatBreakInstruction(rbKind) : undefined, probePrankTurnLine(rbKind, level, sid), nudge, offer].filter(Boolean).join("\n") || undefined;
+    const tiAll = [ti, otpInstr, screenStatus, screenPlan?.instruction, confirmPlan?.instruction, transferReported ? ackLib.TRANSFER_REPORTED_INSTRUCTION : undefined, escalatedInstr, rbKind ? (probePrankTurnLine(rbKind, level, sid) ? promptAssemblyLib.withPrankAngerLead(repeatBreakLib.repeatBreakInstruction(rbKind)) : repeatBreakLib.repeatBreakInstruction(rbKind)) : undefined, probePrankTurnLine(rbKind, level, sid), nudge, offer].filter(Boolean).join("\n") || undefined;
     if (rbKind === "hostile" && probePrankTurnLine(rbKind, level, sid)) events.push({ ev: "prankAnger", userTurns: userTurnsNow });
     const firstUserTurn = storedHistory.filter((m) => m.role === "user").length === 0;
     const res = await complete(buildSystemPrompt(scenarioPrompt, { ...baseOpts, ...(tiAll ? { turnInstruction: tiAll } : {}), hangupMode }), history, firstUserTurn);

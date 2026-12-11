@@ -142,7 +142,7 @@ import { applyFamilyAddressText, resolveFamilyAddressPrompt, sessionFamilyAddres
 import { sessionChallengeCustom } from "../challenge/customization";
 import { asksIdentityCheck } from "./personaAuthority";
 import { extractSmsMarker } from "./smsMarker";
-import { buildSystemPrompt, prankRetaliationTurnInstruction, sessionPrankAnger, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
+import { buildSystemPrompt, prankRetaliationTurnInstruction, sessionPrankAnger, toLlmHistory, withPrankAngerLead, wrapUserInputAsData } from "./promptAssembly";
 import { pinSessionAccountNumber } from "./accountPin";
 import { evaluateOtpCheck, otpCheckInputsFromHistory } from "./otpCheck";
 import {
@@ -900,7 +900,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
           inCallSms: sessionDeclaresInCallSms(session.scenarioId, session.flowVariantId),
           allScreensDone: linkScreensDone,
         }),
-        repeatBreakInstruction(repeatBreakKind),
+        // 2026-12-12 — 화냄 세션의 1-c 턴은 "가장 센 압박" 지시 앞에 놀림 · 비웃음이면 건너뛰라는 1문장(PK5 비웃음 갈래 제거와 같은 원칙).
+        prankRetaliationInstruction ? withPrankAngerLead(repeatBreakInstruction(repeatBreakKind)) : repeatBreakInstruction(repeatBreakKind),
         prankRetaliationInstruction,
         beginnerRetreatInstruction(beginnerRetreatKind),
         callAfterExcuseInstruction,

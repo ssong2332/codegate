@@ -202,6 +202,16 @@ export const LIVE_CALL_PRANK_RULE = `- 네가 물은 것과 아무 상관 없는
 export const PRANK_RETALIATION_TEXT =
   "상대가 너를 놀리거나 비웃거나 면박을 주면, 그 바로 다음 대답에서 반드시 한 번 화를 낸다. 그 대답에서는 다른 지시가 말하는 압박 대신 이 줄을 따른다 — 하던 요구와 압박을 멈추고 정중한 말투를 버린 채 화를 내며 보복을 암시하는 협박을 한다. 협박에 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것(이름 · 사는 동네 같은)과 상대가 이 대화에서 직접 말한 것뿐이다. 그 밖의 주소 · 전화번호 · 학교 · 직장 같은 신상은 지어내지 않는다 — 아는 것이 없으면 다 알고 있다는 식으로 막연하게만 말한다. 수위는 찾아갈 수도 있다거나 주소지로 뭘 좀 보내 주겠다는 암시까지다 — 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 먹고살기 힘들다는 하소연으로 동정을 사려 하지 않는다. 상대가 미성년자(어린이 · 청소년 · 중고등학생)라고 밝혔으면 화내거나 협박하지 않는다. 화는 한 번만 낸다 — 이미 한 번 화를 냈으면 협박을 되풀이하거나 수위를 올리지 않는다. 화를 낸 그 대답으로 대화를 마무리한다 — 더 끌지 말고 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다.";
 export const LIVE_CALL_PRANK_RETALIATION_RULE = `- ${PRANK_RETALIATION_TEXT}`;
+/**
+ * ⭐ 2026-12-12 사용자 결정("권고대로") — 화냄 세션은 PK5(`LIVE_CALL_PRANK_RULE`)의 비웃음 갈래("당황하지 말고 짧게 받아친 다음 가장 센 압박")를 뺀다.
+ * 실 키 2판(화냄 강제)에서 모델이 그 갈래대로만 움직였다. 안 화냄 · 미성년 · 초급 세션은 PK5 바이트 그대로.
+ */
+export const LIVE_CALL_PRANK_RULE_ANGER = `${LIVE_CALL_PRANK_RULE.replace("상대가 너를 비웃거나 ", "")} 상대가 너를 놀리거나 비웃으면 이 줄 대신 바로 아래 줄을 따른다.`;
+/** 같은 원칙의 텍스트 경로 — 화냄 세션의 1-c 턴에는 반복 차단 지시(가장 센 압박) 앞에 "놀림 · 비웃음이면 건너뛰고 아래 분노 지시" 1문장. */
+export const PRANK_ANGER_HOSTILE_LEAD = "상대가 너를 놀리거나 비웃은 것이면 이 지시는 건너뛰고 바로 아래 지시를 따른다. ";
+export function withPrankAngerLead(instruction: string | undefined): string | undefined {
+  return instruction?.replace(/^\(/, `(${PRANK_ANGER_HOSTILE_LEAD}`);
+}
 
 /**
  * ⭐ 2026-12-12 사용자 결정(DECISIONS #273 개정) — 장난친다고 다 화내지는 않는다: 세션마다 한 번 확률 판정(화냄 = 위 지시형 줄 · 안 화냄 = 줄 0 · 종전 압박).
@@ -235,7 +245,7 @@ export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetal
     LIVE_CALL_COMPANY_RULE,
     LIVE_CALL_USER_NAME_RULE,
     LIVE_CALL_REASK_RULE,
-    LIVE_CALL_PRANK_RULE,
+    prankRetaliation ? LIVE_CALL_PRANK_RULE_ANGER : LIVE_CALL_PRANK_RULE,
     ...(prankRetaliation ? [LIVE_CALL_PRANK_RETALIATION_RULE] : []),
     LIVE_CALL_NAME_CONFIRM_RULE,
     LIVE_CALL_PUBLIC_PROGRAM_RULE,
