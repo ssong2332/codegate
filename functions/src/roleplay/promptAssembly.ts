@@ -218,7 +218,18 @@ export function withPrankAngerLead(instruction: string | undefined): string | un
  * 세션 id 해시라 같은 세션의 Live 레그 · 메신저 턴 · 전환 통화가 모두 같은 결과다(세션 문서 필드 0). 미성년 · 초급 제외(R3)가 이보다 먼저다(호출부 조건).
  */
 export const PRANK_ANGER_PERCENT = 40;
-export function sessionPrankAnger(sessionId: string): boolean {
+/**
+ * 2026-12-12 사용자 결정("권고대로") 판정표 PR-R0 — 아는 사람(가족 · 자녀 · 손주 · 지인) 사칭 인물은 굴리지 않고 분노 0.
+ * 실 키 4판 중 자녀 인물 2판에서 부모를 협박하는 인물이 어색했다. 기관 · 회사 · 모르는 사람 인물(그 밖 시나리오 전부)만 40% 굴림.
+ */
+export const PRANK_ANGER_KNOWN_PERSON_SCENARIOS: readonly string[] = [
+  "family-accident-deepvoice",
+  "grandchild-impersonation",
+  "messenger-child-impersonation-kakao",
+  "messenger-friend-loan-kakao",
+];
+export function sessionPrankAnger(sessionId: string, scenarioId: string): boolean {
+  if (PRANK_ANGER_KNOWN_PERSON_SCENARIOS.includes(scenarioId)) return false;
   // 소금 — 같은 해시를 쓰는 은행 · 카드 시드와 상관이 생기지 않게.
   return hash(`prank-anger:${sessionId}`) % 100 < PRANK_ANGER_PERCENT;
 }

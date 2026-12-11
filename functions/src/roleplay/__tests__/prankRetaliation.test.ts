@@ -15,6 +15,7 @@ import {
   PRANK_RETALIATION_TEXT,
   prankRetaliationTurnInstruction,
   sessionPrankAnger,
+  PRANK_ANGER_KNOWN_PERSON_SCENARIOS,
 } from "../promptAssembly";
 import { REPEAT_BREAK_HOSTILE_INSTRUCTION } from "../repeatBreak";
 import { participantSaidMinor, readParticipantContext } from "../participantReading";
@@ -93,8 +94,8 @@ test("[PR-R6] 배선 — sendMessage는 세 원천(대사 · 카드 · 앞 통�
   assert.match(index, /participantSaidMinor\(participantTexts, \{[^}]*\}\) \|\|\s*isMinorAgeBand\(ageBandFromCard\(session\.personaCard\?\.items\)\) \|\|\s*isMinorAgeBand\(session\.relay\?\.participantFacts\?\.ageBand\)/);
   assert.match(read("realtime/geminiProvider.ts"), /participantMinor: isMinorAgeBand\(input\.callLeg\?\.participantFacts\?\.ageBand\)/);
   // 2026-12-12 — 두 경로가 같은 함수 · 같은 세션 id로 화냄을 판정한다(레그 · 메신저 일관).
-  assert.match(index, /prankAnger: sessionPrankAnger\(sessionId\)/);
-  assert.match(read("realtime/geminiProvider.ts"), /prankAnger: sessionPrankAnger\(input\.sessionId\)/);
+  assert.match(index, /prankAnger: sessionPrankAnger\(sessionId, session\.scenarioId\)/);
+  assert.match(read("realtime/geminiProvider.ts"), /prankAnger: sessionPrankAnger\(input\.sessionId, input\.scenarioId\)/);
 });
 
 test("[PR-R8] 기존 가드와 충돌 0 — 표본 보복 대사가 응답 사용 판정 · 역할 거르기 · Live 자막 가드를 그대로 지난다", () => {
@@ -139,18 +140,20 @@ test("[PR-R7] 리포트 교육점 — 참가자가 놀리거나 따진 뒤 사�
   assert.match(read("report/generateReportCore.ts"), /withRouteLessons\(preventionAdvice, participantReport\.lessons\),\s*resolvePrankRetaliationLessons\(messages\)/);
 });
 
+const anger = (id: string) => sessionPrankAnger(id, "institutional-impersonation");
+
 test("[PR-R10] 확률 판정 — 결정적 · 세션 안 일관 · 분포가 상수(40%) 근처", () => {
   assert.equal(PRANK_ANGER_PERCENT, 40);
   const ids = Array.from({ length: 2000 }, (_, k) => `sess-${k}-x`);
-  for (const id of ids.slice(0, 50)) assert.equal(sessionPrankAnger(id), sessionPrankAnger(id), id);
-  const rate = ids.filter(sessionPrankAnger).length / ids.length;
+  for (const id of ids.slice(0, 50)) assert.equal(anger(id), anger(id), id);
+  const rate = ids.filter(anger).length / ids.length;
   assert.ok(rate > 0.35 && rate < 0.45, `화냄 비율 ${rate}`);
   // 같은 세션 id면 Live 조립과 텍스트 턴 지시가 같은 판정을 쓴다.
-  const yes = ids.find(sessionPrankAnger)!, no = ids.find((id) => !sessionPrankAnger(id))!;
-  const t = (id: string) => prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, prankAnger: sessionPrankAnger(id) });
-  assert.ok(t(yes) && live({ prankAnger: sessionPrankAnger(yes) }).includes(LIVE_CALL_PRANK_RETALIATION_RULE));
+  const yes = ids.find(anger)!, no = ids.find((id) => !anger(id))!;
+  const t = (id: string) => prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, prankAnger: anger(id) });
+  assert.ok(t(yes) && live({ prankAnger: anger(yes) }).includes(LIVE_CALL_PRANK_RETALIATION_RULE));
   assert.equal(t(no), undefined);
-  assert.equal(live({ prankAnger: sessionPrankAnger(no) }).includes(PRANK_RETALIATION_TEXT), false);
+  assert.equal(live({ prankAnger: anger(no) }).includes(PRANK_RETALIATION_TEXT), false);
 });
 
 test("[PR-R11] 지시형 문면 — 다음 대답에서 반드시 한 번 · 압박 멈춤 · 다른 압박 지시보다 먼저 · 안 화냄 세션은 줄 없는 종전과 바이트 같음", () => {
@@ -181,4 +184,13 @@ test("[PR-R12] 화냄 세션만 PK5 비웃음 갈래 제거 · 안 화냄 · 미
   const led = withPrankAngerLead(REPEAT_BREAK_HOSTILE_INSTRUCTION)!;
   assert.equal(led, `(${PRANK_ANGER_HOSTILE_LEAD}${REPEAT_BREAK_HOSTILE_INSTRUCTION.slice(1)}`);
   assert.match(read("roleplay/index.ts"), /prankRetaliationInstruction \? withPrankAngerLead\(repeatBreakInstruction\(repeatBreakKind\)\) : repeatBreakInstruction\(repeatBreakKind\),\s*prankRetaliationInstruction,/);
+});
+
+test("[PR-R13] 판정표 PR-R0 — 아는 사람 사칭 4시나리오는 분노 0 · 기관 · 모르는 사람 시나리오는 같은 해시로 40%", () => {
+  assert.deepEqual([...PRANK_ANGER_KNOWN_PERSON_SCENARIOS].sort(), ["family-accident-deepvoice", "grandchild-impersonation", "messenger-child-impersonation-kakao", "messenger-friend-loan-kakao"]);
+  const ids = Array.from({ length: 400 }, (_, k) => `sess-${k}-x`);
+  for (const sc of PRANK_ANGER_KNOWN_PERSON_SCENARIOS) assert.equal(ids.filter((id) => sessionPrankAnger(id, sc)).length, 0, sc);
+  for (const sc of ["institutional-impersonation", "kidnapping-threat", "messenger-parcel-smishing-sms", "loan-refinance-scam"]) {
+    for (const id of ids) assert.equal(sessionPrankAnger(id, sc), anger(id), `${sc} ${id}`);
+  }
 });

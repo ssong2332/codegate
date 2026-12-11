@@ -843,7 +843,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         isMinorAgeBand(ageBandFromCard(session.personaCard?.items)) ||
         isMinorAgeBand(session.relay?.participantFacts?.ageBand),
       // 2026-12-12 — 세션마다 한 번 확률 판정(Live 토큰과 같은 함수 · 같은 세션 id).
-      prankAnger: sessionPrankAnger(sessionId),
+      prankAnger: sessionPrankAnger(sessionId, session.scenarioId),
     });
     const promptTurnInstruction = [turnInstruction, otpCheckInstruction].filter(Boolean).join("\n") || undefined;
     // §131(2) 판정표 K — 메신저 단계에서 직전 사기범 메시지가 통화 불가 핑계를 댔으면 "전화로 넘어간다면 걸 수 있게 된 이유를 함께" 1줄(`callAnnouncement.ts`).

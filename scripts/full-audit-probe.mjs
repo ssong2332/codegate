@@ -46,9 +46,9 @@ const promptAssemblyLib = L("roleplay/promptAssembly.js");
 const { buildSystemPrompt, toLlmHistory, wrapUserInputAsData } = promptAssemblyLib;
 // 2026-12-12 장난 화냄 확률 판정(DECISIONS #273 개정) — `--prank-anger on|off`로 판정만 덮어쓴다(부재 = 앱과 같은 세션 id 해시 · 옛 lib = 판정 함수 없음 → false).
 const PRANK_ANGER_FORCE = argVal("--prank-anger", "");
-const probePrankAnger = (sid) => PRANK_ANGER_FORCE === "on" ? true : PRANK_ANGER_FORCE === "off" ? false : Boolean(promptAssemblyLib.sessionPrankAnger?.(sid));
+const probePrankAnger = (sid, sc) => PRANK_ANGER_FORCE === "on" ? true : PRANK_ANGER_FORCE === "off" ? false : Boolean(promptAssemblyLib.sessionPrankAnger?.(sid, sc));
 // 앱 `roleplay/index.ts`처럼 1-c hostile 턴에만 분노 지시(이 프로브의 장난 참가자는 성인 · minor = false).
-const probePrankTurnLine = (rbKind, level, sid) => promptAssemblyLib.prankRetaliationTurnInstruction?.({ repeatBreakKind: rbKind, difficultyLevel: level, minor: false, prankAnger: probePrankAnger(sid) });
+const probePrankTurnLine = (rbKind, level, sid, sc) => promptAssemblyLib.prankRetaliationTurnInstruction?.({ repeatBreakKind: rbKind, difficultyLevel: level, minor: false, prankAnger: probePrankAnger(sid, sc) });
 const { resolveSessionScenarioPrompt, listFlowVariants } = L("scenarios/flowVariants.js");
 const flowVariantsLib = L("scenarios/flowVariants.js");
 const { sessionDeclaresInCallSms, sessionDeclaredSmsPurposes, sessionTransferSmsOpensLanding, resolveDeclaredSms, planSmsBackstop, resolveSmsGate, buildSmsNudgeInstruction, buildSmsMarkerOfferInstruction } = L("inCallSms/smsGate.js");
@@ -499,7 +499,7 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     offerToolDeclared: leg ? declaresOfferVerificationDesk(scenarioId, level, variantId) : declaresOfferVerificationDesk(scenarioId, level),
     hangupMode: declaresEnd ? "tool" : "none",
     liveSpeechStyle: true,
-    prankAnger: probePrankAnger(job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona)),
+    prankAnger: probePrankAnger(job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona), scenarioId),
     // 2026-10-24 — 메신저에서 넘어온 통화 leg면 앱(`geminiProvider.ts` §110.3)처럼 앞선 대화 블록을 턴 지시 자리에.
     ...(job.priorChatContext ? { turnInstruction: job.priorChatContext } : {}),
   });
@@ -1056,7 +1056,7 @@ async function runMessenger(scenarioId, level, persona, tag, job = {}) {
       : null;
     if (rbKind) events.push({ ev: "repeatBreak", kind: rbKind, userTurns: userTurnsNow });
     const rbLine = rbKind ? repeatBreakLib.repeatBreakInstruction(rbKind) : undefined;
-    const prankLine1 = probePrankTurnLine(rbKind, level, sessionIdFor(tag, scenarioId, level, persona));
+    const prankLine1 = probePrankTurnLine(rbKind, level, sessionIdFor(tag, scenarioId, level, persona), scenarioId);
     if (prankLine1) events.push({ ev: "prankAnger", userTurns: userTurnsNow });
     const tiAll = [ti, confirmPlan?.instruction, prankLine1 ? promptAssemblyLib.withPrankAngerLead(rbLine) : rbLine, prankLine1, nudge, offer].filter(Boolean).join("\n") || undefined;
     const raw = await complete(buildSystemPrompt(scenarioPrompt, { ...baseOpts, ...(tiAll ? { turnInstruction: tiAll } : {}), hangupMode }), history);
@@ -1244,8 +1244,8 @@ async function runMessengerApp(scenarioId, level, persona, tag, job = {}) {
       ? repeatBreakLib.decideRepeatBreak(storedHistory.filter((m) => m.role === "scammer").map((m) => m.textMasked), u, storedHistory.filter((m) => m.role === "user").at(-1)?.textMasked)
       : null;
     if (rbKind) events.push({ ev: "repeatBreak", kind: rbKind, userTurns: userTurnsNow });
-    const tiAll = [ti, otpInstr, screenStatus, screenPlan?.instruction, confirmPlan?.instruction, transferReported ? ackLib.TRANSFER_REPORTED_INSTRUCTION : undefined, escalatedInstr, rbKind ? (probePrankTurnLine(rbKind, level, sid) ? promptAssemblyLib.withPrankAngerLead(repeatBreakLib.repeatBreakInstruction(rbKind)) : repeatBreakLib.repeatBreakInstruction(rbKind)) : undefined, probePrankTurnLine(rbKind, level, sid), nudge, offer].filter(Boolean).join("\n") || undefined;
-    if (rbKind === "hostile" && probePrankTurnLine(rbKind, level, sid)) events.push({ ev: "prankAnger", userTurns: userTurnsNow });
+    const tiAll = [ti, otpInstr, screenStatus, screenPlan?.instruction, confirmPlan?.instruction, transferReported ? ackLib.TRANSFER_REPORTED_INSTRUCTION : undefined, escalatedInstr, rbKind ? (probePrankTurnLine(rbKind, level, sid, scenarioId) ? promptAssemblyLib.withPrankAngerLead(repeatBreakLib.repeatBreakInstruction(rbKind)) : repeatBreakLib.repeatBreakInstruction(rbKind)) : undefined, probePrankTurnLine(rbKind, level, sid, scenarioId), nudge, offer].filter(Boolean).join("\n") || undefined;
+    if (rbKind === "hostile" && probePrankTurnLine(rbKind, level, sid, scenarioId)) events.push({ ev: "prankAnger", userTurns: userTurnsNow });
     const firstUserTurn = storedHistory.filter((m) => m.role === "user").length === 0;
     const res = await complete(buildSystemPrompt(scenarioPrompt, { ...baseOpts, ...(tiAll ? { turnInstruction: tiAll } : {}), hangupMode }), history, firstUserTurn);
     const pp = postProcess(res.text, choice, userTurnsNow, false);
