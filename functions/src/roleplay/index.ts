@@ -28,8 +28,8 @@ import {
   splitLegHistory,
 } from "../callLegs/legPlan";
 import { isLegDialSmsPending } from "../callLegs/legHandoff";
-import { ageBandFromCard, effectiveParticipantFacts, usesParticipantContext } from "../callLegs/participantFacts";
-import { readParticipantContext } from "./participantReading";
+import { ageBandFromCard, effectiveParticipantFacts, isMinorAgeBand, usesParticipantContext } from "../callLegs/participantFacts";
+import { participantSaidMinor, readParticipantContext } from "./participantReading";
 import { findInCallSmsItem } from "../scenarios/inCallSms";
 import type { InCallSmsItem } from "../scenarios/inCallSms";
 import {
@@ -142,7 +142,7 @@ import { applyFamilyAddressText, resolveFamilyAddressPrompt, sessionFamilyAddres
 import { sessionChallengeCustom } from "../challenge/customization";
 import { asksIdentityCheck } from "./personaAuthority";
 import { extractSmsMarker } from "./smsMarker";
-import { buildSystemPrompt, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
+import { buildSystemPrompt, prankRetaliationTurnInstruction, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
 import { pinSessionAccountNumber } from "./accountPin";
 import { evaluateOtpCheck, otpCheckInputsFromHistory } from "./otpCheck";
 import {
@@ -834,6 +834,15 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // G170 — 판정 종류 · 턴 번호만(대사 0).
       logger.info("[§104] sendMessage 반복 차단 지시", { sessionId, kind: repeatBreakKind, scammerTurnNumber });
     }
+    // 2026-12-11 판정표 PR-R — 적대 지속(1-c) 턴에 분노 · 보복 암시 1줄. 미성년(대사 · 카드 · 앞 통화 사실) · 초급이면 0(R3).
+    const prankRetaliationInstruction = prankRetaliationTurnInstruction({
+      repeatBreakKind,
+      difficultyLevel,
+      minor:
+        participantSaidMinor(participantTexts, { nowYear: new Date().getFullYear(), prevScammerTexts: participantPrevScammer }) ||
+        isMinorAgeBand(ageBandFromCard(session.personaCard?.items)) ||
+        isMinorAgeBand(session.relay?.participantFacts?.ageBand),
+    });
     const promptTurnInstruction = [turnInstruction, otpCheckInstruction].filter(Boolean).join("\n") || undefined;
     // §131(2) 판정표 K — 메신저 단계에서 직전 사기범 메시지가 통화 불가 핑계를 댔으면 "전화로 넘어간다면 걸 수 있게 된 이유를 함께" 1줄(`callAnnouncement.ts`).
     const callAfterExcuseInstruction =
@@ -890,6 +899,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
           allScreensDone: linkScreensDone,
         }),
         repeatBreakInstruction(repeatBreakKind),
+        prankRetaliationInstruction,
         beginnerRetreatInstruction(beginnerRetreatKind),
         callAfterExcuseInstruction,
         installCallNextInstruction,
