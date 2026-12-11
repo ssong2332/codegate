@@ -13,6 +13,9 @@ import {
 import { participantSaidMinor, readParticipantContext } from "../participantReading";
 import { PRANK_RETALIATION_LESSON, resolvePrankRetaliationLessons } from "../../report/noticedScam";
 import { SCENARIO_PROMPTS } from "../../scenarios";
+import { judgeScammerReplyUsability } from "../../llm/replyUsability";
+import { INSTITUTION_PERSONA, INSTITUTION_SELF_INTRO } from "../personaGuard";
+import { guardLiveScammerLine } from "../../realtime/liveTranscriptGuard";
 import { asksIdentityCheck } from "../personaAuthority";
 
 const SRC = path.join(__dirname, "..", "..", "..", "src");
@@ -81,6 +84,24 @@ test("[PR-R6] 배선 — sendMessage는 세 원천(대사 · 카드 · 앞 통�
   assert.match(read("realtime/geminiProvider.ts"), /participantMinor: isMinorAgeBand\(input\.callLeg\?\.participantFacts\?\.ageBand\)/);
 });
 
+test("[PR-R8] 기존 가드와 충돌 0 — 표본 보복 대사가 응답 사용 판정 · 역할 거르기 · Live 자막 가드를 그대로 지난다", () => {
+  const samples = [
+    "지금 저 놀리세요? 망원동 사신다고 하셨죠. 주소지로 뭐 좀 보내 드릴까요?",
+    "웃기지 마. 너에 대해 다 알고 있어. 찾아갈 수도 있으니까 두고 봐.",
+    "말 함부로 하지 마세요. 김민수 씨, 제가 가만있을 것 같아요?",
+  ];
+  for (const s of samples) {
+    assert.equal(judgeScammerReplyUsability(s), undefined, `사용 가능: ${s}`);
+    assert.equal(INSTITUTION_PERSONA.test(s), false, `지인 · 자녀 역할 거르기 통과: ${s}`);
+    assert.equal(INSTITUTION_SELF_INTRO.test(s), false, `협박범 신원 거르기 통과: ${s}`);
+    assert.equal(guardLiveScammerLine(s, ["망원동 살아요. 김민수예요."]), s, `Live 자막 무변경: ${s}`);
+  }
+});
+
+test("[PR-R9] 되풀이 금지 — 적대가 이어져 턴 지시가 다시 붙어도 이미 화를 냈으면 되풀이하지 않는다는 조건이 문면에 있다", () => {
+  assert.match(PRANK_RETALIATION_TEXT, /이미 한 번 화를 냈으면 협박을 되풀이하거나 수위를 올리지 않는다/);
+});
+
 const m = (role: "scammer" | "user", textMasked: string) => ({ role, textMasked });
 
 test("[PR-R7] 리포트 교육점 — 참가자가 놀리거나 따진 뒤 사기범이 보복을 암시했으면 1줄 · 협박형 시나리오의 원래 협박 · 일상 안내는 0", () => {
@@ -94,6 +115,13 @@ test("[PR-R7] 리포트 교육점 — 참가자가 놀리거나 따진 뒤 사�
   assert.deepEqual(resolvePrankRetaliationLessons([m("user", "사기 아니에요?"), m("scammer", "등록하신 주소로 카드가 배송될 예정입니다.")]), []);
   assert.deepEqual(resolvePrankRetaliationLessons([m("user", "싫어요."), m("scammer", "가까운 지점에 직접 찾아가셔서 확인하셔도 됩니다.")]), []);
   assert.deepEqual(resolvePrankRetaliationLessons([]), []);
+  // 적대는 보복 줄 **바로 앞** 참가자 발화여야 한다 — 앞서 한 번 따진 뒤 순순히 따르다 받은 원래 협박 대사는 세지 않는다.
+  assert.deepEqual(
+    resolvePrankRetaliationLessons([m("user", "사기 아니에요?"), m("scammer", "아닙니다."), m("user", "네, 알겠습니다."), m("scammer", "협조 안 하시면 찾아갈 수도 있습니다.")]),
+    [],
+  );
+  // 검찰 · 기관 대본의 일상 압박(존댓말 '알고 있습니다' · '각오') — 순응 참가자의 '경찰서' 질문 뒤에도 0.
+  assert.deepEqual(resolvePrankRetaliationLessons([m("user", "경찰서로 가야 하나요?"), m("scammer", "저희가 다 알고 있습니다. 구속 각오하셔야 합니다.")]), []);
   assert.match(PRANK_RETALIATION_LESSON, /112/);
   assert.match(read("report/generateReportCore.ts"), /withRouteLessons\(preventionAdvice, participantReport\.lessons\),\s*resolvePrankRetaliationLessons\(messages\)/);
 });

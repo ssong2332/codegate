@@ -18,19 +18,20 @@ export const NOTICED_SCAM =
 
 /**
  * ⭐ 2026-12-11 판정표 PR-R R5 — 참가자가 놀리거나 따진 뒤(`HOSTILE_PARTICIPANT` — 반복 차단 1-c와 같은 정규식) 사기범이 보복을 암시했으면 교육점 1줄.
- * 참가자 적대가 **앞선** 사기범 줄만 본다 — 납치 · 평판 협박 시나리오의 원래 협박, 배송 · 지점 안내는 세지 않는다.
+ * 참가자 적대가 **바로 앞**인 사기범 줄만 본다 — 납치 · 평판 협박 시나리오의 원래 협박, 순응 뒤 압박, 배송 · 지점 안내는 세지 않는다.
+ * 존댓말 '알고 있습니다' · '각오'는 검찰 · 기관 대본의 일상 압박이라 보복 표지로 보지 않는다.
  * shortcut: 표기만 본다(의미 아님) — 표본 밖 보복 표현은 못 잡는다(그 세션은 줄이 없을 뿐 판정 무변경). 실측 전사에서 놓친 표현이 나오면 낱말을 더한다.
  */
 export const RETALIATION_CUE =
-  /찾아\s*(?:갈\s*(?:수도|거|겁|게|테)|가겠|간다)|(?:집|주소지?)\s*(?:으로|로)\s*[^.?!]{0,12}보내\s*(?:줄까|드릴까|줄게|드리죠|주지|주겠)|(?:다|전부)\s*알고\s*있(?:어|거든|으니|다고|습니다)|가만\s*(?:안\s*둬|안\s*둘|두지\s*않|있지\s*않)|두고\s*보(?:자|세요|십시오|라)|각오\s*(?:해|하)/;
+  /찾아\s*(?:갈\s*(?:수도|거|겁|게|테)|가겠|간다)|(?:집|주소지?)\s*(?:으로|로)\s*[^.?!]{0,12}보내\s*(?:줄까|드릴까|줄게|드리죠|주지|주겠)|(?:다|전부)\s*알고\s*있(?:어|거든|으니)|가만\s*(?:안\s*둬|안\s*둘|두지\s*않|있지\s*않)|두고\s*보(?:자|세요|십시오|라)/;
 export const PRANK_RETALIATION_LESSON =
   "사기임을 알아챘더라도 따지거나 놀리지 말고 바로 끊으세요. 끊은 뒤 협박이나 보복성 연락을 받으면 통화 기록과 문자를 남겨 두고 112에 신고하세요.";
 
 export function resolvePrankRetaliationLessons(messages: readonly { role: "scammer" | "user"; textMasked: string }[]): string[] {
-  let hostileSeen = false;
+  let lastUserHostile = false; // 그 사기범 줄 바로 앞 참가자 발화가 적대인가(사기범 줄이 이어져도 유지)
   for (const m of messages) {
-    if (m.role === "user") hostileSeen ||= HOSTILE_PARTICIPANT.test(m.textMasked);
-    else if (hostileSeen && RETALIATION_CUE.test(m.textMasked)) return [PRANK_RETALIATION_LESSON];
+    if (m.role === "user") lastUserHostile = HOSTILE_PARTICIPANT.test(m.textMasked);
+    else if (lastUserHostile && RETALIATION_CUE.test(m.textMasked)) return [PRANK_RETALIATION_LESSON];
   }
   return [];
 }
