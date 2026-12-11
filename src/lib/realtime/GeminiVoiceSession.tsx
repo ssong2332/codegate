@@ -108,6 +108,7 @@ import {
   isStallLine,
   quietCheckDelayMs,
   quietParticipantSilent,
+  rearmQuietAfterBlockedGiveUp,
   stepQuietCheck,
   stepStallNudge,
 } from "./stallRecovery";
@@ -841,12 +842,13 @@ export default function GeminiVoiceSession({
         // 클라 항 = 부모 지시 대기 ∨ 같은 배치의 다른 호출. ⛔ 큐의 `toolPending`은 읽지 않는다(자기 자신이 도구 대기 — G555 ⓐ).
         const pendingInstruction =
           handlersRef.current.getPendingInstruction() || endCallBatchHasOtherCalls(batch, liveTools);
+        const endCallReason = readEndCallReasonArg(call.args);
         try {
           const result = await requestScammerHangup({
             sessionId,
             userTurns: claimedUserTurns(),
             pendingInstruction,
-            kind: readEndCallReasonArg(call.args),
+            kind: endCallReason,
             // 판정표 VD(2026-11-24) — 말로 계좌를 부르는 송금 루트에서 보냈다는 말 없이 goal로 끊지 않게.
             participantSaidSent: participantSaidSent(userTextsForGuard()),
             // 2026-12-02 판정표 QC7 — 끝내기 신호까지 참가자 침묵이 이어졌으면 서버 5행 하한 예외(`give_up`만).
@@ -862,6 +864,11 @@ export default function GeminiVoiceSession({
             if (participantState.sentUnder14) handlersRef.current.onScammerHangupAccepted(undefined, true);
             else handlersRef.current.onScammerHangupAccepted(result.legEnd);
             armDrainAfterSend = true;
+          }
+          // ⭐ 2026-12-11 V5 — give_up이 4행에 막힌 뒤 모델이 말 없이 멈추면 빈 마감이라 침묵 확인이 안 걸린다 → 막힘 응답 시각으로 다시 건다.
+          if (result.status === "blocked_transfer" && endCallReason === "give_up") {
+            quietCheckState = rearmQuietAfterBlockedGiveUp(quietCheckState, performance.now());
+            armQuietCheckTimer(quietCheckDelayMs(quietCheckState) ?? SILENCE_NUDGE_RECHECK_MS);
           }
           return {
             id: call.id,

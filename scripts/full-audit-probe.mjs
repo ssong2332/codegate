@@ -618,7 +618,7 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
         if (d.hangup && !ended) ended = { kind: c.args?.reason ?? c.args?.kind ?? "unspecified", userTurns, scammerTurns, ...(leg?.nonLast ? { legEnd: leg.exit } : {}) };
         // §115 — 앱 콜러블과 같이 후속 단계가 남아 막혔으면 되풀이 금지 문면(옛 lib는 두 번째 인자를 무시한다).
         const followUpPending = followUpUserTurns !== undefined && !goalActionDone;
-        return { id: c.id, name: c.name, response: { status: d.status, guidance: scammerHangupGuidance(d.status, { followUpPending }) } };
+        return { id: c.id, name: c.name, response: { status: d.status, guidance: scammerHangupGuidance(d.status, { followUpPending, giveUp: (c.args?.reason ?? c.args?.kind) === "give_up" }) } };
       }
       return { id: c.id, name: c.name ?? "unknown", response: { status: "unsupported" } };
     });

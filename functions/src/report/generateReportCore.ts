@@ -57,7 +57,7 @@ import { isAmountComparison } from "../roleplay/screenAction";
 import { dropVerbalTransferMoments } from "./verbalTransferClaim";
 import { resolveParticipantHangup } from "./participantHangup";
 import { resolveScreenHeld } from "./screenHeld";
-import { resolveNoticedScam } from "./noticedScam";
+import { resolveNoticedScam, resolvePrankRetaliationLessons } from "./noticedScam";
 import { reportMinorBand, resolveParticipantReport } from "./participantContextLessons";
 import { replayCallLegs } from "./replayCallLegs";
 import { decideReportRegeneration } from "./reportRegeneration";
@@ -391,7 +391,11 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     deceivedCount: mock.deceivedMoments.length,
     baseMs: reportTimeBaseMs,
   });
-  const preventionAdviceWithParticipant = withRouteLessons(preventionAdvice, participantReport.lessons);
+  // 2026-12-11 판정표 PR-R R5 — 놀리거나 따진 뒤 보복 암시를 받은 세션에만 교육점 1줄(`noticedScam.ts` · 판정 무변경 · 없으면 입력 그대로).
+  const preventionAdviceWithParticipant = withRouteLessons(
+    withRouteLessons(preventionAdvice, participantReport.lessons),
+    resolvePrankRetaliationLessons(messages),
+  );
 
   // ②-e ⭐ **승격 순간의 수법 합집합**(T136, §42.6 B, AC-008/AC-009) — 카드가 이름으로 부르는
   // 수법이 아코디언 목록에서 빠져 **같은 리포트가 자기 안에서 어긋나던 것**을 닫는다.

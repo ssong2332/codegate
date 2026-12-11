@@ -16,6 +16,7 @@ import { GoogleGenAI, Modality, EndSensitivity, StartSensitivity } from "@google
 import { asksIdentityCheck } from "../roleplay/personaAuthority";
 import { isL3Procedural } from "../roleplay/l3Depth";
 import { buildSystemPrompt } from "../roleplay/promptAssembly";
+import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
 import { genuineLegOf, resolveSessionScenarioPrompt, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
 import { resolveRouteAccountNumber, sessionDeclaredSmsPurposes, sessionDeclaresInCallSms, sessionTransferSmsOpensLanding } from "../inCallSms/smsGate";
@@ -289,6 +290,8 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
         : "none",
       // T194-b(§84.3.4 · G568 호출부 3곳 중 "Gemini Live 토큰") — 호출부가 세션 문서에서 읽은 값 그대로(부재 = 블록 0).
       personaCard: input.personaCard,
+      // 2026-12-11 판정표 PR-R R3 — 앞 통화에서 읽은 청소년 사실이면 분노 · 보복 줄 0(카드 나이대는 조립 함수가 위 카드에서 읽는다).
+      participantMinor: isMinorAgeBand(input.callLeg?.participantFacts?.ageBand),
       // §90 — [말투 — 실시간 음성 통화]는 이 호출부만 켠다(폴백 sendMessage · 오프닝은 글/폴백 TTS 경로라 받지 않는다).
       liveSpeechStyle: true,
       // §110.5 — 호칭(호출부 3곳 같은 값 · 부재 = 블록 0).

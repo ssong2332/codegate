@@ -275,6 +275,15 @@ export function quietParticipantSilent(state: QuietCheckState): boolean {
   return state.stage === 2;
 }
 
+/**
+ * ⭐ 2026-12-11 운영 E2E 재확인(V5 남은 구멍 · m3hd 거절 b07281ad) — 끊기(`give_up`)가 서버 4행(`blocked_transfer`)에 막힌 뒤 모델이 말 없이 멈추면
+ * 그 마감은 빈 마감이라 위 대기가 걸리지 않았다(약 2분 30초 침묵). 막힘 응답 시각으로 다시 건다. 끝내기 신호 뒤(stage 2)면 1로 되돌려 끝내기 신호가
+ * 한 번 더 나갈 수 있게 한다 — 반복은 서버의 막힘 상한(`SCAMMER_GIVE_UP_TRANSFER_BLOCK_CAP`)이 묶는다.
+ */
+export function rearmQuietAfterBlockedGiveUp(state: QuietCheckState, nowMs: number): QuietCheckState {
+  return { armedAt: nowMs, stage: state.stage === 2 ? 1 : state.stage };
+}
+
 // ── 3. 자동 호 전환 실패(R8 · F8) ─────────────────────────────────────────────────────────────
 
 /** 자동 호 전환 시도 상한 — 첫 시도 + 재시도 1회. (서버 `deliverVerifyReconnect`는 `placedAt`이 있으면 다시 쓰지 않는다 — 멱등.) */

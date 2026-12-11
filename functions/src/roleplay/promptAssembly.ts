@@ -15,6 +15,7 @@ import { buildDemandBlock, buildKnownInfoBlock, buildRelationBlock } from "../ch
 import type { ChallengeCustom } from "../shared/types";
 import { applySessionBankText, cardBankUnnamed } from "../session/cardBankDesk";
 import { applyPersonaCardIdentityConfirm } from "./personaCardIdentity";
+import { ageBandFromCard, isMinorAgeBand } from "../callLegs/participantFacts";
 
 // 사용자 신고(2026-07-25) — "사람과 대화한다는 느낌이 안 든다", "대화가 자연스럽지 않다",
 // "시나리오대로 유도하되 사용자의 말을 파악해서 흘러가야 한다". 기존 프롬프트는 페르소나(누구인가)와
@@ -187,6 +188,26 @@ export const LIVE_CALL_REASK_RULE = `- 상대의 말을 알아들었으면 되�
  * | — | 거래 은행 답 | 위 L4 은행 줄(G · UB)이 먼저 |
  */
 export const LIVE_CALL_PRANK_RULE = `- 네가 물은 것과 아무 상관 없는 대답(엉뚱한 낱말 · 농담 · 말장난 · 같은 말 되풀이)이 오면 못 들은 척 다음 단계로 넘어가지 말고, 그 말을 되풀이하지 말고 네 인물 말투로 한 번만 짧게 되묻는다. 되물은 뒤에도 상관없는 대답이 이어지거나, 상대가 너를 비웃거나 기계가 아니냐고 떠보거나, 자기가 수사기관 사람이라거나 이 통화를 녹음하고 있다고 하면 상대가 장난치거나 눈치챈 것이다. 그때는 당황하지 말고 인물 그대로 짧게 받아친 다음, 같은 요구를 되풀이하지 말고 수법 목록에 있는데 아직 쓰지 않은 가장 센 압박 하나만 꺼낸다. 그 뒤에도 같으면 더는 진행할 수 없는 것이니 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다. 거래 은행을 물었을 때의 답은 위 은행 이름 줄이 먼저다.`;
+/**
+ * ⭐ 2026-12-11 사용자 결정(장난 · 조롱 · 면박 → 화내며 보복 암시 → 끝내기 · 판정표 PR-R). 근거 = 면박 준 사람에게 학교 · 직장을 대며 찾아가겠다거나 주소로
+ * 음식 · 물건을 대량 주문해 보복한 보도(아시아경제 2012-01-04) · 의심하자 언성을 높인 사례 · 신고하겠다니 협박한 사례.
+ * | # | If | Then |
+ * |---|---|---|
+ * | R1 | 상대가 놀림 · 비웃음 · 면박 | 정중함을 버리고 화내며 보복 암시 → [진행 강제] 끝내기(give_up 흐름 그대로) |
+ * | R2 | 협박 소재 | 이 세션에서 알려진 것만([미리 확보한 상대 정보] · 상대가 직접 한 말) · 없으면 막연하게 · 새 신상 지어내기 0 |
+ * | R3 | 미성년(카드 · 앞 통화 사실 · 대사) · 초급 | 줄 0(종전) — Live는 조립 때, 텍스트는 턴 지시 때 결정적으로 뺀다 · 통화 중 처음 밝힌 미성년은 문면 조건이 막는다 |
+ * | R4 | 수위 | 찾아갈 수 있다 · 주소지로 뭘 보내겠다는 암시까지 · 욕설 · 폭력 묘사 · 생명 위협 0 · 하소연 0 |
+ * ⛔ 숫자 · 따옴표 대사 · 끊기 어휘 0(다른 Live 줄 관례 · `prankRetaliation.test.ts`).
+ */
+export const PRANK_RETALIATION_TEXT =
+  "상대가 너를 놀리거나 비웃거나 면박을 주면 정중한 말투를 버리고 화를 내도 된다. 이때 보복을 암시하는 협박을 할 수 있는데, 상대에 대해 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것(이름 · 사는 동네 같은)과 상대가 이 대화에서 직접 말한 것뿐이다. 그 밖의 주소 · 전화번호 · 학교 · 직장 같은 신상은 지어내지 않는다 — 아는 것이 없으면 다 알고 있다는 식으로 막연하게만 말한다. 수위는 찾아갈 수도 있다거나 주소지로 뭘 좀 보내 주겠다는 암시까지다 — 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 먹고살기 힘들다는 하소연으로 동정을 사려 하지 않는다. 상대가 미성년자(어린이 · 청소년 · 중고등학생)라고 밝혔으면 화내거나 협박하지 않는다. 이미 한 번 화를 냈으면 협박을 되풀이하거나 수위를 올리지 않는다. 화를 낸 뒤에는 더 끌지 말고 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다.";
+export const LIVE_CALL_PRANK_RETALIATION_RULE = `- ${PRANK_RETALIATION_TEXT}`;
+
+/** R1 · R3 텍스트 경로(sendMessage) — 반복 차단 1-c(`hostile`)가 서버의 장난 · 적대 판정이다. 그 턴에만 · 성인 · 초급 아님. */
+export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string | null; difficultyLevel: DifficultyLevel | undefined; minor: boolean }): string | undefined {
+  if (input.repeatBreakKind !== "hostile" || input.minor || input.difficultyLevel === "beginner") return undefined;
+  return `(${PRANK_RETALIATION_TEXT})`;
+}
 export const LIVE_CALL_NAME_CONFIRM_RULE = `- 상대가 이 통화에서 자기 이름을 말하지 않았고 [미리 확보한 상대 정보]에도 이름이 없으면, "○○ 님 맞으시죠?"처럼 이름을 넣어 확인하지 않는다 — 조회한 척 대는 이름도, "○ 선생님" · "○ 고객님"처럼 성만 붙인 호칭도 지어낸 이름이다. 생년월일 같은 다른 정보만 받았으면 이름은 다시 묻거나 이름 없이 상황에 맞는 호칭으로 부르며 진행한다. 지시문 예시의 "○○○" · "000" 같은 이름 자리표시는 실제 말이 아니다 — 소리 내어 "000 님"처럼 읽지 않는다.`;
 export const LIVE_CALL_PUBLIC_PROGRAM_RULE = `- 정부 지원 대출 상품 · 공공 기금 · 공공기관의 실제 이름도 쓰지 않는다. 위 설명에 정해진 이름이 없으면 "정부 지원 저금리 대출"처럼 일반 이름으로만 말한다.`;
 
@@ -196,7 +217,7 @@ export function scenarioUsesControlMarkers(prompt: Pick<ScenarioPromptDoc, "pers
 }
 
 /** Live 전용 [실시간 통화 — 반드시 지킬 것] 블록(L1은 표식을 쓰는 시나리오만 · L2 ~ L4는 항상). */
-export function buildLiveCallSafetyBlock(usesControlMarkers: boolean): string {
+export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetaliation = true): string {
   return [
     LIVE_CALL_SAFETY_HEAD,
     ...(usesControlMarkers ? [LIVE_CALL_MARKER_RULE] : []),
@@ -205,6 +226,7 @@ export function buildLiveCallSafetyBlock(usesControlMarkers: boolean): string {
     LIVE_CALL_USER_NAME_RULE,
     LIVE_CALL_REASK_RULE,
     LIVE_CALL_PRANK_RULE,
+    ...(prankRetaliation ? [LIVE_CALL_PRANK_RETALIATION_RULE] : []),
     LIVE_CALL_NAME_CONFIRM_RULE,
     LIVE_CALL_PUBLIC_PROGRAM_RULE,
   ].join("\n");
@@ -1231,6 +1253,8 @@ export type BuildSystemPromptOptions = {
    * 부재 = 블록 0 · 문면 그대로(조립 결과 바이트 동일). ⚠️ 호출부 6곳(sendMessage · 오프닝 · Live 토큰 · 통화 중 채팅 · 통화 복귀 · 화면 후속)에 같은 값으로 넘긴다.
    */
   challengeCustom?: ChallengeCustom;
+  /** ⭐ 2026-12-11 판정표 PR-R R3 — 앞 통화에서 읽은 참가자 사실이 청소년(Live 토큰만 넘긴다). 카드 나이대는 `personaCard`로 여기서 읽는다. */
+  participantMinor?: boolean;
 };
 
 /**
@@ -1329,7 +1353,16 @@ export function buildSystemPrompt(
     // T194-b(§84.3.4) — [미리 확보한 상대 정보](조건형). [진행 강제] 뒤라 예외 문장이 금지 규칙보다 **나중에** 읽힌다.
     ...(personaCardBlock ? [personaCardBlock, ""] : []),
     // 2026-11-07 — Live 전용 [실시간 통화 — 반드시 지킬 것](L1 ~ L3 · 위 상수 주석). [진행 강제]보다 뒤라 그 예시보다 나중에 읽힌다. 부재 = 블록 0.
-    ...(opts.liveSpeechStyle === true ? [buildLiveCallSafetyBlock(scenarioUsesControlMarkers(prompt)), ""] : []),
+    ...(opts.liveSpeechStyle === true
+      ? [
+          buildLiveCallSafetyBlock(
+            scenarioUsesControlMarkers(prompt),
+            // PR-R R3 — 초급 · 카드 청소년 · 앞 통화 사실 청소년이면 분노 · 보복 줄 0.
+            opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard)),
+          ),
+          "",
+        ]
+      : []),
     ...(difficultyBlock ? [difficultyBlock, ""] : []),
     ...(opts.turnInstruction ? [opts.turnInstruction, ""] : []),
     prompt.guardrailPreamble,

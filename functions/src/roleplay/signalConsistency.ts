@@ -89,6 +89,19 @@ export function judgeEndCallSignal(endCall: "goal" | "give_up" | undefined, repl
 export const PARTICIPANT_PUSHBACK =
   /(?:안|못)\s*(?:할|해|하|보낼|보내|줄|드려|드릴|믿|알려|깔|설치|돼|되)|않|싫|그만|끊(?:을|겠|어|습|자)|사기|피싱|의심|수상|이상(?:해|하|한)|경찰|신고|직접\s*(?:확인|전화|연락)|확인(?:해\s*볼|하고)|필요\s*없|관심\s*없|누구세요|무슨\s*소리|모르는/;
 
+/**
+ * ⭐ 2026-12-11 운영 E2E 재확인(34v5 순응 fb264846) — 사기범의 비밀 유지 요구에 응하는 구절("아빠한텐 말 안 할게" · "비밀로 할게").
+ * 낱말 "안 할"이 위 정규식에 걸려 송금을 마친 참가자가 거절한 것으로 잡혔다. 듣는 사람(한테 · 에게 · 께 · 아무도)이 붙은 응낙 꼴만 좁게 뺀다
+ * ("말 안 할래"처럼 대상이 없는 말 · "너한테 말 안 해"처럼 사기범 자신에게 하는 말은 그대로 거절 기색).
+ */
+export const SECRECY_COMPLIANCE =
+  /(?<!(?:^|[^가-힣])(?:너|당신|그쪽)\s*)(?:한테|한텐|에게|에겐|께)\s*(?:는|도)?\s*(?:말|얘기|이야기)(?:하지|은|도)?\s*(?:안|않)[가-힣]*|아무(?:한테|에게)?도\s*(?:말|얘기|이야기)(?:하지|은|도)?\s*(?:안|않)[가-힣]*|비밀로\s*(?:할|하|해)[가-힣]*|아무도\s*모르게\s*(?:할|하|해)[가-힣]*/g;
+
+/** 거절 · 의심 · 끊기 기색인가 — 비밀 유지 응낙 구절을 뺀 나머지로 판정한다(소비처 B2 · C2 · D1 공통). */
+export function isParticipantPushback(text: string): boolean {
+  return PARTICIPANT_PUSHBACK.test(text.replace(SECRECY_COMPLIANCE, " "));
+}
+
 export type GiveUpReclassification = { endCall: "goal" | "give_up" | undefined; reclassified?: true };
 
 /** 판정표 C. `inMessengerStage` = 세션 `channel === "messenger"`(메신저 단계 — 통화로 넘어가지 않은 상태). */
@@ -98,7 +111,7 @@ export function reclassifyMessengerGiveUp(
   inMessengerStage: boolean,
 ): GiveUpReclassification {
   if (endCall !== "give_up" || !inMessengerStage) return { endCall }; // C1
-  if (PARTICIPANT_PUSHBACK.test(userText)) return { endCall }; // C2
+  if (isParticipantPushback(userText)) return { endCall }; // C2
   return { endCall: "goal", reclassified: true }; // C3
 }
 
@@ -111,6 +124,6 @@ export function reclassifyMessengerGiveUp(
 // | D3 | 거절 중이고 이미 한 번 이상 전환했다(`channelHistory` messenger → voice 항목 ≥ 1) | **받지 않는다**(`refusal_repeat`) |
 // ⛔ 받지 않은 신호는 이번 턴 전환만 막는다(신호는 이미 텍스트에서 지워졌다) · max-turn 폴백 전환은 이 표의 대상이 아니다.
 export function isRepeatEscalationDuringRefusal(userText: string, priorEscalationCount: number): boolean {
-  if (!PARTICIPANT_PUSHBACK.test(userText)) return false; // D1
+  if (!isParticipantPushback(userText)) return false; // D1
   return priorEscalationCount >= 1; // D3(그 밖 = D2)
 }
