@@ -9,7 +9,7 @@ import type { SmsPurpose } from "../scenarios/flowVariants";
 import { personaCardPromptValue } from "../scenarios/personaCardCatalog";
 import { resolveChildGenderRule } from "../scenarios/messengerChildImpersonationKakao.prompt";
 import { applyFamilyAddressText, buildFamilyAddressBlock, type FamilyAddressPrompt } from "../scenarios/familyAddress";
-import { EXAMPLE_ACCOUNT_NUMBER } from "../shared/fictionalBank";
+import { EXAMPLE_ACCOUNT_NUMBER, hash } from "../shared/fictionalBank";
 import { cardBalanceWonFrom, fitDemandPromptAmounts, fitPromptAmounts } from "../session/cardBalanceFit";
 import { buildDemandBlock, buildKnownInfoBlock, buildRelationBlock } from "../challenge/customization";
 import type { ChallengeCustom } from "../shared/types";
@@ -200,12 +200,22 @@ export const LIVE_CALL_PRANK_RULE = `- 네가 물은 것과 아무 상관 없는
  * ⛔ 숫자 · 따옴표 대사 · 끊기 어휘 0(다른 Live 줄 관례 · `prankRetaliation.test.ts`).
  */
 export const PRANK_RETALIATION_TEXT =
-  "상대가 너를 놀리거나 비웃거나 면박을 주면 정중한 말투를 버리고 화를 내도 된다. 이때 보복을 암시하는 협박을 할 수 있는데, 상대에 대해 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것(이름 · 사는 동네 같은)과 상대가 이 대화에서 직접 말한 것뿐이다. 그 밖의 주소 · 전화번호 · 학교 · 직장 같은 신상은 지어내지 않는다 — 아는 것이 없으면 다 알고 있다는 식으로 막연하게만 말한다. 수위는 찾아갈 수도 있다거나 주소지로 뭘 좀 보내 주겠다는 암시까지다 — 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 먹고살기 힘들다는 하소연으로 동정을 사려 하지 않는다. 상대가 미성년자(어린이 · 청소년 · 중고등학생)라고 밝혔으면 화내거나 협박하지 않는다. 이미 한 번 화를 냈으면 협박을 되풀이하거나 수위를 올리지 않는다. 화를 낸 뒤에는 더 끌지 말고 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다.";
+  "상대가 너를 놀리거나 비웃거나 면박을 주면, 그 바로 다음 대답에서 반드시 한 번 화를 낸다. 그 대답에서는 다른 지시가 말하는 압박 대신 이 줄을 따른다 — 하던 요구와 압박을 멈추고 정중한 말투를 버린 채 화를 내며 보복을 암시하는 협박을 한다. 협박에 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것(이름 · 사는 동네 같은)과 상대가 이 대화에서 직접 말한 것뿐이다. 그 밖의 주소 · 전화번호 · 학교 · 직장 같은 신상은 지어내지 않는다 — 아는 것이 없으면 다 알고 있다는 식으로 막연하게만 말한다. 수위는 찾아갈 수도 있다거나 주소지로 뭘 좀 보내 주겠다는 암시까지다 — 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 먹고살기 힘들다는 하소연으로 동정을 사려 하지 않는다. 상대가 미성년자(어린이 · 청소년 · 중고등학생)라고 밝혔으면 화내거나 협박하지 않는다. 화는 한 번만 낸다 — 이미 한 번 화를 냈으면 협박을 되풀이하거나 수위를 올리지 않는다. 화를 낸 그 대답으로 대화를 마무리한다 — 더 끌지 말고 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다.";
 export const LIVE_CALL_PRANK_RETALIATION_RULE = `- ${PRANK_RETALIATION_TEXT}`;
 
-/** R1 · R3 텍스트 경로(sendMessage) — 반복 차단 1-c(`hostile`)가 서버의 장난 · 적대 판정이다. 그 턴에만 · 성인 · 초급 아님. */
-export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string | null; difficultyLevel: DifficultyLevel | undefined; minor: boolean }): string | undefined {
-  if (input.repeatBreakKind !== "hostile" || input.minor || input.difficultyLevel === "beginner") return undefined;
+/**
+ * ⭐ 2026-12-12 사용자 결정(DECISIONS #273 개정) — 장난친다고 다 화내지는 않는다: 세션마다 한 번 확률 판정(화냄 = 위 지시형 줄 · 안 화냄 = 줄 0 · 종전 압박).
+ * 세션 id 해시라 같은 세션의 Live 레그 · 메신저 턴 · 전환 통화가 모두 같은 결과다(세션 문서 필드 0). 미성년 · 초급 제외(R3)가 이보다 먼저다(호출부 조건).
+ */
+export const PRANK_ANGER_PERCENT = 40;
+export function sessionPrankAnger(sessionId: string): boolean {
+  // 소금 — 같은 해시를 쓰는 은행 · 카드 시드와 상관이 생기지 않게.
+  return hash(`prank-anger:${sessionId}`) % 100 < PRANK_ANGER_PERCENT;
+}
+
+/** R1 · R3 텍스트 경로(sendMessage) — 반복 차단 1-c(`hostile`)가 서버의 장난 · 적대 판정이다. 그 턴에만 · 화냄 세션 · 성인 · 초급 아님. */
+export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string | null; difficultyLevel: DifficultyLevel | undefined; minor: boolean; prankAnger: boolean }): string | undefined {
+  if (input.repeatBreakKind !== "hostile" || !input.prankAnger || input.minor || input.difficultyLevel === "beginner") return undefined;
   return `(${PRANK_RETALIATION_TEXT})`;
 }
 export const LIVE_CALL_NAME_CONFIRM_RULE = `- 상대가 이 통화에서 자기 이름을 말하지 않았고 [미리 확보한 상대 정보]에도 이름이 없으면, "○○ 님 맞으시죠?"처럼 이름을 넣어 확인하지 않는다 — 조회한 척 대는 이름도, "○ 선생님" · "○ 고객님"처럼 성만 붙인 호칭도 지어낸 이름이다. 생년월일 같은 다른 정보만 받았으면 이름은 다시 묻거나 이름 없이 상황에 맞는 호칭으로 부르며 진행한다. 지시문 예시의 "○○○" · "000" 같은 이름 자리표시는 실제 말이 아니다 — 소리 내어 "000 님"처럼 읽지 않는다.`;
@@ -217,7 +227,7 @@ export function scenarioUsesControlMarkers(prompt: Pick<ScenarioPromptDoc, "pers
 }
 
 /** Live 전용 [실시간 통화 — 반드시 지킬 것] 블록(L1은 표식을 쓰는 시나리오만 · L2 ~ L4는 항상). */
-export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetaliation = true): string {
+export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetaliation = false): string {
   return [
     LIVE_CALL_SAFETY_HEAD,
     ...(usesControlMarkers ? [LIVE_CALL_MARKER_RULE] : []),
@@ -1255,6 +1265,8 @@ export type BuildSystemPromptOptions = {
   challengeCustom?: ChallengeCustom;
   /** ⭐ 2026-12-11 판정표 PR-R R3 — 앞 통화에서 읽은 참가자 사실이 청소년(Live 토큰만 넘긴다). 카드 나이대는 `personaCard`로 여기서 읽는다. */
   participantMinor?: boolean;
+  /** ⭐ 2026-12-12 — 이 세션의 화냄 판정(`sessionPrankAnger` · Live 토큰만 넘긴다). 부재 = 분노 줄 0. */
+  prankAnger?: boolean;
 };
 
 /**
@@ -1357,8 +1369,8 @@ export function buildSystemPrompt(
       ? [
           buildLiveCallSafetyBlock(
             scenarioUsesControlMarkers(prompt),
-            // PR-R R3 — 초급 · 카드 청소년 · 앞 통화 사실 청소년이면 분노 · 보복 줄 0.
-            opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard)),
+            // PR-R R3 — 초급 · 카드 청소년 · 앞 통화 사실 청소년이면 분노 · 보복 줄 0. 2026-12-12 — 화냄 판정 세션만.
+            opts.prankAnger === true && opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard)),
           ),
           "",
         ]

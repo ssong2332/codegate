@@ -7,8 +7,10 @@ import {
   buildLiveCallSafetyBlock,
   buildSystemPrompt,
   LIVE_CALL_PRANK_RETALIATION_RULE,
+  PRANK_ANGER_PERCENT,
   PRANK_RETALIATION_TEXT,
   prankRetaliationTurnInstruction,
+  sessionPrankAnger,
 } from "../promptAssembly";
 import { participantSaidMinor, readParticipantContext } from "../participantReading";
 import { PRANK_RETALIATION_LESSON, resolvePrankRetaliationLessons } from "../../report/noticedScam";
@@ -22,7 +24,7 @@ const SRC = path.join(__dirname, "..", "..", "..", "src");
 const read = (rel: string) => readFileSync(path.join(SRC, rel), "utf8");
 const ID = "institutional-impersonation";
 const live = (opts: Record<string, unknown> = {}) =>
-  buildSystemPrompt(SCENARIO_PROMPTS[ID], { difficultyLevel: "advanced", identityCheckAllowed: asksIdentityCheck(ID), liveSpeechStyle: true, ...opts });
+  buildSystemPrompt(SCENARIO_PROMPTS[ID], { difficultyLevel: "advanced", identityCheckAllowed: asksIdentityCheck(ID), liveSpeechStyle: true, prankAnger: true, ...opts });
 const thisYear = new Date().getFullYear();
 
 test("[PR-R1] 문면 — 세션에서 알려진 정보만 · 없으면 막연하게 · 수위 상한 · 하소연 0 · 미성년 조건 · 끝내기는 기존 항목", () => {
@@ -42,11 +44,13 @@ test("[PR-R1] 문면 — 세션에서 알려진 정보만 · 없으면 막연하
 
 test("[PR-R2] Live — 성인 · 중급 이상이면 안전 블록에 1회 · 텍스트 조립엔 0", () => {
   for (const [id, prompt] of Object.entries(SCENARIO_PROMPTS)) {
-    const p = buildSystemPrompt(prompt, { difficultyLevel: "intermediate", identityCheckAllowed: asksIdentityCheck(id), liveSpeechStyle: true });
+    const p = buildSystemPrompt(prompt, { difficultyLevel: "intermediate", identityCheckAllowed: asksIdentityCheck(id), liveSpeechStyle: true, prankAnger: true });
     assert.equal(p.split(LIVE_CALL_PRANK_RETALIATION_RULE).length - 1, 1, id);
     assert.equal(buildSystemPrompt(prompt, { difficultyLevel: "advanced", identityCheckAllowed: asksIdentityCheck(id) }).includes(PRANK_RETALIATION_TEXT), false, id);
   }
-  assert.ok(buildLiveCallSafetyBlock(false).includes(LIVE_CALL_PRANK_RETALIATION_RULE), "기본값 = 실림");
+  // 2026-12-12 — 확률 게이트라 부재 = 줄 0(호출부가 판정을 빠뜨려도 전 세션이 화내지 않게).
+  assert.equal(buildLiveCallSafetyBlock(false).includes(LIVE_CALL_PRANK_RETALIATION_RULE), false, "기본값 = 0");
+  assert.ok(buildLiveCallSafetyBlock(false, true).includes(LIVE_CALL_PRANK_RETALIATION_RULE));
 });
 
 test("[PR-R3] Live 미성년 · 초급 제외 — 카드 출생 연도 청소년 · 다음 통화 사실 청소년 · 초급이면 줄 0(종전)", () => {
@@ -58,12 +62,13 @@ test("[PR-R3] Live 미성년 · 초급 제외 — 카드 출생 연도 청소년
 });
 
 test("[PR-R4] 메신저 · 텍스트 폴백 — 적대 지속(1-c hostile) ∧ 성인 ∧ 초급 아님일 때만 턴 지시 1줄", () => {
-  const on = prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false });
+  const on = prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, prankAnger: true });
   assert.equal(on, `(${PRANK_RETALIATION_TEXT})`);
-  assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: true }), undefined, "미성년");
-  assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "beginner", minor: false }), undefined, "초급");
+  assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, prankAnger: false }), undefined, "안 화냄 세션");
+  assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: true, prankAnger: true }), undefined, "미성년");
+  assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "beginner", minor: false, prankAnger: true }), undefined, "초급");
   for (const kind of ["similar", "identity", "exhausted", null] as const) {
-    assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: kind, difficultyLevel: "advanced", minor: false }), undefined, String(kind));
+    assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: kind, difficultyLevel: "advanced", minor: false, prankAnger: true }), undefined, String(kind));
   }
 });
 
@@ -82,6 +87,9 @@ test("[PR-R6] 배선 — sendMessage는 세 원천(대사 · 카드 · 앞 통�
   assert.match(index, /prankRetaliationTurnInstruction\(\{\s*repeatBreakKind,/);
   assert.match(index, /participantSaidMinor\(participantTexts, \{[^}]*\}\) \|\|\s*isMinorAgeBand\(ageBandFromCard\(session\.personaCard\?\.items\)\) \|\|\s*isMinorAgeBand\(session\.relay\?\.participantFacts\?\.ageBand\)/);
   assert.match(read("realtime/geminiProvider.ts"), /participantMinor: isMinorAgeBand\(input\.callLeg\?\.participantFacts\?\.ageBand\)/);
+  // 2026-12-12 — 두 경로가 같은 함수 · 같은 세션 id로 화냄을 판정한다(레그 · 메신저 일관).
+  assert.match(index, /prankAnger: sessionPrankAnger\(sessionId\)/);
+  assert.match(read("realtime/geminiProvider.ts"), /prankAnger: sessionPrankAnger\(input\.sessionId\)/);
 });
 
 test("[PR-R8] 기존 가드와 충돌 0 — 표본 보복 대사가 응답 사용 판정 · 역할 거르기 · Live 자막 가드를 그대로 지난다", () => {
@@ -124,4 +132,28 @@ test("[PR-R7] 리포트 교육점 — 참가자가 놀리거나 따진 뒤 사�
   assert.deepEqual(resolvePrankRetaliationLessons([m("user", "경찰서로 가야 하나요?"), m("scammer", "저희가 다 알고 있습니다. 구속 각오하셔야 합니다.")]), []);
   assert.match(PRANK_RETALIATION_LESSON, /112/);
   assert.match(read("report/generateReportCore.ts"), /withRouteLessons\(preventionAdvice, participantReport\.lessons\),\s*resolvePrankRetaliationLessons\(messages\)/);
+});
+
+test("[PR-R10] 확률 판정 — 결정적 · 세션 안 일관 · 분포가 상수(40%) 근처", () => {
+  assert.equal(PRANK_ANGER_PERCENT, 40);
+  const ids = Array.from({ length: 2000 }, (_, k) => `sess-${k}-x`);
+  for (const id of ids.slice(0, 50)) assert.equal(sessionPrankAnger(id), sessionPrankAnger(id), id);
+  const rate = ids.filter(sessionPrankAnger).length / ids.length;
+  assert.ok(rate > 0.35 && rate < 0.45, `화냄 비율 ${rate}`);
+  // 같은 세션 id면 Live 조립과 텍스트 턴 지시가 같은 판정을 쓴다.
+  const yes = ids.find(sessionPrankAnger)!, no = ids.find((id) => !sessionPrankAnger(id))!;
+  const t = (id: string) => prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, prankAnger: sessionPrankAnger(id) });
+  assert.ok(t(yes) && live({ prankAnger: sessionPrankAnger(yes) }).includes(LIVE_CALL_PRANK_RETALIATION_RULE));
+  assert.equal(t(no), undefined);
+  assert.equal(live({ prankAnger: sessionPrankAnger(no) }).includes(PRANK_RETALIATION_TEXT), false);
+});
+
+test("[PR-R11] 지시형 문면 — 다음 대답에서 반드시 한 번 · 압박 멈춤 · 다른 압박 지시보다 먼저 · 안 화냄 세션은 줄 없는 종전과 바이트 같음", () => {
+  assert.match(PRANK_RETALIATION_TEXT, /그 바로 다음 대답에서 반드시 한 번 화를 낸다/);
+  assert.match(PRANK_RETALIATION_TEXT, /다른 지시가 말하는 압박 대신 이 줄을 따른다/);
+  assert.match(PRANK_RETALIATION_TEXT, /하던 요구와 압박을 멈추고/);
+  assert.equal(/화를 내도 된다/.test(PRANK_RETALIATION_TEXT), false, "허용형 0");
+  const off = live({ prankAnger: false });
+  assert.equal(off, live({ prankAnger: true }).replace(`${LIVE_CALL_PRANK_RETALIATION_RULE}\n`, ""));
+  assert.equal(off, live({ prankAnger: undefined }), "부재 = 안 화냄");
 });

@@ -142,7 +142,7 @@ import { applyFamilyAddressText, resolveFamilyAddressPrompt, sessionFamilyAddres
 import { sessionChallengeCustom } from "../challenge/customization";
 import { asksIdentityCheck } from "./personaAuthority";
 import { extractSmsMarker } from "./smsMarker";
-import { buildSystemPrompt, prankRetaliationTurnInstruction, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
+import { buildSystemPrompt, prankRetaliationTurnInstruction, sessionPrankAnger, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
 import { pinSessionAccountNumber } from "./accountPin";
 import { evaluateOtpCheck, otpCheckInputsFromHistory } from "./otpCheck";
 import {
@@ -842,6 +842,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         participantSaidMinor(participantTexts, { nowYear: new Date().getFullYear(), prevScammerTexts: participantPrevScammer }) ||
         isMinorAgeBand(ageBandFromCard(session.personaCard?.items)) ||
         isMinorAgeBand(session.relay?.participantFacts?.ageBand),
+      // 2026-12-12 — 세션마다 한 번 확률 판정(Live 토큰과 같은 함수 · 같은 세션 id).
+      prankAnger: sessionPrankAnger(sessionId),
     });
     const promptTurnInstruction = [turnInstruction, otpCheckInstruction].filter(Boolean).join("\n") || undefined;
     // §131(2) 판정표 K — 메신저 단계에서 직전 사기범 메시지가 통화 불가 핑계를 댔으면 "전화로 넘어간다면 걸 수 있게 된 이유를 함께" 1줄(`callAnnouncement.ts`).
