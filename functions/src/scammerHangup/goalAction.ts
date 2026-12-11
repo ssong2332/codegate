@@ -196,17 +196,29 @@ export function finalTransferScreenSms(scenarioId: string, declared: readonly Fl
  * | S3 | 제출했지만 마지막 제출이 요구액보다 적다(N1 `less`) | 대기(참) |
  * | S3′ | ⭐ 2026-12-03(사용자 결정 D5 · 운영 세션 fv-c5fj — 안전계좌를 적게 보낸 뒤 사기범이 대출 단계로 넘어가 대출 신청까지 제출했는데 S3가 끊기를 막아 확인 전화가 오지 않음) S3인데 선언 순서상 뒤의 화면 문자를 이미 제출했다 | S3 대기 아님(다음 단계로 넘어갔다) |
  * | S4 | 그 밖(화면 문자 전부 제출 · 화면 문자 0) | 거짓 |
+ * | S2′ | ⭐ 2026-12-11 V6(운영 E2E r4hc 8bdd0008 · be297ee3 — 설치 화면 응낙 뒤에도 4-c가 20분까지 goal을 막음) 앱 설치 화면은 제출 기록(`landingSubmitted`)이 없고
+ *       응낙이 `mockScreens/{landingId}`에만 남는다 → 그 기록(응낙 · 제출)이 있으면 마친 화면(4-c D-5 · `startCallLeg` `installConsented`와 같은 원천) | S2 대기 아님 |
  */
 export function isLegScreenHoldPending(input: {
   scenarioId: string;
   declared: readonly FlowVariantSms[];
   delivered: readonly DeliveredSmsRecord[];
+  /** V6 — 모의 화면 기록(`readMockScreenCompletion`). 부재 · 읽기 실패 = [] = 종전(설치 화면도 제출 기록을 기다린다 · fail-closed). */
+  mockScreens?: readonly MockScreenCompletion[];
 }): boolean {
   const screens = input.declared.filter((item) => findInCallSmsItem(input.scenarioId, item.smsId)?.fakeLandingId !== undefined);
   const submitted = (smsId: string) => input.delivered.find((d) => d.smsId === smsId && d.landingSubmitted === true);
+  const installed = (smsId: string) => {
+    const landingId = findInCallSmsItem(input.scenarioId, smsId)?.fakeLandingId;
+    return (
+      landingId !== undefined &&
+      resolveMockScreenKind(input.scenarioId, landingId) === "app-install" &&
+      (input.mockScreens ?? []).some((m) => m.landingId === landingId && (m.consented || m.submitted))
+    );
+  };
   return screens.some((item, index) => {
     const record = submitted(item.smsId);
-    if (record === undefined) return true; // S1 · S2
+    if (record === undefined) return !installed(item.smsId); // S1 · S2 · S2′
     return isShortfallWaiting(record) && !screens.slice(index + 1).some((later) => submitted(later.smsId) !== undefined); // S3 · S3′
   });
 }

@@ -439,6 +439,15 @@ export function legHangupAdjustments(
   return { nonLastLeg: leg < variant.legs.length - 1, turnsSinceLegStart: userTurns - legStartUserTurns(relay, leg) };
 }
 
+/**
+ * ⭐ 2026-12-11 사용자 결정 V3(운영 E2E — j7cr refuse 10a137f1 · k3dn refuse 72f71393 · k3dn prank_comply e06caaf6: 통화 1 · 2가 `give_up`으로 끝난 뒤에도 남은 통화가 걸려 옴) —
+ * 이 다통화 변형은 마지막이 아닌 통화의 `give_up` 승인 = 훈련 끝(남은 통화 0 · 리포트). 그 밖 다통화(대출 확인 전화 · 보관 계좌 후속 통화 등)는 종전(레그 끝).
+ */
+const GIVE_UP_ENDS_TRAINING_VARIANTS: ReadonlySet<string> = new Set(["fv-j7cr", "fv-k3dn"]);
+export function giveUpEndsTraining(flowVariantId: string | undefined): boolean {
+  return flowVariantId !== undefined && GIVE_UP_ENDS_TRAINING_VARIANTS.has(flowVariantId);
+}
+
 /** ⭐ PR-B — 현재 레그가 화면 보류 레그인가(마지막이 아닌 레그라도 이 레그 화면을 마치기 전 goal 끊기를 막는다 — `goalAction.ts` `isLegScreenHoldPending`). */
 export function currentLegHoldsScreens(variant: Pick<FlowVariant, "legs" | "multiCall">, relay: RelayState | undefined): boolean {
   return variant.multiCall === true && variant.legs[currentLegIndex(variant, relay)]?.holdUntilScreens === true;

@@ -89,7 +89,7 @@ test("[배선] 기록 요청은 문자를 직접 보내지 않고 · 끝나는 �
   assert.match(record, /planLoanReviewRecord\(/);
   assert.match(record, /deliverLoanDisbursedSmsIfDue\(sessionRef, sessionId\)/);
   const hangup = readFileSync(path.join(SRC, "scammerHangup/index.ts"), "utf8");
-  assert.match(hangup, /if \(legScope && decision\.hangup\) await deliverLoanDisbursedSmsIfDue\(sessionRef, sessionId\)/);
+  assert.match(hangup, /if \(legScope && decision\.hangup && decision\.trainingEnded !== true\) await deliverLoanDisbursedSmsIfDue\(sessionRef, sessionId\)/);
   const legs = readFileSync(path.join(SRC, "callLegs/index.ts"), "utf8");
   assert.match(legs, /if \(hung\.status === "ended"\) await deliverLoanDisbursedSmsIfDue\(sessionRef, sessionId\)/);
   assert.match(legs, /if \(plan\.status === "connected"\) await deliverLoanDisbursedSmsIfDue\(sessionRef, sessionId\)/);

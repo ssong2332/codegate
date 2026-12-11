@@ -83,6 +83,8 @@ export const startCallLeg = onCall<StartCallLegRequest, Promise<StartCallLegResp
     if (!session || session.status !== "active") {
       throw new HttpsError("failed-precondition", "이미 종료되었거나 활성 상태가 아닌 세션입니다.");
     }
+    // ⭐ 2026-12-11 V3 — 세션 끝 표식(포기 = 훈련 끝 · 만 14세 미만 포기)이 있으면 다음 통화를 열지 않는다(레그 0 첫 연결 분기 포함).
+    if (session.scammerHangup) return { status: "not_ready" as const, reason: "no_next_leg" as const };
     const result = planLegStart({ variant, relay: session.relay, action: action as LegStartAction, dialed, installConsented, userTurns, submittedLandings, participantFacts: usesParticipantContext(session.flowVariantId) ? participantFacts : undefined });
     if (result.status === "connected") {
       // 2026-12-06 P3b(설계 D12 — 청소년 경로 끝 = 상품권) — 유효 나이대(카드 우선)가 청소년이면 기존 `relay.participantFacts`(세션 종료 때 폐기)에 합쳐 적는다 — 문자 선언이 이 `relay`로 갈린다.

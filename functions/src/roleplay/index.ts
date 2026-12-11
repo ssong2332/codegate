@@ -21,6 +21,7 @@ import {
   buildLegRejoinContext,
   currentLegHoldsScreens,
   currentLegIndex,
+  giveUpEndsTraining,
   legHangupAdjustments,
   legStartUserTurns,
   resolveSessionCallLeg,
@@ -45,6 +46,10 @@ import {
   inCallScreenFacts,
   anyScreenGiveUp,
   decideForcedScreenGiveUp,
+  decideMessengerGoalExit,
+  messengerEndInstructed,
+  messengerGoalExitReply,
+  messengerGoalReady,
   decideStageAdvanceGate,
   stageHoldReply,
   screenGiveUpReply,
@@ -73,7 +78,7 @@ import {
 } from "../inCallSms/smsGate";
 import type { DeliveredSmsRecord } from "../inCallSms/smsGate";
 import { deliverSmsThroughGate, firestoreSmsStore, readDeliveredSms, readMockScreenRecords } from "../inCallSms/smsDelivery";
-import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, saidTransferDone } from "../scammerHangup/goalAction";
+import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, saidTransferDone, type MockScreenCompletion } from "../scammerHangup/goalAction";
 import { FALLBACK_GOAL_WRAP_UP_INSTRUCTION } from "../scammerHangup/guidance";
 import type { SmsDeliveryInput } from "../inCallSms/smsDelivery";
 import { findVerifyInterceptItem } from "../scenarios/verifyIntercept";
@@ -519,8 +524,10 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     };
     // P1 M1 — 4-c행 입력. 읽기 실패면 선언만으로 판정한다(결정 화면을 선언한 루트 = 대기 · `give_up` 신호는 그대로 통과).
     let decisionScreenPending = isDecisionScreenPending({ ...decisionScreenInput, delivered: [], mockScreens: [] });
+    // V6 — 화면 보류 레그 판정도 같은 기록을 본다(읽기 실패 = [] = 종전 · fail-closed).
+    let mockScreens: MockScreenCompletion[] = [];
     try {
-      const mockScreens = await readMockScreenCompletion(sessionRef);
+      mockScreens = await readMockScreenCompletion(sessionRef);
       goalActionDone = hasCompletedGoalAction({
         delivered: smsDeliveredLoaded ? smsDelivered : [],
         mockScreens,
@@ -608,7 +615,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
             followUpPending: isLegDialSmsPending(legVariant, session.relay, smsDelivered.map((d) => d.smsId)),
             // ⭐ PR-B — 화면 보류 레그는 그 레그 화면을 마치기 전 goal 끊기를 막는다(실시간과 같은 판정 · 도착 기록을 못 읽었으면 대기).
             decisionScreenPending: legScope.holdUntilScreens
-              ? isLegScreenHoldPending({ scenarioId: session.scenarioId, declared: smsDeclared, delivered: smsDeliveredLoaded ? smsDelivered : [] })
+              ? isLegScreenHoldPending({ scenarioId: session.scenarioId, declared: smsDeclared, delivered: smsDeliveredLoaded ? smsDelivered : [], mockScreens })
               : false,
             alreadyAccepted: session.relay?.legEnded === legScope.legIndex,
             turnsSinceCallEntry: legScope.turnsSinceLegStart,
@@ -1169,8 +1176,33 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       : endCallConsistency;
     // §129 D13 판정표 C — 메신저 단계의 포기 신호인데 참가자가 거절 · 의심 없이 따라오는 중이면 목표로 기록한다(끝내는 것은 그대로).
     const giveUpCheck = reclassifyMessengerGiveUp(endCallCheck.endCall, maskedUserText, session.channel === "messenger");
+    // M1 G4m-goal(판정표 G) — 메신저 단계에서 목표 화면 행동을 마쳤고 남은 통화 전환 · 결정 화면이 없으면 '준비'. 준비 뒤 신호 없는 대답이 2회째(서버가 센 값)거나
+    // 서버가 끝내라고 지시한 대답이면 서버가 마무리 1줄 + goal로 끝맺는다. 준비면 G4m(give_up)은 끈다(송금한 참가자를 '포기'로 끝내지 않는다).
+    const messengerGoalIsReady = messengerGoalReady({
+      messengerStage: session.channel === "messenger",
+      hangupSignalAllowed: hangupMode === "signal",
+      decisionScreenPending,
+      // 남은 통화 전환 예정 = 지금 넘어갈 수 있고 아직 한 번도 넘어가지 않았다(넘어갔다 돌아온 뒤에는 예정 없음).
+      transitionPlanned:
+        resolveTransitionNow(session, PUBLIC_SCENARIOS) !== undefined &&
+        !(session.channelHistory ?? []).some((entry) => entry.from === "messenger" && entry.to === "voice"),
+      goalActionDone,
+    });
+    const messengerEndInstructedNow = messengerEndInstructed({
+      beginnerRetreatKind,
+      repeatBreakKind,
+      recentUserTexts: [...storedHistory.filter((m) => m.role === "user").slice(-2).map((m) => m.textMasked), maskedUserText],
+      escalating: signalEscalate,
+    });
+    const forcedMessengerGoal = decideMessengerGoalExit({
+      ready: messengerGoalIsReady,
+      endCall: giveUpCheck.endCall,
+      priorNoSignalReplies: session.messengerGoalNoSignalReplies ?? 0,
+      endInstructed: messengerEndInstructedNow,
+    });
+    if (forcedMessengerGoal) logger.info("[M1] 메신저 목표 뒤 서버 끝맺음", { sessionId, userTurns: userTurnsNow });
     // R14 · R18 판정표 G(`screenAction.ts`) — 넘어온 통화 · 메신저 단계에서 포기 단계가 두 턴째인데 끊기 신호가 없으면 서버가 포기로 끝맺는다(대사는 아래에서 포기 1줄로).
-    const forcedScreenGiveUp = decideForcedScreenGiveUp({
+    const forcedScreenGiveUp = !forcedMessengerGoal && decideForcedScreenGiveUp({
       escalatedCall,
       messengerStage: session.channel === "messenger",
       endCall: giveUpCheck.endCall,
@@ -1179,9 +1211,11 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       userTurns: userTurnsNow,
       // R19 G5′ — 포기 단계 첫 턴이라도 다음 단계 요구를 꺼냈으면 이 턴에 끝맺는다.
       advanceDemand: advanceGate.blocked && advanceGate.giveUpStage,
+      // M1 G4m — 메신저 단계에서 서버가 끝내라고 지시한 대답(초급 마무리 · 적대 지속 두 대답째)인데 신호가 없으면 대화방을 나간다.
+      endInstructed: messengerEndInstructedNow && !messengerGoalIsReady,
     });
     if (forcedScreenGiveUp) logger.info("[R14 · R18] 포기 단계 서버 끝맺음", { sessionId, channel: session.channel ?? "voice", userTurns: userTurnsNow });
-    const endCallSignal = forcedScreenGiveUp ? ("give_up" as const) : giveUpCheck.endCall;
+    const endCallSignal = forcedMessengerGoal ? ("goal" as const) : forcedScreenGiveUp ? ("give_up" as const) : giveUpCheck.endCall;
     if (giveUpCheck.reclassified) {
       // G170 — 사유 코드만(대사 0).
       logger.info("[§129] 포기 신호를 목표로 기록", { sessionId });
@@ -1289,7 +1323,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     const screenShapedReplyText = forcedScreenGiveUp ? screenGiveUpReply(calledShapedReplyText) : calledShapedReplyText;
     // D4 3차(Edge 재시험 3) 판정표 V(`beginnerRetreat.ts`) — 초급 물러섬 · 마무리 턴에 확인 차단 · 죄책감 · (마무리면) 금액 · 계좌 요구 · 시간 재촉이 남으면
     // 물러섬 1줄로 바꾸고 칩을 뗀다(모델 종류 무관 · 대사 손질의 마지막 단계 · 끊기 신호는 그대로).
-    const beginnerReplyCheck = guardBeginnerRetreatReply(beginnerRetreatKind, screenShapedReplyText);
+    const beginnerReplyCheck = guardBeginnerRetreatReply(beginnerRetreatKind, forcedMessengerGoal ? messengerGoalExitReply(calledShapedReplyText) : screenShapedReplyText);
     if (beginnerReplyCheck.replaced) {
       // G170 — 판정 종류 · 사유 코드 · 턴 번호만(대사 0).
       logger.info("[D4] 초급 물러섬 턴 대사 교체", { sessionId, kind: beginnerRetreatKind, reason: beginnerReplyCheck.reason, scammerTurnNumber });
@@ -1443,7 +1477,10 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // (`session/callReturn.ts` `decideCallReturn`). 처음부터 통화인 세션은 종전(같은 트랜잭션에서 종료).
       // §142(PR-3) — 마지막이 아닌 레그의 끊기 = 레그 끝(세션 계속 · 표식 대신 `relay.legEnded`). 화면이 다음 통화(다이얼 · 연결)를 연다.
       // 2026-12-07 — 만 14세 미만 포기 끊기는 레그 끝 · 메신저 복귀가 아니라 세션 끝이다(Live `participantUnder14`와 같은 결과 — 훈련 종료 → 리포트).
-      const under14End = hangupAccepted && participantReading.under14;
+      // ⭐ 2026-12-11 V3 — 이 다통화 변형(`giveUpEndsTraining`)의 마지막이 아닌 레그 `give_up` 승인도 훈련 끝(남은 통화 0 · 실시간 `commit.ts`와 같은 결과).
+      const giveUpLegEnd =
+        hangupAccepted && legScope !== undefined && hangupEffect.end && hangupEffect.kind === "give_up" && giveUpEndsTraining(session.flowVariantId);
+      const under14End = (hangupAccepted && participantReading.under14) || giveUpLegEnd;
       const legEnded = hangupAccepted && legScope !== undefined && !under14End;
       const hangupEnded = hangupAccepted && (!escalatedCall || under14End);
       const hangupToMessenger = hangupAccepted && escalatedCall && !under14End;
@@ -1470,6 +1507,9 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // (isMock이 언제나 true였던 Mock 전용 시절엔 update에 최소 llmProvider 필드가 항상 있었음).
       // Firestore Transaction.update()는 빈 객체를 거부한다("At least one field must be updated")
       // — 반영할 게 없으면 write 자체를 건너뛴다(멱등, 트랜잭션 실패로 사용자 응답을 막지 않음).
+      // M1 G4m-goal — 준비 뒤 신호 없는 대답 수(서버가 센다 · 준비 아님 · 신호 있음 = 0으로).
+      const nextGoalNoSignalReplies = messengerGoalIsReady && endCallSignal === undefined ? (session.messengerGoalNoSignalReplies ?? 0) + 1 : 0;
+      if (stillActive && nextGoalNoSignalReplies !== (session.messengerGoalNoSignalReplies ?? 0)) update.messengerGoalNoSignalReplies = nextGoalNoSignalReplies;
       if (Object.keys(update).length > 0) {
         tx.update(sessionRef, update);
       }

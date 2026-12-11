@@ -227,6 +227,10 @@ export type SessionDoc = {
   // (클라 write는 firestore.rules가 전부 거부). `endReason: "scammer_ended"`의 **서버측 근거**다 —
   // 이것 없이 온 `scammer_ended`는 `user_ended`로 기록된다(`session/endReason.ts`).
   scammerHangup?: ScammerHangupMarker;
+  // ⭐ 2026-12-11 V5 — 끊기 판정표 4행이 `give_up` 끊기를 막은 횟수(서버만 쓴다 · `scammerHangup/commit.ts`). 상한에 닿으면 다음 `give_up`은 4행을 지난다. 부재 = 0.
+  hangupGiveUpTransferBlocks?: number;
+  // ⭐ 2026-12-11 M1 G4m-goal — 메신저 목표 뒤 끊기 신호 없는 사기범 대답 수(서버만 쓴다 · `roleplay/index.ts`). 2회째면 서버가 goal로 끝맺는다. 부재 = 0.
+  messengerGoalNoSignalReplies?: number;
   // T194-b(Architecture.md §84.3.2 · PRD AC-104) — 훈련용 가상 신상 카드. 서버만 쓴다(`createSession`이 대상 세션에서 1회 생성 ·
   // 클라 write 0 — firestore.rules). §88 — 값은 사용자가 넣은 원값을 서버가 검증해 만든다(자가 = `createSession` · 챌린지 수신자 =
   // `consentChallenge`가 챌린지 문서의 카드를 복사). 입력이 비면 필드 부재. ⛔ 대상 밖 세션은 **필드 부재**(빈 객체 · null 0 — 부재와 빈 값을 같은 뜻으로 두지 않는다).

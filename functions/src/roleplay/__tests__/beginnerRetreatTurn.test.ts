@@ -142,7 +142,7 @@ test("[D4 3차] 지시가 앞 블록보다 우선한다고 적고, 마무리 지
 
 test("[D4 3차] 텍스트 턴 배선 — 대사 손질의 마지막에 판정표 V를 거치고, 바꾸면 칩을 뗀다", () => {
   const src = fs.readFileSync(path.resolve(__dirname, "../../../src/roleplay/index.ts"), "utf8").replace(/\r\n/g, "\n");
-  assert.match(src, /const beginnerReplyCheck = guardBeginnerRetreatReply\(beginnerRetreatKind, screenShapedReplyText\);/);
+  assert.match(src, /const beginnerReplyCheck = guardBeginnerRetreatReply\(beginnerRetreatKind, forcedMessengerGoal \? messengerGoalExitReply\(calledShapedReplyText\) : screenShapedReplyText\);/);
   assert.match(src, /const shapedReplyText = beginnerReplyCheck\.text;/);
   assert.ok(src.indexOf("const shapedReplyText = beginnerReplyCheck.text;") < src.indexOf("const finalReplyText = finalizeScammerReplyText(shapedReplyText);"));
   assert.match(src, /const savedReplyAttachments = beginnerReplyCheck\.replaced\n\s*\? undefined\n\s*: finalizeBankTransferChips\(replyAttachments, finalReplyText, \{/);

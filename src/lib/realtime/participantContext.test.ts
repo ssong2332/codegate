@@ -271,7 +271,8 @@ test("[DOB4] 만 14세 미만 포기 끊기 = 훈련 종료 — 클라 · 서버
   assert.match(page, /endTraining\?: true\) => \{\n\s*if \(endTraining\) under14EndRef\.current = true;/);
   assert.match(page, /!opts\?\.sessionAlreadyEnded && !under14EndRef\.current &&/);
   const server = read("../../../functions/src/scammerHangup/index.ts");
-  assert.match(server, /const under14End = Boolean\(participantUnder14 && legScope && decision\.hangup\);/);
+  // 2026-12-11 V3 — 세션 끝 표식이 이미 있으면(다통화 포기 = 훈련 끝) 다시 쓰지 않는다.
+  assert.match(server, /const under14End = Boolean\(participantUnder14 && legScope && decision\.hangup\) && decision\.trainingEnded !== true;/);
   assert.match(server, /legScope && decision\.hangup && !under14End/);
 });
 
