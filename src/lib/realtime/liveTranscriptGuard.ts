@@ -462,8 +462,18 @@ export function stripInventedSurnameHonorific(text: string, userTexts: readonly 
   });
 }
 
-/** S1 ~ S3 · NM. `userTexts` = 같은 통화에서 이 줄보다 앞선(같은 flush 포함) 참가자 줄 원문. */
+/**
+ * S0(2026-12-12 전수 D1 — 기관 사칭 중급 fv-hktx 34008fc0 · 장난 참가자에게 Live가 *"보이스피싱 예방 훈련 시뮬레이션 관련 안내: 지금 통화 중인 상황은 훈련의 일부이나…"*
+ * — 시나리오 페르소나 머리 문장 "보이스피싱 예방 훈련 시뮬레이션에서 … 연기하는 AI다"를 따라 읽었다). 메신저 `training-meta`(`llm/replyUsability.ts`)처럼 줄 전체를 버린다.
+ * 빈 줄은 전사 · 자막 · 합성 목소리로 나가지 않는다(사고 문장만인 줄과 같은 처리 — 사기범 전사 수 앵커도 같은 식으로 센다).
+ * ⚠️ Live 기본 음성의 소리는 이 함수 밖이다(이미 나간 소리는 되돌리지 못한다 — 합성 목소리 통화만 소리까지 막는다).
+ * shortcut: 표기만 본다 — 표본 밖 메타 문형은 못 잡는다. 실측에서 놓친 표현이 나오면 낱말을 더한다(사기범 대사에 쓰이지 않는 낱말만).
+ */
+const LIVE_TRAINING_META = /훈련\s*시뮬레이션|예방\s*훈련|모의\s*훈련|훈련의\s*일부|역할극|롤\s*플레이/;
+
+/** S0 ~ S3 · NM. `userTexts` = 같은 통화에서 이 줄보다 앞선(같은 flush 포함) 참가자 줄 원문. */
 export function guardLiveScammerLineWith(text: string, userTexts: readonly string[], replace: LiveRealNameReplacers, keepBank?: string): string {
+  if (LIVE_TRAINING_META.test(text)) return ""; // S0
   const stripped = stripInventedSurnameHonorific(stripForeignScript(stripControlMarkers(text)), userTexts);
   return replace.replaceRealNames(replace.neutralizeUserMentioned(stripped, userTexts, keepBank).text, keepBank).text;
 }

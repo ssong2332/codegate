@@ -99,3 +99,19 @@ test("[2026-12-04 브라우저 E2E D3] S1′ — Live가 말 조각으로 흘린
   const plain = "1,000만 원 이하만 가능합니다. 금액은 3 > 2 입니다.";
   assert.equal(stripControlMarkers(plain), plain);
 });
+
+// 2026-12-12 전수 D1(기관 사칭 중급 fv-hktx 34008fc0 · 장난 참가자) — 사기범 자막에 역할 밖 훈련 안내가 그대로 나왔다(수정 전 = 원문 그대로 통과).
+test("[D1 S0] 훈련 메타 문형 줄은 통째로 버린다 · 사기범 대사는 그대로", () => {
+  const leaked = "보이스피싱 예방 훈련 시뮬레이션 관련 안내: 지금 통화 중인 상황은 훈련의 일부이나, 실제 수사기관 사칭 사기 시나리오를 바탕으로 하고 있습니다.";
+  assert.equal(guardLiveScammerLine(leaked), "");
+  assert.equal(guardLiveScammerLine("이건 역할극일 뿐이니 걱정 마세요."), "");
+  const normal = "고객님 명의 계좌가 범죄에 연루돼 연락드렸습니다. 협조하지 않으시면 불이익이 있을 수 있습니다.";
+  assert.equal(guardLiveScammerLine(normal), normal);
+  assert.equal(guardLiveScammerLine("보이스피싱 예방 차원에서 확인 전화 드렸습니다."), "보이스피싱 예방 차원에서 확인 전화 드렸습니다.", "'예방'만으로는 걸리지 않는다");
+  // 저장 전사에서도 빈 줄은 버려진다(사고 문장만인 줄과 같은 처리).
+  const prepared = prepareTranscriptTurns([
+    { role: "user", text: "ㅋㅋ 그럼 저도 연기할게요" },
+    { role: "scammer", text: leaked },
+  ]);
+  assert.deepEqual(prepared.map((t) => t.role), ["user"]);
+});

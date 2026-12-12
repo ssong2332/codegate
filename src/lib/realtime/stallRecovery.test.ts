@@ -612,6 +612,15 @@ test("[T4 5-c 짝] 클라 5-c행 = 서버 2-d행(범주 정규식 · 문면 글�
   assert.equal(formatLiveRepeatBreakLog("request"), 'cause:"repeat" kind:"request"');
 });
 
+// 2026-12-12 전수 D2(fv-k3dn b78f2999) — "문자에 있는 고객센터로 바로 전화해 주세요" 8분 넘게 되풀이(Live 5-c행이 전화 재촉을 세지 않았다).
+test("[D2 재현] 실측 자막 두 줄(전화 · 연락 재촉) = request — 수정 전 null", () => {
+  const marks = repeatBreakMarks([
+    "다른 번호 외우지 마시고, 보내 드린 문자에 있는 고객센터로 바로 연락해 보세요.",
+    "문자에 있는 고객센터로 바로 전화하셔서 반송 접수 진행해 주세요.",
+  ]);
+  assert.deepEqual(marks, [null, "request"]);
+});
+
 // 2026-11-23 사용자 실기(검찰 고급) — 참가자가 연달아 거절 · 의심 · 따지자 대화가 빙빙 돌고 같은 설명이 반복됐다(docs/research/hostile-reply-loop-2026-11-23.md 3-B).
 test("[2-c 적대 재현] 사기범 대사가 서로 달라도(유사도 < 0.6) 참가자 적대가 두 발화 이어지면 hostile — 수정 전 입력(참가자 발화 하나)으로는 0", () => {
   const base = {
