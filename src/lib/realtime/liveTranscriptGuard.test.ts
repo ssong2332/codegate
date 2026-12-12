@@ -130,3 +130,21 @@ test("[SB] 화면 자막 — 세션 은행은 통과(별칭 포함) · 다른 �
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ── 2026-12-12 재점검 D6 · 판정표 SB4(사용자 결정 안 '가') ──
+test("[SB4 재현] 화면 자막 — k9ra c9a76029 잔액 질문의 세션 은행은 '고객님 은행' · 사기범 쪽 계좌 안내는 그대로", () => {
+  const k9ra = "네, 김민수 고객님 확인되셨습니다. 현재 명의 도용으로 피해가 예상되어, 가장 안전한 KB국민은행 계좌 잔액을 대략 어느 정도로 보유하고 계신지 말씀해 주시겠어요?";
+  const guarded = guardLiveScammerLine(k9ra, [], "KB국민은행");
+  assert.ok(guarded.includes("가장 안전한 고객님 은행 계좌 잔액"), guarded);
+  assert.equal(guardLiveScammerLine("보관 계좌는 KB국민은행 210-0731-5402입니다.", [], "KB국민은행"), "보관 계좌는 KB국민은행 210-0731-5402입니다.");
+});
+
+test("[SB4 짝] 질문 단서는 UB1 isBankQuestion · BQ3′ 잔액 단서 글자를 그대로 품는다", async () => {
+  const src = read("./liveTranscriptGuard.ts");
+  const bank = read("../bankapp/bankApp.ts");
+  const cue = /const BANK_QUESTION_CUE = \/(.+)\/;/.exec(bank)![1]!;
+  const balance = /const BALANCE_ASK = \/(.+)\/;/.exec(bank)![1]!;
+  const sb4 = /export const PARTICIPANT_BANK_ASK_CUE = \/(.+)\/;/.exec(src)![1]!;
+  assert.ok(sb4.startsWith(cue), "UB1 단서 글자");
+  assert.ok(sb4.endsWith(balance), "BQ3′ 잔액 단서 글자");
+});
