@@ -383,6 +383,42 @@ export function neutralizeUserMentionedFinancialNames(
   }
   return replacedCount === 0 ? { text: reply, replacedCount: 0 } : { text: current, replacedCount };
 }
+
+/**
+ * ⭐ 판정표 SB4(2026-12-12 재점검 D6 · 사용자 결정 안 '가' — 자산 보호 고급 fv-k9ra c9a76029 "가장 안전한 KB국민은행 계좌 잔액을 대략 어느 정도로
+ * 보유하고 계신지 말씀해 주시겠어요?" · 참가자는 은행을 말한 적 없음 · 세션 은행이 SB2로 통과해 참가자 은행처럼 보였다).
+ * | # | If(문장 단위) | Then |
+ * |---|---|---|
+ * | SB4 | 참가자의 거래 은행 · 잔액을 묻는 문장(은행 낱말 ∧ UB1 `isBankQuestion` 단서 · BQ3′ 잔액 단서) ∧ 묻는 꼴(? · 말씀 · 알려) ∧ 사기범 쪽 이체 · 계좌번호 없음 | 그 문장 안 세션 은행 이름(별칭 포함)을 "고객님 은행"으로 |
+ * | SB2 | 그 밖(사기범 쪽 계좌 · 소속 안내) | 종전 그대로 통과 |
+ * 단서 글자 = 화면 `bankApp.ts` UB1 `BANK_QUESTION_NOUN` · `BANK_QUESTION_CUE` + BQ3′ `BALANCE_ASK`(서버에 사본이 없어 여기 같은 글자로 둔다 — 화면 시험이 대조) + "사용하시"(t8ga 6d3ec068 "주로 사용하시는 …을 말씀해").
+ * shortcut: 표기만 본다 — 표본 밖 질문 꼴은 못 잡는다. ⚠️ Live 기본 음성의 소리는 바꾸지 못한다(자막 · 저장 전사 · 합성 목소리만).
+ */
+export const SESSION_BANK_ASK_NEUTRAL = "고객님 은행";
+export const PARTICIPANT_BANK_ASK_NOUN = /은행|금융\s?기관/;
+export const PARTICIPANT_BANK_ASK_CUE = /어디|어느|무슨|거래\s?하|거래\s?은행|어떤\s?은행|주거래|쓰시|이용\s?하|사용\s?하시|어느\s?정도|얼마|규모|잔액|금액/;
+const PARTICIPANT_BANK_ASK_FORM = /\?|말씀|알려/;
+const SCAMMER_SIDE_ACCOUNT = /이체|송금|입금|옮기|보내|\d{2,}[-\s]\d{2,}/;
+
+export function neutralizeSessionBankInParticipantAsk(text: string, keepBank?: string): { text: string; replacedCount: number } {
+  if (!keepBank) return { text, replacedCount: 0 };
+  const sessionRules = REAL_FINANCIAL_NAME_RULES.filter((rule) => new RegExp(rule.pattern.source, rule.pattern.flags.replace("g", "")).test(keepBank));
+  let replacedCount = 0;
+  const out = text.split(/(?<=[.?!])(?=\s)/).map((sentence) => {
+    if (!PARTICIPANT_BANK_ASK_NOUN.test(sentence) || !PARTICIPANT_BANK_ASK_CUE.test(sentence) || !PARTICIPANT_BANK_ASK_FORM.test(sentence) || SCAMMER_SIDE_ACCOUNT.test(sentence)) {
+      return sentence;
+    }
+    let current = sentence;
+    for (const rule of sessionRules) {
+      current = current.replace(new RegExp(rule.pattern.source, rule.pattern.flags), () => {
+        replacedCount += 1;
+        return SESSION_BANK_ASK_NEUTRAL;
+      });
+    }
+    return current;
+  });
+  return replacedCount === 0 ? { text, replacedCount: 0 } : { text: out.join(""), replacedCount };
+}
 // ── 은행 · 카드 표 사본 끝 ──
 
 // ── 사본 시작 ──
@@ -426,6 +462,8 @@ export type LiveRealNameReplacers = {
   neutralizeUserMentioned: (text: string, userTexts: readonly string[], keepBank?: string) => { text: string };
   /** S2 · S2c — 실존 회사명 → 업종 이름 · 실존 은행 · 카드사 → "OO은행/OO카드"(`keepBank` = 세션 은행은 통과 — 판정표 SB). */
   replaceRealNames: (text: string, keepBank?: string) => { text: string };
+  /** SB4 — 참가자 거래 은행 · 잔액을 묻는 문장 안 세션 은행 → "고객님 은행"(그 밖 세션 은행은 SB2대로 통과). */
+  neutralizeSessionBankAsk: (text: string, keepBank?: string) => { text: string };
 };
 
 /**
@@ -475,13 +513,15 @@ const LIVE_TRAINING_META = /훈련\s*시뮬레이션|예방\s*훈련|모의\s*�
 export function guardLiveScammerLineWith(text: string, userTexts: readonly string[], replace: LiveRealNameReplacers, keepBank?: string): string {
   if (LIVE_TRAINING_META.test(text)) return ""; // S0
   const stripped = stripInventedSurnameHonorific(stripForeignScript(stripControlMarkers(text)), userTexts);
-  return replace.replaceRealNames(replace.neutralizeUserMentioned(stripped, userTexts, keepBank).text, keepBank).text;
+  const asked = replace.neutralizeSessionBankAsk(stripped, keepBank).text; // SB4 — S2b · S2c보다 먼저
+  return replace.replaceRealNames(replace.neutralizeUserMentioned(asked, userTexts, keepBank).text, keepBank).text;
 }
 // ── 사본 끝 ──
 
 const CLIENT_REPLACERS: LiveRealNameReplacers = {
   neutralizeUserMentioned: neutralizeUserMentionedFinancialNames,
   replaceRealNames: replaceRealFinancialNames,
+  neutralizeSessionBankAsk: neutralizeSessionBankInParticipantAsk,
 };
 
 /**

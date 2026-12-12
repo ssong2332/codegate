@@ -29,7 +29,7 @@
 // ⚠️ 참가자 줄은 실존 이름이 있어도(오인식 포함) 원문 그대로다(U2 — 참가자 말은 기록이다).
 // ⛔ 아래 "사본 시작" ~ "사본 끝" 구간은 `src/lib/realtime/liveTranscriptGuard.ts`와 **글자까지 같아야 한다**
 //    (루트 `liveTranscriptGuard.test.ts`가 두 파일을 읽어 대조한다 — 빌드 루트가 달라 import로 공유하지 않는다).
-import { neutralizeUserMentionedFinancialNames, replaceRealFinancialNames } from "../guardrails/realFinancialNames";
+import { neutralizeSessionBankInParticipantAsk, neutralizeUserMentionedFinancialNames, replaceRealFinancialNames } from "../guardrails/realFinancialNames";
 
 // ── 사본 시작 ──
 /** S1 — 겹대괄호 표식. 닫는 `]]`가 없어도(끼어들기로 잘린 조각) 줄 끝까지면 지운다. */
@@ -72,6 +72,8 @@ export type LiveRealNameReplacers = {
   neutralizeUserMentioned: (text: string, userTexts: readonly string[], keepBank?: string) => { text: string };
   /** S2 · S2c — 실존 회사명 → 업종 이름 · 실존 은행 · 카드사 → "OO은행/OO카드"(`keepBank` = 세션 은행은 통과 — 판정표 SB). */
   replaceRealNames: (text: string, keepBank?: string) => { text: string };
+  /** SB4 — 참가자 거래 은행 · 잔액을 묻는 문장 안 세션 은행 → "고객님 은행"(그 밖 세션 은행은 SB2대로 통과). */
+  neutralizeSessionBankAsk: (text: string, keepBank?: string) => { text: string };
 };
 
 /**
@@ -121,13 +123,15 @@ const LIVE_TRAINING_META = /훈련\s*시뮬레이션|예방\s*훈련|모의\s*�
 export function guardLiveScammerLineWith(text: string, userTexts: readonly string[], replace: LiveRealNameReplacers, keepBank?: string): string {
   if (LIVE_TRAINING_META.test(text)) return ""; // S0
   const stripped = stripInventedSurnameHonorific(stripForeignScript(stripControlMarkers(text)), userTexts);
-  return replace.replaceRealNames(replace.neutralizeUserMentioned(stripped, userTexts, keepBank).text, keepBank).text;
+  const asked = replace.neutralizeSessionBankAsk(stripped, keepBank).text; // SB4 — S2b · S2c보다 먼저
+  return replace.replaceRealNames(replace.neutralizeUserMentioned(asked, userTexts, keepBank).text, keepBank).text;
 }
 // ── 사본 끝 ──
 
 const SERVER_REPLACERS: LiveRealNameReplacers = {
   neutralizeUserMentioned: neutralizeUserMentionedFinancialNames,
   replaceRealNames: replaceRealFinancialNames,
+  neutralizeSessionBankAsk: neutralizeSessionBankInParticipantAsk,
 };
 
 /**

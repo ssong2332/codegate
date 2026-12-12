@@ -144,7 +144,8 @@ test("[L4 판정표 G] 거래 은행 답이 은행 이름이 아니거나 처음
 test("[D6 L4′] 세션 은행 이름은 네 쪽 이름 — 상대 거래 은행을 묻는 말에서는 꺼내지 않는다(Live만 · 실제 이름 예시 0)", () => {
   const leaked = "하지만 고객님 명의로 된 계좌를 확인해야 하니, 주로 사용하시는 KB국민은행을 말씀해주시겠습니까?";
   assert.ok(guardLiveScammerLine(leaked, ["저는 은행이 아니라 저금통을 제일 오래 썼는데요."]).includes("OO은행"), "세션 은행이 아니면 S2c가 바꾼다");
-  assert.equal(guardLiveScammerLine(leaked, [], "KB국민은행"), leaked, "세션 은행이면 그대로 = 실측 자막");
+  // 2026-12-12 재점검 D6 · 판정표 SB4(사용자 결정 안 '가') — 참가자 거래 은행을 묻는 문장 안 세션 은행은 자막 · 전사에서 "고객님 은행"(종전 = 그대로).
+  assert.equal(guardLiveScammerLine(leaked, [], "KB국민은행"), "하지만 고객님 명의로 된 계좌를 확인해야 하니, 주로 사용하시는 고객님 은행을 말씀해주시겠습니까?", "SB4");
   const rule = LIVE_CALL_USER_NAME_RULE;
   assert.match(rule, /정해진 은행 이름은 네 쪽 계좌 · 소속을 말할 때의 이름이지 상대가 거래하는 은행이 아니다/);
   assert.match(rule, /상대의 거래 은행을 묻는 말에서는 그 이름을 꺼내지 말고/);
