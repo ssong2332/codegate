@@ -47,6 +47,17 @@ test("[T4 순서] 송금(2-c) · 인적사항(2)이 먼저 이기고, 문면은 
   assert.equal(/["“”'‘’0-9]/.test(REPEAT_BREAK_REQUEST_INSTRUCTION), false, "예문 · 숫자 0(T1)");
 });
 
+// 2026-12-12 전수 D2(fv-k3dn b78f2999 · 장난 참가자) — 사기범이 "문자에 있는 고객센터로 바로 전화해 주세요"를 8분 넘게 약 15번 되풀이했다.
+// 실측 두 줄(00:13:26 · 00:19:01 자막 — 하니스 20초 스냅숏이라 연속 두 턴 원문은 아니다). 송금 낱말 · 링크 낱말이 없고 유사도도 0.6 미만이라 수정 전 0회였다.
+test("[D2 재현] 고객센터로 전화 · 연락 재촉 두 대답 연속 = request(수정 전 null)", () => {
+  const a = "다른 번호 외우지 마시고, 보내 드린 문자에 있는 고객센터로 바로 연락해 보세요.";
+  const b = "문자에 있는 고객센터로 바로 전화하셔서 반송 접수 진행해 주세요.";
+  assert.equal(decideRepeatBreak([a, b]), "request");
+  assert.deepEqual([...requestedDemandCategories(b)], ["call"]);
+  assert.equal(decideRepeatBreak(["전화 끊지 마시고 잠시만 기다려 주세요.", "제가 다시 전화드리겠습니다. 고객센터에서 연락드린 겁니다."]), null, "끊지 마세요 · 전화드리겠습니다 · 연락드린 = 재촉 아님");
+  assert.equal(decideRepeatBreak([a, "인증번호 불러 주세요."]), null, "전화 → 인증 = 정상 진행");
+});
+
 test("[T4 배선] 서버 판정 호출부는 그대로 decideRepeatBreak 한 곳 — 새 종류도 같은 주입 경로", () => {
   const src = readFileSync("src/roleplay/index.ts", "utf8");
   assert.ok(src.includes("repeatBreakInstruction(repeatBreakKind)"));
