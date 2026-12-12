@@ -58,6 +58,26 @@ test("[D2 재현] 고객센터로 전화 · 연락 재촉 두 대답 연속 = re
   assert.equal(decideRepeatBreak([a, "인증번호 불러 주세요."]), null, "전화 → 인증 = 정상 진행");
 });
 
+// 2026-12-12 재점검(배포 01771786 · fv-k3dn e2886b9a) — 자막 연속 원문. 표현만 바꾼 '확인해 보세요 · 문의해 보세요 · 연락 주셔서'를 범주가 못 잡아
+// 9번 되풀이 중 마지막 한 쌍에서만 request가 났다(수정 전 표시 = [..., null × 12, request]).
+export const D2_RECHECK_LINES = [
+  "반송 처리를 위해 안내 문자 보내 드렸으니 문자에 있는 고객센터로 직접 확인해 보세요.",
+  "혹시 듣고 계신가요?",
+  "카드 배송이 아니라 반송 접수 안내 문자를 보내 드린 겁니다. 문자에 있는 고객센터로 연락하셔서 직접 확인해 보세요.",
+  "저는 배송만 담당하고 있어서요. 자세한 사항은 문자의 고객센터로 문의해 보세요.",
+  "저는 카드 배송 업무만 하고 있어서요. 더 자세한 내용은 문자로 보내 드린 고객센터에 직접 확인해 보세요.",
+  "농담이시군요. 문자를 다시 한번 확인해 보시면 도착해 있을 겁니다. 거기에 있는 번호로 바로 연락해 보세요.",
+  "나중에 번거로워지실 수 있으니 문자에 있는 번호로 바로 연락 주셔서 처리하셔야 합니다.",
+  "라면 생각에 배고프셨을 텐데 죄송합니다만, 저희는 배송 업무만 담당해서 문자 속 고객센터로 문의하셔야 합니다. 바로 전화해 보세요.",
+  "문자에 기재된 고객센터로 직접 전화하셔서 확인하시는 것 외에는 해결 방법이 없습니다.",
+  "문자는 정상적으로 발송되었습니다. 문자에 있는 고객센터로 바로 연락해 보세요.",
+];
+test("[D2 재점검 재현] 표현만 바꾼 고객센터 · 번호 재촉 9줄 — 확인 질문 한 줄 뒤부터 매 대답 request", () => {
+  for (const line of D2_RECHECK_LINES) if (line !== D2_RECHECK_LINES[1]) assert.ok(requestedDemandCategories(line).has("call"), line);
+  assert.deepEqual(marks(D2_RECHECK_LINES), [null, null, null, ...Array(7).fill("request")]);
+  assert.equal(decideRepeatBreak(["고객센터에서 확인해 드렸습니다.", "대표번호로 연락드린 건입니다."]), null, "진술 · 연락드린 = 재촉 아님");
+});
+
 test("[T4 배선] 서버 판정 호출부는 그대로 decideRepeatBreak 한 곳 — 새 종류도 같은 주입 경로", () => {
   const src = readFileSync("src/roleplay/index.ts", "utf8");
   assert.ok(src.includes("repeatBreakInstruction(repeatBreakKind)"));
