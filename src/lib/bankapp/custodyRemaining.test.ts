@@ -110,3 +110,16 @@ test("[CR-PK] 2026-12-10 운영 4판 q7cn 재현 — 고른 1,200만을 다 예�
   // 배선 — 통화 화면이 고른 잔액을 판정에 넘긴다.
   assert.match(read("src/app/session/play/page.tsx"), /pickedBalance: pickedBalanceFor\(sessionId \?\? ""\)/);
 });
+
+test("[CR-D3] 재현 k9ra — 1,200만 예약 뒤 '1,200만 원 있어요' = 예약한 돈을 다시 말함 → 남은 예금 0", () => {
+  const leg0 = [scammer("예금이 얼마나 있으세요?"), user("1,200만 원 있어요.")];
+  const leg1 = [scammer("남은 예금은 얼마나 되세요?"), user("1,200만 원 있어요.")];
+  const split = custodySplit({ before: spokenAccountFrom(leg0), after: spokenAccountFrom(leg1), withdrawnMain: 12_000_000 });
+  assert.deepEqual(split, { base: 12_000_000, other: 0, remainingWon: 0 });
+  // 출금 전 잔액 모름 · 답 = 차감액과 같음 → 같은 판정.
+  assert.equal(custodySplit({ before: {}, after: spokenAccountFrom(leg1), withdrawnMain: 12_000_000 })?.remainingWon, 0);
+  // 출금 전 잔액(2천만)을 다시 말함 → 2천만 − 1,200만.
+  assert.equal(custodySplit({ before: { balance: 20_000_000 }, after: { balance: 20_000_000 }, withdrawnMain: 12_000_000 })?.remainingWon, 8_000_000);
+  // 대조 — 실제 남은 돈(출금 전 잔액 − 차감 이하)은 그대로.
+  assert.equal(custodySplit({ before: { balance: 20_000_000 }, after: { balance: 5_000_000 }, withdrawnMain: 12_000_000 })?.remainingWon, 5_000_000);
+});

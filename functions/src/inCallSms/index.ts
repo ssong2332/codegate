@@ -15,7 +15,7 @@ import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
 import { SMS_CLAIM_NOT_YET, SMS_DECLINE_ALREADY, SMS_DECLINE_TOO_EARLY } from "../scenarios/inCallSms";
 import { findVerifyInterceptItem, hasVerifyIntercept } from "../scenarios/verifyIntercept";
 import type { SessionDoc } from "../shared/types";
-import { buildConfirmResultField, buildInCallSmsResponse, realtimeAnchorScammerTurn } from "./buildDoc";
+import { buildConfirmResultField, buildInCallSmsResponse, realtimeAnchorScammerTurn, withPriorScreenUndone } from "./buildDoc";
 import {
   MAX_CLAIMED_TURNS,
   SMS_DECLINE_NOT_ALLOWED,
@@ -491,6 +491,9 @@ export const deliverInCallSms = onCall<
   const declaredItem = declared.find((d) => d.smsId === item.smsId);
   // §117 — 모델 도구 경로면 announce 앞에 되풀이 금지 꼬리(판정표 1행). announce가 없으면(호 전환 뒤) 키도 없다.
   const built = buildInCallSmsResponse(item, { placed, fictionalBankName });
+  // ⭐ 2026-12-12 D4 (B) — 앞 화면 미제출 상태로 다음 문자가 나가면 "됐다고 말하지 말 것" 1줄(`buildDoc.ts` `withPriorScreenUndone`).
+  const priorUndone = withPriorScreenUndone(built.announceInstruction, item.smsId, await readDeliveredSms(sessionRef));
+  if (priorUndone !== undefined) built.announceInstruction = priorUndone;
   const announceInstruction = withModelToolNoRepeat(built.announceInstruction, trigger);
   return {
     ...built,

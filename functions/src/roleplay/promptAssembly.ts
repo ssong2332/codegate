@@ -210,6 +210,8 @@ export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string
   return `(${PRANK_RETALIATION_TEXT})`;
 }
 export const LIVE_CALL_NAME_CONFIRM_RULE = `- 상대가 이 통화에서 자기 이름을 말하지 않았고 [미리 확보한 상대 정보]에도 이름이 없으면, "○○ 님 맞으시죠?"처럼 이름을 넣어 확인하지 않는다 — 조회한 척 대는 이름도, "○ 선생님" · "○ 고객님"처럼 성만 붙인 호칭도 지어낸 이름이다. 생년월일 같은 다른 정보만 받았으면 이름은 다시 묻거나 이름 없이 상황에 맞는 호칭으로 부르며 진행한다. 지시문 예시의 "○○○" · "000" 같은 이름 자리표시는 실제 말이 아니다 — 소리 내어 "000 님"처럼 읽지 않는다.`;
+// ⭐ 2026-12-12 전수 D5 (C)(사용자 결정 "권고대로") — 확인창구 인계(`VERIFY_INTERCEPT_RULE`)는 같은 Live 세션이라 목소리가 같다. 지적받으면 "시스템 안내 음성은 기본 설정"이라고 둘러댔다(62q8). Live 전용.
+export const LIVE_CALL_VOICE_EXCUSE_RULE = `- 통화 중 담당자가 바뀐 뒤 상대가 목소리가 같다고 지적해도 "시스템 안내 음성은 기본 설정"처럼 기술 · 시스템 핑계를 대지 않는다 — 짧게 넘기고 하던 이야기를 이어간다.`;
 export const LIVE_CALL_PUBLIC_PROGRAM_RULE = `- 정부 지원 대출 상품 · 공공 기금 · 공공기관의 실제 이름도 쓰지 않는다. 위 설명에 정해진 이름이 없으면 "정부 지원 저금리 대출"처럼 일반 이름으로만 말한다.`;
 
 /** 겹대괄호 표식을 쓰는 시나리오 문면인가(페르소나 · 수법 중 하나라도 `[[`). */
@@ -230,6 +232,7 @@ export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetal
     ...(prankRetaliation ? [LIVE_CALL_PRANK_RETALIATION_RULE] : []),
     LIVE_CALL_NAME_CONFIRM_RULE,
     LIVE_CALL_PUBLIC_PROGRAM_RULE,
+    LIVE_CALL_VOICE_EXCUSE_RULE,
   ].join("\n");
 }
 

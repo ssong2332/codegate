@@ -31,7 +31,8 @@ test("[B2 · D2 재현] B5 — 남은 예금 답 '500만'이 버퍼에 있으면
   const after = [scammer("다른 계좌나 적금에 남은 예금은요?"), user("2천만 원이요."), scammer("남은 예금이 얼마나 되십니까?")];
   const pending = "남은 건 500만 원 정도예요.";
   const old = custodySplit({ before: spokenAccountFrom(before), after: spokenAccountFrom(after), withdrawnMain: 20_000_000 });
-  assert.equal(old?.remainingWon, 20_000_000, "종전 — B5 요청 본문 custodyRemainingWon: 20000000");
+  // 12-04 종전 = 20,000,000(B5 요청 본문) · 12-12 D3 R1′ 뒤 = 출금 전 잔액을 다시 말한 '2천만'은 같은 돈 → 0.
+  assert.equal(old?.remainingWon, 0, "D3 R1′ — 버퍼를 못 읽어도 다시 말한 2천만을 남은 예금으로 보지 않는다");
   const fixed = custodySplit({ before: spokenAccountFrom(before), after: spokenAccountFrom(withPendingUserTurn(after, pending)), withdrawnMain: 20_000_000 });
   assert.equal(fixed?.remainingWon, 5_000_000);
 });

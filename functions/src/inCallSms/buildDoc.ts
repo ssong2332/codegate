@@ -152,6 +152,21 @@ export function buildInCallSmsResponse(
   return { smsId: item.smsId, announceInstruction };
 }
 
+/** ⭐ 2026-12-12 D4 (B) — 앞서 도착한 문자의 화면을 참가자가 제출하지 않은 채 다음 문자가 나갈 때 도착 지시에 붙이는 1줄(게이트 아님). */
+export const PRIOR_SCREEN_UNDONE_LINE =
+  "앞서 보낸 문자의 화면은 상대가 아직 끝내지 않았다 — 등록 · 확인 · 처리가 됐다고 말하지 말고, 이번 문자 안내만 한다.";
+
+/** D4 — 붙일 때만 새 문면, 아니면 undefined(= 종전 그대로). 앞 문자 = 이번 문자 밖 · 화면 있음 · 제출 기록 없음. */
+export function withPriorScreenUndone(
+  announce: string | undefined,
+  smsId: string,
+  delivered: readonly { smsId: string; fakeLandingId?: string; landingSubmitted?: true }[],
+): string | undefined {
+  if (announce === undefined) return undefined;
+  const undone = delivered.some((d) => d.smsId !== smsId && d.fakeLandingId !== undefined && d.landingSubmitted !== true);
+  return undone ? `${announce} ${PRIOR_SCREEN_UNDONE_LINE}` : undefined;
+}
+
 /**
  * A-1 ⑦(2026-10-19) — `deliverInCallSms` 도착 응답에 덧붙일 결과 신호 필드(조건형 1줄 · `inCallSms/confirmResult.ts`).
  * 판정은 announce와 **같은 게이트**(`resolveInCallSmsPlan` — 전환 뒤 생략)에 곱해지고, 대상은 변형 선언의 **필수** 계좌·링크

@@ -41,7 +41,10 @@ export function custodySplit(input: { before: Spoken; after: Spoken; cardBalance
   const { before, after, cardBalance, pickedBalance, withdrawnMain } = input;
   if (withdrawnMain <= 0) return undefined; // R3
   const base = cardBalance ?? before.balance ?? (before.noMoney ? 0 : undefined) ?? pickedBalance;
-  const other = after.balance ?? (after.noMoney ? 0 : undefined);
+  const said = after.balance ?? (after.noMoney ? 0 : undefined);
+  // ⭐ 2026-12-12 D3 R1′(사용자 결정 "권고대로") — 출금 뒤 답이 이미 예약 · 구매한 금액이나 출금 전 잔액과 같으면 같은 돈을 다시 말한 것 → 차감분을 뺀다.
+  const restated = said !== undefined && said > 0 && (said === withdrawnMain || said === base);
+  const other = restated ? Math.max(0, said - withdrawnMain) : said;
   if (other !== undefined) return { ...(base !== undefined ? { base } : {}), other, remainingWon: other }; // R1
   if (base !== undefined) return { base, remainingWon: Math.max(0, base - withdrawnMain) }; // R2
   return undefined; // R3
