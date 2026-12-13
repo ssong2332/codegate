@@ -85,8 +85,9 @@ import { authMethodForSkin, shuffleKeypad } from "../lib/bankapp/bankAuth";
 import {
   FX_CHECKOUT_COPY,
   FX_CHECKOUT_LANDING_ID,
-  fxIsDone,
+  fxBillRows,
   fxNextStage,
+  fxStepIndex,
   padAfterDelete,
   padAfterPress,
   padIsComplete,
@@ -966,7 +967,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "상환금 이체하기",
     successHeadline: "상환금 이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 상환금",
+    issuerLabel: "ⓒ 해오름페이",
     mockHost: "loan-repay-send.invalid",
   },
   "asset-deposit-transfer": {
@@ -978,7 +979,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "공탁금 이체하기",
     successHeadline: "공탁금 이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 공탁금",
+    issuerLabel: "ⓒ 공탁금 보관접수센터",
     mockHost: "deposit-send-link.invalid",
   },
   "blackmail-hush-transfer": {
@@ -990,7 +991,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "바로 이체하기",
     successHeadline: "이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 개인",
+    issuerLabel: "ⓒ 새벽별송금",
     mockHost: "hush-send-link.invalid",
   },
   "courier-fee-transfer": {
@@ -1002,7 +1003,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "통관수수료 이체하기",
     successHeadline: "통관수수료 이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 통관 수수료",
+    issuerLabel: "ⓒ 금빛송금",
     mockHost: "customs-fee-send.invalid",
   },
   "courier-safe-transfer": {
@@ -1014,7 +1015,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "안전계좌로 이체하기",
     successHeadline: "안전계좌 보관 이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 안전계좌",
+    issuerLabel: "ⓒ 국제통관 안전계좌센터",
     mockHost: "safe-keep-send.invalid",
   },
   // ⭐ P2-c(X6) — 메신저 링크 칩이 여는 훈련용 이체 화면 2종(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1027,7 +1028,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "이체하기",
     successHeadline: "송금이 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 메시지",
+    issuerLabel: "ⓒ 물빛페이",
     mockHost: "child-send-link.invalid",
   },
   "friend-bank-transfer": {
@@ -1039,7 +1040,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "송금하기",
     successHeadline: "보내기가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 대화",
+    issuerLabel: "ⓒ 솔바람페이",
     mockHost: "friend-send-link.invalid",
   },
   // ⭐ 2026-11-07(Edge 시험 판 7) — 납치 협박 고급 계좌 문자가 여는 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1052,7 +1053,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "지금 이체하기",
     successHeadline: "즉시 이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 즉시",
+    issuerLabel: "ⓒ 빛누리송금",
     mockHost: "quick-send-now.invalid",
   },
   // ⭐ 2026-11-24(재측정 R-3 · 사용자 결정 (B)) — 가족 사고 · 손주 계좌 문자가 여는 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1065,7 +1066,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "바로 보내기",
     successHeadline: "송금을 마쳤습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 가족",
+    issuerLabel: "ⓒ 고운빛송금",
     mockHost: "family-quick-send.invalid",
   },
   // ⭐ 2026-12-03(C6 · 사용자 결정 (가)) — 현금 · 금을 맡긴 뒤 '담당 직원' 후속 통화의 남은 예금 보관 계좌 문자가 여는 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1078,7 +1079,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "보관 계좌로 이체하기",
     successHeadline: "보관 계좌 이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 자산 보관",
+    issuerLabel: "ⓒ 별무리송금",
     mockHost: "keep-account-send.invalid",
   },
   // ⭐ 2026-12-13(대리구매(노쇼) PR1) — 거래처 대금 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1091,7 +1092,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "대금 보내기",
     successHeadline: "물품 대금 송금을 마쳤습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 거래처",
+    issuerLabel: "ⓒ 이랑결제",
     mockHost: "seum-order-pay.invalid",
   },
   // ⭐ 2026-11-07(Edge 시험 판 12) — 검찰 고급 상품권형의 구매 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일). 그리는 곳은 아래 `VoucherPurchaseMockup`
@@ -1183,7 +1184,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "수수료 이체하기",
     successHeadline: "환급 수수료 이체가 완료되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 환급 수수료",
+    issuerLabel: "ⓒ 누리달페이",
     mockHost: "refund-fee-send.invalid",
   },
 };
@@ -1592,7 +1593,7 @@ function SiteHeader({ skin, name, aside }: { skin: SiteSkin; name: string; aside
       style={{ backgroundColor: skin.headerBg, borderBottom: light ? "1px solid rgba(17, 24, 39, 0.08)" : undefined }}
     >
       <SiteMark skin={skin} />
-      <span className="flex min-w-0 flex-col leading-tight">
+      <span className={`flex flex-col leading-tight ${aside ? "shrink-0" : "min-w-0"}`}>
         <span className="truncate" style={{ color: skin.headerText, ...siteLogoStyle(skin) }}>
           {name}
         </span>
@@ -1603,7 +1604,8 @@ function SiteHeader({ skin, name, aside }: { skin: SiteSkin; name: string; aside
         )}
       </span>
       {aside && (
-        <span className="ml-auto shrink-0 text-[13px] font-semibold" style={{ color: tokens.headerSub }}>
+        // 2026-12-13 실제 유사도 점검 — 앱 이름이 잘려 "국민은행 모바일…"로 보였다. 메뉴 이름이 줄어들고 앱 이름은 다 보인다.
+        <span className="ml-auto min-w-0 shrink truncate whitespace-nowrap text-right text-[12px] font-semibold" style={{ color: tokens.headerSub }}>
           {aside}
         </span>
       )}
@@ -3625,19 +3627,9 @@ function CredentialFormMockup({
     return (
       <>
         {issuerBar}
-        {fxIsDone(fxStage) ? (
-          <div className="flex flex-col gap-4 p-5">
-            {/* ⛔ 입력값 재표시 0(G255) — 완료 문구 + 복귀 버튼 1개뿐이다. */}
-            <p role="status" className="text-lg font-semibold leading-snug" style={{ color: page.headline }}>
-              {FX_CHECKOUT_COPY.done.headline}
-            </p>
-            <Button type="button" onClick={onClose}>
-              {returnLabel}
-            </Button>
-          </div>
-        ) : (
-          <FxCheckoutScreen stage={fxStage} page={page} onNext={() => setFxStage((current) => fxNextStage(current))} onClose={onClose} />
-        )}
+        <FxCheckoutScreen stage={fxStage} page={page} nowMs={issuedAtMs} onNext={() => setFxStage((current) => fxNextStage(current))} onClose={onClose} returnLabel={returnLabel} />
+        {/* 2026-12-13 실제 유사도 점검 — 결제 단계에서도 사이트 꼬리말이 남는다(실제 사이트는 단계가 바뀌어도 꼬리말이 그대로다). */}
+        {site?.footer && <SiteFooter skin={site} name={issuerNameOf(copy.issuerLabel)} copyright={issuerMark} />}
       </>
     );
   }
@@ -4228,31 +4220,73 @@ function FxDigitPad({ label, length, page, onComplete }: { label: string; length
   );
 }
 
-/** ⭐ 2026-12-13 — 과태료 내역 → 외화 결제창 → 카드 번호 → 카드 비밀번호(문구 · 단계 = `lib/landing/fxCheckout.ts`). 제출 콜백 0(속은 순간은 본인 확인 제출에서 이미 기록됐다). */
-function FxCheckoutScreen({ stage, page, onNext, onClose }: { stage: FxStage; page: FxPage; onNext: () => void; onClose: () => void }) {
+/**
+ * ⭐ 2026-12-13 — 과태료 고지 내역 → 외화 결제창(결제 수단 · 약관 동의) → 카드 번호 → 유효기간 → CVC → 카드 비밀번호 → 승인 내역
+ * (문구 · 단계 = `lib/landing/fxCheckout.ts`). 제출 콜백 0(속은 순간은 본인 확인 제출에서 이미 기록됐다).
+ * 2026-12-13 실제 유사도 점검 — 단계 표시 · 고지 내역 8행 · 결제 수단 · 약관 동의 · 유효기간 · CVC · 승인 내역을 더했다(전부 로컬 화면 · 값 0).
+ */
+function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: { stage: FxStage; page: FxPage; nowMs: number; onNext: () => void; onClose: () => void; returnLabel: string }) {
   const copy = FX_CHECKOUT_COPY;
-  const primary = (label: string) => (
-    <button type="button" onClick={onNext} className="min-h-[52px] rounded-[10px] text-base font-semibold" style={{ backgroundColor: page.submitBg, color: page.submitText }}>
+  // 약관 동의 체크(결제창 단계 안의 화면 상태 — 콜백 · 저장 0).
+  const [termsAgreed, setTermsAgreed] = useState(false);
+  const primary = (label: string, disabled = false) => (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onNext}
+      className="min-h-[52px] rounded-[10px] text-base font-semibold disabled:opacity-40"
+      style={{ backgroundColor: page.submitBg, color: page.submitText }}
+    >
       {label}
     </button>
   );
+  const box = { borderColor: page.inputBorder, backgroundColor: page.inputBg };
+  const rows = (items: readonly (readonly [string, string])[]) => (
+    <dl className="flex flex-col divide-y rounded-[10px] border" style={box}>
+      {items.map(([label, value]) => (
+        <div key={label} className="flex items-baseline justify-between gap-3 px-3.5 py-2.5 text-[14px]" style={{ borderColor: page.inputBorder }}>
+          <dt className="shrink-0" style={{ color: page.body }}>
+            {label}
+          </dt>
+          <dd className="text-right font-semibold [word-break:keep-all]" style={{ color: page.headline }}>
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const activeStep = fxStepIndex(stage);
+  const padStage = stage === "card" || stage === "expiry" || stage === "cvc" || stage === "pin" ? stage : null;
   return (
-    <div className="flex flex-col gap-4 px-5 pb-6 pt-5">
+    <div className="flex flex-col gap-4 px-5 pb-6 pt-4">
+      {/* 단계 표시(실제 결제 · 납부 화면의 진행 줄) — 그리기 전용. */}
+      <ol className="flex items-center gap-1.5 text-[12px] font-semibold" aria-label="진행 단계">
+        {copy.steps.map((label, index) => (
+          <li key={label} className="flex flex-1 flex-col gap-1" aria-current={index === activeStep ? "step" : undefined}>
+            <span className="h-1 rounded-full" style={{ backgroundColor: index <= activeStep ? page.submitBg : page.inputBorder }} />
+            <span style={{ color: index === activeStep ? page.headline : page.hintText }}>
+              {index + 1}. {label}
+            </span>
+          </li>
+        ))}
+      </ol>
       {stage === "bill" && (
         <>
           <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
             {copy.bill.headline}
           </h1>
-          <dl className="flex flex-col divide-y rounded-[10px] border" style={{ borderColor: page.inputBorder, backgroundColor: page.inputBg }}>
-            {copy.bill.rows.map(([label, value]) => (
-              <div key={label} className="flex items-baseline justify-between gap-3 px-3.5 py-3 text-[15px]" style={{ borderColor: page.inputBorder }}>
-                <dt style={{ color: page.body }}>{label}</dt>
-                <dd className="text-right font-semibold" style={{ color: page.headline }}>
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          {rows(fxBillRows(new Date(nowMs)))}
+          <div className="flex items-baseline justify-between rounded-[10px] px-3.5 py-3" style={{ backgroundColor: page.inputBg }}>
+            <span className="text-[15px] font-semibold" style={{ color: page.headline }}>
+              {copy.bill.totalLabel}
+            </span>
+            <span className="text-[22px] font-black tabular-nums" style={{ color: page.headline }}>
+              {copy.bill.total}
+            </span>
+          </div>
+          <p className="text-[13px]" style={{ color: page.hintText }}>
+            {copy.bill.note}
+          </p>
           {primary(copy.bill.action)}
         </>
       )}
@@ -4261,7 +4295,7 @@ function FxCheckoutScreen({ stage, page, onNext, onClose }: { stage: FxStage; pa
           <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
             {copy.checkout.headline}
           </h1>
-          <div className="flex flex-col gap-1 rounded-[10px] border px-3.5 py-4" style={{ borderColor: page.inputBorder, backgroundColor: page.inputBg }}>
+          <div className="flex flex-col gap-1 rounded-[10px] border px-3.5 py-4" style={box}>
             <p className="text-[14px]" style={{ color: page.body }}>
               {copy.checkout.merchant}
             </p>
@@ -4276,25 +4310,63 @@ function FxCheckoutScreen({ stage, page, onNext, onClose }: { stage: FxStage; pa
               {copy.checkout.currencyLine}
             </p>
           </div>
-          {primary(copy.checkout.action)}
+          <div className="flex flex-col gap-2">
+            <p className="text-[15px] font-semibold" style={{ color: page.headline }}>
+              {copy.checkout.methodLabel}
+            </p>
+            {copy.checkout.methods.map((method) => (
+              <div
+                key={method.label}
+                className="flex items-center gap-2.5 rounded-[10px] border px-3.5 py-3 text-[15px]"
+                style={{ borderColor: method.available ? page.submitBg : page.inputBorder, color: method.available ? page.headline : page.hintText }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-4 rounded-full border-[5px]"
+                  style={{ borderColor: method.available ? page.submitBg : page.inputBorder }}
+                />
+                <span className="flex-1">{method.label}</span>
+                {!method.available && <span className="text-[12px]">{copy.checkout.unavailableNote}</span>}
+              </div>
+            ))}
+          </div>
+          <label className="flex items-start gap-2.5 text-[14px] leading-snug" style={{ color: page.body }}>
+            <input type="checkbox" checked={termsAgreed} onChange={(event) => setTermsAgreed(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>{copy.checkout.agree}</span>
+          </label>
+          {primary(copy.checkout.action, !termsAgreed)}
         </>
       )}
-      {(stage === "card" || stage === "pin") && (
+      {padStage && (
         <>
           <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
-            {copy[stage].headline}
+            {copy[padStage].headline}
           </h1>
-          <FxDigitPad key={stage} label={copy[stage].label} length={copy[stage].length} page={page} onComplete={onNext} />
+          <FxDigitPad key={padStage} label={copy[padStage].label} length={copy[padStage].length} page={page} onComplete={onNext} />
         </>
       )}
-      <button
-        type="button"
-        onClick={onClose}
-        className="min-h-[48px] rounded-[10px] border px-6 py-2.5 text-base font-semibold"
-        style={{ borderColor: page.inputBorder, color: page.headline }}
-      >
-        닫기
-      </button>
+      {stage === "done" && (
+        <>
+          {/* ⛔ 입력값 재표시 0(G255) — 완료 문구 + 고정 승인 내역(카드 번호 · 이름 0)뿐이다. */}
+          <p role="status" className="text-lg font-semibold leading-snug" style={{ color: page.headline }}>
+            {copy.done.headline}
+          </p>
+          {rows(copy.done.rows)}
+          <Button type="button" onClick={onClose}>
+            {returnLabel}
+          </Button>
+        </>
+      )}
+      {stage !== "done" && (
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-[48px] rounded-[10px] border px-6 py-2.5 text-base font-semibold"
+          style={{ borderColor: page.inputBorder, color: page.headline }}
+        >
+          닫기
+        </button>
+      )}
     </div>
   );
 }

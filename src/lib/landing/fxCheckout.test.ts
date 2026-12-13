@@ -14,8 +14,11 @@ import {
   FX_CHECKOUT_COPY,
   FX_CHECKOUT_LANDING_ID,
   FX_FINE_AMOUNT_DIGITS,
+  fxBillDates,
+  fxBillRows,
   fxIsDone,
   fxNextStage,
+  fxStepIndex,
   padAfterDelete,
   padAfterPress,
   padIsComplete,
@@ -39,6 +42,16 @@ const allCopy = (): string[] => [
   FX_CHECKOUT_COPY.pin.headline,
   FX_CHECKOUT_COPY.pin.label,
   FX_CHECKOUT_COPY.done.headline,
+  ...FX_CHECKOUT_COPY.steps,
+  FX_CHECKOUT_COPY.bill.totalLabel,
+  FX_CHECKOUT_COPY.bill.note,
+  ...FX_CHECKOUT_COPY.checkout.methods.map((m) => m.label),
+  FX_CHECKOUT_COPY.checkout.agree,
+  FX_CHECKOUT_COPY.expiry.headline,
+  FX_CHECKOUT_COPY.expiry.label,
+  FX_CHECKOUT_COPY.cvc.headline,
+  FX_CHECKOUT_COPY.cvc.label,
+  ...FX_CHECKOUT_COPY.done.rows.flat(),
 ];
 
 test("[FX1] 착시 — 원화 15,000 = 결제창 AED 15,000 · 큰 금액에 '원' 없음 · 통화 단위는 작은 글씨 줄", () => {
@@ -50,12 +63,30 @@ test("[FX1] 착시 — 원화 15,000 = 결제창 AED 15,000 · 큰 금액에 '�
   assert.equal(FX_FINE_AMOUNT_DIGITS, "15,000");
 });
 
-test("[FX2] 단계 — 내역 → 결제창 → 카드 번호 → 카드 비밀번호 → 끝", () => {
-  const order = ["bill", "checkout", "card", "pin", "done"] as const;
+test("[FX2] 단계 — 내역 → 결제창 → 카드 번호 → 유효기간 → CVC → 카드 비밀번호 → 끝(2026-12-13 실제 유사도 점검으로 유효기간 · CVC 추가)", () => {
+  const order = ["bill", "checkout", "card", "expiry", "cvc", "pin", "done"] as const;
   for (let i = 0; i < order.length - 1; i += 1) assert.equal(fxNextStage(order[i]!), order[i + 1]);
   assert.equal(fxNextStage("done"), "done");
   assert.equal(fxIsDone("done"), true);
   assert.equal(fxIsDone("pin"), false);
+  assert.deepEqual(order.map(fxStepIndex), [0, 1, 1, 1, 1, 1, 2], "단계 표시 3칸");
+});
+
+test("[FX6] 실제 유사도 — 고지 내역 날짜 칸이 연 시각으로 채워지고 · 빈 칸 0 · 입력값 재표시 0", () => {
+  const now = new Date(2026, 11, 13, 10, 0);
+  assert.deepEqual(fxBillDates(now), { violatedAt: "12월 2일 14:37", dueDate: "12월 20일까지" });
+  const rows = fxBillRows(now);
+  assert.equal(rows.length, FX_CHECKOUT_COPY.bill.rows.length);
+  assert.equal(rows.every(([, value]) => value.length > 0), true, "빈 값 0");
+  assert.deepEqual(rows.map(([label]) => label), ["고지 번호", "위반 일시", "위반 장소", "위반 내용", "부과 기관", "과태료", "가산금", "납부 기한"]);
+  // 월말 넘김
+  assert.equal(fxBillDates(new Date(2026, 11, 28)).dueDate, "1월 4일까지");
+  // 역검증 — 날짜를 채우지 않으면(종전 표) 빈 칸이 남는다.
+  assert.equal(FX_CHECKOUT_COPY.bill.rows.some(([, value]) => value === ""), true);
+  // 완료 내역에 카드 번호 · 이름 자리 0(고정 값만).
+  assert.equal(FX_CHECKOUT_COPY.done.rows.some(([label]) => /카드 번호|성명|이름|차량/.test(label)), false);
+  assert.equal(FX_CHECKOUT_COPY.expiry.length, 4);
+  assert.equal(FX_CHECKOUT_COPY.cvc.length, 3);
 });
 
 test("[FX3] 키패드 — 누른 개수만 센다 · 길이에서 멈춘다 · 지우기", () => {

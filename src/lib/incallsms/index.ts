@@ -18,5 +18,7 @@ export {
   splitBodyAtOtp,
   takeNewlyVisibleSmsIds,
   threadHeaderLabel,
+  WEB_SENT_PREFIX,
+  isWebSentSender,
 } from "./inCallSms";
 export type { InCallSmsView, SmsThreadSummary, SmsVisibilityEntry } from "./inCallSms";
