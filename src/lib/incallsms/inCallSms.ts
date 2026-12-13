@@ -285,6 +285,18 @@ export function formatSmsClock(arrivedAtMs: number, tzOffsetMinutes?: number): s
   return `${period} ${hours12}:${minutes.toString().padStart(2, "0")}`;
 }
 
+/**
+ * 2026-12-13 3차 — 삼성형 문자 대화방의 날짜 머리("2026년 12월 14일 월요일"). 실제 메시지 앱은 그날 첫 문자 위에 날짜를 한 줄 둔다.
+ * 시각을 모르면 null(그리지 않는다). 표시 전용.
+ */
+export function formatSmsDateHeader(arrivedAtMs: number, tzOffsetMinutes?: number): string | null {
+  if (!(arrivedAtMs > 0)) return null;
+  const offset = tzOffsetMinutes ?? new Date(arrivedAtMs).getTimezoneOffset();
+  const local = new Date(arrivedAtMs - offset * 60 * 1000);
+  const day = "일월화수목금토"[local.getUTCDay()];
+  return `${local.getUTCFullYear()}년 ${local.getUTCMonth() + 1}월 ${local.getUTCDate()}일 ${day}요일`;
+}
+
 /** iOS형 구분줄 판정 — 첫 문자이거나 앞 문자와 5분 이상 떨어졌을 때(시각을 모르면 그리지 않는다). */
 export function needsTimeSeparator(previousArrivedAtMs: number | null, arrivedAtMs: number): boolean {
   if (!(arrivedAtMs > 0)) return false;

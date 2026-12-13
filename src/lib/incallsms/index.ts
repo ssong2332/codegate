@@ -2,6 +2,7 @@ export {
   MIXED_THREAD_HEADER_LABEL,
   countUnread,
   formatSmsClock,
+  formatSmsDateHeader,
   groupSmsThreads,
   initialThreadNumber,
   latestSmsId,
