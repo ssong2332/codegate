@@ -1,4 +1,4 @@
-// N-3(자체 감사, 2026-08-02) — root `npm test`는 package.json에 테스트 파일을 수동으로 나열한다
+// N-3(자체 감사, 2026-08-02) — root `npm test`는 scripts/test-files.json에 테스트 파일을 수동으로 나열한다
 // (`node --experimental-strip-types --test <파일 나열...>`). 새 `*.test.ts`/`*.test.mjs` 파일을
 // 만들고 이 목록에 추가하는 것을 잊으면, 그 테스트는 **조용히 한 번도 실행되지 않는다** — CI도
 // 로컬도 실패하지 않고 그냥 넘어간다. 이 저장소가 여러 번 이름 붙인 "게이트 공회전"과 같은 부류다.
@@ -16,12 +16,8 @@ import { fileURLToPath } from "node:url";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 function listedTestFiles(): string[] {
-  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")) as {
-    scripts: { test: string };
-  };
-  return pkg.scripts.test
-    .split(" ")
-    .filter((token) => /\.test\.(ts|mts|mjs)$/.test(token));
+  // package.json test 문자열이 Windows cmd 한도(8191자)에 닿아 목록을 scripts/test-files.json으로 옮겼다.
+  return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "scripts/test-files.json"), "utf8")) as string[];
 }
 
 function discoveredTestFiles(): string[] {
@@ -37,7 +33,7 @@ function discoveredTestFiles(): string[] {
   return [...found];
 }
 
-test("N-3: package.json test 스크립트와 실제 *.test.{ts,mjs} 파일이 정확히 일치한다", () => {
+test("N-3: scripts/test-files.json과 실제 *.test.{ts,mjs} 파일이 정확히 일치한다", () => {
   const listed = new Set(listedTestFiles());
   const discovered = new Set(discoveredTestFiles());
 
@@ -47,12 +43,12 @@ test("N-3: package.json test 스크립트와 실제 *.test.{ts,mjs} 파일이 �
   assert.deepEqual(
     missing,
     [],
-    `테스트 파일이 있는데 package.json test 스크립트에 등재되지 않았다(조용히 실행 안 됨): ${missing.join(", ")}`,
+    `테스트 파일이 있는데 scripts/test-files.json에 등재되지 않았다(조용히 실행 안 됨): ${missing.join(", ")}`,
   );
   assert.deepEqual(
     stale,
     [],
-    `package.json test 스크립트가 존재하지 않는 파일을 가리킨다(삭제됐거나 경로가 틀림): ${stale.join(", ")}`,
+    `scripts/test-files.json이 존재하지 않는 파일을 가리킨다(삭제됐거나 경로가 틀림): ${stale.join(", ")}`,
   );
 });
 
