@@ -320,7 +320,7 @@ export const SITE_FAMILY_BY_LANDING: Readonly<Record<string, SiteFamilyId>> = {
 export function siteSkinFor(landingId?: string): SiteSkin | undefined {
   if (landingId === undefined || !Object.prototype.hasOwnProperty.call(SITE_FAMILY_BY_LANDING, landingId)) return undefined;
   const skin = SITE_SKINS[SITE_FAMILY_BY_LANDING[landingId]];
-  const own = Object.prototype.hasOwnProperty.call(AGENCY_SITE_FOOTERS, landingId) ? AGENCY_SITE_FOOTERS[landingId] : undefined;
+  const own = Object.prototype.hasOwnProperty.call(SITE_OWN_FOOTERS, landingId) ? SITE_OWN_FOOTERS[landingId] : undefined;
   return own ? { ...skin, footer: own } : skin;
 }
 
@@ -344,6 +344,23 @@ export const AGENCY_SITE_FOOTERS: Readonly<Record<string, SiteFooter>> = {
   "asset-deposit-transfer": { businessNumber: "036-00-27168", address: "누리달시 너울구 윤슬로 3", phone: "044-0228-6696", phoneLabel: "대표 전화" },
   "protect-account-transfer": { businessNumber: "090-00-26560", address: "누리달시 해오름구 가람로 125", phone: "031-0388-9336", phoneLabel: "대표 전화" },
 };
+
+/**
+ * 2026-12-13 3차 D6′ — 설치 화면 7종도 앱마다 따로 사업자번호 · 고객센터(계열 꼬리말과 같은 칸 · 같은 실재 불가 규칙).
+ * 종전에는 7종이 `SITE_SKINS.install.footer` 한 벌을 나눠 썼다.
+ */
+export const INSTALL_SITE_FOOTERS: Readonly<Record<string, SiteFooter>> = {
+  "subsidy-install": { businessNumber: "063-00-89347", phone: "02-0737-7990", phoneLabel: "고객센터" },
+  "parcel-install": { businessNumber: "088-00-82836", phone: "031-0560-8628", phoneLabel: "고객센터" },
+  "child-insurance-install": { businessNumber: "040-00-80826", phone: "044-0579-1830", phoneLabel: "고객센터" },
+  "card-guard-app-install": { businessNumber: "025-00-72782", phone: "032-0974-7546", phoneLabel: "고객센터" },
+  "card-remote-support-install": { businessNumber: "090-00-75861", phone: "02-0448-7060", phoneLabel: "고객센터" },
+  "loan-check-app-install": { businessNumber: "027-00-26167", phone: "031-0219-9232", phoneLabel: "고객센터" },
+  "card-delivery-app-install": { businessNumber: "033-00-53967", phone: "044-0174-3802", phoneLabel: "고객센터" },
+};
+
+/** 사이트별 꼬리말 전부(기관 13 · 설치 7) — `siteSkinFor`가 계열 꼬리말 대신 쓴다. */
+export const SITE_OWN_FOOTERS: Readonly<Record<string, SiteFooter>> = { ...AGENCY_SITE_FOOTERS, ...INSTALL_SITE_FOOTERS };
 
 /** 꼬리말 한 칸씩(그리는 순서) — 이름 줄은 호출부가 앞에 붙인다. 테스트가 숫자열 · 금지 낱말 검사에 같이 쓴다. */
 export function footerLines(footer: SiteFooter): string[] {

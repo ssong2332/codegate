@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { SITE_FAMILY_BY_LANDING, SITE_SKINS, footerLines, siteSkinFor, type SiteFooter, type SiteSkin } from "./siteSkins.ts";
+import { INSTALL_SITE_FOOTERS, SITE_FAMILY_BY_LANDING, SITE_OWN_FOOTERS, SITE_SKINS, footerLines, siteSkinFor, type SiteFooter, type SiteSkin } from "./siteSkins.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
@@ -174,6 +174,37 @@ test("[D6 2026-12-13] 기관형 · 기관 이체형 사이트 13곳은 사이트
     assert.equal(new Set(all).size, all.length, `${key}가 겹친다`);
   }
   assert.equal(siteSkinFor("gold-buy")!.footer, SITE_SKINS.gold.footer, "기관 밖 계열은 종전 꼬리말 그대로");
+});
+
+test("[D6′ 2026-12-13 3차] 설치 7곳도 앱마다 다른 사업자번호 · 고객센터 · 실재 불가 규칙 · 기관 13곳 · 계열 꼬리말과 안 겹침", () => {
+  const elsewhere = phonesElsewhere();
+  const installIds = Object.entries(SITE_FAMILY_BY_LANDING).filter(([, f]) => f === "install").map(([id]) => id);
+  assert.equal(installIds.length, 7);
+  assert.deepEqual(Object.keys(INSTALL_SITE_FOOTERS).sort(), [...installIds].sort(), "표 키 = 설치 계열 랜딩 전수");
+  const own = installIds.map((id) => siteSkinFor(id)!.footer!);
+  assert.ok(own.every((f) => f !== SITE_SKINS.install.footer && f.phoneLabel === "고객센터"), "계열 꼬리말을 그대로 쓰는 설치 화면이 있다");
+  assert.deepEqual(own.flatMap((f) => footerViolations(f, elsewhere)), []);
+  const all = [...Object.values(SITE_OWN_FOOTERS), ...Object.values(SITE_SKINS).flatMap((s) => (s.footer ? [s.footer] : []))];
+  for (const key of ["phone", "businessNumber"] as const) {
+    const values = all.flatMap((f) => (f[key] ? [f[key]] : []));
+    assert.equal(new Set(values).size, values.length, `${key}가 겹친다`);
+  }
+  // 저장소 전체의 사업자번호 꼴과도 겹치지 않는다(siteSkins.ts 밖).
+  const numbersElsewhere = new Set<string>();
+  const walk = (dir: URL) => {
+    for (const name of readdirSync(dir)) {
+      const url = new URL(name, dir);
+      if (statSync(url).isDirectory()) {
+        if (name !== "node_modules" && name !== "lib") walk(new URL(`${name}/`, dir));
+        continue;
+      }
+      if (!/\.(ts|tsx)$/.test(name) || /^siteSkins(\.test)?\.ts$/.test(name)) continue;
+      for (const m of readFileSync(url, "utf8").matchAll(/\b\d{3}-\d{2}-\d{5}\b/g)) numbersElsewhere.add(m[0]);
+    }
+  };
+  walk(new URL("src/", ROOT));
+  walk(new URL("functions/src/", ROOT));
+  assert.deepEqual(own.map((f) => f.businessNumber!).filter((n) => numbersElsewhere.has(n)), []);
 });
 
 test("[PR-2 꼬리말 역검증] 실재 형식 값을 넣은 사본은 규칙마다 실패한다", () => {

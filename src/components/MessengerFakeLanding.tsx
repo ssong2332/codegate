@@ -41,6 +41,7 @@ import {
   PURCHASE_SITE_TOKENS,
   SITE_SKINS,
   AGENCY_SITE_FOOTERS,
+  siteSkinFor,
   footerLines,
   purchaseFamilyOf,
   purchasePalette,
@@ -60,6 +61,8 @@ import {
   INSTALL_APP_NAMES,
   INSTALL_PERMISSIONS,
   INSTALL_PERMISSION_HEADING,
+  INSTALL_WARNING_LINES,
+  INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   type AgencySiteCopy,
@@ -4500,7 +4503,8 @@ function installCopyFor(landingId?: string): InstallCopy | undefined {
 
 /** 가짜 설치 진행 표시의 단계(UX-023 v1.12 ①→②→③→④). 전부 **로컬 state**이며 시간 경과 외에
  *  아무 부수효과가 없다 — 타이머는 진행률 숫자만 올린다. */
-type InstallPhase = "intro" | "installing" | "permission" | "done";
+// 2026-12-13 3차 D3′ (c) — "intro" 다음에 휴대폰 보안 경고 한 장("securityWarning"). 경고 내용만 보이고 설정 · 토글 · 이동 지시 0 · 기록 0.
+type InstallPhase = "intro" | "securityWarning" | "installing" | "permission" | "done";
 
 /**
  * 신규 kind — 모의 앱 설치·원격 지원 허용(UF-012 2단계).
@@ -4556,7 +4560,8 @@ function AppInstallMockup({
 
   // ⭐ 2026-11-08 웹 안의 웹 PR-4 G6 — 앱 소개 페이지(시안 H): 큰 앱 아이콘 + 앱 이름 + 만든 곳 → 제목 · 설명 → 요청하는 권한 목록 → 큰 파란 버튼 → 꼬리말.
   // ⛔ 권한 목록은 그림일 뿐이다(실제 권한 API 호출 0 · AC-072). 단계(설치 → 권한 확인창 → 완료) · 콜백은 종전 그대로.
-  const skin = SITE_SKINS.install;
+  // D6′(2026-12-13 3차) — 앱마다 따로 꼬리말(`INSTALL_SITE_FOOTERS`) · 색은 설치 계열 그대로.
+  const skin = siteSkinFor(landingId) ?? SITE_SKINS.install;
   const tokens = GUIDE_SITE_TOKENS.install;
   const appName = landingId ? INSTALL_APP_NAMES[landingId] : undefined;
   const maker = issuerNameOf(installCopy.issuerLabel);
@@ -4615,13 +4620,36 @@ function AppInstallMockup({
                 ))}
               </ul>
             </section>
-            <button type="button" onClick={() => setPhase("installing")} className="min-h-[52px] text-base font-semibold" style={primary}>
+            <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[52px] text-base font-semibold" style={primary}>
               설치 진행하기
             </button>
             <button type="button" onClick={onClose} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
               닫기
             </button>
           </>
+        )}
+
+        {phase === "securityWarning" && (
+          // D3′ — 휴대폰이 띄우는 보안 경고 모양의 그림(실제 OS 대화상자 · 권한 API 호출 0). 경고 내용만 · 콜백 0.
+          <div role="alertdialog" aria-labelledby="install-warning-title" className="flex flex-col gap-3 rounded-[16px] p-5" style={{ backgroundColor: tokens.surface }}>
+            <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-bold" style={{ backgroundColor: "#FDE2E2", color: "#A61B1B" }}>
+              !
+            </span>
+            <p id="install-warning-title" className="text-[17px] font-bold" style={{ color: skin.text }}>
+              {INSTALL_WARNING_TITLE}
+            </p>
+            {INSTALL_WARNING_LINES.map((line) => (
+              <p key={line} className="text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: tokens.muted }}>
+                {line}
+              </p>
+            ))}
+            <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={primary}>
+              설치하지 않음
+            </button>
+            <button type="button" onClick={() => setPhase("installing")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
+              무시하고 계속
+            </button>
+          </div>
         )}
 
         {phase === "installing" && (

@@ -71,3 +71,13 @@ export const INSTALL_PERMISSIONS: readonly { icon: "message" | "accept-call" | "
   { icon: "accept-call", label: "전화 걸기 · 받기" },
   { icon: "screen-share", label: "화면 보기" },
 ];
+
+/**
+ * 2026-12-13 3차 D3′ (c) — 설치 진행 전 휴대폰 보안 경고 한 장(경고 내용만). 설정 · 토글 이름 · 켜기 · 허용 지시 0 —
+ * 무해성 게이트(`REMOTE_CONTROL_PROCEDURE_PATTERNS`)가 막는 우회 설치 절차를 쓰지 않는다.
+ */
+export const INSTALL_WARNING_TITLE = "이 앱은 위험할 수 있습니다";
+export const INSTALL_WARNING_LINES: readonly string[] = [
+  "이 앱은 출처를 확인할 수 없어 기기에 해로울 수 있습니다.",
+  "문자 · 통화 기록 같은 개인정보가 빠져나갈 수 있습니다.",
+];

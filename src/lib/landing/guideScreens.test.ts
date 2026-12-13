@@ -34,9 +34,12 @@ import {
   INSTALL_APP_NAMES,
   INSTALL_PERMISSIONS,
   INSTALL_PERMISSION_HEADING,
+  INSTALL_WARNING_LINES,
+  INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
 } from "./guideCopy.ts";
+import { REMOTE_CONTROL_PROCEDURE_PATTERNS, STORE_AND_INSTALL_PATTERNS } from "../../../functions/src/scenarios/__tests__/harmlessnessPatterns.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
 
 type Pair = ContrastPair & { min: number };
@@ -309,6 +312,42 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
   assert.ok(differ.indexOf("업무처리 확인센터") === differ.indexOf("업무처리 확인 앱") + 1, "만든 곳 줄 = 앱 이름 바로 아래");
 });
 
+test("[D3′ 2026-12-13 3차] 설치 7화면 — 소개 → 보안 경고 한 장 → 설치 → 권한 허용 · 경고 = 내용만(무해성 게이트 통과) · 응낙 기록 위치 그대로", () => {
+  // 경고 문구는 무해성 정본(원격 제어 절차 · 스토어 · 설치 경로)에 한 줄도 걸리지 않는다 — 문구를 비튼 것이 아니라 절차를 쓰지 않는다.
+  const copy = [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES, "설치하지 않음", "무시하고 계속"];
+  for (const line of copy) {
+    for (const re of [...REMOTE_CONTROL_PROCEDURE_PATTERNS, ...STORE_AND_INSTALL_PATTERNS]) assert.equal(re.test(line), false, `${line} ↔ ${re}`);
+    assert.equal(/설정|켜|허용|토글/.test(line), false, `켜기 · 허용 · 설정 이동 지시 0: ${line}`);
+  }
+  // 역검증 — 되돌린 2차 D3 문구는 같은 정본에 걸린다.
+  assert.ok(REMOTE_CONTROL_PROCEDURE_PATTERNS.some((re) => re.test("출처를 알 수 없는 앱 설치")));
+
+  const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const start = src.indexOf("function AppInstallMockup(");
+  const body = src.slice(start, src.indexOf("\nfunction ", start + 10));
+  assert.match(body, /onClick=\{\(\) => setPhase\("securityWarning"\)\}[^]*?설치 진행하기/, "소개의 설치 버튼 → 경고");
+  const warning = body.slice(body.indexOf('phase === "securityWarning"'), body.indexOf('phase === "installing"'));
+  assert.match(warning, /onClick=\{onClose\}[^]*?설치하지 않음/, "경고의 기본 버튼 = 닫기");
+  assert.match(warning, /onClick=\{\(\) => setPhase\("installing"\)\}[^]*?무시하고 계속/, "무시하면 종전 설치 진행으로");
+  assert.equal(warning.includes("onConsent"), false, "경고 단계에 기록 0");
+  assert.equal((body.match(/onConsent\?\.\(\)/g) ?? []).length, 1, "응낙 콜백은 한 곳");
+  assert.match(body, /const handleConsent = \(\) => \{[^}]*onConsent\?\.\(\);/, "그 한 곳 = 권한 허용 버튼의 handleConsent");
+
+  // 렌더 — 경고 단계로 바로 그린 사본(단계 state 초기값만 바꾼다).
+  const { poisoned, original, overrides } = poisonedComponentSource(
+    'const [phase, setPhase] = useState<InstallPhase>("intro");',
+    'const [phase, setPhase] = useState<InstallPhase>("securityWarning");',
+  );
+  assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
+  for (const id of Object.keys(INSTALL_APP_NAMES)) {
+    const { text, markup } = renderLandingScreen(install(id), overrides);
+    const lines = text.split("\n");
+    for (const line of [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES]) assert.ok(lines.includes(line), `${id}: ${line}`);
+    assert.ok(markup.includes('role="alertdialog"'), `${id}: 경고 대화상자`);
+    assert.equal(lines.includes("설치 진행하기"), false, `${id}: 경고 단계에 소개 버튼 0`);
+  }
+});
+
 test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나라 · 기관 이름 0) · 기관 밖 계열엔 없음", () => {
   const line = "이 누리집은 공식 전자정부 누리집입니다.";
   let agencyRows = 0;
@@ -339,7 +378,7 @@ test("[GS3] 앱 이름 표 = 설치 화면 표와 같은 키 · 각 이름은 �
 
 // ── GS4 금지 ─────────────────────────────────────────────────────────────────────────────────────────
 
-const NEW_COPY_TEXT = JSON.stringify([AGENCY_TRANSFER_SITE_COPY, SEND_SITE_LOGO, AGENCY_SITE_COPY, REFUND_SITE_COPY, PARCEL_SITE_COPY, INSTALL_APP_NAMES, INSTALL_PERMISSION_HEADING, INSTALL_PERMISSIONS]);
+const NEW_COPY_TEXT = JSON.stringify([AGENCY_TRANSFER_SITE_COPY, SEND_SITE_LOGO, AGENCY_SITE_COPY, REFUND_SITE_COPY, PARCEL_SITE_COPY, INSTALL_APP_NAMES, INSTALL_PERMISSION_HEADING, INSTALL_PERMISSIONS, INSTALL_WARNING_TITLE, INSTALL_WARNING_LINES]);
 
 test("[GS4] 16화면 첫 렌더 · 새 문구 — 세션 금지 낱말 · 8자리 이상 숫자열 · 실존 앱 · 스토어 이름 · 서비스 밖 안내 0", (t) => {
   const lines: string[] = [];
@@ -370,6 +409,8 @@ test("[GS4] 새 문구 · 꼬리말은 어떤 랜딩의 주소창 호스트도 �
   assert.deepEqual(leaks(NEW_COPY_TEXT), []);
   const installFooter = footerLines(SITE_SKINS.install.footer!).join(" ");
   assert.deepEqual(leaks(installFooter), [], "설치 꼬리말");
+  for (const id of Object.keys(INSTALL_APP_NAMES)) assert.deepEqual(leaks(footerLines(siteSkinFor(id)!.footer!).join(" ")), [], `D6′ ${id} 꼬리말`);
+  assert.deepEqual(leaks(JSON.stringify([INSTALL_WARNING_TITLE, INSTALL_WARNING_LINES])), [], "D3′ 경고 문구");
   // 역검증 — 같은 검사기가 호스트를 품은 꼬리말 줄(설치 화면 호스트를 이메일로 넣은 사본)을 잡는다.
   const poisoned = footerLines({ ...SITE_SKINS.install.footer!, email: "help@support-app-center.invalid" }).join(" ");
   assert.deepEqual(leaks(poisoned), ["support-app-center.invalid"]);
