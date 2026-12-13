@@ -12,7 +12,7 @@
 // | 한 문장에 SENT_SMS("문자로 보낸" · "방금 보내드린" · "문자 지금 갈" · "오시면 그 번호" 등)가 있다 | 그 문장을 아래 순서로 분류해 그 목적을 선언해야 한다 |
 // |   ① 문장에 인증 · 확인번호 · 본인확인 문자 · "그 번호" · OTP | `identity` |
 // |   ② (①이 아니고) 계좌 · 이체 · 송금 · 입금 | `transfer` |
-// |   ③ (①②가 아니고) 링크 · 앱 · 설치 · 접수 · 주소 | `link`(세금 환급의 "접수는 문자로 보낸 안내에서" = 환급 링크 문자) |
+// |   ③ (①②가 아니고) 링크 · 앱 · 설치 · 접수 · 주소 · 공문 | `link`(세금 환급의 "접수는 문자로 보낸 안내에서" = 환급 링크 문자 · 2026-12-13 대리구매(노쇼) 고급 레그 0의 "공문을 문자로 보낸다" = 공문 열람 링크 문자 — 규칙표 행 추가) |
 // |   ④ 어느 것도 아니다 | **분류 불가 = 위반**(조용한 통과 0 — 새 문면이면 이 표에 행을 더할 것) |
 // | 세션의 "선언" | 변형 세션 = `sessionDeclaredSmsPurposes`(호출부 3곳이 프롬프트에 넘기는 값과 같은 술어) · 변형 없는 세션 = 그 시나리오 카탈로그 전부(kind → 목적 — `sessionDeclaresInCallSms`가 `hasInCallSms`로 종전 템플릿을 켜고, 그 템플릿이 세 종류를 모두 "도착한다"고 말하므로) |
 // | 제외 | 메신저 스미싱 계열(`messenger-parcel-smishing-sms` · `messenger-subsidy-smishing-sms`) — 채널 자체가 문자 메시지라 "문자로 보낸 링크"가 대화창 본문 그 자체이고 통화 중 문자 선언(`sms`)과 무관하다 |
@@ -39,7 +39,7 @@ const SENT_SMS =
 const CLASSIFY: ReadonlyArray<[SmsPurpose, RegExp]> = [
   ["identity", /인증|확인\s*번호|본인\s*확인\s*문자|그\s*번호|OTP/],
   ["transfer", /계좌|이체|송금|입금/],
-  ["link", /링크|앱|설치|접수|주소/],
+  ["link", /링크|앱|설치|접수|주소|공문/],
 ];
 // §142 — 번호 안내 문자(callback)는 link 목적으로 선언한다(Live 도구 목적 열거 무변경).
 const KIND_TO_PURPOSE: Record<InCallSmsKind, SmsPurpose> = { otp: "identity", account: "transfer", link: "link", callback: "link" };

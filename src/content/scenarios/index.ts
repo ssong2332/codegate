@@ -17,6 +17,7 @@ export * from "./bankSecurityVerifyScam";
 export * from "./cardDeliveryCall";
 export * from "./assetProtectionNoticeCall";
 export * from "./prosecutionCooperationCall";
+export * from "./proxyPurchaseNoshow";
 // T194-a(§84.4.1) — 메신저 → 통화 전이의 (시나리오 × 난이도) 단일 술어.
 export * from "./escalation";
 
@@ -73,6 +74,7 @@ import {
   PROSECUTION_COOPERATION_CALL_SCENARIO_ID,
   prosecutionCooperationCallScenario,
 } from "./prosecutionCooperationCall";
+import { PROXY_PURCHASE_NOSHOW_SCENARIO_ID, proxyPurchaseNoshowScenario } from "./proxyPurchaseNoshow";
 
 export const scenarios: Record<string, ScenarioDoc> = {
   [FAMILY_ACCIDENT_SCENARIO_ID]: familyAccidentDeepvoiceScenario,
@@ -96,6 +98,8 @@ export const scenarios: Record<string, ScenarioDoc> = {
   [CARD_DELIVERY_CALL_SCENARIO_ID]: cardDeliveryCallScenario,
   [ASSET_PROTECTION_NOTICE_CALL_SCENARIO_ID]: assetProtectionNoticeCallScenario,
   [PROSECUTION_COOPERATION_CALL_SCENARIO_ID]: prosecutionCooperationCallScenario,
+  // 2026-12-13 대리구매(노쇼) PR1 — `rolloutPending`이라 목록에 보이지 않는다(PR4 실측 뒤 켠다).
+  [PROXY_PURCHASE_NOSHOW_SCENARIO_ID]: proxyPurchaseNoshowScenario,
 };
 
 // Phase B(2026-07-22 사용자 결정) — voiceMode:"generic" 시나리오는 온보딩 녹음/클론을 생략하고

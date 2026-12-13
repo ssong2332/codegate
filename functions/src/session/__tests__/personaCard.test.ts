@@ -52,6 +52,7 @@ const EXPECTED_TARGETS = [
   "kidnapping-threat",
   "loan-refinance-scam",
   "prosecution-cooperation-call",
+  "proxy-purchase-noshow", // 2026-12-13 대리구매(노쇼) D2 (b) — identity 카드(고급 × 통화 시작만)
   "reputation-blackmail-scam",
   "tax-refund-scam",
 ];
@@ -76,7 +77,7 @@ function eligibilityViolations(pred: (input: PersonaCardEligibilityInput) => boo
 }
 
 test("[G563 · §88 · §93] 대상 술어 진리표 — 전 시나리오 × 3난이도 × {부재 · voice · messenger}에서 10종 × 고급 × 통화만 참(자가 · 챌린지 공통)", (t) => {
-  assert.deepEqual([...PERSONA_CARD_SCENARIOS].sort(), EXPECTED_TARGETS, "대상 상수가 User 결정(§93 · 10종)과 다르다");
+  assert.deepEqual([...PERSONA_CARD_SCENARIOS].sort(), EXPECTED_TARGETS, "대상 상수가 User 결정(§93 · 10종 + 2026-12-13 대리구매 1종)과 다르다");
   // §93 — 종류표는 대상과 1:1(빠진 대상 · 남는 키 0).
   assert.deepEqual(Object.keys(PERSONA_CARD_KIND).sort(), EXPECTED_TARGETS);
   assert.equal(personaCardKind("kidnapping-threat"), "child-threat");

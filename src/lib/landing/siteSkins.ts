@@ -307,6 +307,8 @@ export const SITE_FAMILY_BY_LANDING: Readonly<Record<string, SiteFamilyId>> = {
   "kidnap-ransom-transfer": "send",
   "family-send-transfer": "send",
   "remaining-safe-transfer": "send",
+  "proxy-supplier-transfer": "send", // 2026-12-13 대리구매(노쇼) — 거래처 대금 이체(send 계열)
+  "proxy-official-letter": "agency", // 2026-12-13 대리구매(노쇼) 고급 — 시청 공문 열람(기관형 · 사건 기록 열람 `case-record-view`와 같은 계열)
 };
 
 /**

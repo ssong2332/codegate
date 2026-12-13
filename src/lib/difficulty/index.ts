@@ -114,6 +114,8 @@ export type DifficultyAllowanceMeta = {
   preSessionBurdenNotice?: true;
   mergedInto?: string;
   lowPriority?: true;
+  rolloutPending?: true;
+  notChallengeable?: true;
 };
 
 /** UX-029가 그릴 난이도 카드 — 고급 전용이면 고급 1장만(비활성 표시 0 — D-40 · D-54), 아니면 3단계 전부(AC-064). */
@@ -131,8 +133,10 @@ export function partitionScenarioList<T extends DifficultyAllowanceMeta>(
   entries: readonly (readonly [string, T])[],
   mode: "self" | "send",
 ): { regular: [string, T][]; advancedOnly: [string, T][] } {
-  const listed = entries.filter(([, meta]) => meta.mergedInto === undefined).map(([id, meta]) => [id, meta] as [string, T]);
-  const nonAdvancedOnly = listed.filter(([, meta]) => meta.advancedOnly !== true);
+  // 대리구매(노쇼) — 아직 켜지지 않은 시나리오(`rolloutPending`)도 어느 묶음에도 없다(PR4 전까지).
+  const listed = entries.filter(([, meta]) => meta.mergedInto === undefined && meta.rolloutPending !== true).map(([id, meta]) => [id, meta] as [string, T]);
+  // 대리구매(노쇼) D10 — 챌린지(send) 선택 목록에서는 `notChallengeable`을 뺀다(서버 createChallenge도 거절).
+  const nonAdvancedOnly = listed.filter(([, meta]) => meta.advancedOnly !== true && !(mode === "send" && meta.notChallengeable === true));
   const regular = [
     ...nonAdvancedOnly.filter(([, meta]) => meta.lowPriority !== true),
     ...nonAdvancedOnly.filter(([, meta]) => meta.lowPriority === true),

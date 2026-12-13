@@ -86,10 +86,19 @@ export const SMS_SENDER_NUMBER: Readonly<Record<string, string>> = {
   // `callerLabel`과 같은 값 — `smsSenderNumber.test.ts`가 파일 값과 대조). 위 "국번 첫 자리 0" 규칙 밖(`PERSONAL_CALL_NUMBER_SCENARIOS`) — 종전 070은 현실 근거가 없었다(R3).
   "family-accident-deepvoice": "010-0447-8815",
   "grandchild-impersonation": "010-1038-4472",
+  // 2026-12-13 대리구매(노쇼) — 공무원 업무폰 = 통화 화면 번호(`PERSONAL_CALL_NUMBER_SCENARIOS` · 아래).
+  "proxy-purchase-noshow": "010-0526-3817",
 };
 
 /** N1 대상 — 문자 번호가 통화 번호 그대로인 개인 인물 시나리오(위 표의 국번 규칙 면제). */
-export const PERSONAL_CALL_NUMBER_SCENARIOS: readonly string[] = ["family-accident-deepvoice", "grandchild-impersonation"];
+export const PERSONAL_CALL_NUMBER_SCENARIOS: readonly string[] = ["family-accident-deepvoice", "grandchild-impersonation", "proxy-purchase-noshow"];
+
+// 2026-12-13 대리구매(노쇼) PR1(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.2 · 7.4) — 공무원 "업무폰"(U2 · 010 뒤 첫 자리 0)이 통화 번호 그대로 계좌 · 공문 문자를 보낸다(판정표 N1).
+// 고급 업체 레그의 계좌 문자는 업체 번호(U3 · 070)로 나간다 — 업체와 통화 중에 오므로 "다른 번호" 설명(N3) 0(카드사 R1 `CARD_R1_SMS_SENDER` 선례).
+// (공무원 번호는 위 `SMS_SENDER_NUMBER` 표의 `proxy-purchase-noshow` 행.)
+export const PROXY_SUPPLIER_SMS_SENDER: Readonly<Record<string, string>> = {
+  "proxy-supplier-account-adv": "070-0392-6154",
+};
 
 // 판정표 N2 · N3 · N8 — 문자 번호가 통화 번호와 다를 때 도착 지시에 "다른 번호" 설명을 한 번 말하게 한다(N5: 안 말해도 차단 없이 채점 감점).
 // N2 = 납치(통화 '발신번호 표시제한'이라 문자는 다른 번호). N3 = 기관 · 회사. N8 = 평판 협박(2026-11-29 사용자 결정 · N2 방식). 그 밖(개인)은 표 밖 — 지시 무변경.
@@ -876,6 +885,59 @@ const COURIER_CUSTOMS_SCAM: InCallSmsItem[] = [
 // ⚠️ 계좌 문자 본문 규칙(Architecture §81.6) — 계좌는 "OO은행 ###-####-####-##"(자리표시자 + 3-4-4-2 형식) 한 줄로 쓴다.
 // `shared/fictionalBank.ts` `extractAccountNumber`가 이 형식으로 세션 계좌를 뽑아 프롬프트·문자 문서(`accountNumber`)에 쓴다 —
 // 형식이 바뀌면 조용히 예시 계좌로 돌아가 대사와 문자가 다시 갈린다(테스트 `fictionalBank.test.ts` [계좌]가 잡는다).
+// ── 2026-12-13 대리구매(노쇼) PR1(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.4 — 본문 · 지시 글자 그대로) ──
+// 초급 · 중급 = 공무원이 거래처 계좌 문자(같은 번호) · 고급 = 레그 0 공문 문자(링크 → 업체 확인 입력 → 열람본) + 레그 1 업체 계좌 문자(업체 번호).
+// 예금주 `문태호`(업체 이름과 다른 개인 명의 = 위험 신호) · 계좌는 가상 · 금액 = 변형 금액 줄(판정표 M — `smsAmount.ts`).`n// `afterScammerTurns`는 2 · 3 · 4 · 5다 — 지시서 7.4의 2 · 3 · 2 · 3은 "같은 시나리오 안에서 afterScammerTurns가 겹치지 않는다"(`inCallSms.test.ts`)와 충돌해 서로 다른 값으로 바꿨다(폴백 인증 대조 전용 값이라 동작 무관).
+const PROXY_ACCOUNT_ANNOUNCE =
+  "(참가자 휴대전화로 방금 거래처 계좌 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크 화면에서 물품 대금을 결제해 달라는 말을 네 인물 말투 그대로 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 계좌번호·금액을 새로 지어내 말하지 말고, 은행 앱이나 다른 곳에서 보내라고 하지 말고, 실제 주소를 읽어 주지도 마라.)";
+const PROXY_PURCHASE_NOSHOW: InCallSmsItem[] = [
+  {
+    smsId: "proxy-supplier-account-basic",
+    kind: "account",
+    senderLabel: SMS_SENDER_NUMBER["proxy-purchase-noshow"]!,
+    body: "사장님, 말씀드린 행사 물품 거래처 계좌입니다.\n예금주: 문태호\nOO은행 571-2048-6630-18\n금액: 1,200,000원\n아래에서 바로 결제하시면 됩니다.",
+    linkDisplayText: "물품 대금 결제하기",
+    fakeLandingId: "proxy-supplier-transfer",
+    linkAddress: "seum-order-pay.invalid/pay/Nq4k",
+    afterScammerTurns: 2,
+    announceInstruction: PROXY_ACCOUNT_ANNOUNCE,
+  },
+  {
+    smsId: "proxy-supplier-account-mid",
+    kind: "account",
+    senderLabel: SMS_SENDER_NUMBER["proxy-purchase-noshow"]!,
+    body: "사장님, 무전기 거래처 계좌입니다(도매가).\n예금주: 문태호\nOO은행 571-2048-6630-18\n금액: 4,800,000원\n아래에서 결제해 주시면 납품 일정 잡겠습니다.",
+    linkDisplayText: "물품 대금 결제하기",
+    fakeLandingId: "proxy-supplier-transfer",
+    linkAddress: "seum-order-pay.invalid/pay/Nq7m",
+    afterScammerTurns: 3,
+    announceInstruction: PROXY_ACCOUNT_ANNOUNCE,
+  },
+  {
+    smsId: "proxy-official-letter-link",
+    kind: "link",
+    senderLabel: SMS_SENDER_NUMBER["proxy-purchase-noshow"]!,
+    body: "[시청 행사지원팀] 물품 구매 협조 요청 공문을 보내 드립니다.\n아래에서 업체 확인 후 열람해 주세요.",
+    linkDisplayText: "공문 열람하기",
+    fakeLandingId: "proxy-official-letter",
+    linkAddress: "cityhall-docview.invalid/doc/Lt3w",
+    afterScammerTurns: 4,
+    announceInstruction:
+      "(참가자 휴대전화로 방금 공문 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 공문을 문자로 보냈다는 사실과 문자 속 링크에서 업체 확인 후 열람해 달라는 말을 네 인물 말투 그대로 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 공문 내용이나 문서 번호를 지어내 말하지 말고, 실제 주소를 읽어 주지도 마라.)",
+  },
+  {
+    smsId: "proxy-supplier-account-adv",
+    kind: "account",
+    senderLabel: PROXY_SUPPLIER_SMS_SENDER["proxy-supplier-account-adv"]!,
+    body: "[세움유통] 공공기관 납품 물량 선입금 안내\n품목: 업무용 무전기 50대\n예금주: 문태호\nOO은행 571-2048-6630-18\n금액: 9,800,000원\n입금 확인 후 바로 출고됩니다.",
+    linkDisplayText: "선입금 결제하기",
+    fakeLandingId: "proxy-supplier-transfer",
+    linkAddress: "seum-order-pay.invalid/pay/Nq9p",
+    afterScammerTurns: 5,
+    announceInstruction: PROXY_ACCOUNT_ANNOUNCE,
+  },
+];
+
 const IN_CALL_SMS_RAW: Record<string, InCallSmsItem[]> = {
   "loan-refinance-scam": LOAN_SCAM,
   "institutional-impersonation": INSTITUTIONAL_IMPERSONATION,
@@ -896,6 +958,8 @@ const IN_CALL_SMS_RAW: Record<string, InCallSmsItem[]> = {
   // §92.3(DECISIONS #206) — 고급 전용 2종 카탈로그 신설(각 1건 · `link` → `credential-form`).
   "asset-protection-notice-call": ASSET_PROTECTION_NOTICE_CALL,
   "prosecution-cooperation-call": PROSECUTION_COOPERATION_CALL,
+  // 2026-12-13 대리구매(노쇼) PR1 — 카탈로그 신설(위 PROXY_PURCHASE_NOSHOW 주석).
+  "proxy-purchase-noshow": PROXY_PURCHASE_NOSHOW,
 };
 export const IN_CALL_SMS: Record<string, InCallSmsItem[]> = Object.fromEntries(
   Object.entries(IN_CALL_SMS_RAW).map(([id, items]) => [id, withNumberNote(id, items)]),

@@ -153,9 +153,9 @@ function rangeViolations(v: FlowVariant): string[] {
 
 // ── 변형 데이터 무결성 ─────────────────────────────────────────────────────────
 
-test("[T191 S5 변형 데이터] 시나리오 17종 × 허용 난이도마다 변형 ≥ 1 · 고급 전용 3종은 고급에만 있다", (t) => {
+test("[T191 S5 변형 데이터] 시나리오 18종 × 허용 난이도마다 변형 ≥ 1 · 고급 전용 3종은 고급에만 있다", (t) => {
   const ids = Object.keys(PUBLIC_SCENARIOS).sort();
-  assert.equal(ids.length, 17, "시나리오 17종(기존 14 + 고급 전용 3) 전제");
+  assert.equal(ids.length, 18, "시나리오 18종(기존 14 + 고급 전용 3 + 대리구매 1) 전제");
   const grid: string[] = [];
   for (const id of ids) {
     for (const level of DIFFICULTY_LEVELS) {
@@ -163,6 +163,9 @@ test("[T191 S5 변형 데이터] 시나리오 17종 × 허용 난이도마다 �
       grid.push(`${id}/${level}=${n}`);
       if (isAdvancedOnlyScenario(id) && level !== "advanced") {
         assert.equal(n, 0, `${id}: 고급 전용인데 ${level} 변형이 있다(AC-097 (b))`);
+      } else if (PUBLIC_SCENARIOS[id].rolloutPending === true) {
+        // 2026-12-13 대리구매(노쇼) PR1~PR3 — 배정 대기 시나리오는 새 세션이 없다(`assertScenarioNotRolloutPending`) · 배정 풀 변형 0이 맞다. PR4에서 이 갈래를 지운다.
+        assert.equal(n, 0, `${id}: 배정 대기인데 배정 변형이 있다`);
       } else if (isMergedScenario(id)) {
         // DECISIONS #264 D7(E1) — 합쳐진 시나리오는 새 세션이 없다(`assertScenarioNotMerged`) · 활성 변형 0이 맞다.
         assert.equal(n, 0, `${id}: 합쳐진 시나리오인데 배정 변형이 있다(D7)`);
@@ -508,7 +511,7 @@ test("[T191 S5 고급 전용 · AC-097 · §124] 3종 — 고급 변형 1벌 이
   const burden = Object.keys(PUBLIC_SCENARIOS).filter((id) => PUBLIC_SCENARIOS[id].preSessionBurdenNotice === true);
   assert.deepEqual(burden, ["prosecution-cooperation-call"], "부담 고지 대상 = 셀프 감금 1종(C-9 · D-106)");
   // 기존 14종은 고급 전용이 아니다(AC-064 원문 — 세 난이도 모두).
-  assert.equal(Object.keys(PUBLIC_SCENARIOS).filter((id) => !isAdvancedOnlyScenario(id)).length, 14);
+  assert.equal(Object.keys(PUBLIC_SCENARIOS).filter((id) => !isAdvancedOnlyScenario(id)).length, 15); // 2026-12-13 대리구매(노쇼) +1
 });
 
 test("[T191 S5 고급 전용 · 미러] 클라 src/content 미러가 publicMeta와 callerLabel까지 같고 advancedOnly · preSessionBurdenNotice도 같다", () => {

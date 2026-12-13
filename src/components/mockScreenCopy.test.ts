@@ -733,7 +733,7 @@ function componentHosts(code: string): string[] {
 test("[T190/G453 클라] 컴포넌트의 가짜 호스트 전부(카탈로그 8 + 범용 폴백 1)가 .invalid 규칙을 지킨다", (t) => {
   const hosts = componentHosts(componentCode);
   t.diagnostic(`[G453 클라] 호스트 ${hosts.length}개: ${hosts.join(" · ")}`);
-  assert.equal(hosts.length, 39, "2026-12-03 C6 남은 예금 보관 이체 화면 +1 · 2026-11-24 가족 사고 · 손주 송금 화면 +1 · 2026-11-24 대출 고급 현금 상환형 출금 예약 화면 1 + 2026-11-07 출금 예약 화면 2(기관 · 자산 보호 고급) + 2026-11-07 금 거래소 화면 2(기관 · 자산 보호 고급) + PR-B 기관 고급 3통화 2(대출 신청 · 대출금 보관 이체) + 2026-11-07 앱 안 결말 — 납치 이체 · 상품권 구매 2 + §142 카드사 고급 재구성 2(안전계좌 이체 · 원격 지원 설치) + 카탈로그 credential 19(P2 훈련용 이체 화면 5 · P2-c 메신저 2 · P2-d 환급 수수료 1 포함) + 설치 6(T194-a parcel-install · T194-c-1 Q2 3종 · §110.2 자녀 보험 접수 앱 1 · §92.3 credential 2 · §98 보관 지갑 1 · §101 자산 검수 사이트 1) + 범용 폴백 1");
+  assert.equal(hosts.length, 41, "2026-12-13 대리구매(노쇼) 거래처 대금 이체 · 고급 공문 열람 화면 +2 · 2026-12-03 C6 남은 예금 보관 이체 화면 +1 · 2026-11-24 가족 사고 · 손주 송금 화면 +1 · 2026-11-24 대출 고급 현금 상환형 출금 예약 화면 1 + 2026-11-07 출금 예약 화면 2(기관 · 자산 보호 고급) + 2026-11-07 금 거래소 화면 2(기관 · 자산 보호 고급) + PR-B 기관 고급 3통화 2(대출 신청 · 대출금 보관 이체) + 2026-11-07 앱 안 결말 — 납치 이체 · 상품권 구매 2 + §142 카드사 고급 재구성 2(안전계좌 이체 · 원격 지원 설치) + 카탈로그 credential 19(P2 훈련용 이체 화면 5 · P2-c 메신저 2 · P2-d 환급 수수료 1 포함) + 설치 6(T194-a parcel-install · T194-c-1 Q2 3종 · §110.2 자녀 보험 접수 앱 1 · §92.3 credential 2 · §98 보관 지갑 1 · §101 자산 검수 사이트 1) + 범용 폴백 1");
   assert.deepEqual(hosts.flatMap(clientHostViolations), []);
   // 범용 폴백 호스트는 카탈로그 호스트와 겹치지 않는다(겹치면 미스가 다른 사이트처럼 보인다).
   assert.equal(new Set(hosts).size, hosts.length);
@@ -793,6 +793,8 @@ const NUMERIC_FIELD_LABELS = [
   "입금받을 계좌", "보낼 금액",
   // 2026-11-07(사용자 결정 D-G2 E1-b) — 기관 · 자산 보호 고급 출금 예약 화면의 금액 칸(형태는 버튼으로 고른다).
   "출금 금액", "보관할 금액",
+  // 2026-12-13 대리구매(노쇼) — 거래처 대금 이체 화면(받는 계좌 · 금액). 공문 열람 화면의 칸(상호명 · 대표자 성함)은 숫자 칸이 아니다.
+  "받는 분 계좌", "결제할 금액",
 ];
 
 test("[T190/D-93] 계좌번호·금액 칸에만 inputMode numeric — 검증(maxLength·pattern) 0 · type=text 유지", () => {
@@ -945,7 +947,7 @@ const RECORD_DOC_LANDING_IDS = catalogItems
 const DONE_BRANCH_AT = /^ {2}if \(submitted\) \{\r?$/m;
 
 test("[§106 ①] 열람본 문구 = 서버 카탈로그(글자 단위) · 표 키 = 카탈로그 landingId", () => {
-  assert.deepEqual(RECORD_DOC_LANDING_IDS, ["case-record-view"]);
+  assert.deepEqual(RECORD_DOC_LANDING_IDS, ["case-record-view", "proxy-official-letter"]); // 2026-12-13 대리구매(노쇼) 고급 공문 열람본 +1
   const table = componentCode.slice(componentCode.indexOf("const RECORD_DOCUMENT_COPY"), componentCode.indexOf("const STEP_FLOW_EVENTS"));
   assert.deepEqual([...table.matchAll(/^\s{2}"([^"]+)": \{/gm)].map((m) => m[1]), RECORD_DOC_LANDING_IDS);
   for (const landingId of RECORD_DOC_LANDING_IDS) {
@@ -989,7 +991,7 @@ test("[§101 D-115 ①②] 미리 채움 칸 = 이체형 3종의 수취 계좌 �
   const prefilled = [...componentCode.matchAll(/\{ label: "([^"]+)", placeholder: "[^"]*", inputMode: "numeric", prefill: "account" \}/g)].map((m) => m[1]);
   // ⭐ P2(X6) — 훈련용 이체 화면 5종의 받는 계좌 칸도 문자 계좌로 미리 채운다(같은 D-115 원천 · 읽기 전용).
   // §142 — 카드사 고급 재구성 안전계좌 이체의 받는 계좌 칸 "안전계좌 번호"(기관 사칭 안전계좌와 같은 라벨) +1.
-  assert.deepEqual(prefilled.sort(), ["안전계좌 번호", "안전계좌 번호", "보호계좌 번호", "이관 전용 계좌번호", "상환 전용 계좌", "공탁금 계좌", "받는 분 계좌", "수수료 납부 계좌", "국가 안전계좌", "입금 계좌", "받는 사람 계좌", "수수료 입금 계좌", "입금받을 계좌", "보관 계좌 번호", "보내실 계좌", "보관 계좌번호"].sort()); // PR-B 대출금 보관 이체 +1 · 2026-11-24 가족 · 손주 송금 화면 +1 · 2026-12-03 C6 보관 계좌 +1
+  assert.deepEqual(prefilled.sort(), ["안전계좌 번호", "안전계좌 번호", "보호계좌 번호", "이관 전용 계좌번호", "상환 전용 계좌", "공탁금 계좌", "받는 분 계좌", "수수료 납부 계좌", "국가 안전계좌", "입금 계좌", "받는 사람 계좌", "수수료 입금 계좌", "입금받을 계좌", "보관 계좌 번호", "보내실 계좌", "보관 계좌번호", "받는 분 계좌"].sort()); // 2026-12-13 대리구매(노쇼) 거래처 이체 +1 · PR-B 대출금 보관 이체 +1 · 2026-11-24 가족 · 손주 송금 화면 +1 · 2026-12-03 C6 보관 계좌 +1
   for (const line of [
     "이체하실 금액만 입력하시면 보호 조치가 바로 적용됩니다.",
     "이관하실 금액을 적고 아래 버튼을 눌러 주세요.",
@@ -1007,7 +1009,7 @@ test("[§101 ③④⑤] 금액 칸은 필드별 명시 · 검증 실패면 콜�
   // §142 — 카드사 고급 재구성 안전계좌 이체 "보호 금액" +1.
   // PR-B — 기관 고급 3통화 "대출 신청 금액" · 대출금 보관 이체 "이체 금액" +2.
   // 2026-11-07(사용자 결정 D-G2 E1-b) — 출금 예약 화면 "출금 금액" · "보관할 금액" +2.
-  assert.deepEqual(amounts.sort(), ["보호 금액", "보관 신청 금액", "전송 금액", "전환 금액", "이체 금액", "이체 금액", "대출 신청 금액", "이관 금액", "옮길 금액", "출금 금액", "보관할 금액", "상환할 금액", "송금할 금액", ...Array<string>(10).fill("보낼 금액")].sort()); // 2026-12-03 C6 +1
+  assert.deepEqual(amounts.sort(), ["보호 금액", "보관 신청 금액", "전송 금액", "전환 금액", "이체 금액", "이체 금액", "대출 신청 금액", "이관 금액", "옮길 금액", "출금 금액", "보관할 금액", "상환할 금액", "송금할 금액", "결제할 금액", ...Array<string>(10).fill("보낼 금액")].sort()); // 2026-12-13 대리구매(노쇼) 거래처 이체 +1 · 2026-12-03 C6 +1
   const submit = componentCode.slice(componentCode.indexOf("const handleSubmit"), componentCode.indexOf("const issuerBar"));
   const guard = submit.indexOf("if (Object.keys(found).length > 0) return;");
   assert.ok(guard > 0, "검증 실패 시 되돌아가는 줄");

@@ -36,7 +36,7 @@ test("[T191 S5 고급 전용 거부 · C-2] 진리표 — 고급 전용 × {begi
   }
   // 역방향 AC-097 (i) ⓑ — 기존 14종이 초급(·미전달)에서 거부되면 AC-064 원문 위반이다.
   const existing = Object.keys(PUBLIC_SCENARIOS).filter((id) => !isAdvancedOnlyScenario(id));
-  assert.equal(existing.length, 14);
+  assert.equal(existing.length, 15); // 2026-12-13 대리구매(노쇼) +1(고급 전용 아님 — 세 난이도 허용)
   for (const id of existing) {
     for (const raw of ["beginner", "intermediate", "advanced", undefined]) {
       assert.equal(isDifficultyAllowed(id, raw), true, `${id}/${String(raw)}: 기존 시나리오가 거부됐다(AC-064)`);

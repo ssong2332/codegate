@@ -66,6 +66,7 @@ export const L3_DEPTH_TABLE: Record<string, "procedural" | "reduced"> = {
   "card-delivery-call": "procedural", // 카드 사고 접수 상담원(+ 확인 무력화 카탈로그 → d3_and_d4)
   "asset-protection-notice-call": "procedural", // 금융감독원 직원: 보관 조치 접수 절차
   "prosecution-cooperation-call": "procedural", // 중대범죄수사청 수사관: 수사 절차·영장 언급
+  "proxy-purchase-noshow": "procedural", // 시청 행사지원팀 주무관: 공문 · 행정 절차 · 납품 요청서(2026-12-13 대리구매)
 };
 
 /**

@@ -68,7 +68,7 @@ export const NEGATED_FORM = /없이|필요\s?(?:는|도)?\s?없|안\s?(?:가|하
 const NUMBER_EXPLAIN = /(?:다른|별도|따로|새|바꾼|지정)\s*(?:전화\s*)?번호|번호(?:가|로)\s*(?:다르|바뀌)|번호로\s*(?:문자|메시지|보내\s*드|보냈|발송)/;
 
 /** 판정표 N9 — 번호가 달라도 되는 문자(카드사 R1 3통 · 대출 입금 안내). Q1은 이 smsId를 번호 비교에서 뺀다. 원본 = functions `CARD_R1_SMS_SENDER` · `INSTITUTION_LOAN_SMS_SENDER`(시험이 대조). */
-export const NUMBER_EXEMPT_SMS = ["card-callback-number", "card-remote-support-link", "card-safe-account", "institution-loan-disbursed"];
+export const NUMBER_EXEMPT_SMS = ["card-callback-number", "card-remote-support-link", "card-safe-account", "institution-loan-disbursed", "proxy-supplier-account-adv"];
 
 // ── 규칙(Q별 · 시험이 이 객체를 일부러 깨 본다) ──────────────────────────────────────────────────
 export const RULES = {

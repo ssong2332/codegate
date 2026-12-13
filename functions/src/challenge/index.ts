@@ -36,7 +36,7 @@ import {
 import { getVoiceProvider } from "../voice/provider";
 import { GSV_TOKEN_KEY } from "../shared/config";
 import { gsvKey } from "../voice/gsvKey";
-import { PUBLIC_SCENARIOS, isAdvancedOnlyScenario } from "../scenarios/publicMeta";
+import { PUBLIC_SCENARIOS, isAdvancedOnlyScenario, isNotChallengeableScenario } from "../scenarios/publicMeta";
 import { assertDifficultyAllowed } from "../session/difficultyAllowance";
 import { resolvePersonaCardRequest } from "../session/personaCard";
 import { assignFlowVariantForChallenge, challengePurposeTags } from "../session/variantAssignment";
@@ -103,6 +103,12 @@ export const createChallenge = onCall<CreateChallengeRequest, Promise<CreateChal
     if (isAdvancedOnlyScenario(scenarioId)) {
       throw new HttpsError("failed-precondition", "이 시나리오는 지인에게 보내는 챌린지를 지원하지 않습니다.", {
         reason: "advanced-only-not-challengeable",
+      });
+    }
+    // 대리구매(노쇼) D10 — 챌린지 받는 사람이 사업자가 아닐 수 있다. 같은 자리 · 같은 문면, 사유만 다르다.
+    if (isNotChallengeableScenario(scenarioId)) {
+      throw new HttpsError("failed-precondition", "이 시나리오는 지인에게 보내는 챌린지를 지원하지 않습니다.", {
+        reason: "not-challengeable",
       });
     }
 

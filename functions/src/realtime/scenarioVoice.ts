@@ -40,6 +40,7 @@ export const SCENARIO_SPEAKER_GENDER: Record<string, SpeakerGenderAssignment> = 
   "card-delivery-call": "female", // 카드 배송 안내·사고 접수 상담원 — 친절하고 사무적인
   "asset-protection-notice-call": "male", // 금융감독원 직원 — 침착하고 정중한
   "prosecution-cooperation-call": "male", // 중대범죄수사청 수사관 — 딱딱하고 단호한
+  "proxy-purchase-noshow": "male", // 시청 행사지원팀 주무관 — 정중하고 사무적인(고급 레그 1 거래처 담당은 레그 `speakerGender` 여성)
   "family-accident-deepvoice": "notApplicable", // voiceMode:"clone" — 목소리는 참가자 본인의 것
   "grandchild-impersonation": "notApplicable", // voiceMode:"clone"
   "messenger-child-impersonation-kakao": "notApplicable", // 에스컬레이션 voiceMode:"clone"

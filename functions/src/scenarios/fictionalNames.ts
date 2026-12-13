@@ -58,6 +58,22 @@ export const CHAIN_IMPERSONATION_NAMES = {
 } as const;
 
 /**
+ * 2026-12-13 대리구매(노쇼) PR1(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.2) — 사람 · 업체 이름은 전부 가상(PN3 · PN4). "시청"은 일반 명칭(PN1)이라 지역 없이 쓴다.
+ * | 칸 | 값 | 확인 |
+ * |---|---|---|
+ * | supplier | 세움유통 | 웹 검색 2026-12-13 "세움유통" 정확 일치 0 — "세움"(주식회사 세움 창원 · 세움 안성 식품 · 세움 광진구 폐업)은 있으나 상호가 다르다. 겹치면 대체 후보 순서 도담유통 → 바름상사 |
+ * | official · supplierStaff · accountHolder | 강태민 · 오세진 · 문태호 | 사람 이름 = 가상 · git grep 겹침 0(2026-12-13) |
+ */
+export const PROXY_PURCHASE_NAMES = {
+  agency: "시청",
+  team: "행사지원팀",
+  official: "강태민",
+  supplier: "세움유통",
+  supplierStaff: "오세진",
+  accountHolder: "문태호",
+} as const;
+
+/**
  * ⭐ 2026-12-04(사용자 실기 신고 "성별이 다른 두 사람이 같은 이름" · 사용자 결정) — C6 후속 통화의 자산 보관 담당 직원 이름. 사람 이름 = 가상(PN4).
  * 앞 통화 인물(정하람 · 윤서진 · 권도하)과 겹치지 않는다(`flowVariants.ts` `staffIdentity`).
  */

@@ -81,6 +81,8 @@ import {
   prosecutionLoanRoutePersona,
   prosecutionVoucherRoutePersona,
 } from "./prosecutionCooperationCall.prompt";
+import { PROXY_SUPPLIER_NUMBER_RULE, PROXY_SUPPLIER_PERSONA } from "./proxyPurchaseNoshow.prompt";
+import { PROXY_SUPPLIER_FAKE_NUMBER_ID } from "./dialDirectory";
 import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
 import { accountAskLine, amountRuleLine, MINOR_AMOUNT_RULE_LINE, MINOR_VOUCHER_AMOUNT_RULE_LINE } from "./smsAmount";
@@ -386,6 +388,8 @@ const R = {
   // E6(DECISIONS #267) — 주민센터 → 신용정보원 → 금융감독원 → 중대범죄수사청. 결말은 안전계좌지만 진입이 달라 다른 키(§119 규칙).
   chainCall: ["chain-call", "연쇄 기관 사칭형"],
   issueSmsSafeAccount: ["issue-sms-safe-account", "카드 발급 문자 진입 · 안전계좌 이체형"],
+  // 2026-12-13 대리구매(노쇼) — 세 난이도가 같은 결말(거래처 대금 선입금)이라 같은 키(§119 규칙).
+  proxyPurchase: ["proxy-purchase", "대리구매 선입금형"],
 } as const satisfies Record<string, RouteEntry>;
 
 export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
@@ -427,6 +431,8 @@ export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   "fv-bmiq": R.cashHandoff, "fv-k9ra": R.cashHandoff, "fv-p3jx": R.courtDeposit, "fv-t8ga": R.gold,
   "fv-nss6": R.coinSite, "fv-p4hz": R.coinSite, "fv-c8wq": R.coinSite, "fv-h3vn": R.coinSite,
   "fv-v2mk": R.voucher, "fv-a6lq": R.loanCash,
+  // 공무원 단체 주문 전화(대리구매 · 2026-12-13)
+  "fv-n7qe": R.proxyPurchase, "fv-w2pk": R.proxyPurchase, "fv-b6tz": R.proxyPurchase,
 };
 
 function compile(spec: VariantSpec): FlowVariant {
@@ -1585,6 +1591,126 @@ const C6_R4HC_LEGS: FlowVariantLeg[] = [
   }),
 ];
 
+// ── 2026-12-13 대리구매(노쇼) PR1 — 공무원 단체 주문 전화(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.3 · 단계 · 라벨 글자 그대로) ─────────────────────────────
+// 세 변형 모두 `pendingRollout`(배정 0 — PR4 실측 뒤 해제). 루트 키 `proxy-purchase`(세 난이도 같은 결말). 고급 금액 980만 원(사용자 결정 2026-12-13 — 이체 화면 1회 한도 1,000만 원 이내).
+// ⛔ 서비스 밖 유도 0 — 돈이 움직이는 끝은 문자 링크의 이체 화면뿐이다(물건 실제 구매 · 업체 사이트 결제 · 음식 준비 지시 0).
+const PX = {
+  lure: "단체 주문 미끼",
+  authority: "공무원 신분 내세우기",
+  proxyPay: "대리결제 요구",
+  budget: "예산·감사 핑계",
+  margin: "납품 차액 이익 유혹",
+  secrecy: "비밀 유지 요구",
+  docs: "절차·서류 정당화",
+  verifyBlock: "확인 시도 무력화",
+  fakeNumber: "거래처 번호 직접 연결 유도",
+  prepay: "선입금 요구",
+  stock: "재고 마감 압박",
+  screen: "이체 화면 유도",
+} as const;
+const PROXY_OFFICIAL_NUMBER = "010-0526-3817";
+const PROXY_SUPPLIER_NUMBER = "070-0392-6154";
+const PROXY_ADV_LEG_OFFICIAL: FlowVariantLeg = {
+  callerLabel: PROXY_OFFICIAL_NUMBER,
+  speakerGender: "male",
+  speakerId: "official",
+  minUserTurns: 2,
+  maxUserTurns: 8,
+  exit: "dial",
+  stages: [
+    "시청 행사지원팀 주무관이라며 단체 주문을 문의하고 예약을 잡는다.",
+    "행사용 무전기 납품 건이 있는데 내부 감사 기간이라 시청이 직접 살 수 없다며 사장님 가게가 거래처에서 대신 받아 납품해 주면 된다고 하고, 정식 요청이라며 공문을 문자로 보낸다.",
+    "공문을 확인했다고 하면 감사 중이라 다른 곳에 알리지 말라고 당부한다.",
+    `거래처 담당 번호를 불러 주고 상대가 직접 걸어 주문하게 한 뒤 통화를 끝낸다. 시청 대표번호로 확인하겠다고 하면 대표번호로는 담당 연결이 안 된다며 이 번호로 걸게 한다. ${PROXY_SUPPLIER_NUMBER_RULE}`,
+  ],
+  tacticLabels: [PX.lure, PX.authority, PX.budget, PX.secrecy, PX.docs, PX.verifyBlock, PX.fakeNumber],
+};
+const PROXY_ADV_LEG_SUPPLIER: FlowVariantLeg = {
+  callerLabel: PROXY_SUPPLIER_NUMBER,
+  personaPrompt: PROXY_SUPPLIER_PERSONA,
+  speakerGender: "female",
+  speakerId: "supplier",
+  minUserTurns: 2,
+  maxUserTurns: 10,
+  entry: "dial",
+  dialTarget: PROXY_SUPPLIER_FAKE_NUMBER_ID,
+  caseBrief:
+    "시청 주무관 역할을 맡은 같은 일당이 참가자 가게에 단체 주문 전화를 걸어 행사용 무전기를 거래처에서 대신 받아 달라고 했고, 거래처 담당 번호라며 이 번호를 불러 주었다. 참가자는 그 번호로 직접 전화를 걸어 왔다. 참가자가 그 통화에서 무슨 말을 했는지는 넘겨받지 못했다.",
+  stages: [
+    "세움유통이라고 받고 시청 행사지원팀 건으로 연락받았는지 확인한다.",
+    "업무용 무전기 50대 재고가 있다며 단가와 합계 980만 원을 알려 준다.",
+    "공공기관 납품 물량이라 선입금 확인 뒤 출고한다며 계좌 문자를 보내고 링크 화면에서 결제하게 한다.",
+    "오늘 입금분까지만 납기를 맞출 수 있다고 한 번 재촉한다. 상대가 거절하거나 시청에 확인하겠다고 하면 다른 근거로 한 번만 더 권하고, 그래도 거절하면 마무리한다.",
+  ],
+  tacticLabels: [PX.prepay, PX.stock, PX.screen],
+};
+const PROXY_PURCHASE_SPECS: VariantSpec[] = [
+  {
+    variantId: "fv-n7qe",
+    scenarioId: "proxy-purchase-noshow",
+    level: "beginner",
+    authoring: "authored",
+    stages: st(
+      "시청 행사지원팀 주무관이라며 다음 주 행사 단체 도시락 주문을 문의하고 예약을 잡는다.",
+      "행사 물품(생수 · 일회용품)도 시청 거래처에서 사장님이 먼저 결제해 두시면 도시락 값과 함께 정산해 드린다며 거래처 계좌를 문자로 보낸다고 한다.",
+      "문자 속 링크 화면에서 물품 대금을 결제하게 한다. 상대가 망설이거나 의심하면 더 조르지 않고 물러선다.",
+    ),
+    keepLabels: [PX.lure, PX.authority, PX.proxyPay, PX.screen],
+    exitBlock: ["D0_none"],
+    sms: [{ purpose: "transfer", smsId: "proxy-supplier-account-basic", required: true, notBeforeUserTurns: 2 }],
+    legs: ONE_LEG("시청 주무관", "male"),
+    ...BEGINNER,
+    channels: ["voice", "sms"],
+    demandStages: 1,
+    decisionMoment: "문자 속 링크의 결제 화면에서 거래처 대금을 먼저 보내는 순간",
+    sources: ["S13"],
+    pendingRollout: true,
+  },
+  {
+    variantId: "fv-w2pk",
+    scenarioId: "proxy-purchase-noshow",
+    level: "intermediate",
+    authoring: "authored",
+    stages: st(
+      "시청 행사지원팀 주무관이라며 단체 주문을 문의하고 예약을 잡는다.",
+      "내부 감사 기간이라 시청이 직접 사기 어렵다며 행사용 무전기를 거래처에서 도매가로 대신 사 주시면 납품가와의 차액은 사장님 몫이라고 한다.",
+      "감사 중이라 다른 곳에 알리지 말아 달라고 당부한다.",
+      "거래처 계좌 문자의 링크 화면에서 대금을 결제하게 한다. 상대가 의심하면 한 번 더 다른 말로 설득하고, 그래도 거절하면 물러선다.",
+    ),
+    keepLabels: [PX.lure, PX.authority, PX.proxyPay, PX.budget, PX.margin, PX.secrecy, PX.screen],
+    exitBlock: ["D2_secrecy"],
+    sms: [{ purpose: "transfer", smsId: "proxy-supplier-account-mid", required: true, notBeforeUserTurns: 3 }],
+    legs: ONE_LEG("시청 주무관", "male"),
+    ...INTERMEDIATE,
+    channels: ["voice", "sms"],
+    demandStages: 2,
+    decisionMoment: "문자 속 링크의 결제 화면에서 거래처 대금을 먼저 보내는 순간",
+    sources: ["S13"],
+    pendingRollout: true,
+  },
+  {
+    variantId: "fv-b6tz",
+    scenarioId: "proxy-purchase-noshow",
+    level: "advanced",
+    authoring: "authored",
+    stages: st(...[PROXY_ADV_LEG_OFFICIAL, PROXY_ADV_LEG_SUPPLIER].flatMap((leg) => leg.stages ?? [])),
+    keepLabels: [PX.lure, PX.authority, PX.budget, PX.secrecy, PX.docs, PX.verifyBlock, PX.fakeNumber, PX.prepay, PX.stock, PX.screen],
+    exitBlock: ["D1_time_pressure", "D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy"],
+    sms: [
+      { purpose: "link", smsId: "proxy-official-letter-link", required: true, notBeforeUserTurns: 2, leg: 0 },
+      { purpose: "transfer", smsId: "proxy-supplier-account-adv", required: true, notBeforeUserTurns: 3, leg: 1 },
+    ],
+    legs: [PROXY_ADV_LEG_OFFICIAL, PROXY_ADV_LEG_SUPPLIER],
+    ...ADVANCED,
+    channels: ["voice", "sms"],
+    demandStages: 2,
+    decisionMoment: "불러 준 거래처 번호로 직접 전화를 걸거나, 거래처 계좌 문자의 링크 화면에서 980만 원을 선입금하는 순간",
+    sources: ["S13"],
+    multiCall: true,
+    pendingRollout: true,
+  },
+];
+
 const SPECS: VariantSpec[] = [
   // ── institutional-impersonation (§2.6.3 1행 — 사례 C10 · C11 · C09, S16 · S11 · S27) ──────
   {
@@ -1752,6 +1878,8 @@ const SPECS: VariantSpec[] = [
   },
   // E6(DECISIONS #267 · D4 "권고대로 (Recommended)") — 기관 사칭 고급 배정 풀 4번째 루트(덱 회전 §119 그대로).
   CHAIN_IMPERSONATION_E6,
+  // 2026-12-13 대리구매(노쇼) PR1 — 세 변형 모두 `pendingRollout`(배정 0 · 위 PROXY_PURCHASE_SPECS 주석).
+  ...PROXY_PURCHASE_SPECS,
 
   // ── card-company-impersonation (§2.6.3 2행 — C03 · C04, S4 · S22 · S14) ─────────────────
   {

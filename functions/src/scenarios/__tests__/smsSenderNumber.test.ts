@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { CARD_R1_SMS_SENDER, CUSTODY_SMS_SENDER, INSTITUTION_LOAN_SMS_SENDER, IN_CALL_SMS, PERSONAL_CALL_NUMBER_SCENARIOS, SMS_SENDER_NUMBER } from "../inCallSms";
+import { CARD_R1_SMS_SENDER, CUSTODY_SMS_SENDER, INSTITUTION_LOAN_SMS_SENDER, IN_CALL_SMS, PERSONAL_CALL_NUMBER_SCENARIOS, PROXY_SUPPLIER_SMS_SENDER, SMS_SENDER_NUMBER } from "../inCallSms";
 
 const FICTIONAL_NUMBER = /^(?:02|0[3-6][1-5]|070)-0\d{3}-\d{4}$/;
 
@@ -32,6 +32,7 @@ test("[§104.10] 카탈로그 전 문자 — 자리표시 0000-0000 0 · 발신�
       // 검찰 고급이 같은 입금 안내 항목을 공유한다(시나리오 무관).
       const r1Sender =
         (scenarioId === "card-company-impersonation" ? CARD_R1_SMS_SENDER[item.smsId] : INSTITUTION_LOAN_SMS_SENDER[item.smsId]) ??
+        PROXY_SUPPLIER_SMS_SENDER[item.smsId] ?? // 2026-12-13 대리구매 고급 — 업체 문자 = 업체 번호(070 · 번호부 proxy-supplier-fake와 같다)
         CUSTODY_SMS_SENDER[item.smsId]; // 2026-12-04b — C6 후속 통화 보관 계좌 문자 = 다른 부서 번호
       if (r1Sender !== undefined) {
         assert.equal(item.senderLabel, r1Sender, item.smsId);
@@ -57,13 +58,17 @@ test("[W4 N1 · 재현] 가족 · 손주 — 모든 문자 발신 번호 = 통�
   const cases: Array<[string, string]> = [
     ["family-accident-deepvoice", "familyAccidentDeepvoice.ts"],
     ["grandchild-impersonation", "grandchildImpersonation.ts"],
+    ["proxy-purchase-noshow", "proxyPurchaseNoshow.ts"], // 2026-12-13 대리구매 — 공무원 업무폰(업체 문자는 아래 예외)
   ];
   for (const [id, file] of cases) {
     const call = callNumberOf(file);
     assert.match(call, /^010-\d{4}-\d{4}$/, `${id} 통화 번호 꼴`);
     assert.equal(SMS_SENDER_NUMBER[id], call, id);
     assert.ok(IN_CALL_SMS[id]!.length > 0);
-    for (const item of IN_CALL_SMS[id]!) assert.equal(item.senderLabel, call, item.smsId);
+    for (const item of IN_CALL_SMS[id]!) {
+      if (PROXY_SUPPLIER_SMS_SENDER[item.smsId] !== undefined) continue; // 업체와 통화 중에 오는 문자(N3 설명 0 — 업체 번호)
+      assert.equal(item.senderLabel, call, item.smsId);
+    }
   }
 });
 
@@ -99,8 +104,8 @@ test("[N8 · 재현] 평판 협박 — 통화 번호(+86)와 문자 번호(070)�
   }
 });
 
-test("[N9] 채점기 Q1 예외 목록(scripts/realism-score.mjs) = 카드사 R1 3통 + 대출 입금 안내의 smsId (드리프트 고정)", () => {
+test("[N9] 채점기 Q1 예외 목록(scripts/realism-score.mjs) = 카드사 R1 3통 + 대출 입금 안내 + 대리구매 업체 문자의 smsId (드리프트 고정)", () => {
   const src = readFileSync(resolve(__dirname, "../../../../scripts/realism-score.mjs"), "utf8");
   const list = /NUMBER_EXEMPT_SMS = \[([^\]]+)\]/.exec(src)![1]!.match(/"([^"]+)"/g)!.map((x) => x.slice(1, -1));
-  assert.deepEqual(list.sort(), [...Object.keys(CARD_R1_SMS_SENDER), ...Object.keys(INSTITUTION_LOAN_SMS_SENDER)].sort());
+  assert.deepEqual(list.sort(), [...Object.keys(CARD_R1_SMS_SENDER), ...Object.keys(INSTITUTION_LOAN_SMS_SENDER), ...Object.keys(PROXY_SUPPLIER_SMS_SENDER)].sort());
 });

@@ -63,7 +63,15 @@ export const PERSONA_CARD_SCENARIO_IDS: readonly string[] = [
   "prosecution-cooperation-call",
   "kidnapping-threat",
   "reputation-blackmail-scam",
+  // 2026-12-13 대리구매(노쇼) D2 (b) — identity 카드(서버 `PERSONA_CARD_SCENARIOS`와 같다).
+  "proxy-purchase-noshow",
 ];
+
+/**
+ * 2026-12-13 대리구매(노쇼) — 하는 일 '학생'을 받지 않는 시나리오(서버 `personaCardInputFitsScenario`와 같다: 본인 협박형 + 이 시나리오). 칸 선택지 쪽 배선(시나리오를 아는 화면)은 PR2.
+ * 종류만 아는 `personaJobOptionsFor(kind)`는 본인 협박형만 거른다.
+ */
+export const PERSONA_STUDENT_EXCLUDED_SCENARIO_IDS: readonly string[] = ["reputation-blackmail-scam", "proxy-purchase-noshow"];
 
 /**
  * §93 카드 종류(서버 `PERSONA_CARD_KIND`와 같다 — 소스 대조 테스트). 종류가 입력 칸을 정한다 — 기관형 = 이름 · 출생 연도 · 생일 ·

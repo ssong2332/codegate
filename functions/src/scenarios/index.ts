@@ -59,6 +59,7 @@ import {
   PROSECUTION_COOPERATION_CALL_SCENARIO_ID,
   prosecutionCooperationCallPrompt,
 } from "./prosecutionCooperationCall.prompt";
+import { PROXY_PURCHASE_NOSHOW_SCENARIO_ID, proxyPurchaseNoshowPrompt } from "./proxyPurchaseNoshow.prompt";
 
 export { FAMILY_ACCIDENT_SCENARIO_ID, familyAccidentDeepvoicePrompt };
 export { INSTITUTIONAL_IMPERSONATION_SCENARIO_ID, institutionalImpersonationPrompt };
@@ -80,6 +81,7 @@ export { BANK_SECURITY_VERIFY_SCAM_SCENARIO_ID, bankSecurityVerifyScamPrompt };
 export { CARD_DELIVERY_CALL_SCENARIO_ID, cardDeliveryCallPrompt };
 export { ASSET_PROTECTION_NOTICE_CALL_SCENARIO_ID, assetProtectionNoticeCallPrompt };
 export { PROSECUTION_COOPERATION_CALL_SCENARIO_ID, prosecutionCooperationCallPrompt };
+export { PROXY_PURCHASE_NOSHOW_SCENARIO_ID, proxyPurchaseNoshowPrompt };
 
 export const SCENARIO_PROMPTS: Record<string, ScenarioPromptDoc> = {
   [FAMILY_ACCIDENT_SCENARIO_ID]: familyAccidentDeepvoicePrompt,
@@ -99,4 +101,5 @@ export const SCENARIO_PROMPTS: Record<string, ScenarioPromptDoc> = {
   [CARD_DELIVERY_CALL_SCENARIO_ID]: cardDeliveryCallPrompt,
   [ASSET_PROTECTION_NOTICE_CALL_SCENARIO_ID]: assetProtectionNoticeCallPrompt,
   [PROSECUTION_COOPERATION_CALL_SCENARIO_ID]: prosecutionCooperationCallPrompt,
+  [PROXY_PURCHASE_NOSHOW_SCENARIO_ID]: proxyPurchaseNoshowPrompt,
 };

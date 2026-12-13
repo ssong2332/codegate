@@ -70,7 +70,7 @@ const CATEGORY_RULES: ReadonlyArray<{ category: TacticCategory; pattern: RegExp 
     //    "확인"에 붙여서만 매치한다 — "무력화" 단독으로 잡으면 무관한 라벨까지 삼킨다.
     category: "verification_block",
     pattern:
-      /확인[^]{0,6}차단|차단[^]{0,6}확인|확인[^]{0,6}무력화|절차\s*차단|신고\s*차단|끊음\s*저지|비밀\s*유지|고립|얼버무|채널\s*전환/,
+      /확인[^]{0,6}차단|차단[^]{0,6}확인|확인[^]{0,6}무력화|절차\s*차단|신고\s*차단|끊음\s*저지|비밀\s*유지|고립|얼버무|채널\s*전환|번호\s*직접\s*연결/,
   },
   {
     // 5) 시간 압박. "속사포"(질문을 몰아쳐 생각할 틈을 안 줌)·"재촉"도 같은 압박이다.
@@ -92,7 +92,7 @@ const CATEGORY_RULES: ReadonlyArray<{ category: TacticCategory; pattern: RegExp 
     //    같은 묶음이다 — 둘 다 "공식처럼 보여서 넘어갔다"는 하나의 학습 지점이다.
     //    ⚠️ 순서 주의(G34): D4 라벨에 "계좌"·"이체"·"본인 확인"을 섞으면 1·2행이 먼저 먹는다.
     category: "authority",
-    pattern: /권위|기관|수사|경찰|공공|정당성|정당화|제3자\s*통화/,
+    pattern: /권위|기관|수사|경찰|공공|정당성|정당화|제3자\s*통화|공무원|신분|감사/,
   },
   {
     // 8) 정서(친밀·죄책감·안심)를 이용해 경계를 낮추는 수법.
@@ -101,8 +101,9 @@ const CATEGORY_RULES: ReadonlyArray<{ category: TacticCategory; pattern: RegExp 
   },
   {
     // 9) 이익으로 유혹하기.
+    //    ⚠️ 2026-12-13 대리구매(노쇼) PR1(사용자 승인) — 행 4 `번호 직접 연결` · 행 7 `공무원|신분|감사` · 이 행 `미끼`를 더했다(라벨 글자 무변경 · 기존 라벨 분류 무변경은 tacticCategory.test.ts가 고정).
     category: "benefit_lure",
-    pattern: /이익|혜택|지원금|유혹|공짜/,
+    pattern: /이익|혜택|지원금|유혹|공짜|미끼/,
   },
 ];
 

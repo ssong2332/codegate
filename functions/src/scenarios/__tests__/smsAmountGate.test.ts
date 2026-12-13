@@ -113,7 +113,8 @@ test("[W1 G4b] 요구 금액 줄을 뺀 조립이면 G1이 실패한다 — 수�
   assert.deepEqual(
     [...new Set(withoutRule.map((g) => g.variantId))].sort(),
     // C6(2026-12-03) — '담당 직원' 후속 통화 5변형(g2ld · k9ra · q7cn · r4hc · t8ga)도 단계 문면에 숫자 없이 문자 금액(320만)을 요구 금액 줄로만 싣는다.
-    ["fv-35f2", "fv-62q8", "fv-bqr9", "fv-d8pw", "fv-g2ld", "fv-h5sz", "fv-k9ra", "fv-mhnv", "fv-q7cn", "fv-r4hc", "fv-t8ga", "fv-xuvu"],
+        // 2026-12-13 대리구매(노쇼) — 초급 fv-n7qe(120만) · 중급 fv-w2pk(480만)는 단계 문면에 금액이 없고 요구 금액 줄로만 싣는다(고급 fv-b6tz는 레그 1 단계에 980만이 있어 빠진다).
+    ["fv-35f2", "fv-62q8", "fv-bqr9", "fv-d8pw", "fv-g2ld", "fv-h5sz", "fv-k9ra", "fv-mhnv", "fv-n7qe", "fv-q7cn", "fv-r4hc", "fv-t8ga", "fv-w2pk", "fv-xuvu"],
   );
 });
 

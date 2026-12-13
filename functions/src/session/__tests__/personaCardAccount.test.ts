@@ -80,7 +80,7 @@ test("[AC2] 입력 판정 — bank · balance 규칙(앞 행 순서 무관 · �
   for (const balance of [0, 9_999, 15_000, 1_000_010_000, 12_345.5, "20000000", -10_000]) bad({ balance });
 });
 
-test("[AC3] 대상 — 기관형 8종 받음 · 협박형 2종 · 받는 분 카드 = not-applicable", () => {
+test("[AC3] 대상 — 기관형 9종 받음 · 협박형 2종 · 받는 분 카드 = not-applicable", () => {
   let identity = 0;
   for (const scenarioId of PERSONA_CARD_SCENARIOS) {
     const result = resolvePersonaCardRequest({ bank: "real", balance: 5_000_000 }, { scenarioId, ...ADV }, "self", NOW_YEAR);
@@ -98,7 +98,7 @@ test("[AC3] 대상 — 기관형 8종 받음 · 협박형 2종 · 받는 분 카
       assert.ok(senderName.ok && senderName.personaCard, "은행 · 잔액 없는 받는 분 카드는 종전대로");
     }
   }
-  assert.equal(identity, 8);
+  assert.equal(identity, 9); // 2026-12-13 대리구매(노쇼) +1
 });
 
 test("[AC4] 카드 행 · 프롬프트 — BK2 ~ BK5 · BL2 · 실존 금융사명 0 · 잔액 줄 조건", () => {
@@ -178,6 +178,9 @@ const FIT_SMS: Record<string, { scenarioId: string; from: string }> = {
   "institution-remaining-safe-account": { scenarioId: "institutional-impersonation", from: "3,200,000" },
   "asset-remaining-safe-account": { scenarioId: "asset-protection-notice-call", from: "3,200,000" },
   "loan-remaining-safe-account": { scenarioId: "loan-refinance-scam", from: "3,200,000" },
+  // 2026-12-13 대리구매(노쇼) — 고급 거래처 선입금 계좌 문자 금액 980만 원(사용자 결정 — 이체 화면 1회 한도 1,000만 원 이내)이 기존 잔액형 표 금액(9,800,000원)과 같아 자동으로 잔액형이 된다.
+  // 새 `min(요구액, 잔액)` 규칙은 다음 차수(결정)이고 이 편입은 그 결정과 무관한 숫자 일치다 — 기존 F2 · F3 규칙 그대로(카드 잔액이 있으면 잔액 전부 · 1,000만 상한).
+  "proxy-supplier-account-adv": { scenarioId: "proxy-purchase-noshow", from: "9,800,000" },
 };
 const TS = {} as FirebaseFirestore.Timestamp;
 

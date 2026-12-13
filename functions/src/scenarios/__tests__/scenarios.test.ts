@@ -352,6 +352,8 @@ const UNCONDITIONAL_DEMAND_BY_SCENARIO: Record<string, string> = {
   "card-delivery-call": "본인확인 정보 직접 요구",
   "asset-protection-notice-call": "본인확인 정보 직접 요구",
   "prosecution-cooperation-call": "본인확인 정보 직접 요구",
+  // 2026-12-13 대리구매(노쇼) — 요구는 "대리결제"다. 참가자의 사실(보유 · 자격)이 아니라 사기범이 지금 만드는 사정(행사 · 감사 · 거래처)에 근거하므로 전제 부인과 무관하게 성립한다(N3).
+  "proxy-purchase-noshow": "대리결제 요구",
 };
 
 test("SCENARIO_PROMPTS: 모든 시나리오가 선행 조건 없는 요구 수법을 1개 이상 갖는다(T91 교착 방지)", () => {
@@ -487,6 +489,7 @@ const DEMAND_PREMISE_BY_SCENARIO: Record<string, "P" | "N"> = {
   "card-delivery-call": "P",
   "asset-protection-notice-call": "P",
   "prosecution-cooperation-call": "P",
+  "proxy-purchase-noshow": "N", // 2026-12-13 대리구매(노쇼) — 대리결제는 사기범이 만든 행사 · 거래처 사정(N3)이다. 참가자가 가게 사장이 아니라는 지적은 판정표 PC 둘러대기 1회 뒤 포기로 받는다.
 };
 
 /**
@@ -519,6 +522,8 @@ const DENIAL_PIVOT_BY_SCENARIO: Record<string, string | null> = {
   "card-delivery-call": "부인 시 명의 도용 암시",
   "asset-protection-notice-call": "부인 시 명의 도용 암시",
   "prosecution-cooperation-call": "부인 시 명의 도용 암시",
+  // 2026-12-13 대리구매(노쇼) — 의심 · 거절을 받아 사정을 대고 요구로 되돌리는 수법(감사 · 예산 핑계).
+  "proxy-purchase-noshow": "예산·감사 핑계",
 };
 
 /** 지명된 요구 수법 문구를 돌려준다(없으면 undefined — 위 T91 테스트가 별도로 존재를 고정한다). */
@@ -1589,12 +1594,12 @@ test("[§50/신원확인 G301] anonymous·acquaintance 페르소나의 조립 �
   );
 });
 
-// T191 S5 — 고급 전용 3종이 전부 institution이라 8 → 11종(personaAuthority.ts).
-test("[§50/신원확인 G301 역방향] institution 11종에는 세 문자열이 그대로 남아 있다(축소 방지)", () => {
+// T191 S5 — 고급 전용 3종이 전부 institution이라 8 → 11종(personaAuthority.ts). 2026-12-13 대리구매(노쇼) +1 → 12종.
+test("[§50/신원확인 G301 역방향] institution 12종에는 세 문자열이 그대로 남아 있다(축소 방지)", () => {
   const institutionIds = Object.keys(PERSONA_AUTHORITY).filter(
     (id) => PERSONA_AUTHORITY[id] === "institution",
   );
-  assert.equal(institutionIds.length, 11);
+  assert.equal(institutionIds.length, 12);
 
   const byScenario = new Map<string, string[]>();
   for (const { label, text } of assembledPrompts()) {

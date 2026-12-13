@@ -36,6 +36,8 @@ export const PERSONA_AUTHORITY: Record<string, PersonaAuthority> = {
   "card-delivery-call": "institution",
   "asset-protection-notice-call": "institution",
   "prosecution-cooperation-call": "institution",
+  // 2026-12-13 대리구매(노쇼) — 시청 공무원 사칭(권한 종류 institution 11 → 12).
+  "proxy-purchase-noshow": "institution",
   // ── acquaintance 4종 — 가족·지인 사칭(이름을 이미 아는 사이라 본인확인 자체가 성립하지 않는다) ──
   "family-accident-deepvoice": "acquaintance",
   "grandchild-impersonation": "acquaintance",
