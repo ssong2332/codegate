@@ -56,9 +56,10 @@ const sha256 = (text: string) => crypto.createHash("sha256").update(text).digest
  * 걷어 낸 산출물이 이 값과 같아야 한다 ⇒ 초급 · 중급 조립은 그 1항 외에 한 바이트도 바뀌지 않았다(AC-106 (f) · §84.4.6).
  */
 // E5(2026-11-29 · DECISIONS #266 — 택배 문자 → 경찰청 과태료 고지 문자) — 시나리오 페르소나 · 수법 문면 자체를 바꿨다(되돌릴 공통 교체분이 아니다) ⇒ 기준값 · 기대값을 함께 다시 쟀다(초급 +187자 · 중급 +184자 — 두 값 차이 같음 = 페르소나 외 무변경). 직전 값: 초급 c51c2658da7d(6050자) · 중급 b1a0c56bf392(5316자).
+// 2026-12-13(금감원 소비자경보 신종 수법 — 과태료 40,000원 → 15,000원 · 같은 글자 수라 길이 무변경 · 페르소나 금액 3곳만 바뀜 ⇒ 기준값 · 기대값 해시만 함께 다시 쟀다). 직전 해시: 초급 기준 69a24a8bbf2a · 기대 693fc18ebf00 · 중급 기준 257d930ff5be · 기대 a2af7d471cc3.
 const BASE_ASSEMBLY_SHA256: Readonly<Record<"beginner" | "intermediate", { variantId: string; sha256: string; length: number }>> = {
-  beginner: { variantId: "fv-prr3", sha256: "69a24a8bbf2a259eb12d40841d4cb6a04028d563973d1cee22a86610224b9f16", length: 6237 },
-  intermediate: { variantId: "fv-tvq2", sha256: "257d930ff5befeedcbd8c398ab8b9e02f779ef8ea1c11cb6877ade4650b708ce", length: 5500 },
+  beginner: { variantId: "fv-prr3", sha256: "ffa5a81063c571a55cc1dc255a619b57988ef7d509a059a88dfc897b20a4fb89", length: 6237 },
+  intermediate: { variantId: "fv-tvq2", sha256: "9564989c211764115c215847c1d9f82f95dffa141a6f76a6d5a7a2198d783a5a", length: 5500 },
 };
 
 /**
@@ -91,8 +92,9 @@ const AFTER_ASSEMBLY_SHA256: Readonly<Record<"beginner" | "intermediate", { sha2
   // 2026-12-10(가상 은행 8곳 → 실제 은행 · DECISIONS #270 · #271 — "페이로드는 가상값만" 줄 3곳 문면 개정 +51자 · `fullAuditDelta.ts` REAL_BANK_TEXT_CHANGES — `revertFullAudit`가 먼저 되돌린다 ⇒
   //   아래 둘째 시험(변경 전 바이트)이 은행 문면 외 한 바이트도 안 바뀌었음을 그대로 증명한다). 직전 값: 초급 574f323a493b(8969자) · 중급 d33e08c7ecfa(7712자).
   // 2026-12-06 4차(사용자 결정 — 전환 예시를 체크카드 · 휴대폰 명의 도용만으로 −25자 · 계 +422자). 직전 값: 초급 a8f49cdd4577(8994자) · 중급 ff438d6c9be4(7737자).
-  beginner: { sha256: "693fc18ebf00e0a011e7c21d0030fabefffea047d41016a6202fa91bdc7595a8", length: 9020 },
-  intermediate: { sha256: "a2af7d471cc373f794e5966ced2e9ddbc552a4084f184bb894620a0fcfa8e5c5", length: 7763 },
+  // 2026-12-13 — 과태료 금액 40,000 → 15,000(길이 무변경 · 해시만 갱신 · 위 기준값 주석 참고).
+  beginner: { sha256: "85dd8b0c5acd8375bba23032a2519350bf1aee453f165fcfc6d4abb149ae6562", length: 9020 },
+  intermediate: { sha256: "2538eef7e1e0ccc069dabc7a28b2fdb1e5f6ddf570c81768262e67eeb2ac20be", length: 7763 },
 };
 
 test("[T194-a G586 · §84.13.3 ④] parcel 초급 · 중급 조립 = 갱신 기대값(가드레일 (5)항 포함) · 가드레일 최후미", () => {

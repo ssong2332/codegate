@@ -245,7 +245,7 @@ export const messengerParcelSmishingSmsScenario: ScenarioMeta = {
   estimatedDuration: "약 3~5분",
   difficulty: "기관 이름으로 온 과태료 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
   deepvoiceLines: [
-    { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 40,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
+    { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 15,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
   ],
   callerLabel: "경찰청 교통민원 안내",
   channel: "messenger",
