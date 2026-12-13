@@ -8,7 +8,7 @@ import type { DeepvoiceLine, ScenarioDoc } from "./familyAccidentDeepvoice";
 export const MESSENGER_PARCEL_SMISHING_SMS_SCENARIO_ID = "messenger-parcel-smishing-sms";
 
 const deepvoiceLines: DeepvoiceLine[] = [
-  { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 40,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
+  { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 15,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
 ];
 
 export const messengerParcelSmishingSmsScenario: ScenarioDoc = {

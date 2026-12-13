@@ -80,7 +80,18 @@ import { recordIssueInfo, recordSubjectRows, type RecordRow } from "../lib/landi
 // N1 · N4 — 같은 계좌로 보낸 합계 비교 · 완료 시각(잎 모듈 · 상대 경로 — 위 하네스 주석).
 import { balanceText, fictionalBalanceFor, recordTransferAndCompare, shortfallUncoverable, transferTimeText, type AmountComparison, type SpokenAccount } from "../lib/bankapp/bankApp";
 // ⭐ 2026-11-07 실기기 신고 — 출금 계좌 선택 · 생체 인증 시트(내 은행 송금 화면 `BankAppOverlay`와 같은 컴포넌트 · 같은 판정표).
-import { authMethodForSkin } from "../lib/bankapp/bankAuth";
+import { authMethodForSkin, shuffleKeypad } from "../lib/bankapp/bankAuth";
+// ⭐ 2026-12-13 금감원 소비자경보(과태료 고지 스미싱 — 외화 결제창 통화 단위 착시) — 본인 확인 제출 뒤 이어지는 로컬 화면의 문구 · 단계(잎 모듈 · 상대 경로).
+import {
+  FX_CHECKOUT_COPY,
+  FX_CHECKOUT_LANDING_ID,
+  fxIsDone,
+  fxNextStage,
+  padAfterDelete,
+  padAfterPress,
+  padIsComplete,
+  type FxStage,
+} from "../lib/landing/fxCheckout";
 import {
   accountLabel,
   availableBalance,
@@ -708,7 +719,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
   "parcel-redelivery": {
     headline: "교통법규 위반 과태료 고지서가 발송되었습니다",
     bodyLines: [
-      "과태료 40,000원이 부과되었으며 납부 기한이 지나면 가산금이 붙습니다.",
+      "과태료 15,000원이 부과되었으며 납부 기한이 지나면 가산금이 붙습니다.",
       "본인 확인 후 고지서와 위반 내용을 바로 조회하실 수 있습니다.",
     ],
     fields: [
@@ -3330,6 +3341,10 @@ function CredentialFormMockup({
     ),
   );
   const [submitted, setSubmitted] = useState(false);
+  // ⭐ 2026-12-13 — 과태료 고지 화면만: 본인 확인 제출(속은 순간 기록 = 종전 그대로) 뒤 과태료 내역 → 외화 결제창 → 카드 번호 · 비밀번호 버튼 키패드 → 끝.
+  // 결제 흐름은 전부 로컬 화면이다 — 값 입력 칸 0 · 누른 개수만 센다 · 콜백 · 네트워크 0(G138).
+  const fxFlow = landingId === FX_CHECKOUT_LANDING_ID;
+  const [fxStage, setFxStage] = useState<FxStage>("bill");
   // N4(실기기 신고 2026-11-01 — 완료 화면이 "송금이 완료되었습니다." 한 줄뿐) — 훈련용 이체 화면의 완료 영수증(보낸 금액 표기 · 보낸 시각).
   // 제출 순간 한 번 만든다(완료 분기는 `values`를 읽지 않는다 — G255 좁은 예외: 이체 화면의 받는 분 · 계좌 · 금액만 · 은행 앱 완료 화면 BA5와 같다).
   const [receipt, setReceipt] = useState<{ amountText: string; sentAt: Date } | null>(null);
@@ -3544,6 +3559,28 @@ function CredentialFormMockup({
             onSuccess={finishSubmit}
             onCancel={() => setBankStage("confirm")}
           />
+        )}
+      </>
+    );
+  }
+
+  // ⭐ 2026-12-13 — 과태료 고지 화면의 제출 뒤 결제 흐름(본인 확인 제출은 위 `finishSubmit`이 이미 한 번 올렸다 — 여기서는 콜백 0).
+  if (submitted && fxFlow) {
+    return (
+      <>
+        {issuerBar}
+        {fxIsDone(fxStage) ? (
+          <div className="flex flex-col gap-4 p-5">
+            {/* ⛔ 입력값 재표시 0(G255) — 완료 문구 + 복귀 버튼 1개뿐이다. */}
+            <p role="status" className="text-lg font-semibold leading-snug" style={{ color: page.headline }}>
+              {FX_CHECKOUT_COPY.done.headline}
+            </p>
+            <Button type="button" onClick={onClose}>
+              {returnLabel}
+            </Button>
+          </div>
+        ) : (
+          <FxCheckoutScreen stage={fxStage} page={page} onNext={() => setFxStage((current) => fxNextStage(current))} onClose={onClose} />
         )}
       </>
     );
@@ -4079,6 +4116,133 @@ function CredentialFormMockup({
   );
 }
 
+type FxPage = { headline: string; body: string; inputBorder: string; inputBg: string; submitBg: string; submitText: string; hintText: string };
+
+/**
+ * ⭐ 2026-12-13 금감원 소비자경보(과태료 고지 스미싱 신종 수법) — 카드 번호 · 비밀번호 **버튼 키패드**(간편 비밀번호 키패드와 같은 원칙).
+ * 입력 칸(<input>) 0 · 누른 **개수**만 state에 둔다(숫자 값은 어디에도 두지 않는다 — 버튼 글자는 그리기에만 쓴다) · 콜백은 무인자 완료 하나 · 네트워크 0(G138).
+ */
+function FxDigitPad({ label, length, page, onComplete }: { label: string; length: number; page: FxPage; onComplete: () => void }) {
+  const [count, setCount] = useState(0);
+  // 처음 배열은 고정(렌더 중 난수 0) · '재배열'은 이벤트 처리기 안에서만 섞는다(`BankAuthSheet`와 같다).
+  const [keys, setKeys] = useState<number[]>([1, 2, 3, 4, 5, 6, 7, 8, 9, 0]);
+  const complete = padIsComplete(count, length);
+  const keyClass = "flex h-[52px] items-center justify-center rounded-[12px] border text-[21px] font-semibold disabled:opacity-40";
+  const keyStyle = { borderColor: page.inputBorder, backgroundColor: page.inputBg, color: page.headline };
+  const digitButton = (digit: number) => (
+    <button key={digit} type="button" disabled={complete} onClick={() => setCount((current) => padAfterPress(current, length))} className={keyClass} style={keyStyle}>
+      {digit}
+    </button>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-[15px] font-semibold" style={{ color: page.headline }}>
+        {label}
+      </p>
+      <div className="flex flex-wrap items-center gap-2" role="img" aria-label={`${count}/${length}`}>
+        {Array.from({ length }, (_, index) => (
+          <span
+            key={index}
+            aria-hidden="true"
+            className="h-3.5 w-3.5 rounded-full border-2"
+            style={index < count ? { backgroundColor: page.submitBg, borderColor: page.submitBg } : { borderColor: page.inputBorder }}
+          />
+        ))}
+      </div>
+      <div className="grid w-full grid-cols-3 gap-1.5">
+        {keys.slice(0, 9).map(digitButton)}
+        <button type="button" onClick={() => setKeys(shuffleKeypad(Math.random))} className={`${keyClass} text-[15px]`} style={keyStyle}>
+          재배열
+        </button>
+        {keys.slice(9).map(digitButton)}
+        <button type="button" onClick={() => setCount((current) => padAfterDelete(current))} className={`${keyClass} text-[15px]`} style={keyStyle}>
+          지우기
+        </button>
+      </div>
+      <button
+        type="button"
+        disabled={!complete}
+        onClick={onComplete}
+        className="min-h-[52px] rounded-[10px] text-base font-semibold disabled:opacity-40"
+        style={{ backgroundColor: page.submitBg, color: page.submitText }}
+      >
+        확인
+      </button>
+    </div>
+  );
+}
+
+/** ⭐ 2026-12-13 — 과태료 내역 → 외화 결제창 → 카드 번호 → 카드 비밀번호(문구 · 단계 = `lib/landing/fxCheckout.ts`). 제출 콜백 0(속은 순간은 본인 확인 제출에서 이미 기록됐다). */
+function FxCheckoutScreen({ stage, page, onNext, onClose }: { stage: FxStage; page: FxPage; onNext: () => void; onClose: () => void }) {
+  const copy = FX_CHECKOUT_COPY;
+  const primary = (label: string) => (
+    <button type="button" onClick={onNext} className="min-h-[52px] rounded-[10px] text-base font-semibold" style={{ backgroundColor: page.submitBg, color: page.submitText }}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex flex-col gap-4 px-5 pb-6 pt-5">
+      {stage === "bill" && (
+        <>
+          <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
+            {copy.bill.headline}
+          </h1>
+          <dl className="flex flex-col divide-y rounded-[10px] border" style={{ borderColor: page.inputBorder, backgroundColor: page.inputBg }}>
+            {copy.bill.rows.map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-3 px-3.5 py-3 text-[15px]" style={{ borderColor: page.inputBorder }}>
+                <dt style={{ color: page.body }}>{label}</dt>
+                <dd className="text-right font-semibold" style={{ color: page.headline }}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {primary(copy.bill.action)}
+        </>
+      )}
+      {stage === "checkout" && (
+        <>
+          <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
+            {copy.checkout.headline}
+          </h1>
+          <div className="flex flex-col gap-1 rounded-[10px] border px-3.5 py-4" style={{ borderColor: page.inputBorder, backgroundColor: page.inputBg }}>
+            <p className="text-[14px]" style={{ color: page.body }}>
+              {copy.checkout.merchant}
+            </p>
+            <p className="text-[13px]" style={{ color: page.body }}>
+              {copy.checkout.amountLabel}
+            </p>
+            <p className="text-[30px] font-black leading-tight tabular-nums" style={{ color: page.headline }}>
+              {copy.checkout.amount}
+            </p>
+            {/* 통화 단위는 있지만 작은 회색 글씨 — 착시 훈련(실제 수법 화면도 이렇게 눈에 띄지 않는다). */}
+            <p className="text-[11px]" style={{ color: page.hintText }}>
+              {copy.checkout.currencyLine}
+            </p>
+          </div>
+          {primary(copy.checkout.action)}
+        </>
+      )}
+      {(stage === "card" || stage === "pin") && (
+        <>
+          <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
+            {copy[stage].headline}
+          </h1>
+          <FxDigitPad key={stage} label={copy[stage].label} length={copy[stage].length} page={page} onComplete={onNext} />
+        </>
+      )}
+      <button
+        type="button"
+        onClick={onClose}
+        className="min-h-[48px] rounded-[10px] border px-6 py-2.5 text-base font-semibold"
+        style={{ borderColor: page.inputBorder, color: page.headline }}
+      >
+        닫기
+      </button>
+    </div>
+  );
+}
+
 /** 서버 카탈로그(`functions/src/scenarios/mockScreens.ts`)와 **문자열이 일치해야 하는** 문구.
  *  드리프트 테스트가 두 파일을 직접 대조한다. */
 const INSTALL_HEADLINE = "업무처리 확인 앱을 설치해야 진행됩니다";
@@ -4120,7 +4284,7 @@ const INSTALL_LANDING_COPY: Record<string, InstallCopy> = {
   "parcel-install": {
     headline: "고지서 확인 앱을 설치해야 과태료 고지서가 열람됩니다",
     bodyLines: [
-      "교통법규 위반 과태료 40,000원 고지서가 발송되었습니다.",
+      "교통법규 위반 과태료 15,000원 고지서가 발송되었습니다.",
       "아래에서 고지서 확인 앱 설치를 진행해 주세요.",
       "설치 후 접근 권한을 허용하면 상담원이 납부 안내를 마무리해 드립니다.",
     ],
