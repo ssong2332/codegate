@@ -309,6 +309,21 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
   assert.ok(differ.indexOf("업무처리 확인센터") === differ.indexOf("업무처리 확인 앱") + 1, "만든 곳 줄 = 앱 이름 바로 아래");
 });
 
+test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나라 · 기관 이름 0) · 기관 밖 계열엔 없음", () => {
+  const line = "이 누리집은 공식 전자정부 누리집입니다.";
+  let agencyRows = 0;
+  for (const item of GUIDE_ROWS) {
+    const { text } = renderLandingScreen(item.props);
+    const has = text.split("\n").includes(line);
+    if (item.family === "agency" || item.family === "agency-transfer") {
+      agencyRows += 1;
+      assert.ok(has, `${String(item.props.landingId)}: 안내 줄`);
+    } else assert.equal(has, false, `${String(item.props.landingId)}: 기관 밖엔 안내 줄 0`);
+  }
+  assert.ok(agencyRows > 0);
+  assert.equal(/대한민국|태극|정부24/.test(line), false);
+});
+
 test("[D3 2026-12-13] 설치 7화면 — 소개 → 출처를 알 수 없는 앱 허용 → 설치 → 권한 허용 · 속은 순간 기록은 권한 허용 버튼 하나 그대로", () => {
   assert.equal(Object.keys(INSTALL_APP_NAMES).length, 7);
   const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");

@@ -1487,11 +1487,12 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
   }
   // ⭐ PR-4 — 안내 계열 마크(시안 A · D2 · B · C · H). 실제 휘장 · 상표 0 — 선 · 면 도형만.
   if (skin.logoMark === "scale" || skin.logoMark === "shield") {
+    // 2026-12-13 사용자 결정 D2 — 관공서 엠블럼처럼 보이게 원형 마크를 이중 테 인장으로 다듬었다(가상 도형 · 태극 · 실제 휘장과 닮지 않게 색 하나 · 선만).
     return (
       <span
         aria-hidden="true"
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-        style={{ backgroundColor: skin.accent, color: skin.buttonText }}
+        style={{ backgroundColor: skin.accent, color: skin.buttonText, boxShadow: `0 0 0 2px ${skin.headerBg}, 0 0 0 3.5px ${skin.accent}` }}
       >
         {skin.logoMark === "shield" ? (
           <PhoneIcon name="shield" size={20} />
@@ -1542,9 +1543,16 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
  * ⭐ PR-4 G1 — 관공서 누리집 머리(시안 A): 맨 위 짙은 띠 → 원형 엠블럼 + 명조 기관명(+ 작은 줄) → 굵은 밑줄 → (있으면) 두 칸 단계.
  * ⚠️ 기관명은 **한 줄 텍스트 노드**(렌더 게이트 [T190]). 띠 · 작은 줄 · 단계는 표(`AGENCY_SITE_COPY`)에 있는 id만.
  */
+const GOV_BANNER = { line: "이 누리집은 공식 전자정부 누리집입니다.", bg: "#F1F3F6", text: "#3F4651" } as const;
+
 function AgencySiteHeader({ skin, name, copy, activeStep }: { skin: SiteSkin; name: string; copy?: AgencySiteCopy; activeStep: 0 | 1 }) {
   return (
     <div className="shrink-0" style={{ backgroundColor: skin.headerBg }}>
+      {/* 2026-12-13 사용자 결정 D2 — 관공서 누리집 맨 위 공통 안내 줄 모양(실제 문장의 꼴만 · 기관 · 나라 이름 0 · 태극 대신 가상 원형 점). */}
+      <p className="flex items-center gap-1.5 px-4 py-1 text-[11px]" style={{ backgroundColor: GOV_BANNER.bg, color: GOV_BANNER.text }}>
+        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${skin.accent}` }} />
+        {GOV_BANNER.line}
+      </p>
       {copy && skin.band && (
         <p className="px-4 py-1.5 text-[12px]" style={{ backgroundColor: skin.band.bg, color: skin.band.text }}>
           {copy.band}
