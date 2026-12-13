@@ -115,8 +115,8 @@ const loanContext = { ledgerKey: LEDGER, lenderName: "가온캐피탈" };
 const PURCHASE_ROWS: readonly { row: string; props: Record<string, unknown>; family: PurchaseFamilyId; copyright: string }[] = [
   { row: "P1", props: base("gold-buy"), family: "gold", copyright: "ⓒ 해담골드" },
   { row: "P1", props: base("asset-gold-buy"), family: "gold", copyright: "ⓒ 해담골드 주문센터" },
-  { row: "P2", props: base("cash-withdraw"), family: "bank", copyright: "ⓒ 모바일뱅킹 출금 예약 · 예탁" },
-  { row: "P2", props: base("asset-cash-withdraw"), family: "bank", copyright: "ⓒ 모바일뱅킹 출금 예약 · 보관" },
+  { row: "P2", props: base("cash-withdraw"), family: "bank", copyright: "ⓒ 미리찾기 출금예약센터" },
+  { row: "P2", props: base("asset-cash-withdraw"), family: "bank", copyright: "ⓒ 자산보관 출금예약센터" },
   { row: "P3", props: base("voucher-purchase"), family: "gift", copyright: "ⓒ 한올기프트" },
   { row: "P4", props: base("loan-apply", { loanContext }), family: "loan", copyright: "ⓒ 가온캐피탈" },
 ];

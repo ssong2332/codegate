@@ -1146,7 +1146,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "예탁금 출금 예약하기",
     successHeadline: "출금 예약이 접수되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 출금 예약 · 예탁",
+    issuerLabel: "ⓒ 미리찾기 출금예약센터",
     mockHost: "deposit-reserve.invalid",
   },
   "asset-cash-withdraw": {
@@ -1158,7 +1158,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "보관 자산 출금 예약하기",
     successHeadline: "보관 자산 출금 예약이 접수되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 출금 예약 · 보관",
+    issuerLabel: "ⓒ 자산보관 출금예약센터",
     mockHost: "custody-reserve.invalid",
   },
   // ⭐ 2026-11-24(페르소나 점검 N1) — 대환대출 고급 현금 상환형(fv-r4hc) 출금 예약 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1171,7 +1171,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "상환금 출금 예약하기",
     successHeadline: "상환금 출금 예약이 접수되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 출금 예약 · 상환",
+    issuerLabel: "ⓒ 대출상환 출금예약센터",
     mockHost: "repay-reserve.invalid",
   },
   // ⭐ P2-d(X6) — 환급 처리 수수료 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
