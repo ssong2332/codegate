@@ -68,6 +68,7 @@ import {
   countUnread,
   latestSmsId,
   senderNumberOf,
+  smsBannerLine,
   sortByArrival,
   type InCallSmsView,
 } from "@/lib/incallsms";
@@ -3827,7 +3828,7 @@ export default function SessionCallPage() {
                       지금
                     </span>
                   </span>
-                  <span className="line-clamp-2 text-[15px] leading-snug">{latestSms.body.split("\n")[0]}</span>
+                  <span className="line-clamp-2 text-[15px] leading-snug">{smsBannerLine(latestSms)}</span>
                 </span>
               </>
             ) : (
@@ -3844,7 +3845,7 @@ export default function SessionCallPage() {
                   <span className="ml-auto">지금</span>
                 </span>
                 <span className="block truncate text-[15px] font-semibold">{latestSms.senderLabel}</span>
-                <span className="line-clamp-2 text-[15px] leading-snug">{latestSms.body.split("\n")[0]}</span>
+                <span className="line-clamp-2 text-[15px] leading-snug">{smsBannerLine(latestSms)}</span>
               </>
             )}
             {/* T187(§72 · PRD v1.18 AC-086 · UX D-82) — 세션 중 표식 칩 삭제. 빈 자리를 채우지 않는다. */}

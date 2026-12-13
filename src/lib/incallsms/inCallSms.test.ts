@@ -18,6 +18,7 @@ import {
   sameSenderNumber,
   senderNumberOf,
   isWebSentSender,
+  smsBannerLine,
   WEB_SENT_PREFIX,
   type InCallSmsView,
 } from "./inCallSms.ts";
@@ -28,6 +29,18 @@ test("[실제 유사도 2026-12-13] 기관 · 회사 번호 문자 = 맨 앞 [We
   for (const label of ["010-0447-8815", " 010-1038-4472"]) assert.equal(isWebSentSender(label), false, label);
   const overlay = readFileSync(new URL("../../components/InCallSmsOverlay.tsx", import.meta.url), "utf8");
   assert.match(overlay, /\{isWebSentSender\(sms\.senderLabel\) && `\$\{WEB_SENT_PREFIX\}\\n`\}/, "말풍선 본문 앞에 표시 줄");
+});
+
+test("[D9 2026-12-13] [Web발신] — 목록 미리보기 · 도착 배너 · 메신저 문자형 대화방 · 인증번호 문자도 · 010은 없음", () => {
+  assert.equal(threadPreviewText({ body: "[인증]\n123456", senderLabel: "02-0731-5402" }), "[Web발신] [인증] 123456");
+  assert.equal(threadPreviewText({ body: "엄마 나야\n폰 고장", senderLabel: "010-0447-8815" }), "엄마 나야 폰 고장");
+  assert.equal(threadPreviewText({ body: "a\nb" }), "a b", "라벨 없는 옛 호출 = 종전");
+  assert.equal(smsBannerLine({ body: "[자산보호절차] 안내\n둘째 줄", senderLabel: "02-0731-5402" }), "[Web발신] [자산보호절차] 안내");
+  assert.equal(smsBannerLine({ body: "엄마 나야\n둘째", senderLabel: "010-0447-8815" }), "엄마 나야");
+  const play = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8");
+  assert.equal((play.match(/\{smsBannerLine\(latestSms\)\}/g) ?? []).length, 2, "배너 두 꼴(iOS형 · One UI형) 모두");
+  const chat = readFileSync(new URL("../../components/MessengerChatRoom.tsx", import.meta.url), "utf8");
+  assert.match(chat, /message\.role === "scammer" && isWebSentSender\(peerName\) && `\$\{WEB_SENT_PREFIX\}\\n`/);
 });
 
 // T191(문자 도달 조건) — `pickDueInCallSms`(고정 턴 발송) 테스트 5건은 함수 폐기와 함께 지웠다. 대체 판정은

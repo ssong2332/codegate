@@ -20,5 +20,6 @@ export {
   threadHeaderLabel,
   WEB_SENT_PREFIX,
   isWebSentSender,
+  smsBannerLine,
 } from "./inCallSms";
 export type { InCallSmsView, SmsThreadSummary, SmsVisibilityEntry } from "./inCallSms";

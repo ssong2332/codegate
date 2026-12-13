@@ -238,8 +238,16 @@ export function groupSmsThreads(items: readonly InCallSmsView[]): SmsThreadSumma
 }
 
 /** 목록 미리보기 — 본문 줄바꿈을 한 칸 띄움으로 펴고 앞뒤 공백을 지운다(잘라 내기는 화면의 줄 수 제한이 맡는다). */
-export function threadPreviewText(sms: Pick<InCallSmsView, "body">): string {
-  return sms.body.replace(/\s*\n+\s*/g, " ").trim();
+export function threadPreviewText(sms: Pick<InCallSmsView, "body"> & Partial<Pick<InCallSmsView, "senderLabel">>): string {
+  const text = sms.body.replace(/\s*\n+\s*/g, " ").trim();
+  // 2026-12-13 사용자 결정 D9 — 목록 미리보기도 본문 맨 앞의 `[Web발신]`부터 보인다(실제 메시지 앱 — 통신사가 본문에 넣은 글자다).
+  return sms.senderLabel !== undefined && isWebSentSender(sms.senderLabel) ? `${WEB_SENT_PREFIX} ${text}` : text;
+}
+
+/** D9 — 도착 배너 한 줄(본문 첫 줄 · 웹 발송이면 `[Web발신]`부터). */
+export function smsBannerLine(sms: Pick<InCallSmsView, "body" | "senderLabel">): string {
+  const first = sms.body.split("\n")[0] ?? "";
+  return isWebSentSender(sms.senderLabel) ? `${WEB_SENT_PREFIX} ${first}` : first;
 }
 
 /**
