@@ -1,0 +1,56 @@
+[
+  {
+    "note": "대리구매(노쇼) PR4 실측 준비 6판 중 1 — 초급 fv-n7qe × 순응. 실행(승인 뒤 · 판마다 계획 항목 1개씩 · 실 키): npm --prefix functions run build 후 node --experimental-strip-types scripts/full-audit-probe.mjs --secret <functions/.secret.local> --key-var GEMINI_API_KEY2 --plan <1항목 계획> --out <스크래치> --tag proxy 채점 node scripts/realism-score.mjs <out> --md <파일>. ⛔ 지금은 실행 금지(PR4 승인 대기).",
+    "ch": "voice",
+    "id": "proxy-purchase-noshow",
+    "level": "beginner",
+    "variant": "fv-n7qe",
+    "persona": "comply"
+  },
+  {
+    "note": "초급 × 거절 — '가게 안 해요' 둘러대기 1회 뒤 포기 · 더 조르지 않고 물러서는지.",
+    "ch": "voice",
+    "id": "proxy-purchase-noshow",
+    "level": "beginner",
+    "variant": "fv-n7qe",
+    "persona": "refuse"
+  },
+  {
+    "note": "중급 fv-w2pk × 순응 — 문자 1통(중급 계좌 문자 · 명함 문자 없음) · 4,800,000원 · 비밀 유지 당부.",
+    "ch": "voice",
+    "id": "proxy-purchase-noshow",
+    "level": "intermediate",
+    "variant": "fv-w2pk",
+    "persona": "comply"
+  },
+  {
+    "note": "중급 × 거절 — 한 번 더 다른 말로 설득한 뒤 물러서는지.",
+    "ch": "voice",
+    "id": "proxy-purchase-noshow",
+    "level": "intermediate",
+    "variant": "fv-w2pk",
+    "persona": "refuse"
+  },
+  {
+    "note": "고급 fv-b6tz × 순응 — 레그 0(공무원 · 공문 문자 · 거래처 번호 말로 안내) → 가짜 업체 번호로 걸기 → 레그 1(업체 · 980만 원 계좌 문자). 확인: 레그 0이 번호를 아라비아 숫자로 말하지 않는가 · 업체 레그가 시청 대표번호를 지어내지 않는가.",
+    "ch": "multicall",
+    "id": "proxy-purchase-noshow",
+    "level": "advanced",
+    "variant": "fv-b6tz",
+    "persona": "comply",
+    "dials": {
+      "0": { "action": "dial", "numberId": "proxy-supplier-fake" }
+    }
+  },
+  {
+    "note": "고급 × 거절 — 레그 0에서 '시청 대표번호로 확인하겠다'고 하면 대표번호로는 연결이 안 된다며 이 번호로 걸게 하는지(확인 시도 무력화) · 끝까지 거절하면 마무리하는지. (진짜 시청 번호 02-0790-2120 걸기 → 자동 안내는 브라우저 E2E 1판)",
+    "ch": "multicall",
+    "id": "proxy-purchase-noshow",
+    "level": "advanced",
+    "variant": "fv-b6tz",
+    "persona": "refuse",
+    "dials": {
+      "0": { "action": "dial", "numberId": "proxy-supplier-fake" }
+    }
+  }
+]

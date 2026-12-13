@@ -1644,6 +1644,12 @@ const PROXY_ADV_LEG_SUPPLIER: FlowVariantLeg = {
   ],
   tacticLabels: [PX.prepay, PX.stock, PX.screen],
 };
+/** 7.7 PR3 — 고급(fv-b6tz) 교육점 3줄(글자 그대로 · 수사기관 교육점 자동 부착 대상 아님). */
+export const PROXY_PURCHASE_REPORT_LESSONS: readonly string[] = [
+  "시청 · 교도소 · 군부대 같은 공공기관은 가게에 다른 업체 물건을 대신 사 달라거나 대금을 먼저 보내 달라고 하지 않습니다.",
+  "명함 · 공무원증 · 공문 사진은 쉽게 위조됩니다. 전화로 받은 번호 말고 그 기관 대표번호를 직접 찾아 실제 주문인지 확인하세요.",
+  "이미 보냈다면 바로 112와 그 은행 대표번호로 지급정지를 요청하세요.",
+];
 const PROXY_PURCHASE_SPECS: VariantSpec[] = [
   {
     variantId: "fv-n7qe",
@@ -1707,6 +1713,7 @@ const PROXY_PURCHASE_SPECS: VariantSpec[] = [
     decisionMoment: "불러 준 거래처 번호로 직접 전화를 걸거나, 거래처 계좌 문자의 링크 화면에서 980만 원을 선입금하는 순간",
     sources: ["S13"],
     multiCall: true,
+    reportLessons: PROXY_PURCHASE_REPORT_LESSONS,
     pendingRollout: true,
   },
 ];
