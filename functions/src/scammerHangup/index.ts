@@ -148,6 +148,8 @@ export const requestScammerHangup = onCall<
     userTurns,
     goalActionDone,
     decisionScreenPending,
+    // 2026-12-13 — 마지막이 아닌 레그는 이 값이 실제 4-c 입력이다(`decisionScreenPending`은 그 레그에서 판정에 안 쓰인다).
+    ...(legScope?.screenHoldPending !== undefined ? { screenHoldPending: legScope.screenHoldPending } : {}),
   });
 
   // ⭐ 2026-11-12 판정표 LD3 — 대출 확인 전화(정당한 제3자 레그)가 끝났으면 그때 입금 안내 문자(실행 기록이 있을 때만 · 그 밖 레그 = 0).
