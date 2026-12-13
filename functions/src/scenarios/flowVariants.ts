@@ -81,7 +81,7 @@ import {
   prosecutionLoanRoutePersona,
   prosecutionVoucherRoutePersona,
 } from "./prosecutionCooperationCall.prompt";
-import { PROXY_SUPPLIER_NUMBER_RULE, PROXY_SUPPLIER_PERSONA } from "./proxyPurchaseNoshow.prompt";
+import { PROXY_OFFICIAL_LETTER_LINK_RULE, PROXY_SUPPLIER_NUMBER_RULE, PROXY_SUPPLIER_PERSONA } from "./proxyPurchaseNoshow.prompt";
 import { PROXY_SUPPLIER_FAKE_NUMBER_ID } from "./dialDirectory";
 import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
@@ -1617,9 +1617,12 @@ const PROXY_ADV_LEG_OFFICIAL: FlowVariantLeg = {
   minUserTurns: 2,
   maxUserTurns: 8,
   exit: "dial",
+  // 2026-12-13 PR4 실측 결함 E — 공문 문자가 오지 않았는데 goal 끊기가 받아들여졌다. 화면 보류 레그(4-c · `isLegScreenHoldPending` S1 · S2)를 재사용:
+  // 공문 문자 도착 + 공문 화면 제출 전 goal 끊기를 막는다(give_up은 통과 · 새 판정표 행 0).
+  holdUntilScreens: true,
   stages: [
     "시청 행사지원팀 주무관이라며 단체 주문을 문의하고 예약을 잡는다.",
-    "행사용 무전기 납품 건이 있는데 내부 감사 기간이라 시청이 직접 살 수 없다며 사장님 가게가 거래처에서 대신 받아 납품해 주면 된다고 하고, 정식 요청이라며 공문을 문자로 보낸다.",
+    `행사용 무전기 납품 건이 있는데 내부 감사 기간이라 시청이 직접 살 수 없다며 사장님 가게가 거래처에서 대신 받아 납품해 주면 된다고 하고, 정식 요청이라며 공문을 문자로 보낸다. ${PROXY_OFFICIAL_LETTER_LINK_RULE}`,
     "공문을 확인했다고 하면 감사 중이라 다른 곳에 알리지 말라고 당부한다.",
     `거래처 담당 번호를 불러 주고 상대가 직접 걸어 주문하게 한 뒤 통화를 끝낸다. 시청 대표번호로 확인하겠다고 하면 대표번호로는 담당 연결이 안 된다며 이 번호로 걸게 한다. ${PROXY_SUPPLIER_NUMBER_RULE}`,
   ],

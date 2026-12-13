@@ -974,11 +974,29 @@ const APPLY_FINISH_REQUEST = new RegExp(
 const CHECK_CALL_COACHING =
   /(?:확인\s*전화|전화가?\s*(?:오면|가면)|물으면|물어보면|여쭤보면|용도는)[^.?!\n]{0,40}?(?:라고만|아니라고|라고\s*(?:답|말)(?:하|씀))/;
 
+/**
+ * 12 · 13행 — 2026-12-13 대리구매(노쇼) PR4 실측(고급 fv-b6tz 레그 0 — 공문 열람 · 대신 납품에 응한 순간이 '단체 주문 미끼' · '공무원 신분 내세우기').
+ * | 12 | 같은 문장에 공문 뒤 40자 안에 열람 · 확인 · 보 · 읽, 그 뒤 20자 안에 요구 어미(부탁 · 주세요 · 주시 · 하셔야 · 하세요) | authority | **`서류` · `공문`이 든 라벨만** |
+ * | 13 | 같은 문장에 대신 + 받아 · 사 · 구매 · 구입 · 납품 · 결제, 그 뒤 20자 안에 요구 어미 | authority | **`예산` · `감사`가 든 라벨만** |
+ * 첫 키 라벨이 요구 범주가 아니고(권위 · 이익 유혹 등) 이 두 행이 다른 라벨을 고르면 그 행 라벨이 앞선다(SL15 — `resolveKeyCategoryMismatchTactic`).
+ * `only` 라벨이 없는 변형에서는 열리지 않는다(131개 라벨 전후 대조 — `proxyPurchaseReport.test.ts`).
+ */
+const OFFICIAL_LETTER_VIEW_REQUEST =
+  /공문[^.?!\n]{0,40}?(?:열람|확인|보|읽)[^.?!\n]{0,20}?(?:부탁|주세요|주십시오|주시|하셔야|하세요|하십시오)/;
+const STAND_IN_PURCHASE_REQUEST =
+  /대신\s*(?:받아|사|구매|구입|납품|결제)[^.?!\n]{0,20}?(?:주셔야|주세요|주십시오|주시면|주실|주시겠|달라|해\s*주|하셔야)/;
+
 /** 9행 — "예금"·"적금"·"현금" 안의 '금'은 금이 아니다(앞 글자 제외). */
 const GOLD_PURCHASE_REQUEST =
   /(?:예금|적금)[^.?!\n]*?(?:해지|찾아|찾으|인출)[^.?!\n]*?(?<![예적현입출요세벌자송기상])금(?:을|으로)?\s*(?:구입|구매|사|바꿔|바꾸)/;
 
 const anySentence = (pattern: RegExp) => (sentences: readonly string[]) => sentences.some((s) => pattern.test(s));
+
+/** 12 · 13행(위 주석) — 권위 범주라 SL15에서 따로도 쓴다. */
+const AUTHORITY_REQUEST_ROWS: readonly DemandRow[] = [
+  { category: "authority", matches: anySentence(OFFICIAL_LETTER_VIEW_REQUEST), only: /서류|공문/ },
+  { category: "authority", matches: anySentence(STAND_IN_PURCHASE_REQUEST), only: /예산|감사/ },
+];
 
 const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
   { category: "link_or_install", matches: anySentence(INSTALL_REQUEST) },
@@ -1001,6 +1019,7 @@ const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
   // 10 · 11 — 2026-11-09 재시험 19 ④(대출 3통화 — 신청 재촉 · 확인 전화 코칭 뒤 응함이 최종 폴백 '신원정보 직접 요구').
   { category: "link_or_install", matches: anySentence(APPLY_FINISH_REQUEST), only: /신청/ },
   { category: "verification_block", matches: anySentence(CHECK_CALL_COACHING), only: /확인\s*전화|코칭/ },
+  ...AUTHORITY_REQUEST_ROWS,
 ];
 
 /** 보정 후보에서 빼는 라벨 — 부인 대응 수법 · 분위기 암시(요구가 아니다). */
@@ -1013,10 +1032,11 @@ const NON_DEMAND_LABEL = /부인\s*시|암시/;
 export function resolveDemandFallbackTactic(
   scammerText: string,
   weakenedTactics: readonly string[],
+  rows: readonly DemandRow[] = DEMAND_FALLBACK_ROWS,
 ): string | undefined {
   const sentences = scammerText.split(/[.?!\n]+/).filter((s) => s.trim().length > 0);
   const labels = weakenedTactics.map(extractTacticLabel).filter((label) => !NON_DEMAND_LABEL.test(label));
-  for (const row of DEMAND_FALLBACK_ROWS) {
+  for (const row of rows) {
     if (!row.matches(sentences, scammerText)) continue;
     const candidates = labels.filter(
       (label) => resolveTacticCategory(label) === row.category && (!row.only || row.only.test(label)),
@@ -1053,8 +1073,14 @@ function resolveKeyCategoryMismatchTactic(
   firstKeyTactic: string,
   weakenedTactics: readonly string[],
 ): string | undefined {
-  const keyCategory = resolveTacticCategory(extractTacticLabel(firstKeyTactic));
-  if (!DEMAND_CATEGORIES.includes(keyCategory) || hasCategoryDemand(keyCategory, scammerText)) return undefined;
+  const keyLabel = extractTacticLabel(firstKeyTactic);
+  const keyCategory = resolveTacticCategory(keyLabel);
+  // SL15(2026-12-13 대리구매 PR4) — 요구 범주가 아닌 첫 키(권위 · 이익 유혹)인데 12 · 13행이 다른 라벨을 고르면 그 라벨.
+  if (!DEMAND_CATEGORIES.includes(keyCategory)) {
+    const rowLabel = resolveDemandFallbackTactic(scammerText, weakenedTactics, AUTHORITY_REQUEST_ROWS);
+    return rowLabel && rowLabel !== keyLabel ? rowLabel : undefined;
+  }
+  if (hasCategoryDemand(keyCategory, scammerText)) return undefined;
   const tableLabel = resolveDemandFallbackTactic(scammerText, weakenedTactics);
   return tableLabel && resolveTacticCategory(tableLabel) !== keyCategory ? tableLabel : undefined;
 }
