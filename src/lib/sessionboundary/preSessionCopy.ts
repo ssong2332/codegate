@@ -70,3 +70,15 @@ export const PRE_CALL_SMS_START_NOTICE = {
   title: "이번 훈련은 문자로 시작합니다",
   hint: "휴대폰에 문자가 도착한 상황에서 시작해요. 평소처럼 문자를 확인해 보세요.",
 } as const;
+
+/**
+ * 2026-12-13 대리구매(노쇼) PR2(plan 7.1 · 사용자 결정 D2 (b)) — 참가자가 가게 사장님 역할임을 벨 직전에 한 줄로 알린다.
+ * 이 시나리오(`proxy-purchase-noshow`)에서만 · 경고 표현 0 · 수법을 미리 알리지 않는다. 세션 전 화면 전용(G437).
+ */
+export const PRE_CALL_ROLE_NOTICE = "이 훈련에서 당신은 작은 식당을 운영하는 사장님입니다.";
+const PRE_CALL_ROLE_NOTICE_SCENARIO_IDS: readonly string[] = ["proxy-purchase-noshow"];
+
+/** 벨 직전 고지에 더할 역할 줄 — 해당 시나리오가 아니면 null. */
+export function preCallRoleNoticeFor(scenarioId: string | undefined): string | null {
+  return scenarioId && PRE_CALL_ROLE_NOTICE_SCENARIO_IDS.includes(scenarioId) ? PRE_CALL_ROLE_NOTICE : null;
+}
