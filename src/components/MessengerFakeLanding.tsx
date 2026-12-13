@@ -40,6 +40,7 @@ import { TRAINING_SCREEN_THEME } from "../lib/phone/deviceTheme";
 import {
   PURCHASE_SITE_TOKENS,
   SITE_SKINS,
+  AGENCY_SITE_FOOTERS,
   footerLines,
   purchaseFamilyOf,
   purchasePalette,
@@ -3419,7 +3420,9 @@ function CredentialFormMockup({
   const guideFamily = guideFormFamilyOf(landingId);
   // G5′(사용자 결정 2026-11-08 (가)) — 이체 화면은 **첫 화면(계좌 · 금액 입력)만** 사이트다. 확인 → 인증 → 영수증은 종전 '{내 은행} 모바일뱅킹' 머리띠 · 색(N2).
   const siteStage = guideFamily !== undefined && !(bankTransfer && (submitted || bankStage !== "form"));
-  const site = siteStage && guideFamily ? SITE_SKINS[guideFamily] : undefined;
+  // D6(2026-12-13) — 기관 사이트는 사이트별 가상 꼬리말.
+  const siteOwnFooter = landingId && Object.prototype.hasOwnProperty.call(AGENCY_SITE_FOOTERS, landingId) ? AGENCY_SITE_FOOTERS[landingId] : undefined;
+  const site = siteStage && guideFamily ? (siteOwnFooter ? { ...SITE_SKINS[guideFamily], footer: siteOwnFooter } : SITE_SKINS[guideFamily]) : undefined;
   const page =
     site && guideFamily
       ? { ...LANDING_PAGE_TOKENS, ...(guideFamily === "loan" ? purchasePalette("loan") : guidePalette(guideFamily)) }

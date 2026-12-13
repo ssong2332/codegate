@@ -23,6 +23,7 @@ import {
   footerLines,
   guideFormFamilyOf,
   guidePalette,
+  siteSkinFor,
   type GuideFamilyId,
   type SiteFamilyId,
 } from "./siteSkins.ts";
@@ -171,7 +172,8 @@ test("[GS2] 판정표 G1 ~ G4 · G6 — 16화면은 계열 바탕 · 진행 막�
     assert.ok(markup.includes(bgOf(skin.accent)), `${item.row} ${id}: 진행 막대 = 사이트 색 ${skin.accent}`);
     assert.ok(markup.includes(bgOf(skin.headerBg)), `${item.row} ${id}: 머리 바탕 ${skin.headerBg}`);
     assert.ok(markup.includes(bgOf(skin.footerBg)) && markup.includes("<footer"), `${item.row} ${id}: 꼬리말`);
-    for (const line of footerLines(skin.footer!)) assert.ok(text.includes(line), `${item.row} ${id}: 꼬리말 줄 "${line}"`);
+    // D6 — 기관 사이트는 사이트별 꼬리말(`siteSkinFor`) · 나머지는 계열 꼬리말 그대로
+    for (const line of footerLines(siteSkinFor(id)!.footer!)) assert.ok(text.includes(line), `${item.row} ${id}: 꼬리말 줄 "${line}"`);
     assert.ok(text.split("\n").includes(item.copyright), `${item.row} ${id}: ⓒ 줄 "${item.copyright}"`);
     assert.equal(text.split("\n").filter((line) => line === item.copyright).length, 1, `${item.row} ${id}: ⓒ 줄은 한 번`);
     assert.equal(markup.includes(bgOf(OLD_BAR)), false, `${item.row} ${id}: 종전 남색 머리띠 · 진행 막대가 남았다`);
