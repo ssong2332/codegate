@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   countUnread,
   formatSmsClock,
+  formatSmsDateHeader,
   groupSmsThreads,
   initialThreadNumber,
   latestSmsId,
@@ -41,6 +42,17 @@ test("[D9 2026-12-13] [Web발신] — 목록 미리보기 · 도착 배너 · �
   assert.equal((play.match(/\{smsBannerLine\(latestSms\)\}/g) ?? []).length, 2, "배너 두 꼴(iOS형 · One UI형) 모두");
   const chat = readFileSync(new URL("../../components/MessengerChatRoom.tsx", import.meta.url), "utf8");
   assert.match(chat, /message\.role === "scammer" && isWebSentSender\(peerName\) && `\$\{WEB_SENT_PREFIX\}\\n`/);
+});
+
+test("[3차 2026-12-13] 삼성형 문자 대화방 날짜 머리 — '2026년 12월 14일 월요일' · 시각 모르면 null · 삼성형만 · 그날 첫 문자 위", () => {
+  // 2026-12-13 15:03 UTC = 한국 12-14 00:03(월요일)
+  const ms = Date.UTC(2026, 11, 13, 15, 3);
+  assert.equal(formatSmsDateHeader(ms, -540), "2026년 12월 14일 월요일");
+  assert.equal(formatSmsDateHeader(ms, 0), "2026년 12월 13일 일요일");
+  assert.equal(formatSmsDateHeader(0), null);
+  const overlay = readFileSync(new URL("../../components/InCallSmsOverlay.tsx", import.meta.url), "utf8");
+  assert.match(overlay, /thread\.timeStyle === "beside" \? formatSmsDateHeader\(sms\.arrivedAtMs\) : null/, "삼성형만(iOS형은 '오늘 시각' 구분줄)");
+  assert.match(overlay, /previous === null \|\| formatSmsDateHeader\(previous\.arrivedAtMs\) !== dateHeader/, "그날 첫 문자 위만");
 });
 
 // T191(문자 도달 조건) — `pickDueInCallSms`(고정 턴 발송) 테스트 5건은 함수 폐기와 함께 지웠다. 대체 판정은

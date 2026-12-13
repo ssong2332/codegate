@@ -33,6 +33,7 @@ import PhoneIcon from "./PhoneIcon";
 import {
   MIXED_THREAD_HEADER_LABEL,
   formatSmsClock,
+  formatSmsDateHeader,
   groupSmsThreads,
   initialThreadNumber,
   isWebSentSender,
@@ -684,6 +685,10 @@ export default function InCallSmsOverlay({
                       thread.timeStyle === "separator" &&
                       clock !== null &&
                       needsTimeSeparator(previous ? previous.arrivedAtMs : null, sms.arrivedAtMs);
+                    // 2026-12-13 3차 — 삼성형은 그날 첫 문자 위에 날짜 머리(iOS형은 위 "오늘 시각" 구분줄이 맡는다).
+                    const dateHeader = thread.timeStyle === "beside" ? formatSmsDateHeader(sms.arrivedAtMs) : null;
+                    const showDateHeader =
+                      dateHeader !== null && (previous === null || formatSmsDateHeader(previous.arrivedAtMs) !== dateHeader);
                     // D-90 · G459 — 본문 안 인증번호를 **정확 일치 첫 1회**로 감싼다. null이면 박스 폴백.
                     const otpSplit = sms.otpCode ? splitBodyAtOtp(sms.body, sms.otpCode) : null;
                     // D-101 — 링크 줄 = 가짜 주소(부재 = 옛 문서 → 표시 텍스트).
@@ -716,6 +721,11 @@ export default function InCallSmsOverlay({
                         }}
                         className="flex flex-col items-start gap-1"
                       >
+                        {showDateHeader && (
+                          <p className="mb-1 mt-2.5 w-full text-center text-xs" style={{ color: thread.time }}>
+                            {dateHeader}
+                          </p>
+                        )}
                         {showSeparator && (
                           <p className="mb-1 mt-2.5 w-full text-center text-xs" style={{ color: thread.time }}>
                             오늘 {clock}
