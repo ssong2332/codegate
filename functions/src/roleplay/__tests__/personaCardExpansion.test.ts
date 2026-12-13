@@ -123,7 +123,8 @@ test("[§93 · #347 보장] 대상 10종 × 고급 변형 전부 × Live/텍스�
         if (kind === "identity") {
           assert.equal(DEMAND_PATTERN.test(text), false, `${at}: 성함 요구 예시가 남았다 — ${DEMAND_PATTERN.exec(text)?.[0]}`);
           assert.ok(text.includes(PERSONA_CARD_BLOCK_HEAD) && text.includes(PERSONA_CARD_BLOCK_ORDER), `${at}: 기관형 블록 · 순서 줄`);
-          assert.ok(text.includes("김하늘 님"), `${at}: 확인형(이름)`);
+          // 대리구매(노쇼, PR4 배정 켬)는 페르소나에 신원 요구 예시가 없어 치환할 원천이 없다 — 이름 확인은 카드 블록 순서 줄만으로 한다.
+          if (id !== "proxy-purchase-noshow") assert.ok(text.includes("김하늘 님"), `${at}: 확인형(이름)`);
         } else {
           assert.equal(text.includes(PERSONA_CARD_BLOCK_HEAD), false, `${at}: 협박형에 기관형 머리("확인하듯")`);
           assert.ok(text.includes(PERSONA_CARD_BLOCK_HEAD_THREAT) && text.includes(PERSONA_CARD_BLOCK_TAIL_THREAT), `${at}: 협박형 블록`);

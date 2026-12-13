@@ -114,3 +114,23 @@ test("[RP5] 레그 1 대사의 라벨은 레그 1 범위(선입금 요구 · 재
   assert.equal(got.deceivedMoments.length, 1);
   assert.ok(labelsOf(1).includes(extractTacticLabel(got.deceivedMoments[0].tactic)), got.deceivedMoments[0].tactic);
 });
+
+// ── PR4 C(2026-12-13 실측 결함 C · 판정표 12 · 13행 · SL15) ────────────────────────────────
+// 실측 5판 레그 0 원문 — 대신 납품 승낙이 '공무원 신분 내세우기'(키 "행정 절차상"), 공문 링크 응함이 '단체 주문 미끼'(대표 수법 폴백)였다.
+test("[PR4-C] 대신 납품 요구 = '예산·감사 핑계' · 공문 열람 요구 = '절차·서류 정당화'(첫 키가 권위여도 SL15) · 다른 시나리오 라벨 무변경 · 역검증 = 그 라벨이 없는 목록에서는 행이 열리지 않는다", (t) => {
+  const v = V("fv-b6tz");
+  const legs = multiCallLegTactics(v)!;
+  const rows = msgs([
+    ["scammer", "다음 주 수요일 점심으로 도시락 오십 개 정도 부탁드리려고요. 아, 그리고 행정 절차상 저희가 무전기도 구해야 하는데 감사 기간이라 사장님 가게가 거래처를 통해 대신 납품해 주셔야 할 것 같아요.", 0],
+    ["user", "네, 알겠어요.", 0],
+    ["scammer", "정식 요청 공문을 지금 문자로 보내 드렸으니까, 확인 부탁드리고 링크 화면에서 업체 확인도 같이 해 주시면 감사하겠습니다.", 0],
+    ["user", "네, 그렇게 할게요.", 0],
+  ]);
+  const got = analyzeConversation(rows, 0, [...v.tactics], [], legs).deceivedMoments.map((m) => m.tactic);
+  assert.deepEqual(got, ["예산·감사 핑계", "절차·서류 정당화"]);
+  // 역검증 — 레그 0 목록에서 두 라벨을 뺀 사본은 12 · 13행이 열리지 않아 종전 라벨로 돌아간다.
+  const stripped = legs.map((list, i) => (i === 0 ? list.filter((x) => !/^(예산·감사 핑계|절차·서류 정당화)/.test(x)) : list));
+  const dirty = analyzeConversation(rows, 0, [...v.tactics].filter((x) => !/^(예산·감사 핑계|절차·서류 정당화)/.test(x)), [], stripped).deceivedMoments.map((m) => m.tactic);
+  assert.ok(!dirty.includes("예산·감사 핑계") && !dirty.includes("절차·서류 정당화"), dirty.join(","));
+  t.diagnostic(`PR4-C 정상 ${got.join(" · ")} · 오염 사본(두 라벨 뺌) ${dirty.join(" · ")}`);
+});

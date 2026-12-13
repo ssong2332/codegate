@@ -603,7 +603,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
         const d = decideScammerHangup({
           goalActionDone,
           followUpPending: legScope ? false : followUpUserTurns !== undefined && !goalActionDone,
-          decisionScreenPending: legScope ? false : decisionScreenPending,
+          // 2026-12-13 대리구매 PR4 E 미러 — 화면 보류 레그(`holdUntilScreens`)는 앱 `scammerHangup/index.ts`처럼 그 레그 화면 문자 도착 · 제출 전 4-c(옛 lib = 함수 없음 → 거짓).
+          decisionScreenPending: legScope ? (leg.holdScreens === true && goalActionLib?.isLegScreenHoldPending ? goalActionLib.isLegScreenHoldPending({ scenarioId, declared, delivered, mockScreens: [] }) : false) : decisionScreenPending,
           ...(legScope ?? {}),
           hangupKind: c.args?.reason ?? c.args?.kind,
           status: "active", channel: "voice", isMockTurn: false, verifyEnabled, transferPlaced: verifyPhase === "placed", transferReachable: true,
@@ -933,7 +934,7 @@ async function runMultiCall(job, tag) {
       openingTrigger: relay?.entry === "dial" ? LEG_DIALED_OPENING_TURN : CLIENT_OPENING_TRIGGER,
       ...(prior ? { priorChatContext: prior } : {}),
       ...(job.cardBirthYear !== undefined ? { cardBirthYear: job.cardBirthYear } : {}),
-      leg: { legIndex, relay, legStart, gender: slot.gender, voiceName, nonLast, exit: legDef.exit,
+      leg: { legIndex, relay, legStart, gender: slot.gender, voiceName, nonLast, exit: legDef.exit, holdScreens: legDef.holdUntilScreens === true,
         firstLine: entry === "dial" ? DIAL_FIRST_LINE[legDef.dialTarget] : undefined },
     };
     if (existsSync(stopFile)) throw new Error("정지 파일 감지(429)");
