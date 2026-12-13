@@ -50,6 +50,15 @@ export const OFFICIAL_LISTINGS: Readonly<Record<string, readonly OfficialListing
       keywords: ["중대범죄", "중수청", "수사청", "수사팀"],
     },
   ],
+  // 2026-12-13 대리구매(노쇼) PR2(plan 7.6) — 진짜 시청 대표번호만. 사기범이 말로 불러 준 가짜 거래처 번호(070-0392-6154)는 검색에 없다.
+  "proxy-purchase-noshow": [
+    {
+      title: "시청 대표번호",
+      snippet: "민원 안내 · 부서 연결",
+      number: "02-0790-2120",
+      keywords: ["시청", "행사지원", "민원"],
+    },
+  ],
   // E6(DECISIONS #267) — 기관 사칭 고급 연쇄 사칭(fv-j7cr). 사기범이 말로 불러 준 가짜 번호(02-0781-4426 · 02-0733-9051)는 검색에 없다.
   "institutional-impersonation": [
     {

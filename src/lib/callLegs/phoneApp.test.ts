@@ -5,7 +5,9 @@
 // ⚠️ CRLF 체크아웃에서도 맞도록 소스는 `\r\n`→`\n`으로 정규화해 읽는다(callAudio.test.ts 관례).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { PRE_CALL_ROLE_NOTICE, preCallRoleNoticeFor } from "../sessionboundary/preSessionCopy.ts";
+import { recordSubjectRows } from "../landing/recordDocument.ts";
 import {
   OFFICIAL_LISTINGS,
   buildRecents,
@@ -204,4 +206,103 @@ test("[11-07 내 카드 뒷면 배선] 홈 화면 지갑 아이콘(내 카드 �
   assert.ok(code.includes("if (centerDigits) onPickNumber(centerDigits);"), "누르면 채우기만");
   assert.ok(!/모의|훈련용|시뮬레이션/.test(code), "세션 중 표식 낱말 0(G437)");
   assert.ok(read("src/lib/callLegs/legTransition.ts").includes('export type PhoneView = "keypad" | "recents" | "home" | "search" | "wallet";'));
+});
+
+// ── 대리구매(노쇼) PR2 — docs/research/proxy-purchase-noshow-plan-2026-12.md 8.2. 루트 test 스크립트가 cmd 한도(8191자)에 닿아 새 파일 대신 이 파일에 둔다 ──
+const PROXY = "proxy-purchase-noshow";
+function allScenarioIds(): string[] {
+  const dir = "src/content/scenarios";
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+    .flatMap((f) => [...read(`${dir}/${f}`).matchAll(/_SCENARIO_ID\s*=\s*"([^"]+)"/g)].map((m) => m[1]));
+}
+
+test("[대리구매 PR-A] 역할 줄은 문면 그대로 · 이 시나리오에서만 · 다른 시나리오 0", () => {
+  assert.equal(PRE_CALL_ROLE_NOTICE, "이 훈련에서 당신은 작은 식당을 운영하는 사장님입니다.");
+  assert.equal(preCallRoleNoticeFor(PROXY), PRE_CALL_ROLE_NOTICE);
+  const ids = allScenarioIds();
+  assert.equal(ids.length, 18);
+  assert.ok(ids.includes(PROXY));
+  const others = ids.filter((id) => id !== PROXY);
+  assert.equal(others.length, 17);
+  for (const id of others) assert.equal(preCallRoleNoticeFor(id), null, id);
+  assert.equal(preCallRoleNoticeFor(undefined), null);
+  assert.equal(preCallRoleNoticeFor(""), null);
+});
+
+test("[대리구매 PR-A] 경고 표현 0 · 수법을 미리 알리지 않는다", () => {
+  assert.ok(!/사기|주의|조심|경고|피싱|의심|속지|모의|훈련용/.test(PRE_CALL_ROLE_NOTICE.replace("이 훈련에서", "")));
+});
+
+test("[대리구매 PR-A 배선] 컴포넌트는 조건부 1회 · 페이지는 문면 모듈을 import하지 않고 id만 넘긴다(G437)", () => {
+  const notice = read("src/components/CallStartNotice.tsx");
+  assert.equal((notice.match(/\{roleNotice && /g) ?? []).length, 1);
+  assert.ok(notice.includes("preCallRoleNoticeFor(scenarioId)"));
+  const play = read("src/app/session/play/page.tsx");
+  assert.match(play, /<CallStartNotice[\s\S]*?scenarioId=\{scenarioId\}/);
+  assert.equal((play.match(/PRE_CALL_ROLE_NOTICE|preCallRoleNoticeFor/g) ?? []).length, 0);
+});
+
+test("[대리구매 PR-A 역검증] 조건 없이 그리는 사본 · 다른 id도 주는 사본은 위 단언이 실패한다", () => {
+  const notice = read("src/components/CallStartNotice.tsx");
+  const poisoned = notice.replace("{roleNotice && <p", "{<p");
+  assert.notEqual(poisoned, notice);
+  assert.equal((poisoned.match(/\{roleNotice && /g) ?? []).length, 0);
+  const copy = read("src/lib/sessionboundary/preSessionCopy.ts");
+  assert.ok(/PRE_CALL_ROLE_NOTICE_SCENARIO_IDS: readonly string\[\] = \["proxy-purchase-noshow"\]/.test(copy));
+});
+
+const proxyComponent = read("src/components/MessengerFakeLanding.tsx");
+const proxyCatalog = read("functions/src/scenarios/mockScreens.ts");
+const proxyDial = read("functions/src/scenarios/dialDirectory.ts");
+const PROXY_LETTER_KEY = '  "proxy-official-letter": {';
+
+/** 클라 표 두 개(첫 화면 · 열람본) 중 `tableName` 아래 첫 `"proxy-official-letter": {` 블록 본문. */
+function clientBlock(tableName: string): string {
+  const at = proxyComponent.indexOf(PROXY_LETTER_KEY, proxyComponent.indexOf(`const ${tableName}`));
+  assert.ok(at >= 0, tableName);
+  return proxyComponent.slice(at, proxyComponent.indexOf("\n  },", at));
+}
+const labelsOf = (text: string, re: RegExp) => [...text.matchAll(re)].map((m) => m[1]);
+
+test("[대리구매 PR-B] 첫 화면 입력 칸 라벨 = 열람본 협조 업체 칸 라벨 = 서버 카탈로그 fields", () => {
+  const first = clientBlock("CREDENTIAL_LANDING_COPY");
+  const doc = clientBlock("RECORD_DOCUMENT_COPY");
+  const inputLabels = labelsOf(first, /label: "([^"]+)"/g);
+  const halfLabels = [...doc.match(/subjectHalfLabels: \[([^\]]*)\]/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(inputLabels, ["상호명", "대표자 성함"]);
+  assert.deepEqual(halfLabels, inputLabels);
+  const server = proxyCatalog.slice(proxyCatalog.indexOf('landingId: "proxy-official-letter"'));
+  assert.ok(server.slice(0, 1500).includes('fields: ["상호명", "대표자 성함"]'));
+});
+
+test("[대리구매 PR-B] 입력한 값은 열람본 협조 업체 칸에 그대로 찍히고(화면 안) 입력값 이름이 콜백 · 네트워크 인자에 없다(G138)", () => {
+  const rows = recordSubjectRows(
+    ["상호명", "대표자 성함"],
+    { 상호명: "가게", "대표자 성함": "홍길동" },
+    [{ label: "구분", value: "행사 물품 납품 협조 업체" }],
+    ["상호명", "대표자 성함"],
+  );
+  assert.deepEqual(rows.slice(0, 2), [
+    { label: "상호명", value: "가게", half: true },
+    { label: "대표자 성함", value: "홍길동", half: true },
+  ]);
+  const branch = proxyComponent.slice(proxyComponent.indexOf("if (submitted && recordDocument) {"));
+  const body = branch.slice(0, branch.indexOf("\n  }\n"));
+  assert.ok(body.length > 500);
+  assert.ok(!/\b(on[A-Z]\w*|fetch|httpsCallable|navigator\.sendBeacon)\([^)]*\b(values|displayValues)\b/.test(body));
+  // 역검증: 값을 콜백 인자로 넘기는 사본은 위 정규식이 잡는다.
+  assert.ok(/\b(on[A-Z]\w*)\([^)]*\b(values|displayValues)\b/.test(body.replace("const issue =", "onSubmit(displayValues); const issue =")));
+});
+
+test("[대리구매 PR-C] 시청 검색 → 진짜 대표번호 1건 · 업체 번호는 검색에 없고 서버 번호부와 같은 값", () => {
+  assert.deepEqual(OFFICIAL_LISTINGS[PROXY].map((l) => [l.title, l.number]), [["시청 대표번호", "02-0790-2120"]]);
+  for (const q of ["시청", "시청 대표번호", "행사지원팀", "민원"]) {
+    assert.deepEqual(searchOfficialListings(PROXY, q).map((l) => l.number), ["02-0790-2120"], q);
+  }
+  assert.deepEqual(searchOfficialListings(PROXY, "세움유통"), []);
+  assert.deepEqual(searchOfficialListings(PROXY, "070-0392-6154"), []);
+  assert.ok(!OFFICIAL_LISTINGS[PROXY].some((l) => l.number === "070-0392-6154"));
+  assert.ok(proxyDial.includes('number: "02-0790-2120"') && proxyDial.includes('number: "070-0392-6154"'));
+  assert.ok(proxyDial.includes('contactLabel: "시청 대표번호"'));
 });

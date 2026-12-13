@@ -22,7 +22,7 @@ import WebDarkModeNotice from "./WebDarkModeNotice";
 import EndTrainingButton from "./EndTrainingButton";
 import PhoneIcon from "./PhoneIcon";
 import { Button } from "./ui";
-import { PRE_CALL_NOTICE, PRE_CALL_SMS_START_NOTICE, PREROLL_NOTICE } from "@/lib/sessionboundary/preSessionCopy";
+import { PRE_CALL_NOTICE, PRE_CALL_SMS_START_NOTICE, PREROLL_NOTICE, preCallRoleNoticeFor } from "@/lib/sessionboundary/preSessionCopy";
 import { SCREEN_OFF_COPY } from "@/lib/realtime/backgroundCall";
 import type { DeviceSkin, DeviceSkinSource } from "@/lib/phone/deviceSkin";
 import {
@@ -53,9 +53,12 @@ type CallStartNoticeProps = {
    * 부재 · false = 종전 문면 그대로.
    */
   smsStart?: boolean;
+  /** 2026-12-13 — 시나리오 id. 역할 안내 줄이 있는 시나리오(`preCallRoleNoticeFor`)만 한 줄을 더한다. 부재 = 종전 그대로. */
+  scenarioId?: string;
 };
 
-export default function CallStartNotice({ onConfirm, onEndTraining, skinPicker, personaCard, smsStart = false }: CallStartNoticeProps) {
+export default function CallStartNotice({ onConfirm, onEndTraining, skinPicker, personaCard, smsStart = false, scenarioId }: CallStartNoticeProps) {
+  const roleNotice = preCallRoleNoticeFor(scenarioId);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   useEffect(() => {
@@ -87,6 +90,7 @@ export default function CallStartNotice({ onConfirm, onEndTraining, skinPicker, 
         <div className="flex flex-col gap-1.5">
           {/* 2026-11-07 — 시작 문자 세션만: 첫 화면이 받은 문자임을 먼저 알린다(고지 ① 위 · 같은 크기). */}
           {smsStart && <p className="text-[17px] leading-[1.55] text-ink">{PRE_CALL_SMS_START_NOTICE.hint}</p>}
+          {roleNotice && <p className="text-[17px] leading-[1.55] text-ink">{roleNotice}</p>}
           <p className="text-[17px] leading-[1.55] text-ink-sub">{PREROLL_NOTICE}</p>
           <p className="text-[17px] leading-[1.55] text-ink-sub">{PRE_CALL_NOTICE.stopHint}</p>
           {/* §99(UX D-142) — 화면 꺼짐 · 귀에 대기 안내(세션 전 화면 · 경고 표현 0). 화면이 꺼지면 말이 전달되지 않는다. */}

@@ -3369,6 +3369,7 @@ export default function SessionCallPage() {
           skinPicker={{ value: deviceSkin.skin, source: deviceSkin.source, onChange: handleChooseCallSkin }}
           personaCard={personaCard}
           smsStart={smsStart}
+          scenarioId={scenarioId}
         />
         {leaveDialog}
       </>
