@@ -744,7 +744,23 @@ test("[V5 재현] 4행 give_up 막힘 뒤 빈 마감만 오면 침묵 확인이 
 
 test("[V5 배선] end_call 응답이 give_up의 4행 막힘이면 침묵 확인을 다시 건다(goal 막힘 · 다른 status는 종전)", () => {
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
-  assert.ok(src.includes('if (result.status === "blocked_transfer" && endCallReason === "give_up") {'), "조건");
+  assert.ok(src.includes("if (rearmsQuietAfterGiveUpBlock(result.status, endCallReason)) {"), "조건(2026-12-13 판정 함수로)");
   assert.ok(src.includes("quietCheckState = rearmQuietAfterBlockedGiveUp(quietCheckState, performance.now());"), "다시 걸기");
   assert.ok(src.includes("kind: endCallReason,"), "같은 사유를 서버에 넘긴다");
+});
+
+// ── 2026-12-13 무응답 ①(사용자 결정 · e434a01b) — QC7 끝내기 신호 → give_up 4-b 막힘 → 모델은 작별 인사만 → 다시 걸리는 곳 0 → 150초 침묵 ──
+test("[무응답 ① 재현] 끝내기 신호 뒤 give_up이 4-b · 6행에 막혀도 침묵 확인을 다시 건다(goal · 다른 status는 종전)", async () => {
+  const { QUIET_END_SEC, rearmQuietAfterBlockedGiveUp, rearmsQuietAfterGiveUpBlock, stepQuietCheck } = await import("./stallRecovery.ts");
+  const idle = { modelIdle: true, userSpeakingLocally: false, otherNudgeArmed: false };
+  // 재현: 끝내기 신호까지 나간 상태(stage 2) — 다시 걸지 않으면 몇 분이 지나도 신호 0(QC1).
+  const ended = { armedAt: null, stage: 2 } as const;
+  assert.equal(stepQuietCheck(ended, { type: "tick", nowMs: 150_000, ...idle }).fire, null);
+  for (const status of ["blocked_follow_up", "blocked_pending", "blocked_transfer"]) {
+    assert.equal(rearmsQuietAfterGiveUpBlock(status, "give_up"), true, status);
+    assert.equal(rearmsQuietAfterGiveUpBlock(status, "goal"), false, `${status} goal = 종전`);
+  }
+  for (const status of ["accepted", "too_early", "blocked_decision", "blocked_screen"]) assert.equal(rearmsQuietAfterGiveUpBlock(status, "give_up"), false, status);
+  const rearmed = rearmQuietAfterBlockedGiveUp(ended, 1_000);
+  assert.equal(stepQuietCheck(rearmed, { type: "tick", nowMs: 1_000 + QUIET_END_SEC * 1000, ...idle }).fire, "end");
 });

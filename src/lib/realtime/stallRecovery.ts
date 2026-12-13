@@ -284,6 +284,15 @@ export function rearmQuietAfterBlockedGiveUp(state: QuietCheckState, nowMs: numb
   return { armedAt: nowMs, stage: state.stage === 2 ? 1 : state.stage };
 }
 
+/**
+ * 2026-12-13 무응답 ①(사용자 결정 · e434a01b) — 끝내기 신호(QC7) 뒤 give_up이 4-b(`blocked_follow_up`)에 막히고 모델이 작별 인사만 하자
+ * 다시 걸리는 곳이 없어 약 150초 침묵했다. 4행과 같이 4-b · 6행(`blocked_pending`) 막힘에도 침묵 확인을 다시 건다. goal 막힘 · 다른 status는 종전.
+ * shortcut: 참가자가 끝까지 말이 없으면 4-b 막힘이 끝날 때까지 끝내기 신호가 약 20초마다 되풀이된다 — 서버 4-b에 상한이 없다.
+ */
+export function rearmsQuietAfterGiveUpBlock(status: string, reason: string | undefined): boolean {
+  return reason === "give_up" && (status === "blocked_transfer" || status === "blocked_follow_up" || status === "blocked_pending");
+}
+
 // ── 3. 자동 호 전환 실패(R8 · F8) ─────────────────────────────────────────────────────────────
 
 /** 자동 호 전환 시도 상한 — 첫 시도 + 재시도 1회. (서버 `deliverVerifyReconnect`는 `placedAt`이 있으면 다시 쓰지 않는다 — 멱등.) */

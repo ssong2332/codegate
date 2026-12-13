@@ -3,8 +3,9 @@
 //
 // | # | 무엇을 보나 | 기대 |
 // |---|---|---|
-// | FN1 · FN7 | 첫 문자 · 제목 | "[경찰청] 교통법규 위반 과태료 40,000원" · 제목 "과태료 고지 스미싱(문자)" · 택배 · 배송 0 |
-// | FN2 | 금액 | 첫 문자 40,000원 = 페르소나 두 벌 = 화면(W1 M1) |
+// | FN1 · FN7 | 첫 문자 · 제목 | "[경찰청] 교통법규 위반 과태료 15,000원" · 제목 "과태료 고지 스미싱(문자)" · 택배 · 배송 0 |
+// | FN2 | 금액 | 첫 문자 15,000원 = 페르소나 두 벌 = 화면(W1 M1) — 2026-12-13 신종 수법 반영으로 40,000원에서 변경 |
+// | FN8 | 리포트 교육점 | 화면 `correctAction`에 전자고지 경로 · 결제창 통화 단위 · 소액 과태료 카드 비밀번호 요구 의심 |
 // | FN3 | 기관 이름 | 모의 표면 스캔 통과(경찰청 허용) · 목록 밖 기관(관세청)은 여전히 걸린다 |
 // | FN4 | 호환 | 시나리오 id · landingId · 덱 루트 id 유지 |
 // | FN5 · FN6 | 화면 · 통화 | 초 · 중급 = 고지서 조회 본인 확인 · 고급 = 고지서 확인 앱 · 교통민원 상담원 · 가상 호스트 |
@@ -25,17 +26,32 @@ test("[FN1 · FN7] 첫 문자 · 제목 = 경찰청 과태료 고지 · 택배 �
   assert.equal(ID, "messenger-parcel-smishing-sms");
   assert.equal(meta.title, "과태료 고지 스미싱(문자)");
   const opening = meta.deepvoiceLines[0].text;
-  assert.match(opening, /^\[경찰청\] 교통법규 위반 과태료 40,000원 고지서/);
+  assert.match(opening, /^\[경찰청\] 교통법규 위반 과태료 15,000원 고지서/);
   const scenarioText = JSON.stringify(meta) + messengerParcelSmishingSmsPrompt.personaPrompt + messengerParcelSmishingSmsPrompt.weakenedTactics.join("\n") + PARCEL_ADVANCED_LEG_PERSONA;
   assert.equal(OLD.test(scenarioText), false, `택배 소재 잔존: ${scenarioText.match(OLD)?.[0]}`);
 });
 
-test("[FN2] 금액 40,000원 — 첫 문자 = 페르소나 두 벌 = 화면", () => {
+test("[FN2] 금액 15,000원 — 첫 문자 = 페르소나 두 벌 = 화면 (2026-12-13 금감원 소비자경보 신종 수법 — 소액 과태료 · 40,000원에서 변경)", () => {
   for (const persona of [messengerParcelSmishingSmsPrompt.personaPrompt, PARCEL_ADVANCED_LEG_PERSONA]) {
-    assert.ok(persona.includes("40,000원 그대로 쓰고 바꾸지 않는다"));
+    assert.ok(persona.includes("15,000원 그대로 쓰고 바꾸지 않는다"));
+    assert.equal(persona.includes("40,000"), false);
   }
-  assert.ok(redelivery.bodyLines!.some((l) => l.includes("40,000원")));
-  assert.ok(install.bodyLines!.some((l) => l.includes("40,000원")));
+  assert.ok(redelivery.bodyLines!.some((l) => l.includes("15,000원")));
+  assert.ok(install.bodyLines!.some((l) => l.includes("15,000원")));
+  assert.match(meta.deepvoiceLines[0].text, /과태료 15,000원/);
+});
+
+// FN8(2026-12-13 금감원 소비자경보 — 외화 결제창 통화 단위 착시): 리포트 교육점은 기존 `correctAction` 구조(① ② ③ ④)를 재사용한다.
+test("[FN8] 리포트 교육점 — 전자고지 경로(카카오톡 · PASS) · 결제창 통화 단위 · 소액에 카드 비밀번호 요구", () => {
+  const text = redelivery.correctAction;
+  assert.match(text, /카카오톡/);
+  assert.match(text, /PASS/);
+  assert.match(text, /문자 링크로 오지 않/);
+  assert.match(text, /AED/);
+  assert.match(text, /통화 단위/);
+  assert.match(text, /카드 비밀번호/);
+  assert.match(text, /의심/);
+  assert.equal(/교통민원24/.test(text), false, "실존 사이트 이름 금지");
 });
 
 test("[FN3] 경찰청은 모의 표면 허용 · 목록 밖 기관은 여전히 걸린다", () => {

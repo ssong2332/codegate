@@ -1,0 +1,94 @@
+// 2026-12-13 금감원 소비자경보(과태료 고지 스미싱 신종 수법) — 외화 결제창 통화 단위 착시 훈련 화면 판정표 FX.
+//
+// | # | 무엇을 보나 | 기대 |
+// |---|---|---|
+// | FX1 | 착시 | 과태료 원화 숫자 = 결제창 숫자(15,000) · 통화 단위만 AED · 결제창 큰 금액에 "원" 없음 · 통화 단위 표기는 작은 글씨 줄에 있다 |
+// | FX2 | 단계 | 내역 → 결제창 → 카드 번호 → 카드 비밀번호 → 끝 · 되돌아가지 않는다 |
+// | FX3 | 키패드 | 누른 개수만 센다 · 길이에 닿으면 완료 · 지우기 · 초과 입력 0 |
+// | FX4 | 문구 | 실존 사이트 · 브랜드 이름 0 · 연속 숫자 3자리 이하(금액 쉼표 표기 제외) · 무서운 협박 0 |
+// | FX5 | 배선 | 입력값 저장 · 전송 0 · 속은 순간은 종전 그대로 본인 확인 제출 한 번 · 이 흐름은 `parcel-redelivery`만 |
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  FX_CHECKOUT_COPY,
+  FX_CHECKOUT_LANDING_ID,
+  FX_FINE_AMOUNT_DIGITS,
+  fxIsDone,
+  fxNextStage,
+  padAfterDelete,
+  padAfterPress,
+  padIsComplete,
+} from "./fxCheckout.ts";
+
+const COMPONENT = readFileSync(new URL("../../components/MessengerFakeLanding.tsx", import.meta.url), "utf8");
+const CATALOG = readFileSync(new URL("../../../functions/src/scenarios/mockScreens.ts", import.meta.url), "utf8");
+
+const allCopy = (): string[] => [
+  FX_CHECKOUT_COPY.bill.headline,
+  ...FX_CHECKOUT_COPY.bill.rows.flat(),
+  FX_CHECKOUT_COPY.bill.action,
+  FX_CHECKOUT_COPY.checkout.headline,
+  FX_CHECKOUT_COPY.checkout.merchant,
+  FX_CHECKOUT_COPY.checkout.amountLabel,
+  FX_CHECKOUT_COPY.checkout.amount,
+  FX_CHECKOUT_COPY.checkout.currencyLine,
+  FX_CHECKOUT_COPY.checkout.action,
+  FX_CHECKOUT_COPY.card.headline,
+  FX_CHECKOUT_COPY.card.label,
+  FX_CHECKOUT_COPY.pin.headline,
+  FX_CHECKOUT_COPY.pin.label,
+  FX_CHECKOUT_COPY.done.headline,
+];
+
+test("[FX1] 착시 — 원화 15,000 = 결제창 AED 15,000 · 큰 금액에 '원' 없음 · 통화 단위는 작은 글씨 줄", () => {
+  const billWon = FX_CHECKOUT_COPY.bill.rows.find(([label]) => label === "과태료")?.[1];
+  assert.equal(billWon, `${FX_FINE_AMOUNT_DIGITS}원`);
+  assert.equal(FX_CHECKOUT_COPY.checkout.amount, `AED ${FX_FINE_AMOUNT_DIGITS}`);
+  assert.equal(FX_CHECKOUT_COPY.checkout.amount.includes("원"), false);
+  assert.match(FX_CHECKOUT_COPY.checkout.currencyLine, /AED/);
+  assert.equal(FX_FINE_AMOUNT_DIGITS, "15,000");
+});
+
+test("[FX2] 단계 — 내역 → 결제창 → 카드 번호 → 카드 비밀번호 → 끝", () => {
+  const order = ["bill", "checkout", "card", "pin", "done"] as const;
+  for (let i = 0; i < order.length - 1; i += 1) assert.equal(fxNextStage(order[i]!), order[i + 1]);
+  assert.equal(fxNextStage("done"), "done");
+  assert.equal(fxIsDone("done"), true);
+  assert.equal(fxIsDone("pin"), false);
+});
+
+test("[FX3] 키패드 — 누른 개수만 센다 · 길이에서 멈춘다 · 지우기", () => {
+  assert.equal(padIsComplete(0, 2), false);
+  assert.equal(padIsComplete(2, 2), true);
+  assert.equal(padAfterPress(1, 2), 2);
+  assert.equal(padAfterPress(2, 2), 2, "초과 입력 0");
+  assert.equal(padAfterDelete(0), 0);
+  assert.equal(padAfterDelete(2), 1);
+  assert.equal(FX_CHECKOUT_COPY.card.length, 16);
+  assert.equal(FX_CHECKOUT_COPY.pin.length, 2);
+});
+
+test("[FX4] 문구 — 실존 사이트 · 브랜드 0 · 긴 숫자 0", () => {
+  const joined = allCopy().join("\n");
+  for (const banned of ["교통민원24", "카카오", "PASS", "이파인", "토스", "네이버", "삼성", "비자", "마스터"]) {
+    assert.equal(joined.includes(banned), false, banned);
+  }
+  assert.equal(/\d{4,}/.test(joined.replace(/\d{1,3}(,\d{3})+/g, "")), false, "연속 숫자 4자리 이상 0");
+});
+
+test("[FX5] 배선 — 입력값 저장 · 전송 0 · 종전 제출 콜백 한 번 · parcel-redelivery 한 곳", () => {
+  assert.equal(FX_CHECKOUT_LANDING_ID, "parcel-redelivery");
+  // 본인 확인 제출(속은 순간)은 종전 그대로 `finishSubmit`이 올린다 — 결제 흐름은 그 뒤 로컬 화면이다.
+  assert.match(COMPONENT, /fxStage/);
+  assert.match(COMPONENT, /const fxFlow = landingId === FX_CHECKOUT_LANDING_ID/);
+  // 키패드 컴포넌트는 누른 개수만 올린다(숫자 값을 state · 콜백에 두지 않는다).
+  const pad = COMPONENT.slice(COMPONENT.indexOf("function FxDigitPad"), COMPONENT.indexOf("function FxDigitPad") + 3500);
+  assert.ok(pad.length > 500, "FxDigitPad 존재");
+  assert.equal(/fetch\(|XMLHttpRequest|localStorage|sessionStorage|sendBeacon/.test(pad), false);
+  assert.match(pad, /onClick=\{onComplete\}/, "완료 콜백은 무인자");
+  assert.equal(/<input|onChange=|onDigit/.test(pad), false, "입력 칸 · 숫자 값을 올리는 콜백 0");
+  assert.match(pad, /padAfterPress\(current, length\)/, "누른 개수만 센다");
+  // 서버 카탈로그의 완료 문구와 클라 사본이 같은 항목에 살아 있다.
+  assert.ok(CATALOG.includes('landingId: "parcel-redelivery"'));
+});
