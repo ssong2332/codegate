@@ -4105,13 +4105,10 @@ function CredentialFormMockup({
                     autoComplete="off"
                     value={field.amount ? amountDisplay(values[field.label] ?? "") : (values[field.label] ?? "")}
                     onChange={(event) => {
+                      const next = field.format ? sanitizeIdentityInput(field.format, event.target.value) : event.target.value;
                       // D7(2026-12-13) — 금액 칸은 쉼표를 보이기만 하고 저장 값은 쉼표를 뺀 원래 입력(판정 무변경).
-                      const next = field.format
-                        ? sanitizeIdentityInput(field.format, event.target.value)
-                        : field.amount
-                          ? event.target.value.replace(/,/g, "")
-                          : event.target.value;
-                      setValues((current) => ({ ...current, [field.label]: next }));
+                      const stored = field.amount ? next.replace(/,/g, "") : next;
+                      setValues((current) => ({ ...current, [field.label]: stored }));
                       if (error) setErrors((current) => ({ ...current, [field.label]: "" }));
                     }}
                     placeholder={field.format === "birthdate" ? BIRTHDATE_PLACEHOLDER : field.placeholder}

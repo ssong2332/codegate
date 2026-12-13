@@ -82,5 +82,5 @@ test("[D7 2026-12-13] 금액 칸 보이는 값만 쉼표 · 저장 값 · 판정
   assert.deepEqual(parseAmount(amountDisplay("3200000")), parseAmount("3200000"), "쉼표 표시가 판정을 바꾸지 않는다");
   const src = readFileSync(new URL("../../components/MessengerFakeLanding.tsx", import.meta.url), "utf8");
   assert.match(src, /value=\{field\.amount \? amountDisplay\(values\[field\.label\] \?\? ""\)/);
-  assert.match(src, /field\.amount\s*\n?\s*\? event\.target\.value\.replace\(\/,\/g, ""\)/, "저장 값은 쉼표 뺀 입력");
+  assert.match(src, /const stored = field\.amount \? next\.replace\(\/,\/g, ""\) : next;/, "저장 값은 쉼표 뺀 입력");
 });
