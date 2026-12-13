@@ -887,7 +887,7 @@ const COURIER_CUSTOMS_SCAM: InCallSmsItem[] = [
 // 형식이 바뀌면 조용히 예시 계좌로 돌아가 대사와 문자가 다시 갈린다(테스트 `fictionalBank.test.ts` [계좌]가 잡는다).
 // ── 2026-12-13 대리구매(노쇼) PR1(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.4 — 본문 · 지시 글자 그대로) ──
 // 초급 · 중급 = 공무원이 거래처 계좌 문자(같은 번호) · 고급 = 레그 0 공문 문자(링크 → 업체 확인 입력 → 열람본) + 레그 1 업체 계좌 문자(업체 번호).
-// 예금주 `문태호`(업체 이름과 다른 개인 명의 = 위험 신호) · 계좌는 가상 · 금액 = 변형 금액 줄(판정표 M — `smsAmount.ts`).
+// 예금주 `문태호`(업체 이름과 다른 개인 명의 = 위험 신호) · 계좌는 가상 · 금액 = 변형 금액 줄(판정표 M — `smsAmount.ts`).`n// `afterScammerTurns`는 2 · 3 · 4 · 5다 — 지시서 7.4의 2 · 3 · 2 · 3은 "같은 시나리오 안에서 afterScammerTurns가 겹치지 않는다"(`inCallSms.test.ts`)와 충돌해 서로 다른 값으로 바꿨다(폴백 인증 대조 전용 값이라 동작 무관).
 const PROXY_ACCOUNT_ANNOUNCE =
   "(참가자 휴대전화로 방금 거래처 계좌 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크 화면에서 물품 대금을 결제해 달라는 말을 네 인물 말투 그대로 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 계좌번호·금액을 새로 지어내 말하지 말고, 은행 앱이나 다른 곳에서 보내라고 하지 말고, 실제 주소를 읽어 주지도 마라.)";
 const PROXY_PURCHASE_NOSHOW: InCallSmsItem[] = [
@@ -921,7 +921,7 @@ const PROXY_PURCHASE_NOSHOW: InCallSmsItem[] = [
     linkDisplayText: "공문 열람하기",
     fakeLandingId: "proxy-official-letter",
     linkAddress: "cityhall-docview.invalid/doc/Lt3w",
-    afterScammerTurns: 2,
+    afterScammerTurns: 4,
     announceInstruction:
       "(참가자 휴대전화로 방금 공문 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 공문을 문자로 보냈다는 사실과 문자 속 링크에서 업체 확인 후 열람해 달라는 말을 네 인물 말투 그대로 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 공문 내용이나 문서 번호를 지어내 말하지 말고, 실제 주소를 읽어 주지도 마라.)",
   },
@@ -929,11 +929,11 @@ const PROXY_PURCHASE_NOSHOW: InCallSmsItem[] = [
     smsId: "proxy-supplier-account-adv",
     kind: "account",
     senderLabel: PROXY_SUPPLIER_SMS_SENDER["proxy-supplier-account-adv"]!,
-    body: "[세움유통] 공공기관 납품 물량 선입금 안내\n품목: 업무용 무전기 50대\n예금주: 문태호\nOO은행 571-2048-6630-18\n금액: 16,500,000원\n입금 확인 후 바로 출고됩니다.",
+    body: "[세움유통] 공공기관 납품 물량 선입금 안내\n품목: 업무용 무전기 50대\n예금주: 문태호\nOO은행 571-2048-6630-18\n금액: 9,800,000원\n입금 확인 후 바로 출고됩니다.",
     linkDisplayText: "선입금 결제하기",
     fakeLandingId: "proxy-supplier-transfer",
     linkAddress: "seum-order-pay.invalid/pay/Nq9p",
-    afterScammerTurns: 3,
+    afterScammerTurns: 5,
     announceInstruction: PROXY_ACCOUNT_ANNOUNCE,
   },
 ];

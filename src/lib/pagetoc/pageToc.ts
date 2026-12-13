@@ -29,6 +29,7 @@ export const VOICE_SCENARIO_CATEGORY: Readonly<Record<string, string>> = {
   "tax-refund-scam": "수사기관 · 금융기관 사칭",
   "asset-protection-notice-call": "수사기관 · 금융기관 사칭",
   "prosecution-cooperation-call": "수사기관 · 금융기관 사칭",
+  "proxy-purchase-noshow": "수사기관 · 금융기관 사칭", // 2026-12-13 대리구매(노쇼) — 공공기관 사칭(목록에는 `rolloutPending`이라 PR4 전까지 안 보인다)
   "loan-refinance-scam": "대출 · 카드 상담원 사칭",
   "card-company-impersonation": "대출 · 카드 상담원 사칭",
   "card-delivery-call": "대출 · 카드 상담원 사칭",

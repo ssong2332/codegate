@@ -75,7 +75,8 @@ function outsideVariant(labels: string[], variantTactics: string[]): string[] {
 
 test("[T191 S5 브리핑 교집합] 기존 14종은 브리핑 라벨이 비지 않고, 초급 변형 **전부**의 수법 라벨 안에 있다", (t) => {
   const counts: string[] = [];
-  for (const id of Object.keys(PUBLIC_SCENARIOS).filter((x) => !isAdvancedOnlyScenario(x))) {
+  // 2026-12-13 대리구매(노쇼) — 배정 대기(`rolloutPending`) 시나리오는 배정 풀 초급 변형이 0이라 브리핑 대상이 아니다(PR4에서 켜면 이 제외도 사라진다 — 아래 별도 단언이 0임을 고정).
+  for (const id of Object.keys(PUBLIC_SCENARIOS).filter((x) => !isAdvancedOnlyScenario(x) && PUBLIC_SCENARIOS[x].rolloutPending !== true)) {
     const labels = beginnerBriefingLabels(id);
     counts.push(`${id}=${labels.length}`);
     assert.ok(labels.length > 0, `${id}: 브리핑 교집합이 비었다(OQ-U72 — 화면이 진입을 숨긴다)`);
@@ -86,6 +87,10 @@ test("[T191 S5 브리핑 교집합] 기존 14종은 브리핑 라벨이 비지 �
     for (const label of labels) assert.ok(!label.includes("'") && !label.includes("—") && label.length <= 40, `${id}: ${label}`);
   }
   t.diagnostic(`브리핑 라벨 수: ${counts.join(" · ")}`);
+});
+
+test("[대리구매 PR1] 배정 대기 시나리오는 브리핑 라벨 0(초급 변형이 배정 풀 밖)", () => {
+  assert.deepEqual(beginnerBriefingLabels("proxy-purchase-noshow"), []);
 });
 
 test("[T191 S5 브리핑 교집합] 고급 전용 3종은 브리핑 대상이 아니다(초급 변형 0 → 빈 배열)", () => {

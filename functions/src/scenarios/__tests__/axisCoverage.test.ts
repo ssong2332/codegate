@@ -84,7 +84,7 @@ test("SCENARIO_AXES 키가 PUBLIC_SCENARIOS 키와 1:1이다(태깅 누락 강�
   // 식별자·제목 무변경(AC-002/AC-077) — 아래 "AC-077: 기존 13종 scenarioId가 그대로다" 테스트가
   // 그 사실을 목록으로 고정한다.
   // T191 S5(2026-10-18) — 고급 전용 3종(PRD AC-097)이 **추가**되어 17종이다(기존 14종 무변경).
-  assert.equal(scenarioIds.length, 17, "현재 시나리오는 17종이다(AC-077 — 삭제·통합 0건, T95 +1 · T191 S5 +3)");
+  assert.equal(scenarioIds.length, 18, "현재 시나리오는 18종이다(AC-077 — 삭제·통합 0건, T95 +1 · T191 S5 +3 · 2026-12-13 대리구매(노쇼) +1)");
 });
 
 test("17종 전부가 5개 축 각각에 최소 1개 값을 갖는다(AC-070)", () => {
@@ -122,7 +122,7 @@ test("키 게이트가 실제로 실패한다 — 시나리오 1종의 축 태�
 
 test("커버리지는 열거형 전 도메인을 순회한다 — 0건 값도 행이 남는다(AC-076의 성립 조건, §15.10.3)", () => {
   const coverage = computeAxisCoverage();
-  assert.equal(coverage.totalScenarios, 17);
+  assert.equal(coverage.totalScenarios, 18); // 2026-12-13 대리구매(노쇼) +1
   let rowCount = 0;
   for (const axis of AXIS_KEYS) {
     assert.equal(
@@ -200,7 +200,7 @@ test("[AC-076] T85가 채운 D4는 loan-refinance-scam에서 0건이 아니다(P
   assert.ok(row, "D4 행이 커버리지에 존재해야 한다");
   assert.ok(row.count >= 1, "D4: AC-076 필수 4값 중 하나 — 0건이면 미충족이다");
   // T191 S5 — 고급 전용 ②(asset-protection-notice-call)도 "절차·서류 정당화"를 콘텐츠로 갖는다.
-  assert.deepEqual([...row.scenarioIds].sort(), ["asset-protection-notice-call", "loan-refinance-scam"]);
+  assert.deepEqual([...row.scenarioIds].sort(), ["asset-protection-notice-call", "loan-refinance-scam", "proxy-purchase-noshow"]); // 2026-12-13 대리구매(노쇼) — 공문 정당화(T7)
   assert.equal(
     row.declaredGapReason,
     undefined,
@@ -250,7 +250,7 @@ test("[AC-076] T95가 채운 D3는 전용 시나리오에서 0건이 아니다(�
   assert.ok(row, "D3 행이 커버리지에 존재해야 한다");
   assert.ok(row.count >= 1, "D3: AC-076 필수 4값 중 하나 — 0건이면 미충족이다");
   // T191 S5 — 고급 전용 ①(card-delivery-call)도 "확인 시도 무력화"를 콘텐츠로 갖는다(AC-097 (c) ①).
-  assert.deepEqual([...row.scenarioIds].sort(), ["bank-security-verify-scam", "card-delivery-call"]);
+  assert.deepEqual([...row.scenarioIds].sort(), ["bank-security-verify-scam", "card-delivery-call", "proxy-purchase-noshow"]); // 2026-12-13 대리구매(노쇼) — 확인 시도 무력화(T8)
   assert.equal(
     row.declaredGapReason,
     undefined,
@@ -306,15 +306,16 @@ test("D0_none은 sentinel이라 공백 산정에서 제외된다(§15.10.1)", ()
 });
 
 // T191 S5 — 고급 전용 ②·③이 B1(기관 사칭)이라 3건 → 5건. E5(DECISIONS #266 · 2026-11-30 "B1로 바꾸기 (Recommended)") — 과태료 고지 문자(경찰청 사칭) +1 → 6건.
-test("B1(기관 사칭)은 6건이다 — PRD 공백 표의 '2종'이 아니라 매핑 표가 정본이다(§15.10.9 G36 · T191 S5 +2 · E5 +1)", () => {
+test("B1(기관 사칭)은 7건이다 — PRD 공백 표의 '2종'이 아니라 매핑 표가 정본이다(§15.10.9 G36 · T191 S5 +2 · E5 +1)", () => {
   const row = findCoverageRow(computeAxisCoverage(), "B1_authority");
-  assert.equal(row?.count, 6);
+  assert.equal(row?.count, 7); // 2026-12-13 대리구매(노쇼) +1(시청 공무원 사칭)
   assert.deepEqual([...(row?.scenarioIds ?? [])].sort(), [
     "asset-protection-notice-call",
     "institutional-impersonation",
     "messenger-parcel-smishing-sms",
     "messenger-subsidy-smishing-sms",
     "prosecution-cooperation-call",
+    "proxy-purchase-noshow",
     "tax-refund-scam",
   ]);
 });
@@ -353,6 +354,7 @@ test("AC-077: 기존 13종 scenarioId가 그대로다(신규 시나리오는 **�
     "messenger-parcel-smishing-sms",
     "messenger-subsidy-smishing-sms",
     "prosecution-cooperation-call",
+    "proxy-purchase-noshow", // 2026-12-13 대리구매(노쇼) 신규(추가만)
     "reputation-blackmail-scam",
     "tax-refund-scam",
   ]);

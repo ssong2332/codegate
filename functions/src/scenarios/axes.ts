@@ -38,6 +38,7 @@ import {
   CARD_DELIVERY_CALL_SCENARIO_ID,
   ASSET_PROTECTION_NOTICE_CALL_SCENARIO_ID,
   PROSECUTION_COOPERATION_CALL_SCENARIO_ID,
+  PROXY_PURCHASE_NOSHOW_SCENARIO_ID,
 } from "./publicMeta";
 
 // ── (a) 축 값의 고정 열거형 5벌 (§15.10.1) ───────────────────────────────────
@@ -417,5 +418,15 @@ export const SCENARIO_AXES: Record<string, ScenarioAxes> = {
     pressure: ["C1_fear_punishment", "C6_authority_obedience"],
     exitBlock: ["D2_secrecy", "D5_call_retention"],
     demand: ["E5_giftcard_crypto_demand", "E2_credential_demand"],
+  },
+  // 2026-12-13 대리구매(노쇼) PR1 — 공무원(시청) 사칭 단체 주문 전화. A1 전화 수신 · B1 공무원 · C2 납품 차액 이익 유혹 · C6 공무원 권위 ·
+  // D1 재고 마감 압박(T11) · D2 비밀 유지(T6) · D3 확인 시도 무력화(T8) · D4 절차 · 서류 정당화(T7 — 고급만) · E1 선입금 이체 · E6 공문 링크.
+  // 좌표는 저작 시점 결정이다(PRD 축 표에 행 추가는 planner 소관). D 좌표는 `exitBlockEvidence.test.ts`가 콘텐츠와 양방향 대조한다.
+  [PROXY_PURCHASE_NOSHOW_SCENARIO_ID]: {
+    access: ["A1_cold_call"],
+    impersonation: ["B1_authority"],
+    pressure: ["C2_benefit_gain", "C6_authority_obedience"],
+    exitBlock: ["D1_time_pressure", "D2_secrecy", "D3_verification_hijack", "D4_procedural_legitimacy"],
+    demand: ["E1_transfer_demand", "E6_link_entry_demand"],
   },
 };

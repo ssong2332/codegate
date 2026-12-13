@@ -72,7 +72,8 @@ test("[§106 R1] 열람본은 case-record-view 1건 · 입력 칸은 신원 칸�
     .flat()
     .filter((i) => i.recordDocument !== undefined)
     .map((i) => i.landingId);
-  assert.deepEqual(withDoc, [LANDING]);
+  // 2026-12-13 대리구매(노쇼) PR1 — 고급 공문 열람 화면(`proxy-official-letter` · 입력 칸 = 상호명 · 대표자 성함 — 신원 칸이 아니라 가게 정보 · 계좌 · 금액 · 지갑 칸 0 · 값은 서버로 가지 않는다)이 같은 렌더를 쓴다.
+  assert.deepEqual(withDoc, [LANDING, "proxy-official-letter"]);
   assert.deepEqual(item().fields, ["성명", "생년월일", "휴대전화 번호"]);
   // G255 좁은 예외의 경계 — 계좌 · 금액 · 지갑 칸이 있는 항목에는 열람본을 둘 수 없다.
   assert.deepEqual(

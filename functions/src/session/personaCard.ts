@@ -8,6 +8,7 @@
 // ⭐ 술어 · 검증은 `createSession` · `createChallenge` 안에서 **한 번** 평가되고, 결과는 세션 · 챌린지 문서 `personaCard` 필드의
 //    존재/부재로만 남는다. 다른 경로(프롬프트 조립 · 통화 화면 · 리포트)는 다시 평가하지 않고 필드만 읽는다(§84.3.1).
 import type { DifficultyLevel } from "../shared/difficulty";
+import { PROXY_PURCHASE_NOSHOW_SCENARIO_ID } from "../scenarios/publicMeta";
 import { RETIRED_FICTIONAL_BANK_NAMES, hasBankPlaceholder } from "../shared/fictionalBank";
 import { replaceRealFinancialNames } from "../guardrails/realFinancialNames";
 import type { MessengerChannel, PersonaCard, PersonaCardInputBy, PersonaCardItem, PersonaCardKey } from "../shared/types";
@@ -248,7 +249,8 @@ export function personaCardInputFitsScenario(input: PersonaCardInput, scenarioId
   if (!kind) return false;
   const allowed = PERSONA_CARD_INPUT_KEYS_BY_KIND[kind];
   // X3(사용자 결정 2026-12-06) — 본인 협박형 + 학생 = 받지 않는다(미성년 성 관련 협박 연기 0).
-  if (kind === "self-threat" && input.job === "학생") return false;
+  // 2026-12-13 대리구매(노쇼) D2 (b) — 이 시나리오도 학생(만 14세 미만 · 사업자 아님 — 대상 아님)은 받지 않는다(같은 판정 · 클라 `PERSONA_STUDENT_EXCLUDED_SCENARIO_IDS`).
+  if ((kind === "self-threat" || scenarioId === PROXY_PURCHASE_NOSHOW_SCENARIO_ID) && input.job === "학생") return false;
   return inputCardKeys(input).every((key) => allowed.includes(key));
 }
 

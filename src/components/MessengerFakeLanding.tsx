@@ -786,7 +786,19 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     issuerLabel: "ⓒ 사건조회 안내센터",
     mockHost: "case-view-center.invalid",
   },
-  // §101 — 검찰 고급 fv-h3vn 자산 검수 사이트의 첫 화면(본인 확인). 이어지는 화면은 아래 `STEP_FLOW_COPY`(서버 카탈로그와 글자 단위로 동일).
+  // ⭐ 2026-12-13(대리구매(노쇼) PR1) — 고급 공문 열람 화면의 첫 화면(업체 확인 · 서버 카탈로그 mockScreens.ts와 글자 단위로 동일). 제출 뒤 열람본은 아래 `RECORD_DOCUMENT_COPY["proxy-official-letter"]`.
+  "proxy-official-letter": {
+    headline: "공문 열람 전 업체 확인이 필요합니다",
+    bodyLines: ["시청 행사지원팀에서 보낸 물품 구매 협조 요청 공문입니다.", "업체 확인이 끝나면 공문을 바로 열람하실 수 있습니다."],
+    fields: [
+      { label: "상호명", placeholder: "상호명을 입력하세요" },
+      { label: "대표자 성함", placeholder: "대표자 성함을 입력하세요" },
+    ],
+    submitLabel: "공문 열람하기",
+    successHeadline: "업체 확인이 완료되었습니다.",
+    issuerLabel: "ⓒ 시청 문서열람 안내",
+    mockHost: "cityhall-docview.invalid",
+  },  // §101 — 검찰 고급 fv-h3vn 자산 검수 사이트의 첫 화면(본인 확인). 이어지는 화면은 아래 `STEP_FLOW_COPY`(서버 카탈로그와 글자 단위로 동일).
   "asset-check-site": {
     headline: "사건 관련 자산 검수를 위해 본인 확인이 필요합니다",
     bodyLines: [
@@ -1310,6 +1322,35 @@ const RECORD_DOCUMENT_COPY: Record<string, RecordDocumentCopy> = {
     ],
     issueLabels: ["열람 신청 번호", "발급 일시", "열람 만료"],
     footerNotice: "본 열람본은 화면 열람 전용입니다. 출력 · 복제 · 화면 저장을 금합니다.",
+    sealLabel: "열람 전용",
+    stampLabel: "열람용",
+  },
+  // ⭐ 2026-12-13(대리구매(노쇼) PR1) — 고급 공문 열람본(서버 카탈로그 mockScreens.ts `proxy-official-letter`와 글자 단위로 동일 · 관인 이미지 0).
+  "proxy-official-letter": {
+    issuer: "시청",
+    title: "물품 구매 협조 요청",
+    documentNumber: "제2026-행사-0417호",
+    caseRows: [
+      { label: "요청 부서", value: "행사지원팀", half: true },
+      { label: "담당", value: "강태민 주무관", half: true },
+      { label: "요청 품목", value: "업무용 무전기 50대" },
+      { label: "납품처", value: "세움유통(지정 거래처)" },
+      { label: "대금", value: "업체 선결제 후 행사 종료 뒤 시청 일괄 정산" },
+    ],
+    subjectHeading: "협조 업체",
+    subjectHalfLabels: ["상호명", "대표자 성함"],
+    subjectRows: [{ label: "구분", value: "행사 물품 납품 협조 업체" }],
+    approvalRows: [
+      { label: "주무관", value: "강" },
+      { label: "팀장", value: "전결" },
+    ],
+    noticeLines: [
+      "감사 기간 중 직접 구매가 어려워 협조 업체를 통해 물품을 조달합니다.",
+      "지정 거래처에서 물품을 받아 행사장으로 납품해 주시기 바랍니다.",
+      "본 요청은 감사 진행 중인 사안으로 외부 공유를 삼가 주시기 바랍니다.",
+    ],
+    issueLabels: ["문서 번호", "발송 일시", "열람 만료"],
+    footerNotice: "본 공문은 화면 열람 전용입니다.",
     sealLabel: "열람 전용",
     stampLabel: "열람용",
   },

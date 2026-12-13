@@ -306,7 +306,7 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 // | `remaining-safe-transfer` | `scenarios/inCallSms.ts` `remainingSafeAccountSms` — 기관 · 자산 보호 · 대환대출(문자 본문·칩 — 2026-12-03 C6 '담당 직원' 후속 통화) | "아래에서 보관 계좌 이체를 진행해 주세요." | 보관 계좌로 이체 | "보관 계좌 이체 정보를 확인해 주세요" | "보관 계좌로 이체하기" |
 // | `kidnap-ransom-transfer` | `scenarios/inCallSms.ts` KIDNAPPING_THREAT(문자 본문·칩 — 2026-11-07 앱 안 결말) | "아래 링크에서 바로 이체할 수 있습니다." | 링크에서 이체 | "지금 이체할 금액을 확인해 주세요" | "지금 이체하기" |
 // | `family-send-transfer` | `scenarios/inCallSms.ts` FAMILY_ACCIDENT_DEEPVOICE · GRANDCHILD_IMPERSONATION(문자 본문·칩 — 2026-11-24 R-3 (B)) | "아래 링크 누르면 바로 보내져." | 링크에서 송금 | "보내실 금액을 확인해 주세요" | "바로 보내기" |
-// | `proxy-supplier-transfer` | `scenarios/inCallSms.ts` PROXY_PURCHASE_NOSHOW(문자 본문·칩 — 2026-12-13 대리구매) | "아래에서 바로 결제하시면 됩니다." | 링크에서 거래처 대금 송금 | "결제하실 금액을 확인해 주세요" | "대금 보내기" |
+// | `proxy-supplier-transfer` | `scenarios/inCallSms.ts` PROXY_PURCHASE_NOSHOW(문자 본문·칩 — 2026-12-13 대리구매) | "물품 대금 결제하기"(칩) · "아래에서 바로 결제하시면 됩니다." | 링크에서 거래처 대금 송금 | "결제하실 금액을 확인해 주세요" | "대금 보내기" |
 // | `proxy-official-letter` | `scenarios/inCallSms.ts` PROXY_PURCHASE_NOSHOW(문자 본문·칩 — 2026-12-13 대리구매 고급) | "아래에서 업체 확인 후 열람해 주세요." | 업체 확인 → 공문 열람 | "공문 열람 전 업체 확인이 필요합니다" | "공문 열람하기" |
 // | `voucher-purchase` |`scenarios/inCallSms.ts` PROSECUTION_COOPERATION_CALL(문자 본문·칩 — 2026-11-07 앱 안 결말) · GRANDCHILD_IMPERSONATION(2026-11-24 fv-cx5y) | "검수 대상 자금은 아래 판매처에서 상품권으로 구매해 주세요." | 판매처에서 상품권 구매 | "다솜 문화상품권 구매" | "상품권 구매하기" |
 // | `gold-buy` | `scenarios/inCallSms.ts` INSTITUTIONAL_IMPERSONATION(문자 본문·칩 — 2026-11-07 금 구매형) | "검수 대상 예금은 아래 지정 거래소에서 골드바로 구매해 주세요." | 지정 거래소에서 골드바 구매 | "해담골드 골드바 구매" | "골드바 구매하기" |

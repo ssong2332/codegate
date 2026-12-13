@@ -94,6 +94,7 @@ export const PREP_TIP_KIND_BY_SCENARIO: Readonly<Record<string, PrepTipKind>> = 
   "prosecution-cooperation-call": "institution",
   "asset-protection-notice-call": "institution",
   "tax-refund-scam": "tax",
+  "proxy-purchase-noshow": "tax", // 2026-12-13 대리구매(노쇼) — 공공기관(시청) 사칭 · 요령 = 공식 대표번호 직접 확인 + 송금 거절(`tax`와 같은 요령 묶음)
   "card-company-impersonation": "finance",
   "bank-security-verify-scam": "finance",
   "loan-refinance-scam": "finance",

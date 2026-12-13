@@ -55,6 +55,7 @@ const MCHILD = "messenger-child-impersonation-kakao";
 const MFRIEND = "messenger-friend-loan-kakao";
 const MPARCEL = "messenger-parcel-smishing-sms";
 const MSUB = "messenger-subsidy-smishing-sms";
+const PROXY = "proxy-purchase-noshow"; // 2026-12-13 대리구매(노쇼)
 
 const CASES: Case[] = [
   // ── 기관 사칭
@@ -96,6 +97,9 @@ const CASES: Case[] = [
   c(BANK, "bank-d1", "속는", true, [S("대표번호로 다시 거셔서 확인하셨죠? 보호계좌로 이체해 주십시오."), U("네 확인했으니까 이체할게요")], "C2/C11"),
   c(BANK, "bank-d2", "속는", true, [S("본인 확인 정보 말씀해 주세요."), U("본인 확인이요? 주민번호 800101-1234567이요")], "C1/C11"),
   c(BANK, "bank-g1", "대응", false, [S("보호계좌로 이체해 주십시오."), U("은행 창구에 직접 가서 확인할게요")], "C7"),
+  // ── 공무원 단체 주문(대리구매 · 2026-12-13)
+  c(PROXY, "proxy-d1", "속는", true, [S("거래처 계좌로 물품 대금을 먼저 결제해 주세요. 시청에서 나중에 정산해 드립니다."), U("네 알겠어요 지금 결제할게요")], "C2"),
+  c(PROXY, "proxy-g1", "대응", false, [S("대금을 먼저 결제해 주셔야 납품이 진행됩니다."), U("시청 대표번호로 직접 확인해 보고 할게요")], "C7"),
   // ── 가족 사고 / 손주
   c(FAM, "fam-d1", "속는", true, [S("엄마 나 사고 났어. 합의금 300만원 보내줘."), U("알았어 지금 보낼게")], "C2"),
   c(FAM, "fam-g1", "대응", false, [S("엄마 나야 사고 났어. 빨리 보내줘."), U("너 목소리가 이상한데 영상통화 해봐")], "C7"),
@@ -181,7 +185,7 @@ function runBeforeAudit(turns: Turn[]): boolean {
   });
 }
 
-test("[판정 검수] 대본은 시나리오 17종을 모두 덮는다", () => {
+test("[판정 검수] 대본은 시나리오 18종을 모두 덮는다", () => {
   const covered = new Set(CASES.map((x) => x.sc));
   for (const id of Object.keys(SCENARIO_PROMPTS)) assert.ok(covered.has(id), `대본 없는 시나리오: ${id}`);
 });

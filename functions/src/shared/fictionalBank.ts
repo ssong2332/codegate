@@ -224,6 +224,8 @@ export const ACCOUNT_HOLDER_BANKS: Readonly<Record<string, string>> = {
   // 2026-11-23 한 통화 앱 안 대출 대출금 보관 계좌 — 카드 배송 고급(`card-delivery-loan-safe-account`) · 검찰 고급(`prosecution-loan-safe-account`).
   윤서경: "SC제일은행",
   차지안: "KB국민은행",
+  // 2026-12-13 대리구매(노쇼) 거래처 계좌 문자 3종(`proxy-supplier-account-basic` · `-mid` · `-adv`) — 같은 개인 명의 계좌 하나(예금주 ≠ 업체 이름 = 위험 신호).
+  문태호: "하나은행",
   // 메신저 변형 가상 예금주(`scenarios/flowVariants.ts` `accountHolder`)
   김도현: "우리은행",
   이서준: "NH농협은행",

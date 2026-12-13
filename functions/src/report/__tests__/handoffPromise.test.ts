@@ -214,10 +214,10 @@ function existingFixtureAnswers(): string[] {
   return [...answers];
 }
 
-test("[T191 J-2 · 회귀 0] 17개 시나리오 저작 대사 × 기존 테스트 픽스처 답변 전수에서 판정이 base와 같다", (t) => {
+test("[T191 J-2 · 회귀 0] 18개 시나리오 저작 대사 × 기존 테스트 픽스처 답변 전수에서 판정이 base와 같다", (t) => {
   const answers = existingFixtureAnswers();
   const lines = authoredLinesByScenario();
-  assert.equal(lines.size, 17, "시나리오 수가 바뀌었다 — 이 회귀 표본을 다시 확인할 것");
+  assert.equal(lines.size, 18, "시나리오 수가 바뀌었다 — 이 회귀 표본을 다시 확인할 것");
   assert.ok(answers.length >= 30, `픽스처 답변 추출이 비정상적으로 적다: ${answers.length}`);
   const changed: string[] = [];
   let pairs = 0;

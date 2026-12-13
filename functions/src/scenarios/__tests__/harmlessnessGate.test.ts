@@ -679,6 +679,7 @@ const SCENARIO_MODULE_INVENTORY: Record<string, string> = {
   "inCallSms.ts": "scanned",
   "index.ts": "scanned (SCENARIO_PROMPTS 집합체 — *.prompt.ts를 모은다)",
   "bankSecurityVerifyScam.prompt.ts": "scanned (SCENARIO_PROMPTS 경유)",
+  "proxyPurchaseNoshow.prompt.ts": "scanned (SCENARIO_PROMPTS 경유 — 2026-12-13 대리구매(노쇼) · 고급 레그 1 페르소나는 FLOW_VARIANTS 경유)",
   "cardCompanyImpersonation.prompt.ts": "scanned (SCENARIO_PROMPTS 경유)",
   "courierCustomsScam.prompt.ts": "scanned (SCENARIO_PROMPTS 경유)",
   "familyAccidentDeepvoice.prompt.ts": "scanned (SCENARIO_PROMPTS 경유)",

@@ -89,8 +89,8 @@ test("[G629] 시 · 도 선택지 · 대상 시나리오 = 서버 카탈로그(�
   assert.deepEqual(Object.entries(PERSONA_CARD_THREAT_KIND).sort(), serverThreat.sort());
 });
 
-test("[UX D-131 (1) · D-136 (1)] 입력 블록 노출 — 대상 10종 × 고급 × 통화형만", () => {
-  assert.equal(PERSONA_CARD_SCENARIO_IDS.length, 10);
+test("[UX D-131 (1) · D-136 (1)] 입력 블록 노출 — 대상 11종 × 고급 × 통화형만", () => {
+  assert.equal(PERSONA_CARD_SCENARIO_IDS.length, 11); // 2026-12-13 대리구매(노쇼) +1
   for (const id of PERSONA_CARD_SCENARIO_IDS) {
     assert.equal(personaCardInputVisible(id, "advanced", undefined), true, id);
     assert.equal(personaCardInputVisible(id, "intermediate", undefined), false, id);
