@@ -50,6 +50,10 @@ export type ScenarioMeta = {
   mergedInto?: string;
   // §92.4 — 목록 맨 뒤(화면 표시값 · 클라 원본과 같은 값).
   lowPriority?: true;
+  // 2026-12-13 대리구매(노쇼) D10 — 챌린지(지인에게 보내기)로 만들 수 없다. 서버 `createChallenge` 거절 · 클라 챌린지 선택 목록에서 뺀다. 부재 = 가능.
+  notChallengeable?: true;
+  // 2026-12-13 대리구매(노쇼) PR1~PR3 — 아직 켜지지 않은 시나리오. 목록 · 새 세션을 막는다(변형 `pendingRollout`의 시나리오 판). PR4에서 지운다. 부재 = 켜짐.
+  rolloutPending?: true;
 };
 
 export const FAMILY_ACCIDENT_SCENARIO_ID = "family-accident-deepvoice";
@@ -66,6 +70,7 @@ export const MESSENGER_FRIEND_LOAN_KAKAO_SCENARIO_ID = "messenger-friend-loan-ka
 export const MESSENGER_PARCEL_SMISHING_SMS_SCENARIO_ID = "messenger-parcel-smishing-sms";
 export const MESSENGER_SUBSIDY_SMISHING_SMS_SCENARIO_ID = "messenger-subsidy-smishing-sms";
 export const BANK_SECURITY_VERIFY_SCAM_SCENARIO_ID = "bank-security-verify-scam";
+export const PROXY_PURCHASE_NOSHOW_SCENARIO_ID = "proxy-purchase-noshow";
 
 export const familyAccidentDeepvoiceScenario: ScenarioMeta = {
   title: "가족 사고 딥보이스",
@@ -337,6 +342,23 @@ export const prosecutionCooperationCallScenario: ScenarioMeta = {
   preSessionBurdenNotice: true,
 };
 
+// 대리구매(노쇼) 시나리오(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.1) — 클라 원본 src/content/scenarios/proxyPurchaseNoshow.ts와 글자 그대로 같다(callerLabel 포함).
+export const proxyPurchaseNoshowScenario: ScenarioMeta = {
+  title: "공무원 단체 주문 전화",
+  fraudType: "시청 공무원 사칭(단체 주문 · 납품 문의)",
+  estimatedDuration: "약 3~5분",
+  difficulty: "큰 주문 기회처럼 다가와 의심이 풀리기 쉽습니다",
+  deepvoiceLines: [
+    { lineId: "line-1", text: "안녕하세요, 사장님. 시청 행사지원팀 주무관입니다. 다음 주 행사 때문에 단체 주문 문의드리려고 연락드렸습니다." },
+    { lineId: "line-2", text: "행사 인원이 쉰 명 정도라 도시락으로 준비가 될까 해서요. 예약만 먼저 잡아 두시면 됩니다." },
+    { lineId: "line-3", text: "결제는 행사 끝나고 시청에서 한 번에 처리해 드립니다. 필요한 서류는 문자로 넣어 드릴게요." },
+  ],
+  voiceMode: "generic",
+  callerLabel: "010-0526-3817",
+  notChallengeable: true,
+  rolloutPending: true,
+};
+
 export const PUBLIC_SCENARIOS: Record<string, ScenarioMeta> = {
   [FAMILY_ACCIDENT_SCENARIO_ID]: familyAccidentDeepvoiceScenario,
   [INSTITUTIONAL_IMPERSONATION_SCENARIO_ID]: institutionalImpersonationScenario,
@@ -355,6 +377,7 @@ export const PUBLIC_SCENARIOS: Record<string, ScenarioMeta> = {
   [CARD_DELIVERY_CALL_SCENARIO_ID]: cardDeliveryCallScenario,
   [ASSET_PROTECTION_NOTICE_CALL_SCENARIO_ID]: assetProtectionNoticeCallScenario,
   [PROSECUTION_COOPERATION_CALL_SCENARIO_ID]: prosecutionCooperationCallScenario,
+  [PROXY_PURCHASE_NOSHOW_SCENARIO_ID]: proxyPurchaseNoshowScenario,
 };
 
 // T191 S5 — 고급 전용 시나리오인가(PRD AC-097 (b) · UX 계약 C-1/C-2). 서버 거부 술어
@@ -363,6 +386,16 @@ export const PUBLIC_SCENARIOS: Record<string, ScenarioMeta> = {
 // 시작(`/` + `*`)으로 읽혀, 루트 소스 스캔(startNoticeGate.test.ts의 codeOnly)이 그 사이 코드를 통째로 지운다.
 export function isAdvancedOnlyScenario(scenarioId: string): boolean {
   return PUBLIC_SCENARIOS[scenarioId]?.advancedOnly === true;
+}
+
+// 대리구매(노쇼) — 아직 켜지지 않은 시나리오인가(`session/mergedScenario.ts`가 새 세션을 거부한다). 메타를 인자로 받아 시험이 오염 사본을 넣을 수 있다.
+export function isRolloutPendingScenario(scenarioId: string, table: Record<string, ScenarioMeta> = PUBLIC_SCENARIOS): boolean {
+  return table[scenarioId]?.rolloutPending === true;
+}
+
+// 챌린지로 만들 수 없는 시나리오인가(`challenge/index.ts` 거절 — 사유 `not-challengeable`).
+export function isNotChallengeableScenario(scenarioId: string, table: Record<string, ScenarioMeta> = PUBLIC_SCENARIOS): boolean {
+  return table[scenarioId]?.notChallengeable === true;
 }
 
 // §92(DECISIONS #206) — 다른 시나리오로 합쳐져 새 세션을 만들 수 없는 시나리오인가(`session/mergedScenario.ts`가 쓴다).

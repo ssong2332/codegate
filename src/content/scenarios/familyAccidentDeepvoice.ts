@@ -68,6 +68,10 @@ export type ScenarioDoc = {
   mergedInto?: string;
   // §92.4 — 보고서 R6 "유지(우선순위 낮음)". 목록의 일반 묶음 안에서 맨 뒤로 간다(삭제 · 묶음 0).
   lowPriority?: true;
+  // 대리구매(노쇼) D10 — 챌린지(지인에게 보내기)로 만들 수 없다. 챌린지 시나리오 선택 목록에서 뺀다(서버도 `not-challengeable`로 거절).
+  notChallengeable?: true;
+  // 대리구매(노쇼) PR1~PR3 — 아직 켜지지 않았다. 목록 · 새 세션에서 뺀다(서버도 새 세션을 거절). PR4에서 지운다.
+  rolloutPending?: true;
 };
 
 export const FAMILY_ACCIDENT_SCENARIO_ID = "family-accident-deepvoice";

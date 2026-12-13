@@ -51,6 +51,12 @@ export const CHAIN_CREDIT_FAKE_NUMBER_ID = "chain-credit-fake";
 export const CHAIN_FSS_FAKE_NUMBER_ID = "chain-fss-fake";
 export const CHAIN_CREDIT_OFFICIAL_NUMBER_ID = "chain-credit-official";
 
+/**
+ * 2026-12-13 대리구매(노쇼) 고급 `fv-b6tz` — 레그 0 공무원이 **말로 불러 주는 가짜 거래처 번호**(연락처 · 검색에 없다)와 진짜 시청 대표번호(검색으로만 찾는다 → 자동 안내).
+ */
+export const PROXY_SUPPLIER_FAKE_NUMBER_ID = "proxy-supplier-fake";
+export const PROXY_CITYHALL_OFFICIAL_NUMBER_ID = "proxy-cityhall-official";
+
 const SUPERVISOR_OFFICIAL_ENTRY: DialEntry = {
   numberId: SUPERVISOR_OFFICIAL_NUMBER_ID,
   number: "02-0700-3324",
@@ -112,6 +118,19 @@ export const DIAL_DIRECTORY: Readonly<Record<string, readonly DialEntry[]>> = {
     },
     SUPERVISOR_OFFICIAL_ENTRY,
     PROSECUTOR_OFFICIAL_ENTRY,
+  ],
+  "proxy-purchase-noshow": [
+    { numberId: PROXY_SUPPLIER_FAKE_NUMBER_ID, number: "070-0392-6154" },
+    {
+      numberId: PROXY_CITYHALL_OFFICIAL_NUMBER_ID,
+      number: "02-0790-2120",
+      contactLabel: "시청 대표번호",
+      genuineNotice: [
+        "시청 대표번호 자동 안내입니다.",
+        "시청은 가게에 다른 업체 물건을 대신 사 달라고 하거나 대금을 먼저 보내 달라고 하지 않습니다.",
+        "이런 주문 전화를 받으셨다면 돈을 보내지 마시고, 이미 보내셨다면 바로 경찰에 신고하세요.",
+      ],
+    },
   ],
 };
 

@@ -62,6 +62,9 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
     if (!preset || scenarios[preset]?.voiceMode !== mode) return null;
     // T191 S5(D-107) — 지인에게 보내기 목록에는 고급 전용이 없으므로 프리셋도 받지 않는다.
     if (scenarios[preset]?.advancedOnly === true && getExperienceMode() === "send") return null;
+    // 대리구매(노쇼) — 아직 켜지지 않은 시나리오 · 챌린지로 못 보내는 시나리오도 프리셋으로 못 고른다.
+    if (scenarios[preset]?.rolloutPending === true) return null;
+    if (scenarios[preset]?.notChallengeable === true && getExperienceMode() === "send") return null;
     return preset;
   });
   // 단계 표시(breadcrumb) 전용 — self는 UX-016을 건너뛰어 유형→체험선택→시나리오(③)이고, send는

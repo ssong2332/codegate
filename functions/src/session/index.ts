@@ -31,7 +31,7 @@ import { applyCallReturnSessionUpdate, decideCallReturn, recordCallReturnLine } 
 import { readEndSessionReason, resolveRecordedEndReason, shouldMarkParticipantHangupButton } from "./endReason";
 import { shouldMarkOpeningUnheard } from "./unheardOpening";
 import { assertDifficultyAllowed } from "./difficultyAllowance";
-import { assertScenarioNotMerged } from "./mergedScenario";
+import { assertScenarioNotMerged, assertScenarioNotRolloutPending } from "./mergedScenario";
 import { assertVoiceSelectionSourceAllowed } from "./voiceSelectionAllowance";
 import { assignFlowVariantForSession, commitSessionWithVariant } from "./variantAssignment";
 import { resolveDevRouteOverride } from "./devRouteOverride";
@@ -147,6 +147,7 @@ export const createSession = onCall<CreateSessionRequest, Promise<CreateSessionR
     // 어떤 Firestore 읽기 · 쓰기 · LLM · 음성 호출보다 앞(거부는 그 호출 0회로 일어난다).
     // §92(DECISIONS #206) — 합쳐진 시나리오(카드 배송)는 새 세션을 만들지 않는다(같은 자리 · 쓰기 · LLM 0회).
     assertScenarioNotMerged(scenarioId);
+    assertScenarioNotRolloutPending(scenarioId);
     assertDifficultyAllowed(scenarioId, difficultyLevel);
     // §87(DECISIONS #198 · UX D-130) — 이 콜러블은 자가 세션만 만든다. 자가 체험에서 사기범이 참가자 본인 목소리로
     // 말하는 경로(recorded · reused)는 거부한다(UX-025 self 모드 화면 숨김의 2중 방어). 위치 = 위 난이도 게이트와 같은 이유.

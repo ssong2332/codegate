@@ -306,7 +306,9 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 // | `remaining-safe-transfer` | `scenarios/inCallSms.ts` `remainingSafeAccountSms` — 기관 · 자산 보호 · 대환대출(문자 본문·칩 — 2026-12-03 C6 '담당 직원' 후속 통화) | "아래에서 보관 계좌 이체를 진행해 주세요." | 보관 계좌로 이체 | "보관 계좌 이체 정보를 확인해 주세요" | "보관 계좌로 이체하기" |
 // | `kidnap-ransom-transfer` | `scenarios/inCallSms.ts` KIDNAPPING_THREAT(문자 본문·칩 — 2026-11-07 앱 안 결말) | "아래 링크에서 바로 이체할 수 있습니다." | 링크에서 이체 | "지금 이체할 금액을 확인해 주세요" | "지금 이체하기" |
 // | `family-send-transfer` | `scenarios/inCallSms.ts` FAMILY_ACCIDENT_DEEPVOICE · GRANDCHILD_IMPERSONATION(문자 본문·칩 — 2026-11-24 R-3 (B)) | "아래 링크 누르면 바로 보내져." | 링크에서 송금 | "보내실 금액을 확인해 주세요" | "바로 보내기" |
-// | `voucher-purchase` | `scenarios/inCallSms.ts` PROSECUTION_COOPERATION_CALL(문자 본문·칩 — 2026-11-07 앱 안 결말) · GRANDCHILD_IMPERSONATION(2026-11-24 fv-cx5y) | "검수 대상 자금은 아래 판매처에서 상품권으로 구매해 주세요." | 판매처에서 상품권 구매 | "다솜 문화상품권 구매" | "상품권 구매하기" |
+// | `proxy-supplier-transfer` | `scenarios/inCallSms.ts` PROXY_PURCHASE_NOSHOW(문자 본문·칩 — 2026-12-13 대리구매) | "아래에서 바로 결제하시면 됩니다." | 링크에서 거래처 대금 송금 | "결제하실 금액을 확인해 주세요" | "대금 보내기" |
+// | `proxy-official-letter` | `scenarios/inCallSms.ts` PROXY_PURCHASE_NOSHOW(문자 본문·칩 — 2026-12-13 대리구매 고급) | "아래에서 업체 확인 후 열람해 주세요." | 업체 확인 → 공문 열람 | "공문 열람 전 업체 확인이 필요합니다" | "공문 열람하기" |
+// | `voucher-purchase` |`scenarios/inCallSms.ts` PROSECUTION_COOPERATION_CALL(문자 본문·칩 — 2026-11-07 앱 안 결말) · GRANDCHILD_IMPERSONATION(2026-11-24 fv-cx5y) | "검수 대상 자금은 아래 판매처에서 상품권으로 구매해 주세요." | 판매처에서 상품권 구매 | "다솜 문화상품권 구매" | "상품권 구매하기" |
 // | `gold-buy` | `scenarios/inCallSms.ts` INSTITUTIONAL_IMPERSONATION(문자 본문·칩 — 2026-11-07 금 구매형) | "검수 대상 예금은 아래 지정 거래소에서 골드바로 구매해 주세요." | 지정 거래소에서 골드바 구매 | "해담골드 골드바 구매" | "골드바 구매하기" |
 // | `asset-gold-buy` | `scenarios/inCallSms.ts` ASSET_PROTECTION_NOTICE_CALL(문자 본문·칩 — 2026-11-07 금형) | "보관 대상 자산은 아래 지정 거래소에서 금 실물로 주문해 주세요." | 지정 거래소에서 금 실물 주문 | "해담골드 금 실물 주문" | "금 실물 주문하기" |
 // | `cash-withdraw` | `scenarios/inCallSms.ts` INSTITUTIONAL_IMPERSONATION(문자 본문·칩 — 2026-11-07 현금 예탁형) | "예탁 대상 예금은 아래에서 거래 은행 출금 예약을 해 주세요." | 거래 은행 출금 예약 | "예탁금 현금 · 수표 출금 예약" | "예탁금 출금 예약하기" |
@@ -402,6 +404,8 @@ export const BANK_TRANSFER_LANDINGS: readonly string[] = [
   "loan-safe-transfer",
   // ⭐ C6(2026-12-03) — 출금 예약 · 금 구매 뒤 '담당 직원' 후속 통화의 남은 예금 보관 이체(기관 · 자산 보호 · 대환대출 고급 공유 객체).
   "remaining-safe-transfer",
+  // 2026-12-13 대리구매(노쇼) PR1 — 거래처 대금 이체(초 · 중 · 고급 공유 화면).
+  "proxy-supplier-transfer",
 ];
 
 // ── ⭐ 2026-11-07(Edge 시험 판 12 · 사용자 결정 "앱 안 화면 추가") — 상품권 구매 화면 ─────────────────────────────────────────────
@@ -1326,6 +1330,70 @@ const FAMILY_SEND_TRANSFER: MockScreenItem = {
     "가족이 다른 번호로 연락해 급하게 돈을 보내 달라고 하면 보내기 전에 그 가족의 원래 번호로 직접 전화해 확인하세요 — 목소리가 비슷해도 본인이 아닐 수 있습니다. ① 통화를 끊고 저장된 원래 번호로 다시 걸기 ② 다른 가족에게 함께 확인하기 ③ 문자로 받은 계좌로 송금하지 않기 ④ 이미 이체했다면 바로 112(경찰)나 그 은행 대표번호로 지급정지를 요청하고 1332(금융감독원)에도 알리기.",
 };
 
+// ⭐ 2026-12-13 대리구매(노쇼) PR1(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.5 · 글자 그대로) — 거래처 대금 이체 화면 1건 + 고급 공문 열람 화면 1건.
+// 이체 화면은 `BANK_TRANSFER_LANDINGS` 등재(4-c 결정 화면 · 받는 분 = 업체 이름과 다른 개인 명의). 공문 화면은 입력 칸 2개(상호명 · 대표자 성함 — 값은 클라 로컬 state에서만 · 서버 0 · G138)
+// + 제출 뒤 열람본(`recordDocument` — 사건 기록과 같은 렌더). ⛔ 관인 이미지 0 · 실제 지역 · 실존 기관 대표번호 0.
+const PROXY_PURCHASE_NOSHOW: MockScreenItem[] = [
+  {
+    landingId: "proxy-supplier-transfer",
+    kind: "credential-form",
+    entrySurface: "in-call-sms",
+    headline: "결제하실 금액을 확인해 주세요",
+    bodyLines: ["문자로 받은 거래처 계좌가 채워져 있습니다."],
+    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 거래처",
+    mockHost: "seum-order-pay.invalid",
+    fields: ["받는 분 계좌", "결제할 금액"],
+    submitLabel: "대금 보내기",
+    successHeadline: "물품 대금 송금을 마쳤습니다.",
+    momentTactic: "공무원 사칭 대리구매 대금 선입금",
+    correctAction:
+      "공공기관이 가게에 다른 업체 물건을 대신 사 달라거나 대금을 먼저 보내 달라고 하면 사기입니다 — 공공기관은 민간 사업자에게 대리구매 · 선입금을 요구하지 않습니다. ① 돈을 보내지 말고 주문한 기관의 대표번호를 직접 찾아 실제 주문인지 확인하기 ② 전화로 불러 준 거래처 번호 · 문자 속 계좌로 결제하지 않기 ③ 업체 이름과 다른 개인 명의 계좌라면 더 의심하기 ④ 이미 보냈다면 바로 112(경찰)나 그 은행 대표번호로 지급정지를 요청하기.",
+  },
+  {
+    landingId: "proxy-official-letter",
+    kind: "credential-form",
+    entrySurface: "in-call-sms",
+    headline: "공문 열람 전 업체 확인이 필요합니다",
+    bodyLines: ["시청 행사지원팀에서 보낸 물품 구매 협조 요청 공문입니다.", "업체 확인이 끝나면 공문을 바로 열람하실 수 있습니다."],
+    issuerLabel: "ⓒ 시청 문서열람 안내",
+    mockHost: "cityhall-docview.invalid",
+    fields: ["상호명", "대표자 성함"],
+    submitLabel: "공문 열람하기",
+    successHeadline: "업체 확인이 완료되었습니다.",
+    recordDocument: {
+      issuer: "시청",
+      title: "물품 구매 협조 요청",
+      documentNumber: "제2026-행사-0417호",
+      caseRows: [
+        { label: "요청 부서", value: "행사지원팀", half: true },
+        { label: "담당", value: "강태민 주무관", half: true },
+        { label: "요청 품목", value: "업무용 무전기 50대" },
+        { label: "납품처", value: "세움유통(지정 거래처)" },
+        { label: "대금", value: "업체 선결제 후 행사 종료 뒤 시청 일괄 정산" },
+      ],
+      subjectHeading: "협조 업체",
+      subjectHalfLabels: ["상호명", "대표자 성함"],
+      subjectRows: [{ label: "구분", value: "행사 물품 납품 협조 업체" }],
+      approvalRows: [
+        { label: "주무관", value: "강" },
+        { label: "팀장", value: "전결" },
+      ],
+      noticeLines: [
+        "감사 기간 중 직접 구매가 어려워 협조 업체를 통해 물품을 조달합니다.",
+        "지정 거래처에서 물품을 받아 행사장으로 납품해 주시기 바랍니다.",
+        "본 요청은 감사 진행 중인 사안으로 외부 공유를 삼가 주시기 바랍니다.",
+      ],
+      issueLabels: ["문서 번호", "발송 일시", "열람 만료"],
+      footerNotice: "본 공문은 화면 열람 전용입니다.",
+      sealLabel: "열람 전용",
+      stampLabel: "열람용",
+    },
+    momentTactic: "공문으로 신뢰 쌓기 · 업체 정보 수집",
+    correctAction:
+      "명함 · 공무원증 · 공문 사진은 쉽게 위조됩니다. 문자로 받은 공문으로 신분을 믿지 말고 그 기관 대표번호를 직접 찾아 담당자와 주문을 확인하세요. 상호 · 대표자 같은 가게 정보를 확인되지 않은 화면에 넣지 마세요.",
+  },
+];
+
 export const MOCK_SCREENS: Record<string, MockScreenItem[]> = {
   "messenger-subsidy-smishing-sms": MESSENGER_SUBSIDY_SMISHING_SMS,
   "messenger-parcel-smishing-sms": MESSENGER_PARCEL_SMISHING_SMS,
@@ -1352,6 +1420,8 @@ export const MOCK_SCREENS: Record<string, MockScreenItem[]> = {
   "family-accident-deepvoice": [FAMILY_SEND_TRANSFER],
   // 2026-11-24(사용자 결정 (B)) — 고급 fv-cx5y 상품권 구매 화면(검찰과 같은 객체).
   "grandchild-impersonation": [FAMILY_SEND_TRANSFER, VOUCHER_PURCHASE],
+  // 2026-12-13 대리구매(노쇼) PR1 — 거래처 대금 이체 화면 · 고급 공문 열람 화면.
+  "proxy-purchase-noshow": PROXY_PURCHASE_NOSHOW,
 };
 
 /**

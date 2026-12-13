@@ -1058,6 +1058,19 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 자산 보관",
     mockHost: "keep-account-send.invalid",
   },
+  // ⭐ 2026-12-13(대리구매(노쇼) PR1) — 거래처 대금 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
+  "proxy-supplier-transfer": {
+    headline: "결제하실 금액을 확인해 주세요",
+    bodyLines: ["문자로 받은 거래처 계좌가 채워져 있습니다."],
+    fields: [
+      { label: "받는 분 계좌", placeholder: "문자로 받은 계좌번호를 입력하세요", inputMode: "numeric", prefill: "account" },
+      { label: "결제할 금액", placeholder: "보내실 금액을 입력하세요", inputMode: "numeric", amount: true },
+    ],
+    submitLabel: "대금 보내기",
+    successHeadline: "물품 대금 송금을 마쳤습니다.",
+    issuerLabel: "ⓒ 모바일뱅킹 송금 요청 · 거래처",
+    mockHost: "seum-order-pay.invalid",
+  },
   // ⭐ 2026-11-07(Edge 시험 판 12) — 검찰 고급 상품권형의 구매 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일). 그리는 곳은 아래 `VoucherPurchaseMockup`
   // (이 표의 칸 라벨은 권종 · 수량 선택 줄의 이름이고, 입력 칸 대신 버튼으로 고른다).
   "voucher-purchase": {
@@ -1183,6 +1196,8 @@ const BANK_TRANSFER_LANDINGS: readonly string[] = [
   "family-send-transfer",
   // 2026-12-03(C6) — 남은 예금 보관 계좌 문자.
   "remaining-safe-transfer",
+  // 2026-12-13(대리구매(노쇼) PR1) — 거래처 대금 이체.
+  "proxy-supplier-transfer",
 ];
 
 /** ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면 landingId(서버 `mockScreens.ts` `VOUCHER_LANDINGS`와 같은 목록 — `mockScreenCopy.test.ts`). 정확 일치만(R8). */
