@@ -66,7 +66,7 @@ import {
 } from "../lib/landing/guideCopy";
 import type { MessengerSkin } from "../lib/messenger/detectSkin";
 // §101 추가 — 금액 검증 · 한글 단위 표기 · 필수 칸 안내(잎 모듈 · 상대 경로 — 렌더 하네스 관례).
-import { TRANSFER_LIMIT_NOTE, amountError, amountHint, balanceCapError, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
+import { TRANSFER_LIMIT_NOTE, amountDisplay, amountError, amountHint, balanceCapError, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
 import {
   BIRTHDATE_MASK,
   identityDisplayValue,
@@ -4095,9 +4095,14 @@ function CredentialFormMockup({
                     inputMode={field.format === "mobile" ? "tel" : field.format === "birthdate" ? "numeric" : field.inputMode}
                     maxLength={field.format ? identityMaxLength(field.format) : undefined}
                     autoComplete="off"
-                    value={values[field.label] ?? ""}
+                    value={field.amount ? amountDisplay(values[field.label] ?? "") : (values[field.label] ?? "")}
                     onChange={(event) => {
-                      const next = field.format ? sanitizeIdentityInput(field.format, event.target.value) : event.target.value;
+                      // D7(2026-12-13) — 금액 칸은 쉼표를 보이기만 하고 저장 값은 쉼표를 뺀 원래 입력(판정 무변경).
+                      const next = field.format
+                        ? sanitizeIdentityInput(field.format, event.target.value)
+                        : field.amount
+                          ? event.target.value.replace(/,/g, "")
+                          : event.target.value;
                       setValues((current) => ({ ...current, [field.label]: next }));
                       if (error) setErrors((current) => ({ ...current, [field.label]: "" }));
                     }}

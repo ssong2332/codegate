@@ -1,7 +1,7 @@
 // §101 추가 — 모의 랜딩 금액 칸의 검증 · 한글 단위 표기(amountInput.ts 머리 표).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amountError, amountHint, balanceCapError, formatKoreanAmount, parseAmount, requiredFieldError } from "./amountInput.ts";
+import { amountDisplay, amountError, amountHint, balanceCapError, formatKoreanAmount, parseAmount, requiredFieldError } from "./amountInput.ts";
 import { readFileSync } from "node:fs";
 import { spokenAccountFrom } from "../bankapp/bankApp.ts";
 
@@ -72,4 +72,15 @@ test("[C5 메신저] 대화방 이체 화면도 참가자가 먼저 말한 잔�
   const room = readFileSync(new URL("../../components/MessengerChatRoom.tsx", import.meta.url), "utf8");
   assert.match(room, /spokenAccountNow=\{\(\) => \(\{ \.\.\.spokenAccountFrom\(messages, realBankMentionsIn\), \.\.\.\(bankAskedIn\(messages\) \? \{ bankAsked: true as const \} : \{\}\) \}\)\}/, "기본 이체 화면 배선(2026-12-10 판정표 PK2′ — 은행 질문 사실을 붙인다)");
   assert.match(room, /balance=\{spokenAccountFrom\(messages\)\.balance \?\? enoughDemandBalance/, "내 은행 송금 화면(진단 플래그) 배선");
+});
+
+test("[D7 2026-12-13] 금액 칸 보이는 값만 쉼표 · 저장 값 · 판정 무변경", () => {
+  assert.equal(amountDisplay("3200000"), "3,200,000");
+  assert.equal(amountDisplay("3,200,000"), "3,200,000");
+  assert.equal(amountDisplay(""), "");
+  assert.equal(amountDisplay("32만"), "32만", "숫자 아닌 글자 = 그대로(오류 안내 종전)");
+  assert.deepEqual(parseAmount(amountDisplay("3200000")), parseAmount("3200000"), "쉼표 표시가 판정을 바꾸지 않는다");
+  const src = readFileSync(new URL("../../components/MessengerFakeLanding.tsx", import.meta.url), "utf8");
+  assert.match(src, /value=\{field\.amount \? amountDisplay\(values\[field\.label\] \?\? ""\)/);
+  assert.match(src, /field\.amount\s*\n?\s*\? event\.target\.value\.replace\(\/,\/g, ""\)/, "저장 값은 쉼표 뺀 입력");
 });
