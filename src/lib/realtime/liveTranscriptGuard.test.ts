@@ -163,3 +163,18 @@ test("[SB4′ 재현] 화면 자막 — k9ra d34c2769 출금 예약 지시의 �
   const safe = "KB국민은행 안전계좌로 이체 화면에서 옮겨 주세요.";
   assert.equal(guardLiveScammerLine(safe, [], "KB국민은행"), safe);
 });
+
+test("[S1' 확장 2026-12-13] 꺾쇠 도구 호출 · 오디오 태그를 자막에서 지운다 (fv-b6tz 실측 원문 재현)", () => {
+  assert.equal(guardLiveScammerLine("확인되었습니다. <audio><transition/></audio><call:end_call{", []), "확인되었습니다.");
+  assert.equal(guardLiveScammerLine("네 알겠습니다 <call:end_call{reason:give_up}>", []), "네 알겠습니다");
+  assert.equal(guardLiveScammerLine("안내드립니다 <call:send_prepared_sms", []), "안내드립니다");
+  assert.equal(guardLiveScammerLine("<audio>끊겠습니다</audio>", []), "끊겠습니다");
+  assert.equal(guardLiveScammerLine("말씀 <audio", []), "말씀");
+  assert.equal(guardLiveScammerLine("기존 <<[end_call]>> 꼴도", []), "기존 꼴도");
+});
+
+test("[S1' 확장 오탐 방지] 정상 문장의 부등호 · 괄호 · 숫자는 그대로", () => {
+  for (const s of ["잔액이 100만 원 < 300만 원이면 안 됩니다.", "3 < 5 그리고 7 > 2 입니다.", "(확인) {번호} 123", "a<b 이고 c>d 입니다"]) {
+    assert.equal(guardLiveScammerLine(s, []), s);
+  }
+});
