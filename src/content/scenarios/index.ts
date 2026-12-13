@@ -98,7 +98,7 @@ export const scenarios: Record<string, ScenarioDoc> = {
   [CARD_DELIVERY_CALL_SCENARIO_ID]: cardDeliveryCallScenario,
   [ASSET_PROTECTION_NOTICE_CALL_SCENARIO_ID]: assetProtectionNoticeCallScenario,
   [PROSECUTION_COOPERATION_CALL_SCENARIO_ID]: prosecutionCooperationCallScenario,
-  // 2026-12-13 대리구매(노쇼) PR1 — `rolloutPending`이라 목록에 보이지 않는다(PR4 실측 뒤 켠다).
+  // 2026-12-13 대리구매(노쇼) PR1 · PR4 실측 뒤 목록에 켬(`rolloutPending` 해제).
   [PROXY_PURCHASE_NOSHOW_SCENARIO_ID]: proxyPurchaseNoshowScenario,
 };
 

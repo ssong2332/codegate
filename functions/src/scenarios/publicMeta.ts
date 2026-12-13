@@ -356,7 +356,6 @@ export const proxyPurchaseNoshowScenario: ScenarioMeta = {
   voiceMode: "generic",
   callerLabel: "010-0526-3817",
   notChallengeable: true,
-  rolloutPending: true,
 };
 
 export const PUBLIC_SCENARIOS: Record<string, ScenarioMeta> = {

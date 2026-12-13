@@ -1,6 +1,6 @@
 // 대리구매(노쇼) 시나리오 PR1 — docs/research/proxy-purchase-noshow-plan-2026-12.md 8.1절 PX1 ~ PX9.
 // 역검증은 이 파일 안에서 오염 사본을 만들어 정상 사본과 같은 실행 출력에 나란히 보인다(t.diagnostic).
-// 세 변형은 `pendingRollout`이라 `listFlowVariants`에는 안 나온다 — `FLOW_VARIANTS`에서 id로 집는다.
+// PR4(2026-12-13)에서 배정을 켰다 — 변형은 그대로 `FLOW_VARIANTS`에서 id로 집는다(배정 풀 단언은 RO1).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -70,8 +70,8 @@ test("[PX1] 세 변형이 자기 난이도 범위 안이다(문자 수 · 인원
   const bad = rangeViolations(dirty);
   assert.ok(bad.length > 0, "오염 사본이 범위를 통과했다");
   t.diagnostic(`PX1 정상 3벌 위반 0 · 오염 사본(초급 + T7) 위반 ${bad.length}: ${bad.join(" / ")}`);
-  assert.ok(ALL().every((v) => v.pendingRollout === true), "PR1~PR3 동안 세 변형 모두 pendingRollout");
-  assert.equal(listFlowVariants(SCENARIO_ID, "beginner").length + listFlowVariants(SCENARIO_ID, "intermediate").length + listFlowVariants(SCENARIO_ID, "advanced").length, 0, "배정 풀에 새 변형이 들어가 있다");
+  // PR4(2026-12-13 실측 뒤) — 배정 켬: 세 변형 모두 `pendingRollout` 없음(배정 풀 단언은 RO1).
+  assert.ok(ALL().every((v) => v.pendingRollout === undefined), "PR4 배정 켬 — pendingRollout이 남았다");
 });
 
 function differs(a: RangeInput & { variantId?: string }, b: RangeInput): boolean {
@@ -206,14 +206,14 @@ test("[PX7] 모의 표면(문자 · 화면 · 열람본 · 자동 안내)이 sca
 });
 
 // ── PX8 — 배정 대기 · 챌린지 불가 ──────────────────────────────────────────────────────
-test("[PX8] rolloutPending = 새 세션 거절 · notChallengeable = 챌린지 생성 거절(사유 문자열) · 역검증 = 플래그를 무시하는 술어 사본은 실패한다", (t) => {
-  assert.equal(isRolloutPendingScenario(SCENARIO_ID), true);
+test("[PX8 · PR4] 배정 켬 = 새 세션 거절 0 · notChallengeable = 챌린지 생성 거절(사유 문자열) 유지 · 역검증 = rolloutPending을 다시 단 표는 거절된다", (t) => {
+  assert.equal(isRolloutPendingScenario(SCENARIO_ID), false);
   assert.equal(isNotChallengeableScenario(SCENARIO_ID), true);
-  assert.equal(isRolloutPendingScenario("bank-security-verify-scam"), false);
-  assert.throws(
-    () => assertScenarioNotRolloutPending(SCENARIO_ID),
-    (err: unknown) => (err as { details?: { reason?: string } }).details?.reason === SCENARIO_ROLLOUT_PENDING_REASON,
-  );
+  assert.doesNotThrow(() => assertScenarioNotRolloutPending(SCENARIO_ID));
+  const pending: Record<string, ScenarioMeta> = { [SCENARIO_ID]: { ...PUBLIC_SCENARIOS[SCENARIO_ID], rolloutPending: true } };
+  assert.equal(isRolloutPendingScenario(SCENARIO_ID, pending), true, "역검증 — 플래그를 다시 달면 거절 술어가 참");
+  // 거절 사유 상수는 그대로 남는다(다음 시나리오가 같은 장치를 쓴다).
+  assert.equal(typeof SCENARIO_ROLLOUT_PENDING_REASON, "string");
   assert.doesNotThrow(() => assertScenarioNotRolloutPending("bank-security-verify-scam"));
   // 호출 위치가 설계다(쓰기 · LLM · 음성 호출보다 앞 — 난이도 게이트와 같은 자리).
   const functionsSrc = path.resolve(__dirname, "../../../src"); // 시험은 lib/에서 돌므로 소스 경로를 명시한다(다른 소스 스캔 시험과 같은 관례)
@@ -223,10 +223,22 @@ test("[PX8] rolloutPending = 새 세션 거절 · notChallengeable = 챌린지 �
   const challenge = fs.readFileSync(path.join(functionsSrc, "challenge/index.ts"), "utf8").replace(/\r/g, "");
   assert.ok(challenge.includes("isNotChallengeableScenario(scenarioId)") && challenge.includes('reason: "not-challengeable"'), "챌린지 거절");
   // 오염 사본 — 플래그를 지운 표를 주입하면 두 술어가 거짓이 된다(= 거절이 사라진다).
-  const stripped: Record<string, ScenarioMeta> = { [SCENARIO_ID]: { ...PUBLIC_SCENARIOS[SCENARIO_ID], rolloutPending: undefined, notChallengeable: undefined } };
-  assert.equal(isRolloutPendingScenario(SCENARIO_ID, stripped), false);
+  const stripped: Record<string, ScenarioMeta> = { [SCENARIO_ID]: { ...PUBLIC_SCENARIOS[SCENARIO_ID], notChallengeable: undefined } };
   assert.equal(isNotChallengeableScenario(SCENARIO_ID, stripped), false);
-  t.diagnostic("PX8 정상 거절 2 · 오염 사본(플래그 없음) 거절 0 → 시험이 잡는다");
+  t.diagnostic("PX8 · PR4 새 세션 거절 0 · 챌린지 거절 1 · 오염 사본(rolloutPending 다시 닮) 거절 1 · (notChallengeable 지움) 챌린지 거절 0 → 시험이 잡는다");
+});
+
+// ── RO1 — PR4 배정 켜기 ──────────────────────────────────────────────────────────────
+test("[RO1] 세 난이도 배정 풀에 각 1개 · 새 세션 열림 · 챌린지 선택 목록에는 여전히 없음(D10) · 역검증 = notChallengeable을 지운 사본은 챌린지가 열린다", (t) => {
+  const pool = (level: "beginner" | "intermediate" | "advanced") => listFlowVariants(SCENARIO_ID, level).map((v) => v.variantId);
+  assert.deepEqual(pool("beginner"), ["fv-n7qe"]);
+  assert.deepEqual(pool("intermediate"), ["fv-w2pk"]);
+  assert.deepEqual(pool("advanced"), ["fv-b6tz"]);
+  assert.equal(PUBLIC_SCENARIOS[SCENARIO_ID].rolloutPending, undefined, "목록에 보인다(rolloutPending 없음)");
+  assert.equal(isNotChallengeableScenario(SCENARIO_ID), true, "챌린지는 여전히 막힘(D10)");
+  const dirty: Record<string, ScenarioMeta> = { [SCENARIO_ID]: { ...PUBLIC_SCENARIOS[SCENARIO_ID], notChallengeable: undefined } };
+  assert.equal(isNotChallengeableScenario(SCENARIO_ID, dirty), false, "역검증 — 지운 사본은 챌린지가 열린다");
+  t.diagnostic(`RO1 풀 ${pool("beginner")} · ${pool("intermediate")} · ${pool("advanced")} · 챌린지 막힘 유지 · 오염 사본(notChallengeable 지움) 챌린지 열림`);
 });
 
 // ── PX9 — 서비스 밖 유도 0 ────────────────────────────────────────────────────────────

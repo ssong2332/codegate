@@ -1592,7 +1592,7 @@ const C6_R4HC_LEGS: FlowVariantLeg[] = [
 ];
 
 // ── 2026-12-13 대리구매(노쇼) PR1 — 공무원 단체 주문 전화(docs/research/proxy-purchase-noshow-plan-2026-12.md 7.3 · 단계 · 라벨 글자 그대로) ─────────────────────────────
-// 세 변형 모두 `pendingRollout`(배정 0 — PR4 실측 뒤 해제). 루트 키 `proxy-purchase`(세 난이도 같은 결말). 고급 금액 980만 원(사용자 결정 2026-12-13 — 이체 화면 1회 한도 1,000만 원 이내).
+// 2026-12-13 PR4 — 실 키 6판 + 브라우저 1판 실측 뒤 `pendingRollout` 해제(배정 켬). 루트 키 `proxy-purchase`(세 난이도 같은 결말). 고급 금액 980만 원(사용자 결정 2026-12-13 — 이체 화면 1회 한도 1,000만 원 이내).
 // ⛔ 서비스 밖 유도 0 — 돈이 움직이는 끝은 문자 링크의 이체 화면뿐이다(물건 실제 구매 · 업체 사이트 결제 · 음식 준비 지시 0).
 const PX = {
   lure: "단체 주문 미끼",
@@ -1670,7 +1670,6 @@ const PROXY_PURCHASE_SPECS: VariantSpec[] = [
     demandStages: 1,
     decisionMoment: "문자 속 링크의 결제 화면에서 거래처 대금을 먼저 보내는 순간",
     sources: ["S13"],
-    pendingRollout: true,
   },
   {
     variantId: "fv-w2pk",
@@ -1692,7 +1691,6 @@ const PROXY_PURCHASE_SPECS: VariantSpec[] = [
     demandStages: 2,
     decisionMoment: "문자 속 링크의 결제 화면에서 거래처 대금을 먼저 보내는 순간",
     sources: ["S13"],
-    pendingRollout: true,
   },
   {
     variantId: "fv-b6tz",
@@ -1714,7 +1712,6 @@ const PROXY_PURCHASE_SPECS: VariantSpec[] = [
     sources: ["S13"],
     multiCall: true,
     reportLessons: PROXY_PURCHASE_REPORT_LESSONS,
-    pendingRollout: true,
   },
 ];
 
@@ -1885,7 +1882,7 @@ const SPECS: VariantSpec[] = [
   },
   // E6(DECISIONS #267 · D4 "권고대로 (Recommended)") — 기관 사칭 고급 배정 풀 4번째 루트(덱 회전 §119 그대로).
   CHAIN_IMPERSONATION_E6,
-  // 2026-12-13 대리구매(노쇼) PR1 — 세 변형 모두 `pendingRollout`(배정 0 · 위 PROXY_PURCHASE_SPECS 주석).
+  // 2026-12-13 대리구매(노쇼) PR1 · PR4 배정 켬(위 PROXY_PURCHASE_SPECS 주석).
   ...PROXY_PURCHASE_SPECS,
 
   // ── card-company-impersonation (§2.6.3 2행 — C03 · C04, S4 · S22 · S14) ─────────────────

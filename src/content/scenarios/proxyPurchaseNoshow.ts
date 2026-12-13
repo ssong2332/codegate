@@ -21,6 +21,4 @@ export const proxyPurchaseNoshowScenario: ScenarioDoc = {
   voiceMode: "generic",
   callerLabel: "010-0526-3817",
   notChallengeable: true,
-  // PR1~PR3 동안 목록 · 새 세션을 막는다(서버 `rolloutPending`과 같은 값). PR4에서 지운다.
-  rolloutPending: true,
 };
