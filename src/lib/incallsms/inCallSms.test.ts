@@ -17,8 +17,18 @@ import {
   threadHeaderLabel,
   sameSenderNumber,
   senderNumberOf,
+  isWebSentSender,
+  WEB_SENT_PREFIX,
   type InCallSmsView,
 } from "./inCallSms.ts";
+
+test("[실제 유사도 2026-12-13] 기관 · 회사 번호 문자 = 맨 앞 [Web발신] · 개인 010 = 없음 · 말풍선 배선", () => {
+  assert.equal(WEB_SENT_PREFIX, "[Web발신]");
+  for (const label of ["02-0731-5402 (자산보호 안내)", "070-0438-9172", "044-0821-6390", "032-0617-4429"]) assert.equal(isWebSentSender(label), true, label);
+  for (const label of ["010-0447-8815", " 010-1038-4472"]) assert.equal(isWebSentSender(label), false, label);
+  const overlay = readFileSync(new URL("../../components/InCallSmsOverlay.tsx", import.meta.url), "utf8");
+  assert.match(overlay, /\{isWebSentSender\(sms\.senderLabel\) && `\$\{WEB_SENT_PREFIX\}\\n`\}/, "말풍선 본문 앞에 표시 줄");
+});
 
 // T191(문자 도달 조건) — `pickDueInCallSms`(고정 턴 발송) 테스트 5건은 함수 폐기와 함께 지웠다. 대체 판정은
 // 서버 `functions/src/inCallSms/__tests__/smsGate.test.ts`, 화면 쪽 백스톱 질의 규칙은 `src/lib/realtime/toolWindow.test.ts`.

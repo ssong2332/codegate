@@ -1,7 +1,7 @@
 // 2026-12-13 금감원 소비자경보(과태료 고지 스미싱 신종 수법) — 외화 결제창 통화 단위 착시 훈련 화면의 문구 · 단계 판정(순수 모듈).
 //
 // 흐름(본인 확인 제출 뒤 · 모두 화면 안 로컬 — 서버 · 저장소로 가는 값 0):
-//   과태료 내역(15,000원) → 결제창(큰 글씨 "AED 15,000" · 작은 글씨 통화 줄) → 카드 번호 → 카드 비밀번호 → 끝.
+//   과태료 내역(15,000원) → 결제창(큰 글씨 "AED 15,000" · 작은 글씨 통화 줄 · 결제 수단 · 약관 동의) → 카드 번호 → 유효기간 → CVC → 카드 비밀번호 → 승인 내역.
 // 속은 순간 기록은 종전 그대로 본인 확인 제출 한 번이다(`MessengerFakeLanding` `finishSubmit`) — 이 모듈은 그 뒤 화면만 정한다.
 // ⛔ 카드 번호 · 비밀번호는 입력 칸이 없다 — 간편 비밀번호 키패드(`BankAuthSheet`)처럼 숫자 버튼을 누른 **개수**만 센다(값을 어디에도 두지 않는다).
 // ⛔ 실존 사이트 · 카드사 · 결제대행 이름 0 · 환율 계산값(원화 환산 금액)은 화면에 없다(그것을 보여 주면 착시가 아니다 — 환산은 리포트 교육점이 말한다).
@@ -13,15 +13,27 @@ export const FX_CHECKOUT_LANDING_ID = "parcel-redelivery";
 /** 과태료 숫자(원화 표기와 결제창 표기가 같은 글자 — 통화 단위만 다르다). */
 export const FX_FINE_AMOUNT_DIGITS = "15,000";
 
+// 2026-12-13 실제 유사도 점검(docs/research/realism-audit-screens-2026-12.md) — 실제 과태료 고지서 · 결제창처럼 정보 밀도를 올렸다:
+// 고지 번호 · 위반 일시 · 위반 장소 · 가산금 · 실제 날짜 납부 기한 · 단계 표시 · 결제 수단 · 약관 동의 · 유효기간 · CVC · 승인 내역.
+// ⛔ 날짜는 화면을 연 기기 시각으로만 만든다(`fxBillDates`) · 참가자 입력(이름 · 차량 번호)은 다시 보이지 않는다(G255).
 export const FX_CHECKOUT_COPY = {
+  steps: ["고지 확인", "결제 정보", "결제 완료"] as readonly string[],
   bill: {
     headline: "과태료 부과 내역을 확인해 주세요",
+    // 위반 일시 · 납부 기한 값은 `fxBillDates`가 채운다(아래 표의 "" 자리).
     rows: [
-      ["위반 내용", "신호 위반"],
+      ["고지 번호", "제 26-418-237 호"],
+      ["위반 일시", ""],
+      ["위반 장소", "누리달시 별무리로 교차로"],
+      ["위반 내용", "신호 위반(승용차)"],
       ["부과 기관", "경찰청"],
       ["과태료", `${FX_FINE_AMOUNT_DIGITS}원`],
-      ["납부 기한", "기한 안에 납부해 주세요"],
+      ["가산금", "0원"],
+      ["납부 기한", ""],
     ] as readonly (readonly [string, string])[],
+    totalLabel: "납부하실 금액",
+    total: `${FX_FINE_AMOUNT_DIGITS}원`,
+    note: "납부 기한이 지나면 가산금 3%가 더해집니다.",
     action: "납부하기",
   },
   checkout: {
@@ -31,16 +43,55 @@ export const FX_CHECKOUT_COPY = {
     amount: `AED ${FX_FINE_AMOUNT_DIGITS}`,
     // 실제 사기 화면처럼 통화 단위는 있지만 눈에 띄지 않는 작은 회색 줄에 둔다(착시 훈련 — 찾아 읽으면 보인다).
     currencyLine: "결제 통화 AED · 해외 카드 결제",
+    methodLabel: "결제 수단",
+    methods: [
+      { label: "신용 · 체크카드", available: true },
+      { label: "계좌 이체", available: false },
+    ] as readonly { label: string; available: boolean }[],
+    unavailableNote: "일시 중지",
+    agree: "결제 대행 서비스 약관 및 개인정보 제공에 모두 동의합니다.",
     action: "결제하기",
   },
   card: { headline: "카드 번호를 눌러 주세요", label: "카드 번호", length: 16 },
+  expiry: { headline: "카드 유효기간을 눌러 주세요", label: "유효기간(월 · 년 4자리)", length: 4 },
+  cvc: { headline: "카드 뒷면 CVC 번호를 눌러 주세요", label: "CVC 3자리", length: 3 },
   pin: { headline: "카드 비밀번호 앞 2자리를 눌러 주세요", label: "카드 비밀번호 앞 2자리", length: 2 },
-  done: { headline: "납부가 접수되었습니다." },
+  done: {
+    headline: "납부가 접수되었습니다.",
+    rows: [
+      ["승인 번호", "482-173"],
+      ["결제 금액", `AED ${FX_FINE_AMOUNT_DIGITS}`],
+      ["결제 수단", "신용 · 체크카드"],
+    ] as readonly (readonly [string, string])[],
+  },
 } as const;
 
-export type FxStage = "bill" | "checkout" | "card" | "pin" | "done";
+export type FxStage = "bill" | "checkout" | "card" | "expiry" | "cvc" | "pin" | "done";
 
-const FX_ORDER: readonly FxStage[] = ["bill", "checkout", "card", "pin", "done"];
+const FX_ORDER: readonly FxStage[] = ["bill", "checkout", "card", "expiry", "cvc", "pin", "done"];
+
+/** 단계 표시 칸(0 = 고지 확인 · 1 = 결제 정보 · 2 = 결제 완료). */
+export function fxStepIndex(stage: FxStage): number {
+  return stage === "bill" ? 0 : stage === "done" ? 2 : 1;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const md = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일`;
+
+/** 위반 일시(연 기기 시각 11일 전 · 오후 고정 시각) · 납부 기한(7일 뒤). 연도 숫자 0(긴 숫자열 0). */
+export function fxBillDates(now: Date): { violatedAt: string; dueDate: string } {
+  const violated = new Date(now.getTime() - 11 * 86_400_000);
+  const due = new Date(now.getTime() + 7 * 86_400_000);
+  return { violatedAt: `${md(violated)} ${pad2(14)}:${pad2(37)}`, dueDate: `${md(due)}까지` };
+}
+
+/** 표의 "" 자리를 날짜로 채운 고지 내역 행. */
+export function fxBillRows(now: Date): (readonly [string, string])[] {
+  const { violatedAt, dueDate } = fxBillDates(now);
+  return FX_CHECKOUT_COPY.bill.rows.map(([label, value]) =>
+    label === "위반 일시" ? [label, violatedAt] : label === "납부 기한" ? [label, dueDate] : [label, value],
+  );
+}
 
 /** 다음 화면(끝에서는 그대로 · 되돌아가지 않는다). */
 export function fxNextStage(stage: FxStage): FxStage {

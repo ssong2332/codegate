@@ -46,6 +46,16 @@ export function splitBodyAtDialNumber(body: string, dialNumber: string | undefin
   return { before: body.slice(0, at), number: dialNumber, after: body.slice(at + dialNumber.length) };
 }
 
+/**
+ * 2026-12-13 실제 유사도 점검 — 인터넷으로 보낸 문자는 통신사가 본문 맨 앞에 `[Web발신]`을 붙인다(2014-07 과기정통부 도입 · 제거 불가 —
+ * docs/research/realism-audit-screens-2026-12.md). 기관 · 회사 번호(02 · 070 · 044 …)는 웹 발송, 개인 휴대폰(010)은 폰에서 보낸 문자라 붙지 않는다.
+ * 표시 전용(본문 · 인증번호 판정 입력 무변경).
+ */
+export const WEB_SENT_PREFIX = "[Web발신]";
+export function isWebSentSender(senderLabel: string): boolean {
+  return !senderLabel.trim().startsWith("010");
+}
+
 /** §101 추가 · D-115 — 이 문자의 수취 계좌 표기("{은행명} {계좌번호}"). 둘 중 하나라도 없으면 미리 채우지 않는다. */
 /** ⭐ P2(X6) — 훈련용 이체 화면의 미리 채움(받는 분 · 은행 · 금액). 은행명이 없으면(옛 문서) 미리 채우지 않는다. */
 export function prefilledTransferOf(

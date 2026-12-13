@@ -35,7 +35,9 @@ import {
   formatSmsClock,
   groupSmsThreads,
   initialThreadNumber,
+  isWebSentSender,
   needsTimeSeparator,
+  WEB_SENT_PREFIX,
   prefilledAccountOf,
   prefilledTransferOf,
   spellOutOtp,
@@ -731,6 +733,7 @@ export default function InCallSmsOverlay({
                             }}
                           >
                             <p className="whitespace-pre-line break-words text-[17px] leading-[1.45]">
+                              {isWebSentSender(sms.senderLabel) && `${WEB_SENT_PREFIX}\n`}
                               {otpSplit ? (
                                 <>
                                   {otpSplit.before}
