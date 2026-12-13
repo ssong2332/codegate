@@ -309,6 +309,18 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
   assert.ok(differ.indexOf("업무처리 확인센터") === differ.indexOf("업무처리 확인 앱") + 1, "만든 곳 줄 = 앱 이름 바로 아래");
 });
 
+test("[D3 2026-12-13] 설치 7화면 — 소개 → 출처를 알 수 없는 앱 허용 → 설치 → 권한 허용 · 속은 순간 기록은 권한 허용 버튼 하나 그대로", () => {
+  assert.equal(Object.keys(INSTALL_APP_NAMES).length, 7);
+  const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const start = src.indexOf("function AppInstallMockup(");
+  const body = src.slice(start, src.indexOf("\nfunction ", start + 10));
+  assert.match(body, /onClick=\{\(\) => setPhase\("unknownSources"\)\}[^]*?설치 진행하기/, "소개의 설치 버튼 → 허용 단계");
+  assert.match(body, /disabled=\{!unknownAllowed\}\s*onClick=\{\(\) => setPhase\("installing"\)\}/, "허용을 켜야 설치로");
+  assert.equal((body.match(/onConsent\?\.\(\)/g) ?? []).length, 1, "응낙 콜백은 한 곳");
+  assert.match(body, /const handleConsent = \(\) => \{[^}]*onConsent\?\.\(\);/, "그 한 곳 = 권한 허용 버튼의 handleConsent");
+  assert.equal(body.slice(body.indexOf('phase === "unknownSources"'), body.indexOf('phase === "installing"')).includes("onConsent"), false, "허용 단계에 기록 0");
+});
+
 test("[GS3] 앱 이름 표 = 설치 화면 표와 같은 키 · 각 이름은 그 화면 제목에 이미 있는 글자", () => {
   const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
   const start = file.indexOf("const INSTALL_LANDING_COPY");
