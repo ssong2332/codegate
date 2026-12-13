@@ -107,7 +107,8 @@ test("[C4] 화면 카탈로그 · 화면 행동 · 예약 · 보류 실시간 �
     assert.equal(item.kind, "credential-form");
     assert.equal(item.entrySurface, "in-call-sms");
     assert.ok(item.headline.includes("출금 예약"));
-    assert.ok(item.issuerLabel.includes("모바일뱅킹"), "머리띠 = 내 은행 모바일뱅킹(꼬리말 발급처도 은행 앱)");
+    // 2026-12-13 사용자 결정 D4 — 꼬리말 ⓒ 줄 = 가상 출금예약센터 이름(종전 내부 라벨 "모바일뱅킹 출금 예약 · 예탁" 등 0). 머리띠 = 내 은행 앱 이름(클라).
+    assert.ok(item.issuerLabel.includes("출금예약센터") && !item.issuerLabel.includes(" · "), `ⓒ 줄 가상 이름: ${item.issuerLabel}`);
     assert.equal(screenKindOf(route.scenarioId, route.landingId), "form", "계좌 문자가 열어도 이체가 아니다");
     const facts = inCallScreenFacts(route.scenarioId, [{ smsId: route.smsId, fakeLandingId: route.landingId, userTurnsAtArrival: 3 }], []);
     assert.deepEqual(planScreenAction({ applies: true, facts, currentUserText: "네, 예약했어요." }), { kind: "form", instruction: SCREEN_NOT_DONE_INSTRUCTION.form });

@@ -65,6 +65,15 @@ export function amountError(raw: string): string | undefined {
   return undefined;
 }
 
+/**
+ * 2026-12-13 사용자 결정 D7 — 금액 칸 **보이는 값만** 천 단위 쉼표("3200000" → "3,200,000"). 저장 값은 숫자만 그대로
+ * (`parseAmount`가 쉼표를 지우므로 검증 · 한도 · 요구액 비교 결과 무변경). 숫자 아닌 글자가 섞이면 그대로 둔다(오류 안내는 종전).
+ */
+export function amountDisplay(raw: string): string {
+  const digits = raw.replace(/,/g, "");
+  return /^\d+$/.test(digits) ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",") : raw;
+}
+
 /** 금액 칸 아래 보조 표기(통과하는 입력에만). */
 export function amountHint(raw: string): string | undefined {
   const parsed = parseAmount(raw);

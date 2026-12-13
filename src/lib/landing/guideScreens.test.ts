@@ -23,6 +23,7 @@ import {
   footerLines,
   guideFormFamilyOf,
   guidePalette,
+  siteSkinFor,
   type GuideFamilyId,
   type SiteFamilyId,
 } from "./siteSkins.ts";
@@ -171,7 +172,8 @@ test("[GS2] 판정표 G1 ~ G4 · G6 — 16화면은 계열 바탕 · 진행 막�
     assert.ok(markup.includes(bgOf(skin.accent)), `${item.row} ${id}: 진행 막대 = 사이트 색 ${skin.accent}`);
     assert.ok(markup.includes(bgOf(skin.headerBg)), `${item.row} ${id}: 머리 바탕 ${skin.headerBg}`);
     assert.ok(markup.includes(bgOf(skin.footerBg)) && markup.includes("<footer"), `${item.row} ${id}: 꼬리말`);
-    for (const line of footerLines(skin.footer!)) assert.ok(text.includes(line), `${item.row} ${id}: 꼬리말 줄 "${line}"`);
+    // D6 — 기관 사이트는 사이트별 꼬리말(`siteSkinFor`) · 나머지는 계열 꼬리말 그대로
+    for (const line of footerLines(siteSkinFor(id)!.footer!)) assert.ok(text.includes(line), `${item.row} ${id}: 꼬리말 줄 "${line}"`);
     assert.ok(text.split("\n").includes(item.copyright), `${item.row} ${id}: ⓒ 줄 "${item.copyright}"`);
     assert.equal(text.split("\n").filter((line) => line === item.copyright).length, 1, `${item.row} ${id}: ⓒ 줄은 한 번`);
     assert.equal(markup.includes(bgOf(OLD_BAR)), false, `${item.row} ${id}: 종전 남색 머리띠 · 진행 막대가 남았다`);
@@ -306,6 +308,22 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
   const differ = renderLandingScreen(install("subsidy-install")).text.split("\n");
   assert.ok(differ.indexOf("업무처리 확인센터") === differ.indexOf("업무처리 확인 앱") + 1, "만든 곳 줄 = 앱 이름 바로 아래");
 });
+
+test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나라 · 기관 이름 0) · 기관 밖 계열엔 없음", () => {
+  const line = "이 누리집은 공식 전자정부 누리집입니다.";
+  let agencyRows = 0;
+  for (const item of GUIDE_ROWS) {
+    const { text } = renderLandingScreen(item.props);
+    const has = text.split("\n").includes(line);
+    if (item.family === "agency" || item.family === "agency-transfer") {
+      agencyRows += 1;
+      assert.ok(has, `${String(item.props.landingId)}: 안내 줄`);
+    } else assert.equal(has, false, `${String(item.props.landingId)}: 기관 밖엔 안내 줄 0`);
+  }
+  assert.ok(agencyRows > 0);
+  assert.equal(/대한민국|태극|정부24/.test(line), false);
+});
+
 
 test("[GS3] 앱 이름 표 = 설치 화면 표와 같은 키 · 각 이름은 그 화면 제목에 이미 있는 글자", () => {
   const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");

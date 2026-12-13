@@ -40,6 +40,7 @@ import { TRAINING_SCREEN_THEME } from "../lib/phone/deviceTheme";
 import {
   PURCHASE_SITE_TOKENS,
   SITE_SKINS,
+  AGENCY_SITE_FOOTERS,
   footerLines,
   purchaseFamilyOf,
   purchasePalette,
@@ -65,7 +66,7 @@ import {
 } from "../lib/landing/guideCopy";
 import type { MessengerSkin } from "../lib/messenger/detectSkin";
 // §101 추가 — 금액 검증 · 한글 단위 표기 · 필수 칸 안내(잎 모듈 · 상대 경로 — 렌더 하네스 관례).
-import { TRANSFER_LIMIT_NOTE, amountError, amountHint, balanceCapError, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
+import { TRANSFER_LIMIT_NOTE, amountDisplay, amountError, amountHint, balanceCapError, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
 import {
   BIRTHDATE_MASK,
   identityDisplayValue,
@@ -1146,7 +1147,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "예탁금 출금 예약하기",
     successHeadline: "출금 예약이 접수되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 출금 예약 · 예탁",
+    issuerLabel: "ⓒ 미리찾기 출금예약센터",
     mockHost: "deposit-reserve.invalid",
   },
   "asset-cash-withdraw": {
@@ -1158,7 +1159,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "보관 자산 출금 예약하기",
     successHeadline: "보관 자산 출금 예약이 접수되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 출금 예약 · 보관",
+    issuerLabel: "ⓒ 자산보관 출금예약센터",
     mockHost: "custody-reserve.invalid",
   },
   // ⭐ 2026-11-24(페르소나 점검 N1) — 대환대출 고급 현금 상환형(fv-r4hc) 출금 예약 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1171,7 +1172,7 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     ],
     submitLabel: "상환금 출금 예약하기",
     successHeadline: "상환금 출금 예약이 접수되었습니다.",
-    issuerLabel: "ⓒ 모바일뱅킹 출금 예약 · 상환",
+    issuerLabel: "ⓒ 대출상환 출금예약센터",
     mockHost: "repay-reserve.invalid",
   },
   // ⭐ P2-d(X6) — 환급 처리 수수료 이체 화면(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
@@ -1486,11 +1487,12 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
   }
   // ⭐ PR-4 — 안내 계열 마크(시안 A · D2 · B · C · H). 실제 휘장 · 상표 0 — 선 · 면 도형만.
   if (skin.logoMark === "scale" || skin.logoMark === "shield") {
+    // 2026-12-13 사용자 결정 D2 — 관공서 엠블럼처럼 보이게 원형 마크를 이중 테 인장으로 다듬었다(가상 도형 · 태극 · 실제 휘장과 닮지 않게 색 하나 · 선만).
     return (
       <span
         aria-hidden="true"
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-        style={{ backgroundColor: skin.accent, color: skin.buttonText }}
+        style={{ backgroundColor: skin.accent, color: skin.buttonText, boxShadow: `0 0 0 2px ${skin.headerBg}, 0 0 0 3.5px ${skin.accent}` }}
       >
         {skin.logoMark === "shield" ? (
           <PhoneIcon name="shield" size={20} />
@@ -1541,9 +1543,16 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
  * ⭐ PR-4 G1 — 관공서 누리집 머리(시안 A): 맨 위 짙은 띠 → 원형 엠블럼 + 명조 기관명(+ 작은 줄) → 굵은 밑줄 → (있으면) 두 칸 단계.
  * ⚠️ 기관명은 **한 줄 텍스트 노드**(렌더 게이트 [T190]). 띠 · 작은 줄 · 단계는 표(`AGENCY_SITE_COPY`)에 있는 id만.
  */
+const GOV_BANNER = { line: "이 누리집은 공식 전자정부 누리집입니다.", bg: "#F1F3F6", text: "#3F4651" } as const;
+
 function AgencySiteHeader({ skin, name, copy, activeStep }: { skin: SiteSkin; name: string; copy?: AgencySiteCopy; activeStep: 0 | 1 }) {
   return (
     <div className="shrink-0" style={{ backgroundColor: skin.headerBg }}>
+      {/* 2026-12-13 사용자 결정 D2 — 관공서 누리집 맨 위 공통 안내 줄 모양(실제 문장의 꼴만 · 기관 · 나라 이름 0 · 태극 대신 가상 원형 점). */}
+      <p className="flex items-center gap-1.5 px-4 py-1 text-[11px]" style={{ backgroundColor: GOV_BANNER.bg, color: GOV_BANNER.text }}>
+        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${skin.accent}` }} />
+        {GOV_BANNER.line}
+      </p>
       {copy && skin.band && (
         <p className="px-4 py-1.5 text-[12px]" style={{ backgroundColor: skin.band.bg, color: skin.band.text }}>
           {copy.band}
@@ -3419,7 +3428,9 @@ function CredentialFormMockup({
   const guideFamily = guideFormFamilyOf(landingId);
   // G5′(사용자 결정 2026-11-08 (가)) — 이체 화면은 **첫 화면(계좌 · 금액 입력)만** 사이트다. 확인 → 인증 → 영수증은 종전 '{내 은행} 모바일뱅킹' 머리띠 · 색(N2).
   const siteStage = guideFamily !== undefined && !(bankTransfer && (submitted || bankStage !== "form"));
-  const site = siteStage && guideFamily ? SITE_SKINS[guideFamily] : undefined;
+  // D6(2026-12-13) — 기관 사이트는 사이트별 가상 꼬리말.
+  const siteOwnFooter = landingId && Object.prototype.hasOwnProperty.call(AGENCY_SITE_FOOTERS, landingId) ? AGENCY_SITE_FOOTERS[landingId] : undefined;
+  const site = siteStage && guideFamily ? (siteOwnFooter ? { ...SITE_SKINS[guideFamily], footer: siteOwnFooter } : SITE_SKINS[guideFamily]) : undefined;
   const page =
     site && guideFamily
       ? { ...LANDING_PAGE_TOKENS, ...(guideFamily === "loan" ? purchasePalette("loan") : guidePalette(guideFamily)) }
@@ -4092,10 +4103,12 @@ function CredentialFormMockup({
                     inputMode={field.format === "mobile" ? "tel" : field.format === "birthdate" ? "numeric" : field.inputMode}
                     maxLength={field.format ? identityMaxLength(field.format) : undefined}
                     autoComplete="off"
-                    value={values[field.label] ?? ""}
+                    value={field.amount ? amountDisplay(values[field.label] ?? "") : (values[field.label] ?? "")}
                     onChange={(event) => {
                       const next = field.format ? sanitizeIdentityInput(field.format, event.target.value) : event.target.value;
-                      setValues((current) => ({ ...current, [field.label]: next }));
+                      // D7(2026-12-13) — 금액 칸은 쉼표를 보이기만 하고 저장 값은 쉼표를 뺀 원래 입력(판정 무변경).
+                      const stored = field.amount ? next.replace(/,/g, "") : next;
+                      setValues((current) => ({ ...current, [field.label]: stored }));
                       if (error) setErrors((current) => ({ ...current, [field.label]: "" }));
                     }}
                     placeholder={field.format === "birthdate" ? BIRTHDATE_PLACEHOLDER : field.placeholder}

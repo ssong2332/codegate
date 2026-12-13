@@ -160,6 +160,22 @@ test("[PR-2 꼬리말] 사업자번호 · 전화 · 신고번호 · 주소 · �
   t.diagnostic(`[PR-2 꼬리말] 9벌 · 사업자번호 ${numbers.length} · 전화 ${phones.length} · 저장소 다른 번호 ${elsewhere.size}개와 겹침 0`);
 });
 
+test("[D6 2026-12-13] 기관형 · 기관 이체형 사이트 13곳은 사이트마다 다른 꼬리말 · 실재 불가 규칙 · 계열 꼬리말과도 안 겹침", () => {
+  const elsewhere = phonesElsewhere();
+  const agencyIds = Object.entries(SITE_FAMILY_BY_LANDING).filter(([, f]) => f === "agency" || f === "agency-transfer").map(([id]) => id);
+  assert.equal(agencyIds.length, 13);
+  const own = agencyIds.map((id) => siteSkinFor(id)!.footer!);
+  assert.ok(own.every((f) => f !== SITE_SKINS.agency.footer && f !== SITE_SKINS["agency-transfer"].footer), "사이트별 꼬리말이 빠진 기관 사이트가 있다");
+  // 저장소 번호 수집은 siteSkins.ts를 빼므로 이 13개 번호끼리의 겹침은 아래 고유성으로 본다.
+  assert.deepEqual(own.flatMap((f) => footerViolations(f, elsewhere)), []);
+  const family = Object.values(SITE_SKINS).flatMap((s) => (s.footer ? [s.footer] : []));
+  for (const key of ["phone", "businessNumber", "address"] as const) {
+    const all = [...own, ...family].flatMap((f) => (f[key] ? [f[key]] : []));
+    assert.equal(new Set(all).size, all.length, `${key}가 겹친다`);
+  }
+  assert.equal(siteSkinFor("gold-buy")!.footer, SITE_SKINS.gold.footer, "기관 밖 계열은 종전 꼬리말 그대로");
+});
+
 test("[PR-2 꼬리말 역검증] 실재 형식 값을 넣은 사본은 규칙마다 실패한다", () => {
   const elsewhere = phonesElsewhere();
   const base = SITE_SKINS.gold.footer!;

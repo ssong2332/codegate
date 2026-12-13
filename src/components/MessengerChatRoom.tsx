@@ -41,6 +41,7 @@ import {
 } from "@/lib/api";
 import { resolveTransitionNow, scenarios, type ScenarioDoc } from "@/content/scenarios";
 import { detectDeviceSkin, type MessengerSkin } from "@/lib/messenger/detectSkin";
+import { WEB_SENT_PREFIX, isWebSentSender } from "@/lib/incallsms";
 // T190-6(docs/Architecture.md §74.5 · 표 K · UX-022 v1.33) — 통화·문자함과 **같은 해석 함수**(한 세션 = 한 스킨).
 import {
   DEVICE_SKIN_STORAGE_KEY,
@@ -1136,6 +1137,8 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
                   className="max-w-[80%] whitespace-pre-line break-words px-[13px] py-[9px] text-[17px] leading-[1.45]"
                   style={smsBubbleStyle(message.role, messengerSkin)}
                 >
+                  {/* 2026-12-13 사용자 결정 D9 — 문자형 대화방도 웹 발송 번호가 보낸 문자는 맨 앞에 `[Web발신]`(개인 010 = 없음 · 표시 전용). */}
+                  {message.role === "scammer" && isWebSentSender(peerName) && `${WEB_SENT_PREFIX}\n`}
                   {message.text}
                 </span>
               )
