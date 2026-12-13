@@ -42,3 +42,22 @@ test("[SB4 역검증] SB4 단계를 끈 거르기는 k9ra 문장에 세션 은�
   assert.ok(off.includes(KB), "SB4 없으면 재현(수정 전 동작)");
   assert.ok(!guardLiveScammerLine(K9RA, [], KB).includes(KB));
 });
+
+// 판정표 SB4′(2026-12-13 사용자 결정 '가') — 참가자에게 화면 · 출금을 지시하는 문장의 세션 은행도 "고객님 은행".
+// k9ra d34c2769 23:43:01 자막 원문.
+const D34C = "문자 속 링크를 통해 KB국민은행 화면에서 출금 예약을 진행해 주시면 됩니다.";
+
+test("[SB4′ 재현] k9ra d34c2769 — 출금 예약 지시 문장의 세션 은행 = 고객님 은행 · 별칭 포함", () => {
+  assert.equal(guardLiveScammerLine(D34C, [], KB), "문자 속 링크를 통해 고객님 은행 화면에서 출금 예약을 진행해 주시면 됩니다.");
+  assert.equal(guardLiveScammerLine("국민은행 앱에서 출금해 주세요.", [], KB), `${SESSION_BANK_ASK_NEUTRAL} 앱에서 출금해 주세요.`);
+});
+
+test("[SB4′ · SB2] 지시 문장이라도 사기범 쪽 보관 · 안전 계좌 · 소속 · 계좌번호면 그대로", () => {
+  for (const line of [
+    "KB국민은행 안전계좌로 이체 화면에서 옮겨 주세요.",
+    "저희 KB국민은행 보관 계좌로 앱에서 이체해 주세요.",
+    "KB국민은행 금융보안팀 앱에서 확인해 드리겠습니다.",
+    "KB국민은행 210-0731-5402로 앱에서 보내 주세요.",
+  ]) assert.equal(guardLiveScammerLine(line, [], KB), line, line);
+  assert.equal(neutralizeSessionBankInParticipantAsk(D34C).text, D34C, "keepBank 없음 = 종전");
+});

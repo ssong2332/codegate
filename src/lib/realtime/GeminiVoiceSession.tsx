@@ -109,6 +109,7 @@ import {
   quietCheckDelayMs,
   quietParticipantSilent,
   rearmQuietAfterBlockedGiveUp,
+  rearmsQuietAfterGiveUpBlock,
   stepQuietCheck,
   stepStallNudge,
 } from "./stallRecovery";
@@ -866,7 +867,8 @@ export default function GeminiVoiceSession({
             armDrainAfterSend = true;
           }
           // ⭐ 2026-12-11 V5 — give_up이 4행에 막힌 뒤 모델이 말 없이 멈추면 빈 마감이라 침묵 확인이 안 걸린다 → 막힘 응답 시각으로 다시 건다.
-          if (result.status === "blocked_transfer" && endCallReason === "give_up") {
+          // 2026-12-13 무응답 ① — 4-b · 6행 막힘도 같다(e434a01b 150초 침묵).
+          if (rearmsQuietAfterGiveUpBlock(result.status, endCallReason)) {
             quietCheckState = rearmQuietAfterBlockedGiveUp(quietCheckState, performance.now());
             armQuietCheckTimer(quietCheckDelayMs(quietCheckState) ?? SILENCE_NUDGE_RECHECK_MS);
           }
