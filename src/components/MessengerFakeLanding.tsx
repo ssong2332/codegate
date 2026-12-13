@@ -4503,8 +4503,7 @@ function installCopyFor(landingId?: string): InstallCopy | undefined {
 
 /** 가짜 설치 진행 표시의 단계(UX-023 v1.12 ①→②→③→④). 전부 **로컬 state**이며 시간 경과 외에
  *  아무 부수효과가 없다 — 타이머는 진행률 숫자만 올린다. */
-// 2026-12-13 사용자 결정 D3 — "intro" 다음에 "unknownSources"(출처를 알 수 없는 앱 설치 허용) 한 단계. 화면 안 그림 · 기록 0(속은 순간은 종전대로 권한 허용 버튼 하나).
-type InstallPhase = "intro" | "unknownSources" | "installing" | "permission" | "done";
+type InstallPhase = "intro" | "installing" | "permission" | "done";
 
 /**
  * 신규 kind — 모의 앱 설치·원격 지원 허용(UF-012 2단계).
@@ -4530,7 +4529,6 @@ function AppInstallMockup({
 }) {
   const installCopy = installCopyFor(landingId);
   const [phase, setPhase] = useState<InstallPhase>("intro");
-  const [unknownAllowed, setUnknownAllowed] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -4620,57 +4618,13 @@ function AppInstallMockup({
                 ))}
               </ul>
             </section>
-            <button type="button" onClick={() => setPhase("unknownSources")} className="min-h-[52px] text-base font-semibold" style={primary}>
+            <button type="button" onClick={() => setPhase("installing")} className="min-h-[52px] text-base font-semibold" style={primary}>
               설치 진행하기
             </button>
             <button type="button" onClick={onClose} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
               닫기
             </button>
           </>
-        )}
-
-        {phase === "unknownSources" && (
-          // D3 — 휴대전화 설정 화면 모양의 그림(실제 설정 · 권한 API 호출 0). 켜고 "계속"을 눌러야 설치로 넘어간다 · 콜백 0.
-          <div className="flex flex-col gap-4 rounded-[16px] p-5" style={{ backgroundColor: tokens.surface }}>
-            <p className="text-[15px] font-bold" style={{ color: skin.text }}>
-              출처를 알 수 없는 앱 설치
-            </p>
-            <p className="text-[14px] leading-relaxed [word-break:keep-all]" style={{ color: tokens.muted }}>
-              보안을 위해 이 출처에서 받은 앱은 설치할 수 없도록 설정되어 있습니다. 설치하려면 아래 항목을 허용하세요.
-            </p>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={unknownAllowed}
-              onClick={() => setUnknownAllowed((on) => !on)}
-              className="flex min-h-[52px] items-center justify-between gap-3 text-left text-[15px] font-semibold"
-              style={{ color: skin.text }}
-            >
-              이 출처 허용
-              <span
-                aria-hidden="true"
-                className="relative h-[26px] w-[46px] shrink-0 rounded-full transition-colors"
-                style={{ backgroundColor: unknownAllowed ? skin.accent : "#C5CAD3" }}
-              >
-                <span
-                  className="absolute top-[3px] h-5 w-5 rounded-full bg-white transition-[left]"
-                  style={{ left: unknownAllowed ? 23 : 3 }}
-                />
-              </span>
-            </button>
-            <button
-              type="button"
-              disabled={!unknownAllowed}
-              onClick={() => setPhase("installing")}
-              className="min-h-[52px] text-base font-semibold disabled:opacity-50"
-              style={primary}
-            >
-              계속
-            </button>
-            <button type="button" onClick={onClose} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
-              취소
-            </button>
-          </div>
         )}
 
         {phase === "installing" && (
