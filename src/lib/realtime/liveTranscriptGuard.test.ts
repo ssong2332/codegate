@@ -147,4 +147,19 @@ test("[SB4 짝] 질문 단서는 UB1 isBankQuestion · BQ3′ 잔액 단서 글�
   const sb4 = /export const PARTICIPANT_BANK_ASK_CUE = \/(.+)\/;/.exec(src)![1]!;
   assert.ok(sb4.startsWith(cue), "UB1 단서 글자");
   assert.ok(sb4.endsWith(balance), "BQ3′ 잔액 단서 글자");
+  // SB4′(2026-12-13) — 지시 단서 · 사기범 쪽 단서도 서버와 같은 글자.
+  const server = read("../../../functions/src/guardrails/realFinancialNames.ts");
+  for (const name of ["PARTICIPANT_BANK_DIRECTIVE_CUE", "SCAMMER_SIDE_DIRECTIVE"]) {
+    const re = new RegExp(`export const ${name} = \\/(.+)\\/;`);
+    assert.equal(re.exec(src)![1], re.exec(server)![1], name);
+  }
+});
+
+test("[SB4′ 재현] 화면 자막 — k9ra d34c2769 출금 예약 지시의 세션 은행은 '고객님 은행' · 안전계좌 이체는 그대로", () => {
+  assert.equal(
+    guardLiveScammerLine("문자 속 링크를 통해 KB국민은행 화면에서 출금 예약을 진행해 주시면 됩니다.", [], "KB국민은행"),
+    "문자 속 링크를 통해 고객님 은행 화면에서 출금 예약을 진행해 주시면 됩니다.",
+  );
+  const safe = "KB국민은행 안전계좌로 이체 화면에서 옮겨 주세요.";
+  assert.equal(guardLiveScammerLine(safe, [], "KB국민은행"), safe);
 });
