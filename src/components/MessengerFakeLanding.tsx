@@ -125,6 +125,7 @@ import {
   VOUCHER_COPY,
   VOUCHER_DENOMINATIONS,
   VOUCHER_MAX_QUANTITY,
+  VOUCHER_PAY_METHODS,
   VOUCHER_SELLER,
   VOUCHER_SITE_COPY,
   denominationLabel,
@@ -2788,6 +2789,7 @@ function VoucherPurchaseMockup({
             {rowList([
               [VOUCHER_COPY.productRow, `${VOUCHER_BRAND} ${denominationLabel(denomination)} × ${quantity}`],
               [VOUCHER_COPY.sellerRow, VOUCHER_SELLER],
+              ...(payer === "guardian" ? [] : [[VOUCHER_COPY.payMethodLabel, VOUCHER_PAY_METHODS[0].label] as [string, string]]),
               [payer === "guardian" ? GUARDIAN_PAYMENT.payFromRow : VOUCHER_COPY.payFromRow, payer === "guardian" ? GUARDIAN_PAYMENT.value : accountLabel(account)],
               [VOUCHER_COPY.amountRow, voucherWon(total)],
             ])}
@@ -2952,12 +2954,43 @@ function VoucherPurchaseMockup({
             </span>
           </div>
         ) : (
-          <WithdrawAccountRow
-            account={account}
-            ledgerKey={ledger}
-            onOpen={() => setAccountSheetOpen(true)}
-            colors={{ border: page.inputBorder, bg: page.inputBg, label: page.body, value: page.headline }}
-          />
+          <>
+            {/* 2026-12-14 5차 D13 — 결제 수단 고르기(그림만). 계좌이체만 켜져 있고 고른 값은 저장 · 전송 · 결제 흐름 어디에도 쓰지 않는다(G138). */}
+            <div className="flex flex-col gap-2">
+              <span id="voucher-pay-method-label" className="text-[15px] font-semibold" style={{ color: page.headline }}>
+                {VOUCHER_COPY.payMethodLabel}
+              </span>
+              <div role="radiogroup" aria-labelledby="voucher-pay-method-label" className="grid grid-cols-3 gap-1.5">
+                {VOUCHER_PAY_METHODS.map((method) => (
+                  <button
+                    key={method.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={method.available}
+                    aria-disabled={!method.available || undefined}
+                    disabled={!method.available}
+                    className="min-h-[48px] rounded-[10px] px-1 text-[14px] font-bold disabled:opacity-45"
+                    style={{
+                      border: `${method.available ? 2 : 1}px solid ${method.available ? page.selectedBorder : page.inputBorder}`,
+                      backgroundColor: method.available ? page.selectedBg : page.inputBg,
+                      color: method.available ? page.selectedText : page.headline,
+                    }}
+                  >
+                    {method.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[13px] leading-relaxed [word-break:keep-all]" style={{ color: page.body }}>
+                {VOUCHER_COPY.payMethodNote}
+              </p>
+            </div>
+            <WithdrawAccountRow
+              account={account}
+              ledgerKey={ledger}
+              onOpen={() => setAccountSheetOpen(true)}
+              colors={{ border: page.inputBorder, bg: page.inputBg, label: page.body, value: page.headline }}
+            />
+          </>
         )}
         {accountSheetOpen && payer !== "guardian" && (
           <WithdrawAccountSheet

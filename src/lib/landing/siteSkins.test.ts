@@ -178,6 +178,13 @@ test("[D6 2026-12-13] 기관형 · 기관 이체형 사이트 13곳은 사이트
   assert.deepEqual(own.filter((f) => f.businessNumber !== undefined || !f.address), []);
   assert.ok(own.every((f) => !footerLines(f).some((line) => line.includes("사업자등록번호"))));
   assert.ok(Object.values(INSTALL_SITE_FOOTERS).every((f) => Boolean(f.businessNumber)), "설치 7곳 사업자번호는 유지");
+  // 2026-12-14 5차 D16 — 공공기관 누리집 꼴: "대표 전화" → "민원전화 {가상 번호} (평일 09:00~18:00)". 계열 기관 꼬리말도 같다 · 설치 · 회사형은 "고객센터" 그대로(운영 시간 0).
+  const agencyFamily = [SITE_SKINS.agency.footer!, SITE_SKINS["agency-transfer"].footer!, SITE_SKINS.refund.footer!];
+  for (const f of [...own, ...agencyFamily]) {
+    assert.deepEqual(footerLines(f).slice(-2), [f.address, `민원전화 ${f.phone} (평일 09:00~18:00)`]);
+  }
+  assert.ok(family.filter((f) => !agencyFamily.includes(f)).every((f) => f.phoneLabel === "고객센터" && f.hours === undefined), "회사형 꼬리말에 운영 시간이 붙었다");
+  assert.ok(Object.values(INSTALL_SITE_FOOTERS).every((f) => f.phoneLabel === "고객센터" && f.hours === undefined));
 });
 
 test("[D6′ 2026-12-13 3차] 설치 7곳도 앱마다 다른 사업자번호 · 고객센터 · 실재 불가 규칙 · 기관 13곳 · 계열 꼬리말과 안 겹침", () => {

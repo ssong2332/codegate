@@ -925,7 +925,7 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
         <div className="flex min-h-[56px] items-center justify-between gap-2 py-2 pl-4 pr-2">
           {/* ⭐ G449 — 왼쪽 래퍼는 비어도(카카오 표면) 남긴다. justify-between의 첫 자식으로 남아야
               오른쪽 그룹(전환 버튼·종료)이 오른쪽 끝에 그대로 있다.
-              T190-6(UX-022 v1.33 (3) · D-89) — 문자형은 여기에 일반형 아바타 + 발신자(`callerLabel`)를 둔다.
+              T190-6(UX-022 v1.33 (3) · D-89) — 문자형 일반형 아바타 + 발신자(`callerLabel`)는 5차 D14로 아래 둘째 줄에 있다.
               ⛔ 뒤로 셰브런은 그리지 않는다(돌아갈 대화 목록이 없다 — 동작 없는 버튼 금지). */}
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             {/* §89.5 ⓐ — 메신저형 머리줄 = 방 이름(발신자). 뒤로 셰브런 · 검색 · 메뉴는 그리지 않는다(동작 없는 버튼 금지). */}
@@ -940,20 +940,6 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
               >
                 {peerName}
               </button>
-            )}
-            {isSms && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
-                  style={{ backgroundColor: threadTokens.avatarBg }}
-                >
-                  <PhoneIcon name="person" size={22} />
-                </span>
-                <span className="min-w-0 truncate text-[17px] font-semibold" style={{ color: threadTokens.headerText }}>
-                  {scenario.callerLabel}
-                </span>
-              </>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -978,6 +964,22 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
             <EndTrainingButton onClick={handleEndTraining} compact={!isSms} />
           </div>
         </div>
+        {/* 2026-12-14 5차 D14 — 문자형 발신자(아바타 + 번호)는 버튼 줄 아래 둘째 줄에 둔다. 360px에서 "전화로 확인" · "훈련 종료"와
+            한 줄에 있으면 번호가 "1"로 잘렸다(4차 실측). 둘째 줄은 폭 전체를 쓰고 자르지 않는다(긴 이름은 줄바꿈). */}
+        {isSms && (
+          <div className="flex items-center gap-2.5 px-4 pb-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white"
+              style={{ backgroundColor: threadTokens.avatarBg }}
+            >
+              <PhoneIcon name="person" size={22} />
+            </span>
+            <span className="min-w-0 break-all text-[17px] font-semibold tabular-nums" style={{ color: threadTokens.headerText }}>
+              {scenario.callerLabel}
+            </span>
+          </div>
+        )}
         {escalationError && (
           <p role="alert" className="px-4 pb-2 text-xs leading-relaxed text-danger">
             {escalationError}

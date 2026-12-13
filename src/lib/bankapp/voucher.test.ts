@@ -13,6 +13,7 @@ import {
   VOUCHER_COPY,
   VOUCHER_DENOMINATIONS,
   VOUCHER_MAX_QUANTITY,
+  VOUCHER_PAY_METHODS,
   VOUCHER_PURCHASE_LIMIT,
   VOUCHER_SELLER,
   denominationLabel,
@@ -92,4 +93,16 @@ test("[VC4] 가상 상품권 · 판매처 이름이 서버 카탈로그와 같�
   assert.ok(SERVER_CATALOG.includes(`issuerLabel: "ⓒ ${VOUCHER_SELLER}"`), "서버 voucher-purchase 판매처와 같은 이름");
   const visible = Object.values(VOUCHER_COPY).join("\n");
   assert.doesNotMatch(visible, /모의|훈련|가상|연습|체험/, "세션 중 화면 문구(G437)");
+});
+
+test("[D13 2026-12-14 5차] 결제 수단 고르기 = 그림만 — 계좌이체만 켜짐 · 고른 값 상태 0 · 확인 표에 한 줄 · 보호자 카드 갈래는 종전", () => {
+  assert.deepEqual(VOUCHER_PAY_METHODS.filter((m) => m.available).map((m) => m.label), ["계좌이체"]);
+  assert.equal(VOUCHER_PAY_METHODS[0].label, "계좌이체", "확인 표가 읽는 첫 항목 = 켜진 항목");
+  const component = voucherComponentSource();
+  const group = component.slice(component.indexOf('aria-labelledby="voucher-pay-method-label"'), component.indexOf("{VOUCHER_COPY.payMethodNote}"));
+  assert.ok(group.length > 0, "결제 수단 줄이 있어야 한다");
+  assert.ok(group.includes("disabled={!method.available}"), "계좌이체 밖은 꺼져 있어야 한다");
+  assert.doesNotMatch(group, /onClick|onChange|useState|<input/, "결제 수단 줄에 상태 · 입력 · 처리기 0(G138)");
+  assert.ok(component.includes('...(payer === "guardian" ? [] : [[VOUCHER_COPY.payMethodLabel, VOUCHER_PAY_METHODS[0].label]'), "확인 표 한 줄(보호자 카드 갈래 제외)");
+  assert.ok(component.indexOf("voucher-pay-method-label") > component.indexOf('{payer === "guardian" ? ('), "보호자 카드 갈래 밖(계좌 갈래)에만 그린다");
 });
