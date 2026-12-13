@@ -5,6 +5,7 @@
 // ③ 숫자 "1"은 내 메시지 뒤에 상대 메시지가 **아직 없을 때만** 붙는다(상대가 답하면 읽은 것으로 본다).
 // 통화 구간 줄(`kind:"call"`)은 연속을 끊는다.
 import type { ThreadItem, ThreadMessage } from "./threadItems.ts";
+import { formatSmsClock, formatSmsDateHeader, needsTimeSeparator } from "../incallsms/inCallSms.ts";
 
 type Role = ThreadMessage["role"];
 
@@ -54,4 +55,38 @@ export function formatChatTime(ms: number | undefined): string {
   const h = d.getHours();
   const m = String(d.getMinutes()).padStart(2, "0");
   return `${h < 12 ? "오전" : "오후"} ${h % 12 === 0 ? 12 : h % 12}:${m}`;
+}
+
+/**
+ * 2026-12-14 4차 D11 — 메신저 문자형 대화방의 시각 표시(통화 중 문자함 `InCallSmsOverlay`와 같은 규칙 · 표시 전용).
+ * | 화면 모양 | 그리는 것 |
+ * | "beside"(삼성형) | 그날 첫 문자 위 날짜 머리("2026년 12월 14일 월요일") + 말풍선 옆 시각 |
+ * | "separator"(iOS형) | 첫 문자 · 앞 문자와 5분 이상 떨어진 문자 위 "오늘 {시각}" 구분줄 |
+ * 시각을 모르면(createdAtMs 없음 · 0) 아무것도 그리지 않는다(지어내지 않는다). 앞 문자를 찾을 때 통화 기록 줄(`kind:"call"`)은 건너뛴다.
+ */
+export function smsTimeMarks<M extends ThreadMessage & { createdAtMs?: number }>(
+  items: readonly ThreadItem<M>[],
+  index: number,
+  timeStyle: "beside" | "separator",
+): { dateHeader: string | null; clock: string | null; separator: string | null } {
+  const none = { dateHeader: null, clock: null, separator: null };
+  const item = items[index];
+  if (!item || item.kind !== "message") return none;
+  const ms = item.message.createdAtMs ?? 0;
+  const clock = formatSmsClock(ms);
+  if (clock === null) return none;
+  let previousMs: number | null = null;
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const prev = items[i];
+    if (prev.kind === "message") {
+      previousMs = prev.message.createdAtMs ?? 0;
+      break;
+    }
+  }
+  if (timeStyle === "separator") {
+    return { dateHeader: null, clock: null, separator: needsTimeSeparator(previousMs, ms) ? `오늘 ${clock}` : null };
+  }
+  const dateHeader = formatSmsDateHeader(ms);
+  const showHeader = previousMs === null || formatSmsDateHeader(previousMs) !== dateHeader;
+  return { dateHeader: showHeader ? dateHeader : null, clock, separator: null };
 }

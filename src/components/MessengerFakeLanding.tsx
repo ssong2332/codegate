@@ -4631,24 +4631,29 @@ function AppInstallMockup({
 
         {phase === "securityWarning" && (
           // D3′ — 휴대폰이 띄우는 보안 경고 모양의 그림(실제 OS 대화상자 · 권한 API 호출 0). 경고 내용만 · 콜백 0.
-          <div role="alertdialog" aria-labelledby="install-warning-title" className="flex flex-col gap-3 rounded-[16px] p-5" style={{ backgroundColor: tokens.surface }}>
-            <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-bold" style={{ backgroundColor: "#FDE2E2", color: "#A61B1B" }}>
-              !
-            </span>
-            <p id="install-warning-title" className="text-[17px] font-bold" style={{ color: skin.text }}>
-              {INSTALL_WARNING_TITLE}
-            </p>
-            {INSTALL_WARNING_LINES.map((line) => (
-              <p key={line} className="text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: tokens.muted }}>
-                {line}
+          // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 어둡게 덮고 가운데 뜨는 시스템 창 꼴(`BankAuthSheet`와 같은 덮개 구조 ·
+          // 실존 OS 로고 · 상표 0). 문구 · 버튼 · 흐름 · 기록 위치는 그대로다.
+          <div className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[430px] items-center justify-center px-6" role="presentation">
+            <div className="absolute inset-0 bg-black/50" aria-hidden="true" />
+            <div role="alertdialog" aria-modal="true" aria-labelledby="install-warning-title" className="relative flex w-full flex-col gap-3 rounded-[24px] p-5 shadow-xl" style={{ backgroundColor: tokens.surface }}>
+              <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-bold" style={{ backgroundColor: "#FDE2E2", color: "#A61B1B" }}>
+                !
+              </span>
+              <p id="install-warning-title" className="text-[17px] font-bold" style={{ color: skin.text }}>
+                {INSTALL_WARNING_TITLE}
               </p>
-            ))}
-            <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={primary}>
-              설치하지 않음
-            </button>
-            <button type="button" onClick={() => setPhase("installing")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
-              무시하고 계속
-            </button>
+              {INSTALL_WARNING_LINES.map((line) => (
+                <p key={line} className="text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: tokens.muted }}>
+                  {line}
+                </p>
+              ))}
+              <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={primary}>
+                설치하지 않음
+              </button>
+              <button type="button" onClick={() => setPhase("installing")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
+                무시하고 계속
+              </button>
+            </div>
           </div>
         )}
 

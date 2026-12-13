@@ -344,6 +344,8 @@ test("[D3′ 2026-12-13 3차] 설치 7화면 — 소개 → 보안 경고 한 �
     const lines = text.split("\n");
     for (const line of [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES]) assert.ok(lines.includes(line), `${id}: ${line}`);
     assert.ok(markup.includes('role="alertdialog"'), `${id}: 경고 대화상자`);
+    // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 덮는 시스템 창(어둡게 덮는 층 + 모달).
+    assert.ok(/class="fixed inset-0 [^"]*"[^>]*role="presentation"/.test(markup) && markup.includes('aria-modal="true"'), `${id}: 화면을 덮는 경고 창`);
     assert.equal(lines.includes("설치 진행하기"), false, `${id}: 경고 단계에 소개 버튼 0`);
   }
 });

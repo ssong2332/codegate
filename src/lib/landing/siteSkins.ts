@@ -325,24 +325,25 @@ export function siteSkinFor(landingId?: string): SiteSkin | undefined {
 }
 
 /**
- * 2026-12-13 사용자 결정 D6 — 기관형 · 기관 이체형 사이트는 사이트마다 따로 가상 주소 · 사업자번호 · 대표 전화를 단다
+ * 2026-12-13 사용자 결정 D6 — 기관형 · 기관 이체형 사이트는 사이트마다 따로 가상 주소 · 대표 전화를 단다
+ * (2026-12-14 4차 D10 — 사업자등록번호 줄은 뺐다: 공공기관 누리집 꼬리말에는 없다 · 경찰청 · 교통민원24 대조)
  * (계열 하나에 꼬리말 한 벌이면 다른 기관 사이트가 같은 주소 · 번호를 써 어색하다). 값 규칙은 계열 꼬리말과 같다
  * (`siteSkins.test.ts` 실재 불가 규칙 · 서로 · 계열과 겹침 0).
  */
 export const AGENCY_SITE_FOOTERS: Readonly<Record<string, SiteFooter>> = {
-  "parcel-redelivery": { businessNumber: "016-00-64848", address: "누리달시 너울구 너울길 9", phone: "031-0876-7672", phoneLabel: "대표 전화" },
-  "asset-custody-apply": { businessNumber: "056-00-73984", address: "누리달시 금빛구 너울길 23", phone: "02-0512-9152", phoneLabel: "대표 전화" },
-  "case-record-view": { businessNumber: "050-00-35904", address: "누리달시 해오름구 윤슬로 59", phone: "031-0544-2072", phoneLabel: "대표 전화" },
-  "asset-check-site": { businessNumber: "010-00-67472", address: "누리달시 해오름구 다솜대로 83", phone: "02-0360-6224", phoneLabel: "대표 전화" },
-  "asset-check-wallet": { businessNumber: "058-00-95568", address: "누리달시 해오름구 가람로 31", phone: "044-0736-4616", phoneLabel: "대표 전화" },
-  "proxy-official-letter": { businessNumber: "048-00-46592", address: "누리달시 금빛구 윤슬로 81", phone: "031-0796-5736", phoneLabel: "대표 전화" },
-  "courier-safe-transfer": { businessNumber: "090-00-73248", address: "누리달시 금빛구 윤슬로 143", phone: "044-0208-1760", phoneLabel: "대표 전화" },
-  "safe-account-transfer": { businessNumber: "072-00-69680", address: "누리달시 해오름구 윤슬로 43", phone: "031-0124-5928", phoneLabel: "대표 전화" },
-  "loan-safe-transfer": { businessNumber: "040-00-22976", address: "누리달시 금빛구 별무리로 107", phone: "02-0656-2496", phoneLabel: "대표 전화" },
-  "card-relief-transfer": { businessNumber: "066-00-26144", address: "누리달시 해오름구 다솜대로 1", phone: "02-0176-6648", phoneLabel: "대표 전화" },
-  "card-safe-transfer": { businessNumber: "072-00-19216", address: "누리달시 해오름구 다솜대로 47", phone: "031-0156-3064", phoneLabel: "대표 전화" },
-  "asset-deposit-transfer": { businessNumber: "036-00-27168", address: "누리달시 너울구 윤슬로 3", phone: "044-0228-6696", phoneLabel: "대표 전화" },
-  "protect-account-transfer": { businessNumber: "090-00-26560", address: "누리달시 해오름구 가람로 125", phone: "031-0388-9336", phoneLabel: "대표 전화" },
+  "parcel-redelivery": { address: "누리달시 너울구 너울길 9", phone: "031-0876-7672", phoneLabel: "대표 전화" },
+  "asset-custody-apply": { address: "누리달시 금빛구 너울길 23", phone: "02-0512-9152", phoneLabel: "대표 전화" },
+  "case-record-view": { address: "누리달시 해오름구 윤슬로 59", phone: "031-0544-2072", phoneLabel: "대표 전화" },
+  "asset-check-site": { address: "누리달시 해오름구 다솜대로 83", phone: "02-0360-6224", phoneLabel: "대표 전화" },
+  "asset-check-wallet": { address: "누리달시 해오름구 가람로 31", phone: "044-0736-4616", phoneLabel: "대표 전화" },
+  "proxy-official-letter": { address: "누리달시 금빛구 윤슬로 81", phone: "031-0796-5736", phoneLabel: "대표 전화" },
+  "courier-safe-transfer": { address: "누리달시 금빛구 윤슬로 143", phone: "044-0208-1760", phoneLabel: "대표 전화" },
+  "safe-account-transfer": { address: "누리달시 해오름구 윤슬로 43", phone: "031-0124-5928", phoneLabel: "대표 전화" },
+  "loan-safe-transfer": { address: "누리달시 금빛구 별무리로 107", phone: "02-0656-2496", phoneLabel: "대표 전화" },
+  "card-relief-transfer": { address: "누리달시 해오름구 다솜대로 1", phone: "02-0176-6648", phoneLabel: "대표 전화" },
+  "card-safe-transfer": { address: "누리달시 해오름구 다솜대로 47", phone: "031-0156-3064", phoneLabel: "대표 전화" },
+  "asset-deposit-transfer": { address: "누리달시 너울구 윤슬로 3", phone: "044-0228-6696", phoneLabel: "대표 전화" },
+  "protect-account-transfer": { address: "누리달시 해오름구 가람로 125", phone: "031-0388-9336", phoneLabel: "대표 전화" },
 };
 
 /**
