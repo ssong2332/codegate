@@ -4322,8 +4322,15 @@ function FinePortalSite({
   const t = FINE_PORTAL_TOKENS;
   const page = { ...LANDING_PAGE_TOKENS, ...finePortalPalette() };
   const footerValues = footer ?? skin.footer;
+  // 조회 · 결제 단계가 바뀌면 화면 맨 위부터(제출 버튼이 접힌 아래라 스크롤 위치가 남으면 다음 화면이 중간부터 보인다).
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let scroller = rootRef.current?.parentElement ?? null;
+    while (scroller && !(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight)) scroller = scroller.parentElement;
+    if (scroller) scroller.scrollTop = 0;
+  }, [submitted, fxStage]);
   return (
-    <div className="flex min-h-full flex-col" style={{ backgroundColor: t.pageBg }}>
+    <div ref={rootRef} className="flex min-h-full flex-col" style={{ backgroundColor: t.pageBg }}>
       <FinePortalHeader name={name} />
       {submitted ? (
         // 결제 단계 — 흰 본문(결제 화면 문구 · 단계 = `fxCheckout.ts`). 콜백 0.

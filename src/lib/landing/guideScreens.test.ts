@@ -574,6 +574,13 @@ test("[FP 대비] 포털 색 쌍이 전부 기준 이상(글자 4.5:1 · 비텍�
     text("note.mark", s.accent, s.pageBg),
     text("error/page", p.errorText, s.pageBg),
     non("border/page", t.border, s.pageBg),
+    // 전용 화면 골격 — 연회색 본문 · 파랑 안내 카드 · 꺼진 탭.
+    text("headline/portalBg", p.headline, t.pageBg),
+    text("body/portalBg", p.body, t.pageBg),
+    non("border/portalBg", t.border, t.pageBg),
+    text("card.headline", s.buttonText, s.accent),
+    text("card.body", t.cardText, s.accent),
+    text("tab.off", t.tabOffText, t.tabOffBg),
   ];
   assert.deepEqual(failures(pairs), []);
 });
