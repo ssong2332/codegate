@@ -4389,8 +4389,8 @@ function FinePortalSite({
                   <IdentityBox masked={field.format === "birthdate"} error={Boolean(error)} page={page} radius={t.inputRadius}>
                     <input
                       type="text"
+                      // 글자 수 상한 속성은 두지 않는다 — D-93 게이트가 그 속성을 공용 폼 한 곳으로 묶는다. 길이는 부모 `onFieldChange`의 정리 함수가 자른다.
                       inputMode={field.format === "mobile" ? "tel" : field.format === "birthdate" ? "numeric" : field.inputMode}
-                      maxLength={field.format ? identityMaxLength(field.format) : undefined}
                       autoComplete="off"
                       value={values[field.label] ?? ""}
                       onChange={(event) => onFieldChange(field, event.target.value)}
