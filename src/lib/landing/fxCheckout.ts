@@ -77,6 +77,96 @@ export const FX_CHECKOUT_COPY = {
   },
 } as const;
 
+// ── 2026-12-15 택배 재배송비 외화 결제 스미싱(금감원 소비자경보 2026-30호 — 택배·교통범칙금 사칭 스미싱) ───────────────────────
+// 같은 외화 결제창 착시를 택배 재배송비 맥락으로 재사용한다(새 결제창 컴포넌트 0 — `FxCheckoutScreen`을 copy만 바꿔 쓴다).
+// 사례: 재배송비 4,000원인 줄 알고 결제했는데 미화 약 2,000달러가 빠져나갔다(FSS 보도자료 2026-12-13 · fnnews 2026-12-14).
+// 착시 = 과태료 흐름(비슷한 숫자)과 달리 **통화 단위**다 — 결제창 큰 금액이 "USD 2,000"이라 해외 결제인데, 참가자는 bill의 소액 원화(4,000원)로 눈이 가 통화 단위를 놓친다.
+// ⛔ 실존 택배사 · 운송장 체계 · PG · URL 0 · 입력값 저장 · 전송 0(키패드는 누른 개수만). 속은 순간 = 본인 확인 제출 한 번(종전 `finishSubmit` — 결제 단계 콜백 0).
+export const FX_REDELIVERY_LANDING_ID = "parcel-redelivery-fee";
+
+/** 재배송비(원화 소액 — bill에 보이는 값). */
+export const FX_REDELIVERY_FEE_DIGITS = "4,000";
+
+/** 실제 결제 금액(외화 — 결제창 큰 글씨). 숫자(2,000)는 소액처럼 보여도 단위가 USD라 원화로 수백만 원이다. */
+export const FX_REDELIVERY_CHARGE_DIGITS = "2,000";
+
+export const FX_REDELIVERY_COPY = {
+  steps: ["배송 확인", "결제 정보", "결제 완료"] as readonly string[],
+  bill: {
+    headline: "재배송 신청 내역을 확인해 주세요",
+    // 배송 시도 일시 · 보관 기한 값은 `fxRedeliveryBillRows`가 채운다(아래 표의 "" 자리).
+    rows: [
+      ["운송장 번호", "제 418-237 호"],
+      ["배송 시도 일시", ""],
+      ["보관 영업소", "누리달시 별무리 물류센터"],
+      ["상품", "일반 소포(1건)"],
+      ["보관 기한", ""],
+      ["재배송비", `${FX_REDELIVERY_FEE_DIGITS}원`],
+    ] as readonly (readonly [string, string])[],
+    totalLabel: "결제하실 금액",
+    total: `${FX_REDELIVERY_FEE_DIGITS}원`,
+    note: "보관 기한이 지나면 상품이 반송될 수 있습니다.",
+    action: "재배송 신청",
+  },
+  pg: { name: "누리페이먼츠", sub: "전자결제 서비스", merchantLabel: "상점명", productLabel: "상품명", product: "택배 재배송비 결제" },
+  checkout: {
+    headline: "카드 결제",
+    merchant: "택배 재배송 신청센터",
+    amountLabel: "결제 금액",
+    amount: `USD ${FX_REDELIVERY_CHARGE_DIGITS}`,
+    // 통화 단위는 있지만 눈에 띄지 않는 작은 회색 줄에 둔다(착시 훈련 — 찾아 읽으면 보인다).
+    currencyLine: "결제 통화 USD · 해외 카드 결제",
+    methodLabel: "결제 수단",
+    methods: [
+      { label: "신용 · 체크카드", available: true },
+      { label: "계좌 이체", available: false },
+    ] as readonly { label: string; available: boolean }[],
+    unavailableNote: "일시 중지",
+    agree: "결제 대행 서비스 약관 및 개인정보 제공에 모두 동의합니다.",
+    action: "결제하기",
+  },
+  card: { headline: "카드 번호를 눌러 주세요", label: "카드 번호", length: 16 },
+  expiry: { headline: "카드 유효기간을 눌러 주세요", label: "유효기간(월 · 년 4자리)", length: 4 },
+  cvc: { headline: "카드 뒷면 CVC 번호를 눌러 주세요", label: "CVC 3자리", length: 3 },
+  pin: { headline: "카드 비밀번호 앞 2자리를 눌러 주세요", label: "카드 비밀번호 앞 2자리", length: 2 },
+  done: {
+    headline: "결제가 접수되었습니다.",
+    rows: [
+      ["승인 번호", "418-237"],
+      ["결제 금액", `USD ${FX_REDELIVERY_CHARGE_DIGITS}`],
+      ["결제 수단", "신용 · 체크카드"],
+    ] as readonly (readonly [string, string])[],
+  },
+} as const;
+
+/** 두 외화 결제 흐름을 여는 랜딩 id(과태료 · 택배 재배송비). `fxFlow` 판정 · 카탈로그 대조에 쓴다. */
+export const FX_CHECKOUT_LANDING_IDS: readonly string[] = [FX_CHECKOUT_LANDING_ID, FX_REDELIVERY_LANDING_ID];
+
+/** 랜딩 id → 결제 흐름 문구(정확 일치 — 그 밖은 과태료). */
+export function fxCopyFor(landingId: string | undefined): typeof FX_CHECKOUT_COPY | typeof FX_REDELIVERY_COPY {
+  return landingId === FX_REDELIVERY_LANDING_ID ? FX_REDELIVERY_COPY : FX_CHECKOUT_COPY;
+}
+
+/** 재배송 내역(배송 시도 일시 = 연 기기 시각 2일 전 · 보관 기한 = 3일 뒤). 연도 숫자 0. */
+export function fxRedeliveryDates(now: Date): { attemptedAt: string; keepUntil: string } {
+  const attempted = new Date(now.getTime() - 2 * 86_400_000);
+  const keep = new Date(now.getTime() + 3 * 86_400_000);
+  return { attemptedAt: `${md(attempted)} ${pad2(14)}:${pad2(37)}`, keepUntil: `${md(keep)}까지` };
+}
+
+/** 재배송 내역 표의 "" 자리를 날짜로 채운 행. */
+export function fxRedeliveryBillRows(now: Date): (readonly [string, string])[] {
+  const { attemptedAt, keepUntil } = fxRedeliveryDates(now);
+  return FX_REDELIVERY_COPY.bill.rows.map(([label, value]) =>
+    label === "배송 시도 일시" ? [label, attemptedAt] : label === "보관 기한" ? [label, keepUntil] : [label, value],
+  );
+}
+
+/** 랜딩 id → 그 흐름의 내역 행(날짜 채움). */
+export function fxBillRowsFor(landingId: string | undefined, now: Date): (readonly [string, string])[] {
+  return landingId === FX_REDELIVERY_LANDING_ID ? fxRedeliveryBillRows(now) : fxBillRows(now);
+}
+
 export type FxStage = "bill" | "checkout" | "card" | "expiry" | "cvc" | "pin" | "done";
 
 const FX_ORDER: readonly FxStage[] = ["bill", "checkout", "card", "expiry", "cvc", "pin", "done"];
