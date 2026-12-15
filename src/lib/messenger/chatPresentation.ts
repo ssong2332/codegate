@@ -5,7 +5,31 @@
 // ③ 숫자 "1"은 내 메시지 뒤에 상대 메시지가 **아직 없을 때만** 붙는다(상대가 답하면 읽은 것으로 본다).
 // 통화 구간 줄(`kind:"call"`)은 연속을 끊는다.
 import type { ThreadItem, ThreadMessage } from "./threadItems.ts";
-import { formatSmsClock, formatSmsDateHeader, needsTimeSeparator } from "../incallsms/inCallSms.ts";
+
+// 잎 모듈 — 빌드(tsc)는 `.ts` 확장자 값 import를 거부하므로 `../incallsms/inCallSms.ts`의 세 함수를 복제한다(시험이 원본과 결과 대조).
+function formatSmsClock(arrivedAtMs: number): string | null {
+  if (!(arrivedAtMs > 0)) return null;
+  const local = new Date(arrivedAtMs - new Date(arrivedAtMs).getTimezoneOffset() * 60 * 1000);
+  const hours24 = local.getUTCHours();
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  return `${hours24 < 12 ? "오전" : "오후"} ${hours12}:${local.getUTCMinutes().toString().padStart(2, "0")}`;
+}
+
+function formatSmsDateHeader(arrivedAtMs: number): string | null {
+  if (!(arrivedAtMs > 0)) return null;
+  const local = new Date(arrivedAtMs - new Date(arrivedAtMs).getTimezoneOffset() * 60 * 1000);
+  const day = "일월화수목금토"[local.getUTCDay()];
+  return `${local.getUTCFullYear()}년 ${local.getUTCMonth() + 1}월 ${local.getUTCDate()}일 ${day}요일`;
+}
+
+function needsTimeSeparator(previousArrivedAtMs: number | null, arrivedAtMs: number): boolean {
+  if (!(arrivedAtMs > 0)) return false;
+  if (previousArrivedAtMs === null || !(previousArrivedAtMs > 0)) return true;
+  return arrivedAtMs - previousArrivedAtMs >= 5 * 60 * 1000; // inCallSms.ts TIME_SEPARATOR_GAP_MS
+}
+
+/** 시험용 — 복제본을 원본과 대조한다. */
+export const smsTimeHelpersForTest = { formatSmsClock, formatSmsDateHeader, needsTimeSeparator };
 
 type Role = ThreadMessage["role"];
 
