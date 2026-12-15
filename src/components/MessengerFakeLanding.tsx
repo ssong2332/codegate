@@ -52,6 +52,11 @@ import {
   GUIDE_SITE_TOKENS,
   guideFormFamilyOf,
   guidePalette,
+  // ⭐ 2026-12-15 판정표 FP — 과태료 고지서 조회 전용 포털 화면(`FinePortalSite`).
+  FINE_PORTAL_LANDING_ID,
+  FINE_PORTAL_SKIN,
+  FINE_PORTAL_TOKENS,
+  finePortalPalette,
 } from "../lib/landing/siteSkins";
 // ⭐ 2026-11-08 웹 안의 웹 PR-4 — 안내 화면 새 문구(잎 모듈 · 상대 경로).
 import {
@@ -65,6 +70,7 @@ import {
   INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
+  FINE_PORTAL_COPY,
   type AgencySiteCopy,
 } from "../lib/landing/guideCopy";
 import type { MessengerSkin } from "../lib/messenger/detectSkin";
@@ -363,8 +369,10 @@ export default function MessengerFakeLanding({
         ? guideFormFamilyOf(landingId)
         : undefined;
   const pageFamily = purchaseFamily ?? guideFamily;
-  const pageBg = pageFamily ? SITE_SKINS[pageFamily].pageBg : LANDING_PAGE_TOKENS.pageBg;
-  const progressColor = pageFamily ? SITE_SKINS[pageFamily].accent : LANDING_PAGE_TOKENS.issuerBarBg;
+  // 판정표 FP — 과태료 고지서 조회는 전용 포털 색(연회색 본문 · 파랑 진행 막대).
+  const finePortal = landingKind === "credential-form" && landingId === FINE_PORTAL_LANDING_ID;
+  const pageBg = finePortal ? FINE_PORTAL_TOKENS.pageBg : pageFamily ? SITE_SKINS[pageFamily].pageBg : LANDING_PAGE_TOKENS.pageBg;
+  const progressColor = finePortal ? FINE_PORTAL_SKIN.accent : pageFamily ? SITE_SKINS[pageFamily].accent : LANDING_PAGE_TOKENS.issuerBarBg;
   // B2 — iOS형 틀이면 아래 고정 결제 막대를 떠 있는 주소 막대 위로.
   const payBarLifted = chrome.frame === "device-bottom";
 
@@ -3669,15 +3677,34 @@ function CredentialFormMockup({
     );
   }
 
-  // ⭐ 2026-12-13 — 과태료 고지 화면의 제출 뒤 결제 흐름(본인 확인 제출은 위 `finishSubmit`이 이미 한 번 올렸다 — 여기서는 콜백 0).
-  if (submitted && fxFlow) {
+  // ⭐ 2026-12-15 판정표 FP — 과태료 고지서 조회는 전용 포털 화면(`FinePortalSite` — 실제 교통 민원 포털 골격)이다. 공용 틀은 이 분기 하나만.
+  // 값 · 검증 · 제출(속은 순간 한 번 = `handleSubmit` → `finishSubmit`)은 이 컴포넌트의 것을 그대로 넘긴다(G138 — 값은 이 state를 벗어나지 않는다).
+  // 2026-12-13 — 제출 뒤 결제 흐름(본인 확인 제출은 `finishSubmit`이 이미 한 번 올렸다 — 결제 단계는 콜백 0).
+  if (fxFlow) {
     return (
-      <>
-        {issuerBar}
-        <FxCheckoutScreen stage={fxStage} page={page} nowMs={issuedAtMs} onNext={() => setFxStage((current) => fxNextStage(current))} onClose={onClose} returnLabel={returnLabel} />
-        {/* 2026-12-13 실제 유사도 점검 — 결제 단계에서도 사이트 꼬리말이 남는다(실제 사이트는 단계가 바뀌어도 꼬리말이 그대로다). */}
-        {site?.footer && <SiteFooter skin={site} name={issuerNameOf(copy.issuerLabel)} copyright={issuerMark} />}
-      </>
+      <FinePortalSite
+        name={issuerNameOf(copy.issuerLabel)}
+        headline={screen.headline}
+        bodyLines={screen.bodyLines}
+        fields={screen.fields ?? []}
+        actionLabel={screen.actionLabel}
+        values={values}
+        errors={errors}
+        onFieldChange={(field, raw) => {
+          const next = field.format ? sanitizeIdentityInput(field.format, raw) : raw;
+          setValues((current) => ({ ...current, [field.label]: next }));
+          if (errors[field.label]) setErrors((current) => ({ ...current, [field.label]: "" }));
+        }}
+        onSubmit={handleSubmit}
+        submitted={submitted}
+        fxStage={fxStage}
+        onFxNext={() => setFxStage((current) => fxNextStage(current))}
+        nowMs={issuedAtMs}
+        onClose={onClose}
+        returnLabel={returnLabel}
+        footer={siteOwnFooter}
+        copyright={issuerMark}
+      />
     );
   }
 
@@ -4213,6 +4240,221 @@ function CredentialFormMockup({
   );
 }
 
+/**
+ * ⭐ 2026-12-15 판정표 FP1 — 과태료 고지서 조회 포털 머리: 공식 배너 줄(KRDS 공식 배너 꼴 · 태극 · 나라 이름 0) → 흰 바탕 · 가상 원형 마크 ·
+ * 파랑 산세리프 사이트 이름 · 로그인 알약 · 메뉴 아이콘(실제 포털 모바일 머리 실측). 알약 · 아이콘은 장식(누름 0).
+ * ⚠️ 사이트 이름은 **한 줄 텍스트 노드**(렌더 게이트 [T190]).
+ */
+function FinePortalHeader({ name }: { name: string }) {
+  const skin = FINE_PORTAL_SKIN;
+  const t = FINE_PORTAL_TOKENS;
+  return (
+    <div className="shrink-0" style={{ backgroundColor: skin.headerBg, borderBottom: `1px solid ${t.line}` }}>
+      <p className="flex items-center gap-1.5 px-4 py-1 text-[12px]" style={{ backgroundColor: t.bannerBg, color: t.text }}>
+        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${skin.accent}` }} />
+        {GOV_BANNER.line}
+      </p>
+      <div className="flex min-h-[56px] items-center gap-2 px-4 py-2">
+        {/* 가상 마크 — 파랑 원 안 흰 길(도로) 두 줄 · 노란 중앙선. 실제 휘장 · 태극 · 상표와 닮지 않게 면 · 선만. */}
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" className="shrink-0">
+          <circle cx="15" cy="15" r="14" fill={skin.accent} />
+          <path d="M11 23 L14 7 M19 23 L16 7" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M15 10v2M15 15v2M15 20v2" stroke="#FFD43B" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        <span className="min-w-0 flex-1 truncate text-[16px] font-extrabold tracking-[-0.02em]" style={{ color: skin.headerText }}>
+          {name}
+        </span>
+        <span aria-hidden="true" className="shrink-0 rounded-full border px-2.5 py-0.5 text-[12px]" style={{ borderColor: t.line, color: t.muted }}>
+          {FINE_PORTAL_COPY.login}
+        </span>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" className="shrink-0" fill="none" stroke={t.text} strokeWidth="2" strokeLinecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ⭐ 2026-12-15 판정표 FP — 과태료 고지서 조회(`parcel-redelivery`) 전용 화면. 공용 랜딩 틀(사이트 머리 + 공지 상자 + 폼)과 다른 골격으로,
+ * 실제 교통 민원 포털(직접 캡처 대조 · docs/research/fine-smishing-real-site-2026-12.md)을 따른다:
+ * 연회색 본문 · 경로 줄 · 큰 페이지 제목 + 검은 2px 선 · 파랑 안내 카드 · 네모 본인 확인 탭 · 흰 입력 상자(KRDS 56px 칸 · 라벨 위) · 정책 줄 꼬리말.
+ * ⛔ 상태 · 검증 · 제출은 부모(`CredentialFormMockup`)의 것을 받기만 한다 — 이 컴포넌트는 값을 저장 · 전송하지 않는다(G138 · G255).
+ */
+function FinePortalSite({
+  name,
+  headline,
+  bodyLines,
+  fields,
+  actionLabel,
+  values,
+  errors,
+  onFieldChange,
+  onSubmit,
+  submitted,
+  fxStage,
+  onFxNext,
+  nowMs,
+  onClose,
+  returnLabel,
+  footer,
+  copyright,
+}: {
+  name: string;
+  headline: string;
+  bodyLines: string[];
+  fields: CredentialFieldCopy[];
+  actionLabel: string;
+  values: Record<string, string>;
+  errors: Record<string, string>;
+  onFieldChange: (field: CredentialFieldCopy, raw: string) => void;
+  onSubmit: (event: React.FormEvent) => void;
+  submitted: boolean;
+  fxStage: FxStage;
+  onFxNext: () => void;
+  nowMs: number;
+  onClose: () => void;
+  returnLabel: string;
+  footer?: SiteSkin["footer"];
+  copyright: ReactNode;
+}) {
+  const skin = FINE_PORTAL_SKIN;
+  const t = FINE_PORTAL_TOKENS;
+  const page = { ...LANDING_PAGE_TOKENS, ...finePortalPalette() };
+  const footerValues = footer ?? skin.footer;
+  return (
+    <div className="flex min-h-full flex-col" style={{ backgroundColor: t.pageBg }}>
+      <FinePortalHeader name={name} />
+      {submitted ? (
+        // 결제 단계 — 흰 본문(결제 화면 문구 · 단계 = `fxCheckout.ts`). 콜백 0.
+        <div style={{ backgroundColor: t.surface }}>
+          <FxCheckoutScreen stage={fxStage} page={page} nowMs={nowMs} onNext={onFxNext} onClose={onClose} returnLabel={returnLabel} />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4 px-4 pb-6 pt-3.5">
+          {/* FP2 — 경로 줄 · 큰 페이지 제목 + 검은 2px 선(실제 포털 하위 화면 꼴). 장식 글자 — 누름 0. */}
+          <p className="flex flex-wrap items-center gap-1 text-[13px]" style={{ color: t.muted }}>
+            {FINE_PORTAL_COPY.crumbs.map((crumb, index) => (
+              <span key={crumb} className="flex items-center gap-1">
+                {index > 0 && <span aria-hidden="true">›</span>}
+                <span style={index === FINE_PORTAL_COPY.crumbs.length - 1 ? { color: t.text, fontWeight: 600 } : undefined}>{crumb}</span>
+              </span>
+            ))}
+          </p>
+          <p className="pb-3 text-[24px] font-extrabold tracking-[-0.02em]" style={{ color: t.text, borderBottom: `2px solid ${t.text}` }}>
+            {FINE_PORTAL_COPY.pageTitle}
+          </p>
+          {/* FP2 — 파랑 안내 카드(실제 포털 첫 화면의 파랑 둥근 상자 꼴). 고지 문구 · 본문은 서버 카탈로그 그대로. */}
+          <section className="flex flex-col gap-2 rounded-2xl px-5 py-5" style={{ backgroundColor: skin.accent }}>
+            <h1 className="text-[19px] font-bold leading-snug [word-break:keep-all]" style={{ color: skin.buttonText }}>
+              {headline}
+            </h1>
+            {bodyLines.map((line) => (
+              <p key={line} className="flex gap-1.5 text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: t.cardText }}>
+                <span aria-hidden="true" className="shrink-0">
+                  ※
+                </span>
+                <span>{line}</span>
+              </p>
+            ))}
+          </section>
+          {/* FP2 — 본인 확인 방식 네모 탭(첫 칸만 켜짐 · 나머지는 장식 · 누름 0). */}
+          <div className="grid grid-cols-3 gap-1">
+            {FINE_PORTAL_COPY.tabs.map((tab, index) => (
+              <span
+                key={tab}
+                aria-hidden={index === 0 ? undefined : "true"}
+                className="flex min-h-[48px] items-center justify-center border text-[15px] font-bold"
+                style={
+                  index === 0
+                    ? { backgroundColor: skin.accent, borderColor: skin.accent, color: skin.buttonText }
+                    : { backgroundColor: t.tabOffBg, borderColor: t.line, color: t.tabOffText }
+                }
+              >
+                {tab}
+              </span>
+            ))}
+          </div>
+          <form onSubmit={onSubmit} className="flex flex-col gap-5 border px-4 pb-5 pt-4" style={{ backgroundColor: t.surface, borderColor: t.line }}>
+            <p className="text-[17px] font-bold" style={{ color: t.text }}>
+              {FINE_PORTAL_COPY.formTitle}
+            </p>
+            {fields.map((field) => {
+              const error = errors[field.label];
+              const hint = field.format ? identityHint(field.format, values[field.label] ?? "") : undefined;
+              const noteId = `fine-note-${field.label}`;
+              return (
+                <label key={field.label} className="flex flex-col gap-2 text-[15px] font-semibold" style={{ color: t.text }}>
+                  {field.label}
+                  <IdentityBox masked={field.format === "birthdate"} error={Boolean(error)} page={page} radius={t.inputRadius}>
+                    <input
+                      type="text"
+                      inputMode={field.format === "mobile" ? "tel" : field.format === "birthdate" ? "numeric" : field.inputMode}
+                      maxLength={field.format ? identityMaxLength(field.format) : undefined}
+                      autoComplete="off"
+                      value={values[field.label] ?? ""}
+                      onChange={(event) => onFieldChange(field, event.target.value)}
+                      placeholder={field.format === "birthdate" ? BIRTHDATE_PLACEHOLDER : field.placeholder}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error || hint ? noteId : undefined}
+                      className={
+                        field.format === "birthdate"
+                          ? "min-h-[54px] w-[8.6ch] bg-transparent text-[17px] font-normal tracking-[0.06em] outline-none"
+                          : "min-h-[56px] border px-4 text-[17px] font-normal outline-none focus:border-2"
+                      }
+                      style={
+                        field.format === "birthdate"
+                          ? { color: t.text }
+                          : { borderColor: error ? page.errorText : t.border, backgroundColor: t.surface, color: t.text, borderRadius: t.inputRadius }
+                      }
+                    />
+                  </IdentityBox>
+                  {error ? (
+                    <span id={noteId} role="alert" className="text-[14px] font-normal" style={{ color: page.errorText }}>
+                      {error}
+                    </span>
+                  ) : hint ? (
+                    <span id={noteId} className="text-[15px] font-semibold" style={{ color: t.hint }}>
+                      {hint}
+                    </span>
+                  ) : null}
+                </label>
+              );
+            })}
+            <button type="submit" className="min-h-[56px] text-[17px] font-bold" style={{ backgroundColor: skin.buttonBg, color: skin.buttonText, borderRadius: t.buttonRadius }}>
+              {actionLabel}
+            </button>
+          </form>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[48px] border px-6 py-2.5 text-base font-semibold"
+            style={{ borderColor: t.border, color: t.text, backgroundColor: t.surface, borderRadius: t.buttonRadius }}
+          >
+            닫기
+          </button>
+        </div>
+      )}
+      {/* FP3 — 공공 누리집 꼬리말: 정책 줄(개인정보처리방침 강조) → 이름 · 주소 · 민원전화 → ⓒ. 장식 글자 — 누름 0. */}
+      <footer
+        className="mt-auto flex flex-col gap-0.5 px-4 pb-5 pt-4 text-[12px] leading-relaxed [word-break:keep-all]"
+        style={{ backgroundColor: skin.footerBg, color: skin.footerText }}
+      >
+        <p className="mb-2 flex flex-wrap gap-x-3 border-b pb-2.5 text-[13px]" style={{ borderColor: t.line }}>
+          {FINE_PORTAL_COPY.policies.map((policy, index) => (
+            <span key={policy} style={index === 0 ? { color: skin.accent, fontWeight: 700 } : undefined}>
+              {policy}
+            </span>
+          ))}
+        </p>
+        <p className="text-[13px] font-bold">{name}</p>
+        {footerValues && footerLines(footerValues).map((line) => <p key={line}>{line}</p>)}
+        <p>{copyright}</p>
+      </footer>
+    </div>
+  );
+}
+
 type FxPage = { headline: string; body: string; inputBorder: string; inputBg: string; submitBg: string; submitText: string; hintText: string };
 
 /**
@@ -4283,21 +4525,25 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
       type="button"
       disabled={disabled}
       onClick={onNext}
-      className="min-h-[52px] rounded-[10px] text-base font-semibold disabled:opacity-40"
+      className="min-h-[52px] rounded-[8px] text-base font-semibold disabled:opacity-40"
       style={{ backgroundColor: page.submitBg, color: page.submitText }}
     >
       {label}
     </button>
   );
   const box = { borderColor: page.inputBorder, backgroundColor: page.inputBg };
+  // 2026-12-15 판정표 FP2 — 공공 누리집 표 꼴(위 굵은 선 · 회색 머리 칸 · 가는 줄 · 모서리 0).
   const rows = (items: readonly (readonly [string, string])[]) => (
-    <dl className="flex flex-col divide-y rounded-[10px] border" style={box}>
+    <dl
+      className="flex flex-col divide-y border-b border-t-2"
+      style={{ borderTopColor: page.headline, borderBottomColor: FINE_PORTAL_TOKENS.line, backgroundColor: page.inputBg }}
+    >
       {items.map(([label, value]) => (
-        <div key={label} className="flex items-baseline justify-between gap-3 px-3.5 py-2.5 text-[14px]" style={{ borderColor: page.inputBorder }}>
-          <dt className="shrink-0" style={{ color: page.body }}>
+        <div key={label} className="flex items-stretch justify-between gap-3 text-[14px]" style={{ borderColor: FINE_PORTAL_TOKENS.line }}>
+          <dt className="w-[92px] shrink-0 px-3 py-2.5 font-semibold" style={{ color: page.headline, backgroundColor: FINE_PORTAL_TOKENS.labelBg }}>
             {label}
           </dt>
-          <dd className="text-right font-semibold [word-break:keep-all]" style={{ color: page.headline }}>
+          <dd className="flex-1 px-3 py-2.5 text-left [word-break:keep-all]" style={{ color: page.headline }}>
             {value}
           </dd>
         </div>
@@ -4308,12 +4554,31 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
   const padStage = stage === "card" || stage === "expiry" || stage === "cvc" || stage === "pin" ? stage : null;
   return (
     <div className="flex flex-col gap-4 px-5 pb-6 pt-4">
-      {/* 단계 표시(실제 결제 · 납부 화면의 진행 줄) — 그리기 전용. */}
-      <ol className="flex items-center gap-1.5 text-[12px] font-semibold" aria-label="진행 단계">
+      {/* 단계 표시 — 2026-12-15 판정표 FP2: KRDS 단계 표시기 꼴(원 표지 + 3px 연결선 · 현재 = 흰 바탕 파랑 테두리 · 지난 = 회색 채움 · 체크). 그리기 전용. */}
+      <ol className="flex text-[12px] font-semibold" aria-label="진행 단계">
         {copy.steps.map((label, index) => (
-          <li key={label} className="flex flex-1 flex-col gap-1" aria-current={index === activeStep ? "step" : undefined}>
-            <span className="h-1 rounded-full" style={{ backgroundColor: index <= activeStep ? page.submitBg : page.inputBorder }} />
-            <span style={{ color: index === activeStep ? page.headline : page.hintText }}>
+          <li key={label} className="relative flex flex-1 flex-col items-center gap-1.5" aria-current={index === activeStep ? "step" : undefined}>
+            {index > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute right-1/2 top-[11px] h-[3px] w-full"
+                style={{ backgroundColor: index <= activeStep ? page.submitBg : FINE_PORTAL_TOKENS.line }}
+              />
+            )}
+            <span
+              aria-hidden="true"
+              className="relative z-[1] flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-bold"
+              style={
+                index === activeStep
+                  ? { backgroundColor: page.inputBg, border: `3px solid ${page.submitBg}`, color: page.submitBg }
+                  : index < activeStep
+                    ? { backgroundColor: FINE_PORTAL_TOKENS.line, color: page.headline }
+                    : { backgroundColor: page.inputBg, border: `2px solid ${FINE_PORTAL_TOKENS.line}`, color: page.body }
+              }
+            >
+              {index < activeStep ? "✓" : index + 1}
+            </span>
+            <span style={{ color: index === activeStep ? page.headline : page.body }}>
               {index + 1}. {label}
             </span>
           </li>
@@ -4325,7 +4590,7 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
             {copy.bill.headline}
           </h1>
           {rows(fxBillRows(new Date(nowMs)))}
-          <div className="flex items-baseline justify-between rounded-[10px] px-3.5 py-3" style={{ backgroundColor: page.inputBg }}>
+          <div className="flex items-baseline justify-between rounded-[8px] px-3.5 py-3" style={{ backgroundColor: page.inputBg }}>
             <span className="text-[15px] font-semibold" style={{ color: page.headline }}>
               {copy.bill.totalLabel}
             </span>
@@ -4344,7 +4609,7 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
           <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
             {copy.checkout.headline}
           </h1>
-          <div className="flex flex-col gap-1 rounded-[10px] border px-3.5 py-4" style={box}>
+          <div className="flex flex-col gap-1 rounded-[8px] border px-3.5 py-4" style={box}>
             <p className="text-[14px]" style={{ color: page.body }}>
               {copy.checkout.merchant}
             </p>
@@ -4366,7 +4631,7 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
             {copy.checkout.methods.map((method) => (
               <div
                 key={method.label}
-                className="flex items-center gap-2.5 rounded-[10px] border px-3.5 py-3 text-[15px]"
+                className="flex items-center gap-2.5 rounded-[8px] border px-3.5 py-3 text-[15px]"
                 style={{ borderColor: method.available ? page.submitBg : page.inputBorder, color: method.available ? page.headline : page.hintText }}
               >
                 <span
@@ -4410,7 +4675,7 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
         <button
           type="button"
           onClick={onClose}
-          className="min-h-[48px] rounded-[10px] border px-6 py-2.5 text-base font-semibold"
+          className="min-h-[48px] rounded-[8px] border px-6 py-2.5 text-base font-semibold"
           style={{ borderColor: page.inputBorder, color: page.headline }}
         >
           닫기

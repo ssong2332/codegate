@@ -26,6 +26,11 @@ import {
   siteSkinFor,
   type GuideFamilyId,
   type SiteFamilyId,
+  type SiteSkin,
+  FINE_PORTAL_LANDING_ID,
+  FINE_PORTAL_SKIN,
+  FINE_PORTAL_TOKENS,
+  finePortalPalette,
 } from "./siteSkins.ts";
 import {
   AGENCY_SITE_COPY,
@@ -38,6 +43,7 @@ import {
   INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
+  FINE_PORTAL_COPY,
 } from "./guideCopy.ts";
 import { REMOTE_CONTROL_PROCEDURE_PATTERNS, STORE_AND_INSTALL_PATTERNS } from "../../../functions/src/scenarios/__tests__/harmlessnessPatterns.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
@@ -128,13 +134,13 @@ const bgOf = (color: string) => `background-color:${color}`;
 const OLD_BAR = "#1F3A5F";
 
 /** 판정표 G1 ~ G4 · G6 행 → 기대 계열 · 꼬리말 ⓒ 줄(카탈로그 `issuerLabel`). */
-const GUIDE_ROWS: readonly { row: string; props: Record<string, unknown>; family: SiteFamilyId; copyright: string }[] = [
+const GUIDE_ROWS: readonly { row: string; props: Record<string, unknown>; family: SiteFamilyId; skin?: SiteSkin; copyright: string }[] = [
   { row: "G1", props: base("case-record-view"), family: "agency", copyright: "ⓒ 사건조회 안내센터" },
   { row: "G1", props: base("asset-check-site"), family: "agency", copyright: "ⓒ 사건자산 검수 안내센터" },
   { row: "G1", props: base("asset-check-wallet"), family: "agency", copyright: "ⓒ 사건자산 검수센터" },
   { row: "G1", props: base("asset-custody-apply"), family: "agency", copyright: "ⓒ 자산보호 보관접수 안내" },
   { row: "G2", props: base("tax-refund-claim"), family: "refund", copyright: "ⓒ 환급금 지급 안내센터" },
-  { row: "G1", props: base("parcel-redelivery"), family: "agency", copyright: "ⓒ 경찰청 교통과태료 조회센터" }, // E5(DECISIONS #266) — 택배 재배송 → 과태료 고지서 조회(기관형)
+  { row: "G1", props: base("parcel-redelivery"), family: "agency", skin: FINE_PORTAL_SKIN, copyright: "ⓒ 경찰청 교통과태료 조회센터" }, // E5(DECISIONS #266) — 택배 재배송 → 과태료 고지서 조회(기관형) · 2026-12-15 판정표 FP — 계열은 agency 그대로 · 색은 포털 꼴(FINE_PORTAL_SKIN)
   { row: "G3", props: base("courier-customs-check"), family: "parcel", copyright: "ⓒ 국제통관지원센터" },
   { row: "G4", props: base("loan-apply"), family: "loan", copyright: "ⓒ 비대면 대출센터" },
   { row: "G4", props: base("loan-refinance-apply"), family: "loan", copyright: "ⓒ 대환대출 전환심사팀" },
@@ -168,7 +174,7 @@ const TRANSFER_IDS = [
 test("[GS2] 판정표 G1 ~ G4 · G6 — 16화면은 계열 바탕 · 진행 막대 · 머리 · 꼬리말 · ⓒ 줄 / 종전 남색 머리띠 0", (t) => {
   const lines: string[] = [];
   for (const item of GUIDE_ROWS) {
-    const skin = SITE_SKINS[item.family];
+    const skin = item.skin ?? SITE_SKINS[item.family];
     const { markup, text } = renderLandingScreen(item.props);
     const id = String(item.props.landingId);
     assert.ok(markup.includes(bgOf(skin.pageBg)), `${item.row} ${id}: 페이지 바탕 ${skin.pageBg}`);
@@ -509,4 +515,65 @@ test("[GS7] D1 자판 — 값은 같은 `values` · 오류 지우기 그대로 �
   assert.notEqual(poisoned, original, "자판 분기 앵커");
   const dirty = renderLandingScreen(transferProps("friend-bank-transfer"), overrides).markup;
   assert.equal((dirty.match(/<input[^>]*>/g) ?? []).length, 2, "오염 사본 = 금액 입력 칸이 돌아온다");
+});
+
+// ── 2026-12-15 판정표 FP — 과태료 고지서 조회 화면 = 실제 교통 민원 포털 꼴(docs/research/fine-smishing-real-site-2026-12.md) ─────────
+
+test("[FP1 · FP2 · FP3] 과태료 고지서 조회 — 흰 머리 · 파랑 산세리프 이름 · 로그인 알약 · 경로 줄 · ※ 안내 · 정책 줄 꼬리말 / 짙은 띠 · 명조 · 굵은 남색 밑줄 0", () => {
+  assert.equal(FINE_PORTAL_LANDING_ID, "parcel-redelivery");
+  const { markup, text } = renderLandingScreen(base(FINE_PORTAL_LANDING_ID));
+  const lines = text.split("\n");
+  // FP1 — 이름 한 줄 텍스트 노드(T190) · 알약 · 띠 · 명조 · 굵은 밑줄 0
+  assert.ok(lines.includes("경찰청 교통과태료 조회센터"), "사이트 이름 한 줄");
+  assert.ok(lines.includes(FINE_PORTAL_COPY.login), "로그인 알약");
+  assert.equal(markup.includes(bgOf(SITE_SKINS.agency.band!.bg)), false, "짙은 남색 띠 0");
+  assert.equal(markup.includes(`border-bottom:3px solid ${SITE_SKINS.agency.accent}`), false, "굵은 남색 밑줄 0");
+  assert.equal(markup.includes("font-family:var(--font-display)"), false, "명조 0");
+  assert.ok(markup.includes(bgOf(FINE_PORTAL_SKIN.buttonBg)), "파랑 버튼");
+  // FP2 — 경로 줄 · 제목 아래 2px 선 · ※ 안내 줄 · 모서리 8px · 입력 테두리
+  for (const crumb of FINE_PORTAL_COPY.crumbs) assert.ok(lines.includes(crumb), `경로 줄 "${crumb}"`);
+  assert.ok(lines.includes(FINE_PORTAL_COPY.pageTitle) && lines.includes(FINE_PORTAL_COPY.formTitle), "큰 페이지 제목 · 입력 상자 제목");
+  for (const tab of FINE_PORTAL_COPY.tabs) assert.ok(lines.includes(tab), `본인 확인 탭 "${tab}"`);
+  assert.ok(markup.includes(bgOf(FINE_PORTAL_TOKENS.pageBg)), "연회색 본문 바탕");
+  assert.equal(/role="note"/.test(markup), false, "공용 틀의 공지 상자 0(전용 골격)");
+  assert.ok(markup.includes(`border-bottom:2px solid ${finePortalPalette().headline}`), "제목 아래 검은 2px 선");
+  assert.ok(lines.filter((line) => line === "※").length >= 2, "※ 안내 줄");
+  assert.ok(markup.includes(`border-radius:${FINE_PORTAL_TOKENS.inputRadius}px`), "모서리 8px");
+  assert.ok(markup.includes(`border-color:${FINE_PORTAL_TOKENS.border}`), "입력 테두리 #58616A");
+  // FP3 — 정책 줄이 주소 줄보다 먼저 · ⓒ 줄 한 번
+  const policyAt = lines.indexOf(FINE_PORTAL_COPY.policies[0]);
+  assert.ok(policyAt >= 0 && policyAt < lines.indexOf("누리달시 너울구 너울길 9"), "정책 줄 → 주소");
+  assert.equal(lines.filter((line) => line === "ⓒ 경찰청 교통과태료 조회센터").length, 1);
+});
+
+test("[FP4] 다른 기관형 · 표 밖 id는 종전 기관 머리 그대로(포털 꼴 0)", () => {
+  for (const id of ["case-record-view", "asset-check-site", "safe-account-transfer"]) {
+    const props = id === "safe-account-transfer" ? transferProps(id) : base(id);
+    const { markup, text } = renderLandingScreen(props);
+    assert.equal(text.split("\n").includes(FINE_PORTAL_COPY.login), false, `${id}: 로그인 알약 0`);
+    assert.ok(markup.includes(bgOf(SITE_SKINS.agency.band!.bg)), `${id}: 종전 짙은 띠`);
+  }
+});
+
+test("[FP 대비] 포털 색 쌍이 전부 기준 이상(글자 4.5:1 · 비텍스트 3:1)", () => {
+  const p = finePortalPalette();
+  const t = FINE_PORTAL_TOKENS;
+  const s = FINE_PORTAL_SKIN;
+  const text = (name: string, fg: string, bg: string): Pair => ({ name, fg, bg, kind: "text", min: 4.5 });
+  const non = (name: string, fg: string, bg: string): Pair => ({ name, fg, bg, kind: "nonText", min: 3 });
+  const pairs: Pair[] = [
+    text("headline/page", p.headline, s.pageBg),
+    text("body/page", p.body, s.pageBg),
+    text("hint/page", p.hintText, s.pageBg),
+    text("button", s.buttonText, s.buttonBg),
+    text("logo", s.headerText, s.headerBg),
+    text("banner", t.text, t.bannerBg),
+    text("label/labelBg", p.headline, t.labelBg),
+    text("footer", s.footerText, s.footerBg),
+    text("footer.policy", s.accent, s.footerBg),
+    text("note.mark", s.accent, s.pageBg),
+    text("error/page", p.errorText, s.pageBg),
+    non("border/page", t.border, s.pageBg),
+  ];
+  assert.deepEqual(failures(pairs), []);
 });

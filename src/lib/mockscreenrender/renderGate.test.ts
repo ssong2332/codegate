@@ -432,7 +432,8 @@ test("[T116/역검증 ②] **배열 누락**(bodyLines를 빈 배열로 순회) 
   );
   assert.notEqual(poisoned, original, "오염 샘플이 실제로 만들어져야 한다");
 
-  const item = catalogItems.find((entry) => entry.landingId === "parcel-redelivery");
+  // 2026-12-15 판정표 FP — `parcel-redelivery`는 전용 포털 화면(`FinePortalSite`)이라 공용 틀의 `screen.bodyLines` 순회를 거치지 않는다 → 공용 틀을 쓰는 항목으로 옮겼다(검사 의미 무변경).
+  const item = catalogItems.find((entry) => entry.landingId === "loan-refinance-apply");
   assert.ok(item, "대조에 쓸 credential-form 항목이 있어야 한다");
   const clean = renderLandingScreen(propsFor(item));
   const dirty = renderLandingScreen(propsFor(item), overrides);
