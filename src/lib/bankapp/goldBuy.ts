@@ -112,7 +112,19 @@ export const GOLD_SITE_COPY = {
   barMark: "FINE GOLD",
   cardBadge: "보증서 발급",
   trust: ["순도 99.99%", "품질 보증서 발급"],
+  // 2026-12-15 8차 — 실제 금 거래소 시세 표 꼴(살 때 · 팔 때 두 칸 · 부가세 표기). 팔 때 = 살 때 × 0.88(천 원 아래 버림 · 가상 값).
+  quoteHead: "오늘의 금 시세",
+  gramLabel: "순금 1g",
+  buyLabel: "내가 살 때",
+  sellLabel: "내가 팔 때",
+  vatNote: "살 때 가격은 부가세 10% 포함",
+  sellRate: 0.88,
 } as const;
+
+/** 8차 — 시세 표 '내가 팔 때' 값(살 때 × 0.88 · 천 원 아래 버림). */
+export function goldSellPrice(buyPrice: number): number {
+  return Math.floor((buyPrice * GOLD_SITE_COPY.sellRate) / 1000) * 1000;
+}
 
 /** 상품 카드 금괴 그림 위 중량 표기(10g · 37.5g · 1kg) — 상품 표의 그램 값에서 만든다. */
 export function goldWeightMark(grams: number): string {

@@ -2,7 +2,7 @@
 //
 // | # | 무엇을 보나 | 기대 |
 // |---|---|---|
-// | FX1 | 착시 | 과태료 원화 숫자 = 결제창 숫자(15,000) · 통화 단위만 AED · 결제창 큰 금액에 "원" 없음 · 통화 단위 표기는 작은 글씨 줄에 있다 |
+// | FX1 | 착시 | 과태료 원화 15,000 ↔ 결제창 AED 17,693(8차 Q1 — 실제 사례처럼 비슷한 숫자 · 같은 숫자 아님) · 결제창 큰 금액에 "원" 없음 · 통화 단위 표기는 작은 글씨 줄에 있다 |
 // | FX2 | 단계 | 내역 → 결제창 → 카드 번호 → 카드 비밀번호 → 끝 · 되돌아가지 않는다 |
 // | FX3 | 키패드 | 누른 개수만 센다 · 길이에 닿으면 완료 · 지우기 · 초과 입력 0 |
 // | FX4 | 문구 | 실존 사이트 · 브랜드 이름 0 · 연속 숫자 3자리 이하(금액 쉼표 표기 제외) · 무서운 협박 0 |
@@ -14,6 +14,7 @@ import {
   FX_CHECKOUT_COPY,
   FX_CHECKOUT_LANDING_ID,
   FX_FINE_AMOUNT_DIGITS,
+  FX_CHARGE_AMOUNT_DIGITS,
   fxBillDates,
   fxBillRows,
   fxIsDone,
@@ -54,10 +55,16 @@ const allCopy = (): string[] => [
   ...FX_CHECKOUT_COPY.done.rows.flat(),
 ];
 
-test("[FX1] 착시 — 원화 15,000 = 결제창 AED 15,000 · 큰 금액에 '원' 없음 · 통화 단위는 작은 글씨 줄", () => {
+test("[FX1] 착시 — 원화 15,000 ↔ 결제창 AED 17,693(8차 Q1 비슷한 숫자) · 큰 금액에 '원' 없음 · 통화 단위는 작은 글씨 줄", () => {
   const billWon = FX_CHECKOUT_COPY.bill.rows.find(([label]) => label === "과태료")?.[1];
   assert.equal(billWon, `${FX_FINE_AMOUNT_DIGITS}원`);
-  assert.equal(FX_CHECKOUT_COPY.checkout.amount, `AED ${FX_FINE_AMOUNT_DIGITS}`);
+  // 2026-12-15 8차 Q1(사용자 결정) — 같은 숫자(종전 AED 15,000) → 실제 사례(금감원 2026-12 경보)의 비슷한 숫자. 의도된 갱신.
+  assert.equal(FX_CHARGE_AMOUNT_DIGITS, "17,693");
+  assert.notEqual(FX_CHARGE_AMOUNT_DIGITS, FX_FINE_AMOUNT_DIGITS, "같은 숫자 아님");
+  assert.equal(FX_CHARGE_AMOUNT_DIGITS.slice(0, 1), FX_FINE_AMOUNT_DIGITS.slice(0, 1), "앞자리가 같은 비슷한 숫자(1만 ~ 2만 자리)");
+  assert.equal(FX_CHECKOUT_COPY.checkout.amount, `AED ${FX_CHARGE_AMOUNT_DIGITS}`);
+  assert.ok(CATALOG.includes("AED 17,693"), "리포트 교육점 문구도 같은 숫자");
+  assert.equal(CATALOG.includes("AED 15,000"), false, "교육점에 종전 같은 숫자 0");
   assert.equal(FX_CHECKOUT_COPY.checkout.amount.includes("원"), false);
   assert.match(FX_CHECKOUT_COPY.checkout.currencyLine, /AED/);
   assert.equal(FX_FINE_AMOUNT_DIGITS, "15,000");
@@ -122,4 +129,21 @@ test("[FX5] 배선 — 입력값 저장 · 전송 0 · 종전 제출 콜백 한 
   assert.match(pad, /padAfterPress\(current, length\)/, "누른 개수만 센다");
   // 서버 카탈로그의 완료 문구와 클라 사본이 같은 항목에 살아 있다.
   assert.ok(CATALOG.includes('landingId: "parcel-redelivery"'));
+});
+
+test("[FX7] 결제대행(PG) 창 꼴(8차 Q3) — 가상 결제대행사 이름 · 상점명 · 상품명 · 금액 요약 줄 · 머리띠 대비 · 실존 결제대행사 이름 0", () => {
+  const pg = FX_CHECKOUT_COPY.pg;
+  for (const banned of ["이니시스", "KCP", "나이스", "토스", "다날", "KG", "페이코", "카카오", "네이버"]) assert.equal(pg.name.includes(banned), false, banned);
+  const file = COMPONENT.replace(/\r\n/g, "\n");
+  const screen = file.slice(file.indexOf("function FxCheckoutScreen("), file.indexOf("\n}\n", file.indexOf("function FxCheckoutScreen(")));
+  assert.match(screen, /\(stage === "checkout" \|\| padStage\) &&/, "결제 · 키패드 단계 내내 같은 PG 머리");
+  for (const key of ["copy.pg.name", "copy.pg.merchantLabel", "copy.pg.productLabel", "copy.checkout.amount"]) assert.ok(screen.includes(key), key);
+  const bar = /const FX_PG_BAR = \{ bg: "(#[0-9A-F]{6})", text: "(#[0-9A-F]{6})" \}/.exec(file);
+  assert.ok(bar, "머리띠 색");
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const [hi, lo] = [lum(bar[2]!), lum(bar[1]!)].sort((a, b) => b - a);
+  assert.ok((hi! + 0.05) / (lo! + 0.05) >= 4.5, "머리띠 글자 대비 4.5:1");
 });

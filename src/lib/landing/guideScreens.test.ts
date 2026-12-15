@@ -31,6 +31,10 @@ import {
   FINE_PORTAL_SKIN,
   FINE_PORTAL_TOKENS,
   finePortalPalette,
+  AGENCY_SITE_IDENTITY,
+  SITE_FAMILY_BY_LANDING,
+  agencyIdentityFor,
+  type AgencySiteIdentity,
 } from "./siteSkins.ts";
 import {
   AGENCY_SITE_COPY,
@@ -39,11 +43,14 @@ import {
   INSTALL_APP_NAMES,
   INSTALL_PERMISSIONS,
   INSTALL_PERMISSION_HEADING,
+  INSTALL_STORE_COPY,
+  installStoreStatsFor,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
+  AUTH_METHOD_COPY,
 } from "./guideCopy.ts";
 import { REMOTE_CONTROL_PROCEDURE_PATTERNS, STORE_AND_INSTALL_PATTERNS } from "../../../functions/src/scenarios/__tests__/harmlessnessPatterns.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
@@ -256,18 +263,57 @@ test("[GS2 역검증] 입력 화면의 계열 판정을 끊은 사본은 종전 
 
 // ── GS3 재현 ──────────────────────────────────────────────────────────────────────────────────────────
 
-test("[GS3] 기관(G1) — 띠 · 원형 엠블럼 · 명조 기관명 · 작은 줄 · 단계 칸(본인 확인 켜짐) · 공지 상자 안 본문", () => {
+// 2026-12-15 8차 판정표 AI — 종전 짙은 띠 · 명조 · 3px 남색 밑줄 → KRDS형 흰 머리 · 경로 줄 · 페이지 제목(의도된 갱신 · 띠 문구 = 페이지 제목 · 작은 줄 = 이름 아래).
+test("[GS3] 기관(G1) — 흰 머리(사이트별 엠블럼 · 강조색) · 경로 줄 · 페이지 제목 + 2px 선 · 작은 줄 · 숫자 동그라미 단계 · 본문 꼴(공지 상자 또는 ※ 줄)", () => {
   for (const [id, copy] of Object.entries(AGENCY_SITE_COPY)) {
     const { text, markup } = renderLandingScreen(base(id));
     const lines = text.split("\n");
-    assert.ok(lines.includes(copy.band) && lines.includes(copy.sub), `${id}: 띠 · 작은 줄`);
-    assert.ok(markup.includes(`border-bottom:3px solid ${SITE_SKINS.agency.accent}`), `${id}: 굵은 남색 밑줄`);
-    assert.ok(/role="note"[^>]*>(?:(?!<\/div>).)*<p/s.test(markup), `${id}: 본문이 공지 상자 안에`);
+    const identity = AGENCY_SITE_IDENTITY[id]!;
+    assert.ok(lines.includes(copy.band) && lines.includes(copy.sub), `${id}: 페이지 제목 · 작은 줄`);
+    assert.ok(lines.includes("홈") && lines.includes(identity.section), `${id}: 경로 줄`);
+    assert.ok(markup.includes(`border-bottom:2px solid ${FINE_PORTAL_TOKENS.text}`), `${id}: 페이지 제목 아래 검은 2px 선`);
+    assert.equal(markup.includes(`border-bottom:3px solid ${SITE_SKINS.agency.accent}`), false, `${id}: 종전 굵은 남색 밑줄 0`);
+    assert.equal(markup.includes(`color:${SITE_SKINS.agency.band!.text}`), false, `${id}: 종전 짙은 띠 글자 0`);
+    assert.equal(markup.includes("font-family:var(--font-display)"), false, `${id}: 명조 0`);
+    assert.ok(markup.includes(`color:${identity.accent}`), `${id}: 사이트 강조색 ${identity.accent}`);
+    if (identity.body === "note") assert.ok(/role="note"[^>]*>(?:(?!<\/div>).)*<p/s.test(markup), `${id}: 본문이 공지 상자 안에`);
+    else assert.ok(lines.filter((line) => line === "※").length >= 2 && !/role="note"/.test(markup), `${id}: ※ 안내 줄`);
+    if (identity.header === "menu") for (const item of identity.menu!) assert.ok(lines.includes(item), `${id}: 가로 메뉴 ${item}`);
   }
   const record = renderLandingScreen(base("case-record-view")).markup;
-  const steps = AGENCY_SITE_COPY["case-record-view"]!.steps!;
-  assert.ok(record.includes(`aria-current="step"`) && record.indexOf(steps[0]) < record.indexOf(steps[1]), "단계 칸 순서 · 켜진 칸");
-  assert.ok(/aria-current="step"[^>]*>1 본인 확인</.test(record), "첫 화면 = 1 본인 확인이 켜짐");
+  assert.ok(/aria-current="step"(?:(?!<\/li>).)*>1<(?:(?!<\/li>).)*>본인 확인</s.test(record), "첫 화면 = 1 본인 확인이 켜짐");
+  assert.ok(record.indexOf("본인 확인") < record.indexOf("사건 기록 열람<"), "단계 순서");
+});
+
+test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 4축 중 2축 이상 다르다(같은 기관 두 화면 asset-check-site · -wallet 제외) · 표 = 기관형 12종", () => {
+  const ids = Object.keys(AGENCY_SITE_IDENTITY);
+  const expected = Object.entries(SITE_FAMILY_BY_LANDING)
+    .filter(([id, family]) => (family === "agency" || family === "agency-transfer") && id !== FINE_PORTAL_LANDING_ID)
+    .map(([id]) => id)
+    .sort();
+  assert.deepEqual([...ids].sort(), expected, "표 키 = 과태료 포털을 뺀 기관형 · 기관형 이체 전부");
+  const same = new Set(["asset-check-site|asset-check-wallet"]);
+  const axes = (a: AgencySiteIdentity, b: AgencySiteIdentity) =>
+    [a.emblem !== b.emblem, a.accent !== b.accent, a.header !== b.header, a.body !== b.body].filter(Boolean).length;
+  for (let i = 0; i < ids.length; i += 1)
+    for (let j = i + 1; j < ids.length; j += 1) {
+      if (same.has(`${ids[i]}|${ids[j]}`)) continue;
+      if (SITE_FAMILY_BY_LANDING[ids[i]!] !== SITE_FAMILY_BY_LANDING[ids[j]!]) continue;
+      assert.ok(axes(AGENCY_SITE_IDENTITY[ids[i]!]!, AGENCY_SITE_IDENTITY[ids[j]!]!) >= 2, `${ids[i]} ↔ ${ids[j]}`);
+    }
+  // 역검증 — 강조색만 다른 두 사이트는 걸린다.
+  assert.equal(axes({ emblem: "star", accent: "#111111", header: "icons", body: "note", section: "" }, { emblem: "star", accent: "#222222", header: "icons", body: "note", section: "" }), 1);
+  // 표 밖 = 계열 기본
+  assert.equal(agencyIdentityFor("no-such", "agency").accent, SITE_SKINS.agency.accent);
+});
+
+test("[AI 대비] 사이트 강조색 — 흰 머리 · 기관 꼬리말 바탕 위 글자 4.5:1 · 버튼 흰 글자 4.5:1", () => {
+  const pairs: Pair[] = Object.entries(AGENCY_SITE_IDENTITY).flatMap(([id, identity]) => [
+    { name: `${id}.accent/white`, fg: identity.accent, bg: "#FFFFFF", kind: "text", min: 4.5 },
+    { name: `${id}.accent/footer`, fg: identity.accent, bg: SITE_SKINS.agency.footerBg, kind: "text", min: 4.5 },
+    { name: `${id}.button`, fg: "#FFFFFF", bg: identity.accent, kind: "text", min: 4.5 },
+  ]);
+  assert.deepEqual(failures(pairs), []);
 });
 
 test("[GS3] 환급(G2) — 조회 결과 카드(금액 · 내역 · 당일 지급 태그)가 제목보다 앞", () => {
@@ -307,7 +353,19 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
       assert.ok(index > last, `${id}: 권한 순서 ${permission.label}`);
       last = index;
     }
-    assert.ok(lines.indexOf("설치 진행하기") > last, `${id}: 버튼은 권한 목록 뒤`);
+    // 2026-12-15 8차 ⑤ — 앱 마켓 상세 꼴(의도된 갱신): 설치 버튼은 평점 · 다운로드 · 연령 줄 바로 뒤 · 앱 정보 · 권한 목록 앞.
+    const installAt = lines.indexOf("설치 진행하기");
+    if (id === "parcel-install") {
+      // 8차 Q4 — 과태료 고급 설치 = 과태료 포털 누리집 안 안내 페이지(마켓 통계 줄 0 · 포털 파랑 버튼 · 버튼은 권한 목록 뒤).
+      assert.ok(lines.includes("고지서 확인 앱 설치 안내") && lines.includes("이 누리집은 공식 전자정부 누리집입니다."), `${id}: 포털 머리 · 페이지 제목`);
+      assert.equal(installStoreStatsFor(id).some((stat) => lines.includes(stat.label)), false, `${id}: 마켓 통계 0`);
+      assert.ok(installAt > last, `${id}: 버튼은 권한 목록 뒤`);
+      assert.ok(markup.includes(bgOf(FINE_PORTAL_SKIN.buttonBg)), `${id}: 포털 파랑 버튼`);
+      continue;
+    }
+    const statsEnd = Math.max(...installStoreStatsFor(id).map((stat) => lines.indexOf(stat.label)));
+    assert.ok(installStoreStatsFor(id).every((stat) => lines.includes(stat.value) && lines.includes(stat.label)), `${id}: 평점 · 다운로드 · 연령 줄`);
+    assert.ok(installAt > statsEnd && installAt < lines.indexOf(INSTALL_STORE_COPY.aboutHeading) && installAt < lines.indexOf(INSTALL_PERMISSION_HEADING), `${id}: 설치 버튼 = 통계 뒤 · 앱 정보 · 권한 앞`);
     assert.ok(markup.includes(bgOf(SITE_SKINS.install.buttonBg)), `${id}: 파란 버튼`);
     assert.equal(markup.includes("📱"), false, `${id}: 종전 📱 원 대신 앱 아이콘`);
   }
@@ -365,7 +423,8 @@ test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나
     if (item.family === "agency" || item.family === "agency-transfer") {
       agencyRows += 1;
       assert.ok(has, `${String(item.props.landingId)}: 안내 줄`);
-    } else assert.equal(has, false, `${String(item.props.landingId)}: 기관 밖엔 안내 줄 0`);
+    } else if (item.props.landingId === "parcel-install") assert.ok(has, "parcel-install: 8차 Q4 — 과태료 포털 누리집 안 설치 안내라 안내 줄 있음");
+    else assert.equal(has, false, `${String(item.props.landingId)}: 기관 밖엔 안내 줄 0`);
   }
   assert.ok(agencyRows > 0);
   assert.equal(/대한민국|태극|정부24/.test(line), false);
@@ -470,7 +529,9 @@ test("[GS7] D2 기관형 이체 7종 — 띠 · 방패 엠블럼 · 작은 줄 �
     const { markup, text } = renderLandingScreen(transferProps(id));
     const lines = text.split("\n");
     assert.ok(lines.includes(AGENCY_TRANSFER_SITE_COPY.band) && lines.includes(AGENCY_TRANSFER_SITE_COPY.sub), `${id}: 띠 · 작은 줄`);
-    assert.ok(/role="note"/.test(markup), `${id}: 공지 상자`);
+    // 8차 AI — 본문 꼴은 사이트마다(공지 상자 또는 ※ 줄).
+    if (AGENCY_SITE_IDENTITY[id]!.body === "note") assert.ok(/role="note"/.test(markup), `${id}: 공지 상자`);
+    else assert.ok(lines.filter((line) => line === "※").length >= 1, `${id}: ※ 안내 줄`);
     assert.ok(/value="302-1184-5527-61"/.test(markup), `${id}: 계좌 미리 채움`);
     assert.ok(text.includes("출금 계좌") && text.includes("출금 가능 금액"), `${id}: 출금 계좌 줄(결정 — 첫 화면에 그대로)`);
     assert.ok(text.includes("1회"), `${id}: 한도 안내`);
@@ -533,7 +594,9 @@ test("[FP1 · FP2 · FP3] 과태료 고지서 조회 — 흰 머리 · 파랑 �
   // FP2 — 경로 줄 · 제목 아래 2px 선 · ※ 안내 줄 · 모서리 8px · 입력 테두리
   for (const crumb of FINE_PORTAL_COPY.crumbs) assert.ok(lines.includes(crumb), `경로 줄 "${crumb}"`);
   assert.ok(lines.includes(FINE_PORTAL_COPY.pageTitle) && lines.includes(FINE_PORTAL_COPY.formTitle), "큰 페이지 제목 · 입력 상자 제목");
-  for (const tab of FINE_PORTAL_COPY.tabs) assert.ok(lines.includes(tab), `본인 확인 탭 "${tab}"`);
+  // 8차 ③ — 종전 장식 탭 → 누르는 인증 방법 카드(첫 카드 선택된 채).
+  for (const method of AUTH_METHOD_COPY.methods) assert.ok(lines.includes(method.label), `방법 카드 "${method.label}"`);
+  assert.ok(/aria-pressed="true"/.test(markup), "첫 카드 선택 표시");
   assert.ok(markup.includes(bgOf(FINE_PORTAL_TOKENS.pageBg)), "연회색 본문 바탕");
   assert.equal(/role="note"/.test(markup), false, "공용 틀의 공지 상자 0(전용 골격)");
   assert.ok(markup.includes(`border-bottom:2px solid ${finePortalPalette().headline}`), "제목 아래 검은 2px 선");
@@ -546,12 +609,14 @@ test("[FP1 · FP2 · FP3] 과태료 고지서 조회 — 흰 머리 · 파랑 �
   assert.equal(lines.filter((line) => line === "ⓒ 경찰청 교통과태료 조회센터").length, 1);
 });
 
-test("[FP4] 다른 기관형 · 표 밖 id는 종전 기관 머리 그대로(포털 꼴 0)", () => {
+// 2026-12-15 8차 — FP4 뒤집기(의도된 갱신): 다른 기관형도 흰 머리(판정표 AI)지만 과태료 포털과는 다른 사이트다(로그인 알약 · 포털 파랑 0).
+test("[FP4] 다른 기관형은 과태료 포털 꼴이 아니다(로그인 알약 · 포털 파랑 0 · 사이트별 강조색)", () => {
   for (const id of ["case-record-view", "asset-check-site", "safe-account-transfer"]) {
     const props = id === "safe-account-transfer" ? transferProps(id) : base(id);
     const { markup, text } = renderLandingScreen(props);
     assert.equal(text.split("\n").includes(FINE_PORTAL_COPY.login), false, `${id}: 로그인 알약 0`);
-    assert.ok(markup.includes(bgOf(SITE_SKINS.agency.band!.bg)), `${id}: 종전 짙은 띠`);
+    assert.equal(markup.includes(bgOf(FINE_PORTAL_SKIN.buttonBg)), false, `${id}: 포털 파랑 버튼 0`);
+    assert.ok(markup.includes(bgOf(AGENCY_SITE_IDENTITY[id]!.accent)), `${id}: 사이트 강조색 버튼`);
   }
 });
 
@@ -583,4 +648,53 @@ test("[FP 대비] 포털 색 쌍이 전부 기준 이상(글자 4.5:1 · 비텍�
     text("tab.off", t.tabOffText, t.tabOffBg),
   ];
   assert.deepEqual(failures(pairs), []);
+});
+
+// ── 2026-12-15 8차 ③(Q5) 본인 확인 방법 카드 ─────────────────────────────────────────────────────────────
+
+test("[AM1] 기관형 신원 칸 화면 · 과태료 포털 = 방법 카드 3장(누르는 단추 · 첫 카드 선택) + 본인 확인 칸은 그대로(카탈로그 칸 첫 렌더 유지) / 이체 화면 = 카드 0", () => {
+  const gated = ["case-record-view", "asset-check-site", FINE_PORTAL_LANDING_ID];
+  for (const id of gated) {
+    const { text, markup } = renderLandingScreen(base(id));
+    const lines = text.split("\n");
+    for (const method of AUTH_METHOD_COPY.methods) assert.ok(lines.includes(method.label) && lines.includes(method.sub), `${id}: 카드 ${method.label}`);
+    assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 1, `${id}: 선택 카드 1장`);
+    assert.equal((markup.match(/aria-pressed="false"/g) ?? []).length, AUTH_METHOD_COPY.methods.length - 1, `${id}: 나머지 카드`);
+    assert.ok((markup.match(/<input[^>]*>/g) ?? []).length >= 2, `${id}: 본인 확인 칸 그대로`);
+    assert.ok(lines.indexOf(AUTH_METHOD_COPY.heading) >= 0, `${id}: 제목`);
+  }
+  // 신원 칸 없는 첫 화면(이체)은 카드 0 — 종전 첫 화면 그대로.
+  assert.equal(renderLandingScreen(transferProps("safe-account-transfer")).text.includes(AUTH_METHOD_COPY.heading), false);
+});
+test("[AM2] 카드 누름 = 화면 단계만(콜백 · 저장 · 네트워크 0) · 속은 순간 제출 콜백 위치 · 이벤트 순서 그대로 · 역검증", () => {
+  const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const s = file.indexOf("function AuthMethodPicker(");
+  const picker = file.slice(s, file.indexOf("\nfunction FinePortalHeader", s));
+  assert.ok(s > 0 && picker.length > 300, "카드 조각");
+  assert.doesNotMatch(picker.replace(/^\s*\/\/.*$/gm, ""), /onCredentialSubmit|onLandingStep|onConsent|fetch\(|localStorage|sessionStorage|<input/);
+  assert.match(picker, /onClick=\{\(\) => onPick\(method\.label\)\}/, "카드 = 고른 글자 하나만 부모 state로");
+  const form = file.slice(file.indexOf("function CredentialFormMockup("), file.indexOf("\nfunction ", file.indexOf("function CredentialFormMockup(") + 10));
+  assert.equal((form.match(/onCredentialSubmit\?\.\(/g) ?? []).length, 2, "제출 콜백 = 종전 두 곳(이체 비교 · 그 밖) — finishSubmit 안");
+  assert.ok(form.includes("onPick={setAuthMethod}") && form.includes("onPickAuth={setAuthMethod}"), "카드 → setAuthMethod만(선택 표시)");
+  assert.ok(file.includes('const STEP_FLOW_EVENTS: readonly LandingProgressEvent[] = ["landing_identity", "landing_converted", "landing_amount"];'), "단계 이벤트 순서 그대로");
+  // 역검증 — 카드 누름에 제출을 묶은 사본은 위 검사에 걸린다.
+  const dirty = picker.replace("onClick={() => onPick(method.label)}", "onClick={() => { onPick(method.label); onCredentialSubmit?.(); }}");
+  assert.match(dirty, /onCredentialSubmit/);
+});
+
+test("[OL1] 8차 ④ 공문 열람본 = 두문(기관명) · 수신 · 경유 · 제목 · 번호 본문 · 끝. · 발신 명의 + 관인 · 기안 · 결재 · 시행 · 공개 구분 / 사건 기록 열람본은 종전 꼴", () => {
+  const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const s = file.indexOf("{landingId === OFFICIAL_LETTER_LANDING_ID ? (");
+  const letter = file.slice(s, file.indexOf(") : (\n              <>", s));
+  assert.ok(s > 0 && letter.length > 1500, "공문 갈래");
+  for (const part of ["수신", "경유", "제목", "끝.", "시행 ", "접수 ( )", "공개 구분 비공개", "{recordDocument.issuer.replace(/청$/, \"\")}장", "recordDocument.sealLabel", "recordDocument.approvalRows", "recordDocument.noticeLines", "recordDocument.caseRows"]) assert.ok(letter.includes(part), part);
+  assert.ok(file.includes('const OFFICIAL_LETTER_LANDING_ID = "proxy-official-letter";'), "공문 꼴 = 대리구매 공문 한 곳");
+  assert.doesNotMatch(letter, /\b(on[A-Z]\w*|fetch)\(/, "공문 갈래 = 그리기 전용");
+});
+
+test("[IS1] 8차 — 마켓 꼴 설치 앱마다 평점 · 리뷰 · 다운로드 줄이 다르다(같은 숫자 줄 반복 0) · 긴 숫자 0", () => {
+  const ids = Object.keys(INSTALL_APP_NAMES).filter((id) => id !== "parcel-install");
+  const keys = ids.map((id) => installStoreStatsFor(id).map((stat) => stat.value + stat.label).join("|"));
+  assert.equal(new Set(keys).size, ids.length, "앱마다 다른 줄");
+  for (const key of keys) assert.equal(/\d{5,}/.test(key.replace(/,/g, "")), false, key);
 });

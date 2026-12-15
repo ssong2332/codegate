@@ -718,7 +718,58 @@ export function finePortalPalette(): PurchasePalette {
   };
 }
 
-export type GuideFormFamilyId = "agency" | "agency-transfer" | "refund" | "parcel" | "send" | "loan";
+// ── ⭐ 2026-12-15 8차 — 기관형 사이트 정체성(KRDS형 흰 머리 · 사이트마다 변주) ─────────────────────────────────────────────
+// 근거: docs/research/site-identity-plan-2026-12.md 3절("같은 계열 둘을 나란히 놓고 이름을 가려도 다른 사이트로 보여야 한다 — 축 4개 중 2개 이상 다름")
+// + 실제 공개 화면(경찰청 · 정부24 · 교통민원24 모바일 첫 화면 — round8 캡처): 공식 배너 줄 → 흰 머리(엠블럼 · 이름 · 메뉴 · 검색) → 경로 줄 · 페이지 제목.
+// 판정표 AI(그리는 쪽 `MessengerFakeLanding.tsx` `AgencySiteHeader`와 같은 표):
+// | # | If | Then |
+// |---|---|---|
+// | AI1 | 기관형 · 기관형 이체 입력 화면(과태료 포털 제외) · 표에 있는 id | 흰 머리 + 그 id의 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 · 짙은 띠 · 명조 · 3px 밑줄 0 |
+// | AI2 | 같은 계열 두 사이트 | 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 4축 중 2축 이상 다르다(`guideScreens.test.ts` [AI2]) · 강조색은 남색 · 청록 · 초록 · 자주 · 보라 · 갈색으로 나눠 이름을 가려도 구별 |
+// | AI3 | 표 밖 id | 계열 기본(첫 행 값) |
+// ⛔ 엠블럼은 선 · 면 도형만(태극 · 무궁화 · 저울 · 실제 휘장 0). 메뉴 · 검색 · 전체메뉴는 장식 글자 · 아이콘(누름 0 — "틀 안 단추는 동작하는 것만").
+export type AgencyEmblem = "star" | "diamond" | "hex" | "wave";
+export type AgencyHeaderLayout = "icons" | "center" | "menu";
+export type AgencyBodyStyle = "note" | "bullets";
+export type AgencySiteIdentity = {
+  emblem: AgencyEmblem;
+  /** 강조색(엠블럼 · 버튼 · 단계 · 정책 줄) — 흰 바탕 · 꼬리말 바탕 위 글자 4.5:1(`siteSkins.test.ts` [AI 대비]). */
+  accent: string;
+  header: AgencyHeaderLayout;
+  /** header = "menu"일 때 머리 아래 가로 메뉴 글자(장식). */
+  menu?: readonly string[];
+  body: AgencyBodyStyle;
+  /** 경로 줄 가운데 칸(홈 › 이 칸 › 페이지 제목). */
+  section: string;
+};
+
+export const AGENCY_SITE_IDENTITY: Readonly<Record<string, AgencySiteIdentity>> = {
+  "case-record-view": { emblem: "star", accent: "#14254A", header: "icons", body: "note", section: "사건 조회" },
+  "asset-check-site": { emblem: "hex", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
+  "asset-check-wallet": { emblem: "hex", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
+  "asset-custody-apply": { emblem: "wave", accent: "#1F5E3A", header: "center", body: "note", section: "보호 조치" },
+  "proxy-official-letter": { emblem: "diamond", accent: "#5B2A86", header: "menu", menu: ["시정 소식", "민원 서비스", "정보 공개"], body: "bullets", section: "민원 서비스" },
+  "courier-safe-transfer": { emblem: "wave", accent: "#0F5257", header: "icons", body: "bullets", section: "통관 안내" },
+  "safe-account-transfer": { emblem: "star", accent: "#7A1F2B", header: "center", body: "note", section: "보호 조치" },
+  "loan-safe-transfer": { emblem: "diamond", accent: "#3A3F8F", header: "icons", body: "bullets", section: "보호 조치" },
+  "card-relief-transfer": { emblem: "hex", accent: "#23476B", header: "menu", menu: ["피해 구제", "보호 조치", "고객 안내"], body: "note", section: "피해 구제" },
+  "card-safe-transfer": { emblem: "wave", accent: "#5C4813", header: "center", body: "bullets", section: "보호 조치" },
+  "asset-deposit-transfer": { emblem: "star", accent: "#0E4D64", header: "menu", menu: ["사건 조회", "보호 예치", "민원 안내"], body: "note", section: "보호 예치" },
+  "protect-account-transfer": { emblem: "star", accent: "#2F5233", header: "center", body: "bullets", section: "계좌 보호" },
+};
+
+/** AI3 — 표 밖 id = 계열 기본(종전 계열 색 · 아이콘 머리 · 공지 상자). */
+export function agencyIdentityFor(landingId: string | undefined, family: "agency" | "agency-transfer"): AgencySiteIdentity {
+  if (landingId !== undefined && Object.prototype.hasOwnProperty.call(AGENCY_SITE_IDENTITY, landingId)) return AGENCY_SITE_IDENTITY[landingId]!;
+  return { emblem: family === "agency" ? "star" : "diamond", accent: SITE_SKINS[family].accent, header: "icons", body: "note", section: "민원 안내" };
+}
+
+/** AI1 — 기관형 사이트 스킨(흰 머리 · 짙은 띠 0 · 강조색 = 버튼색 · 명조 0). 꼬리말 값은 호출부가 사이트별 값으로 덮는다. */
+export function agencyIdentitySkin(base: SiteSkin, identity: AgencySiteIdentity): SiteSkin {
+  return { ...base, band: undefined, accent: identity.accent, buttonBg: identity.accent, logoFont: "sans" };
+}
+
+export type GuideFormFamilyId ="agency" | "agency-transfer" | "refund" | "parcel" | "send" | "loan";
 
 /**
  * 판정표 G1 ~ G5 · G7 — 입력 화면(`CredentialFormMockup`)이 입을 계열. 정확 일치 조회(`siteSkinFor`)만.

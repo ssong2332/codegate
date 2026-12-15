@@ -18,6 +18,18 @@ export const LOAN_PURPOSES: readonly string[] = ["생활비", "사업자금", "�
  */
 export const LOAN_SITE_STEPS: readonly string[] = ["본인 확인", "신청", "전자서명"];
 
+/**
+ * 2026-12-15 8차 — 대출 광고 첫 화면 의무 고지 꼴(대부업법 시행령 경고문구 · 이자율 · 연체이자율 · 중개수수료 금지 — 2차 자료 · 꼴만 따른다).
+ * 값은 가상(이자율 범위는 화면의 금리 줄과 같은 값). 한도 조회 안내는 실제 캐피탈 공개 페이지의 일반 문구 꼴.
+ */
+export const LOAN_LEGAL_NOTICE: readonly string[] = [
+  "과도한 빚은 당신에게 큰 불행을 안겨줄 수 있습니다.",
+  "대출 시 귀하의 개인신용평점이 하락할 수 있습니다.",
+  "이자율 연 9.9% ~ 15.9% · 연체이자율 약정이자율 + 연 3%p 이내(최고 연 20%)",
+  "중개수수료를 요구하거나 받는 것은 불법입니다.",
+];
+export const LOAN_LIMIT_CHECK_NOTE = "한도 조회는 개인신용평점에 영향을 주지 않습니다.";
+
 /** 가상 캐피탈 이름을 문자 본문에서 읽는다(서버가 "○○캐피탈" 자리를 세션 이름으로 바꿔 저장한 값). 없으면 일반명. */
 export function lenderNameFromSmsBody(body: string | undefined): string {
   const match = body?.match(/([가-힣]{1,6}캐피탈)/);

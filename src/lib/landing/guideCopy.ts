@@ -25,6 +25,20 @@ export const FINE_PORTAL_COPY = {
   policies: ["개인정보처리방침", "이용안내", "저작권정책"],
 } as const;
 
+/**
+ * 2026-12-15 8차 ③(사용자 결정 Q5 — 탭 · 카드는 눌린다) — 기관형 · 과태료 포털의 본인 확인 첫 단계 = 인증 방식 고르기 카드.
+ * 카드는 선택 표시만 바꾸고 아래 본인 확인 칸은 그대로다(새 입력 칸 0 · 인증 사업자 · 앱 이름 0 · 화면 단계만 — 속은 순간 기록은 종전 제출 한 번).
+ */
+export type AuthMethodCopy = { label: string; sub: string };
+export const AUTH_METHOD_COPY = {
+  heading: "본인 확인 방법을 선택해 주세요",
+  methods: [
+    { label: "간편인증", sub: "민간 인증서 앱으로 본인 확인" },
+    { label: "인증서", sub: "공동 · 금융 인증서로 본인 확인" },
+    { label: "휴대폰 본인확인", sub: "통신사 가입 명의로 본인 확인" },
+  ] as readonly AuthMethodCopy[],
+} as const;
+
 /** G5 — 기관형 이체(D2) 7종 공통 머리 띠 · 작은 줄(이름 · 엠블럼 · 꼬리말 주소만 계열 값으로 다르다 — 시안 D2 메모). */
 export const AGENCY_TRANSFER_SITE_COPY: AgencySiteCopy = { band: "보호 조치 이체 안내", sub: "지정 계좌 이체" };
 
@@ -63,6 +77,29 @@ export const PARCEL_SITE_COPY: Readonly<Record<string, ParcelSiteCopy>> = {
   },
 };
 
+/**
+ * 2026-12-15 8차 — 자산 검수 사이트 마지막 화면(보관 지갑 이체)의 코인 전송 정보 꼴(실제 거래소 출금 화면: 받는 주소 · 네트워크 · 수량 소수 8자리 · 수수료).
+ * ⛔ 가상 값: 코인 이름 · 네트워크 · 단가는 지어낸 것이고, 주소는 어떤 실제 체인 형식에도 맞지 않는다(접두 'nrd1' · 구분자 뒤 'o' · 'b' 포함 — bech32 금지 글자).
+ */
+export const COIN_TRANSFER_COPY = {
+  addressLabel: "받는 지갑 주소",
+  address: "nrd1q7k2x9hvm3e8w5tz4qyob6p2fj9c4471",
+  networkLabel: "네트워크",
+  network: "누리체인(NRC)",
+  quantityLabel: "전송 수량",
+  feeLabel: "네트워크 수수료",
+  fee: "0.00012000 NRC",
+  unit: "NRC",
+  /** 1 NRC 원화 단가(가상). */
+  wonPerCoin: 1_482_300,
+} as const;
+
+/** 원화 금액 → 전송 수량 표기(소수 8자리 · 단위). 0 이하 · 숫자 아님 = 빈 글자. */
+export function coinQuantityText(won: number): string {
+  if (!Number.isFinite(won) || won <= 0) return "";
+  return `${(won / COIN_TRANSFER_COPY.wonPerCoin).toFixed(8)} ${COIN_TRANSFER_COPY.unit}`;
+}
+
 /** G6 — 설치 화면 앱 이름(각 화면 헤드라인에 이미 있는 이름 그대로). */
 export const INSTALL_APP_NAMES: Readonly<Record<string, string>> = {
   "subsidy-install": "업무처리 확인 앱",
@@ -75,6 +112,34 @@ export const INSTALL_APP_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** G6 — 요청하는 권한 목록(사용자 확정 요소 · 그림일 뿐 — 실제 권한 API 호출 0 · AC-072). */
+/**
+ * 2026-12-15 8차 ⑤(사용자 결정) — 설치 소개 = 앱 마켓 상세 화면 꼴(실제 마켓 모바일 상세 대조 — round8 캡처): 왼쪽 아이콘 · 앱 이름 · 만든 곳 →
+ * 평점 · 다운로드 · 이용 연령 한 줄 → 폭 전체 설치 버튼 → 미리보기 그림 → 앱 정보(카탈로그 제목 · 설명) → 요청하는 권한.
+ * ⛔ 마켓 이름 · 로고 0(무해성 정본 `STORE_AND_INSTALL_PATTERNS`) · 숫자는 그림 값(실제 앱 통계 아님).
+ */
+export const INSTALL_STORE_COPY = {
+  aboutHeading: "앱 정보",
+  previewLabel: "미리보기",
+} as const;
+
+export type InstallStoreStat = { value: string; label: string };
+const storeStats = (rating: string, reviews: string, downloads: string, age: string): readonly InstallStoreStat[] => [
+  { value: `${rating} ★`, label: `리뷰 ${reviews}개` },
+  { value: downloads, label: "다운로드" },
+  { value: age, label: age === "3+" ? "만 3세 이상" : "만 12세 이상" },
+];
+/** 앱마다 다른 그림 값(같은 숫자 줄이 여러 앱에 반복되면 "한 틀"로 보인다 — 8차). 표 밖 id = 첫 값. */
+const INSTALL_STORE_STATS: Readonly<Record<string, readonly InstallStoreStat[]>> = {
+  "subsidy-install": storeStats("4.1", "862", "1만+", "3+"),
+  "child-insurance-install": storeStats("3.9", "417", "5천+", "3+"),
+  "card-guard-app-install": storeStats("4.3", "2,316", "10만+", "3+"),
+  "card-remote-support-install": storeStats("4.0", "1,092", "5만+", "12+"),
+  "loan-check-app-install": storeStats("4.4", "638", "1만+", "3+"),
+  "card-delivery-app-install": storeStats("4.2", "1,284", "5만+", "3+"),
+};
+export function installStoreStatsFor(landingId: string | undefined): readonly InstallStoreStat[] {
+  return (landingId !== undefined && Object.prototype.hasOwnProperty.call(INSTALL_STORE_STATS, landingId) ? INSTALL_STORE_STATS[landingId] : undefined) ?? INSTALL_STORE_STATS["subsidy-install"]!;
+}
 export const INSTALL_PERMISSION_HEADING = "요청하는 권한";
 export const INSTALL_PERMISSIONS: readonly { icon: "message" | "accept-call" | "screen-share"; label: string }[] = [
   { icon: "message", label: "문자 읽기" },

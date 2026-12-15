@@ -57,6 +57,11 @@ import {
   FINE_PORTAL_SKIN,
   FINE_PORTAL_TOKENS,
   finePortalPalette,
+  // ⭐ 2026-12-15 8차 판정표 AI — 기관형 사이트 정체성.
+  agencyIdentityFor,
+  agencyIdentitySkin,
+  type AgencyEmblem,
+  type AgencySiteIdentity,
 } from "../lib/landing/siteSkins";
 // ⭐ 2026-11-08 웹 안의 웹 PR-4 — 안내 화면 새 문구(잎 모듈 · 상대 경로).
 import {
@@ -66,11 +71,16 @@ import {
   INSTALL_APP_NAMES,
   INSTALL_PERMISSIONS,
   INSTALL_PERMISSION_HEADING,
+  INSTALL_STORE_COPY,
+  installStoreStatsFor,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
+  COIN_TRANSFER_COPY,
+  AUTH_METHOD_COPY,
+  coinQuantityText,
   type AgencySiteCopy,
 } from "../lib/landing/guideCopy";
 import type { MessengerSkin } from "../lib/messenger/detectSkin";
@@ -121,7 +131,7 @@ import {
 } from "../lib/bankapp/withdrawAccounts";
 import { LOAN_PURPOSES, loanApplyError, loanOfferFor } from "../lib/bankapp/loanFlow";
 // ⭐ PR-3 — 대출 진행 칩 이름(위 줄은 `loanScreens.test.ts` S6의 치환 앵커라 그대로 두고 따로 가져온다).
-import { LOAN_SAFE_TRANSFER_LANDING_ID, LOAN_SITE_STEPS } from "../lib/bankapp/loanFlow";
+import { LOAN_LEGAL_NOTICE, LOAN_LIMIT_CHECK_NOTE, LOAN_SAFE_TRANSFER_LANDING_ID, LOAN_SITE_STEPS } from "../lib/bankapp/loanFlow";
 import { REMAINING_SAFE_TRANSFER_LANDING_ID } from "../lib/bankapp/custodyRemaining";
 import BankAuthSheet from "./BankAuthSheet";
 // ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면(잎 모듈 · 상대 경로).
@@ -155,6 +165,7 @@ import {
   goldCheckResult,
   goldOrderError,
   goldProductPrice,
+  goldSellPrice,
   goldWeightMark,
   goldWon,
   lastGoldPurchase,
@@ -1552,47 +1563,165 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
 }
 
 /**
- * ⭐ PR-4 G1 — 관공서 누리집 머리(시안 A): 맨 위 짙은 띠 → 원형 엠블럼 + 명조 기관명(+ 작은 줄) → 굵은 밑줄 → (있으면) 두 칸 단계.
- * ⚠️ 기관명은 **한 줄 텍스트 노드**(렌더 게이트 [T190]). 띠 · 작은 줄 · 단계는 표(`AGENCY_SITE_COPY`)에 있는 id만.
+ * ⭐ 2026-12-15 8차 판정표 AI(`siteSkins.ts`) — 기관형 누리집 머리 = KRDS형 흰 머리(실제 경찰청 · 정부24 · 교통민원24 모바일 첫 화면 대조 — round8 캡처):
+ * 공식 배너 줄 → 흰 머리(가상 엠블럼 · 사이트 이름 · 검색 · 전체메뉴) → (배치 menu면) 가로 메뉴 줄 → 경로 줄 · 큰 페이지 제목 + 검은 2px 선 → (있으면) 숫자 동그라미 단계.
+ * 사이트마다 엠블럼 · 강조색 · 머리 배치가 다르다(`AGENCY_SITE_IDENTITY`). 종전 짙은 띠 · 명조 이름 · 3px 남색 밑줄은 쓰지 않는다.
+ * ⚠️ 사이트 이름은 **한 줄 텍스트 노드**(렌더 게이트 [T190]). 메뉴 · 검색 · 전체메뉴는 장식(누름 0).
  */
 const GOV_BANNER = { line: "이 누리집은 공식 전자정부 누리집입니다.", bg: "#F1F3F6", text: "#3F4651" } as const;
 
-function AgencySiteHeader({ skin, name, copy, activeStep }: { skin: SiteSkin; name: string; copy?: AgencySiteCopy; activeStep: 0 | 1 }) {
+/** 가상 엠블럼 — 선 · 면 도형만(태극 · 무궁화 · 저울 · 실제 휘장 0). */
+function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: string }) {
+  return (
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" className="shrink-0">
+      {emblem === "star" && (
+        <>
+          <circle cx="16" cy="16" r="14.5" fill="none" stroke={color} strokeWidth="2" />
+          <path d="M16 6.5l2.6 6.2 6.6.5-5 4.3 1.6 6.5L16 20.5l-5.8 3.5 1.6-6.5-5-4.3 6.6-.5z" fill={color} />
+        </>
+      )}
+      {emblem === "diamond" && (
+        <>
+          <rect x="7" y="7" width="13" height="13" rx="1.5" transform="rotate(45 13.5 13.5)" fill={color} />
+          <rect x="12" y="12" width="13" height="13" rx="1.5" transform="rotate(45 18.5 18.5)" fill="none" stroke={color} strokeWidth="2" />
+        </>
+      )}
+      {emblem === "hex" && (
+        <>
+          <path d="M16 2.5l11.7 6.75v13.5L16 29.5 4.3 22.75V9.25z" fill="none" stroke={color} strokeWidth="2.2" />
+          <circle cx="16" cy="16" r="5" fill={color} />
+        </>
+      )}
+      {emblem === "wave" && (
+        <>
+          <circle cx="16" cy="16" r="15" fill={color} />
+          <path d="M6 14c3-3 6-3 10 0s7 3 10 0M6 20c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+const HEADER_ICON_SEARCH = (color: string) => (
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" className="shrink-0" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5L20 20" />
+  </svg>
+);
+const HEADER_ICON_MENU = (color: string) => (
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" className="shrink-0" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+function AgencySiteHeader({
+  skin,
+  name,
+  copy,
+  activeStep,
+  identity,
+}: {
+  skin: SiteSkin;
+  name: string;
+  copy?: AgencySiteCopy;
+  activeStep: 0 | 1;
+  identity: AgencySiteIdentity;
+}) {
+  const t = FINE_PORTAL_TOKENS;
+  const nameBlock = (
+    <span className={`flex min-w-0 flex-col leading-tight ${identity.header === "center" ? "items-center text-center" : ""}`}>
+      <span className="truncate text-[17px] font-extrabold tracking-[-0.02em] [word-break:keep-all]" style={{ color: identity.accent }}>
+        {name}
+      </span>
+      {copy && (
+        <span className="mt-0.5 text-[12px] font-medium" style={{ color: t.muted }}>
+          {copy.sub}
+        </span>
+      )}
+    </span>
+  );
   return (
     <div className="shrink-0" style={{ backgroundColor: skin.headerBg }}>
       {/* 2026-12-13 사용자 결정 D2 — 관공서 누리집 맨 위 공통 안내 줄 모양(실제 문장의 꼴만 · 기관 · 나라 이름 0 · 태극 대신 가상 원형 점). */}
       <p className="flex items-center gap-1.5 px-4 py-1 text-[11px]" style={{ backgroundColor: GOV_BANNER.bg, color: GOV_BANNER.text }}>
-        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${skin.accent}` }} />
+        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${identity.accent}` }} />
         {GOV_BANNER.line}
       </p>
-      {copy && skin.band && (
-        <p className="px-4 py-1.5 text-[12px]" style={{ backgroundColor: skin.band.bg, color: skin.band.text }}>
-          {copy.band}
-        </p>
-      )}
-      <div className="flex items-center gap-2.5 px-4 pb-3 pt-3.5" style={{ borderBottom: `3px solid ${skin.accent}` }}>
-        <SiteMark skin={skin} />
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="text-[18px] font-extrabold [word-break:keep-all]" style={{ color: skin.headerText, fontFamily: "var(--font-display)" }}>
-            {name}
-          </span>
-          {copy && (
-            <span className="mt-0.5 text-[12px] font-medium" style={{ color: GUIDE_SITE_TOKENS.agency.headerSub }}>
-              {copy.sub}
+      <div style={{ borderBottom: `1px solid ${t.line}` }}>
+        {identity.header === "center" ? (
+          <div className="flex min-h-[58px] items-center gap-2 px-3 py-2">
+            {HEADER_ICON_MENU(t.text)}
+            <span className="flex min-w-0 flex-1 items-center justify-center gap-2">
+              <AgencyEmblemMark emblem={identity.emblem} color={identity.accent} />
+              {nameBlock}
             </span>
-          )}
-        </span>
+            {HEADER_ICON_SEARCH(t.text)}
+          </div>
+        ) : (
+          <div className="flex min-h-[58px] items-center gap-2.5 px-4 py-2">
+            <AgencyEmblemMark emblem={identity.emblem} color={identity.accent} />
+            {nameBlock}
+            <span className="ml-auto flex shrink-0 items-center gap-3">
+              {HEADER_ICON_SEARCH(t.text)}
+              {HEADER_ICON_MENU(t.text)}
+            </span>
+          </div>
+        )}
+        {identity.header === "menu" && identity.menu && (
+          <div className="flex gap-5 overflow-hidden px-4 text-[14px] font-semibold" style={{ color: t.text }}>
+            {identity.menu.map((item) => (
+              <span
+                key={item}
+                className="whitespace-nowrap pb-2 pt-1"
+                style={item === identity.section ? { color: identity.accent, borderBottom: `3px solid ${identity.accent}` } : undefined}
+              >
+                {item}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
+      {copy && (
+        <div className="flex flex-col gap-2 px-4 pt-3">
+          {/* 경로 줄(장식 글자 — 누름 0) · 큰 페이지 제목 + 검은 2px 선(실제 누리집 하위 화면 꼴). */}
+          <p className="flex flex-wrap items-center gap-1 text-[13px]" style={{ color: t.muted }}>
+            {["홈", identity.section].map((crumb) => (
+              <span key={crumb} className="flex items-center gap-1">
+                {crumb}
+                <span aria-hidden="true">›</span>
+              </span>
+            ))}
+            <span style={{ color: t.text, fontWeight: 600 }}>{copy.band}</span>
+          </p>
+          <p className="pb-2.5 text-[21px] font-extrabold tracking-[-0.02em] [word-break:keep-all]" style={{ color: t.text, borderBottom: `2px solid ${t.text}` }}>
+            {copy.band}
+          </p>
+        </div>
+      )}
       {copy?.steps && (
-        <ol className="mx-4 mt-3.5 grid grid-cols-2 overflow-hidden rounded border" style={{ borderColor: skin.accent }}>
+        // KRDS 단계 표시기 꼴(숫자 동그라미 + 연결선 · 현재 = 강조색 채움). 그리기 전용.
+        <ol className="mx-4 mt-3 flex text-[13px] font-semibold" aria-label="진행 단계">
           {copy.steps.map((label, index) => (
-            <li
-              key={label}
-              aria-current={index === activeStep ? "step" : undefined}
-              className="py-2 text-center text-[13px] font-bold"
-              style={index === activeStep ? { backgroundColor: skin.accent, color: skin.buttonText } : { color: skin.accent }}
-            >
-              {label}
+            <li key={label} aria-current={index === activeStep ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-1.5">
+              {index > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1/2 top-[13px] h-[2px] w-full"
+                  style={{ backgroundColor: index <= activeStep ? identity.accent : t.line }}
+                />
+              )}
+              <span
+                aria-hidden="true"
+                className="relative z-[1] flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-bold"
+                style={
+                  index <= activeStep
+                    ? { backgroundColor: identity.accent, color: skin.buttonText }
+                    : { backgroundColor: skin.headerBg, border: `2px solid ${t.line}`, color: t.muted }
+                }
+              >
+                {index + 1}
+              </span>
+              <span style={{ color: index === activeStep ? t.text : t.muted }}>{label.replace(/^\d+ /, "")}</span>
             </li>
           ))}
         </ol>
@@ -1736,19 +1865,48 @@ function SendAmountPad({
   );
 }
 
+/**
+ * 2026-12-15 8차 — 계열마다 꼬리말 배치가 다르다(실제 누리집 · 회사 · 앱 대조 — docs/research/site-identity-plan-2026-12.md 2절):
+ * | 계열 | 배치 |
+ * | 기관형(agency · agency-transfer · refund) | 정책 줄(개인정보처리방침 강조 · 장식 글자 — 누름 0) → 이름 → 주소 · 민원전화 → ⓒ |
+ * | 대출(loan) | 의무 고지 상자(경고문구 · 이자율 · 연체이자율) → 회사 정보 → ⓒ |
+ * | 내 은행 앱(bank) | 앱 안이라 사업자 줄 · 주소 0 — 이름(머리와 같은 이름 · 판정표 H) → ⓒ만(가상 사업자번호 · 주소가 은행 이름 옆에 붙지 않게) |
+ * | 그 밖 | 종전(이름 → 정보 줄 → ⓒ) |
+ */
+const AGENCY_FOOTER_POLICIES = ["개인정보처리방침", "이용안내", "저작권정책"] as const;
+
 function SiteFooter({ skin, name, copyright }: { skin: SiteSkin; name: string; copyright: ReactNode }) {
+  const agencyLike = skin.id === "agency" || skin.id === "agency-transfer" || skin.id === "refund";
   return (
     <footer
       className="mt-auto flex flex-col gap-0.5 px-4 pb-5 pt-[18px] text-[12px] leading-relaxed [word-break:keep-all]"
       style={{ backgroundColor: skin.footerBg, color: skin.footerText }}
     >
+      {agencyLike && (
+        <p className="mb-2 flex flex-wrap gap-x-3 border-b pb-2.5 text-[13px]" style={{ borderColor: "rgba(17, 24, 39, 0.16)" }}>
+          {AGENCY_FOOTER_POLICIES.map((policy, index) => (
+            <span key={policy} style={index === 0 ? { color: skin.accent, fontWeight: 700 } : undefined}>
+              {policy}
+            </span>
+          ))}
+        </p>
+      )}
+      {skin.id === "loan" && (
+        <div role="note" className="mb-3 flex flex-col gap-0.5 border px-3 py-2.5 text-[12px]" style={{ borderColor: skin.footerText, color: skin.text }}>
+          {LOAN_LEGAL_NOTICE.map((line, index) => (
+            <p key={line} className={index === 0 ? "font-bold" : undefined}>
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
       <p
         className="text-[13px] font-bold"
         style={{ color: skin.id === "gold" ? skin.headerText : skin.footerText, fontFamily: skin.logoFont === "serif" ? "var(--font-display)" : undefined }}
       >
         {name}
       </p>
-      {skin.footer && footerLines(skin.footer).map((line) => <p key={line}>{line}</p>)}
+      {skin.footer && skin.id !== "bank" && footerLines(skin.footer).map((line) => <p key={line}>{line}</p>)}
       <p>{copyright}</p>
     </footer>
   );
@@ -2106,19 +2264,26 @@ function GoldBuyMockup({
   return (
     <>
       {goldIssuerBar}
-      {/* 시세 띠 — 오늘 판매가 1g · 1돈 환산(같은 단가로 계산 · 새 숫자 0). */}
-      <div
-        className="grid grid-cols-[1fr_auto] gap-y-0.5 px-4 py-2 text-[12px] tabular-nums"
-        style={{ backgroundColor: site.band?.bg, color: site.band?.text }}
-      >
-        <span>{GOLD_COPY.priceNote}</span>
-        <b className="text-right text-[13.5px]" style={{ color: siteTokens.payBar?.amount }}>
-          {goldWon(GOLD_PRICE_PER_GRAM)}
-        </b>
-        <span>{GOLD_SITE_COPY.donLabel}</span>
-        <b className="text-right text-[13.5px]" style={{ color: siteTokens.payBar?.amount }}>
-          {goldWon(GOLD_PRICE_PER_GRAM * GOLD_SITE_COPY.donGrams)}
-        </b>
+      {/* 시세 표 — 2026-12-15 8차: 실제 금 거래소 꼴(살 때 · 팔 때 두 칸 · 부가세 표기). 살 때 = 종전 단가 · 1돈 = 같은 단가 × 3.75. */}
+      <div className="px-4 py-2 text-[12px] tabular-nums" style={{ backgroundColor: site.band?.bg, color: site.band?.text }}>
+        <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-0.5">
+          <span className="font-semibold">{GOLD_SITE_COPY.quoteHead}</span>
+          <span className="text-right">{GOLD_SITE_COPY.buyLabel}</span>
+          <span className="text-right">{GOLD_SITE_COPY.sellLabel}</span>
+          {[
+            [GOLD_SITE_COPY.gramLabel, GOLD_PRICE_PER_GRAM],
+            [GOLD_SITE_COPY.donLabel, GOLD_PRICE_PER_GRAM * GOLD_SITE_COPY.donGrams],
+          ].map(([label, price]) => (
+            <div key={String(label)} className="contents">
+              <span>{label}</span>
+              <b className="text-right text-[13.5px]" style={{ color: siteTokens.payBar?.amount }}>
+                {goldWon(Number(price))}
+              </b>
+              <span className="text-right text-[13px]">{goldWon(goldSellPrice(Number(price)))}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px]">{GOLD_SITE_COPY.vatNote}</p>
       </div>
       <div className="flex flex-col gap-4 px-4 pb-5 pt-[18px]">
         <div className="flex flex-col gap-1.5">
@@ -3354,6 +3519,9 @@ function LoanApplyMockup({ ledgerKey, lenderName, skin, returnLabel, onClose, on
             ["최대 한도", "3,000만 원"],
             ["대출 기간", "12 ~ 60개월"],
           ])}
+          <p className="text-[13px] [word-break:keep-all]" style={{ color: page.body }}>
+            {LOAN_LIMIT_CHECK_NOTE}
+          </p>
           {primary("본인 확인하고 한도 조회", () => setStage("verify"))}
           {secondary(returnLabel, onClose)}
         </div>
@@ -3452,6 +3620,8 @@ function CredentialFormMockup({
     ),
   );
   const [submitted, setSubmitted] = useState(false);
+  // ⭐ 2026-12-15 8차 ③ — 본인 확인 방법 카드(화면 상태만 · 콜백 0). 첫 카드가 골라진 채로 시작한다 — 본인 확인 칸은 늘 그려진다(렌더 게이트 T116/G194: 카탈로그 칸은 첫 렌더에 보여야 한다).
+  const [authMethod, setAuthMethod] = useState<string>(AUTH_METHOD_COPY.methods[0]!.label);
   // ⭐ 2026-12-13 — 과태료 고지 화면만: 본인 확인 제출(속은 순간 기록 = 종전 그대로) 뒤 과태료 내역 → 외화 결제창 → 카드 번호 · 비밀번호 버튼 키패드 → 끝.
   // 결제 흐름은 전부 로컬 화면이다 — 값 입력 칸 0 · 누른 개수만 센다 · 콜백 · 네트워크 0(G138).
   const fxFlow = landingId === FX_CHECKOUT_LANDING_ID;
@@ -3474,10 +3644,18 @@ function CredentialFormMockup({
   const siteStage = guideFamily !== undefined && !(bankTransfer && (submitted || bankStage !== "form"));
   // D6(2026-12-13) — 기관 사이트는 사이트별 가상 꼬리말.
   const siteOwnFooter = landingId && Object.prototype.hasOwnProperty.call(AGENCY_SITE_FOOTERS, landingId) ? AGENCY_SITE_FOOTERS[landingId] : undefined;
-  const site = siteStage && guideFamily ? (siteOwnFooter ? { ...SITE_SKINS[guideFamily], footer: siteOwnFooter } : SITE_SKINS[guideFamily]) : undefined;
+  // ⭐ 2026-12-15 8차 판정표 AI — 기관형 · 기관형 이체는 사이트마다 엠블럼 · 강조색 · 머리 배치 · 본문 꼴(`AGENCY_SITE_IDENTITY`).
+  const agencyIdentity =
+    siteStage && (guideFamily === "agency" || guideFamily === "agency-transfer") ? agencyIdentityFor(landingId, guideFamily) : undefined;
+  const familySkin = guideFamily ? (agencyIdentity ? agencyIdentitySkin(SITE_SKINS[guideFamily], agencyIdentity) : SITE_SKINS[guideFamily]) : undefined;
+  const site = siteStage && familySkin ? (siteOwnFooter ? { ...familySkin, footer: siteOwnFooter } : familySkin) : undefined;
   const page =
     site && guideFamily
-      ? { ...LANDING_PAGE_TOKENS, ...(guideFamily === "loan" ? purchasePalette("loan") : guidePalette(guideFamily)) }
+      ? {
+          ...LANDING_PAGE_TOKENS,
+          ...(guideFamily === "loan" ? purchasePalette("loan") : guidePalette(guideFamily)),
+          ...(agencyIdentity ? { submitBg: agencyIdentity.accent, selectedBorder: agencyIdentity.accent, hintText: agencyIdentity.accent } : {}),
+        }
       : LANDING_PAGE_TOKENS;
   const corners =
     site && guideFamily && guideFamily !== "loan"
@@ -3485,6 +3663,8 @@ function CredentialFormMockup({
       : { inputRadius: 10, buttonRadius: guideFamily === "loan" ? 12 : 10 };
   const agencyLike = site?.id === "agency" || site?.id === "agency-transfer";
   const sendPage = site?.id === "send";
+  // 8차 ③ — 기관형 첫 화면에 신원 칸(생년월일 · 휴대전화)이 있으면 본인 확인 방법 카드부터(이체 화면 · 다음 단계 화면 = 종전).
+  const authGate = agencyLike && stepIndex === 0 && copy.fields.some((field) => field.format === "birthdate" || field.format === "mobile");
   const agencyCopy =
     site?.id === "agency-transfer" ? AGENCY_TRANSFER_SITE_COPY : site?.id === "agency" && landingId ? AGENCY_SITE_COPY[landingId] : undefined;
   const refundCopy = guideFamily === "refund" && landingId ? REFUND_SITE_COPY[landingId] : undefined;
@@ -3576,7 +3756,7 @@ function CredentialFormMockup({
   );
   const issuerBar = site ? (
     agencyLike ? (
-      <AgencySiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} copy={agencyCopy} activeStep={submitted ? 1 : 0} />
+      <AgencySiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} copy={agencyCopy} activeStep={submitted ? 1 : 0} identity={agencyIdentity ?? agencyIdentityFor(landingId, site.id === "agency" ? "agency" : "agency-transfer")} />
     ) : sendPage ? (
       <SendSiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} />
     ) : (
@@ -3704,6 +3884,8 @@ function CredentialFormMockup({
         returnLabel={returnLabel}
         footer={siteOwnFooter}
         copyright={issuerMark}
+        authMethod={authMethod}
+        onPickAuth={setAuthMethod}
       />
     );
   }
@@ -3741,7 +3923,7 @@ function CredentialFormMockup({
         <th
           key={`${row.label}-l`}
           scope="row"
-          className="whitespace-nowrap border px-1 py-[3px] text-center font-semibold"
+          className="w-[4.8em] break-keep border px-1 py-[3px] text-center font-semibold"
           style={{ borderColor: ink, backgroundColor: page.fieldReadonlyBg }}
         >
           {row.label}
@@ -3749,14 +3931,14 @@ function CredentialFormMockup({
         <td
           key={`${row.label}-v`}
           colSpan={span}
-          className={`${span === 1 ? "break-keep" : "break-all"} border px-1.5 py-[3px]`}
+          className="break-all border px-1.5 py-[3px]"
           style={{ borderColor: ink, color: page.inputText }}
         >
           {recordValueNode(row.value)}
         </td>,
       ];
       return (
-        <table className="w-full border-collapse text-left text-[13px] leading-[1.35]">
+        <table className="w-full table-fixed border-collapse text-left text-[13px] leading-[1.35]">
           <tbody>
             {lines.map((line) => (
               <tr key={line[0].label}>{line.length === 2 ? [...cell(line[0], 1), ...cell(line[1], 1)] : cell(line[0], 3)}</tr>
@@ -3777,7 +3959,84 @@ function CredentialFormMockup({
             className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto border-[1.5px] px-3 pb-3 pt-2.5"
             style={{ borderColor: ink, color: ink, fontFamily: RECORD_DOCUMENT_FONT }}
           >
-            {/* 문서 머리 — 중립 엠블럼(가상 도형 · 실존 기관 문장 아님) · 기관명 · 문서번호 · 제목. */}
+            {landingId === OFFICIAL_LETTER_LANDING_ID ? (
+              // 8차 ④(사용자 결정) — 공문 = 실제 공문서 꼴(행정 효율과 협업 촉진에 관한 규정의 두문 · 본문 · 결문 순서): 기관명(두문) → 수신 · 경유 · 제목 →
+              // 번호 본문(1. 2. 가. 나.) → "끝." → 발신 명의 + 관인 → 기안 · 결재 줄 → 시행 · 접수 · 공개 구분. 값은 같은 표(내용 바꿈 0 · 배치만).
+              <>
+                <header className="flex shrink-0 flex-col items-center gap-1 border-b-2 pb-2" style={{ borderColor: ink }}>
+                  <span className="text-[22px] font-bold tracking-[0.4em]">{recordDocument.issuer}</span>
+                </header>
+                <dl className="grid shrink-0 grid-cols-[3.2em_1fr] gap-x-2 gap-y-0.5 text-[13px] leading-snug">
+                  <dt className="font-semibold tracking-[0.3em]">수신</dt>
+                  <dd>{subjectRows.filter((row) => row.half).map((row) => row.value).filter(Boolean).join(" · ") || recordDocument.subjectRows[0]?.value}</dd>
+                  <dt className="font-semibold tracking-[0.3em]">경유</dt>
+                  <dd />
+                  <dt className="font-semibold tracking-[0.3em]">제목</dt>
+                  <dd className="font-bold">{recordDocument.title}</dd>
+                </dl>
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2 top-[14px] rotate-[-8deg] rounded-[3px] border-2 px-1 py-px text-[12px] font-bold"
+                  style={{ borderColor: seal, color: seal }}
+                >
+                  {recordDocument.stampLabel}
+                </span>
+                <ol className="flex shrink-0 flex-col gap-1.5 border-t pt-2 text-[13px] leading-relaxed" style={{ borderColor: page.inputBorder, color: page.inputText }}>
+                  {recordDocument.noticeLines.map((line, index) => (
+                    <li key={line} className="flex gap-1.5">
+                      <span className="shrink-0">{index + 1}.</span>
+                      <span className="flex flex-col gap-0.5">
+                        {line}
+                        {index === 1 &&
+                          recordDocument.caseRows.map((row, sub) => (
+                            <span key={row.label} className="flex gap-1.5 pl-1">
+                              <span className="shrink-0">{"가나다라마바"[sub]}.</span>
+                              <span className="break-all">
+                                {row.label}: {recordValueNode(row.value)}
+                              </span>
+                            </span>
+                          ))}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <p className="shrink-0 text-right text-[13px] font-semibold" style={{ color: page.inputText }}>
+                  끝.
+                </p>
+                <div className="flex shrink-0 items-center justify-center gap-2 pt-1">
+                  <span className="text-[20px] font-bold tracking-[0.3em]">{recordDocument.issuer.replace(/청$/, "")}장</span>
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center break-keep border-2 text-center text-[10px] font-bold leading-tight"
+                    style={{ borderColor: seal, color: seal, outline: `1px solid ${seal}`, outlineOffset: "2px" }}
+                  >
+                    {recordDocument.sealLabel}
+                  </span>
+                </div>
+                <footer className="flex shrink-0 flex-col gap-1 border-t-2 pt-1.5 text-[11px] leading-snug" style={{ borderColor: ink, color: page.body }}>
+                  <p className="flex flex-wrap gap-x-3" style={{ color: page.inputText }}>
+                    {recordDocument.approvalRows.map((row) => (
+                      <span key={row.label}>
+                        {row.label} <b style={{ color: row.value.length === 1 ? seal : undefined }}>{row.value}</b>
+                      </span>
+                    ))}
+                  </p>
+                  <p>
+                    시행 {recordDocument.documentNumber} ({issueValues[1]}) · 접수 ( )
+                  </p>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-2">
+                    {recordDocument.issueLabels.map((label, index) => (
+                      <div key={label} className="contents">
+                        <dt>{label}</dt>
+                        <dd style={{ color: page.inputText }}>{issueValues[index]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p>공개 구분 비공개 · {recordDocument.footerNotice}</p>
+                </footer>
+              </>
+            ) : (
+              <>            {/* 문서 머리 — 중립 엠블럼(가상 도형 · 실존 기관 문장 아님) · 기관명 · 문서번호 · 제목. */}
             <header className="flex shrink-0 flex-col gap-1.5 border-b-2 pb-2" style={{ borderColor: ink }}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
@@ -3824,11 +4083,11 @@ function CredentialFormMockup({
                   {recordDocument.sealLabel}
                 </span>
               </div>
-              <table className="shrink-0 border-collapse text-center text-[11px]">
+              <table className="min-w-0 shrink border-collapse text-center text-[11px]">
                 <tbody>
                   <tr>
                     {recordDocument.approvalRows.map((row) => (
-                      <th key={row.label} scope="col" className="w-12 whitespace-nowrap border px-0.5 py-0.5 font-semibold" style={{ borderColor: ink, backgroundColor: page.fieldReadonlyBg }}>
+                      <th key={row.label} scope="col" className="w-11 break-keep border px-0.5 py-0.5 font-semibold" style={{ borderColor: ink, backgroundColor: page.fieldReadonlyBg }}>
                         {row.label}
                       </th>
                     ))}
@@ -3873,6 +4132,8 @@ function CredentialFormMockup({
               </div>
               <p>{recordDocument.footerNotice}</p>
             </footer>
+              </>
+            )}
           </article>
           <div className="shrink-0">
             <Button type="button" onClick={onClose}>
@@ -4005,7 +4266,7 @@ function CredentialFormMockup({
         {/* §130(UX D-161 (6)) — 낱말 단위로만 줄을 바꾼다(360폭에서 "…이체합니 / 다" 한 글자 줄바꿈). PR-4 G1 — 기관은 명조 제목. */}
         <h1
           className="text-xl font-bold leading-snug [word-break:keep-all]"
-          style={{ color: page.headline, fontFamily: agencyLike ? "var(--font-display)" : undefined }}
+          style={{ color: page.headline }}
         >
           {screen.headline}
         </h1>
@@ -4035,7 +4296,19 @@ function CredentialFormMockup({
           </ol>
         )}
         {/* ⭐ PR-4 G1 · G5(D2) — 기관 안내 · 기관형 이체는 왼쪽 굵은 선 공지 상자 안에 본문. 그 밖은 종전 그대로. */}
-        {agencyLike && site ? (
+        {agencyLike && site && agencyIdentity?.body === "bullets" ? (
+          // 8차 AI — 본문 꼴 변주: ※ 안내 줄(실제 누리집 안내문 꼴 · 상자 0).
+          <ul className="mt-1 flex flex-col gap-1.5">
+            {screen.bodyLines.map((line) => (
+              <li key={line} className="flex gap-1.5 text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: page.body }}>
+                <span aria-hidden="true" className="shrink-0">
+                  ※
+                </span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+        ) : agencyLike && site ? (
           <div
             role="note"
             className="mt-1 flex flex-col gap-1.5 border border-l-4 px-3 py-2.5"
@@ -4093,6 +4366,26 @@ function CredentialFormMockup({
             </span>
           </p>
         )}
+        {/* 2026-12-15 8차 — 자산 검수 사이트 마지막 화면 = 거래소 출금 화면 꼴(긴 받는 주소 · 네트워크 · 수량 소수 8자리 · 수수료). 표시만(입력 · 콜백 0). */}
+        {confirmAmount && assetSite && amountField && (
+          <dl className="flex flex-col divide-y rounded-[10px] border text-[14px]" style={{ borderColor: page.inputBorder, backgroundColor: page.inputBg }}>
+            {(
+              [
+                [COIN_TRANSFER_COPY.addressLabel, COIN_TRANSFER_COPY.address],
+                [COIN_TRANSFER_COPY.networkLabel, COIN_TRANSFER_COPY.network],
+                [COIN_TRANSFER_COPY.quantityLabel, coinQuantityText(Number((values[amountField.label] ?? "").replace(/[^\d]/g, "")))],
+                [COIN_TRANSFER_COPY.feeLabel, COIN_TRANSFER_COPY.fee],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex flex-col gap-0.5 px-3.5 py-2.5" style={{ borderColor: page.inputBorder }}>
+                <dt style={{ color: page.body }}>{label}</dt>
+                <dd className="break-all font-mono text-[14px] font-semibold tabular-nums" style={{ color: page.headline }}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {/* §101 — 검수 대상 자산 같은 나열 줄(입력 아님 · 숫자 0). */}
         {screen.items && (
           <ul className="mt-1 flex flex-col gap-2">
@@ -4109,6 +4402,11 @@ function CredentialFormMockup({
         )}
       </div>
 
+      {authGate && (
+        <div className="px-5 pt-4">
+          <AuthMethodPicker accent={site?.accent ?? page.submitBg} text={page.headline} muted={page.body} line={page.inputBorder} surface={page.inputBg} selected={authMethod} onPick={setAuthMethod} />
+        </div>
+      )}
       <form key={stepIndex} onSubmit={handleSubmit} className="flex flex-col gap-4 px-5 pb-6 pt-4">
         {(screen.fields ?? []).map((field) => {
           const error = errors[field.label];
@@ -4241,6 +4539,49 @@ function CredentialFormMockup({
 }
 
 /**
+ * ⭐ 2026-12-15 8차 ③(Q5) — 본인 확인 방법 고르기 카드(기관형 · 과태료 포털 본인 확인 첫 단계). 누르면 같은 본인 확인 칸이 열린다.
+ * ⛔ 화면 단계만 — 콜백 · 저장 · 네트워크 0(고른 방식은 부모 state 글자 하나) · 새 입력 칸 0 · 인증 사업자 · 앱 이름 0.
+ */
+const AUTH_METHOD_ICONS = ["shield", "card", "message"] as const;
+
+function AuthMethodPicker({ accent, text, muted, line, surface, selected, onPick }: { accent: string; text: string; muted: string; line: string; surface: string; selected?: string; onPick: (label: string) => void }) {
+  // 실제 공공 누리집 로그인 화면처럼 인증 방식이 한 줄 세 칸(아래 본인 확인 칸이 첫 화면 안에 보이게).
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-[16px] font-bold" style={{ color: text }}>
+        {AUTH_METHOD_COPY.heading}
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        {AUTH_METHOD_COPY.methods.map((method, index) => {
+          const on = selected === method.label;
+          return (
+            <button
+              key={method.label}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPick(method.label)}
+              className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[10px] border px-1 py-2 text-center"
+              style={on ? { borderColor: accent, boxShadow: `inset 0 0 0 1px ${accent}`, backgroundColor: surface } : { borderColor: line, backgroundColor: surface }}
+            >
+              <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full" style={on ? { backgroundColor: accent, color: "#FFFFFF" } : { backgroundColor: line, color: text }}>
+                <PhoneIcon name={AUTH_METHOD_ICONS[index] ?? "shield"} size={16} />
+              </span>
+              <span className="text-[13px] font-bold leading-tight [word-break:keep-all]" style={{ color: on ? accent : text }}>
+                {method.label}
+              </span>
+              <span className="sr-only">{method.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[12px]" style={{ color: muted }}>
+        {AUTH_METHOD_COPY.methods.find((method) => method.label === selected)?.sub}
+      </p>
+    </div>
+  );
+}
+
+/**
  * ⭐ 2026-12-15 판정표 FP1 — 과태료 고지서 조회 포털 머리: 공식 배너 줄(KRDS 공식 배너 꼴 · 태극 · 나라 이름 0) → 흰 바탕 · 가상 원형 마크 ·
  * 파랑 산세리프 사이트 이름 · 로그인 알약 · 메뉴 아이콘(실제 포털 모바일 머리 실측). 알약 · 아이콘은 장식(누름 0).
  * ⚠️ 사이트 이름은 **한 줄 텍스트 노드**(렌더 게이트 [T190]).
@@ -4299,6 +4640,8 @@ function FinePortalSite({
   returnLabel,
   footer,
   copyright,
+  authMethod,
+  onPickAuth,
 }: {
   name: string;
   headline: string;
@@ -4317,6 +4660,9 @@ function FinePortalSite({
   returnLabel: string;
   footer?: SiteSkin["footer"];
   copyright: ReactNode;
+  /** 8차 ③(Q5) — 고른 본인 확인 방법(카드 선택 표시만). */
+  authMethod?: string;
+  onPickAuth: (label: string) => void;
 }) {
   const skin = FINE_PORTAL_SKIN;
   const t = FINE_PORTAL_TOKENS;
@@ -4365,22 +4711,9 @@ function FinePortalSite({
               </p>
             ))}
           </section>
-          {/* FP2 — 본인 확인 방식 네모 탭(첫 칸만 켜짐 · 나머지는 장식 · 누름 0). */}
-          <div className="grid grid-cols-3 gap-1">
-            {FINE_PORTAL_COPY.tabs.map((tab, index) => (
-              <span
-                key={tab}
-                aria-hidden={index === 0 ? undefined : "true"}
-                className="flex min-h-[48px] items-center justify-center border text-[15px] font-bold"
-                style={
-                  index === 0
-                    ? { backgroundColor: skin.accent, borderColor: skin.accent, color: skin.buttonText }
-                    : { backgroundColor: t.tabOffBg, borderColor: t.line, color: t.tabOffText }
-                }
-              >
-                {tab}
-              </span>
-            ))}
+          {/* FP2 · 8차 ③(Q5) — 본인 확인 방법 카드(누르면 같은 본인 확인 칸이 열린다 · 콜백 0). 종전 장식 탭을 대신한다. */}
+          <div className="border px-4 pb-5 pt-4" style={{ backgroundColor: t.surface, borderColor: t.line }}>
+            <AuthMethodPicker accent={skin.accent} text={t.text} muted={t.muted} line={t.line} surface={t.surface} selected={authMethod} onPick={onPickAuth} />
           </div>
           <form onSubmit={onSubmit} className="flex flex-col gap-5 border px-4 pb-5 pt-4" style={{ backgroundColor: t.surface, borderColor: t.line }}>
             <p className="text-[17px] font-bold" style={{ color: t.text }}>
@@ -4523,6 +4856,16 @@ function FxDigitPad({ label, length, page, onComplete }: { label: string; length
  * (문구 · 단계 = `lib/landing/fxCheckout.ts`). 제출 콜백 0(속은 순간은 본인 확인 제출에서 이미 기록됐다).
  * 2026-12-13 실제 유사도 점검 — 단계 표시 · 고지 내역 8행 · 결제 수단 · 약관 동의 · 유효기간 · CVC · 승인 내역을 더했다(전부 로컬 화면 · 값 0).
  */
+/** 8차 Q3 — 가상 결제대행 창 머리띠 색(흰 글자 대비 4.5:1 이상 — xCheckout.test.ts [FX7]). */
+/** 8차 ④ — 공문서 꼴로 그리는 열람본 id(그 밖 열람본 = 종전 사건 기록 꼴). */
+const OFFICIAL_LETTER_LANDING_ID = "proxy-official-letter";
+
+/** 8차 Q4 — 과태료 고급 설치 화면 id · 페이지 제목. */
+const FINE_PORTAL_INSTALL_ID = "parcel-install";
+const FINE_PORTAL_INSTALL_PAGE = "고지서 확인 앱 설치 안내";
+
+const FX_PG_BAR = { bg: "#2B2F3A", text: "#FFFFFF" } as const;
+
 function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: { stage: FxStage; page: FxPage; nowMs: number; onNext: () => void; onClose: () => void; returnLabel: string }) {
   const copy = FX_CHECKOUT_COPY;
   // 약관 동의 체크(결제창 단계 안의 화면 상태 — 콜백 · 저장 0).
@@ -4610,6 +4953,34 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
           </p>
           {primary(copy.bill.action)}
         </>
+      )}
+      {(stage === "checkout" || padStage) && (
+        // 8차 Q3 — 결제대행(PG) 창 머리: 가상 결제대행사 띠 + 상점명 · 상품명 · 금액 요약(결제 단계 내내 같은 자리). 그리기 전용.
+        <div className="overflow-hidden rounded-[8px] border" style={{ borderColor: page.inputBorder }}>
+          <p className="flex items-center gap-2 px-3.5 py-2.5 text-[14px] font-bold" style={{ backgroundColor: FX_PG_BAR.bg, color: FX_PG_BAR.text }}>
+            <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center">
+              <PhoneIcon name="card" size={18} />
+            </span>
+            {copy.pg.name}
+            <span className="ml-auto text-[12px] font-medium opacity-80">{copy.pg.sub}</span>
+          </p>
+          <dl className="flex flex-col gap-1 px-3.5 py-2.5 text-[13px]" style={{ backgroundColor: page.inputBg, color: page.body }}>
+            {(
+              [
+                [copy.pg.merchantLabel, copy.checkout.merchant],
+                [copy.pg.productLabel, copy.pg.product],
+                [copy.checkout.amountLabel, copy.checkout.amount],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-3">
+                <dt>{label}</dt>
+                <dd className="font-semibold tabular-nums" style={{ color: page.headline }}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       )}
       {stage === "checkout" && (
         <>
@@ -4873,25 +5244,93 @@ function AppInstallMockup({
   const primary = { backgroundColor: skin.buttonBg, color: skin.buttonText, borderRadius: tokens.buttonRadius };
   const outline = { borderColor: tokens.border, color: skin.text, backgroundColor: tokens.surface, borderRadius: tokens.buttonRadius };
 
+  // 8차 Q4(사용자 결정) — 과태료 고급(parcel-install)은 앱 마켓이 아니라 과태료 포털과 같은 누리집 안 '앱 설치 안내' 페이지(같은 머리 · 버튼색 · 꼬리말).
+  const portal = landingId === FINE_PORTAL_INSTALL_ID;
+  const buttonStyle = portal ? { ...primary, backgroundColor: FINE_PORTAL_SKIN.buttonBg, color: FINE_PORTAL_SKIN.buttonText, borderRadius: FINE_PORTAL_TOKENS.buttonRadius } : primary;
+
   return (
     <>
-      <div className="flex flex-col items-center gap-2.5 px-4 pb-[18px] pt-6 text-center" style={{ backgroundColor: tokens.surface }}>
-        <SiteMark skin={skin} />
-        {appName && (
-          <p className="text-[19px] font-extrabold tracking-[-0.02em]" style={{ color: skin.text }}>
-            {appName}
+      {portal && (
+        <>
+          <FinePortalHeader name={maker} />
+          <div className="flex flex-col gap-2 px-4 pt-3">
+            <p className="text-[13px]" style={{ color: FINE_PORTAL_TOKENS.muted }}>
+              홈 › 고지서 조회 › {FINE_PORTAL_INSTALL_PAGE}
+            </p>
+            <p className="pb-2.5 text-[21px] font-extrabold tracking-[-0.02em]" style={{ color: FINE_PORTAL_TOKENS.text, borderBottom: `2px solid ${FINE_PORTAL_TOKENS.text}` }}>
+              {FINE_PORTAL_INSTALL_PAGE}
+            </p>
+            {appName && (
+              <p className="flex items-center gap-2.5 pt-1 text-[16px] font-bold" style={{ color: FINE_PORTAL_TOKENS.text }}>
+                <SiteMark skin={skin} />
+                {appName}
+              </p>
+            )}
+          </div>
+        </>
+      )}
+      {/* 8차 ⑤ — 앱 마켓 상세 꼴: 왼쪽 큰 아이콘 · 이름 · 만든 곳(강조색) → 평점 · 다운로드 · 연령 줄 → 폭 전체 설치 버튼 → 미리보기 → 앱 정보. */}
+      {!portal && (
+      <div className="flex flex-col gap-4 px-4 pb-4 pt-5" style={{ backgroundColor: tokens.surface }}>
+        <div className="flex items-center gap-4">
+          <span aria-hidden="true" className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-[18px] shadow-sm" style={{ backgroundColor: skin.headerBg, border: `1px solid ${tokens.border}` }}>
+            <SiteMark skin={skin} />
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            {appName && (
+              <span className="text-[21px] font-extrabold leading-tight tracking-[-0.02em] [word-break:keep-all]" style={{ color: skin.text }}>
+                {appName}
+              </span>
+            )}
+            {appName !== maker && (
+              <span className="text-[14px] font-semibold" style={{ color: skin.accent }}>
+                {maker}
+              </span>
+            )}
+          </span>
+        </div>
+        <dl className="flex items-stretch text-center">
+          {installStoreStatsFor(landingId).map((stat, index) => (
+            <div key={stat.label} className="flex flex-1 flex-col gap-0.5" style={{ borderLeft: index > 0 ? `1px solid ${tokens.border}` : undefined }}>
+              <dt className="order-2 text-[12px]" style={{ color: tokens.muted }}>
+                {stat.label}
+              </dt>
+              <dd className="order-1 text-[15px] font-bold" style={{ color: skin.text }}>
+                {stat.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      )}
+      {phase === "intro" && !portal && (
+        <div className="flex flex-col gap-3 px-4 pb-1" style={{ backgroundColor: tokens.surface }}>
+          <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[48px] text-base font-semibold" style={buttonStyle}>
+            설치 진행하기
+          </button>
+          {/* 미리보기 그림 — 앱 화면 모양의 색 상자(글자 · 실제 화면 0 · 장식). */}
+          <div aria-label={INSTALL_STORE_COPY.previewLabel} role="img" className="flex gap-2.5 overflow-hidden pb-3">
+            {[0, 1, 2].map((shot) => (
+              <span key={shot} aria-hidden="true" className="flex h-[150px] w-[86px] shrink-0 flex-col gap-1.5 rounded-[10px] p-2" style={{ backgroundColor: tokens.noteBg, border: `1px solid ${tokens.border}` }}>
+                <span className="h-3 w-3/4 rounded-sm" style={{ backgroundColor: skin.accent, opacity: 0.7 }} />
+                <span className="h-12 rounded-[6px]" style={{ backgroundColor: tokens.surface }} />
+                <span className="h-2 w-full rounded-sm" style={{ backgroundColor: tokens.border }} />
+                <span className="h-2 w-2/3 rounded-sm" style={{ backgroundColor: tokens.border }} />
+                <span className="mt-auto h-5 rounded-[4px]" style={{ backgroundColor: skin.accent, opacity: shot === 1 ? 0.9 : 0.45 }} />
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5 px-5 pt-3">
+        {!portal && (
+          <p className="text-[16px] font-bold" style={{ color: skin.text }}>
+            {INSTALL_STORE_COPY.aboutHeading}
           </p>
         )}
-        {appName !== maker && (
-          <p className="-mt-1.5 text-[13px]" style={{ color: tokens.muted }}>
-            {maker}
-          </p>
-        )}
-        <h1 className="mt-1 text-[17px] font-bold leading-snug [word-break:keep-all]" style={{ color: skin.text }}>
+        <h1 className="text-[16px] font-semibold leading-snug [word-break:keep-all]" style={{ color: skin.text }}>
           {installCopy.headline}
         </h1>
-      </div>
-      <div className="flex flex-col gap-1.5 px-5 pt-3">
         {installCopy.bodyLines.map((line) => (
           <p key={line} className="text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: tokens.muted }}>
             {line}
@@ -4925,9 +5364,11 @@ function AppInstallMockup({
                 ))}
               </ul>
             </section>
-            <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[52px] text-base font-semibold" style={primary}>
-              설치 진행하기
-            </button>
+            {portal && (
+              <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[52px] text-base font-semibold" style={buttonStyle}>
+                설치 진행하기
+              </button>
+            )}
             <button type="button" onClick={onClose} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
               닫기
             </button>
@@ -4952,7 +5393,7 @@ function AppInstallMockup({
                   {line}
                 </p>
               ))}
-              <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={primary}>
+              <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={buttonStyle}>
                 설치하지 않음
               </button>
               <button type="button" onClick={() => setPhase("installing")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
@@ -4986,7 +5427,7 @@ function AppInstallMockup({
             <p className="text-base font-semibold" style={{ color: skin.text }}>
               설치가 끝났습니다. 계속하려면 접근 권한을 허용해 주세요.
             </p>
-            <button type="button" onClick={handleConsent} className="min-h-[52px] text-base font-semibold" style={primary}>
+            <button type="button" onClick={handleConsent} className="min-h-[52px] text-base font-semibold" style={buttonStyle}>
               {installCopy.consentLabel}
             </button>
             <button type="button" onClick={onClose} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
@@ -5008,7 +5449,7 @@ function AppInstallMockup({
         )}
       </div>
       {/* F1 — 꼬리말(만든 곳 · 사업자 정보 · ⓒ 줄 = 카탈로그 `issuerLabel`). */}
-      <SiteFooter skin={skin} name={maker} copyright={installCopy.issuerLabel} />
+      <SiteFooter skin={portal ? { ...skin, footerBg: FINE_PORTAL_SKIN.footerBg, footerText: FINE_PORTAL_SKIN.footerText } : skin} name={maker} copyright={installCopy.issuerLabel} />
     </>
   );
 }
