@@ -725,7 +725,7 @@ export function finePortalPalette(): PurchasePalette {
 // | # | If | Then |
 // |---|---|---|
 // | AI1 | 기관형 · 기관형 이체 입력 화면(과태료 포털 제외) · 표에 있는 id | 흰 머리 + 그 id의 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 · 짙은 띠 · 명조 · 3px 밑줄 0 |
-// | AI2 | 같은 계열 두 사이트 | 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 4축 중 2축 이상 다르다(`siteSkins.test.ts` [AI2]) |
+// | AI2 | 같은 계열 두 사이트 | 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 4축 중 2축 이상 다르다(`guideScreens.test.ts` [AI2]) · 강조색은 남색 · 청록 · 초록 · 자주 · 보라 · 갈색으로 나눠 이름을 가려도 구별 |
 // | AI3 | 표 밖 id | 계열 기본(첫 행 값) |
 // ⛔ 엠블럼은 선 · 면 도형만(태극 · 무궁화 · 저울 · 실제 휘장 0). 메뉴 · 검색 · 전체메뉴는 장식 글자 · 아이콘(누름 0 — "틀 안 단추는 동작하는 것만").
 export type AgencyEmblem = "star" | "diamond" | "hex" | "wave";
@@ -747,15 +747,15 @@ export const AGENCY_SITE_IDENTITY: Readonly<Record<string, AgencySiteIdentity>> 
   "case-record-view": { emblem: "star", accent: "#14254A", header: "icons", body: "note", section: "사건 조회" },
   "asset-check-site": { emblem: "hex", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
   "asset-check-wallet": { emblem: "hex", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
-  "asset-custody-apply": { emblem: "wave", accent: "#1F4E5F", header: "center", body: "note", section: "보호 조치" },
-  "proxy-official-letter": { emblem: "diamond", accent: "#2D3A8C", header: "menu", menu: ["시정 소식", "민원 서비스", "정보 공개"], body: "bullets", section: "민원 서비스" },
+  "asset-custody-apply": { emblem: "wave", accent: "#1F5E3A", header: "center", body: "note", section: "보호 조치" },
+  "proxy-official-letter": { emblem: "diamond", accent: "#5B2A86", header: "menu", menu: ["시정 소식", "민원 서비스", "정보 공개"], body: "bullets", section: "민원 서비스" },
   "courier-safe-transfer": { emblem: "wave", accent: "#0F5257", header: "icons", body: "bullets", section: "통관 안내" },
-  "safe-account-transfer": { emblem: "star", accent: "#1D3557", header: "center", body: "note", section: "보호 조치" },
+  "safe-account-transfer": { emblem: "star", accent: "#7A1F2B", header: "center", body: "note", section: "보호 조치" },
   "loan-safe-transfer": { emblem: "diamond", accent: "#3A3F8F", header: "icons", body: "bullets", section: "보호 조치" },
   "card-relief-transfer": { emblem: "hex", accent: "#23476B", header: "menu", menu: ["피해 구제", "보호 조치", "고객 안내"], body: "note", section: "피해 구제" },
-  "card-safe-transfer": { emblem: "wave", accent: "#1E4B6E", header: "center", body: "bullets", section: "보호 조치" },
+  "card-safe-transfer": { emblem: "wave", accent: "#5C4813", header: "center", body: "bullets", section: "보호 조치" },
   "asset-deposit-transfer": { emblem: "star", accent: "#0E4D64", header: "menu", menu: ["사건 조회", "보호 예치", "민원 안내"], body: "note", section: "보호 예치" },
-  "protect-account-transfer": { emblem: "star", accent: "#284B63", header: "center", body: "bullets", section: "계좌 보호" },
+  "protect-account-transfer": { emblem: "star", accent: "#2F5233", header: "center", body: "bullets", section: "계좌 보호" },
 };
 
 /** AI3 — 표 밖 id = 계열 기본(종전 계열 색 · 아이콘 머리 · 공지 상자). */

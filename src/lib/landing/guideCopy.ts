@@ -118,14 +118,28 @@ export const INSTALL_APP_NAMES: Readonly<Record<string, string>> = {
  * ⛔ 마켓 이름 · 로고 0(무해성 정본 `STORE_AND_INSTALL_PATTERNS`) · 숫자는 그림 값(실제 앱 통계 아님).
  */
 export const INSTALL_STORE_COPY = {
-  stats: [
-    { value: "4.2 ★", label: "리뷰 1,284개" },
-    { value: "5만+", label: "다운로드" },
-    { value: "3+", label: "만 3세 이상" },
-  ] as readonly { value: string; label: string }[],
   aboutHeading: "앱 정보",
   previewLabel: "미리보기",
 } as const;
+
+export type InstallStoreStat = { value: string; label: string };
+const storeStats = (rating: string, reviews: string, downloads: string, age: string): readonly InstallStoreStat[] => [
+  { value: `${rating} ★`, label: `리뷰 ${reviews}개` },
+  { value: downloads, label: "다운로드" },
+  { value: age, label: age === "3+" ? "만 3세 이상" : "만 12세 이상" },
+];
+/** 앱마다 다른 그림 값(같은 숫자 줄이 여러 앱에 반복되면 "한 틀"로 보인다 — 8차). 표 밖 id = 첫 값. */
+const INSTALL_STORE_STATS: Readonly<Record<string, readonly InstallStoreStat[]>> = {
+  "subsidy-install": storeStats("4.1", "862", "1만+", "3+"),
+  "child-insurance-install": storeStats("3.9", "417", "5천+", "3+"),
+  "card-guard-app-install": storeStats("4.3", "2,316", "10만+", "3+"),
+  "card-remote-support-install": storeStats("4.0", "1,092", "5만+", "12+"),
+  "loan-check-app-install": storeStats("4.4", "638", "1만+", "3+"),
+  "card-delivery-app-install": storeStats("4.2", "1,284", "5만+", "3+"),
+};
+export function installStoreStatsFor(landingId: string | undefined): readonly InstallStoreStat[] {
+  return (landingId !== undefined && Object.prototype.hasOwnProperty.call(INSTALL_STORE_STATS, landingId) ? INSTALL_STORE_STATS[landingId] : undefined) ?? INSTALL_STORE_STATS["subsidy-install"]!;
+}
 export const INSTALL_PERMISSION_HEADING = "요청하는 권한";
 export const INSTALL_PERMISSIONS: readonly { icon: "message" | "accept-call" | "screen-share"; label: string }[] = [
   { icon: "message", label: "문자 읽기" },

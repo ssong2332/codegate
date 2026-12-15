@@ -44,6 +44,7 @@ import {
   INSTALL_PERMISSIONS,
   INSTALL_PERMISSION_HEADING,
   INSTALL_STORE_COPY,
+  installStoreStatsFor,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
@@ -357,13 +358,13 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
     if (id === "parcel-install") {
       // 8차 Q4 — 과태료 고급 설치 = 과태료 포털 누리집 안 안내 페이지(마켓 통계 줄 0 · 포털 파랑 버튼 · 버튼은 권한 목록 뒤).
       assert.ok(lines.includes("고지서 확인 앱 설치 안내") && lines.includes("이 누리집은 공식 전자정부 누리집입니다."), `${id}: 포털 머리 · 페이지 제목`);
-      assert.equal(INSTALL_STORE_COPY.stats.some((stat) => lines.includes(stat.label)), false, `${id}: 마켓 통계 0`);
+      assert.equal(installStoreStatsFor(id).some((stat) => lines.includes(stat.label)), false, `${id}: 마켓 통계 0`);
       assert.ok(installAt > last, `${id}: 버튼은 권한 목록 뒤`);
       assert.ok(markup.includes(bgOf(FINE_PORTAL_SKIN.buttonBg)), `${id}: 포털 파랑 버튼`);
       continue;
     }
-    const statsEnd = Math.max(...INSTALL_STORE_COPY.stats.map((stat) => lines.indexOf(stat.label)));
-    assert.ok(INSTALL_STORE_COPY.stats.every((stat) => lines.includes(stat.value) && lines.includes(stat.label)), `${id}: 평점 · 다운로드 · 연령 줄`);
+    const statsEnd = Math.max(...installStoreStatsFor(id).map((stat) => lines.indexOf(stat.label)));
+    assert.ok(installStoreStatsFor(id).every((stat) => lines.includes(stat.value) && lines.includes(stat.label)), `${id}: 평점 · 다운로드 · 연령 줄`);
     assert.ok(installAt > statsEnd && installAt < lines.indexOf(INSTALL_STORE_COPY.aboutHeading) && installAt < lines.indexOf(INSTALL_PERMISSION_HEADING), `${id}: 설치 버튼 = 통계 뒤 · 앱 정보 · 권한 앞`);
     assert.ok(markup.includes(bgOf(SITE_SKINS.install.buttonBg)), `${id}: 파란 버튼`);
     assert.equal(markup.includes("📱"), false, `${id}: 종전 📱 원 대신 앱 아이콘`);
@@ -686,7 +687,14 @@ test("[OL1] 8차 ④ 공문 열람본 = 두문(기관명) · 수신 · 경유 ·
   const s = file.indexOf("{landingId === OFFICIAL_LETTER_LANDING_ID ? (");
   const letter = file.slice(s, file.indexOf(") : (\n              <>", s));
   assert.ok(s > 0 && letter.length > 1500, "공문 갈래");
-  for (const part of ["수신", "경유", "제목", "끝.", "시행 ", "접수 ( )", "공개 구분 비공개", "{recordDocument.issuer}장", "recordDocument.sealLabel", "recordDocument.approvalRows", "recordDocument.noticeLines", "recordDocument.caseRows"]) assert.ok(letter.includes(part), part);
+  for (const part of ["수신", "경유", "제목", "끝.", "시행 ", "접수 ( )", "공개 구분 비공개", "{recordDocument.issuer.replace(/청$/, \"\")}장", "recordDocument.sealLabel", "recordDocument.approvalRows", "recordDocument.noticeLines", "recordDocument.caseRows"]) assert.ok(letter.includes(part), part);
   assert.ok(file.includes('const OFFICIAL_LETTER_LANDING_ID = "proxy-official-letter";'), "공문 꼴 = 대리구매 공문 한 곳");
   assert.doesNotMatch(letter, /\b(on[A-Z]\w*|fetch)\(/, "공문 갈래 = 그리기 전용");
+});
+
+test("[IS1] 8차 — 마켓 꼴 설치 앱마다 평점 · 리뷰 · 다운로드 줄이 다르다(같은 숫자 줄 반복 0) · 긴 숫자 0", () => {
+  const ids = Object.keys(INSTALL_APP_NAMES).filter((id) => id !== "parcel-install");
+  const keys = ids.map((id) => installStoreStatsFor(id).map((stat) => stat.value + stat.label).join("|"));
+  assert.equal(new Set(keys).size, ids.length, "앱마다 다른 줄");
+  for (const key of keys) assert.equal(/\d{5,}/.test(key.replace(/,/g, "")), false, key);
 });

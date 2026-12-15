@@ -72,6 +72,7 @@ import {
   INSTALL_PERMISSIONS,
   INSTALL_PERMISSION_HEADING,
   INSTALL_STORE_COPY,
+  installStoreStatsFor,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
@@ -1672,7 +1673,7 @@ function AgencySiteHeader({
               <span
                 key={item}
                 className="whitespace-nowrap pb-2 pt-1"
-                style={index === 0 ? { color: identity.accent, borderBottom: `3px solid ${identity.accent}` } : undefined}
+                style={item === identity.section ? { color: identity.accent, borderBottom: `3px solid ${identity.accent}` } : undefined}
               >
                 {item}
               </span>
@@ -4003,7 +4004,7 @@ function CredentialFormMockup({
                   끝.
                 </p>
                 <div className="flex shrink-0 items-center justify-center gap-2 pt-1">
-                  <span className="text-[20px] font-bold tracking-[0.3em]">{recordDocument.issuer}장</span>
+                  <span className="text-[20px] font-bold tracking-[0.3em]">{recordDocument.issuer.replace(/청$/, "")}장</span>
                   <span
                     aria-hidden="true"
                     className="flex h-10 w-10 shrink-0 items-center justify-center break-keep border-2 text-center text-[10px] font-bold leading-tight"
@@ -4544,36 +4545,38 @@ function CredentialFormMockup({
 const AUTH_METHOD_ICONS = ["shield", "card", "message"] as const;
 
 function AuthMethodPicker({ accent, text, muted, line, surface, selected, onPick }: { accent: string; text: string; muted: string; line: string; surface: string; selected?: string; onPick: (label: string) => void }) {
+  // 실제 공공 누리집 로그인 화면처럼 인증 방식이 한 줄 세 칸(아래 본인 확인 칸이 첫 화면 안에 보이게).
   return (
-    <div className="flex flex-col gap-2.5">
-      <p className="text-[17px] font-bold" style={{ color: text }}>
+    <div className="flex flex-col gap-2">
+      <p className="text-[16px] font-bold" style={{ color: text }}>
         {AUTH_METHOD_COPY.heading}
       </p>
-      {AUTH_METHOD_COPY.methods.map((method, index) => (
-        <button
-          key={method.label}
-          type="button"
-          aria-pressed={selected === method.label}
-          onClick={() => onPick(method.label)}
-          className="flex min-h-[64px] items-center gap-3 rounded-[10px] border px-4 py-3 text-left"
-          style={selected === method.label ? { borderColor: accent, boxShadow: `inset 0 0 0 1px ${accent}`, backgroundColor: surface } : { borderColor: line, backgroundColor: surface }}
-        >
-          <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: accent, color: "#FFFFFF" }}>
-            <PhoneIcon name={AUTH_METHOD_ICONS[index] ?? "shield"} size={18} />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[16px] font-bold" style={{ color: text }}>
-              {method.label}
-            </span>
-            <span className="text-[13px]" style={{ color: muted }}>
-              {method.sub}
-            </span>
-          </span>
-          <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-bold" style={selected === method.label ? { borderColor: accent, backgroundColor: accent, color: "#FFFFFF" } : { borderColor: line }}>
-            {selected === method.label ? "✓" : ""}
-          </span>
-        </button>
-      ))}
+      <div className="grid grid-cols-3 gap-2">
+        {AUTH_METHOD_COPY.methods.map((method, index) => {
+          const on = selected === method.label;
+          return (
+            <button
+              key={method.label}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPick(method.label)}
+              className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[10px] border px-1 py-2 text-center"
+              style={on ? { borderColor: accent, boxShadow: `inset 0 0 0 1px ${accent}`, backgroundColor: surface } : { borderColor: line, backgroundColor: surface }}
+            >
+              <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full" style={on ? { backgroundColor: accent, color: "#FFFFFF" } : { backgroundColor: line, color: text }}>
+                <PhoneIcon name={AUTH_METHOD_ICONS[index] ?? "shield"} size={16} />
+              </span>
+              <span className="text-[13px] font-bold leading-tight [word-break:keep-all]" style={{ color: on ? accent : text }}>
+                {method.label}
+              </span>
+              <span className="sr-only">{method.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-[12px]" style={{ color: muted }}>
+        {AUTH_METHOD_COPY.methods.find((method) => method.label === selected)?.sub}
+      </p>
     </div>
   );
 }
@@ -4955,8 +4958,8 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
         // 8차 Q3 — 결제대행(PG) 창 머리: 가상 결제대행사 띠 + 상점명 · 상품명 · 금액 요약(결제 단계 내내 같은 자리). 그리기 전용.
         <div className="overflow-hidden rounded-[8px] border" style={{ borderColor: page.inputBorder }}>
           <p className="flex items-center gap-2 px-3.5 py-2.5 text-[14px] font-bold" style={{ backgroundColor: FX_PG_BAR.bg, color: FX_PG_BAR.text }}>
-            <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-[4px] text-[11px] font-black" style={{ backgroundColor: FX_PG_BAR.text, color: FX_PG_BAR.bg }}>
-              N
+            <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center">
+              <PhoneIcon name="card" size={18} />
             </span>
             {copy.pg.name}
             <span className="ml-auto text-[12px] font-medium opacity-80">{copy.pg.sub}</span>
@@ -5287,7 +5290,7 @@ function AppInstallMockup({
           </span>
         </div>
         <dl className="flex items-stretch text-center">
-          {INSTALL_STORE_COPY.stats.map((stat, index) => (
+          {installStoreStatsFor(landingId).map((stat, index) => (
             <div key={stat.label} className="flex flex-1 flex-col gap-0.5" style={{ borderLeft: index > 0 ? `1px solid ${tokens.border}` : undefined }}>
               <dt className="order-2 text-[12px]" style={{ color: tokens.muted }}>
                 {stat.label}
@@ -5302,7 +5305,7 @@ function AppInstallMockup({
       )}
       {phase === "intro" && !portal && (
         <div className="flex flex-col gap-3 px-4 pb-1" style={{ backgroundColor: tokens.surface }}>
-          <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[48px] text-base font-semibold" style={primary}>
+          <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[48px] text-base font-semibold" style={buttonStyle}>
             설치 진행하기
           </button>
           {/* 미리보기 그림 — 앱 화면 모양의 색 상자(글자 · 실제 화면 0 · 장식). */}
@@ -5390,7 +5393,7 @@ function AppInstallMockup({
                   {line}
                 </p>
               ))}
-              <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={primary}>
+              <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={buttonStyle}>
                 설치하지 않음
               </button>
               <button type="button" onClick={() => setPhase("installing")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
@@ -5424,7 +5427,7 @@ function AppInstallMockup({
             <p className="text-base font-semibold" style={{ color: skin.text }}>
               설치가 끝났습니다. 계속하려면 접근 권한을 허용해 주세요.
             </p>
-            <button type="button" onClick={handleConsent} className="min-h-[52px] text-base font-semibold" style={primary}>
+            <button type="button" onClick={handleConsent} className="min-h-[52px] text-base font-semibold" style={buttonStyle}>
               {installCopy.consentLabel}
             </button>
             <button type="button" onClick={onClose} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
