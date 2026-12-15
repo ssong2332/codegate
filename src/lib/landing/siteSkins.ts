@@ -647,6 +647,77 @@ export const GUIDE_SITE_TOKENS: Readonly<Record<GuideFamilyId, GuideSiteTokens>>
   },
 };
 
+// ── ⭐ 2026-12-15 과태료 고지서 조회(`parcel-redelivery`) — 실제 교통 민원 포털 · KRDS(범정부 UI/UX 디자인 시스템) 꼴 ──────────
+// 사용자 실측 "로고뿐 아니라 느낌 자체가 다르다" → 공식 사이트 직접 캡처 대조(docs/research/fine-smishing-real-site-2026-12.md):
+// 실제 포털은 흰 머리 · 밝은 파랑 · 산세리프 · 로그인 알약 · 메뉴 아이콘 · 페이지 제목 아래 검은 선 · ※ 안내 · 정책 링크 꼬리말이다.
+// 종전 기관형(짙은 남색 띠 · 명조 · 저울 인장)은 사건 기록 열람 같은 문서 화면 꼴이라 이 한 화면만 바꾼다(정확 일치 R8).
+// 판정표 FP(그리는 쪽 `MessengerFakeLanding.tsx` 주석과 같은 표):
+// | # | If | Then |
+// |---|---|---|
+// | FP1 | landingId = `parcel-redelivery`(입력 화면 · 결제 단계) | 흰 머리 = 공식 배너 줄 + 가상 원형 마크 + 파랑 산세리프 사이트 이름 + 로그인 알약 · 메뉴 아이콘(장식 · 누름 0) · 짙은 띠 · 명조 · 굵은 남색 밑줄 0 |
+// | FP2 | 같은 화면 본문 | 경로 줄 · 제목 아래 검은 2px 선 · ※ 안내 줄 · 입력 칸 · 버튼 모서리 8px · 입력 테두리 #58616A(KRDS gray-60) |
+// | FP3 | 같은 화면 꼬리말 | 정책 줄(개인정보처리방침 강조) → 주소 · 민원전화 → ⓒ(꼬리말 값 = `AGENCY_SITE_FOOTERS` 그대로) |
+// | FP4 | 다른 기관형 12종 · 표 밖 id | 종전 그대로 |
+// ⛔ 실제 기관 휘장 · 태극 · 서비스 이름(교통민원24 · 이파인) · 간편인증 상표 0 — 색 · 배치 · 모서리 같은 공개 규격만 따른다.
+export const FINE_PORTAL_LANDING_ID = "parcel-redelivery";
+
+/** FP1 · FP3 — 머리 · 버튼 · 꼬리말 색(공식 포털 실측 #0054A5 계열 · KRDS gray-5 꼬리말 · 짙은 띠 0). 꼬리말 값은 호출부가 사이트별 값으로 덮는다. */
+export const FINE_PORTAL_SKIN: SiteSkin = {
+  ...SITE_SKINS.agency,
+  band: undefined,
+  accent: "#0054A5",
+  headerText: "#003B73",
+  buttonBg: "#0054A5",
+  footerBg: "#F4F5F6",
+  footerText: "#464C53",
+  logoFont: "sans",
+};
+
+/** FP1 · FP2 — 본문 색 · 모서리(KRDS 토큰 값 · 실측). */
+export const FINE_PORTAL_TOKENS = {
+  /** 본문 바탕 — 실제 포털 실측 rgb(245,247,250)(흰 머리 · 흰 입력 상자와 구분). */
+  pageBg: "#F5F7FA",
+  surface: "#FFFFFF",
+  /** 파랑 안내 카드 위 본문 글자. */
+  cardText: "#E3EEFA",
+  /** 꺼진 탭 바탕 · 글자(실측 #F7F7F7 · 글자는 4.5:1 되게 KRDS gray-60). */
+  tabOffBg: "#F7F7F7",
+  tabOffText: "#58616A",
+  text: "#1E2124",
+  muted: "#464C53",
+  border: "#58616A",
+  line: "#CDD1D5",
+  noteBg: "#EEF2F7",
+  bannerBg: "#EEF2F7",
+  labelBg: "#F4F5F6",
+  // 칸 아래 보조 글자 · 결제창 통화 줄 — 회색(결제창 통화 단위가 눈에 띄지 않는 착시 훈련 전제 유지 · 파랑이면 오히려 드러난다).
+  hint: "#464C53",
+  inputRadius: 8,
+  buttonRadius: 8,
+} as const;
+
+/** FP2 — 과태료 화면이 쓰는 색 한 벌(키는 `PurchasePalette`와 같다 — 흐름 코드 무변경). */
+export function finePortalPalette(): PurchasePalette {
+  const t = FINE_PORTAL_TOKENS;
+  return {
+    pageBg: FINE_PORTAL_SKIN.pageBg,
+    headline: t.text,
+    body: t.muted,
+    inputBorder: t.border,
+    inputBg: t.surface,
+    inputText: t.text,
+    submitBg: FINE_PORTAL_SKIN.buttonBg,
+    submitText: FINE_PORTAL_SKIN.buttonText,
+    issuerFooter: t.muted,
+    fieldReadonlyBg: t.noteBg,
+    errorText: PURCHASE_ERROR_TEXT,
+    hintText: t.hint,
+    selectedBorder: FINE_PORTAL_SKIN.accent,
+    selectedBg: t.noteBg,
+    selectedText: t.text,
+  };
+}
+
 export type GuideFormFamilyId = "agency" | "agency-transfer" | "refund" | "parcel" | "send" | "loan";
 
 /**
