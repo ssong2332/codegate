@@ -773,6 +773,22 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     issuerLabel: "ⓒ 대환대출 전환심사팀",
     mockHost: "loan-switch-center.invalid",
   },
+  // 2026-12-15 상품권 실적 대출(통장·체크카드 양도) — 서버 `functions/src/scenarios/mockScreens.ts` `loan-record-register`와 글자 단위로 같다(G76).
+  "loan-record-register": {
+    headline: "대출 실행 계좌·체크카드 등록이 필요합니다",
+    bodyLines: [
+      "상품권 구매 실적이 확인되어 저금리 대출 승인 단계입니다.",
+      "대출금을 받으실 통장 계좌번호와 실적 확인용 체크카드 정보를 등록해 주세요.",
+    ],
+    fields: [
+      { label: "통장 계좌번호", placeholder: "계좌번호를 입력하세요", inputMode: "numeric" },
+      { label: "체크카드 번호", placeholder: "카드 번호를 입력하세요", inputMode: "numeric" },
+    ],
+    submitLabel: "등록 완료하기",
+    successHeadline: "등록이 완료되었습니다.",
+    issuerLabel: "ⓒ 실적연계 대출 승인센터",
+    mockHost: "voucher-loan-approve.invalid",
+  },
   "tax-refund-claim": {
     headline: "환급금 받으실 계좌를 등록해 주세요",
     bodyLines: [
