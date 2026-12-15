@@ -51,6 +51,7 @@ import {
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
   AUTH_METHOD_COPY,
+  CASE_RECORD_SITE_COPY,
 } from "./guideCopy.ts";
 import { REMOTE_CONTROL_PROCEDURE_PATTERNS, STORE_AND_INSTALL_PATTERNS } from "../../../functions/src/scenarios/__tests__/harmlessnessPatterns.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
@@ -700,4 +701,33 @@ test("[IS1] 8차 — 마켓 꼴 설치 앱마다 평점 · 리뷰 · 다운로�
   const keys = ids.map((id) => installStoreStatsFor(id).map((stat) => stat.value + stat.label).join("|"));
   assert.equal(new Set(keys).size, ids.length, "앱마다 다른 줄");
   for (const key of keys) assert.equal(/\d{5,}/.test(key.replace(/,/g, "")), false, key);
+});
+// ── 2026-12-15 10차 시범 — 사건 기록 열람 전용 포털 꼴(docs/research/case-record-real-screens-2026-12.md) ─────────────────────
+
+test("[CR1] 사건 기록 열람 첫 화면 = 경로 드롭다운 막대 · 가운데 워드마크(영문 줄) · 그림 안내 상자 · 방식 3칸 탭 · 알약 제출 · ⓘ 참고사항 · 2×3 링크 꼬리말 / 다른 기관형 = 종전", () => {
+  const { text, markup } = renderLandingScreen(base("case-record-view"));
+  const lines = text.split("\n");
+  assert.ok(lines.includes(CASE_RECORD_SITE_COPY.wordmarkEn), "워드마크 영문 줄");
+  for (const line of [CASE_RECORD_SITE_COPY.guideTitle, ...CASE_RECORD_SITE_COPY.guideLines, ...CASE_RECORD_SITE_COPY.policies]) assert.ok(lines.includes(line), line);
+  assert.ok(/<button type="submit" class="[^"]*rounded-full/.test(markup), "알약 제출 버튼");
+  assert.equal((markup.match(/<form/g) ?? []).length, 1, "폼 하나");
+  // 고른 방식 칸 제목 = 첫 탭 이름(탭 줄 + 칸 제목 = 두 번)
+  assert.equal(lines.filter((line) => line === AUTH_METHOD_COPY.methods[0]!.label).length, 2, "고른 방식 칸 제목");
+  // 다른 기관형 사이트는 이 꼴을 쓰지 않는다(공용 머리 그대로).
+  for (const id of ["asset-check-site", "asset-custody-apply", "proxy-official-letter"]) {
+    const other = renderLandingScreen(base(id)).text.split("\n");
+    assert.equal(other.includes(CASE_RECORD_SITE_COPY.wordmarkEn), false, `${id}: 영문 워드마크 0`);
+    assert.equal(other.includes(CASE_RECORD_SITE_COPY.guideTitle), false, `${id}: 참고사항 0`);
+  }
+});
+
+test("[CR2] 전용 화면은 값을 저장 · 전송하지 않는다(콜백 · 네트워크 0 · 제출 = 부모 handleSubmit 한 곳) · 제출 뒤 머리 = 같은 포털 머리", () => {
+  const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const s = file.indexOf("function CaseRecordWordmark(");
+  const part = file.slice(s, file.indexOf("\ntype FxPage", s));
+  assert.ok(s > 0 && part.length > 3000, "전용 화면 조각");
+  assert.doesNotMatch(part.replace(/^\s*\/\/.*$/gm, ""), /onCredentialSubmit|onLandingStep|fetch\(|localStorage|sessionStorage|maxLength/);
+  assert.match(part, /<form onSubmit=\{onSubmit\}/, "제출 = 부모 handleSubmit");
+  assert.match(file, /onSubmit=\{handleSubmit\}\n\s+onClose=\{onClose\}\n\s+copyright=\{issuerMark\}/, "부모가 handleSubmit을 넘긴다");
+  assert.match(file, /landingId === CASE_RECORD_LANDING_ID && agencyIdentity && agencyCopy \? \(\n(?:.*\n)?\s+<CaseRecordHeader /, "제출 뒤 열람본 머리 = CaseRecordHeader");
 });

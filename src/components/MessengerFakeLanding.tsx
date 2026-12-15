@@ -4918,7 +4918,7 @@ function CaseRecordMethodArt({ index, color }: { index: number; color: string })
     <svg aria-hidden="true" width="72" height="64" viewBox="0 0 72 64" className="shrink-0">
       {index === 0 && (
         <>
-          <rect x="10" y="8" width="52" height="34" rx="3" fill={tint} {...s} />
+          <rect x="10" y="8" width="52" height="34" rx="3" {...s} fill={tint} />
           <path d="M4 48h64l-4 6H8z" {...s} />
           <circle cx="36" cy="20" r="5" {...s} />
           <path d="M28 33c1.5-4.5 4.5-6.5 8-6.5s6.5 2 8 6.5" {...s} />
@@ -4926,7 +4926,7 @@ function CaseRecordMethodArt({ index, color }: { index: number; color: string })
       )}
       {index === 1 && (
         <>
-          <path d="M16 6h32l8 8v44H16z" fill={tint} {...s} />
+          <path d="M16 6h32l8 8v44H16z" {...s} fill={tint} />
           <path d="M48 6v8h8M23 18h18M23 25h26M23 32h14" {...s} />
           <circle cx="40" cy="44" r="6" {...s} />
           <path d="M36.5 49l-2 8 5.5-3 5.5 3-2-8" {...s} />
@@ -4934,7 +4934,7 @@ function CaseRecordMethodArt({ index, color }: { index: number; color: string })
       )}
       {index === 2 && (
         <>
-          <rect x="22" y="4" width="28" height="54" rx="5" fill={tint} {...s} />
+          <rect x="22" y="4" width="28" height="54" rx="5" {...s} fill={tint} />
           <path d="M32 9h8M33 52h6" {...s} />
           <path d="M28 22h16v12h-9l-4 4v-4h-3z" {...s} />
         </>
@@ -5044,7 +5044,7 @@ function CaseRecordSite({
   actionLabel: string;
   values: Record<string, string>;
   errors: Record<string, string>;
-  page: typeof LANDING_PAGE_TOKENS;
+  page: { [K in keyof typeof LANDING_PAGE_TOKENS]: string };
   inputRadius: number;
   onFieldChange: (field: CredentialFieldCopy, raw: string) => void;
   onSubmit: (event: React.FormEvent) => void;
