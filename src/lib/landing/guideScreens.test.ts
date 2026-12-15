@@ -31,6 +31,10 @@ import {
   FINE_PORTAL_SKIN,
   FINE_PORTAL_TOKENS,
   finePortalPalette,
+  AGENCY_SITE_IDENTITY,
+  SITE_FAMILY_BY_LANDING,
+  agencyIdentityFor,
+  type AgencySiteIdentity,
 } from "./siteSkins.ts";
 import {
   AGENCY_SITE_COPY,
@@ -256,18 +260,57 @@ test("[GS2 역검증] 입력 화면의 계열 판정을 끊은 사본은 종전 
 
 // ── GS3 재현 ──────────────────────────────────────────────────────────────────────────────────────────
 
-test("[GS3] 기관(G1) — 띠 · 원형 엠블럼 · 명조 기관명 · 작은 줄 · 단계 칸(본인 확인 켜짐) · 공지 상자 안 본문", () => {
+// 2026-12-15 8차 판정표 AI — 종전 짙은 띠 · 명조 · 3px 남색 밑줄 → KRDS형 흰 머리 · 경로 줄 · 페이지 제목(의도된 갱신 · 띠 문구 = 페이지 제목 · 작은 줄 = 이름 아래).
+test("[GS3] 기관(G1) — 흰 머리(사이트별 엠블럼 · 강조색) · 경로 줄 · 페이지 제목 + 2px 선 · 작은 줄 · 숫자 동그라미 단계 · 본문 꼴(공지 상자 또는 ※ 줄)", () => {
   for (const [id, copy] of Object.entries(AGENCY_SITE_COPY)) {
     const { text, markup } = renderLandingScreen(base(id));
     const lines = text.split("\n");
-    assert.ok(lines.includes(copy.band) && lines.includes(copy.sub), `${id}: 띠 · 작은 줄`);
-    assert.ok(markup.includes(`border-bottom:3px solid ${SITE_SKINS.agency.accent}`), `${id}: 굵은 남색 밑줄`);
-    assert.ok(/role="note"[^>]*>(?:(?!<\/div>).)*<p/s.test(markup), `${id}: 본문이 공지 상자 안에`);
+    const identity = AGENCY_SITE_IDENTITY[id]!;
+    assert.ok(lines.includes(copy.band) && lines.includes(copy.sub), `${id}: 페이지 제목 · 작은 줄`);
+    assert.ok(lines.includes("홈") && lines.includes(identity.section), `${id}: 경로 줄`);
+    assert.ok(markup.includes(`border-bottom:2px solid ${FINE_PORTAL_TOKENS.text}`), `${id}: 페이지 제목 아래 검은 2px 선`);
+    assert.equal(markup.includes(`border-bottom:3px solid ${SITE_SKINS.agency.accent}`), false, `${id}: 종전 굵은 남색 밑줄 0`);
+    assert.equal(markup.includes(`color:${SITE_SKINS.agency.band!.text}`), false, `${id}: 종전 짙은 띠 글자 0`);
+    assert.equal(markup.includes("font-family:var(--font-display)"), false, `${id}: 명조 0`);
+    assert.ok(markup.includes(`color:${identity.accent}`), `${id}: 사이트 강조색 ${identity.accent}`);
+    if (identity.body === "note") assert.ok(/role="note"[^>]*>(?:(?!<\/div>).)*<p/s.test(markup), `${id}: 본문이 공지 상자 안에`);
+    else assert.ok(lines.filter((line) => line === "※").length >= 2 && !/role="note"/.test(markup), `${id}: ※ 안내 줄`);
+    if (identity.header === "menu") for (const item of identity.menu!) assert.ok(lines.includes(item), `${id}: 가로 메뉴 ${item}`);
   }
   const record = renderLandingScreen(base("case-record-view")).markup;
-  const steps = AGENCY_SITE_COPY["case-record-view"]!.steps!;
-  assert.ok(record.includes(`aria-current="step"`) && record.indexOf(steps[0]) < record.indexOf(steps[1]), "단계 칸 순서 · 켜진 칸");
-  assert.ok(/aria-current="step"[^>]*>1 본인 확인</.test(record), "첫 화면 = 1 본인 확인이 켜짐");
+  assert.ok(/aria-current="step"(?:(?!<\/li>).)*>1<(?:(?!<\/li>).)*>본인 확인</s.test(record), "첫 화면 = 1 본인 확인이 켜짐");
+  assert.ok(record.indexOf("본인 확인") < record.indexOf("사건 기록 열람<"), "단계 순서");
+});
+
+test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 4축 중 2축 이상 다르다(같은 기관 두 화면 asset-check-site · -wallet 제외) · 표 = 기관형 12종", () => {
+  const ids = Object.keys(AGENCY_SITE_IDENTITY);
+  const expected = Object.entries(SITE_FAMILY_BY_LANDING)
+    .filter(([id, family]) => (family === "agency" || family === "agency-transfer") && id !== FINE_PORTAL_LANDING_ID)
+    .map(([id]) => id)
+    .sort();
+  assert.deepEqual([...ids].sort(), expected, "표 키 = 과태료 포털을 뺀 기관형 · 기관형 이체 전부");
+  const same = new Set(["asset-check-site|asset-check-wallet"]);
+  const axes = (a: AgencySiteIdentity, b: AgencySiteIdentity) =>
+    [a.emblem !== b.emblem, a.accent !== b.accent, a.header !== b.header, a.body !== b.body].filter(Boolean).length;
+  for (let i = 0; i < ids.length; i += 1)
+    for (let j = i + 1; j < ids.length; j += 1) {
+      if (same.has(`${ids[i]}|${ids[j]}`)) continue;
+      if (SITE_FAMILY_BY_LANDING[ids[i]!] !== SITE_FAMILY_BY_LANDING[ids[j]!]) continue;
+      assert.ok(axes(AGENCY_SITE_IDENTITY[ids[i]!]!, AGENCY_SITE_IDENTITY[ids[j]!]!) >= 2, `${ids[i]} ↔ ${ids[j]}`);
+    }
+  // 역검증 — 강조색만 다른 두 사이트는 걸린다.
+  assert.equal(axes({ emblem: "star", accent: "#111111", header: "icons", body: "note", section: "" }, { emblem: "star", accent: "#222222", header: "icons", body: "note", section: "" }), 1);
+  // 표 밖 = 계열 기본
+  assert.equal(agencyIdentityFor("no-such", "agency").accent, SITE_SKINS.agency.accent);
+});
+
+test("[AI 대비] 사이트 강조색 — 흰 머리 · 기관 꼬리말 바탕 위 글자 4.5:1 · 버튼 흰 글자 4.5:1", () => {
+  const pairs: Pair[] = Object.entries(AGENCY_SITE_IDENTITY).flatMap(([id, identity]) => [
+    { name: `${id}.accent/white`, fg: identity.accent, bg: "#FFFFFF", kind: "text", min: 4.5 },
+    { name: `${id}.accent/footer`, fg: identity.accent, bg: SITE_SKINS.agency.footerBg, kind: "text", min: 4.5 },
+    { name: `${id}.button`, fg: "#FFFFFF", bg: identity.accent, kind: "text", min: 4.5 },
+  ]);
+  assert.deepEqual(failures(pairs), []);
 });
 
 test("[GS3] 환급(G2) — 조회 결과 카드(금액 · 내역 · 당일 지급 태그)가 제목보다 앞", () => {
@@ -470,7 +513,9 @@ test("[GS7] D2 기관형 이체 7종 — 띠 · 방패 엠블럼 · 작은 줄 �
     const { markup, text } = renderLandingScreen(transferProps(id));
     const lines = text.split("\n");
     assert.ok(lines.includes(AGENCY_TRANSFER_SITE_COPY.band) && lines.includes(AGENCY_TRANSFER_SITE_COPY.sub), `${id}: 띠 · 작은 줄`);
-    assert.ok(/role="note"/.test(markup), `${id}: 공지 상자`);
+    // 8차 AI — 본문 꼴은 사이트마다(공지 상자 또는 ※ 줄).
+    if (AGENCY_SITE_IDENTITY[id]!.body === "note") assert.ok(/role="note"/.test(markup), `${id}: 공지 상자`);
+    else assert.ok(lines.filter((line) => line === "※").length >= 1, `${id}: ※ 안내 줄`);
     assert.ok(/value="302-1184-5527-61"/.test(markup), `${id}: 계좌 미리 채움`);
     assert.ok(text.includes("출금 계좌") && text.includes("출금 가능 금액"), `${id}: 출금 계좌 줄(결정 — 첫 화면에 그대로)`);
     assert.ok(text.includes("1회"), `${id}: 한도 안내`);
@@ -546,12 +591,14 @@ test("[FP1 · FP2 · FP3] 과태료 고지서 조회 — 흰 머리 · 파랑 �
   assert.equal(lines.filter((line) => line === "ⓒ 경찰청 교통과태료 조회센터").length, 1);
 });
 
-test("[FP4] 다른 기관형 · 표 밖 id는 종전 기관 머리 그대로(포털 꼴 0)", () => {
+// 2026-12-15 8차 — FP4 뒤집기(의도된 갱신): 다른 기관형도 흰 머리(판정표 AI)지만 과태료 포털과는 다른 사이트다(로그인 알약 · 포털 파랑 0).
+test("[FP4] 다른 기관형은 과태료 포털 꼴이 아니다(로그인 알약 · 포털 파랑 0 · 사이트별 강조색)", () => {
   for (const id of ["case-record-view", "asset-check-site", "safe-account-transfer"]) {
     const props = id === "safe-account-transfer" ? transferProps(id) : base(id);
     const { markup, text } = renderLandingScreen(props);
     assert.equal(text.split("\n").includes(FINE_PORTAL_COPY.login), false, `${id}: 로그인 알약 0`);
-    assert.ok(markup.includes(bgOf(SITE_SKINS.agency.band!.bg)), `${id}: 종전 짙은 띠`);
+    assert.equal(markup.includes(bgOf(FINE_PORTAL_SKIN.buttonBg)), false, `${id}: 포털 파랑 버튼 0`);
+    assert.ok(markup.includes(bgOf(AGENCY_SITE_IDENTITY[id]!.accent)), `${id}: 사이트 강조색 버튼`);
   }
 });
 

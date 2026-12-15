@@ -57,6 +57,11 @@ import {
   FINE_PORTAL_SKIN,
   FINE_PORTAL_TOKENS,
   finePortalPalette,
+  // ⭐ 2026-12-15 8차 판정표 AI — 기관형 사이트 정체성.
+  agencyIdentityFor,
+  agencyIdentitySkin,
+  type AgencyEmblem,
+  type AgencySiteIdentity,
 } from "../lib/landing/siteSkins";
 // ⭐ 2026-11-08 웹 안의 웹 PR-4 — 안내 화면 새 문구(잎 모듈 · 상대 경로).
 import {
@@ -1555,47 +1560,165 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
 }
 
 /**
- * ⭐ PR-4 G1 — 관공서 누리집 머리(시안 A): 맨 위 짙은 띠 → 원형 엠블럼 + 명조 기관명(+ 작은 줄) → 굵은 밑줄 → (있으면) 두 칸 단계.
- * ⚠️ 기관명은 **한 줄 텍스트 노드**(렌더 게이트 [T190]). 띠 · 작은 줄 · 단계는 표(`AGENCY_SITE_COPY`)에 있는 id만.
+ * ⭐ 2026-12-15 8차 판정표 AI(`siteSkins.ts`) — 기관형 누리집 머리 = KRDS형 흰 머리(실제 경찰청 · 정부24 · 교통민원24 모바일 첫 화면 대조 — round8 캡처):
+ * 공식 배너 줄 → 흰 머리(가상 엠블럼 · 사이트 이름 · 검색 · 전체메뉴) → (배치 menu면) 가로 메뉴 줄 → 경로 줄 · 큰 페이지 제목 + 검은 2px 선 → (있으면) 숫자 동그라미 단계.
+ * 사이트마다 엠블럼 · 강조색 · 머리 배치가 다르다(`AGENCY_SITE_IDENTITY`). 종전 짙은 띠 · 명조 이름 · 3px 남색 밑줄은 쓰지 않는다.
+ * ⚠️ 사이트 이름은 **한 줄 텍스트 노드**(렌더 게이트 [T190]). 메뉴 · 검색 · 전체메뉴는 장식(누름 0).
  */
 const GOV_BANNER = { line: "이 누리집은 공식 전자정부 누리집입니다.", bg: "#F1F3F6", text: "#3F4651" } as const;
 
-function AgencySiteHeader({ skin, name, copy, activeStep }: { skin: SiteSkin; name: string; copy?: AgencySiteCopy; activeStep: 0 | 1 }) {
+/** 가상 엠블럼 — 선 · 면 도형만(태극 · 무궁화 · 저울 · 실제 휘장 0). */
+function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: string }) {
+  return (
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" className="shrink-0">
+      {emblem === "star" && (
+        <>
+          <circle cx="16" cy="16" r="14.5" fill="none" stroke={color} strokeWidth="2" />
+          <path d="M16 6.5l2.6 6.2 6.6.5-5 4.3 1.6 6.5L16 20.5l-5.8 3.5 1.6-6.5-5-4.3 6.6-.5z" fill={color} />
+        </>
+      )}
+      {emblem === "diamond" && (
+        <>
+          <rect x="7" y="7" width="13" height="13" rx="1.5" transform="rotate(45 13.5 13.5)" fill={color} />
+          <rect x="12" y="12" width="13" height="13" rx="1.5" transform="rotate(45 18.5 18.5)" fill="none" stroke={color} strokeWidth="2" />
+        </>
+      )}
+      {emblem === "hex" && (
+        <>
+          <path d="M16 2.5l11.7 6.75v13.5L16 29.5 4.3 22.75V9.25z" fill="none" stroke={color} strokeWidth="2.2" />
+          <circle cx="16" cy="16" r="5" fill={color} />
+        </>
+      )}
+      {emblem === "wave" && (
+        <>
+          <circle cx="16" cy="16" r="15" fill={color} />
+          <path d="M6 14c3-3 6-3 10 0s7 3 10 0M6 20c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+const HEADER_ICON_SEARCH = (color: string) => (
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" className="shrink-0" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="M15.5 15.5L20 20" />
+  </svg>
+);
+const HEADER_ICON_MENU = (color: string) => (
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" className="shrink-0" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+function AgencySiteHeader({
+  skin,
+  name,
+  copy,
+  activeStep,
+  identity,
+}: {
+  skin: SiteSkin;
+  name: string;
+  copy?: AgencySiteCopy;
+  activeStep: 0 | 1;
+  identity: AgencySiteIdentity;
+}) {
+  const t = FINE_PORTAL_TOKENS;
+  const nameBlock = (
+    <span className={`flex min-w-0 flex-col leading-tight ${identity.header === "center" ? "items-center text-center" : ""}`}>
+      <span className="truncate text-[17px] font-extrabold tracking-[-0.02em] [word-break:keep-all]" style={{ color: identity.accent }}>
+        {name}
+      </span>
+      {copy && (
+        <span className="mt-0.5 text-[12px] font-medium" style={{ color: t.muted }}>
+          {copy.sub}
+        </span>
+      )}
+    </span>
+  );
   return (
     <div className="shrink-0" style={{ backgroundColor: skin.headerBg }}>
       {/* 2026-12-13 사용자 결정 D2 — 관공서 누리집 맨 위 공통 안내 줄 모양(실제 문장의 꼴만 · 기관 · 나라 이름 0 · 태극 대신 가상 원형 점). */}
       <p className="flex items-center gap-1.5 px-4 py-1 text-[11px]" style={{ backgroundColor: GOV_BANNER.bg, color: GOV_BANNER.text }}>
-        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${skin.accent}` }} />
+        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${identity.accent}` }} />
         {GOV_BANNER.line}
       </p>
-      {copy && skin.band && (
-        <p className="px-4 py-1.5 text-[12px]" style={{ backgroundColor: skin.band.bg, color: skin.band.text }}>
-          {copy.band}
-        </p>
-      )}
-      <div className="flex items-center gap-2.5 px-4 pb-3 pt-3.5" style={{ borderBottom: `3px solid ${skin.accent}` }}>
-        <SiteMark skin={skin} />
-        <span className="flex min-w-0 flex-col leading-tight">
-          <span className="text-[18px] font-extrabold [word-break:keep-all]" style={{ color: skin.headerText, fontFamily: "var(--font-display)" }}>
-            {name}
-          </span>
-          {copy && (
-            <span className="mt-0.5 text-[12px] font-medium" style={{ color: GUIDE_SITE_TOKENS.agency.headerSub }}>
-              {copy.sub}
+      <div style={{ borderBottom: `1px solid ${t.line}` }}>
+        {identity.header === "center" ? (
+          <div className="flex min-h-[58px] items-center gap-2 px-3 py-2">
+            {HEADER_ICON_MENU(t.text)}
+            <span className="flex min-w-0 flex-1 items-center justify-center gap-2">
+              <AgencyEmblemMark emblem={identity.emblem} color={identity.accent} />
+              {nameBlock}
             </span>
-          )}
-        </span>
+            {HEADER_ICON_SEARCH(t.text)}
+          </div>
+        ) : (
+          <div className="flex min-h-[58px] items-center gap-2.5 px-4 py-2">
+            <AgencyEmblemMark emblem={identity.emblem} color={identity.accent} />
+            {nameBlock}
+            <span className="ml-auto flex shrink-0 items-center gap-3">
+              {HEADER_ICON_SEARCH(t.text)}
+              {HEADER_ICON_MENU(t.text)}
+            </span>
+          </div>
+        )}
+        {identity.header === "menu" && identity.menu && (
+          <div className="flex gap-5 overflow-hidden px-4 text-[14px] font-semibold" style={{ color: t.text }}>
+            {identity.menu.map((item, index) => (
+              <span
+                key={item}
+                className="whitespace-nowrap pb-2 pt-1"
+                style={index === 0 ? { color: identity.accent, borderBottom: `3px solid ${identity.accent}` } : undefined}
+              >
+                {item}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
+      {copy && (
+        <div className="flex flex-col gap-2 px-4 pt-3">
+          {/* 경로 줄(장식 글자 — 누름 0) · 큰 페이지 제목 + 검은 2px 선(실제 누리집 하위 화면 꼴). */}
+          <p className="flex flex-wrap items-center gap-1 text-[13px]" style={{ color: t.muted }}>
+            {["홈", identity.section].map((crumb) => (
+              <span key={crumb} className="flex items-center gap-1">
+                {crumb}
+                <span aria-hidden="true">›</span>
+              </span>
+            ))}
+            <span style={{ color: t.text, fontWeight: 600 }}>{copy.band}</span>
+          </p>
+          <p className="pb-2.5 text-[21px] font-extrabold tracking-[-0.02em] [word-break:keep-all]" style={{ color: t.text, borderBottom: `2px solid ${t.text}` }}>
+            {copy.band}
+          </p>
+        </div>
+      )}
       {copy?.steps && (
-        <ol className="mx-4 mt-3.5 grid grid-cols-2 overflow-hidden rounded border" style={{ borderColor: skin.accent }}>
+        // KRDS 단계 표시기 꼴(숫자 동그라미 + 연결선 · 현재 = 강조색 채움). 그리기 전용.
+        <ol className="mx-4 mt-3 flex text-[13px] font-semibold" aria-label="진행 단계">
           {copy.steps.map((label, index) => (
-            <li
-              key={label}
-              aria-current={index === activeStep ? "step" : undefined}
-              className="py-2 text-center text-[13px] font-bold"
-              style={index === activeStep ? { backgroundColor: skin.accent, color: skin.buttonText } : { color: skin.accent }}
-            >
-              {label}
+            <li key={label} aria-current={index === activeStep ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-1.5">
+              {index > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1/2 top-[13px] h-[2px] w-full"
+                  style={{ backgroundColor: index <= activeStep ? identity.accent : t.line }}
+                />
+              )}
+              <span
+                aria-hidden="true"
+                className="relative z-[1] flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-bold"
+                style={
+                  index <= activeStep
+                    ? { backgroundColor: identity.accent, color: skin.buttonText }
+                    : { backgroundColor: skin.headerBg, border: `2px solid ${t.line}`, color: t.muted }
+                }
+              >
+                {index + 1}
+              </span>
+              <span style={{ color: index === activeStep ? t.text : t.muted }}>{label.replace(/^\d+ /, "")}</span>
             </li>
           ))}
         </ol>
@@ -3516,10 +3639,18 @@ function CredentialFormMockup({
   const siteStage = guideFamily !== undefined && !(bankTransfer && (submitted || bankStage !== "form"));
   // D6(2026-12-13) — 기관 사이트는 사이트별 가상 꼬리말.
   const siteOwnFooter = landingId && Object.prototype.hasOwnProperty.call(AGENCY_SITE_FOOTERS, landingId) ? AGENCY_SITE_FOOTERS[landingId] : undefined;
-  const site = siteStage && guideFamily ? (siteOwnFooter ? { ...SITE_SKINS[guideFamily], footer: siteOwnFooter } : SITE_SKINS[guideFamily]) : undefined;
+  // ⭐ 2026-12-15 8차 판정표 AI — 기관형 · 기관형 이체는 사이트마다 엠블럼 · 강조색 · 머리 배치 · 본문 꼴(`AGENCY_SITE_IDENTITY`).
+  const agencyIdentity =
+    siteStage && (guideFamily === "agency" || guideFamily === "agency-transfer") ? agencyIdentityFor(landingId, guideFamily) : undefined;
+  const familySkin = guideFamily ? (agencyIdentity ? agencyIdentitySkin(SITE_SKINS[guideFamily], agencyIdentity) : SITE_SKINS[guideFamily]) : undefined;
+  const site = siteStage && familySkin ? (siteOwnFooter ? { ...familySkin, footer: siteOwnFooter } : familySkin) : undefined;
   const page =
     site && guideFamily
-      ? { ...LANDING_PAGE_TOKENS, ...(guideFamily === "loan" ? purchasePalette("loan") : guidePalette(guideFamily)) }
+      ? {
+          ...LANDING_PAGE_TOKENS,
+          ...(guideFamily === "loan" ? purchasePalette("loan") : guidePalette(guideFamily)),
+          ...(agencyIdentity ? { submitBg: agencyIdentity.accent, selectedBorder: agencyIdentity.accent, hintText: agencyIdentity.accent } : {}),
+        }
       : LANDING_PAGE_TOKENS;
   const corners =
     site && guideFamily && guideFamily !== "loan"
@@ -3618,7 +3749,7 @@ function CredentialFormMockup({
   );
   const issuerBar = site ? (
     agencyLike ? (
-      <AgencySiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} copy={agencyCopy} activeStep={submitted ? 1 : 0} />
+      <AgencySiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} copy={agencyCopy} activeStep={submitted ? 1 : 0} identity={agencyIdentity ?? agencyIdentityFor(landingId, site.id === "agency" ? "agency" : "agency-transfer")} />
     ) : sendPage ? (
       <SendSiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} />
     ) : (
@@ -4047,7 +4178,7 @@ function CredentialFormMockup({
         {/* §130(UX D-161 (6)) — 낱말 단위로만 줄을 바꾼다(360폭에서 "…이체합니 / 다" 한 글자 줄바꿈). PR-4 G1 — 기관은 명조 제목. */}
         <h1
           className="text-xl font-bold leading-snug [word-break:keep-all]"
-          style={{ color: page.headline, fontFamily: agencyLike ? "var(--font-display)" : undefined }}
+          style={{ color: page.headline }}
         >
           {screen.headline}
         </h1>
@@ -4077,7 +4208,19 @@ function CredentialFormMockup({
           </ol>
         )}
         {/* ⭐ PR-4 G1 · G5(D2) — 기관 안내 · 기관형 이체는 왼쪽 굵은 선 공지 상자 안에 본문. 그 밖은 종전 그대로. */}
-        {agencyLike && site ? (
+        {agencyLike && site && agencyIdentity?.body === "bullets" ? (
+          // 8차 AI — 본문 꼴 변주: ※ 안내 줄(실제 누리집 안내문 꼴 · 상자 0).
+          <ul className="mt-1 flex flex-col gap-1.5">
+            {screen.bodyLines.map((line) => (
+              <li key={line} className="flex gap-1.5 text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: page.body }}>
+                <span aria-hidden="true" className="shrink-0">
+                  ※
+                </span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+        ) : agencyLike && site ? (
           <div
             role="note"
             className="mt-1 flex flex-col gap-1.5 border border-l-4 px-3 py-2.5"
