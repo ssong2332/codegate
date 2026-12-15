@@ -2,7 +2,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chatEndedNotice, endsRun, formatChatTime, isUnreadByPeer, smsTimeMarks, startsPeerRun } from "./chatPresentation.ts";
+import { chatEndedNotice, endsRun, formatChatTime, isUnreadByPeer, smsTimeHelpersForTest, smsTimeMarks, startsPeerRun } from "./chatPresentation.ts";
+import { formatSmsClock, formatSmsDateHeader, needsTimeSeparator } from "../incallsms/inCallSms.ts";
+
+test("[잎 모듈 드리프트] 복제한 문자 시각 함수 = inCallSms.ts 원본", () => {
+  const base = Date.UTC(2026, 11, 14, 0, 0, 0);
+  const samples = [0, -1, NaN, 1, base, base + 59_000, base + 3 * 3600_000, base + 12 * 3600_000 + 5 * 60_000, base + 15 * 3600_000 + 9 * 60_000, base + 23 * 3600_000 + 59 * 60_000, Date.UTC(2027, 0, 1, 15, 30)];
+  for (const ms of samples) {
+    assert.equal(smsTimeHelpersForTest.formatSmsClock(ms), formatSmsClock(ms), `clock ${ms}`);
+    assert.equal(smsTimeHelpersForTest.formatSmsDateHeader(ms), formatSmsDateHeader(ms), `header ${ms}`);
+    for (const prev of [null, 0, ms - 5 * 60_000, ms - 5 * 60_000 + 1, ms - 1]) {
+      assert.equal(smsTimeHelpersForTest.needsTimeSeparator(prev, ms), needsTimeSeparator(prev, ms), `sep ${prev}→${ms}`);
+    }
+  }
+});
 import type { ThreadItem, ThreadMessage } from "./threadItems.ts";
 
 const m = (id: string, role: "scammer" | "user"): ThreadItem<ThreadMessage> => ({
