@@ -1669,7 +1669,7 @@ function AgencySiteHeader({
         )}
         {identity.header === "menu" && identity.menu && (
           <div className="flex gap-5 overflow-hidden px-4 text-[14px] font-semibold" style={{ color: t.text }}>
-            {identity.menu.map((item, index) => (
+            {identity.menu.map((item) => (
               <span
                 key={item}
                 className="whitespace-nowrap pb-2 pt-1"
