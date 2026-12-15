@@ -1570,32 +1570,111 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
  */
 const GOV_BANNER = { line: "이 누리집은 공식 전자정부 누리집입니다.", bg: "#F1F3F6", text: "#3F4651" } as const;
 
-/** 가상 엠블럼 — 선 · 면 도형만(태극 · 무궁화 · 저울 · 실제 휘장 0). */
+/** 9차 — 엠블럼 포인트 금색(모든 사이트 공통 · 작은 면 하나). */
+const EMBLEM_GOLD = "#E3B341";
+const EMBLEM_SHIELD_IDS: ReadonlySet<AgencyEmblem> = new Set<AgencyEmblem>(["arcs", "bridge", "shieldKey"]);
+
+/**
+ * 가상 휘장 — 기관 마크의 구조(원 · 방패 틀 · 이중 테 · 대칭 · 2~3색)만 빌리고 모티프는 사이트마다 다르다(9차 · 2026-12-15).
+ * ⛔ 태극(한 원 안 청홍 맞물림) · 무궁화(5잎 꽃) · 봉황 · 참수리(날개 편 새) · 저울 · 원+물결 · 실제 휘장 · 글자 0.
+ */
 function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: string }) {
+  const w = "#FFFFFF";
+  const line = { fill: "none", stroke: w, strokeWidth: 2.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const shield = EMBLEM_SHIELD_IDS.has(emblem);
   return (
-    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" className="shrink-0">
-      {emblem === "star" && (
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 40 40" className="shrink-0">
+      {shield ? (
         <>
-          <circle cx="16" cy="16" r="14.5" fill="none" stroke={color} strokeWidth="2" />
-          <path d="M16 6.5l2.6 6.2 6.6.5-5 4.3 1.6 6.5L16 20.5l-5.8 3.5 1.6-6.5-5-4.3 6.6-.5z" fill={color} />
+          <path d="M20 1.5L36 7v12c0 9.5-7 16.5-16 19.5C11 35.5 4 28.5 4 19V7z" fill={color} />
+          <path d="M20 4.6L33 9.2V19c0 7.8-5.6 13.6-13 16.3C12.6 32.6 7 26.8 7 19V9.2z" fill="none" stroke={w} strokeWidth="1.1" />
+        </>
+      ) : (
+        <>
+          <circle cx="20" cy="20" r="19" fill={color} />
+          <circle cx="20" cy="20" r="16.2" fill="none" stroke={w} strokeWidth="1.1" />
         </>
       )}
-      {emblem === "diamond" && (
+      {emblem === "arcs" && (
         <>
-          <rect x="7" y="7" width="13" height="13" rx="1.5" transform="rotate(45 13.5 13.5)" fill={color} />
-          <rect x="12" y="12" width="13" height="13" rx="1.5" transform="rotate(45 18.5 18.5)" fill="none" stroke={color} strokeWidth="2" />
+          <path d="M12 25a8 8 0 0 1 16 0" {...line} />
+          <path d="M8.5 25a11.5 11.5 0 0 1 23 0" {...line} />
+          <circle cx="20" cy="24" r="2.6" fill={EMBLEM_GOLD} />
         </>
       )}
-      {emblem === "hex" && (
+      {emblem === "pillars" && (
         <>
-          <path d="M16 2.5l11.7 6.75v13.5L16 29.5 4.3 22.75V9.25z" fill="none" stroke={color} strokeWidth="2.2" />
-          <circle cx="16" cy="16" r="5" fill={color} />
+          <path d="M10.5 16L20 10l9.5 6z" fill={w} />
+          <rect x="12.5" y="17.5" width="3" height="9" fill={w} />
+          <rect x="18.5" y="17.5" width="3" height="9" fill={w} />
+          <rect x="24.5" y="17.5" width="3" height="9" fill={w} />
+          <rect x="10.5" y="27.5" width="19" height="2.4" fill={EMBLEM_GOLD} />
         </>
       )}
-      {emblem === "wave" && (
+      {emblem === "peaks" && (
         <>
-          <circle cx="16" cy="16" r="15" fill={color} />
-          <path d="M6 14c3-3 6-3 10 0s7 3 10 0M6 20c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M8.5 27L16 15.5l4 5.5 4.5-7L31.5 27z" fill={w} />
+          <path d="M10 30.5c4-2 7 1 10 0s6-2 10 0" fill="none" stroke={EMBLEM_GOLD} strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+      {emblem === "sunHills" && (
+        <>
+          <circle cx="20" cy="15" r="4.5" fill={EMBLEM_GOLD} />
+          <path d="M8.5 25c4-4 8-4 11.5 0s7.5 4 11.5 0" {...line} />
+          <path d="M10.5 30c3.5-3 6.5-3 9.5 0s6 3 9.5 0" {...line} />
+        </>
+      )}
+      {emblem === "gate" && (
+        <>
+          <path d="M13 29.5V19a7 7 0 0 1 14 0v10.5" {...line} />
+          <path d="M10.5 29.5h19" {...line} />
+          <rect x="15.5" y="21.5" width="9" height="2.4" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "embrace" && (
+        <>
+          <path d="M17 11c-6 2.5-8 10-3 16.5" {...line} />
+          <path d="M23 11c6 2.5 8 10 3 16.5" {...line} />
+          <circle cx="20" cy="20" r="3.4" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "wreath" && (
+        <>
+          <path d="M14 29c-4.5-3-5.5-9-3-14" {...line} strokeWidth={1.8} />
+          <path d="M26 29c4.5-3 5.5-9 3-14" {...line} strokeWidth={1.8} />
+          <ellipse cx="10.2" cy="22" rx="1.6" ry="3" transform="rotate(-20 10.2 22)" fill={w} />
+          <ellipse cx="11.4" cy="16.5" rx="1.5" ry="2.8" transform="rotate(15 11.4 16.5)" fill={w} />
+          <ellipse cx="29.8" cy="22" rx="1.6" ry="3" transform="rotate(20 29.8 22)" fill={w} />
+          <ellipse cx="28.6" cy="16.5" rx="1.5" ry="2.8" transform="rotate(-15 28.6 16.5)" fill={w} />
+          <circle cx="20" cy="20" r="3.2" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "links" && (
+        <>
+          <circle cx="16" cy="20" r="5.6" {...line} />
+          <circle cx="24" cy="20" r="5.6" {...line} />
+          <rect x="17.5" y="28.5" width="5" height="2.2" rx="1" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "bridge" && (
+        <>
+          <path d="M10 27a10 10 0 0 1 20 0" {...line} />
+          <path d="M9 27h22" {...line} />
+          <circle cx="20" cy="17" r="2.4" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "sprout" && (
+        <>
+          <path d="M20 29V17" {...line} />
+          <path d="M20 21c-1-4-4-6-8-6 0 4 3 7 8 6z" fill={w} />
+          <path d="M20 18c1-4 4-6 8-6 0 4-3 7-8 6z" fill={w} />
+          <rect x="12" y="28.5" width="16" height="2.2" rx="1" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "shieldKey" && (
+        <>
+          <circle cx="20" cy="17.5" r="3.6" fill={EMBLEM_GOLD} />
+          <path d="M18.4 20h3.2l1 7h-5.2z" fill={EMBLEM_GOLD} />
         </>
       )}
     </svg>
