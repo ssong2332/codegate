@@ -20,7 +20,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { collection, doc, getDoc, onSnapshot, orderBy, query, type Timestamp } from "firebase/firestore";
-import { chatEndedNotice, endsRun, formatChatTime, isUnreadByPeer, startsPeerRun } from "@/lib/messenger/chatPresentation";
+import { chatEndedNotice, endsRun, formatChatTime, isUnreadByPeer, smsTimeMarks, startsPeerRun } from "@/lib/messenger/chatPresentation";
 import { db } from "@/lib/firebase";
 import {
   getPendingSessionId,
@@ -1005,16 +1005,10 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
         }}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
       >
-      {/* 대화 상단 맥락 — 발신자(사칭 대상)와 표면.
-          ⚠️ T190-6 — UX-022 v1.33 (3)은 이 시스템 문구를 지우지 않는다(dubinsky OQ-U57 ② — User 결정 대상). 무변경. */}
       {/* §89.5 ⓐ · 사용자 결정 ② — 메신저형은 첫 줄의 앱 이름 표기(종전 "…카카오톡 메시지가 도착했습니다")를 지우고 날짜 구분줄로 바꾼다.
-          문자형 문구는 그대로다. */}
-      {isSms ? (
-        <p className="px-4 pt-3 text-sm" style={{ color: threadTokens.time }}>
-          {/* §130.6(N5) — 조사는 받침에 맞춰(`josa.ts` 표). */}
-          {withJosa(scenario.callerLabel, "으로/로")}부터 문자 메시지가 도착했습니다.
-        </p>
-      ) : (
+          2026-12-14 4차 D11(사용자 결정 — §89.5의 문자형 문구 유지를 바꿈) — 문자형도 "…로부터 문자 메시지가 도착했습니다." 줄을 지우고
+          통화 중 문자함과 같은 규칙으로 날짜 머리 · 시각을 말풍선 목록 안에 그린다(아래 목록). */}
+      {isSms ? null : (
         <p className="flex justify-center pt-2">
           <span
             className="rounded-full px-3 py-0.5 text-[13px]"
@@ -1092,6 +1086,9 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
           // §94 — "1"은 상대가 읽기 전(연출 unread 단계)까지만. 실패 말풍선에는 "1" 대신 실패 표시.
           const failed = message.id === failedId;
           const unread = !isSms && !failed && !replyView.peerHasRead && isUnreadByPeer(threadItems, index);
+          // 2026-12-14 4차 D11 — 문자형 시각 표시(통화 중 문자함과 같은 규칙 · 시각 모르면 그리지 않음): 삼성형 = 그날 첫 문자 위 날짜 머리 +
+          // 말풍선 옆 시각 · iOS형 = 앞 문자와 5분 이상 떨어질 때 "오늘 시각" 구분줄. 통화 기록 줄은 앞 문자로 세지 않는다.
+          const smsTime = isSms ? smsTimeMarks(threadItems, index, threadTokens.timeStyle) : null;
           return (
           <li
             key={message.id}
@@ -1099,6 +1096,16 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
               !isSms && (firstOfPeerRun || firstOfRun) && index > 0 ? "mt-2" : ""
             } ${!isSms && message.role === "scammer" && !firstOfPeerRun ? "pl-[42px]" : ""}`}
           >
+            {smsTime?.dateHeader && (
+              <p className="mb-1 mt-2.5 w-full text-center text-xs" style={{ color: threadTokens.time }}>
+                {smsTime.dateHeader}
+              </p>
+            )}
+            {smsTime?.separator && (
+              <p className="mb-1 mt-2.5 w-full text-center text-xs" style={{ color: threadTokens.time }}>
+                {smsTime.separator}
+              </p>
+            )}
             {isSms ? (
               <span className="sr-only">{message.role === "user" ? "나:" : `${scenario.callerLabel}:`}</span>
             ) : message.role === "user" ? (
@@ -1133,13 +1140,20 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
               message.photo ? (
                 <PhotoBubble url={message.photoUrl ?? photoUrls[message.turnIndex]} />
               ) : (
-                <span
-                  className="max-w-[80%] whitespace-pre-line break-words px-[13px] py-[9px] text-[17px] leading-[1.45]"
-                  style={smsBubbleStyle(message.role, messengerSkin)}
-                >
-                  {/* 2026-12-13 사용자 결정 D9 — 문자형 대화방도 웹 발송 번호가 보낸 문자는 맨 앞에 `[Web발신]`(개인 010 = 없음 · 표시 전용). */}
-                  {message.role === "scammer" && isWebSentSender(peerName) && `${WEB_SENT_PREFIX}\n`}
-                  {message.text}
+                <span className={`flex w-full items-end gap-1.5 ${message.role === "user" ? "flex-row-reverse" : ""}`}>
+                  <span
+                    className="max-w-[80%] whitespace-pre-line break-words px-[13px] py-[9px] text-[17px] leading-[1.45]"
+                    style={smsBubbleStyle(message.role, messengerSkin)}
+                  >
+                    {/* 2026-12-13 사용자 결정 D9 — 문자형 대화방도 웹 발송 번호가 보낸 문자는 맨 앞에 `[Web발신]`(개인 010 = 없음 · 표시 전용). */}
+                    {message.role === "scammer" && isWebSentSender(peerName) && `${WEB_SENT_PREFIX}\n`}
+                    {message.text}
+                  </span>
+                  {smsTime?.clock && (
+                    <span className="shrink-0 pb-0.5 text-[11px]" style={{ color: threadTokens.time }}>
+                      {smsTime.clock}
+                    </span>
+                  )}
                 </span>
               )
             ) : (

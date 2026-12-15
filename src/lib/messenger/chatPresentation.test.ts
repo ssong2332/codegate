@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chatEndedNotice, endsRun, formatChatTime, isUnreadByPeer, startsPeerRun } from "./chatPresentation.ts";
+import { chatEndedNotice, endsRun, formatChatTime, isUnreadByPeer, smsTimeMarks, startsPeerRun } from "./chatPresentation.ts";
 import type { ThreadItem, ThreadMessage } from "./threadItems.ts";
 
 const m = (id: string, role: "scammer" | "user"): ThreadItem<ThreadMessage> => ({
@@ -51,4 +51,31 @@ test("[§104.9 · D-145 (2)] 종료 줄 — 사기범 종료면 카톡형 '나�
   assert.ok(page.includes('scammerEnded: result.ended === true && result.endReason === "scammer_ended",'), "서버 종료 사유를 결과에 싣는다");
   // §112 — 이미 끝난 세션(목표를 이루고 통화를 끊고 돌아옴)도 세션 endReason으로 같은 줄을 쓴다.
   assert.ok(page.includes('{chatEndedNotice(pending?.outcome?.scammerEnded === true || endedByScammer, isSms ? "sms" : "kakao")}'), "종료 줄이 판정 함수를 쓴다");
+});
+
+// 2026-12-14 4차 D11 — 메신저 문자형 대화방: "…로부터 문자 메시지가 도착했습니다." 줄 대신 날짜 머리 · 시각(통화 중 문자함과 같은 규칙).
+test("[D11 2026-12-14] 문자형 시각 표시 — 삼성형 날짜 머리 · 옆 시각 / iOS형 5분 구분줄 / 시각 모름 · 통화 줄 건너뜀", () => {
+  type T = ThreadMessage & { createdAtMs?: number };
+  const at = (id: string, role: "scammer" | "user", ms?: number): ThreadItem<T> => ({ kind: "message", message: { id, role, turnIndex: Number(id), createdAtMs: ms } });
+  const d1 = new Date(2026, 11, 14, 15, 5).getTime();
+  const list: ThreadItem<T>[] = [
+    at("0", "scammer", d1),
+    { kind: "call", id: "c", turnCount: 1, attachments: [] },
+    at("2", "user", d1 + 60_000),
+    at("3", "scammer", d1 + 7 * 60_000),
+    at("4", "user", undefined),
+    at("5", "scammer", new Date(2026, 11, 15, 9, 0).getTime()),
+  ];
+  const beside = list.map((_, i) => smsTimeMarks(list, i, "beside"));
+  assert.deepEqual(beside.map((x) => x.dateHeader), ["2026년 12월 14일 월요일", null, null, null, null, "2026년 12월 15일 화요일"]);
+  assert.deepEqual(beside.map((x) => x.clock), ["오후 3:05", null, "오후 3:06", "오후 3:12", null, "오전 9:00"]);
+  const sep = list.map((_, i) => smsTimeMarks(list, i, "separator"));
+  assert.deepEqual(sep.map((x) => x.separator), ["오늘 오후 3:05", null, null, "오늘 오후 3:12", null, "오늘 오전 9:00"]);
+  assert.ok(sep.every((x) => x.dateHeader === null && x.clock === null), "iOS형은 구분줄만");
+  // 화면 배선 — 시스템 줄 문구 0 · 판정 함수 사용.
+  const page = readFileSync("src/components/MessengerChatRoom.tsx", "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+  assert.equal(page.includes("부터 문자 메시지가 도착했습니다"), false, "시스템 줄(주석 밖) 0");
+  assert.ok(page.includes("smsTimeMarks(threadItems, index, threadTokens.timeStyle)"));
 });

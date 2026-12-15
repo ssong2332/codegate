@@ -174,6 +174,10 @@ test("[D6 2026-12-13] 기관형 · 기관 이체형 사이트 13곳은 사이트
     assert.equal(new Set(all).size, all.length, `${key}가 겹친다`);
   }
   assert.equal(siteSkinFor("gold-buy")!.footer, SITE_SKINS.gold.footer, "기관 밖 계열은 종전 꼬리말 그대로");
+  // 2026-12-14 4차 D10 — 공공기관 누리집 꼬리말에는 사업자등록번호가 없다: 기관 13곳 = 주소 · 대표 전화만(설치 7곳은 그대로 있음).
+  assert.deepEqual(own.filter((f) => f.businessNumber !== undefined || !f.address), []);
+  assert.ok(own.every((f) => !footerLines(f).some((line) => line.includes("사업자등록번호"))));
+  assert.ok(Object.values(INSTALL_SITE_FOOTERS).every((f) => Boolean(f.businessNumber)), "설치 7곳 사업자번호는 유지");
 });
 
 test("[D6′ 2026-12-13 3차] 설치 7곳도 앱마다 다른 사업자번호 · 고객센터 · 실재 불가 규칙 · 기관 13곳 · 계열 꼬리말과 안 겹침", () => {
