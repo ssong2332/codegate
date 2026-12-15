@@ -39,10 +39,15 @@ export type SiteFooter = {
   lenderNumber?: string;
   address?: string;
   phone: string;
-  /** 전화 앞말 — 회사형 "고객센터" · 기관형 "대표 전화". */
-  phoneLabel: "고객센터" | "대표 전화";
+  /** 전화 앞말 — 회사형 "고객센터" · 기관형 "민원전화"(2026-12-14 5차 D16 — 실제 공공기관 누리집 꼴). */
+  phoneLabel: "고객센터" | "민원전화";
+  /** 전화 운영 시간(기관형만 — 실제 누리집 꼬리말 꼴). 없으면 그리지 않는다. */
+  hours?: string;
   email?: string;
 };
+
+/** 2026-12-14 5차 D16 — 기관형 꼬리말 민원전화 운영 시간(실제 공공기관 누리집 표기 꼴 · 번호는 가상). */
+export const AGENCY_PHONE_HOURS = "평일 09:00~18:00";
 
 export type SiteSkin = {
   id: SiteFamilyId;
@@ -132,7 +137,7 @@ export const SITE_SKINS: Readonly<Record<SiteFamilyId, SiteSkin>> = {
     footerText: "#3F4A5A",
     logoMark: "scale",
     logoFont: "serif",
-    footer: { address: "누리달시 해오름구 별무리로 27", phone: "02-0716-5530", phoneLabel: "대표 전화" },
+    footer: { address: "누리달시 해오름구 별무리로 27", phone: "02-0716-5530", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   },
   "agency-transfer": {
     id: "agency-transfer",
@@ -148,7 +153,7 @@ export const SITE_SKINS: Readonly<Record<SiteFamilyId, SiteSkin>> = {
     footerText: "#3F4A5A",
     logoMark: "shield",
     logoFont: "serif",
-    footer: { address: "누리달시 해오름구 별무리로 31", phone: "02-0742-6618", phoneLabel: "대표 전화" },
+    footer: { address: "누리달시 해오름구 별무리로 31", phone: "02-0742-6618", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   },
   refund: {
     id: "refund",
@@ -163,7 +168,7 @@ export const SITE_SKINS: Readonly<Record<SiteFamilyId, SiteSkin>> = {
     footerText: "#46607F",
     logoMark: "agency",
     logoFont: "sans",
-    footer: { address: "누리달시 해오름구 별무리로 19", phone: "044-0832-1047", phoneLabel: "대표 전화" },
+    footer: { address: "누리달시 해오름구 별무리로 19", phone: "044-0832-1047", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   },
   parcel: {
     id: "parcel",
@@ -325,25 +330,25 @@ export function siteSkinFor(landingId?: string): SiteSkin | undefined {
 }
 
 /**
- * 2026-12-13 사용자 결정 D6 — 기관형 · 기관 이체형 사이트는 사이트마다 따로 가상 주소 · 대표 전화를 단다
+ * 2026-12-13 사용자 결정 D6 — 기관형 · 기관 이체형 사이트는 사이트마다 따로 가상 주소 · 민원전화를 단다
  * (2026-12-14 4차 D10 — 사업자등록번호 줄은 뺐다: 공공기관 누리집 꼬리말에는 없다 · 경찰청 · 교통민원24 대조)
  * (계열 하나에 꼬리말 한 벌이면 다른 기관 사이트가 같은 주소 · 번호를 써 어색하다). 값 규칙은 계열 꼬리말과 같다
  * (`siteSkins.test.ts` 실재 불가 규칙 · 서로 · 계열과 겹침 0).
  */
 export const AGENCY_SITE_FOOTERS: Readonly<Record<string, SiteFooter>> = {
-  "parcel-redelivery": { address: "누리달시 너울구 너울길 9", phone: "031-0876-7672", phoneLabel: "대표 전화" },
-  "asset-custody-apply": { address: "누리달시 금빛구 너울길 23", phone: "02-0512-9152", phoneLabel: "대표 전화" },
-  "case-record-view": { address: "누리달시 해오름구 윤슬로 59", phone: "031-0544-2072", phoneLabel: "대표 전화" },
-  "asset-check-site": { address: "누리달시 해오름구 다솜대로 83", phone: "02-0360-6224", phoneLabel: "대표 전화" },
-  "asset-check-wallet": { address: "누리달시 해오름구 가람로 31", phone: "044-0736-4616", phoneLabel: "대표 전화" },
-  "proxy-official-letter": { address: "누리달시 금빛구 윤슬로 81", phone: "031-0796-5736", phoneLabel: "대표 전화" },
-  "courier-safe-transfer": { address: "누리달시 금빛구 윤슬로 143", phone: "044-0208-1760", phoneLabel: "대표 전화" },
-  "safe-account-transfer": { address: "누리달시 해오름구 윤슬로 43", phone: "031-0124-5928", phoneLabel: "대표 전화" },
-  "loan-safe-transfer": { address: "누리달시 금빛구 별무리로 107", phone: "02-0656-2496", phoneLabel: "대표 전화" },
-  "card-relief-transfer": { address: "누리달시 해오름구 다솜대로 1", phone: "02-0176-6648", phoneLabel: "대표 전화" },
-  "card-safe-transfer": { address: "누리달시 해오름구 다솜대로 47", phone: "031-0156-3064", phoneLabel: "대표 전화" },
-  "asset-deposit-transfer": { address: "누리달시 너울구 윤슬로 3", phone: "044-0228-6696", phoneLabel: "대표 전화" },
-  "protect-account-transfer": { address: "누리달시 해오름구 가람로 125", phone: "031-0388-9336", phoneLabel: "대표 전화" },
+  "parcel-redelivery": { address: "누리달시 너울구 너울길 9", phone: "031-0876-7672", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "asset-custody-apply": { address: "누리달시 금빛구 너울길 23", phone: "02-0512-9152", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "case-record-view": { address: "누리달시 해오름구 윤슬로 59", phone: "031-0544-2072", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "asset-check-site": { address: "누리달시 해오름구 다솜대로 83", phone: "02-0360-6224", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "asset-check-wallet": { address: "누리달시 해오름구 가람로 31", phone: "044-0736-4616", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "proxy-official-letter": { address: "누리달시 금빛구 윤슬로 81", phone: "031-0796-5736", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "courier-safe-transfer": { address: "누리달시 금빛구 윤슬로 143", phone: "044-0208-1760", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "safe-account-transfer": { address: "누리달시 해오름구 윤슬로 43", phone: "031-0124-5928", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "loan-safe-transfer": { address: "누리달시 금빛구 별무리로 107", phone: "02-0656-2496", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "card-relief-transfer": { address: "누리달시 해오름구 다솜대로 1", phone: "02-0176-6648", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "card-safe-transfer": { address: "누리달시 해오름구 다솜대로 47", phone: "031-0156-3064", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "asset-deposit-transfer": { address: "누리달시 너울구 윤슬로 3", phone: "044-0228-6696", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "protect-account-transfer": { address: "누리달시 해오름구 가람로 125", phone: "031-0388-9336", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
 };
 
 /**
@@ -373,7 +378,9 @@ export function footerLines(footer: SiteFooter): string[] {
   if (head.length > 0) lines.push(head.join(" · "));
   if (footer.mailOrderNumber) lines.push(`통신판매업 ${footer.mailOrderNumber}`);
   if (footer.lenderNumber) lines.push(`대부업 등록번호 ${footer.lenderNumber}`);
-  lines.push([footer.address, `${footer.phoneLabel} ${footer.phone}`].filter(Boolean).join(" · "));
+  // 5차 D16 — 운영 시간이 붙는 기관형은 주소 · 민원전화를 두 줄로(360px에서 '(평일' 뒤가 꺾이던 것 — 실제 누리집도 전화 줄을 따로 둔다).
+  if (footer.hours) lines.push(...[footer.address ?? ""].filter(Boolean), `${footer.phoneLabel} ${footer.phone} (${footer.hours})`);
+  else lines.push([footer.address, `${footer.phoneLabel} ${footer.phone}`].filter(Boolean).join(" · "));
   if (footer.email) lines.push(footer.email);
   return lines;
 }

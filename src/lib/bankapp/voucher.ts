@@ -105,6 +105,13 @@ export const VOUCHER_SITE_COPY = {
   cardPin: "핀 번호 발급",
 } as const;
 
+/** 2026-12-14 5차 D13 — 결제 수단 고르기(그림만). 계좌이체만 고를 수 있고 나머지는 '결제 불가'로 꺼져 있다 — 고른 값은 어디에도 쓰지 않는다. */
+export const VOUCHER_PAY_METHODS = [
+  { label: "계좌이체", available: true },
+  { label: "신용카드", available: false },
+  { label: "휴대폰 결제", available: false },
+] as const;
+
 export const VOUCHER_COPY = {
   denominationLabel: "권종",
   quantityLabel: "수량",
@@ -114,6 +121,9 @@ export const VOUCHER_COPY = {
   productRow: "상품",
   sellerRow: "판매처",
   payFromRow: "결제 계좌",
+  // 2026-12-14 5차 D13 — 실제 판매처처럼 결제 수단 고르기 줄(그림만 · 입력 칸 0 · 콜백 · 결제 흐름 무변경). 이 가상 판매처는 계좌이체만 받는다.
+  payMethodLabel: "결제 수단",
+  payMethodNote: "모바일 상품권은 계좌이체로만 구매할 수 있습니다.",
   amountRow: "결제 금액",
   // 실제 상품권 판매처가 결제 전에 띄우는 일반 주의 자리(문구는 판매처마다 다르다 — 추정). 정답을 가르치는 문장이 아니라 판매처가 늘 띄우는 주의다.
   notice: "상품권 핀 번호는 현금과 같습니다 · 핀 번호를 다른 사람에게 알려 주면 바로 사용될 수 있습니다.",

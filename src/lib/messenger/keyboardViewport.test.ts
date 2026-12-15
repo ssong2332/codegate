@@ -93,3 +93,12 @@ test("[G640 · AC-006 R-4] 머리줄 '전화로 확인'은 문자형만 · 카�
   assert.equal((button.match(/aria-label="훈련 종료"/g) ?? []).length, 2, "작은 모양도 같은 이름");
   assert.match(button, /compact[\s\S]*?min-h-\[44px\]/, "작은 모양도 터치 영역 44px");
 });
+
+test("[D14 2026-12-14 5차] 문자형 발신자(아바타 + 번호)는 버튼 줄 아래 둘째 줄 — 자르지 않는다(360px '1' 잘림)", () => {
+  const code = codeOnly(readFileSync(PAGE, "utf8"));
+  const buttons = code.indexOf("<EndTrainingButton onClick={handleEndTraining} compact={!isSms} />");
+  const caller = code.indexOf("{scenario.callerLabel}");
+  assert.ok(buttons > 0 && caller > buttons, "발신자가 버튼 줄 뒤(둘째 줄)에 있어야 한다");
+  const line = code.slice(code.lastIndexOf("<span", caller), caller);
+  assert.ok(!/\btruncate\b/.test(line) && line.includes("break-all"), `번호를 자르는 클래스가 남았다: ${line}`);
+});
