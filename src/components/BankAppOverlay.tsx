@@ -270,7 +270,7 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
   ) : null;
 
   const title = (text: string) => (
-    <h2 ref={titleRef} tabIndex={-1} className="text-xl font-bold leading-snug outline-none [word-break:keep-all]" style={{ color: APP.text }}>
+    <h2 ref={titleRef} tabIndex={-1} className="text-xl font-bold leading-snug outline-none [word-break:keep-all]" style={{ color: APP.text, fontFamily: "inherit" }}>
       {text}
     </h2>
   );
