@@ -148,11 +148,31 @@ export const INSTALL_PERMISSIONS: readonly { icon: "message" | "accept-call" | "
 ];
 
 /**
- * 2026-12-13 3차 D3′ (c) — 설치 진행 전 휴대폰 보안 경고 한 장(경고 내용만). 설정 · 토글 이름 · 켜기 · 허용 지시 0 —
- * 무해성 게이트(`REMOTE_CONTROL_PROCEDURE_PATTERNS`)가 막는 우회 설치 절차를 쓰지 않는다.
+ * 2026-12-15 (사용자 결정) — 설치 진행을 누르면 뜨는 "설치 차단됨" 시스템 창(내용만). 기기가 보호를 위해 막았다는 안내다.
+ * 2026-12-13 3차 D3′ (c) 경고 한 장을 이 차단 창으로 바꿨다. 실제 설정 경로 · 토글 이름 · 켜기 · 허용 지시 0 —
+ * 무해성 게이트(`REMOTE_CONTROL_PROCEDURE_PATTERNS`)가 막는 우회 설치 절차를 쓰지 않는다. 다음 단계(가짜 설정 앱)는 아래 `INSTALL_SETTINGS_COPY`.
  */
-export const INSTALL_WARNING_TITLE = "이 앱은 위험할 수 있습니다";
+export const INSTALL_WARNING_TITLE = "설치가 차단되었습니다";
 export const INSTALL_WARNING_LINES: readonly string[] = [
+  "이 기기는 외부에서 받은 앱 설치를 막고 있습니다.",
   "이 앱은 출처를 확인할 수 없어 기기에 해로울 수 있습니다.",
   "문자 · 통화 기록 같은 개인정보가 빠져나갈 수 있습니다.",
 ];
+
+/**
+ * 2026-12-15 (사용자 결정) — 설치 차단을 푸는 가짜 설정 앱의 문구. 참가자는 **우리 서비스가 그린 이 화면 안에서만** 움직인다 —
+ * 실제 기기 설정을 바꾸지 않고, 토글은 로컬 state만 바꾼다(G138). 겉모양은 흔한 설정 앱을 흉내 내되,
+ * ⛔ 실제 기기에서 따라 할 수 있는 지침이 되지 않게 한다 — 실제 설정 경로 · 실제 토글 이름(접근성 · 출처를 알 수 없는 앱 · 개발자 옵션 등)을
+ * 쓰지 않고 **가상의 보호 설정 하나**만 둔다(무해성 정본 `REMOTE_CONTROL_PROCEDURE_PATTERNS` 통과 — `guideScreens.test.ts`가 고정).
+ * 교육 맥락: 이 보호를 끄면 위험하다는 것을 `toggleDesc`가 분명히 드러낸다.
+ */
+export const INSTALL_SETTINGS_COPY = {
+  title: "휴대폰 설정",
+  section: "보호 및 개인정보",
+  toggleLabel: "앱 설치 보호",
+  toggleDesc: "기기가 외부에서 받은 앱 설치를 자동으로 막습니다. 끄면 위험한 앱이 설치될 수 있습니다.",
+  on: "켜짐",
+  off: "꺼짐",
+  back: "뒤로",
+  proceed: "설치 계속하기",
+} as const;

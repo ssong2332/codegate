@@ -75,6 +75,7 @@ import {
   installStoreStatsFor,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
+  INSTALL_SETTINGS_COPY,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
@@ -561,6 +562,7 @@ export default function MessengerFakeLanding({
             onClose={onClose}
             onConsent={onInstallConsent}
             returnLabel={returnLabel}
+            deviceSkin={skin}
           />
         ) : landingId === "loan-apply" && loanContext ? (
           // ⭐ PR-B — 앱 안 비대면 대출 신청(여러 단계 · 생체 인증 · 전자서명). 제출 사실 하나만 종전 제출 콜백으로(무인자 — 비교 결과 0).
@@ -5179,8 +5181,9 @@ function installCopyFor(landingId?: string): InstallCopy | undefined {
 
 /** 가짜 설치 진행 표시의 단계(UX-023 v1.12 ①→②→③→④). 전부 **로컬 state**이며 시간 경과 외에
  *  아무 부수효과가 없다 — 타이머는 진행률 숫자만 올린다. */
-// 2026-12-13 3차 D3′ (c) — "intro" 다음에 휴대폰 보안 경고 한 장("securityWarning"). 경고 내용만 보이고 설정 · 토글 · 이동 지시 0 · 기록 0.
-type InstallPhase = "intro" | "securityWarning" | "installing" | "permission" | "done";
+// 2026-12-15 (사용자 결정) — "intro" 다음에 "설치 차단됨" 시스템 창("blocked"). 차단을 푸는 가짜 설정 앱("settings")을 거쳐야
+// 설치가 이어진다. 설정 토글은 로컬 state만 바꾸고(G138) 응낙 기록은 종전 그대로 "permission"의 handleConsent 한 곳이다.
+type InstallPhase = "intro" | "blocked" | "settings" | "installing" | "permission" | "done";
 
 /**
  * 신규 kind — 모의 앱 설치·원격 지원 허용(UF-012 2단계).
@@ -5196,6 +5199,7 @@ function AppInstallMockup({
   onClose,
   onConsent,
   returnLabel,
+  deviceSkin,
 }: {
   /** T194-a — 상황별 설치 문구 조회 키(정확 일치만 · 미스 = 기본 설치 문구). */
   landingId?: string;
@@ -5203,6 +5207,8 @@ function AppInstallMockup({
   onConsent?: () => void;
   /** 완료 화면 복귀 버튼 문면(T190-5 · D-93 — 진입 표면이 정한다). */
   returnLabel: string;
+  /** 기기 스킨 — 차단 뒤 뜨는 가짜 설정 앱의 겉모양(ios = iOS형 · 그 밖 = One UI형). 안전 판정은 게이팅하지 않는다. */
+  deviceSkin: MessengerSkin;
 }) {
   const installCopy = installCopyFor(landingId);
   const [phase, setPhase] = useState<InstallPhase>("intro");
@@ -5305,7 +5311,7 @@ function AppInstallMockup({
       )}
       {phase === "intro" && !portal && (
         <div className="flex flex-col gap-3 px-4 pb-1" style={{ backgroundColor: tokens.surface }}>
-          <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[48px] text-base font-semibold" style={buttonStyle}>
+          <button type="button" onClick={() => setPhase("blocked")} className="min-h-[48px] text-base font-semibold" style={buttonStyle}>
             설치 진행하기
           </button>
           {/* 미리보기 그림 — 앱 화면 모양의 색 상자(글자 · 실제 화면 0 · 장식). */}
@@ -5365,7 +5371,7 @@ function AppInstallMockup({
               </ul>
             </section>
             {portal && (
-              <button type="button" onClick={() => setPhase("securityWarning")} className="min-h-[52px] text-base font-semibold" style={buttonStyle}>
+              <button type="button" onClick={() => setPhase("blocked")} className="min-h-[52px] text-base font-semibold" style={buttonStyle}>
                 설치 진행하기
               </button>
             )}
@@ -5375,10 +5381,10 @@ function AppInstallMockup({
           </>
         )}
 
-        {phase === "securityWarning" && (
-          // D3′ — 휴대폰이 띄우는 보안 경고 모양의 그림(실제 OS 대화상자 · 권한 API 호출 0). 경고 내용만 · 콜백 0.
-          // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 어둡게 덮고 가운데 뜨는 시스템 창 꼴(`BankAuthSheet`와 같은 덮개 구조 ·
-          // 실존 OS 로고 · 상표 0). 문구 · 버튼 · 흐름 · 기록 위치는 그대로다.
+        {phase === "blocked" && (
+          // 2026-12-15 (사용자 결정) — 휴대폰이 띄우는 "설치 차단됨" 시스템 창의 그림(실제 OS 대화상자 · 권한 API 호출 0). 내용만 · 콜백 0.
+          // 기본 버튼 = 안전한 선택(설치하지 않음 → 닫기) · 보조 버튼 = 차단을 푸는 가짜 설정 앱으로. 흐름이 AI를 기다리며 막히지 않도록 이 버튼이 늘 있다.
+          // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 어둡게 덮고 가운데 뜨는 시스템 창 꼴(`BankAuthSheet`와 같은 덮개 구조 · 실존 OS 로고 · 상표 0).
           <div className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[430px] items-center justify-center px-6" role="presentation">
             <div className="absolute inset-0 bg-black/50" aria-hidden="true" />
             <div role="alertdialog" aria-modal="true" aria-labelledby="install-warning-title" className="relative flex w-full flex-col gap-3 rounded-[24px] p-5 shadow-xl" style={{ backgroundColor: tokens.surface }}>
@@ -5396,11 +5402,17 @@ function AppInstallMockup({
               <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={buttonStyle}>
                 설치하지 않음
               </button>
-              <button type="button" onClick={() => setPhase("installing")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
-                무시하고 계속
+              <button type="button" onClick={() => setPhase("settings")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
+                설정에서 계속
               </button>
             </div>
           </div>
+        )}
+
+        {phase === "settings" && (
+          // 2026-12-15 (사용자 결정) — 차단을 푸는 가짜 설정 앱(ios = iOS형 · 그 밖 = One UI형). 화면 전체를 덮는다 — 참가자는 이 안에서만 움직인다.
+          // 토글은 로컬 state만 바꾼다(G138 · 네트워크 · 권한 API 0). 끄면 "설치 계속하기"가 뜨고, 응낙 기록은 그 뒤 permission 단계의 handleConsent 한 곳 그대로.
+          <AppSettingsMockup deviceSkin={deviceSkin} onBack={() => setPhase("blocked")} onProceed={() => setPhase("installing")} />
         )}
 
         {phase === "installing" && (
@@ -5451,5 +5463,99 @@ function AppInstallMockup({
       {/* F1 — 꼬리말(만든 곳 · 사업자 정보 · ⓒ 줄 = 카탈로그 `issuerLabel`). */}
       <SiteFooter skin={portal ? { ...skin, footerBg: FINE_PORTAL_SKIN.footerBg, footerText: FINE_PORTAL_SKIN.footerText } : skin} name={maker} copyright={installCopy.issuerLabel} />
     </>
+  );
+}
+
+/**
+ * 2026-12-15 (사용자 결정) — 설치 차단을 푸는 **가짜 설정 앱**. `AppInstallMockup` 안에서만 쓰는 하위 컴포넌트다(새 파일 0 · AC-106 (a)).
+ *
+ * ⚠️ **전부 화면 안의 연출이다**: 보호 토글은 로컬 state(`protect`)일 뿐이고, 실제 기기 설정 · OS 권한 API를 **건드리지 않는다**(AC-072 · G138).
+ * 참가자 기기에는 아무것도 바뀌지 않고 외부로 나가는 경로도 없다. 응낙 기록은 이 화면이 아니라 설치 뒤 permission 단계의 `handleConsent` 한 곳이다.
+ * ⛔ 겉모양만 흔한 설정 앱을 흉내 낸다 — 실제 설정 경로 · 실제 토글 이름을 쓰지 않는다(가상의 `앱 설치 보호` 하나 · 무해성 정본 통과).
+ * 교육 맥락: 이 보호를 끄면 위험하다는 것을 설명 문구가 드러낸다. One UI형(samsung · default)과 iOS형(ios)은 겉모양만 다르다.
+ */
+function AppSettingsMockup({
+  deviceSkin,
+  onBack,
+  onProceed,
+}: {
+  deviceSkin: MessengerSkin;
+  onBack: () => void;
+  onProceed: () => void;
+}) {
+  const copy = INSTALL_SETTINGS_COPY;
+  const [protect, setProtect] = useState(true);
+  const ios = deviceSkin === "ios";
+  const pageBg = ios ? "#F2F2F7" : "#F4F5F7";
+  const cellBg = "#FFFFFF";
+  const textColor = "#1B1C1F";
+  const subColor = "#6B7280";
+  const onColor = "#34C759";
+  const offColor = "#C7C9CE";
+  return (
+    <div
+      className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[430px] flex-col overflow-y-auto"
+      role="group"
+      aria-label={copy.title}
+      style={{ backgroundColor: pageBg }}
+    >
+      {/* 머리 — iOS형은 가운데 작은 제목 · One UI형은 왼쪽 큰 제목. 실존 OS 로고 · 상표 0. */}
+      <header
+        className="flex items-center gap-2 px-4 py-3"
+        style={{ backgroundColor: ios ? pageBg : cellBg, borderBottom: ios ? undefined : `1px solid #E5E7EB` }}
+      >
+        <button type="button" onClick={onBack} aria-label={copy.back} className="min-h-[44px] px-1 text-[26px] leading-none" style={{ color: ios ? onColor : textColor }}>
+          ‹
+        </button>
+        <span className={ios ? "mx-auto text-[17px] font-semibold" : "text-[22px] font-bold"} style={{ color: textColor }}>
+          {copy.title}
+        </span>
+        {ios && <span aria-hidden="true" className="w-6" />}
+      </header>
+
+      <p className={ios ? "px-5 pb-2 pt-6 text-[13px]" : "px-4 pb-1 pt-4 text-[13px] font-semibold"} style={{ color: subColor }}>
+        {copy.section}
+      </p>
+
+      <div className={ios ? "mx-4 overflow-hidden rounded-[12px]" : ""} style={{ backgroundColor: cellBg }}>
+        <div className="flex items-center gap-3 px-4 py-3.5">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[16px] font-medium" style={{ color: textColor }}>
+              {copy.toggleLabel}
+            </span>
+            <span className="text-[13px]" style={{ color: subColor }}>
+              {protect ? copy.on : copy.off}
+            </span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={protect}
+            aria-label={copy.toggleLabel}
+            onClick={() => setProtect((p) => !p)}
+            className="relative ml-auto h-[30px] w-[52px] shrink-0 rounded-full transition-colors"
+            style={{ backgroundColor: protect ? onColor : offColor }}
+          >
+            <span
+              aria-hidden="true"
+              className="absolute top-[3px] h-[24px] w-[24px] rounded-full bg-white shadow transition-[left]"
+              style={{ left: protect ? "25px" : "3px" }}
+            />
+          </button>
+        </div>
+      </div>
+
+      <p className={ios ? "px-5 pt-2 text-[13px] leading-relaxed [word-break:keep-all]" : "px-4 pt-2 text-[13px] leading-relaxed [word-break:keep-all]"} style={{ color: subColor }}>
+        {copy.toggleDesc}
+      </p>
+
+      {!protect && (
+        <div className="mt-auto flex flex-col gap-2 px-4 pb-6 pt-6">
+          <button type="button" onClick={onProceed} className="min-h-[50px] rounded-[12px] text-base font-semibold" style={{ backgroundColor: onColor, color: "#FFFFFF" }}>
+            {copy.proceed}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
