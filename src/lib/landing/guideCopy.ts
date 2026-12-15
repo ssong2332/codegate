@@ -11,9 +11,19 @@ export const AGENCY_SITE_COPY: Readonly<Record<string, AgencySiteCopy>> = {
   "asset-check-site": { band: "사건 자산 검수 서비스", sub: "자산 검수 · 본인 확인" },
   "asset-check-wallet": { band: "사건 자산 검수 서비스", sub: "검수 전용 보관 지갑 전송" },
   "asset-custody-apply": { band: "자산 보관 신청 서비스", sub: "보호 조치 · 보관 신청" },
-  // E5(DECISIONS #264 D6 · #265) — 옛 택배 재배송 화면 → 경찰청 사칭 과태료 고지서 조회(기관형 계열).
-  "parcel-redelivery": { band: "교통 과태료 조회 서비스", sub: "과태료 고지서 조회 · 본인 확인" },
+  // `parcel-redelivery`(E5 과태료 고지서 조회)는 2026-12-15부터 아래 `FINE_PORTAL_COPY` 머리를 쓴다(짙은 띠 · 작은 줄 0 — 판정표 FP).
 };
+
+/** 판정표 FP(`siteSkins.ts`) — 과태료 고지서 조회 화면의 포털 꼴 문구(경로 줄 · 머리 로그인 알약 · 꼬리말 정책 줄). 장식 글자 — 누름 0. */
+export const FINE_PORTAL_COPY = {
+  crumbs: ["홈", "조회", "과태료 고지서 조회"],
+  pageTitle: "과태료 고지서 조회",
+  /** 본인 확인 방식 탭(첫 칸만 켜짐 · 나머지는 장식 — 실제 포털 로그인 탭 골격 · 상표 0). */
+  tabs: ["본인 확인", "간편인증", "인증서"],
+  formTitle: "고지서 조회 본인 확인",
+  login: "로그인",
+  policies: ["개인정보처리방침", "이용안내", "저작권정책"],
+} as const;
 
 /** G5 — 기관형 이체(D2) 7종 공통 머리 띠 · 작은 줄(이름 · 엠블럼 · 꼬리말 주소만 계열 값으로 다르다 — 시안 D2 메모). */
 export const AGENCY_TRANSFER_SITE_COPY: AgencySiteCopy = { band: "보호 조치 이체 안내", sub: "지정 계좌 이체" };
