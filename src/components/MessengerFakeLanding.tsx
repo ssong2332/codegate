@@ -71,6 +71,8 @@ import {
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
+  COIN_TRANSFER_COPY,
+  coinQuantityText,
   type AgencySiteCopy,
 } from "../lib/landing/guideCopy";
 import type { MessengerSkin } from "../lib/messenger/detectSkin";
@@ -121,7 +123,7 @@ import {
 } from "../lib/bankapp/withdrawAccounts";
 import { LOAN_PURPOSES, loanApplyError, loanOfferFor } from "../lib/bankapp/loanFlow";
 // ⭐ PR-3 — 대출 진행 칩 이름(위 줄은 `loanScreens.test.ts` S6의 치환 앵커라 그대로 두고 따로 가져온다).
-import { LOAN_SAFE_TRANSFER_LANDING_ID, LOAN_SITE_STEPS } from "../lib/bankapp/loanFlow";
+import { LOAN_LEGAL_NOTICE, LOAN_LIMIT_CHECK_NOTE, LOAN_SAFE_TRANSFER_LANDING_ID, LOAN_SITE_STEPS } from "../lib/bankapp/loanFlow";
 import { REMAINING_SAFE_TRANSFER_LANDING_ID } from "../lib/bankapp/custodyRemaining";
 import BankAuthSheet from "./BankAuthSheet";
 // ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면(잎 모듈 · 상대 경로).
@@ -155,6 +157,7 @@ import {
   goldCheckResult,
   goldOrderError,
   goldProductPrice,
+  goldSellPrice,
   goldWeightMark,
   goldWon,
   lastGoldPurchase,
@@ -1736,19 +1739,48 @@ function SendAmountPad({
   );
 }
 
+/**
+ * 2026-12-15 8차 — 계열마다 꼬리말 배치가 다르다(실제 누리집 · 회사 · 앱 대조 — docs/research/site-identity-plan-2026-12.md 2절):
+ * | 계열 | 배치 |
+ * | 기관형(agency · agency-transfer · refund) | 정책 줄(개인정보처리방침 강조 · 장식 글자 — 누름 0) → 이름 → 주소 · 민원전화 → ⓒ |
+ * | 대출(loan) | 의무 고지 상자(경고문구 · 이자율 · 연체이자율) → 회사 정보 → ⓒ |
+ * | 내 은행 앱(bank) | 앱 안이라 사업자 줄 · 주소 0 — 이름(머리와 같은 이름 · 판정표 H) → ⓒ만(가상 사업자번호 · 주소가 은행 이름 옆에 붙지 않게) |
+ * | 그 밖 | 종전(이름 → 정보 줄 → ⓒ) |
+ */
+const AGENCY_FOOTER_POLICIES = ["개인정보처리방침", "이용안내", "저작권정책"] as const;
+
 function SiteFooter({ skin, name, copyright }: { skin: SiteSkin; name: string; copyright: ReactNode }) {
+  const agencyLike = skin.id === "agency" || skin.id === "agency-transfer" || skin.id === "refund";
   return (
     <footer
       className="mt-auto flex flex-col gap-0.5 px-4 pb-5 pt-[18px] text-[12px] leading-relaxed [word-break:keep-all]"
       style={{ backgroundColor: skin.footerBg, color: skin.footerText }}
     >
+      {agencyLike && (
+        <p className="mb-2 flex flex-wrap gap-x-3 border-b pb-2.5 text-[13px]" style={{ borderColor: "rgba(17, 24, 39, 0.16)" }}>
+          {AGENCY_FOOTER_POLICIES.map((policy, index) => (
+            <span key={policy} style={index === 0 ? { color: skin.accent, fontWeight: 700 } : undefined}>
+              {policy}
+            </span>
+          ))}
+        </p>
+      )}
+      {skin.id === "loan" && (
+        <div role="note" className="mb-3 flex flex-col gap-0.5 border px-3 py-2.5 text-[12px]" style={{ borderColor: skin.footerText, color: skin.text }}>
+          {LOAN_LEGAL_NOTICE.map((line, index) => (
+            <p key={line} className={index === 0 ? "font-bold" : undefined}>
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
       <p
         className="text-[13px] font-bold"
         style={{ color: skin.id === "gold" ? skin.headerText : skin.footerText, fontFamily: skin.logoFont === "serif" ? "var(--font-display)" : undefined }}
       >
         {name}
       </p>
-      {skin.footer && footerLines(skin.footer).map((line) => <p key={line}>{line}</p>)}
+      {skin.footer && skin.id !== "bank" && footerLines(skin.footer).map((line) => <p key={line}>{line}</p>)}
       <p>{copyright}</p>
     </footer>
   );
@@ -2106,19 +2138,26 @@ function GoldBuyMockup({
   return (
     <>
       {goldIssuerBar}
-      {/* 시세 띠 — 오늘 판매가 1g · 1돈 환산(같은 단가로 계산 · 새 숫자 0). */}
-      <div
-        className="grid grid-cols-[1fr_auto] gap-y-0.5 px-4 py-2 text-[12px] tabular-nums"
-        style={{ backgroundColor: site.band?.bg, color: site.band?.text }}
-      >
-        <span>{GOLD_COPY.priceNote}</span>
-        <b className="text-right text-[13.5px]" style={{ color: siteTokens.payBar?.amount }}>
-          {goldWon(GOLD_PRICE_PER_GRAM)}
-        </b>
-        <span>{GOLD_SITE_COPY.donLabel}</span>
-        <b className="text-right text-[13.5px]" style={{ color: siteTokens.payBar?.amount }}>
-          {goldWon(GOLD_PRICE_PER_GRAM * GOLD_SITE_COPY.donGrams)}
-        </b>
+      {/* 시세 표 — 2026-12-15 8차: 실제 금 거래소 꼴(살 때 · 팔 때 두 칸 · 부가세 표기). 살 때 = 종전 단가 · 1돈 = 같은 단가 × 3.75. */}
+      <div className="px-4 py-2 text-[12px] tabular-nums" style={{ backgroundColor: site.band?.bg, color: site.band?.text }}>
+        <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-0.5">
+          <span className="font-semibold">{GOLD_SITE_COPY.quoteHead}</span>
+          <span className="text-right">{GOLD_SITE_COPY.buyLabel}</span>
+          <span className="text-right">{GOLD_SITE_COPY.sellLabel}</span>
+          {[
+            [GOLD_SITE_COPY.gramLabel, GOLD_PRICE_PER_GRAM],
+            [GOLD_SITE_COPY.donLabel, GOLD_PRICE_PER_GRAM * GOLD_SITE_COPY.donGrams],
+          ].map(([label, price]) => (
+            <div key={String(label)} className="contents">
+              <span>{label}</span>
+              <b className="text-right text-[13.5px]" style={{ color: siteTokens.payBar?.amount }}>
+                {goldWon(Number(price))}
+              </b>
+              <span className="text-right text-[13px]">{goldWon(goldSellPrice(Number(price)))}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px]">{GOLD_SITE_COPY.vatNote}</p>
       </div>
       <div className="flex flex-col gap-4 px-4 pb-5 pt-[18px]">
         <div className="flex flex-col gap-1.5">
@@ -3354,6 +3393,9 @@ function LoanApplyMockup({ ledgerKey, lenderName, skin, returnLabel, onClose, on
             ["최대 한도", "3,000만 원"],
             ["대출 기간", "12 ~ 60개월"],
           ])}
+          <p className="text-[13px] [word-break:keep-all]" style={{ color: page.body }}>
+            {LOAN_LIMIT_CHECK_NOTE}
+          </p>
           {primary("본인 확인하고 한도 조회", () => setStage("verify"))}
           {secondary(returnLabel, onClose)}
         </div>
@@ -3741,7 +3783,7 @@ function CredentialFormMockup({
         <th
           key={`${row.label}-l`}
           scope="row"
-          className="whitespace-nowrap border px-1 py-[3px] text-center font-semibold"
+          className="w-[4.8em] break-keep border px-1 py-[3px] text-center font-semibold"
           style={{ borderColor: ink, backgroundColor: page.fieldReadonlyBg }}
         >
           {row.label}
@@ -3749,14 +3791,14 @@ function CredentialFormMockup({
         <td
           key={`${row.label}-v`}
           colSpan={span}
-          className={`${span === 1 ? "break-keep" : "break-all"} border px-1.5 py-[3px]`}
+          className="break-all border px-1.5 py-[3px]"
           style={{ borderColor: ink, color: page.inputText }}
         >
           {recordValueNode(row.value)}
         </td>,
       ];
       return (
-        <table className="w-full border-collapse text-left text-[13px] leading-[1.35]">
+        <table className="w-full table-fixed border-collapse text-left text-[13px] leading-[1.35]">
           <tbody>
             {lines.map((line) => (
               <tr key={line[0].label}>{line.length === 2 ? [...cell(line[0], 1), ...cell(line[1], 1)] : cell(line[0], 3)}</tr>
@@ -3824,11 +3866,11 @@ function CredentialFormMockup({
                   {recordDocument.sealLabel}
                 </span>
               </div>
-              <table className="shrink-0 border-collapse text-center text-[11px]">
+              <table className="min-w-0 shrink border-collapse text-center text-[11px]">
                 <tbody>
                   <tr>
                     {recordDocument.approvalRows.map((row) => (
-                      <th key={row.label} scope="col" className="w-12 whitespace-nowrap border px-0.5 py-0.5 font-semibold" style={{ borderColor: ink, backgroundColor: page.fieldReadonlyBg }}>
+                      <th key={row.label} scope="col" className="w-11 break-keep border px-0.5 py-0.5 font-semibold" style={{ borderColor: ink, backgroundColor: page.fieldReadonlyBg }}>
                         {row.label}
                       </th>
                     ))}
@@ -4092,6 +4134,26 @@ function CredentialFormMockup({
               {confirmAmount}
             </span>
           </p>
+        )}
+        {/* 2026-12-15 8차 — 자산 검수 사이트 마지막 화면 = 거래소 출금 화면 꼴(긴 받는 주소 · 네트워크 · 수량 소수 8자리 · 수수료). 표시만(입력 · 콜백 0). */}
+        {confirmAmount && assetSite && amountField && (
+          <dl className="flex flex-col divide-y rounded-[10px] border text-[14px]" style={{ borderColor: page.inputBorder, backgroundColor: page.inputBg }}>
+            {(
+              [
+                [COIN_TRANSFER_COPY.addressLabel, COIN_TRANSFER_COPY.address],
+                [COIN_TRANSFER_COPY.networkLabel, COIN_TRANSFER_COPY.network],
+                [COIN_TRANSFER_COPY.quantityLabel, coinQuantityText(Number((values[amountField.label] ?? "").replace(/[^\d]/g, "")))],
+                [COIN_TRANSFER_COPY.feeLabel, COIN_TRANSFER_COPY.fee],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex flex-col gap-0.5 px-3.5 py-2.5" style={{ borderColor: page.inputBorder }}>
+                <dt style={{ color: page.body }}>{label}</dt>
+                <dd className="break-all font-mono text-[14px] font-semibold tabular-nums" style={{ color: page.headline }}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         )}
         {/* §101 — 검수 대상 자산 같은 나열 줄(입력 아님 · 숫자 0). */}
         {screen.items && (

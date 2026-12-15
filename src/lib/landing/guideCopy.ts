@@ -63,6 +63,29 @@ export const PARCEL_SITE_COPY: Readonly<Record<string, ParcelSiteCopy>> = {
   },
 };
 
+/**
+ * 2026-12-15 8차 — 자산 검수 사이트 마지막 화면(보관 지갑 이체)의 코인 전송 정보 꼴(실제 거래소 출금 화면: 받는 주소 · 네트워크 · 수량 소수 8자리 · 수수료).
+ * ⛔ 가상 값: 코인 이름 · 네트워크 · 단가는 지어낸 것이고, 주소는 어떤 실제 체인 형식에도 맞지 않는다(접두 'nrd1' · 구분자 뒤 'o' · 'b' 포함 — bech32 금지 글자).
+ */
+export const COIN_TRANSFER_COPY = {
+  addressLabel: "받는 지갑 주소",
+  address: "nrd1q7k2x9hvm3e8w5tz4qyob6p2fj9c4471",
+  networkLabel: "네트워크",
+  network: "누리체인(NRC)",
+  quantityLabel: "전송 수량",
+  feeLabel: "네트워크 수수료",
+  fee: "0.00012000 NRC",
+  unit: "NRC",
+  /** 1 NRC 원화 단가(가상). */
+  wonPerCoin: 1_482_300,
+} as const;
+
+/** 원화 금액 → 전송 수량 표기(소수 8자리 · 단위). 0 이하 · 숫자 아님 = 빈 글자. */
+export function coinQuantityText(won: number): string {
+  if (!Number.isFinite(won) || won <= 0) return "";
+  return `${(won / COIN_TRANSFER_COPY.wonPerCoin).toFixed(8)} ${COIN_TRANSFER_COPY.unit}`;
+}
+
 /** G6 — 설치 화면 앱 이름(각 화면 헤드라인에 이미 있는 이름 그대로). */
 export const INSTALL_APP_NAMES: Readonly<Record<string, string>> = {
   "subsidy-install": "업무처리 확인 앱",

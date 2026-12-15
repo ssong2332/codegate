@@ -412,7 +412,7 @@ export const BANK_TRANSFER_LANDINGS: readonly string[] = [
 // 검찰 고급 상품권형(fv-v2mk)의 결말 "문화상품권을 사서 핀 번호를 불러 달라"를 앱 안에서 끝까지 체험하게 한다. 흐름(클라 `MessengerFakeLanding.tsx`
 // `VoucherPurchaseMockup`): ① 권종 · 수량(가상 상품권 "다솜 문화상품권" · 가상 판매처 "한올기프트") → ② 결제 정보 확인(결제 계좌 · 금액 · 판매처 주의 문구)
 // → ③ 결제 인증(생체 인증 시트 — 이체 화면과 같은 `BankAuthSheet`) → ④ 구매 완료 + 핀 번호 카드. 핀은 클라가 탭 메모리에서 만들고(실제 상품권 핀 형식
-// 16 · 18자리와 다른 12자리 4-4-4) 서버 · 저장소로 보내지 않는다(간편 비밀번호 키패드와 같은 원칙 — G138). 기록은 결제 버튼을 눌렀다는 사실 하나(`landing_submitted`).
+// 과 같은 꼴인 16자리 4-4-4-4(2026-12-15 결정 ⑤ — 종전 12자리)) 서버 · 저장소로 보내지 않는다(간편 비밀번호 키패드와 같은 원칙 — G138). 기록은 결제 버튼을 눌렀다는 사실 하나(`landing_submitted`).
 // 핀 낭독은 통화 전사로 리포트가 따로 잡는다(`report/analyzeConversation.ts` 핀 낭독 행).
 /** 상품권 구매 화면 landingId. 클라 `VOUCHER_LANDINGS`와 같은 목록(드리프트 테스트). */
 export const VOUCHER_LANDINGS: readonly string[] = ["voucher-purchase"];

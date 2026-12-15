@@ -18,7 +18,7 @@ import { resolve as resolvePath } from "node:path";
 import { COMPONENT_PATH, poisonedComponentSource, renderLandingScreen, replaceOnceAnyLineEnding } from "../mockscreenrender/renderHarness.ts";
 import { PURCHASE_ERROR_TEXT, PURCHASE_SITE_TOKENS, SITE_SKINS, footerLines, purchaseFamilyOf, purchasePalette, type PurchaseFamilyId } from "./siteSkins.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
-import { GOLD_PRICE_PER_GRAM, GOLD_PRODUCTS, GOLD_SITE_COPY } from "../bankapp/goldBuy.ts";
+import { GOLD_PRICE_PER_GRAM, GOLD_PRODUCTS, GOLD_SITE_COPY, goldSellPrice } from "../bankapp/goldBuy.ts";
 import { VOUCHER_SITE_COPY } from "../bankapp/voucher.ts";
 import { LOAN_SITE_STEPS } from "../bankapp/loanFlow.ts";
 
@@ -139,7 +139,8 @@ test("[PS2] 판정표 P1 ~ P6 — 구매 6화면만 계열 바탕 · 머리 · �
     assert.ok(markup.includes(bgOf(skin.accent)), `${item.row} ${id}: 진행 막대 = 사이트 색 ${skin.accent}`);
     assert.ok(markup.includes(bgOf(skin.headerBg)), `${item.row} ${id}: 머리 바탕 ${skin.headerBg}`);
     assert.ok(markup.includes(bgOf(skin.footerBg)) && markup.includes("<footer"), `${item.row} ${id}: 꼬리말`);
-    for (const line of footerLines(skin.footer!)) assert.ok(text.includes(line), `${item.row} ${id}: 꼬리말 줄 "${line}"`);
+    // 2026-12-15 8차 — 내 은행 앱(출금 예약)은 앱 안이라 가상 사업자번호 · 주소 줄 0(이름 · ⓒ만). 그 밖 계열은 종전 줄 그대로.
+    for (const line of footerLines(skin.footer!)) assert.equal(text.includes(line), skin.id !== "bank", `${item.row} ${id}: 꼬리말 줄 "${line}"`);
     assert.ok(text.split("\n").includes(item.copyright), `${item.row} ${id}: ⓒ 줄 "${item.copyright}"`);
     assert.equal(markup.includes(bgOf("#1F3A5F")), false, `${item.row} ${id}: 종전 남색 머리띠 · 진행 막대가 남았다`);
     if (item.family !== "loan") assert.equal(purchaseFamilyOf(id), item.family, `${id} 매핑`);
@@ -221,9 +222,12 @@ function overridden(replacements: readonly [string, string][]): Map<string, stri
   return new Map([[absolutePath, source]]);
 }
 
-test("[PS4] 재현 — 금 시세 띠 · 금괴 카드 · 상품권 카드 · 즉시 발송 · 대출 진행 칩", () => {
+test("[PS4] 재현 — 금 시세 띠 · 금괴 카드 · 상품권 카드 · 즉시 발송 · 대출 진행 칩", async () => {
   const gold = renderLandingScreen(base("gold-buy")).text;
-  assert.ok(gold.includes(`오늘 판매가 1g\n${won(GOLD_PRICE_PER_GRAM)}`), "시세 띠 1g");
+  // 2026-12-15 8차 — 시세 표 = 살 때(종전 단가) · 팔 때(× 0.88 · 천 원 아래 버림) 두 칸 + 부가세 표기.
+  assert.ok(gold.includes(`${GOLD_SITE_COPY.gramLabel}\n${won(GOLD_PRICE_PER_GRAM)}\n${won(goldSellPrice(GOLD_PRICE_PER_GRAM))}`), "시세 표 1g 살 때 · 팔 때");
+  assert.equal(goldSellPrice(190000), 167000);
+  assert.ok(gold.includes(GOLD_SITE_COPY.buyLabel) && gold.includes(GOLD_SITE_COPY.sellLabel) && gold.includes(GOLD_SITE_COPY.vatNote), "살 때 · 팔 때 · 부가세 표기");
   assert.ok(gold.includes(`${GOLD_SITE_COPY.donLabel}\n${won(GOLD_PRICE_PER_GRAM * 3.75)}`), "1돈 = 같은 단가 × 3.75");
   assert.equal(won(GOLD_PRICE_PER_GRAM * 3.75), "712,500원");
   for (const product of GOLD_PRODUCTS) assert.ok(gold.includes(product.label), `금괴 카드 ${product.label}`);
@@ -249,7 +253,9 @@ test("[PS4] 재현 — 금 시세 띠 · 금괴 카드 · 상품권 카드 · �
   assert.equal(chipOn(stage("limit").markup), LOAN_SITE_STEPS[1], "한도 = 신청 칩");
   assert.equal(chipOn(stage("terms").markup), LOAN_SITE_STEPS[2], "약정 = 전자서명 칩");
   assert.equal(chipOn(stage("done").markup), undefined, "접수 = 칩 없음");
-  assert.equal(/연 \d/.test(intro.text.replace("연 9.9% ~ 15.9%", "")), false, "금리 문구를 새로 더하지 않는다(종전 안내 줄만)");
+  // 2026-12-15 8차 — 대출 광고 의무 고지 상자(이자율 · 연체이자율)는 승인된 추가. 그 밖 금리 문구는 여전히 0.
+  const { LOAN_LEGAL_NOTICE: legal } = await import("../bankapp/loanFlow.ts");
+  assert.equal(/연 \d/.test(legal.reduce((text, line) => text.replace(line, ""), intro.text).replace("연 9.9% ~ 15.9%", "")), false, "금리 문구를 새로 더하지 않는다(종전 안내 줄 · 의무 고지만)");
 });
 
 // ── PS5 금지 ─────────────────────────────────────────────────────────────────────────────────────────
@@ -312,4 +318,24 @@ test("[PS7] 오염 치환 헬퍼 — LF · CRLF 원본 모두 여러 줄 앵커�
   // 실제 컴포넌트 파일(이 체크아웃의 줄 끝이 무엇이든)에서도 PS2 앵커가 한 곳 잡힌다.
   const { original, poisoned } = poisonedComponentSource(from, to);
   assert.notEqual(poisoned, original);
+});
+
+// ── 2026-12-15 8차 남은 표시 수정(사건 기록 표 · 금 시세 · 대출 의무 고지 · 코인 전송 · 출금 예약 꼬리말) ─────────────
+test("[8차 A] 대출 의무 고지 상자 · 한도 조회 안내 · 출금 예약 꼬리말 = 이름 · ⓒ만 · 코인 수량 소수 8자리", async () => {
+  const { LOAN_LEGAL_NOTICE, LOAN_LIMIT_CHECK_NOTE } = await import("../bankapp/loanFlow.ts");
+  const { COIN_TRANSFER_COPY, coinQuantityText } = await import("./guideCopy.ts");
+  const loan = renderLandingScreen(base("loan-refinance-apply")).text;
+  for (const line of LOAN_LEGAL_NOTICE) assert.ok(loan.includes(line), `대출 고지: ${line}`);
+  const apply = renderLandingScreen(base("loan-apply", { loanContext: { ledgerKey: "ps-8a", lenderName: "한결캐피탈" } })).text;
+  assert.ok(apply.includes(LOAN_LIMIT_CHECK_NOTE) && apply.includes(LOAN_LEGAL_NOTICE[0]!), "앱 안 대출 첫 화면 — 한도 조회 안내 · 경고문구");
+  // 내 은행 앱 꼬리말 — 가상 사업자번호 · 주소 0(실제 은행 이름 옆 가상 값 0) · ⓒ 줄은 그대로
+  const cash = renderLandingScreen(base("cash-withdraw")).text;
+  assert.equal(cash.includes("사업자등록번호"), false);
+  assert.equal(cash.includes(SITE_SKINS.bank.footer!.address!), false);
+  // 코인 — 소수 8자리 · 단위 · 0 이하 = 빈 글자 · 주소는 실제 체인 꼴이 아니다(bech32 금지 글자 'o' · 'b' 포함)
+  assert.equal(coinQuantityText(3_000_000), `${(3_000_000 / COIN_TRANSFER_COPY.wonPerCoin).toFixed(8)} NRC`);
+  assert.match(coinQuantityText(3_000_000), /^\d+\.\d{8} NRC$/);
+  assert.equal(coinQuantityText(0), "");
+  assert.match(COIN_TRANSFER_COPY.address.slice(4), /[ob]/);
+  assert.equal(/\d{5,}/.test(COIN_TRANSFER_COPY.address), false);
 });
