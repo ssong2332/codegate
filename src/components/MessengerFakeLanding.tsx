@@ -1572,7 +1572,7 @@ const GOV_BANNER = { line: "이 누리집은 공식 전자정부 누리집입니
 
 /** 9차 — 엠블럼 포인트 금색(모든 사이트 공통 · 작은 면 하나). */
 const EMBLEM_GOLD = "#E3B341";
-const EMBLEM_SHIELD_IDS: ReadonlySet<AgencyEmblem> = new Set<AgencyEmblem>(["arcs", "bridge", "shieldKey"]);
+const EMBLEM_SHIELD_IDS: ReadonlySet<AgencyEmblem> = new Set<AgencyEmblem>(["book", "bridge", "shieldKey"]);
 
 /**
  * 가상 휘장 — 기관 마크의 구조(원 · 방패 틀 · 이중 테 · 대칭 · 2~3색)만 빌리고 모티프는 사이트마다 다르다(9차 · 2026-12-15).
@@ -1595,11 +1595,11 @@ function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: stri
           <circle cx="20" cy="20" r="16.2" fill="none" stroke={w} strokeWidth="1.1" />
         </>
       )}
-      {emblem === "arcs" && (
+      {emblem === "book" && (
         <>
-          <path d="M12 25a8 8 0 0 1 16 0" {...line} />
-          <path d="M8.5 25a11.5 11.5 0 0 1 23 0" {...line} />
-          <circle cx="20" cy="24" r="2.6" fill={EMBLEM_GOLD} />
+          <path d="M9.5 15c4-1.6 7.6-1 10.5 1.2v12.3c-2.9-2-6.5-2.6-10.5-1.2z" fill={w} />
+          <path d="M30.5 15c-4-1.6-7.6-1-10.5 1.2v12.3c2.9-2 6.5-2.6 10.5-1.2z" fill={w} />
+          <circle cx="20" cy="10.5" r="2.4" fill={EMBLEM_GOLD} />
         </>
       )}
       {emblem === "pillars" && (
@@ -1617,11 +1617,11 @@ function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: stri
           <path d="M10 30.5c4-2 7 1 10 0s6-2 10 0" fill="none" stroke={EMBLEM_GOLD} strokeWidth="2.2" strokeLinecap="round" />
         </>
       )}
-      {emblem === "sunHills" && (
+      {emblem === "sunrise" && (
         <>
-          <circle cx="20" cy="15" r="4.5" fill={EMBLEM_GOLD} />
-          <path d="M8.5 25c4-4 8-4 11.5 0s7.5 4 11.5 0" {...line} />
-          <path d="M10.5 30c3.5-3 6.5-3 9.5 0s6 3 9.5 0" {...line} />
+          <path d="M13.5 23a6.5 6.5 0 0 1 13 0z" fill={EMBLEM_GOLD} />
+          <path d="M20 10.5v3M12 14l2 2M28 14l-2 2" {...line} strokeWidth={2} />
+          <path d="M9.5 23h21M12.5 27h15M15.5 31h9" {...line} />
         </>
       )}
       {emblem === "gate" && (
@@ -1633,20 +1633,19 @@ function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: stri
       )}
       {emblem === "embrace" && (
         <>
-          <path d="M17 11c-6 2.5-8 10-3 16.5" {...line} />
-          <path d="M23 11c6 2.5 8 10 3 16.5" {...line} />
-          <circle cx="20" cy="20" r="3.4" fill={EMBLEM_GOLD} />
+          <path d="M10.5 16.5c0 7.5 4.2 12 9.5 12s9.5-4.5 9.5-12" {...line} />
+          <path d="M8.5 16.5h4M27.5 16.5h4" {...line} />
+          <circle cx="20" cy="19.5" r="4" fill={EMBLEM_GOLD} />
         </>
       )}
       {emblem === "wreath" && (
         <>
-          <path d="M14 29c-4.5-3-5.5-9-3-14" {...line} strokeWidth={1.8} />
-          <path d="M26 29c4.5-3 5.5-9 3-14" {...line} strokeWidth={1.8} />
-          <ellipse cx="10.2" cy="22" rx="1.6" ry="3" transform="rotate(-20 10.2 22)" fill={w} />
-          <ellipse cx="11.4" cy="16.5" rx="1.5" ry="2.8" transform="rotate(15 11.4 16.5)" fill={w} />
-          <ellipse cx="29.8" cy="22" rx="1.6" ry="3" transform="rotate(20 29.8 22)" fill={w} />
-          <ellipse cx="28.6" cy="16.5" rx="1.5" ry="2.8" transform="rotate(-15 28.6 16.5)" fill={w} />
-          <circle cx="20" cy="20" r="3.2" fill={EMBLEM_GOLD} />
+          <path d="M17 30c-5-1.5-8-6.5-7.5-13" {...line} strokeWidth={1.6} />
+          <path d="M23 30c5-1.5 8-6.5 7.5-13" {...line} strokeWidth={1.6} />
+          {[[11.6, 26, -50], [9.8, 21, -20], [10, 15.8, 10], [28.4, 26, 50], [30.2, 21, 20], [30, 15.8, -10]].map(([x, y, r]) => (
+            <ellipse key={`${x}-${y}`} cx={x} cy={y} rx="2.1" ry="3.6" transform={`rotate(${r} ${x} ${y})`} fill={w} />
+          ))}
+          <circle cx="20" cy="19" r="3.6" fill={EMBLEM_GOLD} />
         </>
       )}
       {emblem === "links" && (
@@ -1658,9 +1657,9 @@ function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: stri
       )}
       {emblem === "bridge" && (
         <>
-          <path d="M10 27a10 10 0 0 1 20 0" {...line} />
-          <path d="M9 27h22" {...line} />
-          <circle cx="20" cy="17" r="2.4" fill={EMBLEM_GOLD} />
+          <path d="M10.5 24Q20 6 29.5 24" {...line} />
+          <path d="M8.5 24h23M15 18.5V24M20 15.2V24M25 18.5V24" {...line} strokeWidth={1.8} />
+          <path d="M12.5 29h15" fill="none" stroke={EMBLEM_GOLD} strokeWidth="2.2" strokeLinecap="round" />
         </>
       )}
       {emblem === "sprout" && (

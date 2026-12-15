@@ -302,7 +302,7 @@ test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배�
       assert.ok(axes(AGENCY_SITE_IDENTITY[ids[i]!]!, AGENCY_SITE_IDENTITY[ids[j]!]!) >= 2, `${ids[i]} ↔ ${ids[j]}`);
     }
   // 역검증 — 강조색만 다른 두 사이트는 걸린다.
-  assert.equal(axes({ emblem: "arcs", accent: "#111111", header: "icons", body: "note", section: "" }, { emblem: "arcs", accent: "#222222", header: "icons", body: "note", section: "" }), 1);
+  assert.equal(axes({ emblem: "book", accent: "#111111", header: "icons", body: "note", section: "" }, { emblem: "book", accent: "#222222", header: "icons", body: "note", section: "" }), 1);
   // 9차 — 엠블럼 돌려쓰기 0: 같은 기관 두 화면을 하나로 치면 사이트마다 엠블럼이 다르다.
   const emblems = ids.filter((id) => id !== "asset-check-wallet").map((id) => AGENCY_SITE_IDENTITY[id]!.emblem);
   assert.equal(new Set(emblems).size, emblems.length, `엠블럼 중복: ${emblems.join(",")}`);

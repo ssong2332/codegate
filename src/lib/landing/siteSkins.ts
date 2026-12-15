@@ -731,10 +731,10 @@ export function finePortalPalette(): PurchasePalette {
 // 9차(2026-12-15) — 4종 돌려쓰기(경박) → 사이트마다 다른 마크 11종(같은 기관 두 화면 asset-check-site · -wallet만 같다).
 // 메뉴 · 검색 · 전체메뉴는 장식 글자 · 아이콘(누름 0 — "틀 안 단추는 동작하는 것만").
 export type AgencyEmblem =
-  | "arcs"
+  | "book"
   | "pillars"
   | "peaks"
-  | "sunHills"
+  | "sunrise"
   | "gate"
   | "embrace"
   | "wreath"
@@ -757,11 +757,11 @@ export type AgencySiteIdentity = {
 };
 
 export const AGENCY_SITE_IDENTITY: Readonly<Record<string, AgencySiteIdentity>> = {
-  "case-record-view": { emblem: "arcs", accent: "#14254A", header: "icons", body: "note", section: "사건 조회" },
+  "case-record-view": { emblem: "book", accent: "#14254A", header: "icons", body: "note", section: "사건 조회" },
   "asset-check-site": { emblem: "pillars", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
   "asset-check-wallet": { emblem: "pillars", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
   "asset-custody-apply": { emblem: "peaks", accent: "#1F5E3A", header: "center", body: "note", section: "보호 조치" },
-  "proxy-official-letter": { emblem: "sunHills", accent: "#5B2A86", header: "menu", menu: ["시정 소식", "민원 서비스", "정보 공개"], body: "bullets", section: "민원 서비스" },
+  "proxy-official-letter": { emblem: "sunrise", accent: "#5B2A86", header: "menu", menu: ["시정 소식", "민원 서비스", "정보 공개"], body: "bullets", section: "민원 서비스" },
   "courier-safe-transfer": { emblem: "gate", accent: "#0F5257", header: "icons", body: "bullets", section: "통관 안내" },
   "safe-account-transfer": { emblem: "embrace", accent: "#7A1F2B", header: "center", body: "note", section: "보호 조치" },
   "loan-safe-transfer": { emblem: "wreath", accent: "#3A3F8F", header: "icons", body: "bullets", section: "보호 조치" },
@@ -774,7 +774,7 @@ export const AGENCY_SITE_IDENTITY: Readonly<Record<string, AgencySiteIdentity>> 
 /** AI3 — 표 밖 id = 계열 기본(종전 계열 색 · 아이콘 머리 · 공지 상자). */
 export function agencyIdentityFor(landingId: string | undefined, family: "agency" | "agency-transfer"): AgencySiteIdentity {
   if (landingId !== undefined && Object.prototype.hasOwnProperty.call(AGENCY_SITE_IDENTITY, landingId)) return AGENCY_SITE_IDENTITY[landingId]!;
-  return { emblem: family === "agency" ? "arcs" : "shieldKey", accent: SITE_SKINS[family].accent, header: "icons", body: "note", section: "민원 안내" };
+  return { emblem: family === "agency" ? "book" : "shieldKey", accent: SITE_SKINS[family].accent, header: "icons", body: "note", section: "민원 안내" };
 }
 
 /** AI1 — 기관형 사이트 스킨(흰 머리 · 짙은 띠 0 · 강조색 = 버튼색 · 명조 0). 꼬리말 값은 호출부가 사이트별 값으로 덮는다. */
