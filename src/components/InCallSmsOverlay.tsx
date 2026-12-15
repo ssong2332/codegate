@@ -484,7 +484,23 @@ export default function InCallSmsOverlay({
               오른쪽 "통화로" 칩은 없앴다(표시줄 자체가 버튼이고 아래 큰 복귀 버튼이 있다).
               ⛔ 발신자는 호출부가 이미 계산해 넘긴 `callerLabel` prop **하나만** 읽는다(G87/§23.7 C1·C2).
               아래 스레드의 발신번호(`senderLabel`)는 **문자의 발신자**이고 통화 발신자와 다른 값이 정상이다(§23.7 C3). */}
-          {!noActiveCall && (
+          {/* 2026-12-15 7차 — iOS형은 화면 맨 위 초록 알약(실제 iOS 통화 중 표시 꼴). 4요소 · 탭 = 복귀는 그대로. */}
+          {!noActiveCall && skin === "ios" && (
+            <button type="button" onClick={requestClose} className="flex h-12 shrink-0 items-center gap-2 px-3.5 text-left">
+              <span
+                className="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold tabular-nums"
+                style={{ backgroundColor: CALL_BAR_TOKENS.bg, color: CALL_BAR_TOKENS.text }}
+              >
+                <PhoneIcon name="accept-call" size={14} />
+                통화 중 · {elapsedLabel}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold" style={{ color: list.title }}>
+                {callerLabel}
+              </span>
+              <span className="sr-only">눌러서 통화로 돌아가기</span>
+            </button>
+          )}
+          {!noActiveCall && skin !== "ios" && (
           <button
             type="button"
             onClick={requestClose}

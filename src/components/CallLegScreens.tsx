@@ -838,15 +838,15 @@ function WalletScreen({
         {side === "back" ? (
           <section
             aria-label={`${card.cardName} 뒷면`}
-            className="relative aspect-[1.586] w-full overflow-hidden rounded-[18px] text-[#1B1F24] shadow-lg"
+            className="relative flex aspect-[1.586] w-full flex-col overflow-hidden rounded-[18px] text-[#1B1F24] shadow-lg"
             style={{ background: "linear-gradient(160deg, #E9EEF2 0%, #D3DCE3 100%)" }}
           >
             <div aria-hidden="true" className="mt-[7%] h-[17%] w-full bg-[#1F2328]" />
-            <div className="mx-[6%] mt-[5%] flex items-center gap-3">
+            <div className="mx-[6%] mt-[4%] flex items-center gap-3">
               <div aria-hidden="true" className="h-8 flex-1 rounded-sm" style={{ background: "repeating-linear-gradient(135deg, #FFFFFF 0 6px, #E8E1CF 6px 12px)" }} />
               <span className="text-[11px] text-[#4A5560]">서명</span>
             </div>
-            <div className="mx-[6%] mt-[5%] flex flex-col gap-0.5">
+            <div className="mx-[6%] mt-[4%] flex flex-col gap-0.5">
               <span className="text-[11px] text-[#4A5560]">{card.centerLabel}</span>
               <button
                 type="button"
@@ -854,12 +854,13 @@ function WalletScreen({
                   if (centerDigits) onPickNumber(centerDigits);
                 }}
                 aria-label={`${card.issuer} ${card.centerLabel} ${card.centerNumber} 전화 앱에 번호 입력`}
-                className="self-start text-[20px] font-bold tracking-wide underline underline-offset-4"
+                className="self-start text-[19px] font-bold leading-tight tracking-wide underline underline-offset-[3px]"
               >
                 {card.centerNumber}
               </button>
             </div>
-            <div className="absolute inset-x-[6%] bottom-[6%] flex flex-col gap-0.5 text-[10px] leading-snug text-[#4A5560]">
+            {/* 7차 — 안내 줄을 흐름 안 맨 아래에 둔다(절대 위치라 번호 · 밑줄과 겹쳤다 — 6차 캡처). */}
+            <div className="mx-[6%] mb-[5%] mt-auto flex flex-col gap-0.5 pt-1.5 text-[10px] leading-snug text-[#4A5560]">
               {card.notes.map((line) => (
                 <span key={line}>{line}</span>
               ))}
