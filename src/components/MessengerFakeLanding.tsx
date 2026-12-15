@@ -1614,13 +1614,12 @@ function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: stri
       {emblem === "peaks" && (
         <>
           <path d="M8.5 27L16 15.5l4 5.5 4.5-7L31.5 27z" fill={w} />
-          <path d="M10 30.5c4-2 7 1 10 0s6-2 10 0" fill="none" stroke={EMBLEM_GOLD} strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="10.5" y="28.6" width="19" height="2.2" rx="1" fill={EMBLEM_GOLD} />
         </>
       )}
       {emblem === "sunrise" && (
         <>
           <path d="M13.5 23a6.5 6.5 0 0 1 13 0z" fill={EMBLEM_GOLD} />
-          <path d="M20 10.5v3M12 14l2 2M28 14l-2 2" {...line} strokeWidth={2} />
           <path d="M9.5 23h21M12.5 27h15M15.5 31h9" {...line} />
         </>
       )}
@@ -1650,8 +1649,8 @@ function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: stri
       )}
       {emblem === "links" && (
         <>
-          <circle cx="16" cy="20" r="5.6" {...line} />
-          <circle cx="24" cy="20" r="5.6" {...line} />
+          <rect x="8.5" y="16.5" width="13.5" height="7" rx="3.5" {...line} transform="rotate(-35 20 20)" />
+          <rect x="18" y="16.5" width="13.5" height="7" rx="3.5" {...line} transform="rotate(-35 20 20)" />
           <rect x="17.5" y="28.5" width="5" height="2.2" rx="1" fill={EMBLEM_GOLD} />
         </>
       )}
