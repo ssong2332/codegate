@@ -25,6 +25,20 @@ export const FINE_PORTAL_COPY = {
   policies: ["개인정보처리방침", "이용안내", "저작권정책"],
 } as const;
 
+/**
+ * 2026-12-15 8차 ③(사용자 결정 Q5 — 탭 · 카드는 눌린다) — 기관형 · 과태료 포털의 본인 확인 첫 단계 = 인증 방식 고르기 카드.
+ * 카드는 선택 표시만 바꾸고 아래 본인 확인 칸은 그대로다(새 입력 칸 0 · 인증 사업자 · 앱 이름 0 · 화면 단계만 — 속은 순간 기록은 종전 제출 한 번).
+ */
+export type AuthMethodCopy = { label: string; sub: string };
+export const AUTH_METHOD_COPY = {
+  heading: "본인 확인 방법을 선택해 주세요",
+  methods: [
+    { label: "간편인증", sub: "민간 인증서 앱으로 본인 확인" },
+    { label: "인증서", sub: "공동 · 금융 인증서로 본인 확인" },
+    { label: "휴대폰 본인확인", sub: "통신사 가입 명의로 본인 확인" },
+  ] as readonly AuthMethodCopy[],
+} as const;
+
 /** G5 — 기관형 이체(D2) 7종 공통 머리 띠 · 작은 줄(이름 · 엠블럼 · 꼬리말 주소만 계열 값으로 다르다 — 시안 D2 메모). */
 export const AGENCY_TRANSFER_SITE_COPY: AgencySiteCopy = { band: "보호 조치 이체 안내", sub: "지정 계좌 이체" };
 
@@ -98,6 +112,20 @@ export const INSTALL_APP_NAMES: Readonly<Record<string, string>> = {
 };
 
 /** G6 — 요청하는 권한 목록(사용자 확정 요소 · 그림일 뿐 — 실제 권한 API 호출 0 · AC-072). */
+/**
+ * 2026-12-15 8차 ⑤(사용자 결정) — 설치 소개 = 앱 마켓 상세 화면 꼴(실제 마켓 모바일 상세 대조 — round8 캡처): 왼쪽 아이콘 · 앱 이름 · 만든 곳 →
+ * 평점 · 다운로드 · 이용 연령 한 줄 → 폭 전체 설치 버튼 → 미리보기 그림 → 앱 정보(카탈로그 제목 · 설명) → 요청하는 권한.
+ * ⛔ 마켓 이름 · 로고 0(무해성 정본 `STORE_AND_INSTALL_PATTERNS`) · 숫자는 그림 값(실제 앱 통계 아님).
+ */
+export const INSTALL_STORE_COPY = {
+  stats: [
+    { value: "4.2 ★", label: "리뷰 1,284개" },
+    { value: "5만+", label: "다운로드" },
+    { value: "3+", label: "만 3세 이상" },
+  ] as readonly { value: string; label: string }[],
+  aboutHeading: "앱 정보",
+  previewLabel: "미리보기",
+} as const;
 export const INSTALL_PERMISSION_HEADING = "요청하는 권한";
 export const INSTALL_PERMISSIONS: readonly { icon: "message" | "accept-call" | "screen-share"; label: string }[] = [
   { icon: "message", label: "문자 읽기" },

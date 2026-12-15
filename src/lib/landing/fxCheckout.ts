@@ -42,6 +42,11 @@ export const FX_CHECKOUT_COPY = {
     note: "납부 기한이 지나면 가산금 3%가 더해집니다.",
     action: "납부하기",
   },
+  /**
+   * 2026-12-15 8차 Q3(사용자 결정) — 결제창은 관공서 화면이 아니라 결제대행(PG) 창 꼴: 결제대행사 머리띠 · 상점명 · 상품명 · 금액 요약 줄이 결제 단계 내내 위에 붙는다.
+   * ⛔ 실존 결제대행사 이름 0(가상 이름).
+   */
+  pg: { name: "누리페이먼츠", sub: "전자결제 서비스", merchantLabel: "상점명", productLabel: "상품명", product: "교통 과태료 납부" },
   checkout: {
     headline: "카드 결제",
     merchant: "교통 과태료 납부센터",

@@ -43,11 +43,13 @@ import {
   INSTALL_APP_NAMES,
   INSTALL_PERMISSIONS,
   INSTALL_PERMISSION_HEADING,
+  INSTALL_STORE_COPY,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
+  AUTH_METHOD_COPY,
 } from "./guideCopy.ts";
 import { REMOTE_CONTROL_PROCEDURE_PATTERNS, STORE_AND_INSTALL_PATTERNS } from "../../../functions/src/scenarios/__tests__/harmlessnessPatterns.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
@@ -350,7 +352,19 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
       assert.ok(index > last, `${id}: 권한 순서 ${permission.label}`);
       last = index;
     }
-    assert.ok(lines.indexOf("설치 진행하기") > last, `${id}: 버튼은 권한 목록 뒤`);
+    // 2026-12-15 8차 ⑤ — 앱 마켓 상세 꼴(의도된 갱신): 설치 버튼은 평점 · 다운로드 · 연령 줄 바로 뒤 · 앱 정보 · 권한 목록 앞.
+    const installAt = lines.indexOf("설치 진행하기");
+    if (id === "parcel-install") {
+      // 8차 Q4 — 과태료 고급 설치 = 과태료 포털 누리집 안 안내 페이지(마켓 통계 줄 0 · 포털 파랑 버튼 · 버튼은 권한 목록 뒤).
+      assert.ok(lines.includes("고지서 확인 앱 설치 안내") && lines.includes("이 누리집은 공식 전자정부 누리집입니다."), `${id}: 포털 머리 · 페이지 제목`);
+      assert.equal(INSTALL_STORE_COPY.stats.some((stat) => lines.includes(stat.label)), false, `${id}: 마켓 통계 0`);
+      assert.ok(installAt > last, `${id}: 버튼은 권한 목록 뒤`);
+      assert.ok(markup.includes(bgOf(FINE_PORTAL_SKIN.buttonBg)), `${id}: 포털 파랑 버튼`);
+      continue;
+    }
+    const statsEnd = Math.max(...INSTALL_STORE_COPY.stats.map((stat) => lines.indexOf(stat.label)));
+    assert.ok(INSTALL_STORE_COPY.stats.every((stat) => lines.includes(stat.value) && lines.includes(stat.label)), `${id}: 평점 · 다운로드 · 연령 줄`);
+    assert.ok(installAt > statsEnd && installAt < lines.indexOf(INSTALL_STORE_COPY.aboutHeading) && installAt < lines.indexOf(INSTALL_PERMISSION_HEADING), `${id}: 설치 버튼 = 통계 뒤 · 앱 정보 · 권한 앞`);
     assert.ok(markup.includes(bgOf(SITE_SKINS.install.buttonBg)), `${id}: 파란 버튼`);
     assert.equal(markup.includes("📱"), false, `${id}: 종전 📱 원 대신 앱 아이콘`);
   }
@@ -408,7 +422,8 @@ test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나
     if (item.family === "agency" || item.family === "agency-transfer") {
       agencyRows += 1;
       assert.ok(has, `${String(item.props.landingId)}: 안내 줄`);
-    } else assert.equal(has, false, `${String(item.props.landingId)}: 기관 밖엔 안내 줄 0`);
+    } else if (item.props.landingId === "parcel-install") assert.ok(has, "parcel-install: 8차 Q4 — 과태료 포털 누리집 안 설치 안내라 안내 줄 있음");
+    else assert.equal(has, false, `${String(item.props.landingId)}: 기관 밖엔 안내 줄 0`);
   }
   assert.ok(agencyRows > 0);
   assert.equal(/대한민국|태극|정부24/.test(line), false);
@@ -578,7 +593,9 @@ test("[FP1 · FP2 · FP3] 과태료 고지서 조회 — 흰 머리 · 파랑 �
   // FP2 — 경로 줄 · 제목 아래 2px 선 · ※ 안내 줄 · 모서리 8px · 입력 테두리
   for (const crumb of FINE_PORTAL_COPY.crumbs) assert.ok(lines.includes(crumb), `경로 줄 "${crumb}"`);
   assert.ok(lines.includes(FINE_PORTAL_COPY.pageTitle) && lines.includes(FINE_PORTAL_COPY.formTitle), "큰 페이지 제목 · 입력 상자 제목");
-  for (const tab of FINE_PORTAL_COPY.tabs) assert.ok(lines.includes(tab), `본인 확인 탭 "${tab}"`);
+  // 8차 ③ — 종전 장식 탭 → 누르는 인증 방법 카드(첫 카드 선택된 채).
+  for (const method of AUTH_METHOD_COPY.methods) assert.ok(lines.includes(method.label), `방법 카드 "${method.label}"`);
+  assert.ok(/aria-pressed="true"/.test(markup), "첫 카드 선택 표시");
   assert.ok(markup.includes(bgOf(FINE_PORTAL_TOKENS.pageBg)), "연회색 본문 바탕");
   assert.equal(/role="note"/.test(markup), false, "공용 틀의 공지 상자 0(전용 골격)");
   assert.ok(markup.includes(`border-bottom:2px solid ${finePortalPalette().headline}`), "제목 아래 검은 2px 선");
@@ -630,4 +647,46 @@ test("[FP 대비] 포털 색 쌍이 전부 기준 이상(글자 4.5:1 · 비텍�
     text("tab.off", t.tabOffText, t.tabOffBg),
   ];
   assert.deepEqual(failures(pairs), []);
+});
+
+// ── 2026-12-15 8차 ③(Q5) 본인 확인 방법 카드 ─────────────────────────────────────────────────────────────
+
+test("[AM1] 기관형 신원 칸 화면 · 과태료 포털 = 방법 카드 3장(누르는 단추 · 첫 카드 선택) + 본인 확인 칸은 그대로(카탈로그 칸 첫 렌더 유지) / 이체 화면 = 카드 0", () => {
+  const gated = ["case-record-view", "asset-check-site", FINE_PORTAL_LANDING_ID];
+  for (const id of gated) {
+    const { text, markup } = renderLandingScreen(base(id));
+    const lines = text.split("\n");
+    for (const method of AUTH_METHOD_COPY.methods) assert.ok(lines.includes(method.label) && lines.includes(method.sub), `${id}: 카드 ${method.label}`);
+    assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 1, `${id}: 선택 카드 1장`);
+    assert.equal((markup.match(/aria-pressed="false"/g) ?? []).length, AUTH_METHOD_COPY.methods.length - 1, `${id}: 나머지 카드`);
+    assert.ok((markup.match(/<input[^>]*>/g) ?? []).length >= 2, `${id}: 본인 확인 칸 그대로`);
+    assert.ok(lines.indexOf(AUTH_METHOD_COPY.heading) >= 0, `${id}: 제목`);
+  }
+  // 신원 칸 없는 첫 화면(이체)은 카드 0 — 종전 첫 화면 그대로.
+  assert.equal(renderLandingScreen(transferProps("safe-account-transfer")).text.includes(AUTH_METHOD_COPY.heading), false);
+});
+test("[AM2] 카드 누름 = 화면 단계만(콜백 · 저장 · 네트워크 0) · 속은 순간 제출 콜백 위치 · 이벤트 순서 그대로 · 역검증", () => {
+  const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const s = file.indexOf("function AuthMethodPicker(");
+  const picker = file.slice(s, file.indexOf("\nfunction FinePortalHeader", s));
+  assert.ok(s > 0 && picker.length > 300, "카드 조각");
+  assert.doesNotMatch(picker.replace(/^\s*\/\/.*$/gm, ""), /onCredentialSubmit|onLandingStep|onConsent|fetch\(|localStorage|sessionStorage|<input/);
+  assert.match(picker, /onClick=\{\(\) => onPick\(method\.label\)\}/, "카드 = 고른 글자 하나만 부모 state로");
+  const form = file.slice(file.indexOf("function CredentialFormMockup("), file.indexOf("\nfunction ", file.indexOf("function CredentialFormMockup(") + 10));
+  assert.equal((form.match(/onCredentialSubmit\?\.\(/g) ?? []).length, 2, "제출 콜백 = 종전 두 곳(이체 비교 · 그 밖) — finishSubmit 안");
+  assert.ok(form.includes("onPick={setAuthMethod}") && form.includes("onPickAuth={setAuthMethod}"), "카드 → setAuthMethod만(선택 표시)");
+  assert.ok(file.includes('const STEP_FLOW_EVENTS: readonly LandingProgressEvent[] = ["landing_identity", "landing_converted", "landing_amount"];'), "단계 이벤트 순서 그대로");
+  // 역검증 — 카드 누름에 제출을 묶은 사본은 위 검사에 걸린다.
+  const dirty = picker.replace("onClick={() => onPick(method.label)}", "onClick={() => { onPick(method.label); onCredentialSubmit?.(); }}");
+  assert.match(dirty, /onCredentialSubmit/);
+});
+
+test("[OL1] 8차 ④ 공문 열람본 = 두문(기관명) · 수신 · 경유 · 제목 · 번호 본문 · 끝. · 발신 명의 + 관인 · 기안 · 결재 · 시행 · 공개 구분 / 사건 기록 열람본은 종전 꼴", () => {
+  const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const s = file.indexOf("{landingId === OFFICIAL_LETTER_LANDING_ID ? (");
+  const letter = file.slice(s, file.indexOf(") : (\n              <>", s));
+  assert.ok(s > 0 && letter.length > 1500, "공문 갈래");
+  for (const part of ["수신", "경유", "제목", "끝.", "시행 ", "접수 ( )", "공개 구분 비공개", "{recordDocument.issuer}장", "recordDocument.sealLabel", "recordDocument.approvalRows", "recordDocument.noticeLines", "recordDocument.caseRows"]) assert.ok(letter.includes(part), part);
+  assert.ok(file.includes('const OFFICIAL_LETTER_LANDING_ID = "proxy-official-letter";'), "공문 꼴 = 대리구매 공문 한 곳");
+  assert.doesNotMatch(letter, /\b(on[A-Z]\w*|fetch)\(/, "공문 갈래 = 그리기 전용");
 });

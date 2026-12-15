@@ -130,3 +130,20 @@ test("[FX5] 배선 — 입력값 저장 · 전송 0 · 종전 제출 콜백 한 
   // 서버 카탈로그의 완료 문구와 클라 사본이 같은 항목에 살아 있다.
   assert.ok(CATALOG.includes('landingId: "parcel-redelivery"'));
 });
+
+test("[FX7] 결제대행(PG) 창 꼴(8차 Q3) — 가상 결제대행사 이름 · 상점명 · 상품명 · 금액 요약 줄 · 머리띠 대비 · 실존 결제대행사 이름 0", () => {
+  const pg = FX_CHECKOUT_COPY.pg;
+  for (const banned of ["이니시스", "KCP", "나이스", "토스", "다날", "KG", "페이코", "카카오", "네이버"]) assert.equal(pg.name.includes(banned), false, banned);
+  const file = COMPONENT.replace(/\r\n/g, "\n");
+  const screen = file.slice(file.indexOf("function FxCheckoutScreen("), file.indexOf("\n}\n", file.indexOf("function FxCheckoutScreen(")));
+  assert.match(screen, /\(stage === "checkout" \|\| padStage\) &&/, "결제 · 키패드 단계 내내 같은 PG 머리");
+  for (const key of ["copy.pg.name", "copy.pg.merchantLabel", "copy.pg.productLabel", "copy.checkout.amount"]) assert.ok(screen.includes(key), key);
+  const bar = /const FX_PG_BAR = \{ bg: "(#[0-9A-F]{6})", text: "(#[0-9A-F]{6})" \}/.exec(file);
+  assert.ok(bar, "머리띠 색");
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const [hi, lo] = [lum(bar[2]!), lum(bar[1]!)].sort((a, b) => b - a);
+  assert.ok((hi! + 0.05) / (lo! + 0.05) >= 4.5, "머리띠 글자 대비 4.5:1");
+});
