@@ -179,7 +179,11 @@ test("[F1] R2 시작 = 받은 문자 화면 — 받기 전에도 문자 구독 �
   const dial = page.slice(page.indexOf("const handleDialNumber = "), page.indexOf("const handleDialNumber = ") + 400);
   assert.ok(dial.includes("setSmsOverlayOpen(false);") && dial.includes('setLegScreen({ kind: "dialer", digits });'));
   const overlay = read("src/components/InCallSmsOverlay.tsx");
-  assert.ok(overlay.includes("{!noActiveCall && ("), "통화가 없으면 '통화 중' 표시줄을 그리지 않는다");
+  // 7차 — iOS형 알약 · 그 밖 띠 두 갈래 모두 통화가 있을 때만.
+  assert.ok(
+    overlay.includes('{!noActiveCall && skin === "ios" && (') && overlay.includes('{!noActiveCall && skin !== "ios" && ('),
+    "통화가 없으면 '통화 중' 표시줄을 그리지 않는다",
+  );
 });
 
 test("[F4] 진짜 기관 자동 안내 = 방어 성공 안내 · 세션 중 표식 낱말 0(G437)", () => {

@@ -75,16 +75,19 @@ const noSubscribe = () => () => {};
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** 은행 앱 색(가상 은행 · 단일 팔레트 — 실존 은행 브랜드 색을 흉내 내지 않는다). */
+/**
+ * 은행 앱 색(가상 은행 · 단일 팔레트 — 실존 은행 브랜드 색을 흉내 내지 않는다).
+ * 2026-12-15 7차 사용자 결정 ① — 실제 은행 앱 꼴: 흰 머리 + 꺾쇠 · 흰 카드 · 회색 바탕 · 아래 고정 버튼. 색은 특정 은행 색이 아닌 중립 짙은 회청.
+ */
 const APP = {
-  bg: "#F4F6FA",
+  bg: "#F2F4F6",
   card: "#FFFFFF",
-  bar: "#1E3A5F",
-  barText: "#FFFFFF",
-  text: "#111827",
-  sub: "#4B5563",
-  line: "#E5E7EB",
-  primary: "#1E3A5F",
+  bar: "#FFFFFF",
+  barText: "#191F28",
+  text: "#191F28",
+  sub: "#4E5968",
+  line: "#E5E8EB",
+  primary: "#333D4B",
   primaryText: "#FFFFFF",
   error: "#B42318",
   notice: "#EEF2F7",
@@ -179,7 +182,21 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
   const amountWon = wonText(amount);
 
   // 통화 띠(D-35 — 통화가 살아 있다는 증거 · 탭 = 통화 복귀). 문자함과 같은 토큰.
-  const callPill = call ? (
+  // 2026-12-15 7차 — iOS형은 맨 위 초록 알약(실제 iOS 통화 중 표시 꼴) · 그 밖은 종전 띠.
+  const callPill = call && (skin ?? detectedSkin) === "ios" ? (
+    <div className="flex shrink-0 items-center px-4 pb-1" style={{ backgroundColor: APP.bar, paddingTop: "max(6px, env(safe-area-inset-top))" }}>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={COPY.callPill}
+        className="flex h-8 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold tabular-nums"
+        style={{ backgroundColor: CALL_BAR_TOKENS.bg, color: CALL_BAR_TOKENS.text }}
+      >
+        <PhoneIcon name="accept-call" size={14} />
+        <span className="tabular-nums">{call.elapsedLabel}</span>
+      </button>
+    </div>
+  ) : call ? (
     <button
       type="button"
       onClick={onClose}
@@ -193,24 +210,34 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
     </button>
   ) : null;
 
+  // 7차 ① — 흰 머리 · 왼쪽 꺾쇠(뒤로가 없으면 같은 자리 = 닫기) · 가운데 화면 이름 · 오른쪽 닫기. 아래 얇은 선.
   const appBar = (back?: () => void) => (
     <div
-      className="flex h-14 shrink-0 items-center gap-2 px-3"
-      style={{ backgroundColor: APP.bar, color: APP.barText, ...(call ? null : { paddingTop: "env(safe-area-inset-top)" }) }}
+      className="grid h-14 shrink-0 grid-cols-[48px_1fr_auto] items-center px-1"
+      style={{ backgroundColor: APP.bar, color: APP.barText, borderBottom: `1px solid ${APP.line}`, ...(call ? null : { paddingTop: "env(safe-area-inset-top)" }) }}
     >
       {back ? (
         <button type="button" onClick={back} aria-label="뒤로" className="flex h-11 w-11 items-center justify-center">
           <PhoneIcon name="chevron-back" size={24} />
         </button>
       ) : (
-        <span className="w-2" />
+        <span />
       )}
-      <span className="min-w-0 flex-1 truncate text-base font-semibold">{myBankAppName(myBankName, "송금")}</span>
-      {stage !== "done" && (
-        <button type="button" onClick={onClose} className="min-h-[44px] px-3 text-[15px] font-semibold">
+      <span className="min-w-0 truncate text-center text-[17px] font-semibold">{myBankAppName(myBankName, "송금")}</span>
+      {stage !== "done" ? (
+        <button type="button" onClick={onClose} className="min-h-[44px] min-w-[48px] px-3 text-[15px] font-semibold" style={{ color: APP.sub }}>
           {COPY.close}
         </button>
+      ) : (
+        <span className="w-12" />
       )}
+    </div>
+  );
+
+  // 7차 ① — 아래 고정 버튼 자리(실제 은행 앱처럼 화면 맨 아래에 붙는다 · 흰 바탕 위).
+  const bottomBar = (children: React.ReactNode) => (
+    <div className="sticky bottom-0 -mx-5 -mb-6 mt-auto flex self-stretch flex-col gap-2 px-5 pb-6 pt-3" style={{ backgroundColor: APP.bg }}>
+      {children}
     </div>
   );
 
@@ -270,10 +297,7 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
           <p role="note" className="rounded-[12px] px-4 py-3 text-[14px] leading-relaxed" style={{ backgroundColor: APP.notice, color: APP.sub }}>
             {COPY.recipientNote}
           </p>
-          <div className="mt-auto flex flex-col gap-2">
-            {primaryButton(COPY.next, () => go("next"))}
-            {secondaryButton(COPY.cancel, onClose)}
-          </div>
+          {bottomBar(<>{primaryButton(COPY.next, () => go("next"))}{secondaryButton(COPY.cancel, onClose)}</>)}
         </div>
       </>
     );
@@ -315,7 +339,7 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
             {TRANSFER_LIMIT_NOTE}
           </p>
           {errorLine}
-          <div className="mt-auto">{primaryButton(COPY.next, submitAmount)}</div>
+          {bottomBar(primaryButton(COPY.next, submitAmount))}
         </div>
       </>
     );
@@ -346,10 +370,7 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
           <p role="note" className="rounded-[12px] px-4 py-3 text-[14px] leading-relaxed" style={{ backgroundColor: APP.notice, color: APP.sub }}>
             {COPY.confirmCaution}
           </p>
-          <div className="mt-auto flex flex-col gap-2">
-            {primaryButton(COPY.authButton, () => setSheet("auth"))}
-            {secondaryButton(COPY.cancel, () => go("cancel"))}
-          </div>
+          {bottomBar(<>{primaryButton(COPY.authButton, () => setSheet("auth"))}{secondaryButton(COPY.cancel, () => go("cancel"))}</>)}
         </div>
       </>
     );
@@ -383,7 +404,7 @@ export default function BankAppOverlay({ call, myBankName, balance, singleAccoun
               </div>
             ))}
           </dl>
-          <div className="mt-auto w-full">{primaryButton(COPY.doneButton, onClose)}</div>
+          {bottomBar(primaryButton(COPY.doneButton, onClose))}
         </div>
       </>
     );

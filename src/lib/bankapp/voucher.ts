@@ -6,7 +6,7 @@
 // |---|---|
 // | 상품권 · 판매처 | 가상명 "다솜 문화상품권" · "한올기프트"(서버 `functions/src/scenarios/mockScreens.ts` `voucher-purchase` 문구와 같은 글자 — 웹 검색 2026-11-07 겹침 0) |
 // | 권종 · 수량 | 아래 `VOUCHER_DENOMINATIONS` 중 하나 × 1~`VOUCHER_MAX_QUANTITY`장 · 1회 구매 한도 `VOUCHER_PURCHASE_LIMIT`(⚠️ 판단값 — 실제 판매처 한도는 미확인) |
-// | 핀 번호 | 12자리 4-4-4(실제 문화상품권 핀 16 · 18자리와 다른 형식 — 추정 · 공개 안내 기준) · 세션 열쇠 + 장 번호의 해시(결정적 · 난수 0) |
+// | 핀 번호 | 16자리 4-4-4-4(2026-12-15 7차 사용자 결정 ⑤ — 실제 모바일 상품권 핀 꼴. 종전 12자리. 리포트 영향 0: 낭독된 핀은 12 · 16자리 모두 서버 `maskPII`가 같은 [계좌]로 가린다) · 세션 열쇠 + 장 번호의 해시(결정적 · 난수 0) |
 // | 저장 · 전송 | 핀 · 권종 · 수량은 이 모듈의 메모리 표와 화면 state를 벗어나지 않는다(G138 — 네트워크 · 저장소 0 · 간편 비밀번호 키패드와 같은 원칙). 기록은 "결제했다"는 사실 하나 |
 // | 다시 열기 | 같은 세션 · 같은 화면이면 마지막 구매 내역(핀 카드)을 다시 보여 준다(탭을 닫으면 사라진다) — 통화하며 문자함을 오가도 번호를 다시 볼 수 있게 |
 
@@ -62,10 +62,10 @@ function isTrivialGroup(group: string): boolean {
   return steps.every((s) => s === 1) || steps.every((s) => s === -1);
 }
 
-/** 핀 번호 1장(12자리 4-4-4 · 결정적). `seed` = 세션 열쇠 · `serial` = 그 세션의 몇 번째 장인가. */
+/** 핀 번호 1장(16자리 4-4-4-4 · 결정적). `seed` = 세션 열쇠 · `serial` = 그 세션의 몇 번째 장인가. */
 export function voucherPinFor(seed: string, serial: number): string {
   const groups: string[] = [];
-  for (let g = 0; g < 3; g += 1) {
+  for (let g = 0; g < 4; g += 1) {
     for (let salt = 0; ; salt += 1) {
       const group = String(fnv1a(`voucher-pin:${seed}:${serial}:${g}:${salt}`) % 10_000).padStart(4, "0");
       if (!isTrivialGroup(group)) {

@@ -1,7 +1,7 @@
 // ⭐ 2026-11-07(Edge 시험 판 12 — 검찰 고급 상품권형 앱 밖 구매 요구 · 사용자 결정 "앱 안 화면 추가") — 앱 안 상품권 구매 화면의 고정 단언.
 // | # | 고정하는 것 |
 // |---|---|
-// | VC1 | 핀 = 12자리 4-4-4(실제 문화상품권 16 · 18자리와 다른 형식) · 결정적 · 한 숫자 반복 · 연속 묶음 0 · 세션 · 장 번호마다 다르다 |
+// | VC1 | 핀 = 16자리 4-4-4-4(7차 결정 ⑤ — 실제 모바일 상품권 꼴) · 결정적 · 한 숫자 반복 · 연속 묶음 0 · 세션 · 장 번호마다 다르다 |
 // | VC2 | 권종 · 수량 · 1회 한도 판정 |
 // | VC3 | 저장 · 전송 0 — `voucher.ts` · `VoucherPurchaseMockup`에 네트워크 · 저장소 호출 0 · 완료 콜백 무인자(핀 · 권종 · 수량이 서버로 가지 않는다) |
 // | VC4 | 가상명 — 서버 카탈로그 `voucher-purchase`와 같은 상품권 · 판매처 이름 · 화면 문구에 '모의 · 훈련' 0(G437) |
@@ -35,13 +35,13 @@ function voucherComponentSource(): string {
   return LANDING_SOURCE.slice(start, end);
 }
 
-test("[VC1] 핀은 12자리 4-4-4 · 결정적 · 뻔한 묶음 0 · 세션과 장마다 다르다", () => {
+test("[VC1] 핀은 16자리 4-4-4-4 · 결정적 · 뻔한 묶음 0 · 세션과 장마다 다르다", () => {
   const seen = new Set<string>();
   for (let s = 0; s < 40; s += 1) {
     for (let serial = 0; serial < 5; serial += 1) {
       const pin = voucherPinFor(`session-${s}`, serial);
-      assert.match(pin, /^\d{4}-\d{4}-\d{4}$/, pin);
-      assert.equal(pin.replace(/-/g, "").length, 12, "실제 문화상품권 핀(16 · 18자리)과 다른 12자리");
+      assert.match(pin, /^\d{4}-\d{4}-\d{4}-\d{4}$/, pin);
+      assert.equal(pin.replace(/-/g, "").length, 16, "7차 결정 ⑤ — 16자리");
       assert.equal(voucherPinFor(`session-${s}`, serial), pin, "같은 세션 · 같은 장이면 같은 핀");
       for (const group of pin.split("-")) {
         assert.doesNotMatch(group, /^(\d)\1{3}$/, `한 숫자 반복 묶음: ${pin}`);
