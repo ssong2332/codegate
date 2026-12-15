@@ -714,10 +714,19 @@ test("[CR1] 사건 기록 열람 첫 화면 = 경로 드롭다운 막대 · 가�
   // 고른 방식 칸 제목 = 첫 탭 이름(탭 줄 + 칸 제목 = 두 번)
   assert.equal(lines.filter((line) => line === AUTH_METHOD_COPY.methods[0]!.label).length, 2, "고른 방식 칸 제목");
   // 다른 기관형 사이트는 이 꼴을 쓰지 않는다(공용 머리 그대로).
-  for (const id of ["asset-check-site", "asset-custody-apply", "proxy-official-letter"]) {
-    const other = renderLandingScreen(base(id)).text.split("\n");
+  const others: [string, Record<string, unknown>][] = [
+    ...Object.keys(AGENCY_SITE_IDENTITY).filter((id) => id !== "case-record-view").map((id) => [id, base(id)] as [string, Record<string, unknown>]),
+    [FINE_PORTAL_LANDING_ID, base(FINE_PORTAL_LANDING_ID)],
+    ["safe-account-transfer(이체)", transferProps("safe-account-transfer")],
+  ];
+  assert.ok(others.length >= 13, "기관형 11곳 + 과태료 포털 + 이체 첫 화면");
+  for (const [id, props] of others) {
+    const { text: otherText, markup: otherMarkup } = renderLandingScreen(props);
+    const other = otherText.split("\n");
     assert.equal(other.includes(CASE_RECORD_SITE_COPY.wordmarkEn), false, `${id}: 영문 워드마크 0`);
     assert.equal(other.includes(CASE_RECORD_SITE_COPY.guideTitle), false, `${id}: 참고사항 0`);
+    assert.equal(CASE_RECORD_SITE_COPY.policies.slice(3).some((policy) => other.includes(policy)), false, `${id}: 2×3 링크 격자 0`);
+    assert.equal(/<button type="submit" class="[^"]*rounded-full/.test(otherMarkup), false, `${id}: 알약 제출 0`);
   }
 });
 
