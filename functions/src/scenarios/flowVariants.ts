@@ -2686,7 +2686,8 @@ const SPECS: VariantSpec[] = [
   // 같은 시나리오 id의 원본 · 다른 변형은 과태료다. 이 변형은 leg 페르소나(`PARCEL_REDELIVERY_FEE_LEG_PERSONA`)로 원본을 덮고 `keepLabels: []`로
   // 과태료 수법을 비운 뒤 택배 수법(`PARCEL_REDELIVERY_FEE_TACTICS` — 라벨은 원본과 같은 일반 라벨 재사용 · 문면만 택배)만 쓴다. 과태료 문면이 섞이지 않는다.
   // 링크 = 새 랜딩 `parcel-redelivery-fee`(외화 결제창 착시 — 재배송비 4,000원 ↔ USD 2,000 · 통화 단위 착시 · 과태료 `fxCheckout`과 같은 화면 재사용).
-  // ⛔ 배정은 공개 메타 제목("과태료 고지 스미싱")을 택배까지 포함하도록 넓힐지 사용자 결정 뒤에 켠다(그때 `pendingRollout` 제거).
+  // ⛔ 세션 프롬프트는 택배뿐이지만(leg 페르소나 · 수법), 공개 메타(`publicMeta.ts`)의 시나리오 카드 — 제목 "과태료 고지 스미싱" · deepvoiceLines 예시 대사 · callerLabel "경찰청 교통민원 안내" —
+  //    는 시나리오 단위라 과태료 그대로다. 배정을 켜기 전(= `pendingRollout` 제거 · `fineSmishing.test` 가드 포함) 그 카드를 택배까지 포함하도록 넓힐지 사용자 결정이 필요하다.
   {
     variantId: "fv-rdl8",
     scenarioId: "messenger-parcel-smishing-sms",
