@@ -56,6 +56,7 @@ import {
   FINE_PORTAL_LANDING_ID,
   FINE_PORTAL_SKIN,
   FINE_PORTAL_TOKENS,
+  CASE_RECORD_PORTAL,
   finePortalPalette,
   // ⭐ 2026-12-15 8차 판정표 AI — 기관형 사이트 정체성.
   agencyIdentityFor,
@@ -80,6 +81,7 @@ import {
   FINE_PORTAL_COPY,
   COIN_TRANSFER_COPY,
   AUTH_METHOD_COPY,
+  CASE_RECORD_SITE_COPY,
   coinQuantityText,
   type AgencySiteCopy,
 } from "../lib/landing/guideCopy";
@@ -1570,32 +1572,109 @@ function SiteMark({ skin }: { skin: SiteSkin }) {
  */
 const GOV_BANNER = { line: "이 누리집은 공식 전자정부 누리집입니다.", bg: "#F1F3F6", text: "#3F4651" } as const;
 
-/** 가상 엠블럼 — 선 · 면 도형만(태극 · 무궁화 · 저울 · 실제 휘장 0). */
+/** 9차 — 엠블럼 포인트 금색(모든 사이트 공통 · 작은 면 하나). */
+const EMBLEM_GOLD = "#E3B341";
+const EMBLEM_SHIELD_IDS: ReadonlySet<AgencyEmblem> = new Set<AgencyEmblem>(["book", "bridge", "shieldKey"]);
+
+/**
+ * 가상 휘장 — 기관 마크의 구조(원 · 방패 틀 · 이중 테 · 대칭 · 2~3색)만 빌리고 모티프는 사이트마다 다르다(9차 · 2026-12-15).
+ * ⛔ 태극(한 원 안 청홍 맞물림) · 무궁화(5잎 꽃) · 봉황 · 참수리(날개 편 새) · 저울 · 원+물결 · 실제 휘장 · 글자 0.
+ */
 function AgencyEmblemMark({ emblem, color }: { emblem: AgencyEmblem; color: string }) {
+  const w = "#FFFFFF";
+  const line = { fill: "none", stroke: w, strokeWidth: 2.4, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const shield = EMBLEM_SHIELD_IDS.has(emblem);
   return (
-    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" className="shrink-0">
-      {emblem === "star" && (
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 40 40" className="shrink-0">
+      {shield ? (
         <>
-          <circle cx="16" cy="16" r="14.5" fill="none" stroke={color} strokeWidth="2" />
-          <path d="M16 6.5l2.6 6.2 6.6.5-5 4.3 1.6 6.5L16 20.5l-5.8 3.5 1.6-6.5-5-4.3 6.6-.5z" fill={color} />
+          <path d="M20 1.5L36 7v12c0 9.5-7 16.5-16 19.5C11 35.5 4 28.5 4 19V7z" fill={color} />
+          <path d="M20 4.6L33 9.2V19c0 7.8-5.6 13.6-13 16.3C12.6 32.6 7 26.8 7 19V9.2z" fill="none" stroke={w} strokeWidth="1.1" />
+        </>
+      ) : (
+        <>
+          <circle cx="20" cy="20" r="19" fill={color} />
+          <circle cx="20" cy="20" r="16.2" fill="none" stroke={w} strokeWidth="1.1" />
         </>
       )}
-      {emblem === "diamond" && (
+      {emblem === "book" && (
         <>
-          <rect x="7" y="7" width="13" height="13" rx="1.5" transform="rotate(45 13.5 13.5)" fill={color} />
-          <rect x="12" y="12" width="13" height="13" rx="1.5" transform="rotate(45 18.5 18.5)" fill="none" stroke={color} strokeWidth="2" />
+          <path d="M9.5 15c4-1.6 7.6-1 10.5 1.2v12.3c-2.9-2-6.5-2.6-10.5-1.2z" fill={w} />
+          <path d="M30.5 15c-4-1.6-7.6-1-10.5 1.2v12.3c2.9-2 6.5-2.6 10.5-1.2z" fill={w} />
+          <circle cx="20" cy="10.5" r="2.4" fill={EMBLEM_GOLD} />
         </>
       )}
-      {emblem === "hex" && (
+      {emblem === "pillars" && (
         <>
-          <path d="M16 2.5l11.7 6.75v13.5L16 29.5 4.3 22.75V9.25z" fill="none" stroke={color} strokeWidth="2.2" />
-          <circle cx="16" cy="16" r="5" fill={color} />
+          <path d="M10.5 16L20 10l9.5 6z" fill={w} />
+          <rect x="12.5" y="17.5" width="3" height="9" fill={w} />
+          <rect x="18.5" y="17.5" width="3" height="9" fill={w} />
+          <rect x="24.5" y="17.5" width="3" height="9" fill={w} />
+          <rect x="10.5" y="27.5" width="19" height="2.4" fill={EMBLEM_GOLD} />
         </>
       )}
-      {emblem === "wave" && (
+      {emblem === "peaks" && (
         <>
-          <circle cx="16" cy="16" r="15" fill={color} />
-          <path d="M6 14c3-3 6-3 10 0s7 3 10 0M6 20c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M8.5 27L16 15.5l4 5.5 4.5-7L31.5 27z" fill={w} />
+          <rect x="10.5" y="28.6" width="19" height="2.2" rx="1" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "sunrise" && (
+        <>
+          <path d="M13.5 23a6.5 6.5 0 0 1 13 0z" fill={EMBLEM_GOLD} />
+          <path d="M9.5 23h21M12.5 27h15M15.5 31h9" {...line} />
+        </>
+      )}
+      {emblem === "gate" && (
+        <>
+          <path d="M13 29.5V19a7 7 0 0 1 14 0v10.5" {...line} />
+          <path d="M10.5 29.5h19" {...line} />
+          <rect x="15.5" y="21.5" width="9" height="2.4" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "embrace" && (
+        <>
+          <path d="M10.5 16.5c0 7.5 4.2 12 9.5 12s9.5-4.5 9.5-12" {...line} />
+          <path d="M8.5 16.5h4M27.5 16.5h4" {...line} />
+          <circle cx="20" cy="19.5" r="4" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "wreath" && (
+        <>
+          <path d="M17 30c-5-1.5-8-6.5-7.5-13" {...line} strokeWidth={1.6} />
+          <path d="M23 30c5-1.5 8-6.5 7.5-13" {...line} strokeWidth={1.6} />
+          {[[11.6, 26, -50], [9.8, 21, -20], [10, 15.8, 10], [28.4, 26, 50], [30.2, 21, 20], [30, 15.8, -10]].map(([x, y, r]) => (
+            <ellipse key={`${x}-${y}`} cx={x} cy={y} rx="2.1" ry="3.6" transform={`rotate(${r} ${x} ${y})`} fill={w} />
+          ))}
+          <circle cx="20" cy="19" r="3.6" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "links" && (
+        <>
+          <rect x="8.5" y="16.5" width="13.5" height="7" rx="3.5" {...line} transform="rotate(-35 20 20)" />
+          <rect x="18" y="16.5" width="13.5" height="7" rx="3.5" {...line} transform="rotate(-35 20 20)" />
+          <rect x="17.5" y="28.5" width="5" height="2.2" rx="1" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "bridge" && (
+        <>
+          <path d="M10.5 24Q20 6 29.5 24" {...line} />
+          <path d="M8.5 24h23M15 18.5V24M20 15.2V24M25 18.5V24" {...line} strokeWidth={1.8} />
+          <path d="M12.5 29h15" fill="none" stroke={EMBLEM_GOLD} strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      )}
+      {emblem === "sprout" && (
+        <>
+          <path d="M20 29V17" {...line} />
+          <path d="M20 21c-1-4-4-6-8-6 0 4 3 7 8 6z" fill={w} />
+          <path d="M20 18c1-4 4-6 8-6 0 4-3 7-8 6z" fill={w} />
+          <rect x="12" y="28.5" width="16" height="2.2" rx="1" fill={EMBLEM_GOLD} />
+        </>
+      )}
+      {emblem === "shieldKey" && (
+        <>
+          <circle cx="20" cy="17.5" r="3.6" fill={EMBLEM_GOLD} />
+          <path d="M18.4 20h3.2l1 7h-5.2z" fill={EMBLEM_GOLD} />
         </>
       )}
     </svg>
@@ -3755,7 +3834,10 @@ function CredentialFormMockup({
     </p>
   );
   const issuerBar = site ? (
-    agencyLike ? (
+    agencyLike && landingId === CASE_RECORD_LANDING_ID && agencyIdentity && agencyCopy ? (
+      // 10차 — 사건 기록 열람은 첫 화면과 같은 포털 머리(제출 뒤 열람본도).
+      <CaseRecordHeader identity={agencyIdentity} name={issuerNameOf(copy.issuerLabel)} />
+    ) : agencyLike ? (
       <AgencySiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} copy={agencyCopy} activeStep={submitted ? 1 : 0} identity={agencyIdentity ?? agencyIdentityFor(landingId, site.id === "agency" ? "agency" : "agency-transfer")} />
     ) : sendPage ? (
       <SendSiteHeader skin={site} name={issuerNameOf(copy.issuerLabel)} />
@@ -3885,6 +3967,33 @@ function CredentialFormMockup({
         footer={siteOwnFooter}
         copyright={issuerMark}
         authMethod={authMethod}
+        onPickAuth={setAuthMethod}
+      />
+    );
+  }
+
+  // ⭐ 2026-12-15 10차 시범 — 사건 기록 열람 첫 화면만 전용 포털 꼴(`CaseRecordSite` — 실제 형사사법 포털 사건조회 · 로그인 화면 대조).
+  // 제출 뒤 열람본은 아래 종전 분기 그대로. 값 · 검증 · 제출은 이 컴포넌트의 것을 넘기기만 한다(G138).
+  if (landingId === CASE_RECORD_LANDING_ID && !submitted && site && agencyIdentity && agencyCopy) {
+    return (
+      <CaseRecordSite
+        site={site}
+        identity={agencyIdentity}
+        name={issuerNameOf(copy.issuerLabel)}
+        headline={screen.headline}
+        bodyLines={screen.bodyLines}
+        fields={screen.fields ?? []}
+        actionLabel={screen.actionLabel}
+        values={values}
+        errors={errors}
+        page={page}
+        onFieldChange={(field, raw) => {
+          const next = field.format ? sanitizeIdentityInput(field.format, raw) : raw;
+          setValues((current) => ({ ...current, [field.label]: next }));
+          if (errors[field.label]) setErrors((current) => ({ ...current, [field.label]: "" }));
+        }}
+        onSubmit={handleSubmit}
+        copyright={issuerMark}
         onPickAuth={setAuthMethod}
       />
     );
@@ -4790,6 +4899,333 @@ function FinePortalSite({
         <p className="text-[13px] font-bold">{name}</p>
         {footerValues && footerLines(footerValues).map((line) => <p key={line}>{line}</p>)}
         <p>{copyright}</p>
+      </footer>
+    </div>
+  );
+}
+
+/** 10차 시범 — 전용 포털 화면을 쓰는 사건 기록 열람 랜딩(정확 일치 R8). */
+const CASE_RECORD_LANDING_ID = "case-record-view";
+
+/** 10차 — 인증 카드의 큰 선 그림(실제 포털 카드 그림 자리 · 실측 64×49 / 49×49). 실제 그림 · 표장 · 상표 0 · 장식(aria-hidden). */
+function CaseRecordMethodArt({ index }: { index: number }) {
+  const c = CASE_RECORD_PORTAL.blue;
+  const s = { fill: "none", stroke: c, strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const tint = "#E8F3FA";
+  if (index === 0) {
+    return (
+      <svg aria-hidden="true" width="64" height="49" viewBox="0 0 64 49">
+        <rect x="7" y="2" width="50" height="35" rx="3" {...s} fill={tint} />
+        <path d="M1 41h62l-3 5H4z" {...s} />
+        <circle cx="32" cy="14" r="6" {...s} fill="#FFFFFF" />
+        <path d="M27.5 13.5a4.5 4.5 0 0 1 9 0M28.5 17.5h7" {...s} />
+        <rect x="18" y="24" width="28" height="7" rx="1.5" {...s} fill="#FFFFFF" />
+        <path d="M23 27.5h.01M28 27.5h.01M33 27.5h.01" {...s} strokeWidth={2.6} />
+      </svg>
+    );
+  }
+  if (index === 1) {
+    return (
+      <svg aria-hidden="true" width="49" height="49" viewBox="0 0 49 49">
+        <path d="M24.5 2L45 9v14c0 11-8.5 20-20.5 24C12.5 43 4 34 4 23V9z" {...s} fill={tint} />
+        <circle cx="24.5" cy="16" r="3.2" {...s} fill="#FFFFFF" />
+        <path d="M24.5 19.5V35M24.5 28h4M24.5 32.5h3M12 17l8 6M37 17l-8 6M14 30l7-4M35 30l-7-4" {...s} />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" width="49" height="49" viewBox="0 0 49 49">
+      <path d="M9 2h24l8 8v37H9z" {...s} fill={tint} />
+      <path d="M33 2v8h8M15 12h12M15 17h20M15 22h20" {...s} />
+      <circle cx="25" cy="33" r="6" {...s} fill="#FFFFFF" />
+      <path d="M25 30l1 2h2l-1.6 1.3.6 2-2-1.2-2 1.2.6-2L22 32h2z" {...s} strokeWidth={1.2} />
+    </svg>
+  );
+}
+
+/** 10차 — 워드마크(가상 휘장 · 이름 한 줄 텍스트 노드 · 가상 영문 줄). 머리 · 꼬리말 공용. */
+function CaseRecordWordmark({ identity, name }: { identity: AgencySiteIdentity; name: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center [&>svg]:h-6 [&>svg]:w-6">
+        <AgencyEmblemMark emblem={identity.emblem} color={identity.accent} />
+      </span>
+      <span className="flex min-w-0 flex-col leading-none">
+        <span className="truncate text-[16px] font-extrabold tracking-[-0.04em]" style={{ color: identity.accent }}>
+          {name}
+        </span>
+        <span aria-hidden="true" className="mt-0.5 text-[7px] font-bold tracking-[0.1em]" style={{ color: CASE_RECORD_PORTAL.muted }}>
+          {CASE_RECORD_SITE_COPY.wordmarkEn}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * 10차 — 사건 기록 열람 머리(첫 화면 · 실명 확인 · 제출 뒤 열람본 공용): 공식 배너 28px → 가운데 워드마크 + 오른쪽 로그인 화살표 · 전체메뉴(49px) →
+ * 경로 막대(집 칸 43px | 메뉴 ⌄ | 현재 화면 ⌄ · 42px · 회색 선). 실제 포털 실측 치수. 아이콘 · 경로는 장식(누름 0).
+ */
+function CaseRecordHeader({ identity, name }: { identity: AgencySiteIdentity; name: string }) {
+  const p = CASE_RECORD_PORTAL;
+  const c = CASE_RECORD_SITE_COPY;
+  const chevron = (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" className="shrink-0" fill="none" stroke={p.text} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 9l7 7 7-7" />
+    </svg>
+  );
+  return (
+    <div className="shrink-0" style={{ backgroundColor: p.white }}>
+      <p className="flex h-7 items-center justify-center gap-1.5 text-[13px]" style={{ color: p.text }}>
+        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${identity.accent}` }} />
+        {GOV_BANNER.line}
+      </p>
+      <div className="relative flex h-[49px] items-center justify-center px-14">
+        <CaseRecordWordmark identity={identity} name={name} />
+        <span className="absolute right-3.5 flex items-center gap-3">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={p.text} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 7l5 5-5 5M14 12H2M14 3h7v18h-7" />
+          </svg>
+          <svg aria-hidden="true" width="28" height="24" viewBox="0 0 28 24" fill="none" stroke={p.text} strokeWidth="2.8" strokeLinecap="round">
+            <path d="M2 4h24M2 12h24M2 20h24" />
+          </svg>
+        </span>
+      </div>
+      <div className="flex h-[42px] items-stretch text-[13px]" style={{ borderTop: `1px solid ${p.line}`, borderBottom: `1px solid ${p.line}`, color: p.text }}>
+        <span className="flex w-[43px] shrink-0 items-center justify-center" style={{ borderRight: `1px solid ${p.line}` }}>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill={p.text}>
+            <path d="M12 2.5l10 9h-3v9.5h-5v-6.5h-4V21H5v-9.5H2z" />
+          </svg>
+          <span className="sr-only">홈</span>
+        </span>
+        <span className="flex min-w-0 flex-1 items-center justify-between gap-1 pl-2 pr-2.5" style={{ borderRight: `1px solid ${p.line}` }}>
+          <span className="truncate">{c.pathMenu}</span>
+          {chevron}
+        </span>
+        <span className="flex min-w-0 flex-1 items-center justify-between gap-1 pl-2 pr-2.5">
+          <span className="truncate">{c.pageTitle}</span>
+          {chevron}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** 10차 — 실제 포털 파랑 알약(실측: 높이 35 · 폭 140 · 모서리 14 · 글자 11.2px). `as`로 누름 단추 · 제출 단추 · 장식을 가른다. */
+const CASE_PILL_CLASS = "inline-flex items-center justify-center gap-1 rounded-[14px] px-4 text-[12px] font-medium";
+
+/**
+ * ⭐ 2026-12-15 10차 시범(2차 — 사용자 결정 "실제 사건조회와 최대한 같게") — 사건 기록 열람(`case-record-view`) 전용 포털 화면.
+ * 실제 형사사법 포털 사건조회(390px 직접 캡처 · 계산 스타일 실측 — docs/research/case-record-real-screens-2026-12.md)의 배치 · 크기 · 색 · 간격:
+ * 머리 → 가운데 큰 제목(21px) → 안내 상자(회색 테 · 파랑 알약) → 인증 카드 3장 세로(제목 · 큰 선 그림 · 설명 · 파랑 알약) → ⓘ 참고사항(파란 줄 · 회색 알약)
+ * → 꼬리말(3열 × 2행 링크 격자 · 워드마크 · 주소 · 민원전화 · ⓒ).
+ * 카드 알약을 누르면 같은 화면 안 다음 단계 = 실명 확인 상자(본인 확인 칸 · 제출). 첫 화면에는 입력 칸이 없다(실제와 같음).
+ * ⛔ 상태 · 검증 · 제출은 부모(`CredentialFormMockup`)의 것을 받기만 한다 — 값을 저장 · 전송하지 않는다(G138 · G255). 단계 전환은 이 컴포넌트 state 하나(콜백 0).
+ * ⚠️ 사이트 이름은 **한 줄 텍스트 노드**(렌더 게이트 [T190]).
+ */
+function CaseRecordSite({
+  site,
+  identity,
+  name,
+  headline,
+  bodyLines,
+  fields,
+  actionLabel,
+  values,
+  errors,
+  page,
+  onFieldChange,
+  onSubmit,
+  copyright,
+  onPickAuth,
+}: {
+  site: SiteSkin;
+  identity: AgencySiteIdentity;
+  name: string;
+  headline: string;
+  bodyLines: string[];
+  fields: CredentialFieldCopy[];
+  actionLabel: string;
+  values: Record<string, string>;
+  errors: Record<string, string>;
+  page: { [K in keyof typeof LANDING_PAGE_TOKENS]: string };
+  onFieldChange: (field: CredentialFieldCopy, raw: string) => void;
+  onSubmit: (event: React.FormEvent) => void;
+  copyright: ReactNode;
+  onPickAuth: (label: string) => void;
+}) {
+  const p = CASE_RECORD_PORTAL;
+  const c = CASE_RECORD_SITE_COPY;
+  // 카드 알약 → 실명 확인 단계(-1 = 카드 화면). 화면 state만(콜백 · 저장 0).
+  const [picked, setPicked] = useState(-1);
+  // 단계가 바뀌면 화면 맨 위부터(카드 알약이 접힌 아래라 스크롤 위치가 남으면 다음 단계가 중간부터 보인다 — 과태료 포털과 같은 처리).
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let scroller = rootRef.current?.parentElement ?? null;
+    while (scroller && !(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight)) scroller = scroller.parentElement;
+    if (scroller) scroller.scrollTop = 0;
+  }, [picked]);
+  const method = picked >= 0 ? c.methods[picked] : undefined;
+  return (
+    <div ref={rootRef} className="flex min-h-full flex-col" style={{ backgroundColor: site.pageBg, color: p.text }}>
+      <CaseRecordHeader identity={identity} name={name} />
+      <div className="flex flex-col px-3.5 pb-[35px]">
+        <p className="flex h-[50px] items-center justify-center pt-[15px] text-[21px] font-bold tracking-[-0.02em]" style={{ color: p.text }}>
+          {c.pageTitle}
+        </p>
+        {/* 안내 상자 — 회색 테 · 서버 고지 문구 · 가운데 파랑 알약(실측: 테 #E1E1E1 · 안쪽 여백 11px · 글자 13.2px / 19.8px). 알약은 장식. */}
+        <div role="note" className="mt-5 flex flex-col gap-0 border px-3 pb-3 pt-3 text-[13.2px] leading-[19.8px]" style={{ borderColor: p.line }}>
+          <h1 className="font-normal [word-break:keep-all]" style={{ color: p.text }}>
+            {headline}
+          </h1>
+          {bodyLines.map((line) => (
+            <p key={line} className="[word-break:keep-all]">
+              {line}
+            </p>
+          ))}
+          <span aria-hidden="true" className={`${CASE_PILL_CLASS} mt-0.5 h-[30px] self-center`} style={{ backgroundColor: p.blue, color: p.white }}>
+            {c.noticePill}
+            <svg width="18" height="10" viewBox="0 0 18 10" fill="none" stroke={p.white} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M1 5h15M12 1l4 4-4 4" />
+            </svg>
+          </span>
+        </div>
+        {method ? (
+          // 실명 확인 상자 — 고른 카드 제목 · 같은 큰 선 그림 · 본인 확인 칸 · 파랑 알약 제출(부모 handleSubmit 그대로) · 회색 알약 이전으로.
+          <form onSubmit={onSubmit} className="mt-5 flex flex-col gap-3.5 border px-3.5 pb-7 pt-3.5" style={{ borderColor: p.line }}>
+            <div className="flex flex-col items-center gap-2.5 text-center">
+              <p className="text-[16px] font-semibold">
+                {method.title} {c.verifyTitle}
+              </p>
+              <CaseRecordMethodArt index={picked} />
+              <p className="text-[13.2px] leading-[16.8px] [word-break:keep-all]">{c.verifyLead}</p>
+            </div>
+            {fields.map((field) => {
+              const error = errors[field.label];
+              const hint = field.format ? identityHint(field.format, values[field.label] ?? "") : undefined;
+              const noteId = `case-note-${field.label}`;
+              return (
+                <label key={field.label} className="flex flex-col gap-1.5 text-[13.2px] font-bold">
+                  {field.label}
+                  <IdentityBox masked={field.format === "birthdate"} error={Boolean(error)} page={{ ...page, inputBorder: p.inputBorder, inputBg: p.white, inputText: p.text }} radius={4}>
+                    <input
+                      type="text"
+                      // 글자 수 상한 속성은 두지 않는다 — D-93 게이트가 그 속성을 공용 폼 한 곳으로 묶는다. 길이는 부모 `onFieldChange`의 정리 함수가 자른다.
+                      inputMode={field.format === "mobile" ? "tel" : field.format === "birthdate" ? "numeric" : field.inputMode}
+                      autoComplete="off"
+                      value={values[field.label] ?? ""}
+                      onChange={(event) => onFieldChange(field, event.target.value)}
+                      placeholder={field.format === "birthdate" ? BIRTHDATE_PLACEHOLDER : field.placeholder}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error || hint ? noteId : undefined}
+                      className={
+                        field.format === "birthdate"
+                          ? "min-h-[46px] w-[8.6ch] bg-transparent text-[16px] font-normal tracking-[0.06em] outline-none"
+                          : "min-h-[48px] border px-3 text-[16px] font-normal outline-none focus:border-2"
+                      }
+                      style={
+                        field.format === "birthdate"
+                          ? { color: p.text }
+                          : { borderColor: error ? page.errorText : p.inputBorder, backgroundColor: p.white, color: p.text, borderRadius: 4 }
+                      }
+                    />
+                  </IdentityBox>
+                  {error ? (
+                    <span id={noteId} role="alert" className="text-[13px] font-normal" style={{ color: page.errorText }}>
+                      {error}
+                    </span>
+                  ) : hint ? (
+                    <span id={noteId} className="text-[13px] font-semibold" style={{ color: p.blue }}>
+                      {hint}
+                    </span>
+                  ) : null}
+                </label>
+              );
+            })}
+            <div className="mt-2 flex justify-center gap-2">
+              <button type="button" onClick={() => setPicked(-1)} className={`${CASE_PILL_CLASS} h-[35px] w-[100px]`} style={{ backgroundColor: p.grayPill, color: p.white }}>
+                {c.verifyBack}
+              </button>
+              <button type="submit" className={`${CASE_PILL_CLASS} h-[35px] w-[140px]`} style={{ backgroundColor: p.blue, color: p.white }}>
+                {actionLabel}
+              </button>
+            </div>
+          </form>
+        ) : (
+          // 인증 카드 3장 세로(실측: 테 #E1E1E1 · 안쪽 여백 14 · 카드 사이 14 · 제목 16px · 그림 · 설명 13.2px / 16.8px · 알약 아래 29).
+          <ul className="mt-5 flex flex-col gap-3.5">
+            {c.methods.map((item, index) => (
+              <li key={item.title} className="flex min-h-[300px] flex-col items-center border px-3.5 pb-[29px] pt-3.5 text-center" style={{ borderColor: p.line }}>
+                <p className="text-[16px] font-semibold leading-[22.5px]">{item.title}</p>
+                <span className="mt-[11px] flex h-[49px] items-center">
+                  <CaseRecordMethodArt index={index} />
+                </span>
+                <span className="mt-6 flex flex-col gap-4 text-[13.2px] leading-[16.8px] [word-break:keep-all]">
+                  {item.lines.map((line) => (
+                    <span key={line}>{line}</span>
+                  ))}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPickAuth(item.title);
+                    setPicked(index);
+                  }}
+                  className={`${CASE_PILL_CLASS} mt-auto h-[35px] w-[140px]`}
+                  style={{ backgroundColor: p.blue, color: p.white }}
+                >
+                  {item.button}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {/* ⓘ 참고사항(실측: 테 · 안쪽 여백 14 · 제목 12px 굵게 · 목록 10.7px / 14.5px · 파란 줄 들여쓰기 · 회색 알약). 장식 글자. */}
+        <div className="mt-5 flex flex-col gap-1.5 border px-3.5 py-3.5" style={{ borderColor: p.line }}>
+          <p className="flex items-center gap-1.5 text-[12px] font-bold">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={p.text} strokeWidth="2.4" strokeLinecap="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 11v6M12 7v.5" />
+            </svg>
+            {c.guideTitle}
+          </p>
+          <ul className="flex flex-col gap-1.5 text-[10.7px] leading-[14.5px]">
+            {c.guideLines.map((line, index) => (
+              <li key={line.text} className={`flex gap-1 [word-break:keep-all] ${"blue" in line ? "pl-2.5" : ""}`} style={"blue" in line ? { color: p.blue } : undefined}>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {line.text}
+                  {index === c.guideLines.length - 1 && (
+                    <span aria-hidden="true" className="ml-1 inline-flex items-center rounded-[14px] px-2 align-middle text-[10.7px]" style={{ backgroundColor: p.grayPill, color: p.white }}>
+                      {c.guidePill}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      {/* 꼬리말(실측: 3열 × 2행 링크 격자 · 칸 높이 50 · 회색 선 → 43px 아래 워드마크 → 주소 · 민원전화 11.2px / 20px → ⓒ 회색). 장식 글자 — 누름 0. */}
+      <footer className="mt-auto flex flex-col pb-[35px]" style={{ backgroundColor: p.white, color: p.text }}>
+        <div className="grid grid-cols-3 text-center" style={{ borderTop: `1px solid ${p.line}` }}>
+          {c.policies.map((policy, index) => (
+            <span
+              key={policy}
+              className="flex h-[50px] items-center justify-center px-1 font-bold"
+              style={{ borderBottom: `1px solid ${p.line}`, fontSize: index === 0 ? 12.6 : 11.2, color: index === 0 ? p.blue : p.text }}
+            >
+              {policy}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-col px-7 pt-[43px] text-[11.2px] leading-[20px]">
+          <div className="mb-5">
+            <CaseRecordWordmark identity={identity} name={name} />
+          </div>
+          {site.footer && footerLines(site.footer).map((line) => <p key={line}>{line}</p>)}
+          <p style={{ color: p.muted }}>{copyright}</p>
+        </div>
       </footer>
     </div>
   );
