@@ -36,7 +36,7 @@ import type { DifficultyLevel } from "../shared/difficulty";
 import type { ChallengePurposeTag, ScenarioPromptDoc } from "../shared/types";
 import type { AxisExitBlock } from "./axes";
 import { SCENARIO_PROMPTS } from "./index";
-import { PARCEL_ADVANCED_INSTALL_TACTIC, PARCEL_ADVANCED_LEG_PERSONA } from "./messengerParcelSmishingSms.prompt";
+import { PARCEL_ADVANCED_INSTALL_TACTIC, PARCEL_ADVANCED_LEG_PERSONA, PARCEL_REDELIVERY_FEE_LEG_PERSONA, PARCEL_REDELIVERY_FEE_TACTICS } from "./messengerParcelSmishingSms.prompt";
 import { CARD_DELIVERY_PERSONA } from "./cardDeliveryCall.prompt";
 import { KIDNAPPING_SCREEN_TRANSFER_PERSONA, KIDNAPPING_SCREEN_TRANSFER_TACTIC } from "./kidnappingThreat.prompt";
 import {
@@ -378,6 +378,7 @@ const R = {
   insuranceApp: ["insurance-app", "보험 앱 설치형"],
   redeliveryLink: ["redelivery-link", "고지서 조회 링크형"], // E5 — id 유지(회전 덱 호환) · 라벨만
   deliveryApp: ["delivery-app", "고지서 앱 설치형"], // E5 — id 유지 · 라벨만
+  redeliveryFee: ["redelivery-fee", "재배송비 외화 결제형"], // 2026-12-15 택배 재배송비 외화 결제 스미싱(배정 대기)
   subsidyApp: ["subsidy-app", "지원금 앱 설치형"],
   hushMoney: ["hush-money", "입막음 송금형"],
   remoteAppProtect: ["remote-app-protect", "보안 앱 설치형"],
@@ -422,6 +423,8 @@ export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   "fv-42wd": R.urgentTransfer, "fv-fvsc": R.urgentTransfer, "fv-bxvp": R.urgentTransfer,
   // 과태료 고지 문자(옛 택배 문자 · E5)
   "fv-prr3": R.redeliveryLink, "fv-tvq2": R.redeliveryLink, "fv-k7qm": R.redeliveryLink, "fv-g454": R.deliveryApp,
+  // 택배 재배송비 외화 결제 스미싱(배정 대기 — pendingRollout).
+  "fv-rdl8": R.redeliveryFee,
   // 정부지원금 문자
   "fv-rizf": R.subsidyApp, "fv-afbr": R.subsidyApp, "fv-hu8w": R.subsidyApp,
   // 불법업소 유포 협박
@@ -2678,6 +2681,39 @@ const SPECS: VariantSpec[] = [
     ...ADVANCED,
     channels: ["messenger"],
     demandStages: 2,
+  },
+  // ⭐ 2026-12-15 택배 재배송비 외화 결제 스미싱(금감원 소비자경보 2026-30호 · docs/research/fine-smishing-real-site-2026-12.md (c)) — **배정 대기**(pendingRollout).
+  // 같은 시나리오 id의 원본 · 다른 변형은 과태료다. 이 변형은 leg 페르소나(`PARCEL_REDELIVERY_FEE_LEG_PERSONA`)로 원본을 덮고 `keepLabels: []`로
+  // 과태료 수법을 비운 뒤 택배 수법(`PARCEL_REDELIVERY_FEE_TACTICS` — 라벨은 원본과 같은 일반 라벨 재사용 · 문면만 택배)만 쓴다. 과태료 문면이 섞이지 않는다.
+  // 링크 = 새 랜딩 `parcel-redelivery-fee`(외화 결제창 착시 — 재배송비 4,000원 ↔ USD 2,000 · 통화 단위 착시 · 과태료 `fxCheckout`과 같은 화면 재사용).
+  // ⛔ 배정은 공개 메타 제목("과태료 고지 스미싱")을 택배까지 포함하도록 넓힐지 사용자 결정 뒤에 켠다(그때 `pendingRollout` 제거).
+  {
+    variantId: "fv-rdl8",
+    scenarioId: "messenger-parcel-smishing-sms",
+    level: "beginner",
+    authoring: "authored",
+    pendingRollout: true,
+    stages: st(
+      "택배 재배송비 미납으로 배송이 보류됐다는 문자로 접근한다.",
+      "소액 재배송비를 결제해야 배송이 재개된다며 재배송 신청 링크를 보낸다.",
+    ),
+    keepLabels: [],
+    extraTactics: PARCEL_REDELIVERY_FEE_TACTICS,
+    exitBlock: ["D0_none"],
+    sms: [],
+    legs: [
+      {
+        callerLabel: "택배 고객센터",
+        personaPrompt: PARCEL_REDELIVERY_FEE_LEG_PERSONA,
+        speakerGender: "female",
+        minUserTurns: 0,
+        maxUserTurns: 20,
+      },
+    ],
+    ...BEGINNER,
+    channels: ["messenger"],
+    demandStages: 1,
+    sources: ["N1", "N2"],
   },
   // T194-a(AC-106 (i) 기대값) — 지원금은 공개 메타 `escalation` 보유라 세 난이도 모두 통화 단계가 있다(`escalatesToVoice` 1필드만 추가).
   {

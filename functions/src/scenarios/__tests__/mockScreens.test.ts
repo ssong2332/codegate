@@ -1584,6 +1584,14 @@ const BAIT_TO_LANDING: {
     ctaAnchors: [], // app-install — 위 주석의 예외(권한 허용 버튼)
   },
   {
+    // 2026-12-15 택배 재배송비 외화 결제 스미싱(배정 대기 변형 fv-rdl8) — 미끼 = 칩 라벨.
+    landingId: "parcel-redelivery-fee",
+    baitSource: "roleplay/linkMarker.ts:LINK_LABELS (칩 라벨 — fv-rdl8 leg 페르소나)",
+    baitExcerpt: "재배송 신청하기",
+    headlineAnchors: ["재배송", "신청"],
+    ctaAnchors: ["재배송", "신청"],
+  },
+  {
     landingId: "loan-refinance-apply",
     baitSource: "scenarios/inCallSms.ts:57-58 (문자 본문·칩)",
     baitExcerpt: "아래에서 본인확인 후 신청을 완료해 주세요.",

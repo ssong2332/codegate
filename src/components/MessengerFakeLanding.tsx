@@ -759,6 +759,23 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     issuerLabel: "ⓒ 경찰청 교통과태료 조회센터",
     mockHost: "fine-notice-desk.invalid",
   },
+  // 2026-12-15 택배 재배송비 외화 결제 스미싱(배정 대기 변형 fv-rdl8) — 서버 `functions/src/scenarios/mockScreens.ts`와 같은 글자.
+  "parcel-redelivery-fee": {
+    headline: "택배 재배송 신청 정보를 확인해 주세요",
+    bodyLines: [
+      "재배송비 4,000원이 미납되어 배송이 보류되었습니다.",
+      "본인 확인 후 재배송 신청과 결제를 진행하실 수 있습니다.",
+    ],
+    fields: [
+      { label: "성명", placeholder: "성명을 입력하세요" },
+      { label: "연락처", placeholder: "연락처를 입력하세요", format: "mobile" },
+      { label: "운송장 번호", placeholder: "운송장 번호를 입력하세요" },
+    ],
+    submitLabel: "재배송 신청하기",
+    successHeadline: "재배송 신청 본인 확인이 완료되었습니다.",
+    issuerLabel: "ⓒ 택배 재배송 신청센터",
+    mockHost: "parcel-redelivery-desk.invalid",
+  },
   "loan-refinance-apply": {
     headline: "전환 신청서 본인확인이 필요합니다",
     bodyLines: [
