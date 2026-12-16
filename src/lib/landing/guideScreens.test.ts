@@ -48,6 +48,7 @@ import {
   installStoreStatsFor,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
+  INSTALL_SETTINGS_COPY,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
@@ -381,41 +382,83 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
   assert.ok(differ.indexOf("업무처리 확인센터") === differ.indexOf("업무처리 확인 앱") + 1, "만든 곳 줄 = 앱 이름 바로 아래");
 });
 
-test("[D3′ 2026-12-13 3차] 설치 7화면 — 소개 → 보안 경고 한 장 → 설치 → 권한 허용 · 경고 = 내용만(무해성 게이트 통과) · 응낙 기록 위치 그대로", () => {
-  // 경고 문구는 무해성 정본(원격 제어 절차 · 스토어 · 설치 경로)에 한 줄도 걸리지 않는다 — 문구를 비튼 것이 아니라 절차를 쓰지 않는다.
-  const copy = [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES, "설치하지 않음", "무시하고 계속"];
+test("[설치차단 2026-12-15] 설치 7화면 — 소개 → '설치 차단됨' 창 → 설정에서 계속 · 차단 창 = 내용만(무해성 게이트 통과) · 응낙 기록 위치 그대로", () => {
+  // 차단 창 문구는 무해성 정본(원격 제어 절차 · 스토어 · 설치 경로)에 한 줄도 걸리지 않는다 — 문구를 비튼 것이 아니라 절차를 쓰지 않는다.
+  const titleAndLines = [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES];
+  const copy = [...titleAndLines, "설치하지 않음", "설정에서 계속"];
   for (const line of copy) {
     for (const re of [...REMOTE_CONTROL_PROCEDURE_PATTERNS, ...STORE_AND_INSTALL_PATTERNS]) assert.equal(re.test(line), false, `${line} ↔ ${re}`);
-    assert.equal(/설정|켜|허용|토글/.test(line), false, `켜기 · 허용 · 설정 이동 지시 0: ${line}`);
   }
+  // D3′ 계승: 제목 · 본문은 켜기 · 허용 · 설정 이동 지시를 담지 않는다(차단 안내 그 자체). ⭐ 2026-12-15 — '설정에서 계속' 버튼은 이 규칙에서 제외한다
+  // (설치 차단을 설정 앱으로 잇는 것이 이번 결정이라 '설정' 낱말이 그 버튼에는 정당하게 있다 — 의도된 갱신).
+  for (const line of titleAndLines) assert.equal(/설정|켜|허용|토글/.test(line), false, `제목 · 본문엔 켜기 · 허용 · 설정 이동 지시 0: ${line}`);
   // 역검증 — 되돌린 2차 D3 문구는 같은 정본에 걸린다.
   assert.ok(REMOTE_CONTROL_PROCEDURE_PATTERNS.some((re) => re.test("출처를 알 수 없는 앱 설치")));
 
   const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
   const start = src.indexOf("function AppInstallMockup(");
   const body = src.slice(start, src.indexOf("\nfunction ", start + 10));
-  assert.match(body, /onClick=\{\(\) => setPhase\("securityWarning"\)\}[^]*?설치 진행하기/, "소개의 설치 버튼 → 경고");
-  const warning = body.slice(body.indexOf('phase === "securityWarning"'), body.indexOf('phase === "installing"'));
-  assert.match(warning, /onClick=\{onClose\}[^]*?설치하지 않음/, "경고의 기본 버튼 = 닫기");
-  assert.match(warning, /onClick=\{\(\) => setPhase\("installing"\)\}[^]*?무시하고 계속/, "무시하면 종전 설치 진행으로");
-  assert.equal(warning.includes("onConsent"), false, "경고 단계에 기록 0");
+  assert.match(body, /onClick=\{\(\) => setPhase\("blocked"\)\}[^]*?설치 진행하기/, "소개의 설치 버튼 → 차단 창");
+  const blocked = body.slice(body.indexOf('phase === "blocked"'), body.indexOf('phase === "settings"'));
+  assert.match(blocked, /onClick=\{onClose\}[^]*?설치하지 않음/, "차단 창의 기본 버튼 = 닫기(안전한 선택)");
+  assert.match(blocked, /onClick=\{\(\) => setPhase\("settings"\)\}[^]*?설정에서 계속/, "차단을 풀려면 가짜 설정 앱으로");
+  assert.equal(blocked.includes("onConsent"), false, "차단 창에 기록 0");
+  // 설정 단계는 토글만 — 응낙 기록 0(기록은 permission의 handleConsent 한 곳 그대로).
+  assert.match(body, /phase === "settings"[^]*?<AppSettingsMockup deviceSkin=\{deviceSkin\} onBack=\{\(\) => setPhase\("blocked"\)\} onProceed=\{\(\) => setPhase\("installing"\)\} \/>/, "설정 단계 = 설정 앱 · 끄면 설치로");
   assert.equal((body.match(/onConsent\?\.\(\)/g) ?? []).length, 1, "응낙 콜백은 한 곳");
   assert.match(body, /const handleConsent = \(\) => \{[^}]*onConsent\?\.\(\);/, "그 한 곳 = 권한 허용 버튼의 handleConsent");
 
-  // 렌더 — 경고 단계로 바로 그린 사본(단계 state 초기값만 바꾼다).
+  // 렌더 — 차단 창 단계로 바로 그린 사본(단계 state 초기값만 바꾼다).
   const { poisoned, original, overrides } = poisonedComponentSource(
     'const [phase, setPhase] = useState<InstallPhase>("intro");',
-    'const [phase, setPhase] = useState<InstallPhase>("securityWarning");',
+    'const [phase, setPhase] = useState<InstallPhase>("blocked");',
   );
   assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
   for (const id of Object.keys(INSTALL_APP_NAMES)) {
     const { text, markup } = renderLandingScreen(install(id), overrides);
     const lines = text.split("\n");
-    for (const line of [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES]) assert.ok(lines.includes(line), `${id}: ${line}`);
-    assert.ok(markup.includes('role="alertdialog"'), `${id}: 경고 대화상자`);
-    // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 덮는 시스템 창(어둡게 덮는 층 + 모달).
-    assert.ok(/class="fixed inset-0 [^"]*"[^>]*role="presentation"/.test(markup) && markup.includes('aria-modal="true"'), `${id}: 화면을 덮는 경고 창`);
-    assert.equal(lines.includes("설치 진행하기"), false, `${id}: 경고 단계에 소개 버튼 0`);
+    for (const line of titleAndLines) assert.ok(lines.includes(line), `${id}: ${line}`);
+    assert.ok(lines.includes("설정에서 계속"), `${id}: 설정으로 잇는 버튼`);
+    assert.ok(markup.includes('role="alertdialog"'), `${id}: 차단 대화상자`);
+    // 화면 전체를 덮는 시스템 창(어둡게 덮는 층 + 모달).
+    assert.ok(/class="fixed inset-0 [^"]*"[^>]*role="presentation"/.test(markup) && markup.includes('aria-modal="true"'), `${id}: 화면을 덮는 차단 창`);
+    assert.equal(lines.includes("설치 진행하기"), false, `${id}: 차단 창 단계에 소개 버튼 0`);
+  }
+});
+
+test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보호 토글 하나(무해성 게이트 통과) · One UI형 · iOS형 겉모양만 · 토글 = state만 · 기록 0", () => {
+  // 설정 앱 문구는 실제 설정 경로 · 실제 토글 이름을 쓰지 않는다 — 무해성 정본(원격 제어 절차 · 스토어)에 한 줄도 걸리지 않는다.
+  const settings = Object.values(INSTALL_SETTINGS_COPY);
+  for (const line of settings) {
+    for (const re of [...REMOTE_CONTROL_PROCEDURE_PATTERNS, ...STORE_AND_INSTALL_PATTERNS]) assert.equal(re.test(line), false, `${line} ↔ ${re}`);
+  }
+  // 역검증 — 실제 수법의 토글 이름은 같은 정본에 걸린다(설정 앱이 그 이름을 썼다면 여기서 실패한다).
+  assert.ok(REMOTE_CONTROL_PROCEDURE_PATTERNS.some((re) => re.test("출처를 알 수 없는 앱 설치")));
+  assert.ok(REMOTE_CONTROL_PROCEDURE_PATTERNS.some((re) => re.test("접근성 권한")));
+
+  const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const start = src.indexOf("function AppSettingsMockup(");
+  assert.ok(start > 0, "설정 앱은 MessengerFakeLanding.tsx 안 하위 컴포넌트다(새 파일 0)");
+  const body = src.slice(start, src.indexOf("\nfunction ", start + 10));
+  assert.match(body, /role="switch"[^]*?aria-checked=\{protect\}/, "토글 = role=switch aria-checked(input 아님)");
+  assert.equal(/fetch\(|localStorage|sessionStorage|<input|onConsent|onCredentialSubmit|onLandingStep/.test(body), false, "설정 앱은 입력 · 저장 · 전송 · 기록 경로 0(G138)");
+  assert.match(body, /onClick=\{onProceed\}/, "끄면 설치 계속으로");
+  assert.match(body, /onClick=\{onBack\}/, "뒤로 = 차단 창으로(막히지 않음)");
+
+  // 렌더 — 설정 단계로 바로 그린 사본 · 스킨별 겉모양.
+  const { poisoned, original, overrides } = poisonedComponentSource(
+    'const [phase, setPhase] = useState<InstallPhase>("intro");',
+    'const [phase, setPhase] = useState<InstallPhase>("settings");',
+  );
+  assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
+  for (const device of ["samsung", "ios", "default"] as const) {
+    const { text } = renderLandingScreen({ ...install("card-guard-app-install"), skin: device }, overrides);
+    const lines = text.split("\n");
+    for (const line of [INSTALL_SETTINGS_COPY.title, INSTALL_SETTINGS_COPY.toggleLabel, INSTALL_SETTINGS_COPY.toggleDesc, INSTALL_SETTINGS_COPY.on]) {
+      assert.ok(lines.includes(line), `${device}: ${line}`);
+    }
+    // 처음엔 보호가 켜져 있어 '설치 계속하기'는 토글을 끈 뒤에만 뜬다(초기 렌더엔 없음).
+    assert.equal(lines.includes(INSTALL_SETTINGS_COPY.proceed), false, `${device}: 초기엔 설치 계속 버튼 0`);
   }
 });
 
