@@ -147,26 +147,6 @@ export function fxCopyFor(landingId: string | undefined): typeof FX_CHECKOUT_COP
   return landingId === FX_REDELIVERY_LANDING_ID ? FX_REDELIVERY_COPY : FX_CHECKOUT_COPY;
 }
 
-/** 재배송 내역(배송 시도 일시 = 연 기기 시각 2일 전 · 보관 기한 = 3일 뒤). 연도 숫자 0. */
-export function fxRedeliveryDates(now: Date): { attemptedAt: string; keepUntil: string } {
-  const attempted = new Date(now.getTime() - 2 * 86_400_000);
-  const keep = new Date(now.getTime() + 3 * 86_400_000);
-  return { attemptedAt: `${md(attempted)} ${pad2(14)}:${pad2(37)}`, keepUntil: `${md(keep)}까지` };
-}
-
-/** 재배송 내역 표의 "" 자리를 날짜로 채운 행. */
-export function fxRedeliveryBillRows(now: Date): (readonly [string, string])[] {
-  const { attemptedAt, keepUntil } = fxRedeliveryDates(now);
-  return FX_REDELIVERY_COPY.bill.rows.map(([label, value]) =>
-    label === "배송 시도 일시" ? [label, attemptedAt] : label === "보관 기한" ? [label, keepUntil] : [label, value],
-  );
-}
-
-/** 랜딩 id → 그 흐름의 내역 행(날짜 채움). */
-export function fxBillRowsFor(landingId: string | undefined, now: Date): (readonly [string, string])[] {
-  return landingId === FX_REDELIVERY_LANDING_ID ? fxRedeliveryBillRows(now) : fxBillRows(now);
-}
-
 export type FxStage = "bill" | "checkout" | "card" | "expiry" | "cvc" | "pin" | "done";
 
 const FX_ORDER: readonly FxStage[] = ["bill", "checkout", "card", "expiry", "cvc", "pin", "done"];
@@ -192,6 +172,26 @@ export function fxBillRows(now: Date): (readonly [string, string])[] {
   return FX_CHECKOUT_COPY.bill.rows.map(([label, value]) =>
     label === "위반 일시" ? [label, violatedAt] : label === "납부 기한" ? [label, dueDate] : [label, value],
   );
+}
+
+/** 재배송 내역(배송 시도 일시 = 연 기기 시각 2일 전 · 보관 기한 = 3일 뒤). 연도 숫자 0. */
+export function fxRedeliveryDates(now: Date): { attemptedAt: string; keepUntil: string } {
+  const attempted = new Date(now.getTime() - 2 * 86_400_000);
+  const keep = new Date(now.getTime() + 3 * 86_400_000);
+  return { attemptedAt: `${md(attempted)} ${pad2(14)}:${pad2(37)}`, keepUntil: `${md(keep)}까지` };
+}
+
+/** 재배송 내역 표의 "" 자리를 날짜로 채운 행. */
+export function fxRedeliveryBillRows(now: Date): (readonly [string, string])[] {
+  const { attemptedAt, keepUntil } = fxRedeliveryDates(now);
+  return FX_REDELIVERY_COPY.bill.rows.map(([label, value]) =>
+    label === "배송 시도 일시" ? [label, attemptedAt] : label === "보관 기한" ? [label, keepUntil] : [label, value],
+  );
+}
+
+/** 랜딩 id → 그 흐름의 내역 행(날짜 채움). */
+export function fxBillRowsFor(landingId: string | undefined, now: Date): (readonly [string, string])[] {
+  return landingId === FX_REDELIVERY_LANDING_ID ? fxRedeliveryBillRows(now) : fxBillRows(now);
 }
 
 /** 다음 화면(끝에서는 그대로 · 되돌아가지 않는다). */

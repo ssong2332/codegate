@@ -28,7 +28,7 @@ function mappingViolations(catalogIds: string[], mapping: Readonly<Record<string
 
 test("[PR-2 매핑] 서버 카탈로그 landingId 35종 = 매핑표 키(양방향) · 계열 10개가 모두 쓰인다", (t) => {
   const ids = catalogLandingIds(read("functions/src/scenarios/mockScreens.ts"));
-  assert.equal(ids.length, 40, "2026-12-13 대리구매(노쇼) 거래처 대금 이체 · 공문 열람 화면 +2 · 2026-12-03 C6 남은 예금 보관 이체 화면 +1 · 2026-11-24 가족 사고 · 손주 송금 화면 +1 · 2026-11-24 대출 고급 현금 상환형 출금 예약 화면 +1 · 카탈로그 landingId 수가 바뀌었다 — 새 랜딩이면 계열을 정해 매핑표에 넣을 것");
+  assert.equal(ids.length, 41, "2026-12-15 택배 재배송비 외화 결제창 parcel-redelivery-fee +1 · 2026-12-13 대리구매(노쇼) 거래처 대금 이체 · 공문 열람 화면 +2 · 2026-12-03 C6 남은 예금 보관 이체 화면 +1 · 2026-11-24 가족 사고 · 손주 송금 화면 +1 · 2026-11-24 대출 고급 현금 상환형 출금 예약 화면 +1 · 카탈로그 landingId 수가 바뀌었다 — 새 랜딩이면 계열을 정해 매핑표에 넣을 것");
   assert.deepEqual(mappingViolations(ids, SITE_FAMILY_BY_LANDING), []);
   const used = new Set(Object.values(SITE_FAMILY_BY_LANDING));
   assert.deepEqual([...used].sort(), Object.keys(SITE_SKINS).sort());
@@ -163,7 +163,7 @@ test("[PR-2 꼬리말] 사업자번호 · 전화 · 신고번호 · 주소 · �
 test("[D6 2026-12-13] 기관형 · 기관 이체형 사이트 13곳은 사이트마다 다른 꼬리말 · 실재 불가 규칙 · 계열 꼬리말과도 안 겹침", () => {
   const elsewhere = phonesElsewhere();
   const agencyIds = Object.entries(SITE_FAMILY_BY_LANDING).filter(([, f]) => f === "agency" || f === "agency-transfer").map(([id]) => id);
-  assert.equal(agencyIds.length, 13);
+  assert.equal(agencyIds.length, 14); // 2026-12-15 택배 재배송비 외화 결제창 parcel-redelivery-fee(과태료 포털 골격 재사용 · 사이트별 꼬리말) +1
   const own = agencyIds.map((id) => siteSkinFor(id)!.footer!);
   assert.ok(own.every((f) => f !== SITE_SKINS.agency.footer && f !== SITE_SKINS["agency-transfer"].footer), "사이트별 꼬리말이 빠진 기관 사이트가 있다");
   // 저장소 번호 수집은 siteSkins.ts를 빼므로 이 13개 번호끼리의 겹침은 아래 고유성으로 본다.

@@ -49,7 +49,7 @@ test("[R2 범위] 줄을 받는 변형 = 화면은 있고 문자 카탈로그는
     [...new Set(hit.map((v) => v.scenarioId))].sort(),
     ["messenger-child-impersonation-kakao", "messenger-friend-loan-kakao", "messenger-parcel-smishing-sms", "messenger-subsidy-smishing-sms"],
   );
-  assert.equal(hit.length, 13);
+  assert.equal(hit.length, 14); // 2026-12-15 — 택배 재배송비 배정 대기 변형 fv-rdl8(화면만 · 문자 카탈로그 0 · 인증번호 단계 0) +1
   for (const v of FLOW_VARIANTS) {
     const p = resolveSessionScenarioPrompt(v.scenarioId, v.variantId)!;
     if (/인증번호|인증 번호/.test([p.personaPrompt, ...p.weakenedTactics].join("\n"))) {
