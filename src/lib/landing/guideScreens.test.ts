@@ -290,11 +290,13 @@ test("[GS3] 기관(G1) — 흰 머리(사이트별 엠블럼 · 강조색) · �
 
 test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 4축 중 2축 이상 다르다(같은 기관 두 화면 asset-check-site · -wallet 제외) · 표 = 기관형 12종", () => {
   const ids = Object.keys(AGENCY_SITE_IDENTITY);
+  // 2026-12-15 — `parcel-redelivery`(과태료 포털)와 `parcel-redelivery-fee`(택배 재배송비 외화 결제창)는 둘 다 `FinePortalSite`로 그려
+  // 사이트별 엠블럼·강조색 정체성(AGENCY_SITE_IDENTITY)을 쓰지 않는다 — 기관 계열이지만 이 표에서 뺀다.
   const expected = Object.entries(SITE_FAMILY_BY_LANDING)
-    .filter(([id, family]) => (family === "agency" || family === "agency-transfer") && id !== FINE_PORTAL_LANDING_ID)
+    .filter(([id, family]) => (family === "agency" || family === "agency-transfer") && id !== FINE_PORTAL_LANDING_ID && id !== "parcel-redelivery-fee")
     .map(([id]) => id)
     .sort();
-  assert.deepEqual([...ids].sort(), expected, "표 키 = 과태료 포털을 뺀 기관형 · 기관형 이체 전부");
+  assert.deepEqual([...ids].sort(), expected, "표 키 = 과태료 포털 · 택배 재배송비 포털을 뺀 기관형 · 기관형 이체 전부");
   const same = new Set(["asset-check-site|asset-check-wallet"]);
   const axes = (a: AgencySiteIdentity, b: AgencySiteIdentity) =>
     [a.emblem !== b.emblem, a.accent !== b.accent, a.header !== b.header, a.body !== b.body].filter(Boolean).length;

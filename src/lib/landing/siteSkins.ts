@@ -275,6 +275,7 @@ export const SITE_SKINS: Readonly<Record<SiteFamilyId, SiteSkin>> = {
  */
 export const SITE_FAMILY_BY_LANDING: Readonly<Record<string, SiteFamilyId>> = {
   "parcel-redelivery": "agency", // E5 — 과태료 고지서 조회(기관형)
+  "parcel-redelivery-fee": "agency", // 2026-12-15 택배 재배송비 외화 결제(과태료와 같은 포털 골격 재사용 — FinePortalSite)
   "parcel-install": "install",
   "subsidy-install": "install",
   "loan-refinance-apply": "loan",
@@ -338,6 +339,7 @@ export function siteSkinFor(landingId?: string): SiteSkin | undefined {
  */
 export const AGENCY_SITE_FOOTERS: Readonly<Record<string, SiteFooter>> = {
   "parcel-redelivery": { address: "누리달시 너울구 너울길 9", phone: "031-0876-7672", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "parcel-redelivery-fee": { address: "누리달시 별무리구 물류로 12", phone: "02-0618-3140", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "asset-custody-apply": { address: "누리달시 금빛구 너울길 23", phone: "02-0512-9152", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "case-record-view": { address: "누리달시 해오름구 윤슬로 59", phone: "031-0544-2072", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "asset-check-site": { address: "누리달시 해오름구 다솜대로 83", phone: "02-0360-6224", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },

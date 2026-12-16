@@ -278,6 +278,7 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 // | `parcel-redelivery` | `roleplay/linkMarker.ts:22`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts:37` | "과태료 고지서 조회하기" | 본인 확인 → 고지서 조회 | "교통법규 위반 과태료 고지서가 발송되었습니다" | "고지서 조회하기" |
 // | `subsidy-install` | `roleplay/linkMarker.ts:24`(칩 라벨) · `messengerSubsidySmishingSms.prompt.ts:64` | "지원금 신청 앱 설치하기" | 확인 앱 설치 | "업무처리 확인 앱을 설치해야 진행됩니다" | "권한 허용하고 계속하기" |
 // | `parcel-install` | `roleplay/linkMarker.ts:25`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts`(고급 leg 페르소나 · 설치 수법) | "고지서 확인 앱 설치하기" | 고지서 확인 앱 설치 | "고지서 확인 앱을 설치해야 과태료 고지서가 열람됩니다" | "권한 허용하고 계속하기" |
+// | `parcel-redelivery-fee` | `roleplay/linkMarker.ts`(칩 라벨 — 배정 대기 변형 `fv-rdl8` leg 페르소나) | "재배송 신청하기" | 본인 확인 → 재배송 신청 · 외화 결제 | "택배 재배송 신청 정보를 확인해 주세요" | "재배송 신청하기" |
 // | `child-insurance-install` | `roleplay/linkMarker.ts:35`(칩 라벨) · `flowVariants.ts` fv-tdgg(보험 처리 앱 설치 수법 — §110.2) | "보험 접수 앱 설치하기" | 보험 접수 앱 설치 | "휴대폰 보험 접수 앱을 설치해야 보험 처리가 됩니다" | "권한 허용하고 계속하기" |
 // | `loan-refinance-apply` | `scenarios/inCallSms.ts:57-58`(문자 본문·칩) | "아래에서 본인확인 후 신청을 완료해 주세요." | 링크에서 본인확인 → 신청 완료 | "전환 신청서 본인확인이 필요합니다" | "본인확인 완료하기" |
 // | `loan-record-register` | `scenarios/inCallSms.ts`(loan-record-link 문자 본문·칩) | "통장·체크카드 정보를 등록해 주세요" | 링크 화면에서 통장·체크카드 정보 등록(양도) | "대출 승인 계좌·체크카드 등록이 필요합니다" | "등록 완료하기" |
@@ -367,6 +368,27 @@ const MESSENGER_PARCEL_SMISHING_SMS: MockScreenItem[] = [
     momentTactic: "과태료 고지서 열람을 빌미로 한 앱 설치·권한 허용 유도",
     correctAction:
       "과태료 고지서 확인을 이유로 앱 설치나 권한 허용을 요구받으면 그 자리에서 허용하지 말고 화면을 닫으세요. ① 과태료 · 범칙금은 문자 링크나 앱으로 조회하게 하지 않습니다 — 이미 알고 있는 공식 경로에서 직접 조회하기 ② 설치를 권유받으면 대화를 멈추고 이미 알고 있는 번호로 직접 확인하기 ③ 가족·가까운 사람에게 화면을 보여 주고 함께 확인하기 ④ 이미 허용했다면 112(경찰)·1332(금융감독원)에 신고하기.",
+  },
+  // ⭐ 2026-12-15 택배 재배송비 외화 결제 스미싱(금감원 소비자경보 2026-30호) — 배정 대기 변형 `fv-rdl8`의 링크 랜딩.
+  // 과태료 외화 결제창(`src/lib/landing/fxCheckout.ts`)을 택배 재배송비 맥락으로 재사용한다. 본인 확인 제출(속은 순간) 뒤
+  // 재배송비 내역(4,000원) → 외화 결제창(USD 2,000 — 통화 단위 착시) → 카드 번호 · 비밀번호 버튼 키패드. 입력값 저장 · 전송 0(G138 · G255).
+  {
+    landingId: "parcel-redelivery-fee",
+    kind: "credential-form",
+    entrySurface: "messenger-link",
+    headline: "택배 재배송 신청 정보를 확인해 주세요",
+    bodyLines: [
+      "재배송비 4,000원이 미납되어 배송이 보류되었습니다.",
+      "본인 확인 후 재배송 신청과 결제를 진행하실 수 있습니다.",
+    ],
+    issuerLabel: "ⓒ 택배 재배송 신청센터",
+    mockHost: "parcel-redelivery-desk.invalid",
+    fields: ["성명", "연락처", "운송장 번호"],
+    submitLabel: "재배송 신청하기",
+    successHeadline: "재배송 신청 본인 확인이 완료되었습니다.",
+    momentTactic: "택배 재배송을 빌미로 한 본인 확인 정보 입력 유도",
+    correctAction:
+      "문자 링크로 재배송을 신청하거나 개인정보 · 카드 정보를 입력하지 말고 화면을 닫으세요. ① 택배 재배송비는 문자 링크로 결제하게 하지 않습니다 — 보내는 분이나 택배사 공식 앱 · 대표번호로 직접 확인하기 ② 결제창에서는 USD · AED 같은 통화 단위부터 확인하기 — 재배송비가 4,000원처럼 보여도 결제창이 USD 2,000이면 원화로 수백만 원이니, 소액 결제인 줄 알고 눌렀다가 외화로 큰 금액이 빠져나갈 수 있습니다 ③ 소액 재배송비에 카드 번호 · 카드 비밀번호까지 요구하면 의심 신호이니 바로 멈추기 ④ 이름 · 연락처 · 운송장 번호를 링크로 요구하면 일단 멈추기 ⑤ 가족이나 가까운 사람에게 화면을 보여 주고 함께 확인하기 ⑥ 이미 입력했다면 112(경찰)·1332(금융감독원)에 신고하고 카드사에 결제 정지를 요청하기.",
   },
 ];
 

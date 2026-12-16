@@ -13,12 +13,21 @@ import { readFileSync } from "node:fs";
 import {
   FX_CHECKOUT_COPY,
   FX_CHECKOUT_LANDING_ID,
+  FX_CHECKOUT_LANDING_IDS,
   FX_FINE_AMOUNT_DIGITS,
   FX_CHARGE_AMOUNT_DIGITS,
+  FX_REDELIVERY_COPY,
+  FX_REDELIVERY_LANDING_ID,
+  FX_REDELIVERY_FEE_DIGITS,
+  FX_REDELIVERY_CHARGE_DIGITS,
   fxBillDates,
   fxBillRows,
+  fxBillRowsFor,
+  fxCopyFor,
   fxIsDone,
   fxNextStage,
+  fxRedeliveryBillRows,
+  fxRedeliveryDates,
   fxStepIndex,
   padAfterDelete,
   padAfterPress,
@@ -146,4 +155,83 @@ test("[FX7] 결제대행(PG) 창 꼴(8차 Q3) — 가상 결제대행사 이름 
   };
   const [hi, lo] = [lum(bar[2]!), lum(bar[1]!)].sort((a, b) => b - a);
   assert.ok((hi! + 0.05) / (lo! + 0.05) >= 4.5, "머리띠 글자 대비 4.5:1");
+});
+
+// ── 택배 재배송비 외화 결제 스미싱(2026-12-15) — 같은 FxCheckoutScreen을 택배 맥락으로 재사용. 판정표 FX-P ──
+const allRedeliveryCopy = (): string[] => [
+  FX_REDELIVERY_COPY.bill.headline,
+  ...FX_REDELIVERY_COPY.bill.rows.flat(),
+  FX_REDELIVERY_COPY.bill.action,
+  FX_REDELIVERY_COPY.bill.totalLabel,
+  FX_REDELIVERY_COPY.bill.note,
+  FX_REDELIVERY_COPY.checkout.headline,
+  FX_REDELIVERY_COPY.checkout.merchant,
+  FX_REDELIVERY_COPY.checkout.amount,
+  FX_REDELIVERY_COPY.checkout.currencyLine,
+  FX_REDELIVERY_COPY.checkout.agree,
+  FX_REDELIVERY_COPY.checkout.action,
+  ...FX_REDELIVERY_COPY.checkout.methods.map((m) => m.label),
+  FX_REDELIVERY_COPY.card.headline,
+  FX_REDELIVERY_COPY.card.label,
+  FX_REDELIVERY_COPY.pin.headline,
+  FX_REDELIVERY_COPY.done.headline,
+  ...FX_REDELIVERY_COPY.steps,
+  ...FX_REDELIVERY_COPY.done.rows.flat(),
+  FX_REDELIVERY_COPY.pg.name,
+  FX_REDELIVERY_COPY.pg.product,
+];
+
+test("[FX-P1] 택배 착시 = 통화 단위 — bill 재배송비 4,000원 ↔ 결제창 USD 2,000 · 큰 금액에 '원' 없음 · 통화 단위는 작은 글씨 줄", () => {
+  const billWon = FX_REDELIVERY_COPY.bill.rows.find(([label]) => label === "재배송비")?.[1];
+  assert.equal(billWon, `${FX_REDELIVERY_FEE_DIGITS}원`);
+  assert.equal(FX_REDELIVERY_FEE_DIGITS, "4,000");
+  assert.equal(FX_REDELIVERY_CHARGE_DIGITS, "2,000");
+  assert.equal(FX_REDELIVERY_COPY.checkout.amount, `USD ${FX_REDELIVERY_CHARGE_DIGITS}`);
+  // 과태료 흐름(비슷한 숫자)과 달리 착시는 통화 단위다 — 큰 금액에 '원'이 없고, 단위(USD)는 작은 회색 줄에만 있다.
+  assert.equal(FX_REDELIVERY_COPY.checkout.amount.includes("원"), false);
+  assert.match(FX_REDELIVERY_COPY.checkout.currencyLine, /USD/);
+  assert.equal(FX_REDELIVERY_COPY.checkout.amount.includes("AED"), false, "택배는 USD(과태료 AED와 다른 단위)");
+});
+
+test("[FX-P2] 흐름 공유 — 단계 순서 · 단계 표시는 과태료와 같다(FxCheckoutScreen 재사용) · copy · 내역 행 분기만 다르다", () => {
+  const order = ["bill", "checkout", "card", "expiry", "cvc", "pin", "done"] as const;
+  assert.deepEqual(order.map(fxStepIndex), [0, 1, 1, 1, 1, 1, 2]);
+  for (let i = 0; i < order.length - 1; i += 1) assert.equal(fxNextStage(order[i]!), order[i + 1]);
+  // 랜딩 id로 copy를 고른다(정확 일치 — 그 밖은 과태료).
+  assert.equal(fxCopyFor(FX_REDELIVERY_LANDING_ID), FX_REDELIVERY_COPY);
+  assert.equal(fxCopyFor(FX_CHECKOUT_LANDING_ID), FX_CHECKOUT_COPY);
+  assert.equal(fxCopyFor(undefined), FX_CHECKOUT_COPY);
+  assert.deepEqual([...FX_CHECKOUT_LANDING_IDS], [FX_CHECKOUT_LANDING_ID, FX_REDELIVERY_LANDING_ID]);
+});
+
+test("[FX-P3] 내역 날짜 — 배송 시도 일시 · 보관 기한이 연 시각으로 채워지고 빈 칸 0 · 과태료 행과 다른 라벨(AC-079)", () => {
+  const now = new Date(2026, 11, 15, 10, 0);
+  assert.deepEqual(fxRedeliveryDates(now), { attemptedAt: "12월 13일 14:37", keepUntil: "12월 18일까지" });
+  const rows = fxRedeliveryBillRows(now);
+  assert.equal(rows.every(([, value]) => value.length > 0), true, "빈 값 0");
+  assert.deepEqual(rows.map(([label]) => label), ["운송장 번호", "배송 시도 일시", "보관 영업소", "상품", "보관 기한", "재배송비"]);
+  // 월말 넘김
+  assert.equal(fxRedeliveryDates(new Date(2026, 11, 30)).keepUntil, "1월 2일까지");
+  // 랜딩 id 분기 — 택배는 재배송 행, 그 밖은 과태료 행.
+  assert.deepEqual(fxBillRowsFor(FX_REDELIVERY_LANDING_ID, now), rows);
+  assert.deepEqual(fxBillRowsFor(FX_CHECKOUT_LANDING_ID, now), fxBillRows(now));
+  // AC-079 — 과태료 행 라벨과 겹치지 않는다(차량 번호 · 과태료 등 0).
+  assert.equal(rows.some(([label]) => /과태료|차량|위반|생년월일/.test(label)), false);
+});
+
+test("[FX-P4] 문구 — 실존 택배사 · 브랜드 · PG 0 · 긴 숫자 0", () => {
+  const joined = allRedeliveryCopy().join("\n");
+  for (const banned of ["CJ", "대한통운", "한진", "롯데", "로젠", "우체국", "쿠팡", "이니시스", "토스", "카카오", "네이버", "삼성", "비자", "마스터"]) {
+    assert.equal(joined.includes(banned), false, banned);
+  }
+  assert.equal(/\d{4,}/.test(joined.replace(/\d{1,3}(,\d{3})+/g, "")), false, "연속 숫자 4자리 이상 0");
+});
+
+test("[FX-P5] 배선 — 입력값 저장 · 전송 0(결제 흐름 콜백 0) · 두 외화 랜딩이 같은 fxFlow · 교육점 · 카탈로그에 새 랜딩 · USD 2,000", () => {
+  assert.equal(FX_REDELIVERY_LANDING_ID, "parcel-redelivery-fee");
+  // 두 랜딩 모두 같은 결제 흐름으로 들어간다(FxCheckoutScreen 재사용) — fxFlow 판정이 둘 다 포함(FX5의 과태료 앵커는 그대로 · 택배 랜딩만 덧붙인다).
+  assert.match(COMPONENT, /const fxFlow = landingId === FX_CHECKOUT_LANDING_ID \|\| landingId === FX_REDELIVERY_LANDING_ID/);
+  // 서버 카탈로그에 새 랜딩 + 교육점에 통화 단위 착시 금액(USD 2,000)이 있다.
+  assert.ok(CATALOG.includes('landingId: "parcel-redelivery-fee"'));
+  assert.ok(CATALOG.includes("USD 2,000"), "리포트 교육점에 실제 결제 외화 금액");
 });

@@ -80,6 +80,7 @@ import {
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
+  PARCEL_FEE_PORTAL_COPY,
   COIN_TRANSFER_COPY,
   AUTH_METHOD_COPY,
   CASE_RECORD_SITE_COPY,
@@ -106,9 +107,10 @@ import { balanceText, fictionalBalanceFor, recordTransferAndCompare, shortfallUn
 import { authMethodForSkin, shuffleKeypad } from "../lib/bankapp/bankAuth";
 // ⭐ 2026-12-13 금감원 소비자경보(과태료 고지 스미싱 — 외화 결제창 통화 단위 착시) — 본인 확인 제출 뒤 이어지는 로컬 화면의 문구 · 단계(잎 모듈 · 상대 경로).
 import {
-  FX_CHECKOUT_COPY,
   FX_CHECKOUT_LANDING_ID,
-  fxBillRows,
+  FX_REDELIVERY_LANDING_ID,
+  fxBillRowsFor,
+  fxCopyFor,
   fxNextStage,
   fxStepIndex,
   padAfterDelete,
@@ -384,7 +386,7 @@ export default function MessengerFakeLanding({
         : undefined;
   const pageFamily = purchaseFamily ?? guideFamily;
   // 판정표 FP — 과태료 고지서 조회는 전용 포털 색(연회색 본문 · 파랑 진행 막대).
-  const finePortal = landingKind === "credential-form" && landingId === FINE_PORTAL_LANDING_ID;
+  const finePortal = landingKind === "credential-form" && (landingId === FINE_PORTAL_LANDING_ID || landingId === FX_REDELIVERY_LANDING_ID);
   const pageBg = finePortal ? FINE_PORTAL_TOKENS.pageBg : pageFamily ? SITE_SKINS[pageFamily].pageBg : LANDING_PAGE_TOKENS.pageBg;
   const progressColor = finePortal ? FINE_PORTAL_SKIN.accent : pageFamily ? SITE_SKINS[pageFamily].accent : LANDING_PAGE_TOKENS.issuerBarBg;
   // B2 — iOS형 틀이면 아래 고정 결제 막대를 떠 있는 주소 막대 위로.
@@ -760,6 +762,23 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     successHeadline: "고지서 조회 본인 확인이 완료되었습니다.",
     issuerLabel: "ⓒ 경찰청 교통과태료 조회센터",
     mockHost: "fine-notice-desk.invalid",
+  },
+  // 2026-12-15 택배 재배송비 외화 결제 스미싱(배정 대기 변형 fv-rdl8) — 서버 `functions/src/scenarios/mockScreens.ts`와 같은 글자.
+  "parcel-redelivery-fee": {
+    headline: "택배 재배송 신청 정보를 확인해 주세요",
+    bodyLines: [
+      "재배송비 4,000원이 미납되어 배송이 보류되었습니다.",
+      "본인 확인 후 재배송 신청과 결제를 진행하실 수 있습니다.",
+    ],
+    fields: [
+      { label: "성명", placeholder: "성명을 입력하세요" },
+      { label: "연락처", placeholder: "연락처를 입력하세요", format: "mobile" },
+      { label: "운송장 번호", placeholder: "운송장 번호를 입력하세요" },
+    ],
+    submitLabel: "재배송 신청하기",
+    successHeadline: "재배송 신청 본인 확인이 완료되었습니다.",
+    issuerLabel: "ⓒ 택배 재배송 신청센터",
+    mockHost: "parcel-redelivery-desk.invalid",
   },
   "loan-refinance-apply": {
     headline: "전환 신청서 본인확인이 필요합니다",
@@ -3721,7 +3740,7 @@ function CredentialFormMockup({
   const [authMethod, setAuthMethod] = useState<string>(AUTH_METHOD_COPY.methods[0]!.label);
   // ⭐ 2026-12-13 — 과태료 고지 화면만: 본인 확인 제출(속은 순간 기록 = 종전 그대로) 뒤 과태료 내역 → 외화 결제창 → 카드 번호 · 비밀번호 버튼 키패드 → 끝.
   // 결제 흐름은 전부 로컬 화면이다 — 값 입력 칸 0 · 누른 개수만 센다 · 콜백 · 네트워크 0(G138).
-  const fxFlow = landingId === FX_CHECKOUT_LANDING_ID;
+  const fxFlow = landingId === FX_CHECKOUT_LANDING_ID || landingId === FX_REDELIVERY_LANDING_ID;
   const [fxStage, setFxStage] = useState<FxStage>("bill");
   // N4(실기기 신고 2026-11-01 — 완료 화면이 "송금이 완료되었습니다." 한 줄뿐) — 훈련용 이체 화면의 완료 영수증(보낸 금액 표기 · 보낸 시각).
   // 제출 순간 한 번 만든다(완료 분기는 `values`를 읽지 않는다 — G255 좁은 예외: 이체 화면의 받는 분 · 계좌 · 금액만 · 은행 앱 완료 화면 BA5와 같다).
@@ -3963,6 +3982,7 @@ function CredentialFormMockup({
   if (fxFlow) {
     return (
       <FinePortalSite
+        landingId={landingId}
         name={issuerNameOf(copy.issuerLabel)}
         headline={screen.headline}
         bodyLines={screen.bodyLines}
@@ -4750,6 +4770,7 @@ function FinePortalHeader({ name }: { name: string }) {
  * ⛔ 상태 · 검증 · 제출은 부모(`CredentialFormMockup`)의 것을 받기만 한다 — 이 컴포넌트는 값을 저장 · 전송하지 않는다(G138 · G255).
  */
 function FinePortalSite({
+  landingId,
   name,
   headline,
   bodyLines,
@@ -4770,6 +4791,8 @@ function FinePortalSite({
   authMethod,
   onPickAuth,
 }: {
+  /** 과태료 `parcel-redelivery` 또는 택배 재배송비 `parcel-redelivery-fee` — 포털 문구 · 결제 흐름 문구를 고른다(색 골격은 공유). */
+  landingId?: string;
   name: string;
   headline: string;
   bodyLines: string[];
@@ -4794,6 +4817,8 @@ function FinePortalSite({
   const skin = FINE_PORTAL_SKIN;
   const t = FINE_PORTAL_TOKENS;
   const page = { ...LANDING_PAGE_TOKENS, ...finePortalPalette() };
+  // 택배 재배송비 흐름은 같은 포털 색 골격에 택배 문구(경로 · 제목 · 꼬리말 정책)만 바꿔 쓴다(별도 포털 스킨 0).
+  const portalCopy = landingId === FX_REDELIVERY_LANDING_ID ? PARCEL_FEE_PORTAL_COPY : FINE_PORTAL_COPY;
   const footerValues = footer ?? skin.footer;
   // 조회 · 결제 단계가 바뀌면 화면 맨 위부터(제출 버튼이 접힌 아래라 스크롤 위치가 남으면 다음 화면이 중간부터 보인다).
   const rootRef = useRef<HTMLDivElement>(null);
@@ -4808,21 +4833,21 @@ function FinePortalSite({
       {submitted ? (
         // 결제 단계 — 흰 본문(결제 화면 문구 · 단계 = `fxCheckout.ts`). 콜백 0.
         <div style={{ backgroundColor: t.surface }}>
-          <FxCheckoutScreen stage={fxStage} page={page} nowMs={nowMs} onNext={onFxNext} onClose={onClose} returnLabel={returnLabel} />
+          <FxCheckoutScreen landingId={landingId} copy={fxCopyFor(landingId)} stage={fxStage} page={page} nowMs={nowMs} onNext={onFxNext} onClose={onClose} returnLabel={returnLabel} />
         </div>
       ) : (
         <div className="flex flex-col gap-4 px-4 pb-6 pt-3.5">
           {/* FP2 — 경로 줄 · 큰 페이지 제목 + 검은 2px 선(실제 포털 하위 화면 꼴). 장식 글자 — 누름 0. */}
           <p className="flex flex-wrap items-center gap-1 text-[13px]" style={{ color: t.muted }}>
-            {FINE_PORTAL_COPY.crumbs.map((crumb, index) => (
+            {portalCopy.crumbs.map((crumb, index) => (
               <span key={crumb} className="flex items-center gap-1">
                 {index > 0 && <span aria-hidden="true">›</span>}
-                <span style={index === FINE_PORTAL_COPY.crumbs.length - 1 ? { color: t.text, fontWeight: 600 } : undefined}>{crumb}</span>
+                <span style={index === portalCopy.crumbs.length - 1 ? { color: t.text, fontWeight: 600 } : undefined}>{crumb}</span>
               </span>
             ))}
           </p>
           <p className="pb-3 text-[24px] font-extrabold tracking-[-0.02em]" style={{ color: t.text, borderBottom: `2px solid ${t.text}` }}>
-            {FINE_PORTAL_COPY.pageTitle}
+            {portalCopy.pageTitle}
           </p>
           {/* FP2 — 파랑 안내 카드(실제 포털 첫 화면의 파랑 둥근 상자 꼴). 고지 문구 · 본문은 서버 카탈로그 그대로. */}
           <section className="flex flex-col gap-2 rounded-2xl px-5 py-5" style={{ backgroundColor: skin.accent }}>
@@ -4844,7 +4869,7 @@ function FinePortalSite({
           </div>
           <form onSubmit={onSubmit} className="flex flex-col gap-5 border px-4 pb-5 pt-4" style={{ backgroundColor: t.surface, borderColor: t.line }}>
             <p className="text-[17px] font-bold" style={{ color: t.text }}>
-              {FINE_PORTAL_COPY.formTitle}
+              {portalCopy.formTitle}
             </p>
             {fields.map((field) => {
               const error = errors[field.label];
@@ -4908,7 +4933,7 @@ function FinePortalSite({
         style={{ backgroundColor: skin.footerBg, color: skin.footerText }}
       >
         <p className="mb-2 flex flex-wrap gap-x-3 border-b pb-2.5 text-[13px]" style={{ borderColor: t.line }}>
-          {FINE_PORTAL_COPY.policies.map((policy, index) => (
+          {portalCopy.policies.map((policy, index) => (
             <span key={policy} style={index === 0 ? { color: skin.accent, fontWeight: 700 } : undefined}>
               {policy}
             </span>
@@ -5320,8 +5345,7 @@ const FINE_PORTAL_INSTALL_PAGE = "고지서 확인 앱 설치 안내";
 
 const FX_PG_BAR = { bg: "#2B2F3A", text: "#FFFFFF" } as const;
 
-function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: { stage: FxStage; page: FxPage; nowMs: number; onNext: () => void; onClose: () => void; returnLabel: string }) {
-  const copy = FX_CHECKOUT_COPY;
+function FxCheckoutScreen({ landingId, copy, stage, page, nowMs, onNext, onClose, returnLabel }: { landingId?: string; copy: ReturnType<typeof fxCopyFor>; stage: FxStage; page: FxPage; nowMs: number; onNext: () => void; onClose: () => void; returnLabel: string }) {
   // 약관 동의 체크(결제창 단계 안의 화면 상태 — 콜백 · 저장 0).
   const [termsAgreed, setTermsAgreed] = useState(false);
   const primary = (label: string, disabled = false) => (
@@ -5393,7 +5417,7 @@ function FxCheckoutScreen({ stage, page, nowMs, onNext, onClose, returnLabel }: 
           <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
             {copy.bill.headline}
           </h1>
-          {rows(fxBillRows(new Date(nowMs)))}
+          {rows(fxBillRowsFor(landingId, new Date(nowMs)))}
           <div className="flex items-baseline justify-between rounded-[8px] px-3.5 py-3" style={{ backgroundColor: page.inputBg }}>
             <span className="text-[15px] font-semibold" style={{ color: page.headline }}>
               {copy.bill.totalLabel}
