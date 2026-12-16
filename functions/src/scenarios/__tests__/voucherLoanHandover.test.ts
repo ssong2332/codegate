@@ -52,10 +52,7 @@ test("[fv-z3kp] 등록 화면 — 속은 순간 라벨이 personal_info_demand(�
 test("[fv-z3kp] 문자 = 등록 화면 링크 1통뿐(이체·계좌 문자 · 송금 잔재 0)", () => {
   const v = variant();
   assert.ok(v.sms.length >= 1 && v.sms.every((s) => s.purpose === "link"), "link 문자만 선언한다");
-  assert.ok(
-    !v.sms.some((s) => s.purpose === "transfer" || s.purpose === "account"),
-    "이체·계좌 문자를 선언하지 않는다(밖 행동 유도 금지)",
-  );
+  assert.ok(!v.sms.some((s) => s.purpose === "transfer"), "이체 문자를 선언하지 않는다(송금 잔재 0)");
 });
 
 test("[fv-z3kp] 리포트 교육 포인트 — 통장·카드 양도 금지 + 본인 처벌", () => {

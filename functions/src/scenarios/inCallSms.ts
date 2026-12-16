@@ -233,13 +233,13 @@ const LOAN_SCAM: InCallSmsItem[] = [
     smsId: "loan-record-link",
     kind: "link",
     senderLabel: `${SMS_SENDER_NUMBER["loan-refinance-scam"]} (○○캐피탈 상담센터)`,
-    body: "[○○캐피탈] 상품권 실적 저금리 대출 승인 안내\n아래에서 대출금 입금 계좌와 체크카드 정보를 등록해 주세요.",
-    linkDisplayText: "대출 실행 정보 등록하기",
+    body: "[○○캐피탈] 상품권 실적 저금리 대출 승인 안내\n아래에서 통장·체크카드 정보를 등록해 주세요.",
+    linkDisplayText: "통장·체크카드 등록하기",
     fakeLandingId: "loan-record-register",
     linkAddress: "voucher-loan-approve.invalid/register/Vr9k",
     afterScammerTurns: 7,
     announceInstruction:
-      "(참가자 휴대전화로 방금 대출 실행 정보 등록 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 화면에서 통장 계좌번호와 체크카드 정보 등록을 마쳐 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 통장·카드를 택배로 보내거나 직접 만나자고 하지 말고, 실제 주소를 읽어 주지도 마라.)",
+      "(참가자 휴대전화로 방금 통장·체크카드 등록 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 화면에서 통장·체크카드 정보 등록을 마쳐 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 통장·카드를 택배로 보내거나 직접 만나자고 하지 말고, 실제 주소를 읽어 주지도 마라.)",
   },
   // ⭐ T194-c-1(docs/Architecture.md §84.5.2 · §84.16.2 · DECISIONS #191) — **자가 훈련 고급** loan의 `link` 슬롯 문자(Q2 — 통화 중 문자
   // → 모의 설치). 위 `loan-apply-link`는 삭제하지 않는다(챌린지 고급 `fv-6s5p`가 계속 선언한다). afterScammerTurns=2: 이 시나리오의

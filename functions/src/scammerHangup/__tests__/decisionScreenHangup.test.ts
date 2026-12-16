@@ -173,6 +173,7 @@ const EXPECTED_GUARDED = [
   "fv-h3vn", // 검찰 고급 — 자산 검수 사이트(b94b9eec)
   // ⭐ P2(2026-10-31 · X6) — 계좌 문자가 훈련용 이체 화면 링크를 병기하면서 결정 순간이 화면이 된 8루트(계획 문서 §4.1 "이체 화면 · 계좌 문자 있음" 행과 같다).
   "fv-bqr9", // 대출 초급 — 상환금 이체 화면(loan-repay-transfer)
+  "fv-z3kp", // 2026-12-15 대출 초급(상품권 실적 양도형) — 통장·체크카드 등록 화면(loan-record-register)
   "fv-avap", // 대출 중급
   "fv-uaee", // 통관 초급 — 통관수수료 이체 화면(courier-fee-transfer)
   "fv-62ak", // 통관 중급
