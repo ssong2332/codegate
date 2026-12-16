@@ -17,7 +17,9 @@ import { FLOW_VARIANTS } from "../flowVariants";
 import { findMockScreenItem } from "../mockScreens";
 import { PUBLIC_AGENCY_GENERIC_NAMES, scanText } from "./harmlessnessPatterns";
 
-const variants = FLOW_VARIANTS.filter((v) => v.scenarioId === ID && v.retired !== true);
+// 2026-12-15 — 이 가드는 라이브 과태료 흐름이 대상이다. 같은 시나리오 id의 배정 대기(pendingRollout) 택배 재배송비 변형(fv-rdl8)은
+// 택배 소재 · "택배 고객센터" 화자라 일부러 제외한다(배정을 켤 때 공개 메타 제목을 넓히는 결정과 함께 이 가드를 다시 본다).
+const variants = FLOW_VARIANTS.filter((v) => v.scenarioId === ID && v.retired !== true && v.pendingRollout !== true);
 const redelivery = findMockScreenItem(ID, "parcel-redelivery")!;
 const install = findMockScreenItem(ID, "parcel-install")!;
 const OLD = /택배|배송|재배송|운송장|송장/;

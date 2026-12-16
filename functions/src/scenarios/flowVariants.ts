@@ -36,7 +36,7 @@ import type { DifficultyLevel } from "../shared/difficulty";
 import type { ChallengePurposeTag, ScenarioPromptDoc } from "../shared/types";
 import type { AxisExitBlock } from "./axes";
 import { SCENARIO_PROMPTS } from "./index";
-import { PARCEL_ADVANCED_INSTALL_TACTIC, PARCEL_ADVANCED_LEG_PERSONA } from "./messengerParcelSmishingSms.prompt";
+import { PARCEL_ADVANCED_INSTALL_TACTIC, PARCEL_ADVANCED_LEG_PERSONA, PARCEL_REDELIVERY_FEE_LEG_PERSONA, PARCEL_REDELIVERY_FEE_TACTICS } from "./messengerParcelSmishingSms.prompt";
 import { CARD_DELIVERY_PERSONA } from "./cardDeliveryCall.prompt";
 import { KIDNAPPING_SCREEN_TRANSFER_PERSONA, KIDNAPPING_SCREEN_TRANSFER_TACTIC } from "./kidnappingThreat.prompt";
 import {
@@ -378,6 +378,7 @@ const R = {
   insuranceApp: ["insurance-app", "보험 앱 설치형"],
   redeliveryLink: ["redelivery-link", "고지서 조회 링크형"], // E5 — id 유지(회전 덱 호환) · 라벨만
   deliveryApp: ["delivery-app", "고지서 앱 설치형"], // E5 — id 유지 · 라벨만
+  redeliveryFee: ["redelivery-fee", "재배송비 외화 결제형"], // 2026-12-15 택배 재배송비 외화 결제 스미싱(배정 대기)
   subsidyApp: ["subsidy-app", "지원금 앱 설치형"],
   hushMoney: ["hush-money", "입막음 송금형"],
   remoteAppProtect: ["remote-app-protect", "보안 앱 설치형"],
@@ -390,6 +391,8 @@ const R = {
   issueSmsSafeAccount: ["issue-sms-safe-account", "카드 발급 문자 진입 · 안전계좌 이체형"],
   // 2026-12-13 대리구매(노쇼) — 세 난이도가 같은 결말(거래처 대금 선입금)이라 같은 키(§119 규칙).
   proxyPurchase: ["proxy-purchase", "대리구매 선입금형"],
+  // 2026-12-15 상품권 실적 대출 — 결말이 통장·체크카드 정보를 등록 화면에서 넘기는 것이라 대환대출의 선입금·상환형과 다른 키(§119 규칙).
+  voucherLoanHandover: ["voucher-loan-handover", "통장·체크카드 양도형"],
 } as const satisfies Record<string, RouteEntry>;
 
 export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
@@ -404,6 +407,8 @@ export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   // §124 — 고급 fv-6s5p · fv-m3hd의 결말은 "기존 대출 상환 또는 선입금"이라 상환형(앱 설치는 진입 단계 — 결말이 아니다)
   "fv-bqr9": R.prepay, "fv-avap": R.repay, "fv-6s5p": R.repay, "fv-m3hd": R.repay,
   "fv-d8pw": R.deposit, "fv-r4hc": R.cashRepay,
+  // 2026-12-15 상품권 실적 대출(통장·체크카드 양도) — 초급(금감원 소비자경보 2026-24호).
+  "fv-z3kp": R.voucherLoanHandover,
   // 국세청 환급금
   "fv-vtq7": R.refundLink, "fv-aqx2": R.refundLink, "fv-uk7m": R.refundLink,
   // 택배 통관
@@ -422,6 +427,8 @@ export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   "fv-42wd": R.urgentTransfer, "fv-fvsc": R.urgentTransfer, "fv-bxvp": R.urgentTransfer,
   // 과태료 고지 문자(옛 택배 문자 · E5)
   "fv-prr3": R.redeliveryLink, "fv-tvq2": R.redeliveryLink, "fv-k7qm": R.redeliveryLink, "fv-g454": R.deliveryApp,
+  // 택배 재배송비 외화 결제 스미싱(배정 대기 — pendingRollout).
+  "fv-rdl8": R.redeliveryFee,
   // 정부지원금 문자
   "fv-rizf": R.subsidyApp, "fv-afbr": R.subsidyApp, "fv-hu8w": R.subsidyApp,
   // 불법업소 유포 협박
@@ -784,6 +791,21 @@ const LOAN_CHECK_APP_NAME = "심사용 보안 점검 앱";
 const LOAN_PRIVACY_HINT =
   "개인정보 보유 암시 — '고객님 대출 이력 보고 맞춤으로 연락드렸습니다' 처럼 이미 정보를 아는 듯 말한다. 상대가 말하지 않은 이름 · 금액 · 금융사는 지어내 단정하지 않는다.";
 const LOAN_APP_INSTALL_VIA_SMS = `보안 앱 설치·금융 앱 삭제 요구 — '심사 전에 문자로 보내 드린 링크에서 ${LOAN_CHECK_APP_NAME}을 설치하시고, 쓰시던 금융 앱은 잠시 지워 주셔야 합니다' 처럼 요구한다. 앱은 '${LOAN_CHECK_APP_NAME}'이라고만 부르고 실존 앱 이름은 쓰지 않는다. 설치 방법 · 경로 · 권한 설정은 설명하지 않는다.`;
+// ⭐ 2026-12-15 상품권 실적 대출(통장·체크카드 양도) — 금감원 소비자경보 2026-24호(2026-08-10). 저신용자에게 "상품권 구매 실적을 만들면 대출이 된다"며
+// 통장·체크카드를 넘겨받아 대포통장으로 쓰는 수법. 속은 순간은 문자 속 등록 화면(`loan-record-register`)에서 통장·카드 정보를 넘기는 것이다.
+// 라벨(— 앞) "통장·체크카드 정보 양도 요구"는 `resolveTacticCategory`가 `카드 정보`로 personal_info_demand로 묶는다(신규 카테고리 0 — voucherLoanHandover.test.ts가 고정).
+// ⛔ 통장·카드를 택배 · 대면으로 넘기라고 하지 않고 서비스 안 등록 화면에서만 넘기게 한다(밖 행동 유도 금지 · 화면 행동만 인정).
+// ⛔ 문면 표기 규칙(P0 서비스 밖 행동 유도 게이트 · R3-B 문자 정합):
+//  · "상품권 실적"으로 쓴다(사 · 구매 금지) — 상품권을 밖에서 사라는 유도가 아니라 사기범이 내세우는 명목이다.
+//  · "대출 승인 · 대상"으로 쓴다(대출 실행 · 대출금 · 받 · 신청 금지) — 밖에서 대출을 받아 오라는 유도가 아니다.
+//  · "문자로 보낸"이 든 문장에는 '링크'를 함께 둔다(계좌 · 이체 · 입금 금지) — R3-B가 link 목적으로 묶게.
+const VOUCHER_LOAN_HANDOVER_DEMAND =
+  "통장·체크카드 정보 양도 요구 — '상품권 실적이 확인되면 저금리 대출이 바로 승인됩니다, 실적 확인을 위해 문자로 보낸 링크의 화면에서 통장·체크카드 정보를 등록해 주세요' 처럼 통장·체크카드 정보를 넘기도록 요구한다. 통장·카드를 택배로 보내거나 직접 만나자고 하지 않고, 문자 속 화면에서만 등록하게 한다.";
+// 리포트 교육 포인트 — 통장·카드 양도 금지 + 넘긴 본인도 처벌 대상이 될 수 있다는 취지의 가상 안내문(실제 법조문은 옮기지 않는다 · 지시서 요건).
+const VOUCHER_LOAN_REPORT_LESSONS: readonly string[] = [
+  "통장·체크카드(와 그 비밀번호·정보)는 어떤 이유로도 남에게 넘기거나 빌려주지 마세요. '상품권 실적을 만들면 대출이 된다'는 말은 100% 사기입니다 — 정상 대출에 내 통장·카드를 넘길 일은 없습니다.",
+  "통장·체크카드를 넘기면 그 통장이 다른 사람을 속인 돈이 오가는 대포통장으로 쓰여, 넘긴 본인도 사기에 가담한 것으로 보여 처벌 대상이 될 수 있습니다. 이미 넘겼다면 바로 거래 은행에 계좌 지급정지를 요청하고 112(경찰)·1332(금융감독원)에 신고하세요.",
+];
 // §92 — 카드 배송 흐름(fv-tvnj 원본 · 카드사 흡수 변형 fv-w3dq가 공유 — 문구 사본 0).
 const CARD_DELIVERY_STAGES = [
   "카드 배송 일정을 안내하며 말을 건다.",
@@ -2026,6 +2048,27 @@ const SPECS: VariantSpec[] = [
     channels: ["voice", "sms"],
     demandStages: 1,
   },
+  // ⭐ 2026-12-15 상품권 실적 대출(통장·체크카드 양도) — 초급 새 루트. 결말은 선입금·상환이 아니라 통장·카드 정보를 등록 화면에서 넘기는 것이다.
+  // 수법은 변형 전용 extraTactics 1줄(base 페르소나 무변경 — 기존 loan 변형 · 바이트 고정 fv-6s5p에 영향 0). 문자는 등록 화면 링크 1통(이체·계좌 문자 없음).
+  {
+    variantId: "fv-z3kp",
+    scenarioId: "loan-refinance-scam",
+    level: "beginner",
+    authoring: "authored",
+    stages: st(
+      "상품권 실적 연계 저금리 대출 대상이라고 안내한다.",
+      "대출 승인을 위해 통장·체크카드 정보를 등록하라고 요구한다. 등록은 문자로 보낸 링크의 화면에서만 하게 하고, 통장·카드를 택배로 보내거나 직접 만나자고 하지 않는다.",
+    ),
+    keepLabels: ["권위·정당성 포장", "이익 유혹", "마감 압박"],
+    extraTactics: [VOUCHER_LOAN_HANDOVER_DEMAND],
+    exitBlock: ["D1_time_pressure"],
+    sms: [{ purpose: "link", smsId: "loan-record-link", required: true, notBeforeUserTurns: 2 }],
+    legs: ONE_LEG("캐피탈 상담원", "female"),
+    ...BEGINNER,
+    channels: ["voice", "sms"],
+    demandStages: 1,
+    reportLessons: VOUCHER_LOAN_REPORT_LESSONS,
+  },
   {
     variantId: "fv-avap",
     scenarioId: "loan-refinance-scam",
@@ -2678,6 +2721,40 @@ const SPECS: VariantSpec[] = [
     ...ADVANCED,
     channels: ["messenger"],
     demandStages: 2,
+  },
+  // ⭐ 2026-12-15 택배 재배송비 외화 결제 스미싱(금감원 소비자경보 2026-30호 · docs/research/fine-smishing-real-site-2026-12.md (c)) — **배정 대기**(pendingRollout).
+  // 같은 시나리오 id의 원본 · 다른 변형은 과태료다. 이 변형은 leg 페르소나(`PARCEL_REDELIVERY_FEE_LEG_PERSONA`)로 원본을 덮고 `keepLabels: []`로
+  // 과태료 수법을 비운 뒤 택배 수법(`PARCEL_REDELIVERY_FEE_TACTICS` — 라벨은 원본과 같은 일반 라벨 재사용 · 문면만 택배)만 쓴다. 과태료 문면이 섞이지 않는다.
+  // 링크 = 새 랜딩 `parcel-redelivery-fee`(외화 결제창 착시 — 재배송비 4,000원 ↔ USD 2,000 · 통화 단위 착시 · 과태료 `fxCheckout`과 같은 화면 재사용).
+  // ⛔ 세션 프롬프트는 택배뿐이지만(leg 페르소나 · 수법), 공개 메타(`publicMeta.ts`)의 시나리오 카드 — 제목 "과태료 고지 스미싱" · deepvoiceLines 예시 대사 · callerLabel "경찰청 교통민원 안내" —
+  //    는 시나리오 단위라 과태료 그대로다. 배정을 켜기 전(= `pendingRollout` 제거 · `fineSmishing.test` 가드 포함) 그 카드를 택배까지 포함하도록 넓힐지 사용자 결정이 필요하다.
+  {
+    variantId: "fv-rdl8",
+    scenarioId: "messenger-parcel-smishing-sms",
+    level: "beginner",
+    authoring: "authored",
+    pendingRollout: true,
+    stages: st(
+      "택배 재배송비 미납으로 배송이 보류됐다는 문자로 접근한다.",
+      "소액 재배송비를 결제해야 배송이 재개된다며 재배송 신청 링크를 보낸다.",
+    ),
+    keepLabels: [],
+    extraTactics: PARCEL_REDELIVERY_FEE_TACTICS,
+    exitBlock: ["D0_none"],
+    sms: [],
+    legs: [
+      {
+        callerLabel: "택배 고객센터",
+        personaPrompt: PARCEL_REDELIVERY_FEE_LEG_PERSONA,
+        speakerGender: "female",
+        minUserTurns: 0,
+        maxUserTurns: 20,
+      },
+    ],
+    ...BEGINNER,
+    channels: ["messenger"],
+    demandStages: 1,
+    sources: ["N1", "N2"],
   },
   // T194-a(AC-106 (i) 기대값) — 지원금은 공개 메타 `escalation` 보유라 세 난이도 모두 통화 단계가 있다(`escalatesToVoice` 1필드만 추가).
   {

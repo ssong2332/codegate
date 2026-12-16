@@ -168,6 +168,21 @@ function propsFor(item: CatalogItem): Record<string, unknown> {
   };
 }
 
+/**
+ * 2026-12-16 10차 2차(사용자 결정 "실제 사건조회와 최대한 같게") — `case-record-view` 첫 화면은 실제처럼 인증 카드 3장만
+ * 그리고 입력 칸 · 제출 단추는 카드 단추를 누른 뒤(실명 확인 상자)에 그린다. 그래서 이 항목만 **실명 확인 단계**를 렌더해
+ * 같은 대상 문구 전부(필드 · 제출 문구 포함)를 대조한다 — 대상을 빼지 않는다. 첫 화면 구조는 guideScreens [CR1]이 본다.
+ */
+const CASE_RECORD_VERIFY_STAGE = poisonedComponentSource(
+  "const [picked, setPicked] = useState(-1);",
+  "const [picked, setPicked] = useState(0);",
+);
+function renderForTargets(props: Record<string, unknown>, item: CatalogItem) {
+  if (item.landingId !== "case-record-view") return renderLandingScreen(props);
+  assert.notEqual(CASE_RECORD_VERIFY_STAGE.poisoned, CASE_RECORD_VERIFY_STAGE.original, "실명 확인 단계 치환 앵커가 사라졌다");
+  return renderLandingScreen(props, CASE_RECORD_VERIFY_STAGE.overrides);
+}
+
 /** 이 항목에서 **초기 렌더 대조 대상**인 문자열 전부(필드명과 함께). */
 function targetTexts(item: CatalogItem): Array<{ field: string; text: string }> {
   const out: Array<{ field: string; text: string }> = [];
@@ -180,12 +195,12 @@ function targetTexts(item: CatalogItem): Array<{ field: string; text: string }> 
 // ── ① 존재 대조(R-B) + 건수 단언(R-D) ────────────────────────────────────────────────
 
 test("[T116/렌더-존재] 카탈로그 **도달 가능 전수**의 초기 렌더 대상 문구가 실제 렌더 결과에 등장한다", (t) => {
-  assert.equal(catalogItems.length, 40, "도달 가능 랜딩은 40종이다(2026-12-13 대리구매(노쇼) 거래처 대금 이체 · 공문 열람 화면 +2 · 2026-12-03 C6 남은 예금 보관 이체 화면 +1 · 2026-11-24 가족 사고 · 손주 송금 화면 +1 · 2026-11-24 대출 고급 출금 예약 화면 +1 · credential-form 29 + app-install 7, 2026-11-07 출금 예약 화면 2 · 2026-11-07 금 거래소 화면 2 · PR-B 기관 고급 대출 신청 · 대출금 보관 이체 · 2026-11-07 앱 안 결말 납치 이체 · 상품권 구매 · §142 카드사 고급 재구성 안전계좌 이체 · 원격 지원 설치 · P2-d 환급 수수료 · P2-c 메신저 이체 화면 2종 · P2 훈련용 이체 화면 5종 · §53/§51 커밋 D · T194-a parcel-install · T194-c-1 Q2 3종 · §110.2 자녀 보험 접수 앱 · §92.3 고급 전용 2종 · §98 검찰 보관 지갑 · §101 검찰 자산 검수 사이트)");
+  assert.equal(catalogItems.length, 42, "도달 가능 랜딩은 42종이다(2026-12-15 택배 재배송비 외화 결제창 parcel-redelivery-fee +1 · 2026-12-15 상품권 실적 대출 통장·체크카드 등록 화면 +1 · 2026-12-13 대리구매(노쇼) 거래처 대금 이체 · 공문 열람 화면 +2 · 2026-12-03 C6 남은 예금 보관 이체 화면 +1 · 2026-11-24 가족 사고 · 손주 송금 화면 +1 · 2026-11-24 대출 고급 출금 예약 화면 +1 · credential-form 30 + app-install 7, 2026-11-07 출금 예약 화면 2 · 2026-11-07 금 거래소 화면 2 · PR-B 기관 고급 대출 신청 · 대출금 보관 이체 · 2026-11-07 앱 안 결말 납치 이체 · 상품권 구매 · §142 카드사 고급 재구성 안전계좌 이체 · 원격 지원 설치 · P2-d 환급 수수료 · P2-c 메신저 이체 화면 2종 · P2 훈련용 이체 화면 5종 · §53/§51 커밋 D · T194-a parcel-install · T194-c-1 Q2 3종 · §110.2 자녀 보험 접수 앱 · §92.3 고급 전용 2종 · §98 검찰 보관 지갑 · §101 검찰 자산 검수 사이트)");
 
   let compared = 0;
   const perItem: string[] = [];
   for (const item of catalogItems) {
-    const { text, markup, transpiledCount } = renderLandingScreen(propsFor(item));
+    const { text, markup, transpiledCount } = renderForTargets(propsFor(item), item);
 
     // G140 ①②④ — 하네스가 죽은 채 "위반 0건"으로 통과하지 않게 한다.
     assert.ok(transpiledCount >= 3, `훅이 변환한 모듈이 ${transpiledCount}개다 — 하네스가 죽었다`);
@@ -260,7 +275,7 @@ test("[T116/렌더-순서] 배열 필드가 **카탈로그 순서 그대로** �
   let checkedValues = 0;
   const detail: string[] = [];
   for (const item of catalogItems) {
-    const { text } = renderLandingScreen(propsFor(item));
+    const { text } = renderForTargets(propsFor(item), item);
     for (const field of ORDERED_ARRAY_FIELDS) {
       const values = item.fields.get(field);
       if (!values || values.length < 2) continue;
@@ -521,7 +536,7 @@ test("[T190/G460 · 렌더] entrySurface 두 갈래 — 메신저 = 대화상자
   const rows: string[] = [];
   for (const item of catalogItems) {
     const messenger = renderLandingScreen(propsFor(item));
-    const inCall = renderLandingScreen({ ...propsFor(item), entrySurface: "in-call-sms", onHide: () => {} });
+    const inCall = renderForTargets({ ...propsFor(item), entrySurface: "in-call-sms", onHide: () => {} }, item);
     assert.ok(/role="dialog"/.test(messenger.markup) && /aria-modal="true"/.test(messenger.markup), "메신저 진입은 대화상자 그대로");
     assert.deepEqual(embeddedDialogViolations(inCall.markup), [], `${item.landingId}: 문자함 안 랜딩이 대화상자로 그려졌다(G460)`);
     assert.deepEqual(
@@ -559,7 +574,7 @@ function closeButtonViolations(messengerMarkup: string, inCallMarkup: string): s
 test("[사용자 결정 2026-10-18 · UX-023 v1.36] 메신저 진입 랜딩 브라우저 바 왼쪽에 ✕(닫기)가 있고 문자함 진입에는 없다", () => {
   for (const item of catalogItems) {
     const messenger = renderLandingScreen(propsFor(item));
-    const inCall = renderLandingScreen({ ...propsFor(item), entrySurface: "in-call-sms", onHide: () => {} });
+    const inCall = renderForTargets({ ...propsFor(item), entrySurface: "in-call-sms", onHide: () => {} }, item);
     assert.deepEqual(closeButtonViolations(messenger.markup, inCall.markup), [], item.landingId);
     // 진입 포커스를 받는 컨테이너 — 대화상자 자신이 tabindex=-1이다.
     assert.ok(/role="dialog"[^>]*tabindex="-1"|tabindex="-1"[^>]*role="dialog"/.test(messenger.markup), `${item.landingId}: 대화상자가 포커스를 받을 수 없다`);
@@ -572,7 +587,7 @@ test("[사용자 결정 2026-10-18 역검증] ✕ 렌더 지점을 끊은 사본
   const { poisoned: noButton, overrides: noButtonOverrides } = poisonedComponentSource("{isMessenger && (", "{false && (");
   assert.notEqual(noButton, original, "오염 지점(✕ 조건)을 찾지 못했다");
   const item = catalogItems[0];
-  const inCall = renderLandingScreen({ ...propsFor(item), entrySurface: "in-call-sms", onHide: () => {} });
+  const inCall = renderForTargets({ ...propsFor(item), entrySurface: "in-call-sms", onHide: () => {} }, item);
   const dirty = renderLandingScreen(propsFor(item), noButtonOverrides);
   assert.deepEqual(closeButtonViolations(dirty.markup, inCall.markup), ["메신저 진입에 ✕(닫기)가 없다"]);
   // 아이콘만 끊으면 이름만 있는 빈 버튼이 남는다 — 아이콘 판정이 잡는다.

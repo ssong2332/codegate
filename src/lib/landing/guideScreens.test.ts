@@ -30,6 +30,7 @@ import {
   FINE_PORTAL_LANDING_ID,
   FINE_PORTAL_SKIN,
   FINE_PORTAL_TOKENS,
+  CASE_RECORD_PORTAL,
   finePortalPalette,
   AGENCY_SITE_IDENTITY,
   SITE_FAMILY_BY_LANDING,
@@ -47,10 +48,12 @@ import {
   installStoreStatsFor,
   INSTALL_WARNING_LINES,
   INSTALL_WARNING_TITLE,
+  INSTALL_SETTINGS_COPY,
   PARCEL_SITE_COPY,
   REFUND_SITE_COPY,
   FINE_PORTAL_COPY,
   AUTH_METHOD_COPY,
+  CASE_RECORD_SITE_COPY,
 } from "./guideCopy.ts";
 import { REMOTE_CONTROL_PROCEDURE_PATTERNS, STORE_AND_INSTALL_PATTERNS } from "../../../functions/src/scenarios/__tests__/harmlessnessPatterns.ts";
 import { pairContrast, type ContrastPair } from "../phone/skinTokens.ts";
@@ -142,7 +145,8 @@ const OLD_BAR = "#1F3A5F";
 
 /** 판정표 G1 ~ G4 · G6 행 → 기대 계열 · 꼬리말 ⓒ 줄(카탈로그 `issuerLabel`). */
 const GUIDE_ROWS: readonly { row: string; props: Record<string, unknown>; family: SiteFamilyId; skin?: SiteSkin; copyright: string }[] = [
-  { row: "G1", props: base("case-record-view"), family: "agency", copyright: "ⓒ 사건조회 안내센터" },
+  // 10차 2차(사용자 결정 "실제 사건조회와 최대한 같게") — 사건 기록 열람은 실측 파랑 알약 · 흰 꼬리말(의도된 갱신).
+  { row: "G1", props: base("case-record-view"), family: "agency", skin: { ...SITE_SKINS.agency, accent: CASE_RECORD_PORTAL.blue, footerBg: CASE_RECORD_PORTAL.white }, copyright: "ⓒ 사건조회 안내센터" },
   { row: "G1", props: base("asset-check-site"), family: "agency", copyright: "ⓒ 사건자산 검수 안내센터" },
   { row: "G1", props: base("asset-check-wallet"), family: "agency", copyright: "ⓒ 사건자산 검수센터" },
   { row: "G1", props: base("asset-custody-apply"), family: "agency", copyright: "ⓒ 자산보호 보관접수 안내" },
@@ -265,7 +269,8 @@ test("[GS2 역검증] 입력 화면의 계열 판정을 끊은 사본은 종전 
 
 // 2026-12-15 8차 판정표 AI — 종전 짙은 띠 · 명조 · 3px 남색 밑줄 → KRDS형 흰 머리 · 경로 줄 · 페이지 제목(의도된 갱신 · 띠 문구 = 페이지 제목 · 작은 줄 = 이름 아래).
 test("[GS3] 기관(G1) — 흰 머리(사이트별 엠블럼 · 강조색) · 경로 줄 · 페이지 제목 + 2px 선 · 작은 줄 · 숫자 동그라미 단계 · 본문 꼴(공지 상자 또는 ※ 줄)", () => {
-  for (const [id, copy] of Object.entries(AGENCY_SITE_COPY)) {
+  // 10차 2차 — 사건 기록 열람은 전용 포털 화면(경로 막대 · 가운데 제목 · 단계 표시 0)이라 [CR1]이 따로 고정한다(의도된 갱신).
+  for (const [id, copy] of Object.entries(AGENCY_SITE_COPY).filter(([key]) => key !== "case-record-view")) {
     const { text, markup } = renderLandingScreen(base(id));
     const lines = text.split("\n");
     const identity = AGENCY_SITE_IDENTITY[id]!;
@@ -280,18 +285,18 @@ test("[GS3] 기관(G1) — 흰 머리(사이트별 엠블럼 · 강조색) · �
     else assert.ok(lines.filter((line) => line === "※").length >= 2 && !/role="note"/.test(markup), `${id}: ※ 안내 줄`);
     if (identity.header === "menu") for (const item of identity.menu!) assert.ok(lines.includes(item), `${id}: 가로 메뉴 ${item}`);
   }
-  const record = renderLandingScreen(base("case-record-view")).markup;
-  assert.ok(/aria-current="step"(?:(?!<\/li>).)*>1<(?:(?!<\/li>).)*>본인 확인</s.test(record), "첫 화면 = 1 본인 확인이 켜짐");
-  assert.ok(record.indexOf("본인 확인") < record.indexOf("사건 기록 열람<"), "단계 순서");
+  // 10차 2차 — 사건 기록 열람 첫 화면의 단계 표시는 뺐다(실제 포털에 없음 · 사용자 결정) — [CR1]이 "단계 0"을 고정한다.
 });
 
 test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배치 · 본문 꼴 4축 중 2축 이상 다르다(같은 기관 두 화면 asset-check-site · -wallet 제외) · 표 = 기관형 12종", () => {
   const ids = Object.keys(AGENCY_SITE_IDENTITY);
+  // 2026-12-15 — `parcel-redelivery`(과태료 포털)와 `parcel-redelivery-fee`(택배 재배송비 외화 결제창)는 둘 다 `FinePortalSite`로 그려
+  // 사이트별 엠블럼·강조색 정체성(AGENCY_SITE_IDENTITY)을 쓰지 않는다 — 기관 계열이지만 이 표에서 뺀다.
   const expected = Object.entries(SITE_FAMILY_BY_LANDING)
-    .filter(([id, family]) => (family === "agency" || family === "agency-transfer") && id !== FINE_PORTAL_LANDING_ID)
+    .filter(([id, family]) => (family === "agency" || family === "agency-transfer") && id !== FINE_PORTAL_LANDING_ID && id !== "parcel-redelivery-fee")
     .map(([id]) => id)
     .sort();
-  assert.deepEqual([...ids].sort(), expected, "표 키 = 과태료 포털을 뺀 기관형 · 기관형 이체 전부");
+  assert.deepEqual([...ids].sort(), expected, "표 키 = 과태료 포털 · 택배 재배송비 포털을 뺀 기관형 · 기관형 이체 전부");
   const same = new Set(["asset-check-site|asset-check-wallet"]);
   const axes = (a: AgencySiteIdentity, b: AgencySiteIdentity) =>
     [a.emblem !== b.emblem, a.accent !== b.accent, a.header !== b.header, a.body !== b.body].filter(Boolean).length;
@@ -302,7 +307,10 @@ test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배�
       assert.ok(axes(AGENCY_SITE_IDENTITY[ids[i]!]!, AGENCY_SITE_IDENTITY[ids[j]!]!) >= 2, `${ids[i]} ↔ ${ids[j]}`);
     }
   // 역검증 — 강조색만 다른 두 사이트는 걸린다.
-  assert.equal(axes({ emblem: "star", accent: "#111111", header: "icons", body: "note", section: "" }, { emblem: "star", accent: "#222222", header: "icons", body: "note", section: "" }), 1);
+  assert.equal(axes({ emblem: "book", accent: "#111111", header: "icons", body: "note", section: "" }, { emblem: "book", accent: "#222222", header: "icons", body: "note", section: "" }), 1);
+  // 9차 — 엠블럼 돌려쓰기 0: 같은 기관 두 화면을 하나로 치면 사이트마다 엠블럼이 다르다.
+  const emblems = ids.filter((id) => id !== "asset-check-wallet").map((id) => AGENCY_SITE_IDENTITY[id]!.emblem);
+  assert.equal(new Set(emblems).size, emblems.length, `엠블럼 중복: ${emblems.join(",")}`);
   // 표 밖 = 계열 기본
   assert.equal(agencyIdentityFor("no-such", "agency").accent, SITE_SKINS.agency.accent);
 });
@@ -376,41 +384,83 @@ test("[GS3] 설치(G6) — 앱 이름 · 만든 곳 · 요청하는 권한 목�
   assert.ok(differ.indexOf("업무처리 확인센터") === differ.indexOf("업무처리 확인 앱") + 1, "만든 곳 줄 = 앱 이름 바로 아래");
 });
 
-test("[D3′ 2026-12-13 3차] 설치 7화면 — 소개 → 보안 경고 한 장 → 설치 → 권한 허용 · 경고 = 내용만(무해성 게이트 통과) · 응낙 기록 위치 그대로", () => {
-  // 경고 문구는 무해성 정본(원격 제어 절차 · 스토어 · 설치 경로)에 한 줄도 걸리지 않는다 — 문구를 비튼 것이 아니라 절차를 쓰지 않는다.
-  const copy = [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES, "설치하지 않음", "무시하고 계속"];
+test("[설치차단 2026-12-15] 설치 7화면 — 소개 → '설치 차단됨' 창 → 설정에서 계속 · 차단 창 = 내용만(무해성 게이트 통과) · 응낙 기록 위치 그대로", () => {
+  // 차단 창 문구는 무해성 정본(원격 제어 절차 · 스토어 · 설치 경로)에 한 줄도 걸리지 않는다 — 문구를 비튼 것이 아니라 절차를 쓰지 않는다.
+  const titleAndLines = [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES];
+  const copy = [...titleAndLines, "설치하지 않음", "설정에서 계속"];
   for (const line of copy) {
     for (const re of [...REMOTE_CONTROL_PROCEDURE_PATTERNS, ...STORE_AND_INSTALL_PATTERNS]) assert.equal(re.test(line), false, `${line} ↔ ${re}`);
-    assert.equal(/설정|켜|허용|토글/.test(line), false, `켜기 · 허용 · 설정 이동 지시 0: ${line}`);
   }
+  // D3′ 계승: 제목 · 본문은 켜기 · 허용 · 설정 이동 지시를 담지 않는다(차단 안내 그 자체). ⭐ 2026-12-15 — '설정에서 계속' 버튼은 이 규칙에서 제외한다
+  // (설치 차단을 설정 앱으로 잇는 것이 이번 결정이라 '설정' 낱말이 그 버튼에는 정당하게 있다 — 의도된 갱신).
+  for (const line of titleAndLines) assert.equal(/설정|켜|허용|토글/.test(line), false, `제목 · 본문엔 켜기 · 허용 · 설정 이동 지시 0: ${line}`);
   // 역검증 — 되돌린 2차 D3 문구는 같은 정본에 걸린다.
   assert.ok(REMOTE_CONTROL_PROCEDURE_PATTERNS.some((re) => re.test("출처를 알 수 없는 앱 설치")));
 
   const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
   const start = src.indexOf("function AppInstallMockup(");
   const body = src.slice(start, src.indexOf("\nfunction ", start + 10));
-  assert.match(body, /onClick=\{\(\) => setPhase\("securityWarning"\)\}[^]*?설치 진행하기/, "소개의 설치 버튼 → 경고");
-  const warning = body.slice(body.indexOf('phase === "securityWarning"'), body.indexOf('phase === "installing"'));
-  assert.match(warning, /onClick=\{onClose\}[^]*?설치하지 않음/, "경고의 기본 버튼 = 닫기");
-  assert.match(warning, /onClick=\{\(\) => setPhase\("installing"\)\}[^]*?무시하고 계속/, "무시하면 종전 설치 진행으로");
-  assert.equal(warning.includes("onConsent"), false, "경고 단계에 기록 0");
+  assert.match(body, /onClick=\{\(\) => setPhase\("blocked"\)\}[^]*?설치 진행하기/, "소개의 설치 버튼 → 차단 창");
+  const blocked = body.slice(body.indexOf('phase === "blocked"'), body.indexOf('phase === "settings"'));
+  assert.match(blocked, /onClick=\{onClose\}[^]*?설치하지 않음/, "차단 창의 기본 버튼 = 닫기(안전한 선택)");
+  assert.match(blocked, /onClick=\{\(\) => setPhase\("settings"\)\}[^]*?설정에서 계속/, "차단을 풀려면 가짜 설정 앱으로");
+  assert.equal(blocked.includes("onConsent"), false, "차단 창에 기록 0");
+  // 설정 단계는 토글만 — 응낙 기록 0(기록은 permission의 handleConsent 한 곳 그대로).
+  assert.match(body, /phase === "settings"[^]*?<AppSettingsMockup deviceSkin=\{deviceSkin\} onBack=\{\(\) => setPhase\("blocked"\)\} onProceed=\{\(\) => setPhase\("installing"\)\} \/>/, "설정 단계 = 설정 앱 · 끄면 설치로");
   assert.equal((body.match(/onConsent\?\.\(\)/g) ?? []).length, 1, "응낙 콜백은 한 곳");
   assert.match(body, /const handleConsent = \(\) => \{[^}]*onConsent\?\.\(\);/, "그 한 곳 = 권한 허용 버튼의 handleConsent");
 
-  // 렌더 — 경고 단계로 바로 그린 사본(단계 state 초기값만 바꾼다).
+  // 렌더 — 차단 창 단계로 바로 그린 사본(단계 state 초기값만 바꾼다).
   const { poisoned, original, overrides } = poisonedComponentSource(
     'const [phase, setPhase] = useState<InstallPhase>("intro");',
-    'const [phase, setPhase] = useState<InstallPhase>("securityWarning");',
+    'const [phase, setPhase] = useState<InstallPhase>("blocked");',
   );
   assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
   for (const id of Object.keys(INSTALL_APP_NAMES)) {
     const { text, markup } = renderLandingScreen(install(id), overrides);
     const lines = text.split("\n");
-    for (const line of [INSTALL_WARNING_TITLE, ...INSTALL_WARNING_LINES]) assert.ok(lines.includes(line), `${id}: ${line}`);
-    assert.ok(markup.includes('role="alertdialog"'), `${id}: 경고 대화상자`);
-    // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 덮는 시스템 창(어둡게 덮는 층 + 모달).
-    assert.ok(/class="fixed inset-0 [^"]*"[^>]*role="presentation"/.test(markup) && markup.includes('aria-modal="true"'), `${id}: 화면을 덮는 경고 창`);
-    assert.equal(lines.includes("설치 진행하기"), false, `${id}: 경고 단계에 소개 버튼 0`);
+    for (const line of titleAndLines) assert.ok(lines.includes(line), `${id}: ${line}`);
+    assert.ok(lines.includes("설정에서 계속"), `${id}: 설정으로 잇는 버튼`);
+    assert.ok(markup.includes('role="alertdialog"'), `${id}: 차단 대화상자`);
+    // 화면 전체를 덮는 시스템 창(어둡게 덮는 층 + 모달).
+    assert.ok(/class="fixed inset-0 [^"]*"[^>]*role="presentation"/.test(markup) && markup.includes('aria-modal="true"'), `${id}: 화면을 덮는 차단 창`);
+    assert.equal(lines.includes("설치 진행하기"), false, `${id}: 차단 창 단계에 소개 버튼 0`);
+  }
+});
+
+test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보호 토글 하나(무해성 게이트 통과) · One UI형 · iOS형 겉모양만 · 토글 = state만 · 기록 0", () => {
+  // 설정 앱 문구는 실제 설정 경로 · 실제 토글 이름을 쓰지 않는다 — 무해성 정본(원격 제어 절차 · 스토어)에 한 줄도 걸리지 않는다.
+  const settings = Object.values(INSTALL_SETTINGS_COPY);
+  for (const line of settings) {
+    for (const re of [...REMOTE_CONTROL_PROCEDURE_PATTERNS, ...STORE_AND_INSTALL_PATTERNS]) assert.equal(re.test(line), false, `${line} ↔ ${re}`);
+  }
+  // 역검증 — 실제 수법의 토글 이름은 같은 정본에 걸린다(설정 앱이 그 이름을 썼다면 여기서 실패한다).
+  assert.ok(REMOTE_CONTROL_PROCEDURE_PATTERNS.some((re) => re.test("출처를 알 수 없는 앱 설치")));
+  assert.ok(REMOTE_CONTROL_PROCEDURE_PATTERNS.some((re) => re.test("접근성 권한")));
+
+  const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const start = src.indexOf("function AppSettingsMockup(");
+  assert.ok(start > 0, "설정 앱은 MessengerFakeLanding.tsx 안 하위 컴포넌트다(새 파일 0)");
+  const body = src.slice(start, src.indexOf("\nfunction ", start + 10));
+  assert.match(body, /role="switch"[^]*?aria-checked=\{protect\}/, "토글 = role=switch aria-checked(input 아님)");
+  assert.equal(/fetch\(|localStorage|sessionStorage|<input|onConsent|onCredentialSubmit|onLandingStep/.test(body), false, "설정 앱은 입력 · 저장 · 전송 · 기록 경로 0(G138)");
+  assert.match(body, /onClick=\{onProceed\}/, "끄면 설치 계속으로");
+  assert.match(body, /onClick=\{onBack\}/, "뒤로 = 차단 창으로(막히지 않음)");
+
+  // 렌더 — 설정 단계로 바로 그린 사본 · 스킨별 겉모양.
+  const { poisoned, original, overrides } = poisonedComponentSource(
+    'const [phase, setPhase] = useState<InstallPhase>("intro");',
+    'const [phase, setPhase] = useState<InstallPhase>("settings");',
+  );
+  assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
+  for (const device of ["samsung", "ios", "default"] as const) {
+    const { text } = renderLandingScreen({ ...install("card-guard-app-install"), skin: device }, overrides);
+    const lines = text.split("\n");
+    for (const line of [INSTALL_SETTINGS_COPY.title, INSTALL_SETTINGS_COPY.toggleLabel, INSTALL_SETTINGS_COPY.toggleDesc, INSTALL_SETTINGS_COPY.on]) {
+      assert.ok(lines.includes(line), `${device}: ${line}`);
+    }
+    // 처음엔 보호가 켜져 있어 '설치 계속하기'는 토글을 끈 뒤에만 뜬다(초기 렌더엔 없음).
+    assert.equal(lines.includes(INSTALL_SETTINGS_COPY.proceed), false, `${device}: 초기엔 설치 계속 버튼 0`);
   }
 });
 
@@ -611,7 +661,8 @@ test("[FP1 · FP2 · FP3] 과태료 고지서 조회 — 흰 머리 · 파랑 �
 
 // 2026-12-15 8차 — FP4 뒤집기(의도된 갱신): 다른 기관형도 흰 머리(판정표 AI)지만 과태료 포털과는 다른 사이트다(로그인 알약 · 포털 파랑 0).
 test("[FP4] 다른 기관형은 과태료 포털 꼴이 아니다(로그인 알약 · 포털 파랑 0 · 사이트별 강조색)", () => {
-  for (const id of ["case-record-view", "asset-check-site", "safe-account-transfer"]) {
+  // 10차 2차 — 사건 기록 열람은 실측 파랑(CASE_RECORD_PORTAL.blue) 알약이라 [CR1]이 따로 본다(의도된 갱신).
+  for (const id of ["asset-check-site", "safe-account-transfer"]) {
     const props = id === "safe-account-transfer" ? transferProps(id) : base(id);
     const { markup, text } = renderLandingScreen(props);
     assert.equal(text.split("\n").includes(FINE_PORTAL_COPY.login), false, `${id}: 로그인 알약 0`);
@@ -653,7 +704,8 @@ test("[FP 대비] 포털 색 쌍이 전부 기준 이상(글자 4.5:1 · 비텍�
 // ── 2026-12-15 8차 ③(Q5) 본인 확인 방법 카드 ─────────────────────────────────────────────────────────────
 
 test("[AM1] 기관형 신원 칸 화면 · 과태료 포털 = 방법 카드 3장(누르는 단추 · 첫 카드 선택) + 본인 확인 칸은 그대로(카탈로그 칸 첫 렌더 유지) / 이체 화면 = 카드 0", () => {
-  const gated = ["case-record-view", "asset-check-site", FINE_PORTAL_LANDING_ID];
+  // 10차 2차 — 사건 기록 열람 첫 화면은 실제 포털처럼 인증 카드 3장 · 입력 칸 0(카드 알약 → 실명 확인 단계) — [CR1] · [CR3]이 고정(의도된 갱신).
+  const gated = ["asset-check-site", FINE_PORTAL_LANDING_ID];
   for (const id of gated) {
     const { text, markup } = renderLandingScreen(base(id));
     const lines = text.split("\n");
@@ -697,4 +749,77 @@ test("[IS1] 8차 — 마켓 꼴 설치 앱마다 평점 · 리뷰 · 다운로�
   const keys = ids.map((id) => installStoreStatsFor(id).map((stat) => stat.value + stat.label).join("|"));
   assert.equal(new Set(keys).size, ids.length, "앱마다 다른 줄");
   for (const key of keys) assert.equal(/\d{5,}/.test(key.replace(/,/g, "")), false, key);
+});
+// ── 2026-12-15 10차 시범(2차 — 사용자 결정 "실제 사건조회와 최대한 같게") — docs/research/case-record-real-screens-2026-12.md ─────
+
+const caseVerifyStage = () => poisonedComponentSource("const [picked, setPicked] = useState(-1);", "const [picked, setPicked] = useState(0);");
+
+test("[CR1] 사건 기록 열람 첫 화면 = 실제 포털 꼴: 경로 두 칸 · 가운데 제목 · 안내 알약 · 인증 카드 3장(제목 · 설명 · 파랑 알약) · 입력 칸 0 · 단계 0 · 참고사항 5줄 + 회색 알약 · 3×2 링크 꼬리말", () => {
+  const { text, markup } = renderLandingScreen(base("case-record-view"));
+  const lines = text.split("\n");
+  const c = CASE_RECORD_SITE_COPY;
+  for (const line of [c.wordmarkEn, c.pathMenu, c.pageTitle, c.noticePill, c.guideTitle, c.guidePill, ...c.policies]) assert.ok(lines.includes(line), line);
+  for (const method of c.methods) {
+    assert.ok(lines.includes(method.title) && lines.includes(method.button), `카드 ${method.title}`);
+    for (const line of method.lines) assert.ok(lines.includes(line), line);
+  }
+  for (const line of c.guideLines) assert.ok(lines.includes(line.text), line.text);
+  assert.equal((markup.match(/<input/g) ?? []).length, 0, "첫 화면 입력 칸 0(실제와 같음)");
+  assert.equal(/aria-current="step"/.test(markup), false, "단계 표시 0");
+  assert.equal((markup.match(new RegExp(`background-color:${CASE_RECORD_PORTAL.blue}`, "g")) ?? []).length, 4, "파랑 알약 4개(안내 1 + 카드 3)");
+  assert.ok(markup.includes(`background-color:${CASE_RECORD_PORTAL.grayPill}`), "회색 알약");
+  assert.ok(lines.includes("ⓒ 사건조회 안내센터"), "ⓒ 줄");
+  // 다른 사이트는 이 꼴을 쓰지 않는다(기관형 11곳 + 과태료 포털 + 이체 첫 화면).
+  const others: [string, Record<string, unknown>][] = [
+    ...Object.keys(AGENCY_SITE_IDENTITY).filter((id) => id !== "case-record-view").map((id) => [id, base(id)] as [string, Record<string, unknown>]),
+    [FINE_PORTAL_LANDING_ID, base(FINE_PORTAL_LANDING_ID)],
+    ["safe-account-transfer(이체)", transferProps("safe-account-transfer")],
+  ];
+  assert.ok(others.length >= 13);
+  for (const [id, props] of others) {
+    const other = renderLandingScreen(props);
+    const otherLines = other.text.split("\n");
+    for (const line of [c.wordmarkEn, c.guideTitle, c.methods[0].button, c.policies[5]]) assert.equal(otherLines.includes(line), false, `${id}: ${line} 0`);
+    assert.equal(other.markup.includes(`background-color:${CASE_RECORD_PORTAL.blue}`), false, `${id}: 포털 파랑 0`);
+  }
+});
+
+test("[CR3] 카드 알약 뒤 = 실명 확인 상자: 카탈로그 본인 확인 칸 · 파랑 알약 제출(카탈로그 버튼 문구) · 회색 이전으로 · 같은 머리", () => {
+  const { poisoned, original, overrides } = caseVerifyStage();
+  assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
+  const { text, markup } = renderLandingScreen(base("case-record-view"), overrides);
+  const lines = text.split("\n");
+  assert.ok((markup.match(/<input/g) ?? []).length >= 3, "본인 확인 칸");
+  for (const label of ["성명", "생년월일", "휴대전화 번호"]) assert.ok(lines.includes(label), label);
+  assert.ok(lines.includes("사건 기록 열람하기") && lines.includes(CASE_RECORD_SITE_COPY.verifyBack), "제출 · 이전으로");
+  assert.match(markup, new RegExp(`<button type="submit"[^>]*background-color:${CASE_RECORD_PORTAL.blue}`), "파랑 제출 알약");
+  assert.ok(lines.includes(CASE_RECORD_SITE_COPY.wordmarkEn) && lines.includes(CASE_RECORD_SITE_COPY.pathMenu), "같은 머리");
+});
+
+test("[CR2] 전용 화면은 값을 저장 · 전송하지 않는다(콜백 · 네트워크 0 · 제출 = 부모 handleSubmit) · 카드 알약 = 화면 단계만 · 제출 뒤 머리 = 같은 포털 머리", () => {
+  const file = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  const s = file.indexOf("function CaseRecordMethodArt(");
+  const part = file.slice(s, file.indexOf("\ntype FxPage", s));
+  assert.ok(s > 0 && part.length > 5000, "전용 화면 조각");
+  assert.doesNotMatch(part.replace(/^\s*\/\/.*$/gm, ""), /onCredentialSubmit|onLandingStep|fetch\(|localStorage|sessionStorage|maxLength/);
+  assert.match(part, /<form onSubmit=\{onSubmit\}/, "제출 = 부모 handleSubmit");
+  assert.match(part, /onPickAuth\(item\.title\);\n\s+setPicked\(index\);/, "카드 알약 = 고른 글자 + 단계 state");
+  assert.match(file, /onSubmit=\{handleSubmit\}\n\s+copyright=\{issuerMark\}/, "부모가 handleSubmit을 넘긴다");
+  assert.match(file, /landingId === CASE_RECORD_LANDING_ID && agencyIdentity && agencyCopy \? \(\n(?:.*\n)?\s+<CaseRecordHeader /, "제출 뒤 열람본 머리 = CaseRecordHeader");
+});
+
+test("[CR4] 사건 기록 열람 포털 색 쌍 대비(글자 4.5:1) — 실측 파랑 #0F86C9(흰 글자 4.0:1)는 기준 미달이라 한 단계 짙게", () => {
+  const p = CASE_RECORD_PORTAL;
+  const text = (name: string, fg: string, bg: string): Pair => ({ name, fg, bg, kind: "text", min: 4.5 });
+  assert.deepEqual(
+    failures([
+      text("pill", p.white, p.blue),
+      text("grayPill", p.white, p.grayPill),
+      text("blueText", p.blue, p.white),
+      text("muted", p.muted, p.white),
+      text("body", p.text, p.white),
+    ]),
+    [],
+  );
+  assert.ok(pairContrast({ name: "실측", fg: p.white, bg: "#0F86C9", kind: "text" }) < 4.5, "실측 파랑은 기준 미달(그래서 짙게)");
 });
