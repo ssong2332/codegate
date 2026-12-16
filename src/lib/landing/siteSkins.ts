@@ -777,6 +777,19 @@ export function agencyIdentityFor(landingId: string | undefined, family: "agency
   return { emblem: family === "agency" ? "book" : "shieldKey", accent: SITE_SKINS[family].accent, header: "icons", body: "note", section: "민원 안내" };
 }
 
+/**
+ * 2026-12-15 10차 — 사건 기록 열람(`case-record-view`) 전용 포털 색 · 치수(실제 형사사법 포털 사건조회 390px 실측값 — 계산 스타일 · 사용자 결정 "최대한 같게").
+ * 파랑 알약은 실측 #0F86C9(흰 글자 대비 4.0:1 — 기준 미달)를 4.5:1 이상으로 한 단계 짙게 = #0B78B5. 회색 선 #E1E1E1 · 본문 #111111 · 보조 #707070 · 회색 알약 #555555.
+ */
+export const CASE_RECORD_PORTAL = {
+  blue: "#0B78B5",
+  line: "#E1E1E1",
+  text: "#111111",
+  muted: "#707070",
+  grayPill: "#555555",
+  white: "#FFFFFF",
+  inputBorder: "#8A8A8A",
+} as const;
 /** AI1 — 기관형 사이트 스킨(흰 머리 · 짙은 띠 0 · 강조색 = 버튼색 · 명조 0). 꼬리말 값은 호출부가 사이트별 값으로 덮는다. */
 export function agencyIdentitySkin(base: SiteSkin, identity: AgencySiteIdentity): SiteSkin {
   return { ...base, band: undefined, accent: identity.accent, buttonBg: identity.accent, logoFont: "sans" };
