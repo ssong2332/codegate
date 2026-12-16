@@ -227,6 +227,20 @@ const LOAN_SCAM: InCallSmsItem[] = [
     announceInstruction:
       "(참가자 휴대전화로 방금 신청서 링크 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 그 링크를 눌러 본인확인을 마쳐 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 실제 주소를 읽어 주지는 말고, 문자 속 링크를 누르라고만 하라.)",
   },
+  // ⭐ 2026-12-15 상품권 실적 대출(통장·체크카드 양도 · 금감원 소비자경보 2026-24호) — fv-z3kp가 선언하는 등록 화면(`loan-record-register`) 링크 문자.
+  // afterScammerTurns=7: 이 시나리오의 2·3·4·5·6과 겹치지 않는 값(시나리오 내 중복 금지 — `inCallSms.test.ts`). 발송 시점은 변형 선언(`notBeforeUserTurns`)이 정한다.
+  {
+    smsId: "loan-record-link",
+    kind: "link",
+    senderLabel: `${SMS_SENDER_NUMBER["loan-refinance-scam"]} (○○캐피탈 상담센터)`,
+    body: "[○○캐피탈] 상품권 실적 저금리 대출 승인 안내\n아래에서 통장·체크카드 정보를 등록해 주세요.",
+    linkDisplayText: "통장·체크카드 등록하기",
+    fakeLandingId: "loan-record-register",
+    linkAddress: "voucher-loan-approve.invalid/register/Vr9k",
+    afterScammerTurns: 7,
+    announceInstruction:
+      "(참가자 휴대전화로 방금 통장·체크카드 등록 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크의 화면에서 통장·체크카드 정보 등록을 마쳐 달라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 통장·카드를 택배로 보내거나 직접 만나자고 하지 말고, 실제 주소를 읽어 주지도 마라.)",
+  },
   // ⭐ T194-c-1(docs/Architecture.md §84.5.2 · §84.16.2 · DECISIONS #191) — **자가 훈련 고급** loan의 `link` 슬롯 문자(Q2 — 통화 중 문자
   // → 모의 설치). 위 `loan-apply-link`는 삭제하지 않는다(챌린지 고급 `fv-6s5p`가 계속 선언한다). afterScammerTurns=2: 이 시나리오의
   // 3 · 5와 겹치지 않는 값(시나리오 내 중복 금지 — `inCallSms.test.ts`). 발송 시점은 변형 선언(`notBeforeUserTurns`)이 정한다.

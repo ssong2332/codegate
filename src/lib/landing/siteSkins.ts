@@ -278,6 +278,7 @@ export const SITE_FAMILY_BY_LANDING: Readonly<Record<string, SiteFamilyId>> = {
   "parcel-install": "install",
   "subsidy-install": "install",
   "loan-refinance-apply": "loan",
+  "loan-record-register": "loan", // 2026-12-15 상품권 실적 대출 통장·체크카드 등록 화면
   "loan-check-app-install": "install",
   "loan-repay-transfer": "send",
   "tax-refund-claim": "refund",

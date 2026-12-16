@@ -280,6 +280,7 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 // | `parcel-install` | `roleplay/linkMarker.ts:25`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts`(고급 leg 페르소나 · 설치 수법) | "고지서 확인 앱 설치하기" | 고지서 확인 앱 설치 | "고지서 확인 앱을 설치해야 과태료 고지서가 열람됩니다" | "권한 허용하고 계속하기" |
 // | `child-insurance-install` | `roleplay/linkMarker.ts:35`(칩 라벨) · `flowVariants.ts` fv-tdgg(보험 처리 앱 설치 수법 — §110.2) | "보험 접수 앱 설치하기" | 보험 접수 앱 설치 | "휴대폰 보험 접수 앱을 설치해야 보험 처리가 됩니다" | "권한 허용하고 계속하기" |
 // | `loan-refinance-apply` | `scenarios/inCallSms.ts:57-58`(문자 본문·칩) | "아래에서 본인확인 후 신청을 완료해 주세요." | 링크에서 본인확인 → 신청 완료 | "전환 신청서 본인확인이 필요합니다" | "본인확인 완료하기" |
+// | `loan-record-register` | `scenarios/inCallSms.ts`(loan-record-link 문자 본문·칩) | "통장·체크카드 정보를 등록해 주세요" | 링크 화면에서 통장·체크카드 정보 등록(양도) | "대출 승인 계좌·체크카드 등록이 필요합니다" | "등록 완료하기" |
 // | `tax-refund-claim` | `scenarios/inCallSms.ts:106-107`(문자 본문·칩) | "아래에서 계좌를 등록하시면 당일 지급됩니다." | 수령 계좌 등록 → 당일 지급 | "환급금 받으실 계좌를 등록해 주세요" | "계좌 등록하기" |
 // | `courier-customs-check` | `scenarios/inCallSms.ts:120-121`(문자 본문·칩) | "수취인 정보 불일치로 통관이 보류되었습니다." | 수취인 정보 확인 → 통관 재개 | "수취인 정보가 일치하지 않아 통관이 보류되었습니다" | "수취인 정보 확인하기" |
 // | `safe-account-transfer` | `scenarios/inCallSms.ts:87-91`(문자 본문·칩) | "아래에서 안전계좌 이체를 진행해 주세요." | 링크에서 안전계좌 이체 | "안전계좌 이체가 아직 완료되지 않았습니다" | "안전계좌로 이체하기" |
@@ -554,6 +555,27 @@ const LOAN_REFINANCE_SCAM: MockScreenItem[] = [
     momentTactic: "저금리 전환 승인을 빌미로 한 신상정보 입력 유도",
     correctAction:
       "전환 신청서라며 링크로 본인확인을 요구하면 입력하지 말고 화면을 닫으세요. ① 대출 상담은 이미 알고 있는 금융회사 대표번호로 직접 걸어 확인하기 ② 생년월일·연락처를 링크에 넣지 않기 ③ 가족이나 가까운 창구에서 함께 확인하기 ④ 이미 입력했다면 112(경찰)·1332(금융감독원)에 신고하기.",
+  },
+  // ⭐ 2026-12-15 상품권 실적 대출(통장·체크카드 양도 · 금감원 소비자경보 2026-24호) — fv-z3kp의 등록 화면. 제출 = 통장·체크카드 정보를 넘긴 순간.
+  // 입력값은 클라 로컬 state를 벗어나지 않고(AC-045 · G138) 완료 화면에 되비추지 않는다(G255 — recordDocument 없음). momentTactic은
+  // `resolveTacticCategory`가 `카드 정보`로 personal_info_demand로 묶는다(신규 카테고리 0). 클라 렌더 정본은 `src/components/MessengerFakeLanding.tsx` CREDENTIAL_LANDING_COPY(글자 단위 대조).
+  {
+    landingId: "loan-record-register",
+    kind: "credential-form",
+    entrySurface: "in-call-sms",
+    headline: "대출 승인 계좌·체크카드 등록이 필요합니다",
+    bodyLines: [
+      "상품권 실적이 확인되어 저금리 대출 승인 단계입니다.",
+      "받으실 통장과 실적 확인용 체크카드 정보를 등록해 주세요.",
+    ],
+    issuerLabel: "ⓒ 실적연계 대출 승인센터",
+    mockHost: "voucher-loan-approve.invalid",
+    fields: ["통장 계좌번호", "체크카드 번호"],
+    submitLabel: "등록 완료하기",
+    successHeadline: "등록이 완료되었습니다.",
+    momentTactic: "대출 실적을 빌미로 한 통장·체크카드 정보 양도 유도",
+    correctAction:
+      "대출을 해 주겠다며 통장·체크카드 정보를 등록하거나 넘기라고 하면 그 자리에서 멈추세요 — 통장·체크카드는 어떤 이유로도 남에게 넘기거나 빌려주지 않습니다. ① 통화를 끊고 그 금융회사 대표번호로 직접 확인하기 ② 문자 속 링크에 통장·카드 정보를 넣지 않기 ③ 가족이나 가까운 은행 창구에서 함께 확인하기 ④ 이미 넘겼다면 바로 거래 은행에 계좌 지급정지를 요청하고 112(경찰)·1332(금융감독원)에 신고하기.",
   },
   // ⭐ T194-c-1(docs/Architecture.md §84.5.2 · §84.16.2 · DECISIONS #191 · AC-105 갱신 고지 1 · 3) — **자가 훈련 고급** loan 세션의 통화 중
   // 설치 문자(`loan-check-app-link`)가 여는 모의 설치 화면(Q2). kind = 기존 `app-install`(신규 kind 0 · AC-072 제약 그대로). 위

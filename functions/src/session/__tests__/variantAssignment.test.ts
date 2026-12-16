@@ -137,11 +137,12 @@ test("[T191 S5 회전] 세션 배정은 회전 문서 **키 조회 1건**(users/
   assert.equal(card.calls.get, 0, "카드사 고급 = R1 하나 · 회전 문서 조회 0");
   assert.equal(rotationDocKey("x", "beginner"), "x__beginner");
 
+  // 2026-12-15 — 대출 초급이 상품권 실적 양도형(fv-z3kp) 추가로 후보 2개가 되어, 단일 후보 예를 환급 초급(fv-vtq7 하나)으로 옮겼다.
   const single = fakeDb(undefined);
-  const one = await assignFlowVariantForSession(single.db, "u1", "loan-refinance-scam", "beginner");
+  const one = await assignFlowVariantForSession(single.db, "u1", "tax-refund-scam", "beginner");
   assert.equal(single.calls.get, 0, "후보 1개면 Firestore 접근 0");
   assert.equal(one.rotationRef, undefined);
-  assert.equal(one.flowVariantId, listFlowVariants("loan-refinance-scam", "beginner")[0].variantId);
+  assert.equal(one.flowVariantId, listFlowVariants("tax-refund-scam", "beginner")[0].variantId);
 });
 
 test("[T191 S5 회전] 회전 문서 조회 실패 → 빈 상태(새 덱)로 강등(통화를 막지 않는다 — P-4) · 0개 허용이면 failed-precondition", async () => {
