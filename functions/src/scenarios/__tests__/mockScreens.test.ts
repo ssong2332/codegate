@@ -1595,7 +1595,7 @@ const BAIT_TO_LANDING: {
   {
     // 2026-12-15 상품권 실적 대출 — 통장·체크카드 등록 화면. 미끼 = loan-record-link 문자 본문.
     landingId: "loan-record-register",
-    baitSource: "scenarios/inCallSms.ts (loan-record-link 문자 본문)",
+    baitSource: "scenarios/inCallSms.ts:231-243 (loan-record-link 문자 본문·칩)",
     baitExcerpt: "통장·체크카드 정보를 등록해 주세요",
     headlineAnchors: ["체크카드", "등록"],
     ctaAnchors: ["등록"],
