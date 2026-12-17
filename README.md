@@ -147,6 +147,7 @@ firebase deploy --only functions            # 전체 배포. Firestore 쿼리/�
 | `LLM_PROVIDER` | `claude` 또는 `gemini` (DECISIONS #11 어댑터 선택) |
 | `FALLBACK_VOICE_ID` | 클론/합성 타임아웃 시 폴백용 사전 준비 voiceId(OQ-U3, DECISIONS #9) |
 | `DEV_ROUTE_OVERRIDE` | 개발 단계 루트 강제 지정 — `true`면 시나리오 화면 주소에 `?route=fv-xxxx`를 붙여 그 루트로 세션을 만든다(그 시나리오 · 난이도 후보에 있을 때만 · 아니면 무시 + 경고 로그 `flow_variant_force_ignored`). 적용된 세션은 문서에 `routeOverride: "forced"`, 로그에 `flow_variant_forced`. `?route=off`로 해제. 기본 `false`. ⛔ **출시 전 반드시 `false`로 되돌릴 것** |
+| `DIRECTOR_ACTOR_PILOT` | 연출자·배우 분리 시범(`docs/research/director-actor-pilot-2026-12.md`) — `true`면 허용 변형(`fv-rdl8` · 배정 대기라 운영 배정 풀에 없다)의 메신저 대사를 짧은 배우 지시문 + 서버 검토 · 1회 다시 쓰기로 만든다. 그 밖 값 · 부재 = 종전 경로. 기본 `false` |
 | `FALLBACK_VOICE_MALE_ID` · `FALLBACK_VOICE_FEMALE_ID` | 성별별 폴백 voiceId(`functions/.env.example` 참조) |
 
 새 환경변수를 도입할 때는 해당 `.env.example`과 이 표를 함께 갱신한다(CLAUDE.md 규칙).

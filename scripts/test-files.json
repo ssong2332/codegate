@@ -75,6 +75,7 @@
   "scripts/hosting-export-guard.test.mjs",
   "scripts/realism-score.test.mjs",
   "scripts/retention-baseline.test.mjs",
+  "scripts/director-actor-compare.test.mjs",
   "src/lib/report/reportTacticsCopy.test.ts",
   "src/lib/report/riskSignalCopy.test.ts",
   "src/lib/report/reportSummaryCopy.test.ts",
