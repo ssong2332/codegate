@@ -144,6 +144,7 @@ import { sessionChallengeCustom } from "../challenge/customization";
 import { asksIdentityCheck } from "./personaAuthority";
 import { extractSmsMarker } from "./smsMarker";
 import { buildSystemPrompt, prankRetaliationTurnInstruction, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
+import { planDirectorActor } from "./directorActor";
 import { pinSessionAccountNumber } from "./accountPin";
 import { evaluateOtpCheck, otpCheckInputsFromHistory } from "./otpCheck";
 import {
@@ -1001,6 +1002,18 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     const turnScenarioPrompt = participantCalled
       ? { ...scenarioPrompt, personaPrompt: resolveParticipantCalledPersona(scenarioPrompt.personaPrompt) }
       : scenarioPrompt;
+    // 2026-12-17 연출자·배우 분리 시범(`directorActor.ts` 판정표 P · docs/research/director-actor-pilot-2026-12.md) — 허용 변형 ∧ env DIRECTOR_ACTOR_PILOT=true일 때만.
+    // 배우 = 짧은 인물 지시문 + 이번 차례 메모(위 서버 판정이 만든 턴 지시 그대로) · 연출자 = 받은 대사 검토 · 1회 다시 쓰기. 꺼짐 = undefined = 종전 바이트 동일.
+    const directorPilot = planDirectorActor({
+      flowVariantId: session.flowVariantId,
+      directorNotes: turnInstructionWithPhoto,
+      hangupMode,
+      history: legHistory ? legHistory.current : storedHistory,
+      userText: maskedUserText,
+      ...(replyGuard ? { personaGuard: replyGuard } : {}),
+      mockTacticHints: scenarioPrompt.weakenedTactics,
+      sessionId,
+    });
     const completion = await completeWithFallback(llmClient, {
       // T85(§17.3 호출부 3곳 중 "텍스트 턴", G63) — 고급에서 D4(절차·서류 정당화) 블록을 얹을
       // 시나리오인지. 세 호출부가 같은 판정 함수를 쓰지 않으면 "텍스트 턴은 고급인데 오프닝만
@@ -1049,7 +1062,9 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // §131(7) — 지인 · 자녀 사칭 메신저의 역할 이탈(기관 직원 자기소개)도 쓸 수 없는 응답으로 본다(그 밖 = 키 0).
       // §132.17 O2 — 인증번호 문자를 이번 발화에 보낼 수 없으면 인증번호 요구 대사도 쓸 수 없는 응답(그 밖 = 종전 그대로).
       ...(replyGuard ? { personaGuard: replyGuard } : {}),
-    });
+      // 연출자·배우 시범 — 배우 지시문 · 중립 구분자 이력으로 덮는다(꺼짐 = 빈 객체).
+      ...(directorPilot ? directorPilot.inputOverride : {}),
+    }, directorPilot?.review);
     // 몇 단계 공급자가 응답했는지(2026-10-18 Groq 3차 예비, Architecture.md §75.7) — 라이브 로그로
     // 1차 Gemini / 2차 Gemini 대체 / 3차 Groq / Mock 강등 비율을 읽는다. 숫자·ID·단계명만(G170).
     logger.info("sendMessage LLM 응답 단계", {

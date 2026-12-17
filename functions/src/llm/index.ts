@@ -248,7 +248,10 @@ export function getLlmClient(timeoutMs: number = LLM_TIMEOUT_MS): LlmClient {
 export async function completeWithFallback(
   primary: LlmClient,
   input: LlmCompletionInput,
+  // 2026-12-17 연출자·배우 시범(`roleplay/directorActor.ts`) — 받은 대사를 내보내기 전 검토 · 다시 쓰기. 부재 = 종전 동작 그대로.
+  afterReply?: (result: LlmCompletionResult) => Promise<LlmCompletionResult>,
 ): Promise<LlmCompletionResult> {
+  if (afterReply) return afterReply(await completeWithFallback(primary, input));
   const startedAt = Date.now();
   try {
     const result = await primary.complete(input);
