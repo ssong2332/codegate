@@ -5883,8 +5883,8 @@ function AppInstallMockup({
           // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 어둡게 덮고 가운데 뜨는 시스템 창 꼴(`BankAuthSheet`와 같은 덮개 구조 · 실존 OS 로고 · 상표 0).
           <div className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[430px] items-center justify-center px-6" role="presentation">
             <div className="absolute inset-0 bg-black/50" aria-hidden="true" />
-            // 2026-12-17(브라우저 실 키 검증) — iOS 스킨은 iOS형 경고 창 꼴(가운데 정렬 · 270px · 14px 모서리 · 글자만 있는 파랑 단추 · 위 가는 선).
-            // 그 밖은 종전 One UI형. 문구 · 단추 순서 · 동작은 같다(겉모양만).
+            {/* 2026-12-17(브라우저 실 키 검증) — iOS 스킨은 iOS형 경고 창 꼴(가운데 정렬 · 270px · 14px 모서리 · 글자만 있는 파랑 단추 · 위 가는 선).
+                그 밖은 종전 One UI형. 문구 · 단추 순서 · 동작은 같다(겉모양만). */}
             <div
               role="alertdialog"
               aria-modal="true"

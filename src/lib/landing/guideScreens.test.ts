@@ -429,7 +429,8 @@ test("[설치차단 2026-12-15] 설치 7화면 — 소개 → '설치 차단됨'
   }
   // 2026-12-17(브라우저 실 키 검증) — iOS 스킨이면 차단 창도 iOS형 경고 창 꼴(270px · 글자 단추 · ! 아이콘 0) · 그 밖은 종전 꼴. 문구 · 단추 순서는 같다.
   const sub = "subsidy-install";
-  const iosMarkup = renderLandingScreen({ ...install(sub), skin: "ios" }, overrides).markup;
+  const { markup: iosMarkup, text: iosText } = renderLandingScreen({ ...install(sub), skin: "ios" }, overrides);
+  assert.equal(iosText.includes("//"), false, "주석 글자가 화면 글자로 새지 않는다");
   const oneUiMarkup = renderLandingScreen({ ...install(sub), skin: "samsung" }, overrides).markup;
   assert.ok(iosMarkup.includes("w-[270px]") && !iosMarkup.includes("rounded-[24px]"), "iOS형 경고 창");
   assert.ok(oneUiMarkup.includes("rounded-[24px]") && !oneUiMarkup.includes("w-[270px]"), "One UI형 차단 창 그대로");
