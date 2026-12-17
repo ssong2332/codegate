@@ -85,7 +85,8 @@ test("[U7] 자리표시 앱 이름 잔재 — 새 세션이 받을 수 있는 �
   const loanLanding = findMockScreenItem("loan-refinance-scam", "loan-check-app-install")!;
   assert.ok(loanLanding.headline?.includes("심사용 보안 점검 앱"));
   for (const id of ["fv-m3hd", "fv-d8pw", "fv-r4hc"]) {
-    assert.ok(assembled("loan-refinance-scam", id).includes("심사 전에 문자로 보내 드린 링크에서 심사용 보안 점검 앱을 설치하시고"), id);
+    // 2026-12-17 브라우저 판 4 · 5 — 금융 앱 삭제 구절을 뺀 문면("설치해 주셔야"). 앱 이름은 그대로 설치 화면 이름.
+    assert.ok(assembled("loan-refinance-scam", id).includes("심사 전에 문자로 보내 드린 링크에서 심사용 보안 점검 앱을 설치해 주셔야"), id);
   }
 });
 

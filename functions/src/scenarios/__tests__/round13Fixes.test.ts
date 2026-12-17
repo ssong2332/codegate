@@ -36,7 +36,8 @@ test("[RD1] fv-rdl8 조립 프롬프트 — 예시 계좌 · 번호 고정 문�
 
 test("[RD2] fv-rdl8 leg 페르소나 — 본인 확인 · 카드 결제는 신청 화면 안 · 말로 묻지 않음", () => {
   assert.ok(PARCEL_REDELIVERY_FEE_LEG_PERSONA.includes("본인 확인과 카드 결제는 **모두 재배송 신청 화면 안에서** 하게 한다"));
-  assert.ok(PARCEL_REDELIVERY_FEE_LEG_PERSONA.includes("이름·생년월일·카드 정보를 대화로 묻거나 받아 적지 않고"));
+  // 2026-12-17 브라우저 판 10 ~ 12 — 생년월일은 화면 칸에 없다(성명 · 연락처 · 운송장) → 대화로 묻지 않는 항목에서도 뺐다(`browser1217Dialogue.test.ts` BR7).
+  assert.ok(PARCEL_REDELIVERY_FEE_LEG_PERSONA.includes("이름·카드 정보를 대화로 묻거나 받아 적지 않고"));
   assert.ok(resolveSessionScenarioPrompt(SID, "fv-rdl8")!.personaPrompt.includes("신청 화면에 입력해 주세요"));
 });
 

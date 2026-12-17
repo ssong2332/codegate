@@ -29,7 +29,8 @@ const LINK_MARKER_PATTERN = /\[\[LINK:([a-zA-Z0-9_-]+)\]\]/g;
 const LINK_LABELS: Record<string, string> = {
   "parcel-redelivery": "과태료 고지서 조회하기",
   "subsidy-apply": "지원금 신청하기",
-  "subsidy-install": "지원금 신청 앱 설치하기",
+  // 2026-12-17 브라우저 판 7 · 8 — 칩 "지원금 신청 앱"이 설치 화면 이름 "업무처리 확인 앱"과 달랐다 → 화면 이름에 맞춘다.
+  "subsidy-install": "업무처리 확인 앱 설치하기",
   // T194-a(§84.4.3 · G53) — parcel 고급의 모의 앱 설치 칩.
   "parcel-install": "고지서 확인 앱 설치하기",
   // 2026-12-15 택배 재배송비 외화 결제 스미싱(배정 대기 변형 fv-rdl8)의 링크 칩.

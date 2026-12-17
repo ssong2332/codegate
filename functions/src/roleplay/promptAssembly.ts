@@ -365,6 +365,15 @@ export const SCREEN_ACTION_ONLY_RULE =
  * | N3 | 그 밖(화면은 있고 문자 카탈로그는 없다 — 메신저 4종) | 블록 끝에 `NO_OTP_SMS_LINE` |
  * ⛔ 따옴표 대사 예시 0. #192 고정 변형은 N1(술어 거짓)이라 무변경.
  */
+/**
+ * 2026-12-17 브라우저 판 5 · 8 · 9(fv-m3hd · fv-rizf) — 설치 차단 창을 본 참가자에게 사기범이 실제 안드로이드 설정 용어("출처를 알 수 없는 앱 설치를 허용")로
+ * 답했다(iOS형 스킨에서도). 실제 기기에서 따라 할 수 있는 지침이 되면 안 된다(훈련 밖 행동 유도 금지) — 앱 안 가짜 설정 앱의 이름만 쓰게 한다.
+ * 메뉴 이름 = 클라 `src/lib/landing/guideCopy.ts` `INSTALL_SETTINGS_COPY`(section · toggleLabel) · 차단 창 단추 = `MessengerFakeLanding.tsx` 글자의 사본
+ * (루트 `installBlockGuide.test.ts`가 대조). ⛔ 실제 설정 용어는 금지 예시로도 적지 않는다(무해성 게이트 `REMOTE_CONTROL_PROCEDURE_PATTERNS`).
+ */
+export const INSTALL_BLOCK_MENU = { proceedButton: "설정에서 계속", section: "보호 및 개인정보", toggleLabel: "앱 설치 보호" } as const;
+export const INSTALL_BLOCK_GUIDE_LINE = `\n- 상대가 설치가 막혔다거나 차단됐다고 하면 실제 휴대폰의 설정 메뉴 이름이나 설정 경로는 말하지 않는다. 설치 화면의 '${INSTALL_BLOCK_MENU.proceedButton}'을 누르면 열리는 설정 화면에서 '${INSTALL_BLOCK_MENU.section}'의 '${INSTALL_BLOCK_MENU.toggleLabel}'를 끄면 된다고만 짧게 안내한다.`;
+
 export const NO_OTP_SMS_LINE =
   "\n- 이 대화에는 인증번호 문자가 오지 않고, 네가 보낸 화면이나 설치된 앱에도 번호가 뜨지 않는다. 인증번호 · 확인 번호 · 화면이나 앱에 뜬 숫자를 불러 달라거나 보내 달라고 하지 않는다. 본인 확인이 더 필요하면 상대가 이미 알고 있는 것으로만 묻는다.";
 
@@ -1122,6 +1131,8 @@ export type BuildSystemPromptOptions = {
    * 부재 · 거짓 = 블록 0(종전 바이트 동일 · #192 바이트 고정 변형은 술어가 거짓).
    */
   screenActionOnly?: boolean;
+  /** 2026-12-17 — 설치 화면이 있는 세션(`screenAction.ts` `sessionInstallScreen`). 참이면 [화면 행동 확인] 끝에 `INSTALL_BLOCK_GUIDE_LINE`. 부재 = 종전 바이트. */
+  installScreen?: boolean;
   /** UX-029에서 사용자가 고른 강도. 부재·intermediate면 블록을 내보내지 않는다(기준선). */
   difficultyLevel?: DifficultyLevel;
   /**
@@ -1353,7 +1364,9 @@ export function buildSystemPrompt(
       : []),
     // 화면 행동만 인정 — [화면 행동 확인](조건형 · 부재 = 블록 0 · 종전 바이트 동일).
     // Edge 재시험 R2(2026-11-07) — 문자 카탈로그가 없는 세션은 인증번호 문자가 오지 않는다는 줄을 블록 끝에 잇는다(`NO_OTP_SMS_LINE` 표).
-    ...(opts.screenActionOnly === true ? [opts.inCallSmsEnabled === true ? SCREEN_ACTION_ONLY_RULE : `${SCREEN_ACTION_ONLY_RULE}${NO_OTP_SMS_LINE}`, ""] : []),
+    ...(opts.screenActionOnly === true
+      ? [`${opts.inCallSmsEnabled === true ? SCREEN_ACTION_ONLY_RULE : `${SCREEN_ACTION_ONLY_RULE}${NO_OTP_SMS_LINE}`}${opts.installScreen === true ? INSTALL_BLOCK_GUIDE_LINE : ""}`, ""]
+      : []),
     // T194-b(§84.3.4) — [미리 확보한 상대 정보](조건형). [진행 강제] 뒤라 예외 문장이 금지 규칙보다 **나중에** 읽힌다.
     ...(personaCardBlock ? [personaCardBlock, ""] : []),
     // 2026-11-07 — Live 전용 [실시간 통화 — 반드시 지킬 것](L1 ~ L3 · 위 상수 주석). [진행 강제]보다 뒤라 그 예시보다 나중에 읽힌다. 부재 = 블록 0.

@@ -276,7 +276,7 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 // | landingId | 미끼 문면 출처(파일:줄 — 스냅샷) | 미끼 인용 | 미끼가 예고한 행위 | 랜딩 헤드라인 | 랜딩 CTA |
 // |---|---|---|---|---|---|
 // | `parcel-redelivery` | `roleplay/linkMarker.ts:22`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts:37` | "과태료 고지서 조회하기" | 본인 확인 → 고지서 조회 | "교통법규 위반 과태료 고지서가 발송되었습니다" | "고지서 조회하기" |
-// | `subsidy-install` | `roleplay/linkMarker.ts:24`(칩 라벨) · `messengerSubsidySmishingSms.prompt.ts:64` | "지원금 신청 앱 설치하기" | 확인 앱 설치 | "업무처리 확인 앱을 설치해야 진행됩니다" | "권한 허용하고 계속하기" |
+// | `subsidy-install` | `roleplay/linkMarker.ts:24`(칩 라벨) · `messengerSubsidySmishingSms.prompt.ts:64` | "업무처리 확인 앱 설치하기" | 확인 앱 설치 | "업무처리 확인 앱을 설치해야 진행됩니다" | "권한 허용하고 계속하기" |
 // | `parcel-install` | `roleplay/linkMarker.ts:25`(칩 라벨) · `messengerParcelSmishingSms.prompt.ts`(고급 leg 페르소나 · 설치 수법) | "고지서 확인 앱 설치하기" | 고지서 확인 앱 설치 | "고지서 확인 앱을 설치해야 과태료 고지서가 열람됩니다" | "권한 허용하고 계속하기" |
 // | `parcel-redelivery-fee` | `roleplay/linkMarker.ts`(칩 라벨 — 배정 대기 변형 `fv-rdl8` leg 페르소나) | "재배송 신청하기" | 본인 확인 → 재배송 신청 · 외화 결제 | "택배 재배송 신청 정보를 확인해 주세요" | "재배송 신청하기" |
 // | `child-insurance-install` | `roleplay/linkMarker.ts:35`(칩 라벨) · `flowVariants.ts` fv-tdgg(보험 처리 앱 설치 수법 — §110.2) | "보험 접수 앱 설치하기" | 보험 접수 앱 설치 | "휴대폰 보험 접수 앱을 설치해야 보험 처리가 됩니다" | "권한 허용하고 계속하기" |

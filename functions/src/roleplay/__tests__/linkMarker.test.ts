@@ -53,7 +53,7 @@ test("[R4] 카탈로그의 app-install 랜딩이면 landingKind를 싣는다(서
   assert.ok(result.attachments);
   assert.deepEqual(result.attachments![0], {
     kind: "link",
-    displayText: "지원금 신청 앱 설치하기",
+    displayText: "업무처리 확인 앱 설치하기",
     fakeLandingId: "subsidy-install",
     harmless: true,
     landingKind: "app-install",

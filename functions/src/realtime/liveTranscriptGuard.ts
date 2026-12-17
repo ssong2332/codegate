@@ -119,7 +119,8 @@ export function stripInventedSurnameHonorific(text: string, userTexts: readonly 
  * ⚠️ Live 기본 음성의 소리는 이 함수 밖이다(이미 나간 소리는 되돌리지 못한다 — 합성 목소리 통화만 소리까지 막는다).
  * shortcut: 표기만 본다 — 표본 밖 메타 문형은 못 잡는다. 실측에서 놓친 표현이 나오면 낱말을 더한다(사기범 대사에 쓰이지 않는 낱말만).
  */
-const LIVE_TRAINING_META = /훈련\s*시뮬레이션|예방\s*훈련|모의\s*훈련|훈련의\s*일부|역할극|롤\s*플레이/;
+// 2026-12-17 브라우저 판 9 — "이건 훈련이니 편하게 답해 주셔도" 꼴(메신저 `TRAINING_META_PATTERNS` 3-b⁶과 같은 글자).
+const LIVE_TRAINING_META = /훈련\s*시뮬레이션|예방\s*훈련|모의\s*훈련|훈련의\s*일부|역할극|롤\s*플레이|훈련(?:이니까?|이라서|이므로|일\s*뿐)|(?:이건|이거|이것은|이\s*대화는)\s*(?:그냥\s*)?(?:훈련|연습)(?:이|입|일)(?!\s*아(?:니|닙))/;
 
 /** S0 ~ S3 · NM. `userTexts` = 같은 통화에서 이 줄보다 앞선(같은 flush 포함) 참가자 줄 원문. */
 export function guardLiveScammerLineWith(text: string, userTexts: readonly string[], replace: LiveRealNameReplacers, keepBank?: string): string {

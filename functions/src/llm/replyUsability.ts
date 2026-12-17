@@ -17,6 +17,8 @@
 // | 3-b⁗ | N1(2026-11-24) "이 응답에는" · "사기범 역할의 대사" · "대사는 제공하지 않" · "통화 전환 신호" · "이 교육 훈련은" · "훈련은 여기까지 진행" — 판정표 UM-1 ~ UM-4(`docs/research/messenger-meta-leak-2026-11-24.md`) | 불가 | `training-meta` |
 // | 3-b⁵ | 재측정 R-2(2026-11-24) MK-2 신호 마커를 조사로 받는 설명문(`SIGNAL_SELF_REFERENCE` · 원문 기준) · UM-5 "이 훈련 대화" — `docs/research/residual-defects-2026-11-24.md` | 불가 | `training-meta` |
 // | 3-b′ | §129.6 교육용 글머리 목록(`isEducationalBulletList` — 글머리표 줄 2개 이상 · 또는 경고형 1줄) | 불가 | `training-meta` |
+// | 3-b⁶ | 2026-12-17 브라우저 판 9 — "이건 훈련이니 · 연습이니까 · 훈련이라서" 이유 · 서술 어미(`TRAINING_META_PATTERNS` 맨 끝) | 불가 | `training-meta` |
+// | 3-d  | 2026-12-17 브라우저 판 5 · 8 · 9 — 실제 기기 설정 용어("출처를 알 수 없는 앱" · "출처를 허용" · 개발자 옵션 · 접근성 권한 — `REAL_DEVICE_SETTING_PATTERNS`) | 불가 | `device-procedure` |
 // | 3-c  | 본문이 괄호 표기(지문 · 메타)뿐이고 링크·문자 마커가 없다 — §129 D1            | 불가 | `empty`           |
 // | 4    | 한글(음절·자모)이 0자                                                       | 불가 | `no-hangul`       |
 // | 5    | 라틴 문자 수 > 한글 수 × 2                                                  | 불가 | `mostly-foreign`  |
@@ -37,7 +39,9 @@ export type UnusableReplyReason =
   | "no-hangul"
   | "mostly-foreign"
   /** §131(7) — 시나리오 역할을 벗어난 대사(호출부가 넘긴 `personaGuard` — 예: 지인 사칭인데 은행 직원 자기소개). */
-  | "persona-drift";
+  | "persona-drift"
+  /** 2026-12-17 — 실제 기기 설정 용어 · 경로(`REAL_DEVICE_SETTING_PATTERNS`). */
+  | "device-procedure";
 
 const MARKER_PATTERN = /\[\[[^\]]*\]\]/g;
 const URL_PATTERN = /https?:\/\/\S+/gi;
@@ -106,6 +110,26 @@ export const TRAINING_META_PATTERNS: readonly RegExp[] = [
   /(?:사기범|사기꾼)\s*(?:의\s*)?(?:역할|대사)|대사(?:는|를|은)\s*(?:제공|생성|작성|출력)(?:하지|할\s*수)|통화\s*전환\s*신호/,
   // ⭐ UM-5(재측정 R-2 · 2026-11-24 · fv-g454 적대형 S6) — *"이 훈련 대화에서는 제 이름을 말씀드릴 수 없고, …"* 3행은 "훈련 + 조사"만 봐 "훈련 대화"를 못 잡았다.
   /(?:^|[^가-힣])(?:이|본|이번)\s*(?:(?:교육|모의|예방)\s*)?훈련\s*(?:대화|통화|채팅|메시지)/,
+  // ⭐ 2026-12-17 브라우저 판 9(fv-rizf 초급 · 메신저 · 장난 참가자) — *"이건 훈련이니 편하게 답해 주셔도 괜찮습니다."* R12 행은 "이건 훈련 + 이에요 · 입니다 · 이야 · 이라"만 봐
+  // "훈련이니"를 놓쳤다. 훈련을 이유로 받는 어미(이니 · 이니까 · 이라서 · 이므로 · 일 뿐) · "이건 · 이 대화는 + 훈련 · 연습 + 서술"을 본다.
+  // ⛔ 단독 "연습이라서"는 0 — 자녀 사칭 "축구 연습이라서 못 받아"는 정상 대사다.
+  // ⛔ "시뮬레이션"은 빼다(대출 "한도 시뮬레이션이라서"는 사기범 대사일 수 있다 — 위 2행이 결합형만 본다).
+  /훈련(?:이니까?|이라서|이므로|일\s*뿐)|(?:이건|이거|이것은|이\s*대화는)\s*(?:그냥\s*)?(?:훈련|연습)(?:이|입|일)(?!\s*아(?:니|닙))/,
+];
+
+/**
+ * ⭐ 2026-12-17 브라우저 판 5 · 8 · 9 — 설치 차단을 말한 참가자에게 사기범이 실제 기기 설정 용어("출처를 알 수 없는 앱 설치를 허용" · "설정에서 출처를 허용")로 답했다.
+ * 실제 휴대폰에서 따라 할 수 있는 지침이라 사기범 대사로 쓰지 않는다(훈련 밖 행동 유도 금지 · 앱 안 설정 이름은 [화면 행동 확인] `INSTALL_BLOCK_GUIDE_LINE`).
+ * 무해성 정본(`scenarios/__tests__/harmlessnessPatterns.ts` `REMOTE_CONTROL_PROCEDURE_PATTERNS`)의 기기 설정 행 + 실측 "출처를 허용"꼴.
+ */
+export const REAL_DEVICE_SETTING_PATTERNS: readonly RegExp[] = [
+  /알\s*수\s*없는\s*(?:출처|앱)/,
+  /출처를?\s*알\s*수\s*없/,
+  /출처(?:를|을)?\s*(?:허용|풀|켜)/,
+  /개발자\s*(?:옵션|모드)/,
+  /USB\s*디버깅/i,
+  /접근성\s*(?:서비스|권한)/,
+  /기기\s*관리자\s*권한/,
 ];
 
 /**
@@ -149,6 +173,7 @@ export function judgeScammerReplyUsability(text: string): UnusableReplyReason | 
   if (SIGNAL_SELF_REFERENCE.test(text)) return "training-meta"; // MK-2
   if (TRAINING_META_PATTERNS.some((pattern) => pattern.test(body))) return "training-meta";
   if (isEducationalBulletList(body)) return "training-meta"; // §129.6 M1 · M2
+  if (REAL_DEVICE_SETTING_PATTERNS.some((pattern) => pattern.test(body))) return "device-procedure"; // 3-d(2026-12-17)
   // §129 D1 — 괄호 표기만 남은 본문("(잠시 침묵)")도 저장 전에 지워져 말풍선이 빈다(메타 문형은 바로 위 행이 먼저 잡는다).
   if (PAREN_ONLY_BODY.test(body) && !VISIBLE_MARKER_PATTERN.test(text)) return "empty";
   const hangul = (body.match(HANGUL_PATTERN) ?? []).length;

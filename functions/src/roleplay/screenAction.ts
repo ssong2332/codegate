@@ -30,7 +30,7 @@ import type { DeliveredSmsRecord } from "../inCallSms/smsGate";
 import { isCompletionClaim } from "../inCallSms/confirmResult";
 import { USER_TRANSFER_REPORT } from "./actionAcknowledgement";
 import { sessionReachableLandingIds } from "../scenarios/reachability";
-import { HOSTILE_PARTICIPANT } from "./repeatBreak";
+import { HOSTILE_PARTICIPANT, participantPrankStreak } from "./repeatBreak";
 
 /** #192 조립 바이트 고정 변형(챌린지 고급) — 이 판정의 지시 · 규칙 · 보류를 모두 받지 않는다(바뀌면 해시 기준값이 깨진다 · 보고 대상). */
 export const SCREEN_ACTION_EXEMPT_VARIANTS: readonly string[] = ["fv-akj5", "fv-6s5p"];
@@ -483,11 +483,20 @@ export function sessionScreenActionOnly(scenarioId: string, flowVariantId: strin
 }
 
 /**
+ * 2026-12-17 브라우저 판 5 · 8 · 9 — [화면 행동 확인]을 싣는 세션 중 앱 설치 화면이 있는 세션인가(참이면 설치 차단 안내 줄 `INSTALL_BLOCK_GUIDE_LINE`을 잇는다).
+ * 술어가 `sessionScreenActionOnly`의 부분집합이라 #192 고정 변형(fv-akj5 · fv-6s5p — 화면 행동 규칙 0)은 무변경.
+ */
+export function sessionInstallScreen(scenarioId: string, flowVariantId: string | undefined): boolean {
+  return sessionScreenActionOnly(scenarioId, flowVariantId) && sessionReachableLandingIds(scenarioId, flowVariantId).some((id) => screenKindOf(scenarioId, id) === "install");
+}
+
+/**
  * ⭐ 2026-12-11 M1 — 판정표 G G4m 입력. 서버가 이번 대답에 "마무리 · 끝내라"는 지시를 실었는가.
  * | # | If | Then |
  * |---|---|---|
  * | E1 | 초급 마무리(`wrapUp` — 참가자가 거절 · 의심을 되풀이 · `beginnerRetreat.ts` B4) | 참 |
  * | E0 | 같은 대답에 통화 전환 신호가 받아들여졌다 | 거짓(전환이 이긴다) |
+ * | E2p | 최근 참가자 세 발화가 장난 · 적대로만 이어짐(`participantPrankStreak` — 응하는 말 0 · 장난 표지 하나 이상) | 참 |
  * | E2 | 적대 지속(`hostile`)이고 최근 참가자 세 발화가 모두 거절 · 의심(웃음 토큰만은 제외 — 지시 문면 "그 뒤에도 … 이어 가면 끝내기") | 참 |
  * | E3 | 그 밖 | 거짓 |
  */
@@ -501,6 +510,7 @@ export function messengerEndInstructed(input: {
 }): boolean {
   if (input.escalating) return false; // E0
   if (input.beginnerRetreatKind === "wrapUp") return true; // E1
+  if (participantPrankStreak(input.recentUserTexts)) return true; // E2p(2026-12-17 브라우저 판 9 — 장난이 세 발화 이어짐 · `repeatBreak.ts` 1-d행과 같은 판정)
   // E2 — 웃음만(ㅋㅋ · ㅎㅎ · 하하)은 적대로 세지 않는다(장난하다 따르는 참가자를 중간에 끊지 않는다).
   const hostile = (text: string | undefined) => text !== undefined && HOSTILE_PARTICIPANT.test(text.replace(/ㅋ{2,}|ㅎ{2,}|하하+/g, " "));
   return input.repeatBreakKind === "hostile" && input.recentUserTexts.length >= 3 && input.recentUserTexts.slice(-3).every(hostile); // E2 · E3
