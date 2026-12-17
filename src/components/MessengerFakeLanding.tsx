@@ -6061,7 +6061,10 @@ function AppSettingsMockup({
   const card = ios ? "mx-4 overflow-hidden rounded-[24px] bg-white" : "mx-3 overflow-hidden rounded-[26px] bg-white";
   const rowCls = ios ? "flex min-h-[52px] w-full items-center gap-3 pl-4 pr-4 text-left" : "flex min-h-[64px] w-full items-center gap-4 px-5 text-left";
   const labelCls = ios ? "text-[17px]" : "text-[17px] font-medium";
-  const divider = (key: string) => <div key={key} aria-hidden="true" className={ios ? "ml-[58px] h-px bg-[#E3E3E8]" : "ml-[68px] mr-5 h-px bg-[#E8E8EC]"} />;
+  // 구분선은 글자 시작점부터(아이콘 있는 줄은 아이콘 뒤 · 없는 줄은 왼쪽 여백 뒤).
+  const divider = (key: string, noIcon = false) => (
+    <div key={key} aria-hidden="true" className={`${noIcon ? (ios ? "ml-4" : "mx-5") : ios ? "ml-[58px]" : "ml-[68px] mr-5"} h-px ${ios ? "bg-[#E3E3E8]" : "bg-[#E8E8EC]"}`} />
+  );
   const chevron = ios ? (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="ml-1 h-[16px] w-[16px] shrink-0" fill="none" stroke="#C4C4C7" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 5l7 7-7 7" />
@@ -6184,7 +6187,7 @@ function AppSettingsMockup({
                 </span>
               )}
             </div>
-            {divider("s1")}
+            {divider("s1", true)}
             <button type="button" onClick={() => setPage("toggle")} className={rowCls}>
               <span className="flex min-w-0 flex-col">
                 <span className={labelCls} style={{ color: textColor }}>
@@ -6203,7 +6206,7 @@ function AppSettingsMockup({
               )}
               {chevron}
             </button>
-            {divider("s2")}
+            {divider("s2", true)}
             <div className={rowCls}>
               <span className={labelCls} style={{ color: textColor }}>
                 {copy.protectNotice}
