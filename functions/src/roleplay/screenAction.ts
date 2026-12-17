@@ -483,6 +483,14 @@ export function sessionScreenActionOnly(scenarioId: string, flowVariantId: strin
 }
 
 /**
+ * 2026-12-17 브라우저 판 5 · 8 · 9 — [화면 행동 확인]을 싣는 세션 중 앱 설치 화면이 있는 세션인가(참이면 설치 차단 안내 줄 `INSTALL_BLOCK_GUIDE_LINE`을 잇는다).
+ * 술어가 `sessionScreenActionOnly`의 부분집합이라 #192 고정 변형(fv-akj5 · fv-6s5p — 화면 행동 규칙 0)은 무변경.
+ */
+export function sessionInstallScreen(scenarioId: string, flowVariantId: string | undefined): boolean {
+  return sessionScreenActionOnly(scenarioId, flowVariantId) && sessionReachableLandingIds(scenarioId, flowVariantId).some((id) => screenKindOf(scenarioId, id) === "install");
+}
+
+/**
  * ⭐ 2026-12-11 M1 — 판정표 G G4m 입력. 서버가 이번 대답에 "마무리 · 끝내라"는 지시를 실었는가.
  * | # | If | Then |
  * |---|---|---|

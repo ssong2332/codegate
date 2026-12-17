@@ -59,6 +59,7 @@ import {
   notYetSentSmsLabels,
   planScreenAction,
   screenActionApplies,
+  sessionInstallScreen,
   sessionScreenActionOnly,
   type MockScreenRecord,
   type ScreenFact,
@@ -1025,6 +1026,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         noAccountEnding: routeEndsWithoutAccount(session.scenarioId, session.flowVariantId),
         // 화면 행동만 인정 — [화면 행동 확인](호출부 6곳 같은 술어 · `roleplay/screenAction.ts`).
         screenActionOnly: sessionScreenActionOnly(session.scenarioId, session.flowVariantId),
+        installScreen: sessionInstallScreen(session.scenarioId, session.flowVariantId),
         // T194-b(§84.3.4 · G568 호출부 3곳 중 "텍스트 턴") — 세션 문서 값 그대로(부재 = 블록 0 · 바이트 동일).
         // ⚠️ `hangupMode` 앞에 둔다 — G552 ⓒ 소스 스캔이 hangupMode를 옵션 마지막으로 고정한다.
         personaCard: session.personaCard?.items,

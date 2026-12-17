@@ -16,7 +16,7 @@
 // | 설치 뒤 통화가 설계인 항목(지원금 · 택배 — `MESSENGER_INSTALL_WITHOUT_CALL_LANDINGS` 밖) | 예 | 전화 예고형(종전 원문) | 전환(`announced_call`) — 응답 `escalation` |
 // | 그 밖 · 제출 | — | 전화 예고 없는 형 | 지금 전환할 수 있으면 전환 · 없으면 예고 문장을 지운다 |
 // ⛔ 화면 입력값은 이 요청에 없다(AC-045 — 인자는 세션 id · 화면 id뿐). ⛔ 로그에 대사 0(G170).
-import { isAmountComparison, sessionScreenActionOnly } from "./screenAction";
+import { isAmountComparison, sessionInstallScreen, sessionScreenActionOnly } from "./screenAction";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -208,6 +208,7 @@ export const requestScreenActionFollowUp = onCall<RequestScreenActionFollowUpReq
         noAccountEnding: routeEndsWithoutAccount(session.scenarioId, session.flowVariantId),
         // 화면 행동만 인정 — [화면 행동 확인](호출부 6곳 같은 술어 · `roleplay/screenAction.ts`).
         screenActionOnly: sessionScreenActionOnly(session.scenarioId, session.flowVariantId),
+        installScreen: sessionInstallScreen(session.scenarioId, session.flowVariantId),
         personaCard: session.personaCard?.items,
         ...(familyAddress ? { familyAddress } : {}),
         // W6+b — 챌린지 맞춤 설정(호출부 6곳 같은 값 · 부재 = 종전).
