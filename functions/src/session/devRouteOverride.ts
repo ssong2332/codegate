@@ -6,13 +6,14 @@
 // | F0 | `forceVariantId` 부재 · 빈 값 | 종전 배정(로그 0) |
 // | F1 | 서버 파라미터 `DEV_ROUTE_OVERRIDE` ≠ `"true"` | 무시 + 경고 1줄(`reason: "disabled"`) |
 // | F2 | 값이 문자열이 아니거나 `fv-` 꼴이 아님 | 무시 + 경고 1줄(`reason: "malformed"`) |
-// | F3 | 이 시나리오 · 난이도의 배정 가능 풀(`assignablePool` — 자가 세션)에 없음 | 무시 + 경고 1줄(`reason: "not-in-pool"`) |
+// | F3 | 이 시나리오 · 난이도의 배정 가능 풀(`assignablePool` — 자가 세션)에 없고, 같은 시나리오 · 난이도의 배정 대기(`pendingRollout`) 변형도 아님 | 무시 + 경고 1줄(`reason: "not-in-pool"`) |
 // | F4 | 그 밖 | 그 변형으로 확정 · **회전 문서(variantRotation)는 읽지도 쓰지도 않는다** · 세션 문서 `routeOverride: "forced"` · 로그 1줄 `flow_variant_forced` |
 // ⛔ 무시는 통화를 막지 않는다(에러 0 — 종전 배정으로 진행). 2인 챌린지 수신자 세션은 이 콜러블을 거치지 않아 대상이 아니다
 //    (풀도 `challengeId` 없이 = 자가 세션 풀로만 본다).
 // ⛔ 출시 전 `DEV_ROUTE_OVERRIDE=false` — 켜 두면 참가자가 루트를 고를 수 있다(AC-096 (e)).
 import type { DifficultyLevel } from "../shared/difficulty";
 import { assignablePool } from "../scenarios/variantPool";
+import { findFlowVariant } from "../scenarios/flowVariants";
 
 const VARIANT_ID_RE = /^fv-[a-z0-9]{4}$/;
 
@@ -32,7 +33,10 @@ export function decideDevRouteOverride(input: {
     return { applied: false, reason: "malformed" };
   }
   const requested = input.requested;
-  if (!assignablePool(input.scenarioId, input.level).some((v) => v.variantId === requested)) {
+  // 2026-12-17 — 배정 대기 변형은 풀에 없어 에뮬레이터에서 강제 지정조차 못 했다(fv-rdl8). 켜진 개발 강제 지정에서만 고를 수 있다(운영 배정 풀 무변경).
+  const pending = findFlowVariant(requested);
+  const pendingMatch = pending?.pendingRollout === true && pending.retired !== true && pending.scenarioId === input.scenarioId && pending.level === input.level;
+  if (!pendingMatch && !assignablePool(input.scenarioId, input.level).some((v) => v.variantId === requested)) {
     return { applied: false, reason: "not-in-pool" };
   }
   return { applied: true, variantId: requested };

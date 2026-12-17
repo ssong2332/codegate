@@ -26,6 +26,15 @@ test("[dev-route] F0~F4 — 부재 · 꺼짐 · 형식 · 풀 밖은 무시, 풀
   for (const id of pool) assert.deepEqual(decideDevRouteOverride({ ...base, requested: id }), { applied: true, variantId: id });
 });
 
+test("[dev-route] F3′ 배정 대기 변형(fv-rdl8)은 켜진 강제 지정에서만 고른다 · 배정 풀 · 꺼짐 · 다른 난이도는 종전", () => {
+  const p = { enabled: true, scenarioId: "messenger-parcel-smishing-sms", level: "beginner" as const, requested: "fv-rdl8" };
+  assert.ok(!assignablePool(p.scenarioId, p.level).some((v) => v.variantId === "fv-rdl8"), "배정 풀 무변경(대기 변형 0)");
+  assert.deepEqual(decideDevRouteOverride(p), { applied: true, variantId: "fv-rdl8" });
+  assert.deepEqual(decideDevRouteOverride({ ...p, enabled: false }), { applied: false, reason: "disabled" });
+  assert.deepEqual(decideDevRouteOverride({ ...p, level: "advanced" }), { applied: false, reason: "not-in-pool" });
+  assert.deepEqual(decideDevRouteOverride({ ...p, scenarioId: "loan-refinance-scam" }), { applied: false, reason: "not-in-pool" });
+});
+
 test("[dev-route] 서버 파라미터는 바인딩 전(단위 테스트)에는 꺼짐", () => {
   assert.equal(isDevRouteOverrideEnabled(), false);
 });
