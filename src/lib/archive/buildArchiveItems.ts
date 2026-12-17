@@ -31,6 +31,8 @@ export type ArchiveReportSource = {
   /** ⚠️ AC-069 2차 방어(§15.4.3) — 값이 있으면 2인 챌린지 체험 세션의 리포트다. */
   challengeId: string | null;
   deceivedMoments: ArchiveMomentSource[];
+  /** 2026-12-17 — 리포트 `titleOverride`(소재가 다른 변형의 제목 · 부재 = 시나리오 제목). */
+  titleOverride?: string | null;
 };
 
 export type ArchiveMomentItem = {
@@ -48,6 +50,8 @@ export type ArchiveMomentItem = {
   /** "15초 시점" — 리포트가 저장한 원문 그대로. */
   timeLabel: string;
   scenarioId: string | null;
+  /** 2026-12-17 — 그 리포트의 `titleOverride`(부재 = 시나리오 메타 제목으로 그린다). */
+  titleOverride?: string | null;
   channel: ArchiveChannel;
   /** 표시 문구는 언제나 원문이다(§15.4.2). */
   tactic: string;
@@ -111,6 +115,7 @@ export function summarizeArchive(reports: ArchiveReportSource[]): ArchiveSummary
         dateLabel,
         timeLabel: moment.timeLabel,
         scenarioId: report.scenarioId,
+        ...(report.titleOverride ? { titleOverride: report.titleOverride } : {}),
         // 부재="voice"(하위호환 — Database.md Migration Policy, 기존 세션은 필드 부재만으로 보이스).
         channel: report.channel ?? "voice",
         tactic: moment.tactic,

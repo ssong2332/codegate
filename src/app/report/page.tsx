@@ -35,7 +35,7 @@ import PageToc, { type PageTocEntry } from "@/components/PageToc";
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
 import { RESULT_CARD_TITLE, reportPrimaryAction, resolveResultCard, type ResultCardView } from "@/lib/report/resultCard";
 import { buildStageNotice, type ReportStage } from "@/lib/report/stageNotice";
-import { buildRouteSummaryLine, readRouteSummary, type RouteSummaryView } from "@/lib/report/routeSummaryCopy";
+import { buildRouteSummaryLine, readRouteSummary, readTitleOverride, type RouteSummaryView } from "@/lib/report/routeSummaryCopy";
 import {
   mockScreenDeclinedText,
   mockScreenSubmittedText,
@@ -191,6 +191,8 @@ type ReportData = {
   userTurnCount: number | undefined;
   // §119(D-3 b) — 이번 결말 이름 · 그 칸의 결말 수(결말 2가지 이상인 칸만 · 부재 = 줄 0).
   routeSummary: RouteSummaryView | null;
+  // 2026-12-17 — 소재가 다른 변형의 머리 제목(부재 = 시나리오 메타 제목).
+  titleOverride: string | null;
   // 2026-11-07 Edge 시험 판 27 — 진짜 기관 번호로 직접 걸어 확인함(부재 = 블록 0).
   officialCheck: OfficialCheckView | null;
   // 사용자 결정 2026-11-07 "방어로 집계" — 먼저 끊었고 그 전에 속은 순간 없음(부재 = 블록 0).
@@ -259,6 +261,7 @@ export default function ReportPage() {
           ? data.userTurnCount
           : undefined,
       routeSummary: readRouteSummary(data.routeSummary),
+      titleOverride: readTitleOverride(data.titleOverride),
       officialCheck: readOfficialCheck(data.officialCheck),
       participantHangup: readParticipantHangup(data.participantHangup),
       screenHeld: readScreenHeld(data.screenHeld),
@@ -545,7 +548,7 @@ export default function ReportPage() {
         {/* T72(P-22) — 선택(UX-029)·세션 셸과 **같은 3단계 어휘**로 표기한다. 표기 전용이며
             아래 판정(속은 시점·수법·조언)은 난이도와 무관하게 같은 잣대로 산출됐다(§15.3.5). */}
         <p className="text-[15px] font-semibold text-brand-tint">
-          {[dateLabel, scenarioTitle, `난이도 ${DIFFICULTY_LABEL[report.difficultyLevel]}`]
+          {[dateLabel, report.titleOverride ?? scenarioTitle, `난이도 ${DIFFICULTY_LABEL[report.difficultyLevel]}`]
             .filter(Boolean)
             .join(" · ")}
         </p>

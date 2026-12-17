@@ -47,7 +47,7 @@ import {
 } from "./mockScreenTimeline";
 import type { GenerateReportResponse } from "./types";
 import { buildPersonaBlock } from "./personaBlock";
-import { resolveRouteSummary } from "./routeSummary";
+import { resolveReportTitleOverride, resolveRouteSummary } from "./routeSummary";
 import { stripLeakedThought } from "../realtime/thoughtLeak";
 import { resolveReportTimeBaseMs } from "../session/answeredAt";
 import { personaCardKind } from "../scenarios/personaCardCatalog";
@@ -435,6 +435,7 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     flowVariantId: session.flowVariantId,
     challengeId: session.challengeId,
   });
+  const titleOverride = resolveReportTitleOverride({ scenarioId: session.scenarioId, flowVariantId: session.flowVariantId });
   const officialCheck = resolveOfficialCheck(session.scenarioId, session.relay?.genuineNumberId);
   // 사용자 결정 2026-11-07 "방어로 집계" — 참가자가 먼저 끊었고 그 전에 속은 순간이 없으면 잘 대처함(`participantHangup.ts` P1~P4 · 판정 무변경).
   // 사용자 결정 2026-11-07 "단일 통화도 집계" — 단일 통화의 참가자 종료도 같은 블록(종료 사유는 그 모듈 안에서만 읽는다 · G511 좁힘).
@@ -470,6 +471,8 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     ...(session.flowVariantId ? { flowVariantId: session.flowVariantId } : {}),
     // §119(D-3 b) — 이번 결말 이름 · 그 칸의 결말 수(루트가 2가지 이상인 칸만 — 부재 = 줄 0).
     ...(routeSummary ? { routeSummary } : {}),
+    // 2026-12-17 — 소재가 다른 변형의 리포트 머리 제목(부재 = 시나리오 제목).
+    ...(titleOverride ? { titleOverride } : {}),
     // 2026-11-07 Edge 시험 판 27 — 진짜 기관 번호로 직접 걸어 확인한 사실(서버 `relay.genuineNumberId` · 부재 = 필드 0).
     ...(officialCheck ? { officialCheck } : {}),
     ...(participantHangup ? { participantHangup } : {}),
