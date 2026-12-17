@@ -6078,7 +6078,7 @@ function AppSettingsMockup({
         {text}
       </h2>
     ) : (
-      <div className="flex min-h-[30vh] items-end px-7 pb-8">
+      <div className="flex min-h-[30dvh] items-end px-7 pb-8">
         <h2 className="text-[30px] font-bold leading-tight" style={{ color: textColor }}>
           {text}
         </h2>
