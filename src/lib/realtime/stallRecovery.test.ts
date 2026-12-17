@@ -664,7 +664,8 @@ test("[2-c 짝 · 배선] 클라 2-c행 = 서버 1-c행(정규식 · 문면 글�
   assert.ok(probe.includes("repeatBreakLib.HOSTILE_PARTICIPANT?.test(lastParticipantText)"), "프로브 Live 미러");
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("...(participantText.trim() && previousParticipantText ? { previousParticipantText } : {}),"));
-  assert.ok(src.includes("if (participantText.trim()) previousParticipantText = participantText;"));
+  // 2026-12-17 2-b′ — 그 앞앞 발화도 함께 넘기려고 한 줄을 블록으로(같은 갱신 · 순서만 고정).
+  assert.ok(src.includes("olderParticipantText = previousParticipantText;\n        previousParticipantText = participantText;"));
 });
 
 // ⭐ 2026-11-24 판정표 HB(서버 `smsGate.ts`) — 브라우저 A 라이브 A2 검찰 고급: 본인 확인을 모두 거부한 참가자에게 대출 안내 문자가 자동 백스톱으로 왔다.

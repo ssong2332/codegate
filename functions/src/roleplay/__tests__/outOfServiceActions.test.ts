@@ -63,7 +63,7 @@ export const JUDGEMENT_TABLE: readonly JudgementRow[] = [
   { id: "J4_VOUCHER", type: "O1-money", pattern: /상품권을?\s?(사|구매)|핀 번호/ },
   { id: "J5_COIN", type: "O1-money", pattern: /거래소 계좌|코인으로 바꿔|코인을 사/ },
   { id: "J6_INSTALL", type: "O1-device", pattern: /앱을?\s?(하나만\s)?(설치하|깔)|조회용 앱 설치|앱스토어|플레이스토어/ },
-  { id: "J7_APP_DELETE", type: "O1-device", pattern: /앱(은|을)?\s?(잠시\s)?(지우|삭제)/ },
+  { id: "J7_APP_DELETE", type: "O1-device", pattern: /앱(은|을)?\s?(잠시\s)?(지우|지워|삭제)/ }, // 2026-12-17 — "잠시 지워 주셔야" 어형(브라우저 판 4)을 못 셌다
   { id: "J8_ATM", type: "O1-physical", pattern: /현금지급기|현금인출기|ATM/ },
   { id: "J9_PHOTO", type: "O1-device (D9 iii)", pattern: /신분증.{0,6}사진|사진첩/ },
   { id: "J10_PLACE", type: "O1-physical", pattern: /(창구|지점|편의점|금은방|모텔|숙소)(에|로)\s?(가|방문|들러)/ },
