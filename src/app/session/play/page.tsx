@@ -856,12 +856,13 @@ export default function SessionCallPage() {
   const handleLandingViewChange = useCallback((open: boolean) => {
     landingOpenedAtRef.current = open ? (landingOpenedAtRef.current ?? Date.now()) : null;
   }, []);
-  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now()), []);
   // ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화 적대 연속(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const participantHostileNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {
     participantHostileNowRef.current = () => participantHostileStreak([...messages, ...unsubmittedTurns()]);
   });
+  // 2026-12-17 SW0 — 거절이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
+  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantHostileNowRef.current()), []);
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const bankReaskPendingNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {

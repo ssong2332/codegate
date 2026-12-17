@@ -1360,6 +1360,7 @@ export default function GeminiVoiceSession({
     let previousScammerTurnText: string | undefined;
     // 2-c(적대 지속) — 직전 판정 때 넘겨받은 참가자 발화(그 앞 참가자 발화로 쓴다).
     let previousParticipantText: string | undefined;
+    let olderParticipantText: string | undefined;
     const noteScammerTurnForRepeatBreak = (scammerText: string, participantText: string) => {
       const kind = decideLiveRepeatBreak({
         previousScammerTurn: previousScammerTurnText,
@@ -1367,11 +1368,16 @@ export default function GeminiVoiceSession({
         // §104 — 이 턴이 답한 참가자 발화(자금 소진 선언 2-b행). 비었으면 판정하지 않는다.
         ...(participantText.trim() ? { lastParticipantText: participantText } : {}),
         ...(participantText.trim() && previousParticipantText ? { previousParticipantText } : {}),
+        // 2-b′(장난 지속 · 2026-12-17) — 그 앞앞 참가자 발화.
+        ...(participantText.trim() && olderParticipantText ? { olderParticipantText } : {}),
         latched: handlersRef.current.isHangupLatched(),
         participantHasSpoken: handlersRef.current.getSessionUserTurns() > 0,
       });
       previousScammerTurnText = scammerText;
-      if (participantText.trim()) previousParticipantText = participantText;
+      if (participantText.trim()) {
+        olderParticipantText = previousParticipantText;
+        previousParticipantText = participantText;
+      }
       if (kind && injectContext(LIVE_REPEAT_BREAK_TEXT[kind], "repeatBreak")) {
         console.info(LIVE_TURN_LOG_PREFIX, formatLiveRepeatBreakLog(kind));
       }

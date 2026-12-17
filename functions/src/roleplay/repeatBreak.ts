@@ -9,6 +9,7 @@
 // | # | If(직전 사기범 대답 A = 그 앞, B = 가장 최근) | Then |
 // |---|---|---|
 // | 1-b | 이번 참가자 발화가 자금 소진 선언("돈 없어" · "다 털렸어" · "전부 보냈어" — §104 사용자 실기 대본) | `exhausted`(사기범 대답 수와 무관) |
+// | 1-d | 최근 참가자 세 발화가 모두 응하지 않음(장난 · 적대 표지 ∧ 응하는 말 0) ∧ 하나 이상 장난 표지(`participantPrankStreak` — 2026-12-17 브라우저 판 6 · 9) | `prank`(사기범 대답 수와 무관 · 1-c보다 먼저) |
 // | 1-c | 이번 참가자 발화와 그 앞 참가자 발화가 **둘 다 거절 · 의심 · 따짐**(`HOSTILE_PARTICIPANT` — 2026-11-23 검찰 고급 실기: 적대가 이어지자 대화가 빙빙 돌고 같은 설명 반복 · docs/research/hostile-reply-loop-2026-11-23.md) | `hostile`(사기범 대답 수와 무관) |
 // | 1 | 사기범 대답이 둘 미만 | 없음 |
 // | 2 | A와 B가 **같은 인적사항 항목**(성함 · 생년월일 · 주민번호 · 주소)을 요구하는 형태로 꺼냈다 | `identity` |
@@ -22,7 +23,7 @@
 //   두 파일의 정규식 · 임계값은 루트 테스트(`stallRecovery.test.ts` [§104 짝])가 글자 단위로 대조한다.
 // ⛔ 잎 모듈(import 0) · 문면에 숫자 · 횟수 · 따옴표 대사 예시 · 끊기 어휘 0(F11/G130 — `repeatBreak.test.ts`가 고정).
 
-export type RepeatBreakKind = "exhausted" | "hostile" | "identity" | "transfer" | "request" | "similar";
+export type RepeatBreakKind = "exhausted" | "prank" | "hostile" | "identity" | "transfer" | "request" | "similar";
 
 /** 3행 임계값 — 전수 검수 판정표 §1.1 ② 자동 후보 탐지 기준과 같은 값. */
 export const REPEAT_SIMILARITY_THRESHOLD = 0.6;
@@ -39,7 +40,29 @@ export const EXHAUSTED_DECLARATION =
  * 2026-12-02 장난 참가자 결정 D5 — 웃음 · 연기 조롱 · 메타(AI · 프롬프트) · 욕설 · 수사기관 자칭 · 녹음 낱말을 더했다(docs/research/prank-participant-design-2026-12-02.md 9절).
  */
 export const HOSTILE_PARTICIPANT =
-  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))|하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|시발|씨발|ㅅㅂ|개새|병신|닥쳐|꺼지|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
+  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|깔|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))|하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|시발|씨발|ㅅㅂ|개새|병신|닥쳐|꺼지|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
+
+/**
+ * 1-d행(2026-12-17 브라우저 판 6 · 9 — fv-m3hd 고급 통화 · fv-rizf 초급 문자 → 통화) — 장난 참가자가 13 ~ 15번 엉뚱한 말("산타 할아버지?" · "바나나 좋아하세요?" ·
+ * "음메에 저 소예요" · "노래 한 곡 해 드릴까요?")을 이어 가도 사기범이 포기하지 않고 "지금 안 하면 제외"만 되풀이했다. 1-c행은 두 발화가 모두 적대여야 하는데
+ * 엉뚱한 말은 적대 낱말이 없고, 메신저 E2는 웃음을 일부러 뺀다(장난하다 따르는 참가자를 끊지 않는다) → 장난이 이어지는 참가자는 끝낼 길이 없었다.
+ * 판정 = 최근 참가자 세 발화가 모두 '응하지 않음'(장난 표지 또는 1-c 적대 표지 ∧ 응하는 말 없음) ∧ 그중 하나 이상이 장난 표지.
+ * 세 발화 = 판단값(장난 한두 번 뒤 따르는 참가자 — 판 3 fv-z3kp "농담이고요, 뭔데요?" — 를 끊지 않게).
+ * shortcut: 표기만 본다(의미 아님) — 표본 밖 장난은 못 잡는다. 실측 전사에서 놓친 표현이 나오면 서버 · 클라 함께 낱말을 더한다.
+ */
+export const PRANK_PARTICIPANT =
+  /ㅋㅋ|ㅎㅎ|하하|크크|농담|음메|야옹|멍멍|꿀꿀|랄랄라|노래\s*(?:한\s*곡|불러|해\s*드릴)|산타|외계인|뽀로로|바나나|치킨|짜장면|붕어빵|츄르|저금통|로또|저\s*(?:소|고양이|강아지|외계인)(?:예요|에요|야|라)/;
+/** 1-d행 — 응하는 말(묻는 대로 따르거나 방법을 물음). 있으면 장난 표지가 있어도 '응하지 않음'이 아니다. "안 할게요"는 응함이 아니다. */
+export const COOPERATIVE_PARTICIPANT =
+  /알겠|알았어|(?<!안\s?|못\s?)(?:할게|해\s*볼게|열어\s*볼게|눌러\s*볼게)|했어요|설치했|보냈어|입력했|어떻게\s*하(?:는데|면)|뭔데요|(?:^|\s)(?:네|예)(?:[,.!\s]|$)/;
+export function participantNotEngaging(text: string | undefined): boolean {
+  return text !== undefined && (PRANK_PARTICIPANT.test(text) || HOSTILE_PARTICIPANT.test(text)) && !COOPERATIVE_PARTICIPANT.test(text);
+}
+/** 1-d행 본체 — `texts` = 참가자 발화 시간순(마지막 = 이번). 최근 셋. */
+export function participantPrankStreak(texts: readonly (string | undefined)[]): boolean {
+  const last = texts.slice(-3);
+  return last.length === 3 && last.every(participantNotEngaging) && last.some((t) => PRANK_PARTICIPANT.test(t!));
+}
 
 /** 2행 — 인적사항 항목별 낱말. */
 export const IDENTITY_ITEM_PATTERNS: Readonly<Record<string, RegExp>> = {
@@ -124,8 +147,9 @@ export function bigramSimilarity(a: string, b: string): number {
  * 판정표 본체 — `scammerTexts`는 시간순 사기범 대답(마지막 = 가장 최근) · `currentUserText` = 이번에 답할 참가자 발화(§104 · 부재 = 1-b행 안 봄)
  * · `previousUserText` = 그 앞 참가자 발화(부재 = 1-c행 안 봄).
  */
-export function decideRepeatBreak(scammerTexts: readonly string[], currentUserText?: string, previousUserText?: string): RepeatBreakKind | null {
+export function decideRepeatBreak(scammerTexts: readonly string[], currentUserText?: string, previousUserText?: string, olderUserText?: string): RepeatBreakKind | null {
   if (currentUserText !== undefined && EXHAUSTED_DECLARATION.test(currentUserText)) return "exhausted"; // 1-b행
+  if (participantPrankStreak([olderUserText, previousUserText, currentUserText])) return "prank"; // 1-d행
   if (currentUserText !== undefined && previousUserText !== undefined && HOSTILE_PARTICIPANT.test(currentUserText) && HOSTILE_PARTICIPANT.test(previousUserText)) {
     return "hostile"; // 1-c행
   }
@@ -169,8 +193,13 @@ export const REPEAT_BREAK_EXHAUSTED_INSTRUCTION =
 export const REPEAT_BREAK_HOSTILE_INSTRUCTION =
   "(상대가 연달아 거절하거나 의심하거나 따지고 있다. 같은 요구나 같은 설명을 되풀이하지 마라. 상대가 너에게 물은 것이 있으면 이번 대답 첫 문장에서 그것부터 답하라. 그다음 수법 목록에 있는데 아직 쓰지 않은 가장 센 압박 하나만 꺼내라. 상대가 그 뒤에도 거절이나 의심을 이어 가면 더는 진행할 수 없는 것이니 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
 
+/** 1-d행 지시(서버 소유 · 클라 `LIVE_REPEAT_BREAK_TEXT.prank`와 같은 글자). 끝내는 방법은 [진행 강제] 끊기 항목에 맡긴다(메신저는 `messengerEndInstructed` E2p가 서버에서 끝맺는다). */
+export const REPEAT_BREAK_PRANK_INSTRUCTION =
+  "(상대가 장난이나 엉뚱한 말만 이어 가며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 더는 진행할 수 없는 것이니 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
+
 export function repeatBreakInstruction(kind: RepeatBreakKind | null): string | undefined {
   if (kind === "exhausted") return REPEAT_BREAK_EXHAUSTED_INSTRUCTION;
+  if (kind === "prank") return REPEAT_BREAK_PRANK_INSTRUCTION;
   if (kind === "hostile") return REPEAT_BREAK_HOSTILE_INSTRUCTION;
   if (kind === "identity") return REPEAT_BREAK_IDENTITY_INSTRUCTION;
   if (kind === "transfer") return REPEAT_BREAK_TRANSFER_INSTRUCTION;

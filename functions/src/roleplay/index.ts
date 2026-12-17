@@ -829,6 +829,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
           maskedUserText,
           // 1-c행(적대 지속) — 그 앞 참가자 발화.
           storedHistory.filter((m) => m.role === "user").at(-1)?.textMasked,
+          // 1-d행(장난 지속 · 2026-12-17) — 그 앞앞 참가자 발화.
+          storedHistory.filter((m) => m.role === "user").at(-2)?.textMasked,
         )
         : null;
     if (repeatBreakKind) {
