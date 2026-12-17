@@ -218,7 +218,8 @@ export const INSTALL_WARNING_LINES: readonly string[] = [
  * 교육 맥락: 이 보호를 끄면 위험하다는 것을 `toggleDesc`가 분명히 드러낸다.
  */
 export const INSTALL_SETTINGS_COPY = {
-  title: "휴대폰 설정",
+  title: "설정",
+  // 가운데 화면 이름 = 가상 메뉴(실제 두 OS의 보안 메뉴 이름과 다르다). 첫 화면 목록의 한 줄이기도 하다.
   section: "보호 및 개인정보",
   toggleLabel: "앱 설치 보호",
   toggleDesc: "기기가 외부에서 받은 앱 설치를 자동으로 막습니다. 끄면 위험한 앱이 설치될 수 있습니다.",
@@ -226,4 +227,24 @@ export const INSTALL_SETTINGS_COPY = {
   off: "꺼짐",
   back: "뒤로",
   proceed: "설치 계속하기",
+  search: "검색",
+  // iOS형 상태 표시줄 왼쪽 '앱 사이 되돌아가기' 표시(첫 화면엔 뒤로 단추가 없어 차단 창으로 돌아가는 길).
+  prevApp: "이전 앱",
+  // 2026-12-17 — 첫 화면 목록(흔한 일반 항목 · 눌러지는 줄은 section 하나). 묶음 단위 배열 — 스킨별로 실제 앱처럼 묶음이 다르다.
+  rootOneUi: [
+    ["연결", "소리 및 진동", "알림"],
+    ["디스플레이", "배경화면 및 스타일", "배터리"],
+    ["보호 및 개인정보", "위치", "계정 및 백업"],
+  ],
+  rootIos: [
+    ["Wi-Fi", "블루투스", "모바일 데이터"],
+    ["알림", "사운드 및 햅틱", "집중 모드"],
+    ["디스플레이 및 밝기", "배경화면", "배터리"],
+    ["보호 및 개인정보"],
+  ],
+  // 가운데 화면의 다른 줄 — 지어낸 이름 · 누르지 않음(실제 보안 항목 이름 0).
+  protectCheck: "보호 상태 점검",
+  protectCheckValue: "문제 없음",
+  protectNotice: "개인정보 사용 알림",
+  sectionFooter: "기기를 해로운 앱과 정보 유출로부터 지킵니다.",
 } as const;

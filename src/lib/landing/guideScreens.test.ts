@@ -430,7 +430,8 @@ test("[설치차단 2026-12-15] 설치 7화면 — 소개 → '설치 차단됨'
 
 test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보호 토글 하나(무해성 게이트 통과) · One UI형 · iOS형 겉모양만 · 토글 = state만 · 기록 0", () => {
   // 설정 앱 문구는 실제 설정 경로 · 실제 토글 이름을 쓰지 않는다 — 무해성 정본(원격 제어 절차 · 스토어)에 한 줄도 걸리지 않는다.
-  const settings = Object.values(INSTALL_SETTINGS_COPY);
+  // 2026-12-17 첫 화면 목록이 묶음 배열이라 펼쳐서 한 줄씩 본다(배열을 re.test에 넘기면 쉼표로 이어 붙은 글로 바뀐다).
+  const settings = Object.values(INSTALL_SETTINGS_COPY).flat(2) as string[];
   for (const line of settings) {
     for (const re of [...REMOTE_CONTROL_PROCEDURE_PATTERNS, ...STORE_AND_INSTALL_PATTERNS]) assert.equal(re.test(line), false, `${line} ↔ ${re}`);
   }
@@ -445,23 +446,64 @@ test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보�
   assert.match(body, /role="switch"[^]*?aria-checked=\{protect\}/, "토글 = role=switch aria-checked(input 아님)");
   assert.equal(/fetch\(|localStorage|sessionStorage|<input|onConsent|onCredentialSubmit|onLandingStep/.test(body), false, "설정 앱은 입력 · 저장 · 전송 · 기록 경로 0(G138)");
   assert.match(body, /onClick=\{onProceed\}/, "끄면 설치 계속으로");
-  assert.match(body, /onClick=\{onBack\}/, "뒤로 = 차단 창으로(막히지 않음)");
+  // 2026-12-17 의도된 갱신(사용자 결정) — 첫 화면엔 뒤로 단추 0. 차단 창으로 돌아가는 길 = iOS형 상태 표시줄 '이전 앱' · One UI형 탐색 막대 뒤로(첫 화면에서 onBack).
+  assert.equal(body.includes("backButton(onBack)"), false, "첫 화면 뒤로 단추 0");
+  assert.equal((body.match(/onClick=\{onBack\}/g) ?? []).length, 1, "iOS형 '이전 앱' 한 곳");
+  assert.match(body, /const systemBack = page === "home" \? onBack :/, "One UI형 탐색 막대 뒤로 = 첫 화면에선 차단 창으로");
+  assert.match(body, /onClick=\{systemBack\}/);
+  assert.match(body, /backButton\(\(\) => setPage\("home"\)\)/, "가운데 화면 뒤로 = 첫 화면");
+  assert.match(body, /backButton\(\(\) => setPage\("section"\)\)/, "토글 화면 뒤로 = 가운데 화면");
+  // 첫 화면에서 눌러 들어가는 줄은 가상 메뉴 하나뿐 — 다른 일반 항목은 화면 이동 0.
+  assert.equal((body.match(/onClick=\{\(\) => setPage\("section"\)\}/g) ?? []).length, 1, "첫 화면 → 가상 메뉴 한 곳");
+  assert.equal((body.match(/onClick=\{\(\) => setPage\("toggle"\)\}/g) ?? []).length, 1, "가상 메뉴 → 토글 한 곳");
 
-  // 렌더 — 설정 단계로 바로 그린 사본 · 스킨별 겉모양.
-  const { poisoned, original, overrides } = poisonedComponentSource(
+  // 렌더 — 설정 단계로 바로 그린 사본(세 화면은 설정 앱 안 page state 초기값을 한 번 더 바꿔 그린다).
+  const { absolutePath, poisoned, original } = poisonedComponentSource(
     'const [phase, setPhase] = useState<InstallPhase>("intro");',
     'const [phase, setPhase] = useState<InstallPhase>("settings");',
   );
   assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
+  const pageAnchor = 'useState<"home" | "section" | "toggle">("home")';
+  const at = (page: "home" | "section" | "toggle") => {
+    const source = replaceOnceAnyLineEnding(poisoned, pageAnchor, `useState<"home" | "section" | "toggle">("${page}")`);
+    if (page !== "home") assert.notEqual(source, poisoned, "설정 앱 page state 앵커를 찾지 못했다");
+    return new Map([[absolutePath, source]]);
+  };
+  const markupBy: Record<string, string> = {};
   for (const device of ["samsung", "ios", "default"] as const) {
-    const { text } = renderLandingScreen({ ...install("card-guard-app-install"), skin: device }, overrides);
-    const lines = text.split("\n");
-    for (const line of [INSTALL_SETTINGS_COPY.title, INSTALL_SETTINGS_COPY.toggleLabel, INSTALL_SETTINGS_COPY.toggleDesc, INSTALL_SETTINGS_COPY.on]) {
-      assert.ok(lines.includes(line), `${device}: ${line}`);
+    const props = { ...install("card-guard-app-install"), skin: device };
+    const home = renderLandingScreen(props, at("home"));
+    const homeLines = home.text.split("\n");
+    markupBy[device] = home.markup;
+    const rootRows = (device === "ios" ? INSTALL_SETTINGS_COPY.rootIos : INSTALL_SETTINGS_COPY.rootOneUi).flat();
+    for (const line of [INSTALL_SETTINGS_COPY.title, ...rootRows]) assert.ok(homeLines.includes(line), `${device} 첫 화면: ${line}`);
+    assert.equal(homeLines.includes(INSTALL_SETTINGS_COPY.toggleDesc), false, `${device}: 첫 화면엔 토글 설명 0`);
+    assert.equal(home.markup.includes('role="switch"'), false, `${device}: 첫 화면엔 토글 0`);
+
+    const section = renderLandingScreen(props, at("section")).text.split("\n");
+    for (const line of [INSTALL_SETTINGS_COPY.section, INSTALL_SETTINGS_COPY.toggleLabel, INSTALL_SETTINGS_COPY.on, INSTALL_SETTINGS_COPY.protectCheck]) {
+      assert.ok(section.includes(line), `${device} 가운데 화면: ${line}`);
     }
+
+    const toggle = renderLandingScreen(props, at("toggle"));
+    const toggleLines = toggle.text.split("\n");
+    for (const line of [INSTALL_SETTINGS_COPY.toggleLabel, INSTALL_SETTINGS_COPY.toggleDesc]) assert.ok(toggleLines.includes(line), `${device} 토글 화면: ${line}`);
+    assert.ok(toggle.markup.includes('role="switch"') && toggle.markup.includes('aria-checked="true"'), `${device}: 처음엔 보호 켜짐`);
     // 처음엔 보호가 켜져 있어 '설치 계속하기'는 토글을 끈 뒤에만 뜬다(초기 렌더엔 없음).
-    assert.equal(lines.includes(INSTALL_SETTINGS_COPY.proceed), false, `${device}: 초기엔 설치 계속 버튼 0`);
+    assert.equal(toggleLines.includes(INSTALL_SETTINGS_COPY.proceed), false, `${device}: 초기엔 설치 계속 버튼 0`);
   }
+  // 두 기기 화면은 생김새가 다르다 — One UI형 = 원형 아이콘 · 아래 검색 막대 · 화살표 없음 / iOS형 = 둥근 사각 아이콘 · › · 제목 밑 검색 칸.
+  assert.ok(markupBy.samsung.includes('data-settings-skin="oneui"') && markupBy.ios.includes('data-settings-skin="ios"'));
+  assert.equal(markupBy.default, markupBy.samsung, "default = One UI형");
+  assert.ok(markupBy.samsung.includes("rounded-full") && markupBy.samsung.includes("fixed bottom-[60px]"), "One UI형: 원형 아이콘 · 아래 검색 막대");
+  assert.ok(markupBy.samsung.includes("data-nav-bar") && !markupBy.samsung.includes(INSTALL_SETTINGS_COPY.prevApp), "One UI형: 탐색 막대 · '이전 앱' 0");
+  assert.equal(markupBy.samsung.includes('stroke="#C4C4C7"'), false, "One UI형: 줄 끝 › 0");
+  assert.ok(markupBy.ios.includes("rounded-[8px]") && markupBy.ios.includes('stroke="#C4C4C7"'), "iOS형: 둥근 사각 아이콘 · ›");
+  assert.ok(markupBy.ios.includes(INSTALL_SETTINGS_COPY.prevApp) && !markupBy.ios.includes("data-nav-bar"), "iOS형: 상태 표시줄 '이전 앱' · 탐색 막대 0");
+  assert.equal(markupBy.ios.includes("fixed bottom-[60px]"), false, "iOS형: 아래 검색 막대 0");
+  // 첫 화면엔 도구 막대 뒤로 단추 0 — 뒤로 aria-label은 One UI형 탐색 막대의 하나뿐 · iOS형은 0.
+  assert.equal((markupBy.samsung.match(new RegExp(`aria-label="${INSTALL_SETTINGS_COPY.back}"`, "g")) ?? []).length, 1, "One UI형 첫 화면 뒤로 = 탐색 막대 하나");
+  assert.equal(markupBy.ios.includes(`aria-label="${INSTALL_SETTINGS_COPY.back}"`), false, "iOS형 첫 화면 뒤로 단추 0");
 });
 
 test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나라 · 기관 이름 0) · 기관 밖 계열엔 없음", () => {

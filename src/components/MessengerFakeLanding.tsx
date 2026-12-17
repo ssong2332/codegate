@@ -26,7 +26,7 @@
 // ⚠️ 아래 app-install 문구는 서버 카탈로그(`functions/src/scenarios/mockScreens.ts`)의
 // `headline`/`bodyLines`/`consentLabel`이 정본이며, 두 곳이 갈라지지 않도록 드리프트 테스트
 // (`src/components/mockScreenCopy.test.ts`)가 문자열을 직접 대조한다.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import PhoneIcon from "./PhoneIcon";
 import MyAccountPick from "./MyAccountPick";
 import { Button } from "./ui";
@@ -5949,6 +5949,7 @@ function AppInstallMockup({
  * 참가자 기기에는 아무것도 바뀌지 않고 외부로 나가는 경로도 없다. 응낙 기록은 이 화면이 아니라 설치 뒤 permission 단계의 `handleConsent` 한 곳이다.
  * ⛔ 겉모양만 흔한 설정 앱을 흉내 낸다 — 실제 설정 경로 · 실제 토글 이름을 쓰지 않는다(가상의 `앱 설치 보호` 하나 · 무해성 정본 통과).
  * 교육 맥락: 이 보호를 끄면 위험하다는 것을 설명 문구가 드러낸다. One UI형(samsung · default)과 iOS형(ios)은 겉모양만 다르다.
+ * 2026-12-17 — 실제 설정 앱 생김새로 다시 그림: 첫 화면(일반 목록) → 가상 메뉴 화면 → 가상 토글 화면의 세 단계(화면 안 이동만).
  */
 function AppSettingsMockup({
   deviceSkin,
@@ -5960,78 +5961,352 @@ function AppSettingsMockup({
   onProceed: () => void;
 }) {
   const copy = INSTALL_SETTINGS_COPY;
+  // 세 화면: 첫 화면(목록) → 보호 및 개인정보(가상 메뉴) → 앱 설치 보호(가상 토글). 화면 안 이동만 · 기록 0.
+  const [page, setPage] = useState<"home" | "section" | "toggle">("home");
   const [protect, setProtect] = useState(true);
   const ios = deviceSkin === "ios";
-  const pageBg = ios ? "#F2F2F7" : "#F4F5F7";
-  const cellBg = "#FFFFFF";
-  const textColor = "#1B1C1F";
-  const subColor = "#6B7280";
-  const onColor = "#34C759";
-  const offColor = "#C7C9CE";
+  // 2026-12-17 실제 생김새 대조(참고 캡처 = One UI 8.5 유출 · iOS 26 Apple 지원 문서): One UI형 = 위쪽 큰 제목 영역 ·
+  // 둥근 흰 묶음 카드 · 원형 아이콘 · 아래 검색 막대 / iOS형 = 큰 제목 · 회색 바탕 inset 묶음 · 둥근 사각 아이콘 · › · 원형 뒤로 단추.
+  const pageBg = ios ? "#F2F2F7" : "#F3F3F6";
+  const textColor = ios ? "#000000" : "#1A1A1C";
+  const subColor = ios ? "#8A8A8E" : "#6E6E73";
+  const switchOn = ios ? "#34C759" : "#3E7BFA";
+  const switchOff = ios ? "#E3E3E8" : "#C9CBD1";
+  const ONE_UI_ICON = ["#4C7CF3", "#7A5CE6", "#F0544F", "#2EA36B", "#8F5BE8", "#F29A2E", "#3F6FE0", "#4AA3DF", "#3C8CEB"];
+  const IOS_ICON = ["#007AFF", "#007AFF", "#34C759", "#FF3B30", "#FF2D55", "#5856D6", "#007AFF", "#30B0C7", "#34C759", "#5E5CE6"];
+  const GLYPHS = ["wifi", "sound", "bell", "sun", "image", "battery", "shield", "pin", "cloud"] as const;
+  const IOS_GLYPHS = ["wifi", "bt", "bars", "bell", "sound", "moon", "sun", "image", "battery", "shield"] as const;
+
+  // 단순 도형 아이콘(실제 OS 아이콘 · 로고 0). 컴포넌트가 아니라 JSX를 돌려주는 함수다.
+  const glyph = (kind: string) => {
+    const d: Record<string, string> = {
+      wifi: "M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0",
+      bt: "M7 7.5l10 9-5 4V3.5l5 4-10 9",
+      bars: "M6 18v-3M10 18v-6M14 18v-9M18 18V6",
+      bell: "M6.5 16v-5a5.5 5.5 0 0 1 11 0v5l1.5 2h-14zM10 20.5h4",
+      sound: "M4 10h3l5-4v12l-5-4H4zM16 9a4.5 4.5 0 0 1 0 6",
+      moon: "M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z",
+      sun: "M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4",
+      image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",
+      battery: "M3 8h15v8H3zM20.5 11v2M5.5 10.5h7v3h-7z",
+      shield: "M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z",
+      pin: "M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21zM12 8.5a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
+      cloud: "M7.5 18a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17.6 11 3.5 3.5 0 0 1 17 18z",
+    };
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path d={d[kind] ?? d.shield} />
+      </svg>
+    );
+  };
+
+  // 기기 상태 표시줄(시각 고정 · 단순 도형). 실제 시계 · 배터리 API 0.
+  // 2026-12-17 사용자 결정 — 설정 첫 화면엔 뒤로 단추가 없다. 차단 창으로 돌아가는 길은 기기의 '앱 사이 되돌아가기' 꼴로 남긴다:
+  // iOS형 = 다른 앱에서 넘어오면 상태 표시줄 왼쪽 시각 자리에 뜨는 작은 "◀ 이전 앱" · One UI형 = 아래 탐색 막대의 뒤로(아래 navBar).
+  const statusBar = (
+    <div className={`flex h-[44px] shrink-0 items-center justify-between ${ios ? "px-8 text-[16px] font-semibold" : "px-5 text-[13px] font-medium"}`} style={{ color: textColor }}>
+      {ios ? (
+        <button type="button" onClick={onBack} className="flex min-h-[32px] items-center gap-0.5 text-[13px] font-semibold" style={{ color: textColor }}>
+          <span aria-hidden="true" className="text-[10px]">
+            ◀
+          </span>
+          {copy.prevApp}
+        </button>
+      ) : (
+        <span aria-hidden="true">12:30</span>
+      )}
+      <span aria-hidden="true" className="flex items-center gap-1.5">
+        <svg viewBox="0 0 18 12" className="h-[11px] w-[17px]" fill={textColor}>
+          <rect x="0" y="8" width="3" height="4" rx="1" />
+          <rect x="5" y="5.5" width="3" height="6.5" rx="1" />
+          <rect x="10" y="3" width="3" height="9" rx="1" />
+          <rect x="15" y="0" width="3" height="12" rx="1" />
+        </svg>
+        <span className="relative inline-block h-[12px] w-[24px] rounded-[4px] border" style={{ borderColor: textColor }}>
+          <span className="absolute inset-[1.5px] right-[5px] rounded-[2px]" style={{ backgroundColor: textColor }} />
+        </span>
+      </span>
+    </div>
+  );
+
+  const switchEl = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={protect}
+      aria-label={copy.toggleLabel}
+      onClick={() => setProtect((p) => !p)}
+      className={`relative ml-auto shrink-0 rounded-full transition-colors ${ios ? "h-[31px] w-[51px]" : "h-[26px] w-[46px]"}`}
+      style={{ backgroundColor: protect ? switchOn : switchOff }}
+    >
+      <span
+        aria-hidden="true"
+        className={`absolute rounded-full bg-white shadow transition-[left] ${ios ? "top-[2px] h-[27px] w-[27px]" : "top-[3px] h-[20px] w-[20px]"}`}
+        style={{ left: protect ? (ios ? "22px" : "23px") : ios ? "2px" : "3px" }}
+      />
+    </button>
+  );
+
+  const iconBox = (color: string, kind: string) => (
+    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center ${ios ? "h-[30px] w-[30px] rounded-[8px]" : "h-[32px] w-[32px] rounded-full"}`} style={{ backgroundColor: color }}>
+      {glyph(kind)}
+    </span>
+  );
+
+  // 뒤로 단추 — 첫 화면은 차단 창으로(onBack) · 하위 화면은 한 단계 위로.
+  const backButton = (onClick: () => void) =>
+    ios ? (
+      <button type="button" onClick={onClick} aria-label={copy.back} className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-white/90 shadow-[0_1px_6px_rgba(0,0,0,0.12)]">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke="#000" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+    ) : (
+      <button type="button" onClick={onClick} aria-label={copy.back} className="flex h-[44px] w-[44px] items-center justify-center">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke={textColor} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+    );
+
+  const card = ios ? "mx-4 overflow-hidden rounded-[24px] bg-white" : "mx-3 overflow-hidden rounded-[26px] bg-white";
+  const rowCls = ios ? "flex min-h-[52px] w-full items-center gap-3 pl-4 pr-4 text-left" : "flex min-h-[64px] w-full items-center gap-4 px-5 text-left";
+  const labelCls = ios ? "text-[17px]" : "text-[17px] font-medium";
+  // 구분선은 글자 시작점부터(아이콘 있는 줄은 아이콘 뒤 · 없는 줄은 왼쪽 여백 뒤).
+  const divider = (key: string, noIcon = false) => (
+    <div key={key} aria-hidden="true" className={`${noIcon ? (ios ? "ml-4" : "mx-5") : ios ? "ml-[58px]" : "ml-[68px] mr-5"} h-px ${ios ? "bg-[#E3E3E8]" : "bg-[#E8E8EC]"}`} />
+  );
+  const chevron = ios ? (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="ml-1 h-[16px] w-[16px] shrink-0" fill="none" stroke="#C4C4C7" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9 5l7 7-7 7" />
+    </svg>
+  ) : null;
+
+  // One UI형 아래 탐색 막대(최근 · 홈 · 뒤로) — 뒤로만 누를 수 있다. 기기 뒤로처럼 한 단계 위로 · 첫 화면에선 차단 창으로.
+  const systemBack = page === "home" ? onBack : () => setPage(page === "toggle" ? "section" : "home");
+  const navBar = (
+    <div data-nav-bar="" className="sticky bottom-0 mt-auto flex h-[48px] shrink-0 items-center justify-around" style={{ backgroundColor: pageBg }}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={1.8} strokeLinecap="round">
+        <path d="M8 6v12M12 6v12M16 6v12" />
+      </svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={1.8}>
+        <rect x="5" y="5" width="14" height="14" rx="5" />
+      </svg>
+      <button type="button" onClick={systemBack} aria-label={copy.back} className="flex h-[44px] w-[56px] items-center justify-center">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+    </div>
+  );
+
+  // 큰 제목 — One UI형은 화면 위쪽 약 1/3 · 아래쪽 정렬(하위 화면은 위 도구 막대만큼 낮게) / iOS형은 상태 표시줄 아래 왼쪽 34px.
+  const largeTitle = (text: string, sub = false) =>
+    ios ? (
+      <h2 className="px-5 pb-2 pt-1 text-[34px] font-bold leading-tight tracking-tight" style={{ color: textColor }}>
+        {text}
+      </h2>
+    ) : (
+      <div className={`flex ${sub ? "min-h-[22dvh]" : "min-h-[30dvh]"} items-end px-7 pb-8`}>
+        <h2 className="text-[30px] font-bold leading-tight" style={{ color: textColor }}>
+          {text}
+        </h2>
+      </div>
+    );
+
+  const rootGroups: readonly (readonly string[])[] = ios ? copy.rootIos : copy.rootOneUi;
+
   return (
     <div
       className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[430px] flex-col overflow-y-auto"
       role="group"
       aria-label={copy.title}
+      data-settings-skin={ios ? "ios" : "oneui"}
       style={{ backgroundColor: pageBg }}
     >
-      {/* 머리 — iOS형은 가운데 작은 제목 · One UI형은 왼쪽 큰 제목. 실존 OS 로고 · 상표 0. */}
-      <header
-        className="flex items-center gap-2 px-4 py-3"
-        style={{ backgroundColor: ios ? pageBg : cellBg, borderBottom: ios ? undefined : `1px solid #E5E7EB` }}
-      >
-        <button type="button" onClick={onBack} aria-label={copy.back} className="min-h-[44px] px-1 text-[26px] leading-none" style={{ color: ios ? onColor : textColor }}>
-          ‹
-        </button>
-        <span className={ios ? "mx-auto text-[17px] font-semibold" : "text-[22px] font-bold"} style={{ color: textColor }}>
-          {copy.title}
-        </span>
-        {ios && <span aria-hidden="true" className="w-6" />}
-      </header>
+      {statusBar}
 
-      <p className={ios ? "px-5 pb-2 pt-6 text-[13px]" : "px-4 pb-1 pt-4 text-[13px] font-semibold"} style={{ color: subColor }}>
-        {copy.section}
-      </p>
-
-      <div className={ios ? "mx-4 overflow-hidden rounded-[12px]" : ""} style={{ backgroundColor: cellBg }}>
-        <div className="flex items-center gap-3 px-4 py-3.5">
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[16px] font-medium" style={{ color: textColor }}>
-              {copy.toggleLabel}
-            </span>
-            <span className="text-[13px]" style={{ color: subColor }}>
-              {protect ? copy.on : copy.off}
-            </span>
-          </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={protect}
-            aria-label={copy.toggleLabel}
-            onClick={() => setProtect((p) => !p)}
-            className="relative ml-auto h-[30px] w-[52px] shrink-0 rounded-full transition-colors"
-            style={{ backgroundColor: protect ? onColor : offColor }}
-          >
-            <span
-              aria-hidden="true"
-              className="absolute top-[3px] h-[24px] w-[24px] rounded-full bg-white shadow transition-[left]"
-              style={{ left: protect ? "25px" : "3px" }}
-            />
-          </button>
-        </div>
-      </div>
-
-      <p className={ios ? "px-5 pt-2 text-[13px] leading-relaxed [word-break:keep-all]" : "px-4 pt-2 text-[13px] leading-relaxed [word-break:keep-all]"} style={{ color: subColor }}>
-        {copy.toggleDesc}
-      </p>
-
-      {!protect && (
-        <div className="mt-auto flex flex-col gap-2 px-4 pb-6 pt-6">
-          <button type="button" onClick={onProceed} className="min-h-[50px] rounded-[12px] text-base font-semibold" style={{ backgroundColor: onColor, color: "#FFFFFF" }}>
-            {copy.proceed}
-          </button>
-        </div>
+      {page === "home" && (
+        <>
+          {/* 첫 화면 = 뒤로 단추 0(실제와 같다). iOS형은 위 상태 표시줄 '이전 앱' · One UI형은 아래 탐색 막대로 차단 창에 돌아간다. */}
+          {ios && <div aria-hidden="true" className="h-[52px] shrink-0" />}
+          {largeTitle(copy.title)}
+          {ios && (
+            <div aria-hidden="true" className="mx-4 mb-4 flex h-[36px] items-center gap-2 rounded-[12px] bg-[#E3E3E8] px-3 text-[17px]" style={{ color: subColor }}>
+              <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke={subColor} strokeWidth={2.4} strokeLinecap="round">
+                <path d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20" />
+              </svg>
+              {copy.search}
+            </div>
+          )}
+          <div className={`flex flex-col ${ios ? "gap-6 pb-10" : "gap-3 pb-28"}`}>
+            {rootGroups.map((group, g) => (
+              <div key={g} className={card}>
+                {group.map((label, i) => {
+                  const n = rootGroups.slice(0, g).reduce((sum, grp) => sum + grp.length, 0) + i;
+                  const color = (ios ? IOS_ICON : ONE_UI_ICON)[n % (ios ? IOS_ICON.length : ONE_UI_ICON.length)];
+                  const kind = (ios ? IOS_GLYPHS : GLYPHS)[n % (ios ? IOS_GLYPHS.length : GLYPHS.length)];
+                  const inner = (
+                    <>
+                      {iconBox(label === copy.section ? (ios ? "#8E8E93" : "#3C8CEB") : color, label === copy.section ? "shield" : kind)}
+                      <span className={labelCls} style={{ color: textColor }}>
+                        {label}
+                      </span>
+                      <span className="ml-auto" />
+                      {chevron}
+                    </>
+                  );
+                  return (
+                    <Fragment key={label}>
+                      {i > 0 && divider(`d${label}`)}
+                      {label === copy.section ? (
+                        <button type="button" onClick={() => setPage("section")} className={rowCls}>
+                          {inner}
+                        </button>
+                      ) : (
+                        <div className={rowCls}>{inner}</div>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          {!ios && (
+            <div aria-hidden="true" className="fixed bottom-[60px] left-1/2 flex h-[52px] w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 items-center justify-between rounded-full bg-white px-6 text-[17px] shadow-[0_2px_12px_rgba(0,0,0,0.12)]" style={{ color: subColor }}>
+              {copy.search}
+              <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={2} strokeLinecap="round">
+                <path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM6 11a6 6 0 0 0 12 0M12 17v3" />
+              </svg>
+            </div>
+          )}
+        </>
       )}
+
+      {page === "section" && (
+        <>
+          {ios ? (
+            <div className="relative flex h-[52px] shrink-0 items-center px-4">
+              {backButton(() => setPage("home"))}
+              <span className="absolute left-1/2 -translate-x-1/2 text-[17px] font-semibold" style={{ color: textColor }}>
+                {copy.section}
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="flex h-[52px] shrink-0 items-center px-2">{backButton(() => setPage("home"))}</div>
+              {largeTitle(copy.section, true)}
+            </>
+          )}
+          <div className={`${card} ${ios ? "mt-4" : "mt-1"}`}>
+            <div className={rowCls}>
+              <span className="flex min-w-0 flex-col">
+                <span className={labelCls} style={{ color: textColor }}>
+                  {copy.protectCheck}
+                </span>
+                {!ios && (
+                  <span className="text-[14px]" style={{ color: "#3E7BFA" }}>
+                    {copy.protectCheckValue}
+                  </span>
+                )}
+              </span>
+              {ios && (
+                <span className="ml-auto text-[17px]" style={{ color: subColor }}>
+                  {copy.protectCheckValue}
+                </span>
+              )}
+            </div>
+            {divider("s1", true)}
+            <button type="button" onClick={() => setPage("toggle")} className={rowCls}>
+              <span className="flex min-w-0 flex-col">
+                <span className={labelCls} style={{ color: textColor }}>
+                  {copy.toggleLabel}
+                </span>
+                {!ios && (
+                  <span className="text-[14px]" style={{ color: protect ? "#3E7BFA" : subColor }}>
+                    {protect ? copy.on : copy.off}
+                  </span>
+                )}
+              </span>
+              {ios && (
+                <span className="ml-auto text-[17px]" style={{ color: subColor }}>
+                  {protect ? copy.on : copy.off}
+                </span>
+              )}
+              {chevron}
+            </button>
+            {divider("s2", true)}
+            <div className={rowCls}>
+              <span className={labelCls} style={{ color: textColor }}>
+                {copy.protectNotice}
+              </span>
+              <span className="ml-auto" />
+              {chevron}
+            </div>
+          </div>
+          <p className={ios ? "px-8 pt-2 text-[13px] leading-snug [word-break:keep-all]" : "px-8 pt-3 text-[14px] leading-snug [word-break:keep-all]"} style={{ color: subColor }}>
+            {copy.sectionFooter}
+          </p>
+        </>
+      )}
+
+      {page === "toggle" && (
+        <>
+          {ios ? (
+            <>
+              {/* iOS형 기능 화면 머리 — 가운데 큰 아이콘 · 굵은 가운데 제목 · 짧은 설명(애플 지원 문서 iOS 26 캡처의 머리 꼴). */}
+              <div className="flex h-[52px] shrink-0 items-center px-4">{backButton(() => setPage("section"))}</div>
+              <div className="flex flex-col items-center gap-3 px-8 pb-6 pt-4 text-center">
+                <span aria-hidden="true" className="flex h-[64px] w-[64px] items-center justify-center rounded-[16px]" style={{ backgroundColor: "#8E8E93" }}>
+                  <svg viewBox="0 0 24 24" className="h-[34px] w-[34px]" fill="none" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z" />
+                  </svg>
+                </span>
+                <h2 className="text-[28px] font-bold leading-tight" style={{ color: textColor }}>
+                  {copy.toggleLabel}
+                </h2>
+                <p className="text-[15px] leading-snug [word-break:keep-all]" style={{ color: subColor }}>
+                  {copy.sectionFooter}
+                </p>
+              </div>
+              <div className={card}>
+                <div className={rowCls}>
+                  <span className={labelCls} style={{ color: textColor }}>
+                    {copy.toggleLabel}
+                  </span>
+                  {switchEl}
+                </div>
+              </div>
+              <p className="px-8 pt-2 text-[13px] leading-snug [word-break:keep-all]" style={{ color: subColor }}>
+                {copy.toggleDesc}
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="flex h-[52px] shrink-0 items-center px-2">{backButton(() => setPage("section"))}</div>
+              {largeTitle(copy.toggleLabel, true)}
+              {/* One UI형 주 스위치 막대 — 켜면 카드 전체가 옅은 파랑 · 상태 글자를 굵게. */}
+              <div className="mx-3 mt-1 flex min-h-[64px] items-center gap-3 rounded-[26px] px-6" style={{ backgroundColor: protect ? "#E4EDFF" : "#FFFFFF" }}>
+                <span className="text-[18px] font-bold" style={{ color: textColor }}>
+                  {protect ? copy.on : copy.off}
+                </span>
+                {switchEl}
+              </div>
+              <p className="px-8 pt-4 text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: subColor }}>
+                {copy.toggleDesc}
+              </p>
+            </>
+          )}
+          {!protect && (
+            <div className={`${ios ? "mt-auto pb-6" : "pb-2"} flex flex-col gap-2 px-4 pt-6`}>
+              <button type="button" onClick={onProceed} className="min-h-[50px] rounded-full text-base font-semibold" style={{ backgroundColor: switchOn, color: "#FFFFFF" }}>
+                {copy.proceed}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {!ios && navBar}
     </div>
   );
 }
