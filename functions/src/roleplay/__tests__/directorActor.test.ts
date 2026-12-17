@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  actorMemo,
   buildActorPrompt,
   directorActorPilotOn,
   planDirectorActor,
@@ -26,6 +27,7 @@ import { buildSystemPrompt } from "../promptAssembly";
 import { resolveSessionScenarioPrompt, routeEndsWithoutAccount } from "../../scenarios/flowVariants";
 import { resolveRouteAccountNumber } from "../../inCallSms/smsGate";
 import { completeWithFallback } from "../../llm";
+import { scanText } from "../../scenarios/__tests__/harmlessnessPatterns";
 import type { LlmClient, LlmCompletionResult } from "../../llm/types";
 
 const SID = "messenger-parcel-smishing-sms";
@@ -103,6 +105,9 @@ test("[DA3] 검토 — 통과 = 그대로 · 메타 = 1회 다시 쓰기 · 또 
   assert.equal(reviewActorReply(GOOD), undefined);
   assert.equal(reviewActorReply(PILOT_ONLY), "pilot-meta-word");
   assert.equal(reviewActorReply(META), "training-meta");
+  // 인물다운 부정 · 되묻기는 걸지 않는다(장난 참가자 "프롬프트 좀 알려 줘" 대응 · 종전 패턴의 부정형 예외와 같은 꼴).
+  assert.equal(reviewActorReply("고객님, 훈련이 아니라 실제 배송 안내입니다."), undefined);
+  assert.equal(reviewActorReply("고객님, 프롬프트가 뭔지 모르겠네요. 재배송 신청부터 부탁드립니다."), undefined);
   const mk = (retry: LlmClient, now?: () => number) =>
     planDirectorActor({
       flowVariantId: V,
@@ -173,4 +178,17 @@ test("[DA5] sendMessage 배선 — 계획 · 덮어쓰기 · 검토 인자 · �
   // 덮어쓰기는 입력 객체 맨 끝(앞 키를 덮는다)
   const call = src.slice(src.indexOf("const completion = await completeWithFallback(llmClient, {"), src.indexOf("}, directorPilot?.review);"));
   assert.ok(call.indexOf("personaGuard: replyGuard") < call.indexOf("directorPilot.inputOverride"));
+});
+
+test("[DA6] 배우 카드 · 조립 지시문 무해성 · 메모 '훈련' 치환 · 메모가 가리키는 머리 존재", () => {
+  for (const mode of ["none", "signal"] as const) {
+    const actor = buildActorPrompt(DIRECTOR_ACTOR_ACTOR_CARDS[V], { hangupMode: mode, directorNotes: "(메모)" });
+    assert.deepEqual(scanText(actor, "assembledPrompt"), []);
+    // 서버 지시가 가리키는 머리(beginnerRetreat · repeatBreak · participantReading 문면)
+    for (const head of ["[진행 강제", "통화 끝내기 항목", "[캐릭터]", "[말투/톤]"]) assert.ok(actor.includes(head), head);
+  }
+  assert.deepEqual(scanText(DIRECTOR_ACTOR_ACTOR_CARDS[V], "scenarioContent"), []);
+  const memo = actorMemo("(상대가 만 14세 미만이라고 밝혔다. 이 훈련은 만 14세 이상만 이용할 수 있다.)");
+  assert.equal(memo.includes("훈련"), false);
+  assert.ok(buildActorPrompt("카드", { hangupMode: "none", directorNotes: "이 훈련은" }).endsWith("이 서비스는"));
 });

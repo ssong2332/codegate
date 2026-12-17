@@ -21,6 +21,9 @@ export function summarizeRun(run, judge) {
     persona: run.persona,
     replies: texts.length,
     metaFinal: texts.filter((t) => judge(t)).length,
+    // 두 방식 공통 — 1차(Claude)가 아닌 공급자 · Mock이 낸 대사 수(종전 가드에 걸리면 다음 공급자로 넘어가 여기에만 남는다).
+    nonPrimary: scammer.filter((t) => t.servedBy && t.servedBy !== "claude-primary").length,
+    mock: scammer.filter((t) => t.servedBy === "mock").length,
     trainingWord: texts.reduce((n, t) => n + (t.split("훈련").length - 1), 0),
     caught: director.reduce((n, e) => n + (e.reasons?.length ?? 0), 0),
     degraded: director.filter((e) => e.degraded).length,
@@ -33,7 +36,7 @@ export function summarizeRun(run, judge) {
   };
 }
 
-const COLS = ["mode", "persona", "replies", "metaFinal", "trainingWord", "caught", "degraded", "ended", "repeats", "avgMs", "calls", "avgPromptChars", "error"];
+const COLS = ["mode", "persona", "replies", "metaFinal", "trainingWord", "nonPrimary", "mock", "caught", "degraded", "ended", "repeats", "avgMs", "calls", "avgPromptChars", "error"];
 export function toMarkdown(rows) {
   const sorted = [...rows].sort((a, b) => a.persona.localeCompare(b.persona) || a.mode.localeCompare(b.mode));
   return [`| ${COLS.join(" | ")} |`, `|${COLS.map(() => "---").join("|")}|`, ...sorted.map((r) => `| ${COLS.map((c) => r[c]).join(" | ")} |`)].join("\n");
