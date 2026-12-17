@@ -457,6 +457,8 @@ function sessionSetup(scenarioId, level, tag, pinnedVariant) {
     speakerGender: speakerGenderFor(scenarioId),
     fictionalBankName,
     sessionAccountNumber: routeAccountNumber(scenarioId, variantId),
+    // 2026-12-17 — 앱 호출부 6곳과 같은 술어(§132.19 판정표 A · 계좌 이체가 아닌 결말 · 옛 lib = 함수 없음 → 키 없음 · 종전 조립).
+    ...(flowVariantsLib.routeEndsWithoutAccount ? { noAccountEnding: flowVariantsLib.routeEndsWithoutAccount(scenarioId, variantId) } : {}),
     // 화면 행동만 인정 — 앱 호출부 6곳과 같은 술어(옛 lib = 키 없음 · 종전 조립).
     ...(screenActionLib?.sessionScreenActionOnly ? { screenActionOnly: screenActionLib.sessionScreenActionOnly(scenarioId, variantId) } : {}),
   };
@@ -472,6 +474,7 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   // 레그 화자 성별 · 창구 오퍼 없음(R7). 부재 = 종전 동작 그대로.
   const leg = job.leg;
   let ctxState; // 이월 ② 맥락 주입 상태(레그 안 · 미러)
+  let giveUpTransferBlocks = 0; // V5 미러 — 세션 문서 `hangupGiveUpTransferBlocks`(이 세션 · 레그 안 값)
   if (leg) {
     // 2026-12-06 P3a — 계획 항목 `cardBirthYear`(출생 연도 카드)면 서버와 같은 유효 사실(카드 나이대가 앞 통화 대사 사실을 덮는다 · 판정표 PA3).
     const legFacts = job.cardBirthYear !== undefined && participantFactsSrvLib
@@ -614,7 +617,10 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
           ...(job.shortCloneCall ? { shortCloneCall: true } : {}),
           // 2026-12-02 판정표 QC — 끝내기 주입까지 침묵이 이어졌으면 앱 클라처럼 `participantSilent`(옛 lib = 무시).
           ...(quietLib?.quietParticipantSilent?.(quietState) ? { participantSilent: true } : {}),
+          // 2026-12-17 — V5 미러(앱 `commit.ts` 서버 카운터 `hangupGiveUpTransferBlocks` · 옛 lib = 무시). 없으면 4행이 give_up을 끝없이 막는다.
+          giveUpTransferBlocks,
         });
+        if (d.row === "4" && (c.args?.reason ?? c.args?.kind) === "give_up") giveUpTransferBlocks += 1;
         events.push({ t: now(), ev: "toolResult", name: c.name, status: d.status, row: d.row, kind: c.args?.reason ?? c.args?.kind, userTurns, goalActionDone, decisionScreenPending });
         if (d.hangup && !ended) ended = { kind: c.args?.reason ?? c.args?.kind ?? "unspecified", userTurns, scammerTurns, ...(leg?.nonLast ? { legEnd: leg.exit } : {}) };
         // §115 — 앱 콜러블과 같이 후속 단계가 남아 막혔으면 되풀이 금지 문면(옛 lib는 두 번째 인자를 무시한다).

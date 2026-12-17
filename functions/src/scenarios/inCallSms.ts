@@ -233,7 +233,8 @@ const LOAN_SCAM: InCallSmsItem[] = [
     smsId: "loan-record-link",
     kind: "link",
     senderLabel: `${SMS_SENDER_NUMBER["loan-refinance-scam"]} (○○캐피탈 상담센터)`,
-    body: "[○○캐피탈] 상품권 실적 저금리 대출 승인 안내\n아래에서 통장·체크카드 정보를 등록해 주세요.",
+    // 2026-12-17 — 머리에 링크 화면 이름(`mockScreens.ts` loan-record-register issuerLabel)을 붙여 사이트가 이 캐피탈의 승인센터로 읽힌다(실측: 머리 "[너울캐피탈]" ↔ 화면 "실적연계 대출 승인센터").
+    body: "[○○캐피탈 실적연계 대출 승인센터] 상품권 실적 저금리 대출 승인 안내\n아래에서 통장·체크카드 정보를 등록해 주세요.",
     linkDisplayText: "통장·체크카드 등록하기",
     fakeLandingId: "loan-record-register",
     linkAddress: "voucher-loan-approve.invalid/register/Vr9k",
