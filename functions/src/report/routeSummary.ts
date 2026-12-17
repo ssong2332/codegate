@@ -14,6 +14,20 @@ import { assignablePool } from "../scenarios/variantPool";
 
 export type RouteSummary = { label: string; routeCount: number };
 
+/**
+ * 2026-12-17 브라우저 실 키 검증 — 시나리오 id는 같지만 소재가 다른 변형의 리포트 머리 제목(세션이 끝난 뒤 리포트에만 — X1 범위 밖).
+ * 시나리오 카드(세션 전)는 변형을 모르므로 여기서 바뀌지 않는다. 표에 없는 변형 = 부재(시나리오 제목 그대로).
+ */
+const REPORT_TITLE_BY_VARIANT: Readonly<Record<string, string>> = {
+  "fv-rdl8": "택배 재배송비 결제 스미싱(문자)",
+};
+
+export function resolveReportTitleOverride(session: { scenarioId: string; flowVariantId?: string }): string | undefined {
+  const variant = findFlowVariant(session.flowVariantId);
+  if (!variant || variant.scenarioId !== session.scenarioId) return undefined;
+  return REPORT_TITLE_BY_VARIANT[variant.variantId];
+}
+
 export function resolveRouteSummary(session: {
   scenarioId: string;
   difficultyLevel: DifficultyLevel;

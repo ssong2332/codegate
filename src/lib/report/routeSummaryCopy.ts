@@ -15,6 +15,14 @@ export function readRouteSummary(raw: unknown): RouteSummaryView | null {
   return { label: label.trim(), routeCount };
 }
 
+/**
+ * 2026-12-17 — 리포트 문서 `titleOverride`(소재가 다른 변형의 머리 제목 · 서버 `resolveReportTitleOverride`) 읽기.
+ * 문자열이 아니거나 비면 null — 화면은 시나리오 메타 제목으로 돌아간다(옛 리포트 · 다른 변형 = 종전).
+ */
+export function readTitleOverride(raw: unknown): string | null {
+  return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : null;
+}
+
 export function buildRouteSummaryLine(view: RouteSummaryView): string {
   return `이번 결말: ${view.label} · 이 시나리오에는 결말이 ${view.routeCount}가지 있어요`;
 }

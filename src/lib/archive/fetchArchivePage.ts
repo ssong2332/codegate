@@ -12,6 +12,7 @@
 //
 // 콜러블을 두지 않고 클라 Firestore SDK로 직접 read하는 판단은 lib/history/fetchReportHistory.ts와
 // 동일하다(본인 귀속 read는 규칙으로 이미 닫혀 있다). UX-030 Data Operations도 "Read 전용, 쓰기 없음".
+import { readTitleOverride } from "../report/routeSummaryCopy";
 import {
   collection,
   getDocs,
@@ -57,6 +58,7 @@ function toArchiveReport(snap: QueryDocumentSnapshot<DocumentData>): ArchiveRepo
     channel: (data.channel as ArchiveChannel | undefined) ?? null,
     challengeId: (data.challengeId as string | undefined) ?? null,
     deceivedMoments,
+    titleOverride: readTitleOverride(data.titleOverride),
   };
 }
 

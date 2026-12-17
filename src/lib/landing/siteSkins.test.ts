@@ -180,7 +180,10 @@ test("[D6 2026-12-13] 기관형 · 기관 이체형 사이트 13곳은 사이트
   assert.ok(Object.values(INSTALL_SITE_FOOTERS).every((f) => Boolean(f.businessNumber)), "설치 7곳 사업자번호는 유지");
   // 2026-12-14 5차 D16 — 공공기관 누리집 꼴: "대표 전화" → "민원전화 {가상 번호} (평일 09:00~18:00)". 계열 기관 꼬리말도 같다 · 설치 · 회사형은 "고객센터" 그대로(운영 시간 0).
   const agencyFamily = [SITE_SKINS.agency.footer!, SITE_SKINS["agency-transfer"].footer!, SITE_SKINS.refund.footer!];
-  for (const f of [...own, ...agencyFamily]) {
+  // 2026-12-17 의도된 갱신(브라우저 실 키 검증) — 택배 재배송비(parcel-redelivery-fee)는 기관 계열 골격만 빌린 택배 회사 사이트라 "고객센터".
+  const parcelFee = siteSkinFor("parcel-redelivery-fee")!.footer!;
+  assert.deepEqual(footerLines(parcelFee).slice(-2), [parcelFee.address, `고객센터 ${parcelFee.phone} (평일 09:00~18:00)`]);
+  for (const f of [...own.filter((f) => f !== parcelFee), ...agencyFamily]) {
     assert.deepEqual(footerLines(f).slice(-2), [f.address, `민원전화 ${f.phone} (평일 09:00~18:00)`]);
   }
   assert.ok(family.filter((f) => !agencyFamily.includes(f)).every((f) => f.phoneLabel === "고객센터" && f.hours === undefined), "회사형 꼬리말에 운영 시간이 붙었다");
