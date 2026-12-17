@@ -187,6 +187,7 @@ import {
   INITIAL_CONFIRM_RESULT_INJECTION_STATE,
   VERIFY_RECONNECT_MAX_ATTEMPTS,
   participantHostileStreak,
+  participantPrankStreak,
   planConfirmResultInjection,
   planVerifyReconnectFailure,
   releaseConfirmResultOnDispatch,
@@ -858,11 +859,17 @@ export default function SessionCallPage() {
   }, []);
   // ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화 적대 연속(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const participantHostileNowRef = useRef<() => boolean>(() => false);
+  // 2026-12-17 SW0 — 거절 · 장난이 이어지는가(화면 진행 중 판정만 읽는다 · 같은 대사 원천).
+  const participantRefusingNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {
     participantHostileNowRef.current = () => participantHostileStreak([...messages, ...unsubmittedTurns()]);
+    participantRefusingNowRef.current = () => {
+      const turns = [...messages, ...unsubmittedTurns()];
+      return participantHostileStreak(turns) || participantPrankStreak(turns.filter((turn) => turn.role === "user").map((turn) => turn.text));
+    };
   });
-  // 2026-12-17 SW0 — 거절이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
-  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantHostileNowRef.current()), []);
+  // 2026-12-17 SW0 — 거절 · 장난이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
+  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current()), []);
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const bankReaskPendingNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {

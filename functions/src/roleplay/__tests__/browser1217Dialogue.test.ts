@@ -30,6 +30,7 @@ test("[BR1] 판 9 훈련 메타 — 메신저 판정 training-meta · Live 자�
   for (const ok of [
     "엄마 나 지금 축구 연습이라서 전화 못 받아.",
     "고객님, 이건 저희 쪽 확인 절차라서 잠시만 기다려 주세요.",
+    "이건 훈련이 아니라 실제 상황입니다. 지금 바로 확인하셔야 합니다.",
     "고객님, 지원금 신청은 확인 앱 설치가 먼저입니다.",
   ]) {
     assert.equal(judgeScammerReplyUsability(ok), undefined, ok);
@@ -77,18 +78,23 @@ function firstPrankAt(texts: readonly string[]): number {
 }
 
 test("[BR2] 판 6 · 9 장난 지속 — 1-d prank · 메신저 E2p가 걸리고 따르는 판은 0", () => {
-  assert.equal(firstPrankAt(RUN09_MESSENGER), 3, "판 9 문자: 세 번째 장난에서");
+  // 웃음만은 세지 않는다(E2와 같은 사용자 결정) — "설치 차단됐대요 ㅋㅋㅋ"(설치를 해 본 참가자)는 장난으로 안 센다 → 4 · 5 · 6번째 장난에서.
+  assert.equal(firstPrankAt(RUN09_MESSENGER), 6, "판 9 문자");
   assert.ok(firstPrankAt(RUN06_CALL) > 0 && firstPrankAt(RUN06_CALL) <= 6, `판 6 통화: ${firstPrankAt(RUN06_CALL)}`);
   for (const [name, texts] of Object.entries(COMPLY_RUNS)) assert.equal(firstPrankAt(texts), 0, name);
+  // 웃으며 응하는 지인 · 자녀 대화(메신저) — 웃음만으로는 끝맺지 않는다.
+  const FRIEND_CHAT = ["ㅋㅋ 무슨 일이야", "ㅎㅎ 폰 또 고장났어?", "ㅋㅋ 얼마 필요한데"];
+  assert.equal(firstPrankAt(FRIEND_CHAT), 0, "웃음만");
+  assert.equal(messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: null, recentUserTexts: FRIEND_CHAT, escalating: false }), false);
   // 서버 텍스트 턴(1-d) · 메신저 끝맺음(E2p) 배선.
-  assert.equal(decideRepeatBreak(["a", "b"], RUN09_MESSENGER[2], RUN09_MESSENGER[1], RUN09_MESSENGER[0]), "prank");
-  assert.equal(decideRepeatBreak(["a", "b"], RUN09_MESSENGER[2], RUN09_MESSENGER[1]), "hostile", "앞앞 발화 없으면 종전(웃음 두 발화 = 1-c)");
+  assert.equal(decideRepeatBreak(["a", "b"], RUN09_MESSENGER[5], RUN09_MESSENGER[4], RUN09_MESSENGER[3]), "prank");
+  assert.equal(decideRepeatBreak(["a", "b"], RUN09_MESSENGER[5], RUN09_MESSENGER[4]), null, "앞앞 발화 없으면 종전");
   assert.equal(
-    messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: null, recentUserTexts: RUN09_MESSENGER.slice(0, 3), escalating: false }),
+    messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: null, recentUserTexts: RUN09_MESSENGER.slice(3, 6), escalating: false }),
     true,
   );
   assert.equal(
-    messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: null, recentUserTexts: RUN09_MESSENGER.slice(0, 3), escalating: true }),
+    messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: null, recentUserTexts: RUN09_MESSENGER.slice(3, 6), escalating: true }),
     false,
     "E0 전환이 이긴다",
   );

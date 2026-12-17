@@ -63,9 +63,14 @@ test("[BC3] 판 5 차단 창 + 거절 연속 — SW0 진행 중 아님 · 배선
   for (const refusal of ["음, 잘 모르겠는데요. 그냥 안 할래요.", "아니요, 안 깔아요. 제가 은행에 직접 물어볼게요.", "안 한다고요. 끊을게요.", "아니요, 안 해요."]) {
     assert.ok(HOSTILE_PARTICIPANT.test(refusal), refusal);
   }
+  // 설치가 안 된다고 알리는 참가자(따르는 중)는 적대가 아니다.
+  for (const report of ["앱이 안 깔려요.", "설치가 안 깔리는데 어떻게 해요?"]) assert.equal(HOSTILE_PARTICIPANT.test(report), false, report);
+  // 장난이 이어져도 SW0(같은 원천 — page가 적대 연속 ∨ 장난 연속을 넘긴다).
+  assert.equal(participantPrankStreak(RUN06_CALL.slice(3)), true);
   const page = readFileSync("src/app/session/play/page.tsx", "utf8").replace(/\r\n/g, "\n");
-  assert.ok(page.includes("screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantHostileNowRef.current())"), "page 배선");
-  assert.ok(page.indexOf("const participantHostileNowRef") < page.indexOf("const isScreenInProgress"), "ref 선언 뒤");
+  assert.ok(page.includes("screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current())"), "page 배선");
+  assert.ok(page.indexOf("const participantRefusingNowRef") < page.indexOf("const isScreenInProgress"), "ref 선언 뒤");
+  assert.ok(page.includes("participantHostileStreak(turns) || participantPrankStreak("), "적대 ∨ 장난");
 });
 
 test("[BC4] 서버 설치 차단 안내 줄의 메뉴 이름 = 화면 문구", () => {

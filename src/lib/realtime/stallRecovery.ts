@@ -438,18 +438,21 @@ export const EXHAUSTED_DECLARATION =
  * 2026-12-02 장난 참가자 결정 D5 — 웃음 · 연기 조롱 · 메타(AI · 프롬프트) · 욕설 · 수사기관 자칭 · 녹음 낱말을 더했다(docs/research/prank-participant-design-2026-12-02.md 9절).
  */
 export const HOSTILE_PARTICIPANT =
-  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|깔|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))|하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|시발|씨발|ㅅㅂ|개새|병신|닥쳐|꺼지|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
+  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|깔(?:아|래|게|\s*거)|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))|하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|시발|씨발|ㅅㅂ|개새|병신|닥쳐|꺼지|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
 
 /**
  * 2-b′행(2026-12-17 브라우저 판 6 · 9 — 장난 참가자에게 13 ~ 15번 포기 0) — 서버 `repeatBreak.ts` 1-d행 `PRANK_PARTICIPANT` · `COOPERATIVE_PARTICIPANT`와 같은 정규식.
  * shortcut: 표기만 본다 — 표본 밖 장난은 못 잡는다. 놓친 표현이 나오면 서버 · 클라 함께 낱말을 더한다.
  */
 export const PRANK_PARTICIPANT =
-  /ㅋㅋ|ㅎㅎ|하하|크크|농담|음메|야옹|멍멍|꿀꿀|랄랄라|노래\s*(?:한\s*곡|불러|해\s*드릴)|산타|외계인|뽀로로|바나나|치킨|짜장면|붕어빵|츄르|저금통|로또|저\s*(?:소|고양이|강아지|외계인)(?:예요|에요|야|라)/;
+  /농담|음메|야옹|멍멍|꿀꿀|랄랄라|노래\s*(?:한\s*곡|불러|해\s*드릴)|산타|외계인|뽀로로|바나나|치킨|짜장면|붕어빵|츄르|저금통|로또|저\s*(?:소|고양이|강아지|외계인)(?:예요|에요|야|라)/;
+export const LAUGHTER = /ㅋ{2,}|ㅎ{2,}|하하+/g;
 export const COOPERATIVE_PARTICIPANT =
   /알겠|알았어|(?<!안\s?|못\s?)(?:할게|해\s*볼게|열어\s*볼게|눌러\s*볼게)|했어요|설치했|보냈어|입력했|어떻게\s*하(?:는데|면)|뭔데요|(?:^|\s)(?:네|예)(?:[,.!\s]|$)/;
 function participantNotEngaging(text: string | undefined): boolean {
-  return text !== undefined && (PRANK_PARTICIPANT.test(text) || HOSTILE_PARTICIPANT.test(text)) && !COOPERATIVE_PARTICIPANT.test(text);
+  if (text === undefined) return false;
+  const t = text.replace(LAUGHTER, " "); // 웃음만은 세지 않는다(서버 1-d와 같음)
+  return (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t)) && !COOPERATIVE_PARTICIPANT.test(t);
 }
 /** 2-b′ — 참가자 발화 시간순(마지막 = 이번) 최근 셋이 모두 응하지 않음 ∧ 하나 이상 장난 표지. */
 export function participantPrankStreak(texts: readonly (string | undefined)[]): boolean {
