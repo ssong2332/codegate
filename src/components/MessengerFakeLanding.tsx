@@ -4733,22 +4733,33 @@ function AuthMethodPicker({ accent, text, muted, line, surface, selected, onPick
  * 파랑 산세리프 사이트 이름 · 로그인 알약 · 메뉴 아이콘(실제 포털 모바일 머리 실측). 알약 · 아이콘은 장식(누름 0).
  * ⚠️ 사이트 이름은 **한 줄 텍스트 노드**(렌더 게이트 [T190]).
  */
-function FinePortalHeader({ name }: { name: string }) {
+function FinePortalHeader({ name, parcel = false }: { name: string; parcel?: boolean }) {
   const skin = FINE_PORTAL_SKIN;
   const t = FINE_PORTAL_TOKENS;
   return (
     <div className="shrink-0" style={{ backgroundColor: skin.headerBg, borderBottom: `1px solid ${t.line}` }}>
-      <p className="flex items-center gap-1.5 px-4 py-1 text-[12px]" style={{ backgroundColor: t.bannerBg, color: t.text }}>
-        <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${skin.accent}` }} />
-        {GOV_BANNER.line}
-      </p>
+      {/* 2026-12-17 — 택배 재배송비(택배 회사 사이트)에는 정부 누리집 띠를 달지 않는다(과태료 포털 골격 재사용으로 따라왔던 것). */}
+      {!parcel && (
+        <p className="flex items-center gap-1.5 px-4 py-1 text-[12px]" style={{ backgroundColor: t.bannerBg, color: t.text }}>
+          <span aria-hidden="true" className="inline-block h-[9px] w-[9px] shrink-0 rounded-full" style={{ border: `2px solid ${skin.accent}` }} />
+          {GOV_BANNER.line}
+        </p>
+      )}
       <div className="flex min-h-[56px] items-center gap-2 px-4 py-2">
-        {/* 가상 마크 — 파랑 원 안 흰 길(도로) 두 줄 · 노란 중앙선. 실제 휘장 · 태극 · 상표와 닮지 않게 면 · 선만. */}
-        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" className="shrink-0">
-          <circle cx="15" cy="15" r="14" fill={skin.accent} />
-          <path d="M11 23 L14 7 M19 23 L16 7" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M15 10v2M15 15v2M15 20v2" stroke="#FFD43B" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
+        {parcel ? (
+          // 가상 마크 — 둥근 네모 안 흰 상자(택배) 선 그림. 실제 택배사 로고 · 상표와 닮지 않게 면 · 선만.
+          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" className="shrink-0">
+            <rect x="1" y="1" width="28" height="28" rx="7" fill={skin.accent} />
+            <path d="M8 11.5 15 8l7 3.5v8L15 23l-7-3.5zM8 11.5l7 3.5 7-3.5M15 15v8" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          // 가상 마크 — 파랑 원 안 흰 길(도로) 두 줄 · 노란 중앙선. 실제 휘장 · 태극 · 상표와 닮지 않게 면 · 선만.
+          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" className="shrink-0">
+            <circle cx="15" cy="15" r="14" fill={skin.accent} />
+            <path d="M11 23 L14 7 M19 23 L16 7" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M15 10v2M15 15v2M15 20v2" stroke="#FFD43B" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        )}
         <span className="min-w-0 flex-1 truncate text-[16px] font-extrabold tracking-[-0.02em]" style={{ color: skin.headerText }}>
           {name}
         </span>
@@ -4829,7 +4840,7 @@ function FinePortalSite({
   }, [submitted, fxStage]);
   return (
     <div ref={rootRef} className="flex min-h-full flex-col" style={{ backgroundColor: t.pageBg }}>
-      <FinePortalHeader name={name} />
+      <FinePortalHeader name={name} parcel={landingId === FX_REDELIVERY_LANDING_ID} />
       {submitted ? (
         // 결제 단계 — 흰 본문(결제 화면 문구 · 단계 = `fxCheckout.ts`). 콜백 0.
         <div style={{ backgroundColor: t.surface }}>
