@@ -42,6 +42,7 @@ import { readReplayCallLegs, replayCallerFor, type ReplayCallLeg } from "@/lib/r
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
 import { cleanStoredLine } from "@/lib/realtime/thoughtLeak";
 import { resolveMockScreenCopy } from "@/lib/report/mockScreenTimelineCopy";
+import { readTitleOverride } from "@/lib/report/routeSummaryCopy";
 import { mockScreenDeclinedText, mockScreenSubmittedText, mockScreenWhat } from "@/lib/report/reportAccuracy";
 import { displayTactic, formatMomentLabel, replayMomentNote } from "@/lib/report/reportSummaryCopy";
 import { readRiskSignals, riskSignalCopy, RISK_SIGNAL_HEADING, type RiskSignalView } from "@/lib/report/riskSignalCopy";
@@ -207,7 +208,8 @@ export default function ReplayPage() {
         mockScreenTimeline,
       ),
       deceivedMoments,
-      scenarioTitle: scenario?.title ?? null,
+      // 2026-12-17 — 소재가 다른 변형이면 리포트 문서의 머리 제목이 먼저(부재 = 시나리오 제목).
+      scenarioTitle: readTitleOverride(reportData.titleOverride) ?? scenario?.title ?? null,
       callerLabel: scenario?.callerLabel ?? "상대방",
       callLegs: readReplayCallLegs(reportData.callLegs),
       challenge: challengeContext,

@@ -217,7 +217,8 @@ export default function FailureArchivePage() {
   // P-23 속은 순간 카드 — ① 언제 ② 어떤 상황 ③ 어떤 수법 ④ 올바른 대처(기본 접힘).
   const renderCard = (item: ArchiveMomentItem) => {
     const scenario = item.scenarioId ? scenarios[item.scenarioId] : undefined;
-    const scenarioTitle = scenario?.title ?? "훈련 시나리오";
+    // 2026-12-17 — 소재가 다른 변형이면 리포트의 머리 제목이 먼저(부재 = 시나리오 제목).
+    const scenarioTitle = item.titleOverride ?? scenario?.title ?? "훈련 시나리오";
     const cardName = [item.dateLabel, scenarioTitle].filter(Boolean).join(" ");
     const expanded = expandedKey === item.key;
 

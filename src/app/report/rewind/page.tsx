@@ -17,6 +17,7 @@ import { db } from "@/lib/firebase";
 import { judgeRewindAnswer } from "@/lib/api";
 import type { JudgeRewindAnswerResponse, RewindVerdict } from "@/lib/api";
 import { scenarios } from "@/content/scenarios";
+import { readTitleOverride } from "@/lib/report/routeSummaryCopy";
 import { cleanStoredLine } from "@/lib/realtime/thoughtLeak";
 import { Badge, Button, LoadingStatus } from "@/components/ui";
 import {
@@ -101,7 +102,8 @@ export default function RewindPage() {
       const sessionSnap = await getDoc(doc(db, "sessions", sessionId));
       const scenarioId = sessionSnap.data()?.scenarioId as string | undefined;
       const scenario = scenarioId ? scenarios[scenarioId] : undefined;
-      scenarioTitle = scenario?.title ?? null;
+      // 2026-12-17 — 소재가 다른 변형이면 리포트 문서의 머리 제목이 먼저(부재 = 시나리오 제목).
+      scenarioTitle = readTitleOverride(reportData.titleOverride) ?? scenario?.title ?? null;
       callerLabel = scenario?.callerLabel ?? "상대방";
     } catch {
       // 무시 — 되감기 본체와 무관하다.
