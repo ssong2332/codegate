@@ -339,7 +339,8 @@ export function siteSkinFor(landingId?: string): SiteSkin | undefined {
  */
 export const AGENCY_SITE_FOOTERS: Readonly<Record<string, SiteFooter>> = {
   "parcel-redelivery": { address: "누리달시 너울구 너울길 9", phone: "031-0876-7672", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
-  "parcel-redelivery-fee": { address: "누리달시 별무리구 물류로 12", phone: "02-0618-3140", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  // 2026-12-17 — 택배 회사 사이트라 "민원전화"(관공서 꼴) 대신 "고객센터"(운영 시간은 택배 고객센터도 적는다 — 그대로).
+  "parcel-redelivery-fee": { address: "누리달시 별무리구 물류로 12", phone: "02-0618-3140", phoneLabel: "고객센터", hours: AGENCY_PHONE_HOURS },
   "asset-custody-apply": { address: "누리달시 금빛구 너울길 23", phone: "02-0512-9152", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "case-record-view": { address: "누리달시 해오름구 윤슬로 59", phone: "031-0544-2072", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "asset-check-site": { address: "누리달시 해오름구 다솜대로 83", phone: "02-0360-6224", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },

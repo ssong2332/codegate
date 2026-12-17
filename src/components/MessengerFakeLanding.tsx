@@ -567,6 +567,7 @@ export default function MessengerFakeLanding({
             onConsent={onInstallConsent}
             returnLabel={returnLabel}
             deviceSkin={skin}
+            belowCallBar={entrySurface === "in-call-sms" && callBarShown}
           />
         ) : landingId === "loan-apply" && loanContext ? (
           // ⭐ PR-B — 앱 안 비대면 대출 신청(여러 단계 · 생체 인증 · 전자서명). 제출 사실 하나만 종전 제출 콜백으로(무인자 — 비교 결과 0).
@@ -685,7 +686,9 @@ export default function MessengerFakeLanding({
       // 진입 포커스를 받는 컨테이너(UX-023 v1.36 — 이름을 읽어 전환을 안다). Tab 순서에는 들지 않는다.
       tabIndex={-1}
       // ⭐ PR-1(사용자 결정 O4 (a)) — 넘어가는 순간 페이지가 오른쪽에서 들어온다(약 0.4초 · 움직임 줄이기면 즉시 — globals.css).
-      className="landing-page-enter fixed inset-0 z-50 flex flex-col overflow-y-auto outline-none"
+      // 2026-12-17(브라우저 실 키 검증) — 대화방 셸(`MessengerChatRoom` max-w-[430px])과 같은 폭에 가둔다. 종전엔 화면 전체 폭이라
+      // 넓은 화면에서 위아래 띠('◀ 메시지' · 주소 막대)가 휴대폰 틀 밖까지 그려졌다(본문만 max-w-sm).
+      className="landing-page-enter fixed inset-0 z-50 mx-auto flex w-full max-w-[430px] flex-col overflow-y-auto outline-none"
       style={{ backgroundColor: pageBg }}
     >
       {content}
@@ -5687,6 +5690,7 @@ function AppInstallMockup({
   onConsent,
   returnLabel,
   deviceSkin,
+  belowCallBar = false,
 }: {
   /** T194-a — 상황별 설치 문구 조회 키(정확 일치만 · 미스 = 기본 설치 문구). */
   landingId?: string;
@@ -5696,6 +5700,8 @@ function AppInstallMockup({
   returnLabel: string;
   /** 기기 스킨 — 차단 뒤 뜨는 가짜 설정 앱의 겉모양(ios = iOS형 · 그 밖 = One UI형). 안전 판정은 게이팅하지 않는다. */
   deviceSkin: MessengerSkin;
+  /** 2026-12-17 — 통화 중 문자함에서 열려 맨 위 통화 표시줄(48px)이 있다 — 설정 앱은 그 아래부터 덮는다(표시줄 = 통화 복귀 그대로). */
+  belowCallBar?: boolean;
 }) {
   const installCopy = installCopyFor(landingId);
   const [phase, setPhase] = useState<InstallPhase>("intro");
@@ -5740,6 +5746,9 @@ function AppInstallMockup({
   // 8차 Q4(사용자 결정) — 과태료 고급(parcel-install)은 앱 마켓이 아니라 과태료 포털과 같은 누리집 안 '앱 설치 안내' 페이지(같은 머리 · 버튼색 · 꼬리말).
   const portal = landingId === FINE_PORTAL_INSTALL_ID;
   const buttonStyle = portal ? { ...primary, backgroundColor: FINE_PORTAL_SKIN.buttonBg, color: FINE_PORTAL_SKIN.buttonText, borderRadius: FINE_PORTAL_TOKENS.buttonRadius } : primary;
+  // 차단 창 겉모양만 기기 스킨을 따른다(설정 앱과 같은 판정 — ios = iOS형 · 그 밖 = One UI형).
+  const iosAlert = deviceSkin === "ios";
+  const IOS_ALERT_BLUE = "#0066CC"; // iOS 파랑(#007AFF)은 회색 바탕에서 4.5:1 미달 — 조금 어둡게.
 
   return (
     <>
@@ -5874,22 +5883,44 @@ function AppInstallMockup({
           // 2026-12-14 4차 D12 — 페이지 안 카드가 아니라 화면 전체를 어둡게 덮고 가운데 뜨는 시스템 창 꼴(`BankAuthSheet`와 같은 덮개 구조 · 실존 OS 로고 · 상표 0).
           <div className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[430px] items-center justify-center px-6" role="presentation">
             <div className="absolute inset-0 bg-black/50" aria-hidden="true" />
-            <div role="alertdialog" aria-modal="true" aria-labelledby="install-warning-title" className="relative flex w-full flex-col gap-3 rounded-[24px] p-5 shadow-xl" style={{ backgroundColor: tokens.surface }}>
-              <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-bold" style={{ backgroundColor: "#FDE2E2", color: "#A61B1B" }}>
-                !
-              </span>
-              <p id="install-warning-title" className="text-[17px] font-bold" style={{ color: skin.text }}>
-                {INSTALL_WARNING_TITLE}
-              </p>
-              {INSTALL_WARNING_LINES.map((line) => (
-                <p key={line} className="text-[15px] leading-relaxed [word-break:keep-all]" style={{ color: tokens.muted }}>
-                  {line}
+            // 2026-12-17(브라우저 실 키 검증) — iOS 스킨은 iOS형 경고 창 꼴(가운데 정렬 · 270px · 14px 모서리 · 글자만 있는 파랑 단추 · 위 가는 선).
+            // 그 밖은 종전 One UI형. 문구 · 단추 순서 · 동작은 같다(겉모양만).
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="install-warning-title"
+              className={iosAlert ? "relative flex w-[270px] flex-col overflow-hidden rounded-[14px] text-center shadow-xl" : "relative flex w-full flex-col gap-3 rounded-[24px] p-5 shadow-xl"}
+              style={{ backgroundColor: iosAlert ? "#F2F2F7" : tokens.surface }}
+            >
+              {!iosAlert && (
+                <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full text-xl font-bold" style={{ backgroundColor: "#FDE2E2", color: "#A61B1B" }}>
+                  !
+                </span>
+              )}
+              <div className={iosAlert ? "flex flex-col gap-1.5 px-4 pb-4 pt-5" : "contents"}>
+                <p id="install-warning-title" className={iosAlert ? "text-[17px] font-semibold" : "text-[17px] font-bold"} style={{ color: iosAlert ? "#000000" : skin.text }}>
+                  {INSTALL_WARNING_TITLE}
                 </p>
-              ))}
-              <button type="button" onClick={onClose} className="mt-1 min-h-[52px] text-base font-semibold" style={buttonStyle}>
+                {INSTALL_WARNING_LINES.map((line) => (
+                  <p key={line} className={iosAlert ? "text-[13px] leading-snug [word-break:keep-all]" : "text-[15px] leading-relaxed [word-break:keep-all]"} style={{ color: iosAlert ? "#000000" : tokens.muted }}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className={iosAlert ? "min-h-[44px] border-t border-[#C6C6C8] text-[17px] font-semibold" : "mt-1 min-h-[52px] text-base font-semibold"}
+                style={iosAlert ? { color: IOS_ALERT_BLUE } : buttonStyle}
+              >
                 설치하지 않음
               </button>
-              <button type="button" onClick={() => setPhase("settings")} className="min-h-[48px] border px-6 py-2.5 text-base font-semibold" style={outline}>
+              <button
+                type="button"
+                onClick={() => setPhase("settings")}
+                className={iosAlert ? "min-h-[44px] border-t border-[#C6C6C8] text-[17px]" : "min-h-[48px] border px-6 py-2.5 text-base font-semibold"}
+                style={iosAlert ? { color: IOS_ALERT_BLUE } : outline}
+              >
                 설정에서 계속
               </button>
             </div>
@@ -5899,7 +5930,7 @@ function AppInstallMockup({
         {phase === "settings" && (
           // 2026-12-15 (사용자 결정) — 차단을 푸는 가짜 설정 앱(ios = iOS형 · 그 밖 = One UI형). 화면 전체를 덮는다 — 참가자는 이 안에서만 움직인다.
           // 토글은 로컬 state만 바꾼다(G138 · 네트워크 · 권한 API 0). 끄면 "설치 계속하기"가 뜨고, 응낙 기록은 그 뒤 permission 단계의 handleConsent 한 곳 그대로.
-          <AppSettingsMockup deviceSkin={deviceSkin} onBack={() => setPhase("blocked")} onProceed={() => setPhase("installing")} />
+          <AppSettingsMockup deviceSkin={deviceSkin} belowCallBar={belowCallBar} onBack={() => setPhase("blocked")} onProceed={() => setPhase("installing")} />
         )}
 
         {phase === "installing" && (
@@ -5964,10 +5995,13 @@ function AppInstallMockup({
  */
 function AppSettingsMockup({
   deviceSkin,
+  belowCallBar = false,
   onBack,
   onProceed,
 }: {
   deviceSkin: MessengerSkin;
+  /** 통화 중 문자함 진입 — 맨 위 통화 표시줄(문자함이 그리는 48px · 탭 = 통화 복귀)을 덮지 않는다(다른 통화 중 화면과 같은 관례). */
+  belowCallBar?: boolean;
   onBack: () => void;
   onProceed: () => void;
 }) {
@@ -6129,13 +6163,14 @@ function AppSettingsMockup({
 
   return (
     <div
-      className="fixed inset-0 z-[80] mx-auto flex w-full max-w-[430px] flex-col overflow-y-auto"
+      className={`fixed ${belowCallBar ? "inset-x-0 bottom-0 top-12" : "inset-0"} z-[80] mx-auto flex w-full max-w-[430px] flex-col overflow-y-auto`}
       role="group"
       aria-label={copy.title}
       data-settings-skin={ios ? "ios" : "oneui"}
       style={{ backgroundColor: pageBg }}
     >
-      {statusBar}
+      {/* 통화 중이면 One UI형 가짜 상태 표시줄(12:30)은 빼고 위 통화 표시줄이 그 자리를 맡는다. iOS형은 '이전 앱'이 첫 화면의 돌아가는 길이라 남긴다. */}
+      {(ios || !belowCallBar) && statusBar}
 
       {page === "home" && (
         <>

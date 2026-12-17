@@ -406,7 +406,8 @@ test("[설치차단 2026-12-15] 설치 7화면 — 소개 → '설치 차단됨'
   assert.match(blocked, /onClick=\{\(\) => setPhase\("settings"\)\}[^]*?설정에서 계속/, "차단을 풀려면 가짜 설정 앱으로");
   assert.equal(blocked.includes("onConsent"), false, "차단 창에 기록 0");
   // 설정 단계는 토글만 — 응낙 기록 0(기록은 permission의 handleConsent 한 곳 그대로).
-  assert.match(body, /phase === "settings"[^]*?<AppSettingsMockup deviceSkin=\{deviceSkin\} onBack=\{\(\) => setPhase\("blocked"\)\} onProceed=\{\(\) => setPhase\("installing"\)\} \/>/, "설정 단계 = 설정 앱 · 끄면 설치로");
+  // 2026-12-17 의도된 갱신 — belowCallBar(통화 중 문자함 진입이면 맨 위 통화 표시줄을 덮지 않는다) 전달 1개 추가.
+  assert.match(body, /phase === "settings"[^]*?<AppSettingsMockup deviceSkin=\{deviceSkin\} belowCallBar=\{belowCallBar\} onBack=\{\(\) => setPhase\("blocked"\)\} onProceed=\{\(\) => setPhase\("installing"\)\} \/>/, "설정 단계 = 설정 앱 · 끄면 설치로");
   assert.equal((body.match(/onConsent\?\.\(\)/g) ?? []).length, 1, "응낙 콜백은 한 곳");
   assert.match(body, /const handleConsent = \(\) => \{[^}]*onConsent\?\.\(\);/, "그 한 곳 = 권한 허용 버튼의 handleConsent");
 
@@ -426,6 +427,28 @@ test("[설치차단 2026-12-15] 설치 7화면 — 소개 → '설치 차단됨'
     assert.ok(/class="fixed inset-0 [^"]*"[^>]*role="presentation"/.test(markup) && markup.includes('aria-modal="true"'), `${id}: 화면을 덮는 차단 창`);
     assert.equal(lines.includes("설치 진행하기"), false, `${id}: 차단 창 단계에 소개 버튼 0`);
   }
+  // 2026-12-17(브라우저 실 키 검증) — iOS 스킨이면 차단 창도 iOS형 경고 창 꼴(270px · 글자 단추 · ! 아이콘 0) · 그 밖은 종전 꼴. 문구 · 단추 순서는 같다.
+  const sub = "subsidy-install";
+  const iosMarkup = renderLandingScreen({ ...install(sub), skin: "ios" }, overrides).markup;
+  const oneUiMarkup = renderLandingScreen({ ...install(sub), skin: "samsung" }, overrides).markup;
+  assert.ok(iosMarkup.includes("w-[270px]") && !iosMarkup.includes("rounded-[24px]"), "iOS형 경고 창");
+  assert.ok(oneUiMarkup.includes("rounded-[24px]") && !oneUiMarkup.includes("w-[270px]"), "One UI형 차단 창 그대로");
+  assert.ok(iosMarkup.indexOf("설치하지 않음") < iosMarkup.indexOf("설정에서 계속"), "iOS형도 안전한 선택이 먼저");
+});
+
+test("[설정앱 통화 표시줄 2026-12-17] 통화 중 문자함에서 연 설정 앱은 맨 위 통화 표시줄(48px)을 덮지 않는다 · 메신저 진입은 화면 전체", () => {
+  const src = readFileSync(resolvePath(COMPONENT_PATH), "utf8").replace(/\r\n/g, "\n");
+  assert.match(src, /belowCallBar=\{entrySurface === "in-call-sms" && callBarShown\}/, "통화 중 문자함 진입 + 표시줄이 있을 때만");
+  const { poisoned, original, overrides } = poisonedComponentSource(
+    'const [phase, setPhase] = useState<InstallPhase>("intro");',
+    'const [phase, setPhase] = useState<InstallPhase>("settings");',
+  );
+  assert.notEqual(poisoned, original, "단계 state 앵커를 찾지 못했다");
+  const inCall = renderLandingScreen({ ...install("subsidy-install"), entrySurface: "in-call-sms", callBarShown: true }, overrides).markup;
+  const noCall = renderLandingScreen({ ...install("subsidy-install"), entrySurface: "in-call-sms", callBarShown: false }, overrides).markup;
+  const messenger = renderLandingScreen({ ...install("subsidy-install"), entrySurface: "messenger" }, overrides).markup;
+  assert.ok(inCall.includes("inset-x-0 bottom-0 top-12") && !inCall.includes(">12:30<"), "통화 중 = 표시줄 아래부터 · One UI형 가짜 시계 0");
+  for (const markup of [noCall, messenger]) assert.ok(!markup.includes("top-12") && markup.includes(">12:30<"), "통화 없음 = 화면 전체 · 종전 상태 표시줄");
 });
 
 test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보호 토글 하나(무해성 게이트 통과) · One UI형 · iOS형 겉모양만 · 토글 = state만 · 기록 0", () => {
@@ -520,6 +543,10 @@ test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나
   }
   assert.ok(agencyRows > 0);
   assert.equal(/대한민국|태극|정부24/.test(line), false);
+  // 2026-12-17(브라우저 실 키 검증) — 택배 재배송비는 과태료 포털 골격을 빌려 쓰지만 택배 회사 사이트라 정부 안내 줄 0(과태료 포털은 위에서 있음).
+  const parcelFee = renderLandingScreen(base("parcel-redelivery-fee"));
+  assert.ok(parcelFee.text.includes("재배송 신청"), "택배 재배송비 화면이 렌더됐다");
+  assert.equal(parcelFee.text.split("\n").includes(line), false, "parcel-redelivery-fee: 정부 안내 줄 0");
 });
 
 
