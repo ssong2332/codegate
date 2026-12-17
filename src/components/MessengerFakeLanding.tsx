@@ -6001,10 +6001,21 @@ function AppSettingsMockup({
   };
 
   // 기기 상태 표시줄(시각 고정 · 단순 도형). 실제 시계 · 배터리 API 0.
+  // 2026-12-17 사용자 결정 — 설정 첫 화면엔 뒤로 단추가 없다. 차단 창으로 돌아가는 길은 기기의 '앱 사이 되돌아가기' 꼴로 남긴다:
+  // iOS형 = 다른 앱에서 넘어오면 상태 표시줄 왼쪽 시각 자리에 뜨는 작은 "◀ 이전 앱" · One UI형 = 아래 탐색 막대의 뒤로(아래 navBar).
   const statusBar = (
-    <div aria-hidden="true" className={`flex h-[44px] shrink-0 items-center justify-between ${ios ? "px-8 text-[16px] font-semibold" : "px-5 text-[13px] font-medium"}`} style={{ color: textColor }}>
-      <span>12:30</span>
-      <span className="flex items-center gap-1.5">
+    <div className={`flex h-[44px] shrink-0 items-center justify-between ${ios ? "px-8 text-[16px] font-semibold" : "px-5 text-[13px] font-medium"}`} style={{ color: textColor }}>
+      {ios ? (
+        <button type="button" onClick={onBack} className="flex min-h-[32px] items-center gap-0.5 text-[13px] font-semibold" style={{ color: textColor }}>
+          <span aria-hidden="true" className="text-[10px]">
+            ◀
+          </span>
+          {copy.prevApp}
+        </button>
+      ) : (
+        <span aria-hidden="true">12:30</span>
+      )}
+      <span aria-hidden="true" className="flex items-center gap-1.5">
         <svg viewBox="0 0 18 12" className="h-[11px] w-[17px]" fill={textColor}>
           <rect x="0" y="8" width="3" height="4" rx="1" />
           <rect x="5" y="5.5" width="3" height="6.5" rx="1" />
@@ -6071,14 +6082,32 @@ function AppSettingsMockup({
     </svg>
   ) : null;
 
-  // 큰 제목 — One UI형은 화면 위쪽 약 1/3 · 아래쪽 정렬 / iOS형은 상태 표시줄 아래 왼쪽 34px.
-  const largeTitle = (text: string) =>
+  // One UI형 아래 탐색 막대(최근 · 홈 · 뒤로) — 뒤로만 누를 수 있다. 기기 뒤로처럼 한 단계 위로 · 첫 화면에선 차단 창으로.
+  const systemBack = page === "home" ? onBack : () => setPage(page === "toggle" ? "section" : "home");
+  const navBar = (
+    <div data-nav-bar="" className="sticky bottom-0 mt-auto flex h-[48px] shrink-0 items-center justify-around" style={{ backgroundColor: pageBg }}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={1.8} strokeLinecap="round">
+        <path d="M8 6v12M12 6v12M16 6v12" />
+      </svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={1.8}>
+        <rect x="5" y="5" width="14" height="14" rx="5" />
+      </svg>
+      <button type="button" onClick={systemBack} aria-label={copy.back} className="flex h-[44px] w-[56px] items-center justify-center">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+      </button>
+    </div>
+  );
+
+  // 큰 제목 — One UI형은 화면 위쪽 약 1/3 · 아래쪽 정렬(하위 화면은 위 도구 막대만큼 낮게) / iOS형은 상태 표시줄 아래 왼쪽 34px.
+  const largeTitle = (text: string, sub = false) =>
     ios ? (
       <h2 className="px-5 pb-2 pt-1 text-[34px] font-bold leading-tight tracking-tight" style={{ color: textColor }}>
         {text}
       </h2>
     ) : (
-      <div className="flex min-h-[30dvh] items-end px-7 pb-8">
+      <div className={`flex ${sub ? "min-h-[22dvh]" : "min-h-[30dvh]"} items-end px-7 pb-8`}>
         <h2 className="text-[30px] font-bold leading-tight" style={{ color: textColor }}>
           {text}
         </h2>
@@ -6099,8 +6128,8 @@ function AppSettingsMockup({
 
       {page === "home" && (
         <>
-          {/* 첫 화면 뒤로 = 차단 창으로(막다른 길 0). */}
-          <div className={`flex h-[52px] shrink-0 items-center ${ios ? "px-4" : "px-2"}`}>{backButton(onBack)}</div>
+          {/* 첫 화면 = 뒤로 단추 0(실제와 같다). iOS형은 위 상태 표시줄 '이전 앱' · One UI형은 아래 탐색 막대로 차단 창에 돌아간다. */}
+          {ios && <div aria-hidden="true" className="h-[52px] shrink-0" />}
           {largeTitle(copy.title)}
           {ios && (
             <div aria-hidden="true" className="mx-4 mb-4 flex h-[36px] items-center gap-2 rounded-[12px] bg-[#E3E3E8] px-3 text-[17px]" style={{ color: subColor }}>
@@ -6144,7 +6173,7 @@ function AppSettingsMockup({
             ))}
           </div>
           {!ios && (
-            <div aria-hidden="true" className="fixed bottom-4 left-1/2 flex h-[52px] w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 items-center justify-between rounded-full bg-white px-6 text-[17px] shadow-[0_2px_12px_rgba(0,0,0,0.12)]" style={{ color: subColor }}>
+            <div aria-hidden="true" className="fixed bottom-[60px] left-1/2 flex h-[52px] w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 items-center justify-between rounded-full bg-white px-6 text-[17px] shadow-[0_2px_12px_rgba(0,0,0,0.12)]" style={{ color: subColor }}>
               {copy.search}
               <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke={textColor} strokeWidth={2} strokeLinecap="round">
                 <path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM6 11a6 6 0 0 0 12 0M12 17v3" />
@@ -6165,8 +6194,8 @@ function AppSettingsMockup({
             </div>
           ) : (
             <>
-              {largeTitle(copy.section)}
-              <div className="px-2">{backButton(() => setPage("home"))}</div>
+              <div className="flex h-[52px] shrink-0 items-center px-2">{backButton(() => setPage("home"))}</div>
+              {largeTitle(copy.section, true)}
             </>
           )}
           <div className={`${card} ${ios ? "mt-4" : "mt-1"}`}>
@@ -6225,13 +6254,22 @@ function AppSettingsMockup({
         <>
           {ios ? (
             <>
-              <div className="relative flex h-[52px] shrink-0 items-center px-4">
-                {backButton(() => setPage("section"))}
-                <span className="absolute left-1/2 -translate-x-1/2 text-[17px] font-semibold" style={{ color: textColor }}>
-                  {copy.toggleLabel}
+              {/* iOS형 기능 화면 머리 — 가운데 큰 아이콘 · 굵은 가운데 제목 · 짧은 설명(애플 지원 문서 iOS 26 캡처의 머리 꼴). */}
+              <div className="flex h-[52px] shrink-0 items-center px-4">{backButton(() => setPage("section"))}</div>
+              <div className="flex flex-col items-center gap-3 px-8 pb-6 pt-4 text-center">
+                <span aria-hidden="true" className="flex h-[64px] w-[64px] items-center justify-center rounded-[16px]" style={{ backgroundColor: "#8E8E93" }}>
+                  <svg viewBox="0 0 24 24" className="h-[34px] w-[34px]" fill="none" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z" />
+                  </svg>
                 </span>
+                <h2 className="text-[28px] font-bold leading-tight" style={{ color: textColor }}>
+                  {copy.toggleLabel}
+                </h2>
+                <p className="text-[15px] leading-snug [word-break:keep-all]" style={{ color: subColor }}>
+                  {copy.sectionFooter}
+                </p>
               </div>
-              <div className={`${card} mt-4`}>
+              <div className={card}>
                 <div className={rowCls}>
                   <span className={labelCls} style={{ color: textColor }}>
                     {copy.toggleLabel}
@@ -6245,8 +6283,8 @@ function AppSettingsMockup({
             </>
           ) : (
             <>
-              {largeTitle(copy.toggleLabel)}
-              <div className="px-2">{backButton(() => setPage("section"))}</div>
+              <div className="flex h-[52px] shrink-0 items-center px-2">{backButton(() => setPage("section"))}</div>
+              {largeTitle(copy.toggleLabel, true)}
               {/* One UI형 주 스위치 막대 — 켜면 카드 전체가 옅은 파랑 · 상태 글자를 굵게. */}
               <div className="mx-3 mt-1 flex min-h-[64px] items-center gap-3 rounded-[26px] px-6" style={{ backgroundColor: protect ? "#E4EDFF" : "#FFFFFF" }}>
                 <span className="text-[18px] font-bold" style={{ color: textColor }}>
@@ -6260,7 +6298,7 @@ function AppSettingsMockup({
             </>
           )}
           {!protect && (
-            <div className="mt-auto flex flex-col gap-2 px-4 pb-6 pt-6">
+            <div className={`${ios ? "mt-auto pb-6" : "pb-2"} flex flex-col gap-2 px-4 pt-6`}>
               <button type="button" onClick={onProceed} className="min-h-[50px] rounded-full text-base font-semibold" style={{ backgroundColor: switchOn, color: "#FFFFFF" }}>
                 {copy.proceed}
               </button>
@@ -6268,6 +6306,7 @@ function AppSettingsMockup({
           )}
         </>
       )}
+      {!ios && navBar}
     </div>
   );
 }

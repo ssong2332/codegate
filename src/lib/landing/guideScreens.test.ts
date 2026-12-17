@@ -446,8 +446,11 @@ test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보�
   assert.match(body, /role="switch"[^]*?aria-checked=\{protect\}/, "토글 = role=switch aria-checked(input 아님)");
   assert.equal(/fetch\(|localStorage|sessionStorage|<input|onConsent|onCredentialSubmit|onLandingStep/.test(body), false, "설정 앱은 입력 · 저장 · 전송 · 기록 경로 0(G138)");
   assert.match(body, /onClick=\{onProceed\}/, "끄면 설치 계속으로");
-  // 2026-12-17 의도된 갱신 — 뒤로 단추는 공용 함수 하나. 첫 화면 뒤로 = 차단 창(onBack) · 하위 화면은 한 단계 위로.
-  assert.match(body, /backButton\(onBack\)/, "첫 화면 뒤로 = 차단 창으로(막히지 않음)");
+  // 2026-12-17 의도된 갱신(사용자 결정) — 첫 화면엔 뒤로 단추 0. 차단 창으로 돌아가는 길 = iOS형 상태 표시줄 '이전 앱' · One UI형 탐색 막대 뒤로(첫 화면에서 onBack).
+  assert.equal(body.includes("backButton(onBack)"), false, "첫 화면 뒤로 단추 0");
+  assert.equal((body.match(/onClick=\{onBack\}/g) ?? []).length, 1, "iOS형 '이전 앱' 한 곳");
+  assert.match(body, /const systemBack = page === "home" \? onBack :/, "One UI형 탐색 막대 뒤로 = 첫 화면에선 차단 창으로");
+  assert.match(body, /onClick=\{systemBack\}/);
   assert.match(body, /backButton\(\(\) => setPage\("home"\)\)/, "가운데 화면 뒤로 = 첫 화면");
   assert.match(body, /backButton\(\(\) => setPage\("section"\)\)/, "토글 화면 뒤로 = 가운데 화면");
   // 첫 화면에서 눌러 들어가는 줄은 가상 메뉴 하나뿐 — 다른 일반 항목은 화면 이동 0.
@@ -492,10 +495,15 @@ test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보�
   // 두 기기 화면은 생김새가 다르다 — One UI형 = 원형 아이콘 · 아래 검색 막대 · 화살표 없음 / iOS형 = 둥근 사각 아이콘 · › · 제목 밑 검색 칸.
   assert.ok(markupBy.samsung.includes('data-settings-skin="oneui"') && markupBy.ios.includes('data-settings-skin="ios"'));
   assert.equal(markupBy.default, markupBy.samsung, "default = One UI형");
-  assert.ok(markupBy.samsung.includes("rounded-full") && markupBy.samsung.includes("fixed bottom-4"), "One UI형: 원형 아이콘 · 아래 검색 막대");
+  assert.ok(markupBy.samsung.includes("rounded-full") && markupBy.samsung.includes("fixed bottom-[60px]"), "One UI형: 원형 아이콘 · 아래 검색 막대");
+  assert.ok(markupBy.samsung.includes("data-nav-bar") && !markupBy.samsung.includes(INSTALL_SETTINGS_COPY.prevApp), "One UI형: 탐색 막대 · '이전 앱' 0");
   assert.equal(markupBy.samsung.includes('stroke="#C4C4C7"'), false, "One UI형: 줄 끝 › 0");
   assert.ok(markupBy.ios.includes("rounded-[8px]") && markupBy.ios.includes('stroke="#C4C4C7"'), "iOS형: 둥근 사각 아이콘 · ›");
-  assert.equal(markupBy.ios.includes("fixed bottom-4"), false, "iOS형: 아래 검색 막대 0");
+  assert.ok(markupBy.ios.includes(INSTALL_SETTINGS_COPY.prevApp) && !markupBy.ios.includes("data-nav-bar"), "iOS형: 상태 표시줄 '이전 앱' · 탐색 막대 0");
+  assert.equal(markupBy.ios.includes("fixed bottom-[60px]"), false, "iOS형: 아래 검색 막대 0");
+  // 첫 화면엔 도구 막대 뒤로 단추 0 — 뒤로 aria-label은 One UI형 탐색 막대의 하나뿐 · iOS형은 0.
+  assert.equal((markupBy.samsung.match(new RegExp(`aria-label="${INSTALL_SETTINGS_COPY.back}"`, "g")) ?? []).length, 1, "One UI형 첫 화면 뒤로 = 탐색 막대 하나");
+  assert.equal(markupBy.ios.includes(`aria-label="${INSTALL_SETTINGS_COPY.back}"`), false, "iOS형 첫 화면 뒤로 단추 0");
 });
 
 test("[D2 2026-12-13] 기관형 화면 맨 위 = 공식 누리집 안내 줄(나라 · 기관 이름 0) · 기관 밖 계열엔 없음", () => {
