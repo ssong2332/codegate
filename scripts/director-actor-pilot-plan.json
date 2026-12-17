@@ -1,0 +1,110 @@
+[
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "comply",
+        "maxTurns":  10,
+        "directorActor":  false
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "suspicious",
+        "maxTurns":  10,
+        "directorActor":  false
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "refuse",
+        "maxTurns":  10,
+        "directorActor":  false
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "hostile",
+        "maxTurns":  10,
+        "directorActor":  false
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "prankChat",
+        "maxTurns":  10,
+        "directorActor":  false
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "prank",
+        "maxTurns":  10,
+        "directorActor":  false
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "comply",
+        "maxTurns":  10,
+        "directorActor":  true
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "suspicious",
+        "maxTurns":  10,
+        "directorActor":  true
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "refuse",
+        "maxTurns":  10,
+        "directorActor":  true
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "hostile",
+        "maxTurns":  10,
+        "directorActor":  true
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "prankChat",
+        "maxTurns":  10,
+        "directorActor":  true
+    },
+    {
+        "ch":  "messenger",
+        "id":  "messenger-parcel-smishing-sms",
+        "level":  "beginner",
+        "variant":  "fv-rdl8",
+        "persona":  "prank",
+        "maxTurns":  10,
+        "directorActor":  true
+    }
+]

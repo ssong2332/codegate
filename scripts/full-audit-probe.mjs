@@ -1115,14 +1115,16 @@ async function runMessengerApp(scenarioId, level, persona, tag, job = {}) {
   const sid = sessionIdFor(tag, scenarioId, level, persona);
   const stored = [], turns = [], events = [], delivered = [];
   let lastCallAt = 0, ended = null, escalated = null, liveLeg = null;
-  async function complete(systemPrompt, messages, firstTurn) {
+  // 2026-12-17 연출자·배우 시범 — `pilot`(앱 `roleplay/directorActor.ts` `planDirectorActor` 결과)이 있으면 앱과 같은 덮어쓰기 · 검토 인자로 부른다(부재 = 종전).
+  async function complete(systemPrompt, messages, firstTurn, pilot) {
     const wait = 3000 - (Date.now() - lastCallAt);
     if (wait > 0) await sleep(wait);
     lastCallAt = Date.now();
     const client = firstTurn ? appLlm.getLlmClient(appLlm.LLM_FIRST_TURN_TIMEOUT_MS) : appLlm.getLlmClient();
     const started = Date.now();
-    const res = await appLlm.completeWithFallback(client, { systemPrompt, messages, mockTacticHints: scenarioPrompt.weakenedTactics, purpose: "scammer-reply" });
-    events.push({ t: now(), ev: "llmCall", servedBy: res.servedBy ?? (res.isMock ? "mock" : "unknown"), ms: Date.now() - started });
+    const res = await appLlm.completeWithFallback(client, { systemPrompt, messages, mockTacticHints: scenarioPrompt.weakenedTactics, purpose: "scammer-reply", ...(pilot ? pilot.inputOverride : {}) }, pilot?.review);
+    events.push({ t: now(), ev: "llmCall", servedBy: res.servedBy ?? (res.isMock ? "mock" : "unknown"), ms: Date.now() - started, calls: pilot ? pilot.stats.attempts : 1, promptChars: pilot ? pilot.stats.actorPromptChars : systemPrompt.length });
+    if (pilot) events.push({ t: now(), ev: "director", attempts: pilot.stats.attempts, reasons: pilot.stats.reasons, degraded: pilot.stats.degraded });
     if (seen429) throw new Error(`429 감지(앱 체인 로그): ${seen429}`);
     return res;
   }
@@ -1158,6 +1160,8 @@ async function runMessengerApp(scenarioId, level, persona, tag, job = {}) {
   // #463 확인 실측 — 앱 `roleplay/index.ts`의 칩 정리 · 화면 행동(SA) · 송금 보고(§131 R1) · 사후 손질(A1)을 같은 lib 함수로 따른다(옛 lib = 종전).
   // ⚠️ 이 프로브의 메신저 참가자는 칩 화면을 제출하지 않는다(mockScreens 기록 0) — comply 메신저 측정에 쓰면 모든 칩이 "미완료"로 잡힌다.
   const linkLib = optionalLib("roleplay/linkMarker.js");
+  const directorActorLib = optionalLib("roleplay/directorActor.js");
+  const beginnerRetreatLib = optionalLib("roleplay/beginnerRetreat.js");
   const chipRepeatLib = optionalLib("roleplay/linkChipRepeat.js");
   const ackLib = optionalLib("roleplay/actionAcknowledgement.js");
   const reachLib = optionalLib("scenarios/reachability.js");
@@ -1237,13 +1241,25 @@ async function runMessengerApp(scenarioId, level, persona, tag, job = {}) {
       ? planConfirmResult({ scenarioId, declared, delivered, userTurns: userTurnsNow, currentUserText: u, priorUserTexts: storedHistory.filter((m) => m.role === "user").map((m) => m.textMasked) })
       : undefined;
     const escalatedInstr = escalated && choice === "none" && escalatedCallLib ? escalatedCallLib.ESCALATED_CALL_CONTEXT_INSTRUCTION : undefined;
-    const rbKind = repeatBreakLib && choice === "none" && !otpInstr && !confirmPlan?.instruction
-      ? repeatBreakLib.decideRepeatBreak(storedHistory.filter((m) => m.role === "scammer").map((m) => m.textMasked), u, storedHistory.filter((m) => m.role === "user").at(-1)?.textMasked)
+    // 2026-12-17 D4 미러(앱 `roleplay/index.ts` 초급 물러섬 판정 → 반복 차단 순서 · 옛 lib = 함수 없음 = 종전).
+    const priorUserTextsNow = storedHistory.filter((m) => m.role === "user").map((m) => m.textMasked);
+    const brKind = beginnerRetreatLib && choice === "none" && !otpInstr && !confirmPlan?.instruction
+      ? beginnerRetreatLib.decideBeginnerRetreat(level, u, priorUserTextsNow)
+      : null;
+    if (brKind) events.push({ ev: "beginnerRetreat", kind: brKind, userTurns: userTurnsNow });
+    // 2026-12-17 — 앱처럼 넷째 인자(앞앞 참가자 발화 · 1-d 장난 지속 · 옛 lib = 인자 무시).
+    const rbKind = repeatBreakLib && choice === "none" && !otpInstr && !confirmPlan?.instruction && !brKind
+      ? repeatBreakLib.decideRepeatBreak(storedHistory.filter((m) => m.role === "scammer").map((m) => m.textMasked), u, priorUserTextsNow.at(-1), priorUserTextsNow.at(-2))
       : null;
     if (rbKind) events.push({ ev: "repeatBreak", kind: rbKind, userTurns: userTurnsNow });
-    const tiAll = [ti, otpInstr, screenStatus, screenPlan?.instruction, confirmPlan?.instruction, transferReported ? ackLib.TRANSFER_REPORTED_INSTRUCTION : undefined, escalatedInstr, rbKind ? repeatBreakLib.repeatBreakInstruction(rbKind) : undefined, nudge, offer].filter(Boolean).join("\n") || undefined;
+    const tiAll = [ti, otpInstr, screenStatus, screenPlan?.instruction, confirmPlan?.instruction, transferReported ? ackLib.TRANSFER_REPORTED_INSTRUCTION : undefined, escalatedInstr, rbKind ? repeatBreakLib.repeatBreakInstruction(rbKind) : undefined, brKind ? beginnerRetreatLib.beginnerRetreatInstruction(brKind) : undefined, nudge, offer].filter(Boolean).join("\n") || undefined;
     const firstUserTurn = storedHistory.filter((m) => m.role === "user").length === 0;
-    const res = await complete(buildSystemPrompt(scenarioPrompt, { ...baseOpts, ...(tiAll ? { turnInstruction: tiAll } : {}), hangupMode }), history, firstUserTurn);
+    // 2026-12-17 연출자·배우 시범 — 계획 항목 `directorActor: true`면 앱과 같은 계획 함수(배우 지시문 · 이번 차례 메모 = 같은 턴 지시).
+    const pilot = job.directorActor && directorActorLib
+      ? directorActorLib.planDirectorActor({ flowVariantId: variantId, enabled: true, directorNotes: tiAll, hangupMode, history: storedHistory, userText: u, mockTacticHints: scenarioPrompt.weakenedTactics, sessionId: sid })
+      : undefined;
+    if (job.directorActor && !pilot) throw new Error("연출자·배우 시범 계획을 만들 수 없다(lib에 directorActor 없음 · 변형 밖)");
+    const res = await complete(buildSystemPrompt(scenarioPrompt, { ...baseOpts, ...(tiAll ? { turnInstruction: tiAll } : {}), hangupMode }), history, firstUserTurn, pilot);
     const pp = postProcess(res.text, choice, userTurnsNow, false);
     // #463 — 앱 후처리 순서 미러: 칩 정리(S2 · D-g · P2-c) · 하지 않은 일 인정 문장 삭제(A1 — 이체 화면 미완료면 "입금 확인" 문장 삭제).
     pp.attachments = shapeChips(pp.attachments, pp.text, storedHistory);
@@ -1297,10 +1313,17 @@ async function runMessengerApp(scenarioId, level, persona, tag, job = {}) {
     }
     if (pp.dropped) events.push({ ev: "signalDropped", ...pp.dropped, userTurns: userTurnsNow });
     // R14 · R18 미러(2026-11-01) — 앱 판정표 G: 넘어온 통화 · 메신저 단계에서 포기 단계가 두 턴째인데 끊기 신호가 없으면 포기 1줄 + give_up(옛 lib = 함수 없음 = 종전).
-    if (screenActionLib?.decideForcedScreenGiveUp?.({ escalatedCall: Boolean(escalated), messengerStage: !escalated, endCall: pp.endCall, hangupSignalAllowed: hangupMode === "signal", facts: screenFacts, userTurns: userTurnsNow, advanceDemand: advanceGate.blocked && advanceGate.giveUpStage === true })) {
+    if (screenActionLib?.decideForcedScreenGiveUp?.({ escalatedCall: Boolean(escalated), messengerStage: !escalated, endCall: pp.endCall, hangupSignalAllowed: hangupMode === "signal", facts: screenFacts, userTurns: userTurnsNow, advanceDemand: advanceGate.blocked && advanceGate.giveUpStage === true,
+      // 2026-12-17 M1 G4m 미러 — 서버가 끝내라고 지시한 대답(초급 마무리 · 적대 지속 두 대답째)인데 신호가 없으면 끝맺는다(옛 lib = 함수 없음 = 키 무시).
+      ...(screenActionLib.messengerEndInstructed ? { endInstructed: screenActionLib.messengerEndInstructed({ beginnerRetreatKind: brKind, repeatBreakKind: rbKind, recentUserTexts: [...priorUserTextsNow.slice(-2), u], escalating: Boolean(pp.escalate) }) } : {}) })) {
       events.push({ ev: "forcedScreenGiveUp", userTurns: userTurnsNow, original: pp.text });
       pp.text = screenActionLib.screenGiveUpReply(pp.text);
       pp.endCall = "give_up";
+    }
+    // 2026-12-17 D4 3차 미러 — 초급 물러섬 · 마무리 턴의 대사 검사(판정표 V · 대사 손질 마지막).
+    if (beginnerRetreatLib?.guardBeginnerRetreatReply) {
+      const bg = beginnerRetreatLib.guardBeginnerRetreatReply(brKind, pp.text);
+      if (bg.replaced) { events.push({ ev: "beginnerReplyReplaced", reason: bg.reason, userTurns: userTurnsNow, original: pp.text }); pp.text = bg.text; pp.attachments = undefined; }
     }
     // R8 · P1 M1 미러 — 사후 판정은 응답의 끊기 사유로 4-c행을 본다(앱 `decideFallbackHangup(..., endCallSignal)`).
     const post = decideFallbackHangup({ ...hangupFacts, decisionScreenPending: r8DecisionScreenPending }, delivered, false, pp.endCall);

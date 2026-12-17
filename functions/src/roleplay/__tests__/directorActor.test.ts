@@ -88,7 +88,7 @@ test("[DA1] 배우 지시문 — 종전 조립보다 짧고 '훈련' 0 · 이력
   assert.equal(hist.length, 3);
   assert.equal(hist.some((m) => m.content.includes("훈련")), false);
   assert.equal(buildActorPrompt("카드", { hangupMode: "signal" }).includes("[[SIGNAL:END_CALL_GOAL]]"), true);
-  assert.equal(buildActorPrompt("카드", { hangupMode: "none" }).includes("[[SIGNAL:"), false);
+  assert.equal(buildActorPrompt("카드", { hangupMode: "none" }).includes("END_CALL"), false);
   assert.ok(buildActorPrompt("카드", { hangupMode: "none", directorNotes: "메모줄" }).endsWith("메모줄"));
 });
 
