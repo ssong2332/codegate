@@ -288,7 +288,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   // U7(2026-11-01) — 대환대출 설치 수법 2벌(fv-d8pw · fv-r4hc 인라인)을 상수 `LOAN_APP_INSTALL_VIA_SMS` 1개로 합쳤다(9 → 7 · 4 → 3).
   // 조립 결과의 유도 문장 수는 같다(fv-m3hd · fv-d8pw · fv-r4hc가 같은 상수 · fv-6s5p 원문 유지) — 소스 문장만 줄었다.
   // §142 PR-4 — 리포트 교육 포인트 "전화로 앱 설치를 요구받으면 그 자체로 사기"(예방 문장 · 세션 밖 리포트) +1.
-  "functions/src/scenarios/flowVariants.ts#J6_INSTALL": 8, // P6
+  "functions/src/scenarios/flowVariants.ts#J6_INSTALL": 9, // P6 · 2026-12-17 +1 = fv-m3hd 자기 단계 "보안 점검 앱을 설치하라고"(문자 링크 → 앱 안 설치 화면 · fv-6s5p 단계를 물려받던 것을 덮어씀)
   "functions/src/scenarios/flowVariants.ts#J7_APP_DELETE": 2, // P6 · 2026-12-17 브라우저 판 4 — 대출 설치 변형(m3hd · d8pw · r4hc) 공용 수법에서 금융 앱 삭제 구절을 빼 3 → 2(남은 둘 = #192 바이트 고정 fv-6s5p 단계 · 수법)
   "functions/src/scenarios/flowVariants.ts#J9_PHOTO": 2, // P6
   "functions/src/scenarios/grandchildImpersonation.prompt.ts#J4_VOUCHER": 1, // P5
