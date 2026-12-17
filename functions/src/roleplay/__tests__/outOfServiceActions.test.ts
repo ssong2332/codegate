@@ -289,7 +289,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   // 조립 결과의 유도 문장 수는 같다(fv-m3hd · fv-d8pw · fv-r4hc가 같은 상수 · fv-6s5p 원문 유지) — 소스 문장만 줄었다.
   // §142 PR-4 — 리포트 교육 포인트 "전화로 앱 설치를 요구받으면 그 자체로 사기"(예방 문장 · 세션 밖 리포트) +1.
   "functions/src/scenarios/flowVariants.ts#J6_INSTALL": 8, // P6
-  "functions/src/scenarios/flowVariants.ts#J7_APP_DELETE": 3, // P6
+  "functions/src/scenarios/flowVariants.ts#J7_APP_DELETE": 2, // P6 · 2026-12-17 브라우저 판 4 — 대출 설치 변형(m3hd · d8pw · r4hc) 공용 수법에서 금융 앱 삭제 구절을 빼 3 → 2(남은 둘 = #192 바이트 고정 fv-6s5p 단계 · 수법)
   "functions/src/scenarios/flowVariants.ts#J9_PHOTO": 2, // P6
   "functions/src/scenarios/grandchildImpersonation.prompt.ts#J4_VOUCHER": 1, // P5
   "functions/src/scenarios/inCallSms.ts#J4_VOUCHER": 16, // O4 확인(상품권 구매 안내 문자 — 앱 안 구매 화면 링크 · 2026-11-24 손주 고급 문자 +6 · 2026-12-06 P3b 연쇄 기관 사칭 청소년 경로 문자 +6)

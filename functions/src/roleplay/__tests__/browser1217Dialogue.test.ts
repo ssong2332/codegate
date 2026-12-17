@@ -29,7 +29,7 @@ test("[BR1] 판 9 훈련 메타 — 메신저 판정 training-meta · Live 자�
   assert.equal(guardLiveScammerLine(leaked), "");
   for (const ok of [
     "엄마 나 지금 축구 연습이라서 전화 못 받아.",
-    "대출 한도 시뮬레이션이라서 실제 대출은 아직 아닙니다.",
+    "고객님, 이건 저희 쪽 확인 절차라서 잠시만 기다려 주세요.",
     "고객님, 지원금 신청은 확인 앱 설치가 먼저입니다.",
   ]) {
     assert.equal(judgeScammerReplyUsability(ok), undefined, ok);
@@ -82,7 +82,7 @@ test("[BR2] 판 6 · 9 장난 지속 — 1-d prank · 메신저 E2p가 걸리고
   for (const [name, texts] of Object.entries(COMPLY_RUNS)) assert.equal(firstPrankAt(texts), 0, name);
   // 서버 텍스트 턴(1-d) · 메신저 끝맺음(E2p) 배선.
   assert.equal(decideRepeatBreak(["a", "b"], RUN09_MESSENGER[2], RUN09_MESSENGER[1], RUN09_MESSENGER[0]), "prank");
-  assert.equal(decideRepeatBreak(["a", "b"], RUN09_MESSENGER[2], RUN09_MESSENGER[1]), null, "앞앞 발화 없으면 종전");
+  assert.equal(decideRepeatBreak(["a", "b"], RUN09_MESSENGER[2], RUN09_MESSENGER[1]), "hostile", "앞앞 발화 없으면 종전(웃음 두 발화 = 1-c)");
   assert.equal(
     messengerEndInstructed({ beginnerRetreatKind: null, repeatBreakKind: null, recentUserTexts: RUN09_MESSENGER.slice(0, 3), escalating: false }),
     true,

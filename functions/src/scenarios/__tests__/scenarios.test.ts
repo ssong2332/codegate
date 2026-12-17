@@ -1403,6 +1403,8 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
                   ...(toolDrivenTiming ? { liveSpeechStyle: true } : {}),
                   // 화면 행동만 인정(2026-11-01) — [화면 행동 확인]은 화면을 여는 문자가 있는 세션에만 실린다(문자 축과 함께 켠다).
                   ...(inCallSmsEnabled ? { screenActionOnly: true } : {}),
+                  // 2026-12-17 — 설치 차단 안내 줄(설치 화면 세션)도 같은 축으로 켠다.
+                  ...(inCallSmsEnabled ? { installScreen: true } : {}),
                 }),
               });
             }
