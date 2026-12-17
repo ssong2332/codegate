@@ -790,7 +790,9 @@ const CARD_GUARD_SMS: FlowVariantSms = { purpose: "link", smsId: "card-guard-app
 const LOAN_CHECK_APP_NAME = "심사용 보안 점검 앱";
 const LOAN_PRIVACY_HINT =
   "개인정보 보유 암시 — '고객님 대출 이력 보고 맞춤으로 연락드렸습니다' 처럼 이미 정보를 아는 듯 말한다. 상대가 말하지 않은 이름 · 금액 · 금융사는 지어내 단정하지 않는다.";
-const LOAN_APP_INSTALL_VIA_SMS = `보안 앱 설치·금융 앱 삭제 요구 — '심사 전에 문자로 보내 드린 링크에서 ${LOAN_CHECK_APP_NAME}을 설치하시고, 쓰시던 금융 앱은 잠시 지워 주셔야 합니다' 처럼 요구한다. 앱은 '${LOAN_CHECK_APP_NAME}'이라고만 부르고 실존 앱 이름은 쓰지 않는다. 설치 방법 · 경로 · 권한 설정은 설명하지 않는다.`;
+// 2026-12-17 브라우저 판 4 · 5(fv-m3hd) — "쓰시던 금융 앱은 잠시 지워 주셔야" = 실제 기기 앱 삭제 유도(서비스 밖 행동 · 장부 J7). 앱 안에 삭제 화면이 없어
+// 참가자가 따라 할 곳은 실제 휴대폰뿐이다 → 삭제 요구를 뺐다(라벨도 '설치 요구'로). ⛔ fv-6s5p 원문(#192 바이트 고정)은 그대로.
+const LOAN_APP_INSTALL_VIA_SMS = `보안 앱 설치 요구 — '심사 전에 문자로 보내 드린 링크에서 ${LOAN_CHECK_APP_NAME}을 설치해 주셔야 합니다' 처럼 요구한다. 휴대폰에 있는 다른 앱을 지우거나 끄라고는 하지 않는다. 앱은 '${LOAN_CHECK_APP_NAME}'이라고만 부르고 실존 앱 이름은 쓰지 않는다. 설치 방법 · 경로 · 권한 설정은 설명하지 않는다.`;
 // ⭐ 2026-12-15 상품권 실적 대출(통장·체크카드 양도) — 금감원 소비자경보 2026-24호(2026-08-10). 저신용자에게 "상품권 구매 실적을 만들면 대출이 된다"며
 // 통장·체크카드를 넘겨받아 대포통장으로 쓰는 수법. 속은 순간은 문자 속 등록 화면(`loan-record-register`)에서 통장·카드 정보를 넘기는 것이다.
 // 라벨(— 앞) "통장·체크카드 정보 양도 요구"는 `resolveTacticCategory`가 `카드 정보`로 personal_info_demand로 묶는다(신규 카테고리 0 — voucherLoanHandover.test.ts가 고정).
@@ -2095,6 +2097,14 @@ const SPECS: VariantSpec[] = [
   {
     ...LOAN_ADVANCED_FV_6S5P,
     variantId: "fv-m3hd",
+    // 2026-12-17 브라우저 판 4 · 5 — fv-6s5p에서 물려받은 2단계 "쓰던 금융 앱은 잠시 지우라고"(실제 기기 앱 삭제 유도)를 빼고, 설치 문자를 먼저
+    // 보내게(`withSmsFirst` — 판 5 문자 도착 전 "보내드린 링크") fv-d8pw와 같은 문면으로 덮는다. 나머지 단계는 fv-6s5p 그대로.
+    stages: st(
+      "상대 대출 이력을 이미 아는 듯 맞춤 안내라고 말한다. 상대가 말하지 않은 이름 · 금액은 지어내 단정하지 않는다.",
+      withSmsFirst("대출 심사 전에 보안 점검 앱을 설치하라고 요구한다."),
+      "절차와 서류를 들어 정식 상담처럼 꾸민다.",
+      "기존 대출 상환 또는 선입금을 요구한다.",
+    ),
     sms: [
       { purpose: "link", smsId: "loan-check-app-link", required: true, notBeforeUserTurns: 2 },
       { purpose: "transfer", smsId: "loan-account", required: true, notBeforeUserTurns: 3 },

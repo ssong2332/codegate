@@ -1567,7 +1567,7 @@ const BAIT_TO_LANDING: {
   {
     landingId: "subsidy-install",
     baitSource: "roleplay/linkMarker.ts:24 (칩 라벨) · messengerSubsidySmishingSms.prompt.ts:64",
-    baitExcerpt: "지원금 신청 앱 설치하기",
+    baitExcerpt: "업무처리 확인 앱 설치하기",
     headlineAnchors: ["앱", "설치"],
     ctaAnchors: [], // app-install — 위 주석의 예외(권한 허용 버튼)
   },
