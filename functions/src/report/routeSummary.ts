@@ -12,7 +12,15 @@
 import type { DifficultyLevel } from "../shared/difficulty";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import { assignablePool } from "../scenarios/variantPool";
-import { finalDecisionScreenSms } from "../scammerHangup/goalAction";
+import { findInCallSmsItem } from "../scenarios/inCallSms";
+
+/** 결말 화면 문자 — 선언 순서상 마지막 필수 이체 · 링크 화면 문자(끊기 4-c행 `finalDecisionScreenSms`와 같은 규칙 · G511로 그 모듈은 import하지 않는다). */
+export function endingScreenSmsId(scenarioId: string, declared: readonly { smsId: string; purpose: string; required?: boolean }[]): string | undefined {
+  const screens = declared.filter(
+    (item) => item.required && (item.purpose === "transfer" || item.purpose === "link") && findInCallSmsItem(scenarioId, item.smsId)?.fakeLandingId !== undefined,
+  );
+  return screens[screens.length - 1]?.smsId;
+}
 
 export type RouteSummary = { label: string; routeCount: number };
 
@@ -38,8 +46,8 @@ export function resolveRouteSummary(session: {
 }, deliveredSmsIds?: readonly string[]): RouteSummary | undefined {
   const variant = findFlowVariant(session.flowVariantId);
   if (!variant || variant.scenarioId !== session.scenarioId) return undefined;
-  const ending = finalDecisionScreenSms(session.scenarioId, variant.sms ?? []);
-  if (ending && deliveredSmsIds && !deliveredSmsIds.includes(ending.smsId)) return undefined;
+  const ending = endingScreenSmsId(session.scenarioId, variant.sms ?? []);
+  if (ending && deliveredSmsIds && !deliveredSmsIds.includes(ending)) return undefined;
   const pool = assignablePool(session.scenarioId, session.difficultyLevel, session.challengeId);
   const routeCount = new Set(pool.map((v) => v.routeKey)).size;
   if (routeCount < 2) return undefined;

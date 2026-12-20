@@ -22,8 +22,9 @@ import {
   SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE,
   scammerHangupGuidance,
 } from "../../scammerHangup/guidance";
-import { resolveRouteSummary } from "../../report/routeSummary";
-import { findFlowVariant, resolveSessionScenarioPrompt } from "../../scenarios/flowVariants";
+import { endingScreenSmsId, resolveRouteSummary } from "../../report/routeSummary";
+import { finalDecisionScreenSms } from "../../scammerHangup/goalAction";
+import { FLOW_VARIANTS, findFlowVariant, resolveSessionScenarioPrompt } from "../../scenarios/flowVariants";
 import { guardLiveScammerLine } from "../../realtime/liveTranscriptGuard";
 import { analyzeConversation, type AnalysisMessage } from "../../report/analyzeConversation";
 import { tidyScammerReplyMarkup } from "../replyMarkup";
@@ -118,6 +119,10 @@ test("[BB6] 판 2 · 13 가지 않은 결말 — 결말 화면 문자가 안 왔
     assert.ok(resolveRouteSummary(session), `${id} 문자 목록 없이 부르면 종전`);
   }
   assert.equal(resolveRouteSummary({ scenarioId: "prosecution-cooperation-call", difficultyLevel: "advanced", flowVariantId: "fv-h3vn" }, [])?.label, undefined);
+  // 리포트 사본 규칙 = 끊기 4-c행 규칙(G511로 import 못 해 옮겨 썼다) — 전 변형 드리프트 0.
+  for (const v of FLOW_VARIANTS) {
+    assert.equal(endingScreenSmsId(v.scenarioId, v.sms ?? []), finalDecisionScreenSms(v.scenarioId, v.sms ?? [])?.smsId, v.variantId);
+  }
 });
 
 test("[BB7] 판 6 자막 빈 백틱 — 지우고 조사를 붙인다 · 백틱 없는 줄은 그대로", () => {
