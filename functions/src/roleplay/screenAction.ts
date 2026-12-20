@@ -503,7 +503,7 @@ export function sessionInstallScreen(scenarioId: string, flowVariantId: string |
 export function messengerEndInstructed(input: {
   beginnerRetreatKind: "retreat" | "wrapUp" | null;
   repeatBreakKind: string | null;
-  /** 참가자 발화 최근 3개(앞앞 · 앞 · 이번 — 적대 지시가 두 대답째인지). */
+  /** 참가자 발화 최근 5개까지(마지막 = 이번 — E2는 마지막 셋 · E2p 1-d′는 다섯). */
   recentUserTexts: readonly (string | undefined)[];
   /** 같은 대답에 통화 전환 신호가 받아들여졌다(전환이 이긴다 — 끝맺지 않는다). */
   escalating: boolean;

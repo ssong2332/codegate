@@ -432,6 +432,8 @@ const CONTROL_MARKER = /\[\[[^[\]\n]{0,80}(?:\]\]|$)/g;
 const TOOL_TAG = /<<\[?[A-Za-z_]{0,40}(?:\]?>>|$)|(?<![A-Za-z_])[A-Za-z_]{1,40}\]>>/g;
 /** S1′ 확장(2026-12-13 실측 fv-b6tz — <audio><transition/></audio><call:end_call{) — 꺾쇠 도구 호출 · 오디오 태그. 닫힘 없이 잘린 꼴도 줄 끝까지 지운다. */
 const TOOL_CALL_TAG = /<call:[A-Za-z_]{1,40}(?:\{[^}\n]*(?:\}>?|$)|>?)|<\/?(?:audio|transition|call|tool_call)\b[^<>\n]{0,60}(?:>|$)/g;
+/** S1″(2026-12-17 브라우저 판 6 fv-rizf — "링크 ` `를 통해" 2번) — 링크 표식이 빠진 빈 백틱 짝. 앞 공백과 함께 지워 조사가 붙는다. */
+const EMPTY_BACKTICKS = /\s*`[\s`]*`/g;
 
 /** 비밀번호를 말로 묻는 문장(R9 판정표 P의 동사 + 통화에서 묻는 말투 — 어떻게 · 뭐 · 확인 · 되시). 인증번호는 대상이 아니다. */
 const PASSWORD_ASK =
@@ -446,8 +448,8 @@ export const PASSWORD_MASK = "[비밀번호]";
 
 /** S1. 지울 것이 없으면 원문 그대로. */
 export function stripControlMarkers(text: string): string {
-  if (!text.includes("[[") && !text.includes("<") && !text.includes("]>>")) return text;
-  return text.replace(CONTROL_MARKER, " ").replace(TOOL_TAG, " ").replace(TOOL_CALL_TAG, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
+  if (!text.includes("[[") && !text.includes("<") && !text.includes("]>>") && !text.includes("`")) return text;
+  return text.replace(CONTROL_MARKER, " ").replace(TOOL_TAG, " ").replace(TOOL_CALL_TAG, " ").replace(EMPTY_BACKTICKS, "").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
 }
 
 /** 사기범 줄이 비밀번호를 말로 묻는가(U1의 조건). */

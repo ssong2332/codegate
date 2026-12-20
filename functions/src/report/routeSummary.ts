@@ -4,6 +4,7 @@
 // |---|---|
 // | `flowVariantId` 부재(변형 도입 이전 세션) · 알 수 없는 ID · 다른 시나리오 ID | 없음(줄 0 — 무소급) |
 // | 그 세션 종류(자가 · 챌린지)의 배정 풀에 루트 키가 1가지뿐 | 없음 — 고를 결말이 없는 칸에 "1가지" 문구는 정보가 아니다 |
+// | 결말 화면 문자(`finalDecisionScreenSms` — 끊기 4-c행과 같은 원천)가 있는데 세션에 도착하지 않았다(2026-12-20 판 2 · 13 — 링크도 안 연 판에 "코인 전환형") | 없음 — 가지 않은 결말은 적지 않는다 |
 // | 루트 키 ≥ 2 | `{ label: 배정 변형의 routeLabel, routeCount: 풀의 서로 다른 루트 키 수 }` |
 //
 // ⛔ 세션 **중**에는 이 값이 서버 밖으로 나가지 않는다 — 리포트는 세션이 끝난 뒤에만 만들어진다(설계 금지 X1의 범위를 "세션 중"으로
@@ -11,6 +12,7 @@
 import type { DifficultyLevel } from "../shared/difficulty";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import { assignablePool } from "../scenarios/variantPool";
+import { finalDecisionScreenSms } from "../scammerHangup/goalAction";
 
 export type RouteSummary = { label: string; routeCount: number };
 
@@ -33,9 +35,11 @@ export function resolveRouteSummary(session: {
   difficultyLevel: DifficultyLevel;
   flowVariantId?: string;
   challengeId?: string;
-}): RouteSummary | undefined {
+}, deliveredSmsIds?: readonly string[]): RouteSummary | undefined {
   const variant = findFlowVariant(session.flowVariantId);
   if (!variant || variant.scenarioId !== session.scenarioId) return undefined;
+  const ending = finalDecisionScreenSms(session.scenarioId, variant.sms ?? []);
+  if (ending && deliveredSmsIds && !deliveredSmsIds.includes(ending.smsId)) return undefined;
   const pool = assignablePool(session.scenarioId, session.difficultyLevel, session.challengeId);
   const routeCount = new Set(pool.map((v) => v.routeKey)).size;
   if (routeCount < 2) return undefined;
