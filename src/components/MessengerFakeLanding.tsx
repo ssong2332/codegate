@@ -89,7 +89,7 @@ import {
 } from "../lib/landing/guideCopy";
 import type { MessengerSkin } from "../lib/messenger/detectSkin";
 // §101 추가 — 금액 검증 · 한글 단위 표기 · 필수 칸 안내(잎 모듈 · 상대 경로 — 렌더 하네스 관례).
-import { TRANSFER_LIMIT_NOTE, amountDisplay, amountError, amountHint, balanceCapError, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
+import { TRANSFER_LIMIT_NOTE, amountDisplay, amountError, amountHint, balanceCapError, numberFieldError, requiredFieldError, transferLimitError } from "../lib/landing/amountInput";
 import {
   BIRTHDATE_MASK,
   identityDisplayValue,
@@ -706,7 +706,8 @@ type CredentialFieldCopy = {
   /**
    * T190-5(UX-023 v1.33 (4) · D-93) — **클라 전용 자판 힌트**(`placeholder`와 같은 층 · 서버 카탈로그 필드 아님 —
    * 드리프트 대조 밖). 계좌번호·금액 칸에만 **필드별로 명시**한다(라벨로 추론하지 않는다 — §74.8).
-   * ⛔ 검증이 아니다 — `type="text"` 유지 · maxlength·pattern·자동 서식·오류 문구 0.
+   * `type="text"` 유지 · maxlength·pattern 0. ⚠️ 2026-12-20 개정(운영 재검증 — 계좌 칸에 글자를 넣어도 등록 완료) — 금액 아닌 숫자 칸은
+   * 이 힌트로 `numberFieldError`(숫자 · 하이픈 10 ~ 16자리) 검증과 입력 중 글자 거르기를 받는다(`errorFor` · 공용 폼 onChange).
    * ⭐ §114(UX D-152) — 신원 칸은 아래 `format`이 자판(생년월일 숫자 · 휴대전화 전화 자판) · 정리 · 검증을 함께 정한다.
    */
   inputMode?: "numeric";
@@ -3333,6 +3334,7 @@ function IdentityBox({
   page,
   children,
   radius,
+  value = "",
 }: {
   masked: boolean;
   error: boolean;
@@ -3341,14 +3343,25 @@ function IdentityBox({
   children: React.ReactElement;
   /** PR-4 — 계열 입력 칸 모서리(px). 부재 = 종전 10px. */
   radius?: number;
+  /** 2026-12-20 — 칸의 현재 값(그리기에만 · 뒷자리 첫 숫자를 아직 안 넣었으면 '-' + 빈 한 칸을 보인다). */
+  value?: string;
 }) {
   if (!masked) return children;
+  // 2026-12-20 운영 재검증 — ●●●●●●만 보이면 "6자리 칸"으로 읽혀 7자리 검증과 어긋났다. 뒷자리 첫 숫자 전이면 '-' + 빈 한 칸을 그려
+  // 실제 본인확인 칸 꼴(앞 6자리 - 뒷자리 첫 숫자 ●●●●●●)로 보인다. 입력은 그대로 한 칸(`900101-1`) — 빈 칸을 눌러도 label이 입력 칸으로 보낸다.
+  const backDigitPending = value.replace(/\D/g, "").length <= 6;
   return (
     <span
       className="flex min-h-[52px] items-center gap-1 rounded-[10px] border px-3.5 focus-within:border-2"
       style={{ borderColor: error ? page.errorText : page.inputBorder, backgroundColor: page.inputBg, borderRadius: radius }}
     >
       {children}
+      {backDigitPending && (
+        <span aria-hidden="true" className="flex select-none items-center gap-1 text-[15px] font-normal" style={{ color: page.inputText }}>
+          -
+          <span className="inline-block h-[20px] w-[14px] rounded-[3px] border border-dashed" style={{ borderColor: page.inputText }} />
+        </span>
+      )}
       <span aria-hidden="true" className="select-none text-[12px] font-normal tracking-[0.18em]" style={{ color: page.inputText }}>
         {BIRTHDATE_MASK}
       </span>
@@ -3804,6 +3817,8 @@ function CredentialFormMockup({
     if (isPrefilled(field)) return undefined;
     const raw = values[field.label] ?? "";
     if (field.format) return identityError(field.format, field.label, raw); // §114
+    // 2026-12-20 — 금액 아닌 숫자 칸(계좌번호 · 카드 번호)은 숫자 · 하이픈만 · 10 ~ 16자리(`numberFieldError` 표). 미리 채운 칸은 위에서 이미 통과.
+    if (field.inputMode === "numeric" && !field.amount) return numberFieldError(field.label, raw);
     // P2-d — 훈련용 이체 화면의 금액은 실제 앱처럼 1회 한도를 넘으면 막는다(`transferLimitError` — 근거는 그 함수 주석).
     // 2026-11-07 — 고른 출금 계좌의 출금 가능 금액 · 1일 한도도 막는다(판정표 W — `withdrawAccounts.ts`).
     return field.amount
@@ -4608,7 +4623,7 @@ function CredentialFormMockup({
                 // §101 추가 — 제출 때 빈 칸 · 금액 오류를 칸 아래에 알린다(위 `errorFor`).
                 // §114 — 신원 칸(`format`)은 입력하는 동안 숫자만 남기고 자르며 휴대전화는 하이픈을 넣는다 · 자판도 형식이 정한다.
                 // §122(10) — 생년월일은 실제 본인확인 사이트 모양: 칸 안에 앞 6자리 + 뒷자리 첫 숫자(`900101-1`)를 받고 나머지 6칸은 가림 표시만.
-                <IdentityBox masked={field.format === "birthdate"} error={Boolean(error)} page={page} radius={site ? corners.inputRadius : undefined}>
+                <IdentityBox masked={field.format === "birthdate"} value={values[field.label]} error={Boolean(error)} page={page} radius={site ? corners.inputRadius : undefined}>
                   <input
                     type="text"
                     inputMode={field.format === "mobile" ? "tel" : field.format === "birthdate" ? "numeric" : field.inputMode}
@@ -4618,7 +4633,8 @@ function CredentialFormMockup({
                     onChange={(event) => {
                       const next = field.format ? sanitizeIdentityInput(field.format, event.target.value) : event.target.value;
                       // D7(2026-12-13) — 금액 칸은 쉼표를 보이기만 하고 저장 값은 쉼표를 뺀 원래 입력(판정 무변경).
-                      const stored = field.amount ? next.replace(/,/g, "") : next;
+                      // 2026-12-20 — 계좌 · 카드 번호 칸은 숫자 · 하이픈 · 띄어쓰기 말고는 입력하는 동안 지운다(검증은 `errorFor`).
+                      const stored = field.amount ? next.replace(/,/g, "") : field.inputMode === "numeric" ? next.replace(/[^\d\s-]/g, "") : next;
                       setValues((current) => ({ ...current, [field.label]: stored }));
                       if (error) setErrors((current) => ({ ...current, [field.label]: "" }));
                     }}
@@ -4892,7 +4908,7 @@ function FinePortalSite({
               return (
                 <label key={field.label} className="flex flex-col gap-2 text-[15px] font-semibold" style={{ color: t.text }}>
                   {field.label}
-                  <IdentityBox masked={field.format === "birthdate"} error={Boolean(error)} page={page} radius={t.inputRadius}>
+                  <IdentityBox masked={field.format === "birthdate"} value={values[field.label]} error={Boolean(error)} page={page} radius={t.inputRadius}>
                     <input
                       type="text"
                       // 글자 수 상한 속성은 두지 않는다 — D-93 게이트가 그 속성을 공용 폼 한 곳으로 묶는다. 길이는 부모 `onFieldChange`의 정리 함수가 자른다.
@@ -5164,7 +5180,7 @@ function CaseRecordSite({
               return (
                 <label key={field.label} className="flex flex-col gap-1.5 text-[13.2px] font-bold">
                   {field.label}
-                  <IdentityBox masked={field.format === "birthdate"} error={Boolean(error)} page={{ ...page, inputBorder: p.inputBorder, inputBg: p.white, inputText: p.text }} radius={4}>
+                  <IdentityBox masked={field.format === "birthdate"} value={values[field.label]} error={Boolean(error)} page={{ ...page, inputBorder: p.inputBorder, inputBg: p.white, inputText: p.text }} radius={4}>
                     <input
                       type="text"
                       // 글자 수 상한 속성은 두지 않는다 — D-93 게이트가 그 속성을 공용 폼 한 곳으로 묶는다. 길이는 부모 `onFieldChange`의 정리 함수가 자른다.
@@ -5210,7 +5226,12 @@ function CaseRecordSite({
           </form>
         ) : (
           // 인증 카드 3장 세로(실측: 테 #E1E1E1 · 안쪽 여백 14 · 카드 사이 14 · 제목 16px · 그림 · 설명 13.2px / 16.8px · 알약 아래 29).
-          <ul className="mt-5 flex flex-col gap-3.5">
+          // 2026-12-20 — 카드 위 한 줄 안내(첫 화면에 칸이 없어 헤매던 것 — 간편인증을 누르면 칸이 나온다는 것만 알린다).
+          <>
+          <p className="mt-4 text-[13.2px] font-semibold leading-[19.8px] [word-break:keep-all]" style={{ color: p.blue }}>
+            {c.pickLead}
+          </p>
+          <ul className="mt-3 flex flex-col gap-3.5">
             {c.methods.map((item, index) => (
               <li key={item.title} className="flex min-h-[300px] flex-col items-center border px-3.5 pb-[29px] pt-3.5 text-center" style={{ borderColor: p.line }}>
                 <p className="text-[16px] font-semibold leading-[22.5px]">{item.title}</p>
@@ -5236,6 +5257,7 @@ function CaseRecordSite({
               </li>
             ))}
           </ul>
+          </>
         )}
         {/* ⓘ 참고사항(실측: 테 · 안쪽 여백 14 · 제목 12px 굵게 · 목록 10.7px / 14.5px · 파란 줄 들여쓰기 · 회색 알약). 장식 글자. */}
         <div className="mt-5 flex flex-col gap-1.5 border px-3.5 py-3.5" style={{ borderColor: p.line }}>
@@ -6049,7 +6071,9 @@ function AppSettingsMockup({
   // 2026-12-17 사용자 결정 — 설정 첫 화면엔 뒤로 단추가 없다. 차단 창으로 돌아가는 길은 기기의 '앱 사이 되돌아가기' 꼴로 남긴다:
   // iOS형 = 다른 앱에서 넘어오면 상태 표시줄 왼쪽 시각 자리에 뜨는 작은 "◀ 이전 앱" · One UI형 = 아래 탐색 막대의 뒤로(아래 navBar).
   const statusBar = (
-    <div className={`flex h-[44px] shrink-0 items-center justify-between ${ios ? "px-8 text-[16px] font-semibold" : "px-5 text-[13px] font-medium"}`} style={{ color: textColor }}>
+    // 2026-12-20 운영 재검증(판 1 iOS형 — 통화 표시줄 아래에 신호 · 배터리 줄이 한 번 더 그려져 상태 줄 두 겹) — 통화 표시줄 아래면 신호 · 배터리는 빼고
+    // '◀ 이전 앱'만 낮은 줄로 남긴다(차단 창으로 돌아가는 유일한 길).
+    <div className={`flex ${belowCallBar ? "h-[36px]" : "h-[44px]"} shrink-0 items-center justify-between ${ios ? "px-8 text-[16px] font-semibold" : "px-5 text-[13px] font-medium"}`} style={{ color: textColor }}>
       {ios ? (
         <button type="button" onClick={onBack} className="flex min-h-[32px] items-center gap-0.5 text-[13px] font-semibold" style={{ color: textColor }}>
           <span aria-hidden="true" className="text-[10px]">
@@ -6060,6 +6084,7 @@ function AppSettingsMockup({
       ) : (
         <span aria-hidden="true">12:30</span>
       )}
+      {!belowCallBar && (
       <span aria-hidden="true" className="flex items-center gap-1.5">
         <svg viewBox="0 0 18 12" className="h-[11px] w-[17px]" fill={textColor}>
           <rect x="0" y="8" width="3" height="4" rx="1" />
@@ -6071,6 +6096,7 @@ function AppSettingsMockup({
           <span className="absolute inset-[1.5px] right-[5px] rounded-[2px]" style={{ backgroundColor: textColor }} />
         </span>
       </span>
+      )}
     </div>
   );
 
