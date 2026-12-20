@@ -1371,6 +1371,21 @@ export function analyzeConversation(
       (BALANCE_DISCLOSURE.test(userReply.textMasked) || BANK_NAME.test(userReply.textMasked))
         ? relabelWithoutIdentity(labelSource.textMasked, userReply, scopeTactics)
         : undefined;
+    // ID5(2026-12-20 브라우저 재검증 판 4 fv-rizf — 성함 · 생년월일 요구에 "아 네, 알겠어요"(값 0)가 '개인정보 요구'에 응함으로 잡히고, 바로 뒤 실제로 이름을 댄
+    // "김민수요. 85년 3"은 빠졌다): 대사가 성함 · 생년월일을 묻고 ∧ 답에 신원 값 · 잔액 · 은행이 없고 ∧ 뒤 참가자 답에 신원 값(또는 "OO요." · "85년")이 있다 →
+    // 속은 순간을 그 뒤 답으로 옮긴다(라벨은 같은 요구). 뒤에 값을 준 답이 없으면 ID4 그대로(속은 순간을 지우지 않는다).
+    if (
+      resolveTacticCategory(otpCheckedTactic) === "personal_info_demand" &&
+      /성함|이름|생년월일/.test(labelSource.textMasked) &&
+      !hasIdentityValue(userReply) &&
+      !BALANCE_DISCLOSURE.test(userReply.textMasked) &&
+      !BANK_NAME.test(userReply.textMasked)
+    ) {
+      const valueReply = sorted
+        .slice(sorted.indexOf(userReply) + 1)
+        .find((later) => later.role === "user" && (hasIdentityValue(later) || /\d{2,4}\s*년|[가-힣]{2,4}(?:이)?요\./.test(later.textMasked)));
+      if (valueReply) userReply = valueReply; // ID5
+    }
     if (identityRelabel) tacticLabelsUsed.add(identityRelabel);
     // ⭐ 2026-11-24 브라우저 A 라이브 A1b(기관 고급 금 구매형 — "네, 인증 번호는 58884" · "588845요. 여섯 자리 다 불렀어요."가 '신원정보 직접 요구'에 응함)
     // · A4(카드사 고급 R1 상담원 통화 — 생년월일 답 "3월 1일"이 '거래 은행 정보 수집'에 응함 · 그 통화 목록에 신원 라벨이 없다). 판정표 O · ID와 같은 방향:
@@ -1399,6 +1414,8 @@ export function analyzeConversation(
     // AC-026 예시("15초 시점에 속았습니다")를 그대로 따르기 위해 turnIndex가 아니라 실제 경과
     // 시간(초)을 라벨로 쓴다 — MessageDoc.createdAt이 이미 존재하므로 정확한 초 단위 계산이
     // 가능하다(구현 판단, Mock 단계라 정밀 음성 타이밍 데이터는 없지만 메시지 write 시각은 실측값).
+    // ID5로 옮긴 답은 그 답의 짝 대사가 다시 잡을 수 있다 — 같은 답에 순간 두 번 0.
+    if (deceivedMoments.some((moment) => moment.turnIndex === userReply.turnIndex)) continue;
     deceivedMoments.push({
       turnIndex: userReply.turnIndex,
       timeLabel: elapsedLabel(userReply, sessionCreatedAtMs),

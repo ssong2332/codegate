@@ -384,6 +384,8 @@ export const DEMAND_CATEGORIES: Readonly<Record<string, { noun: RegExp; form: Re
   install: { noun: /설치|다운\s*로드|내려\s*받|앱|프로그램/, form: /(?:설치|다운\s*로드|내려\s*받|깔|받|실행)\s*(?:하세요|해\s*주세요|하십시오|해요|으세요|아\s*주세요)|깔아|받으세요/ },
   // 2026-12-12 전수 D2(fv-k3dn) — 전화 · 연락 재촉(서버 2-d행과 같은 글자).
   call: { noun: /고객\s*센터|상담\s*센터|대표\s*번호|번호로/, form: /(?:전화|연락|문의|확인)\s*(?:해\s*(?:보|주)|하(?:셔|세요|십시오))|(?:전화|연락)\s*해|연락\s*주(?:셔|세요|시)/ },
+  // 2026-12-20 브라우저 재검증 판 3(fv-m3hd) — 서버 `count`와 같은 글자.
+  count: { noun: /건수|몇\s*건/, form: /(?:말씀|알려|불러|말해)\s*(?:주|줘|해)|알아야|몇\s*건이|(?:세요|나요|까요)\?/ },
 };
 
 function requestedDemandCategories(text: string): Set<string> {
