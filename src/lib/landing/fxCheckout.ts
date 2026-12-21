@@ -133,7 +133,7 @@ export const FX_REDELIVERY_COPY = {
   done: {
     headline: "결제가 접수되었습니다.",
     rows: [
-      ["승인 번호", "418-237"],
+      ["승인 번호", "593-061"],
       ["결제 금액", `USD ${FX_REDELIVERY_CHARGE_DIGITS}`],
       ["결제 수단", "신용 · 체크카드"],
     ] as readonly (readonly [string, string])[],
