@@ -67,3 +67,14 @@ test("[CS1] 성격표 1단계 — 차분한 인물 4종은 Live · 텍스트 경
   assert.ok(t.includes(PRANK_RETALIATION_TEXT) && t.includes(REFUSAL_ANGER_TEXT), "위협형은 종전");
   assert.ok(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, scenarioId: "prosecution-cooperation-call" }));
 });
+test("[CL1] 성격표 2단계 — 통화 인물별: 배송원 · 상담원 · 주민센터 · 신용정보원 · 감독기관 · 자산 보관 담당 = 차분, 검사 · 수사관 · 대환 상담원 = 종전 · 다통화 아님 = 종전", async () => {
+  const { legStaysCalm } = await import("../../scenarios/flowVariants");
+  assert.deepEqual([0, 1, 2, 3].map((i) => legStaysCalm("fv-k3dn", i)), [true, true, true, false]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => legStaysCalm("fv-j7cr", i)), [true, true, true, false]);
+  for (const id of ["fv-q7cn", "fv-g2ld", "fv-k9ra", "fv-t8ga", "fv-r4hc"]) assert.deepEqual([0, 1].map((i) => legStaysCalm(id, i)), [false, true], id);
+  assert.deepEqual([0, 1, 2].map((i) => legStaysCalm("fv-c5fj", i)), [false, false, false]);
+  assert.equal(legStaysCalm("fv-akj5", 0), false);
+  assert.equal(legStaysCalm(undefined, undefined), false);
+  const src = readFileSync(join(__dirname, "../../../src/realtime/geminiProvider.ts"), "utf8");
+  assert.match(src, /refusalAnger: refusalAngerSelected\(input\.sessionId\) && !legStaysCalm\(input\.flowVariantId, input\.callLeg\?\.legIndex\)/, "Live 토큰 — 차분 레그는 거절 분노 줄만 뺀다(장난 보복은 유지)");
+});
