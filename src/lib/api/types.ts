@@ -203,6 +203,8 @@ export type CreateRealtimeCallResponse = {
   speechTts?: { url: string; token: string; sampleRate: number };
   /** ⭐ 판정표 SB(2026-12-10) — 이 세션의 은행 이름(서버 `resolveFictionalBankName`). 통화 자막 · 전사 거르기가 세션 은행을 지우지 않게 하는 입력(`guardLiveScammerLine` 셋째 인자). functions/src/realtime/callTypes.ts와 1:1. */
   fictionalBankName?: string;
+  /** 2026-12-22 사기범 인물 파일럿 — 이 통화 인물의 행동 값(값만). 있으면 화면이 화내는 차례 · 끝내는 차례를 정한다(`stallRecovery.ts` 판정표 C). functions/src/realtime/callTypes.ts와 1:1. */
+  scammerBehavior?: { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: "silent_cut" | "thrown_line" | "retreat_line" };
   /** §142 — 다통화 변형이면 이 토큰이 맡은 통화(서버 `relay`가 정한다 · functions/src/realtime/callTypes.ts와 1:1). 부재 = 종전. */
   /** §142 D2 — `entry`: 이 통화가 실제로 열린 방식(서버 `relay.entry`) — `dial`이면 참가자가 건 통화다. */
   callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true; minorVoucherLeg?: true };

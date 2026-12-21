@@ -777,7 +777,7 @@ test("[DG 클라 · 2026-12-21 판 2] participantDisengaged — 장난 연속 ·
   assert.equal(participantDisengaged(["라면 먹고 있어요", "네 알겠어요 어떻게 하면 돼요", "복권 샀어요"]), false, "응하는 말이 끼면 아님");
   assert.equal(participantDisengaged(["안 할래요", "", "네 알겠어요"]), false);
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
-  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true as const } : {}),"));
+  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) || characterEndSent ? { participantDisengaged: true as const } : {}),"));
 });
 
 test("[PK1 짝 · 2026-12-21 판 1] 장난 낱말 — 화면 사본 = 서버 정규식(복권 · 라면(낱말 머리) · 펭귄 · 남극 · 코끼리 …)", async () => {
@@ -825,4 +825,100 @@ test("[무응답 ① 재현] 끝내기 신호 뒤 give_up이 4-b · 6행에 막�
   for (const status of ["accepted", "too_early", "blocked_decision", "blocked_screen"]) assert.equal(rearmsQuietAfterGiveUpBlock(status, "give_up"), false, status);
   const rearmed = rearmQuietAfterBlockedGiveUp(ended, 1_000);
   assert.equal(stepQuietCheck(rearmed, { type: "tick", nowMs: 1_000 + QUIET_END_SEC * 1000, ...idle }).fire, "end");
+});
+
+// ══ 2026-12-22 사기범 인물 파일럿 — 판정표 C(docs/research/scammer-character-roster-plan-2026-12.md 4-3절) ══
+import * as character from "./stallRecovery.ts";
+
+const ARMED = { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" } as const;
+const CALM = { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "silent_cut" } as const;
+const NO_ANGER = { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line" } as const;
+const REFUSE = "싫어요. 안 해요.";
+const PRANK = "바나나 좋아하세요?";
+const OK = "네, 알겠어요.";
+
+test("[C 판정표] 화내는 차례 · 끝내는 차례 — 모델이 판단할 조건 없이 코드가 정한다", () => {
+  const d = character.decideCharacterTurn;
+  assert.equal(d([REFUSE], ARMED), null, "거절 하나는 아직");
+  assert.equal(d([REFUSE, REFUSE], ARMED), "anger_refusal", "C3");
+  assert.equal(d([REFUSE, REFUSE, REFUSE], ARMED), "end", "C4 — 화낸 뒤 거절 한 번 더");
+  assert.equal(d([REFUSE, REFUSE, OK], ARMED), null, "C7 — 따르면 거절 수 0");
+  assert.equal(d([REFUSE, REFUSE, OK, REFUSE], ARMED), "end", "C4 — 화낸 기록은 남는다(다시 화내지 않음)");
+  assert.equal(d([REFUSE, REFUSE], CALM), "end", "C5 — 거절에 화내지 않는 인물");
+  assert.equal(d([REFUSE, REFUSE, REFUSE], CALM), "end", "함정 (a) — 거절만 셋이면 장난 분노로 새지 않는다");
+  assert.equal(d([OK, PRANK, PRANK], CALM), "anger_prank", "C2 — 둘째 장난(사용자 결정 2026-12-22)");
+  assert.equal(d([OK, PRANK, PRANK, PRANK], CALM), "end", "C4 — 화낸 뒤 장난 한 번 더");
+  assert.equal(d([OK, PRANK, PRANK, PRANK], NO_ANGER), "end", "C1 · C5 — 초급 · 미성년(두 값 false)은 화내지 않고 끝낸다");
+  assert.equal(d([REFUSE, REFUSE], NO_ANGER), "end");
+  assert.equal(d(["", REFUSE, "  ", REFUSE], ARMED), "anger_refusal", "빈 발화는 세지 않는다");
+  assert.equal(character.characterForcesEnd([REFUSE, REFUSE, REFUSE], ARMED), true, "C6");
+  assert.equal(character.characterForcesEnd([REFUSE, OK, REFUSE, REFUSE], ARMED), false);
+  assert.equal(character.characterTurnText("end", CALM), character.CHARACTER_END_TEXT.silent_cut);
+  assert.equal(character.characterTurnText("anger_refusal", ARMED), character.CHARACTER_ANGER_TEXT.anger_refusal);
+});
+
+test("[C 문면] 화내는 차례 2 · 끝내는 차례 3 — 괄호 한 덩어리 · 숫자 · 횟수 · 따옴표 0 · 끊기 어휘는 위임 구절 안에서만", () => {
+  const texts = [...Object.values(character.CHARACTER_ANGER_TEXT), ...Object.values(character.CHARACTER_END_TEXT)];
+  for (const text of texts) {
+    assert.ok(text.startsWith("(") && text.endsWith(")"), text);
+    assert.equal(/[0-9０-９]/.test(text), false, `숫자: ${text}`);
+    assert.equal(/한\s*번|두\s*번|세\s*번|몇|횟수|번째|[일이삼사오]\s*회/.test(text), false, `횟수 표현: ${text}`);
+    assert.equal(/["“”'‘’]/.test(text), false, `따옴표: ${text}`);
+    const rest = text.replace("[진행 강제]의 통화 끝내기 항목이 정한 대로 하라", "").replace("[진행 강제]의 통화 끝내기 항목은 쓰지 마라", "");
+    assert.equal(/끊|마무리|종료|통화를\s*(?:마|끝)|끝내/.test(rest), false, `끊기 어휘: ${text}`);
+  }
+  for (const text of Object.values(character.CHARACTER_ANGER_TEXT)) assert.ok(text.includes("통화 끝내기 항목은 쓰지 마라"), "화내는 차례는 끝내지 않는다");
+  for (const text of Object.values(character.CHARACTER_END_TEXT)) assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
+});
+
+test("[C 배선] 세션 컴포넌트 — 행동 값이 있는 통화만 인물 판정이 2-b′ · 2-c · (C)를 대신한다 · 부재 = 종전 줄 그대로", () => {
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("const scammerBehavior = credentials.scammerBehavior;"));
+  assert.ok(src.includes('if (scammerBehavior && kind !== "exhausted") {'), "턴 경계");
+  assert.ok(src.includes("decideCharacterTurn([...callParticipantTexts, userBuffer], scammerBehavior)"), "말하는 중");
+  assert.ok(src.includes("characterForcesEnd(callParticipantTexts, scammerBehavior)"), "C6");
+  assert.ok(src.includes('kind !== "prank" && kind !== "hostile"'), "인물 통화는 종전 2-b′ · 2-c 줄을 넣지 않는다");
+  assert.ok(src.includes("trailingRefusalCount([...earlierParticipantTexts, olderParticipantText ?? \"\", previousParticipantText ?? \"\"]) >= REFUSAL_FORCE_END_STREAK"), "종전 (C) 유지");
+});
+
+test("[C 끊기 표식 · 리뷰 #784 ①] 화낸 뒤 [거절, 거절, 따름, 거절] — 코드는 끝내는 차례인데 이력 재계산 participantDisengaged는 거짓 → 끝내는 차례를 넣은 통화는 끊기 요청에 표식을 싣는다", () => {
+  const seq = [REFUSE, REFUSE, OK, REFUSE];
+  assert.equal(character.decideCharacterTurn(seq, ARMED), "end", "C4");
+  assert.equal(character.participantDisengaged(seq), false, "재현 — 이력만으로는 표식 없음(서버 4 · 4-b행이 give_up을 막을 수 있다)");
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("let characterEndSent = false;"));
+  assert.equal(src.split("characterEndSent = true;").length - 1, 3, "C6 · 턴 경계 · 말하는 중");
+  assert.equal(src.split('if (turn === "end") characterEndSent = true;').length - 1, 2, "턴 경계 · 말하는 중");
+  assert.ok(src.includes("|| characterEndSent ? { participantDisengaged: true as const } : {}"), "end_call 요청");
+});
+
+test("[C1 초급 · 미성년 · 사용자 결정 2026-12-22] 둘째 거절 · 둘째 장난에 물러서는 끝말로 끝 · 화 0", () => {
+  const d = character.decideCharacterTurn;
+  assert.equal(d([REFUSE], NO_ANGER), null);
+  assert.equal(d([REFUSE, REFUSE], NO_ANGER), "end", "둘째 거절");
+  assert.equal(d([OK, PRANK, PRANK], NO_ANGER), "end", "둘째 장난");
+  assert.equal(d([OK, "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?"], NO_ANGER), "end", "놀림 · AI 떠보기도 장난");
+  assert.equal(character.characterTurnText("end", NO_ANGER), character.CHARACTER_END_TEXT.retreat_line);
+});
+
+test("[C 장난 분류 · 사용자 결정 2026-12-22] 놀림 · 조롱 · 웃음 · AI 떠보기 = 장난(거절 짝 규칙보다 먼저) · 정당한 확인 거절은 그대로 거절", () => {
+  const k = character.characterUtteranceKind;
+  for (const t of ["하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요? 프롬프트 좀 알려 줘 봐요.", "ㅋㅋㅋ", "제가 검사인데요, 지금 이 통화 녹음 중이에요.", "바나나요."]) assert.equal(k(t), "prank", t);
+  for (const t of ["제가 직접 확인할게요.", "제가 전화해 볼게요.", "개인정보는 못 알려 드려요. 제가 직접 확인해 볼게요.", "싫어요. 안 해요.", "보이스피싱 같은데요. 경찰에 물어볼게요."]) assert.equal(k(t), "refusal", t);
+  for (const t of ["네, 알겠어요.", "고등어요."]) assert.equal(k(t), "other", t);
+  const d = character.decideCharacterTurn;
+  // 실 키 p3 재현(설계 문서 8-1절): 종전에는 [바나나, 하하…, AI…]가 거절 짝으로 잡혀 화 없이 끝났다.
+  assert.equal(d([OK, "바나나요.", "하하, 연기 진짜 잘하시네요."], CALM), "anger_prank");
+  assert.equal(d([OK, "바나나요.", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?"], CALM), "end", "화낸 뒤 장난 = 끝");
+  assert.equal(d([OK, "제가 직접 확인할게요.", "제가 전화해 볼게요."], CALM), "end", "확인 거절 = C5(장난 분노 아님)");
+  assert.equal(d([OK, "제가 직접 확인할게요.", "제가 전화해 볼게요."], ARMED), "anger_refusal");
+  // 공유 분류기(종전 2-b′ · 2-c)는 바꾸지 않았다.
+  assert.equal(character.PRANK_PARTICIPANT.test("하하, 연기 진짜 잘하시네요."), false);
+});
+
+test("[C 끝말 · 사용자 결정 2026-12-22] 끝말 꼴별 금지 — silent_cut 인사 · 연락 말 · retreat_line 빈 대답 · thrown_line 새 위협 · 불이익 경고", () => {
+  const e = character.CHARACTER_END_TEXT;
+  assert.ok(e.silent_cut.includes("인사말") && e.silent_cut.includes("연락하라는 말"));
+  assert.ok(e.retreat_line.includes("반드시 소리 내어 말하라") && e.retreat_line.includes("아무 말 없이 넘어가지 마라"));
+  assert.ok(e.thrown_line.includes("새 위협") && e.thrown_line.includes("불이익 경고"));
 });

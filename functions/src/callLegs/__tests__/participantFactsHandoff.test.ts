@@ -101,7 +101,7 @@ test("[배선] 서버 — 요청 → 판정 입력 · 토큰 입력 · 응답 �
   assert.match(realtime, /const participantFacts = effectiveParticipantFacts\(session\);/);
   assert.match(realtime, /\.\.\.\(participantFacts \? \{ participantFacts \} : \{\}\)/);
   assert.match(realtime, /\.\.\.\(usesParticipantContext\(session\.flowVariantId\) \? \{ participantContext: true as const \} : \{\}\)/);
-  assert.match(read("realtime/geminiProvider.ts"), /input\.callLeg\?\.legIndex, input\.callLeg\?\.participantFacts\)/);
+  assert.match(read("realtime/geminiProvider.ts"), /input\.callLeg\?\.legIndex, input\.callLeg\?\.participantFacts, character\?\.characterId\)/); // 2026-12-22 인물 파일럿 — 다섯째 인자(인물 id) 추가
   const leg = resolveSessionCallLeg(V(), { scenarioId: SCENARIO, relay: { legIndex: 1, legStartUserTurns: [0, 4], participantFacts: { ageBand: "M1" } } });
   assert.equal(leg?.legIndex, 1);
 });

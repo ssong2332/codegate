@@ -32,6 +32,7 @@ import type { RealtimeProviderName } from "./types";
 import { resolveFictionalBankName } from "../shared/fictionalBank";
 import { resolveHangupRelay } from "../scammerHangup/relayContext";
 import { resolveSessionSpeakerGender } from "./scenarioVoice";
+import { sessionCharacterAt } from "../scenarios/scammerCharacters";
 import { REALTIME_SETUP_LOG_MESSAGE, startSetupTiming, takeColdStartFlag } from "./setupTiming";
 import { buildPriorChatContext, CLONE_SHORT_CALL_RULE, priorChatActions, type PriorChatMessage } from "./priorChatContext";
 import { PUBLIC_SCENARIOS } from "../scenarios/publicMeta";
@@ -312,6 +313,7 @@ export const createRealtimeCall = onCall<
     callLeg ? { ...credentials, callLeg: { legIndex: callLeg.legIndex, callerLabel: callLeg.callerLabel, entry: callLeg.entry, ...(usesParticipantContext(session.flowVariantId) ? { participantContext: true as const } : {}), ...(legSwapsToVoucher(findFlowVariant(session.flowVariantId), callLeg.legIndex) ? { minorVoucherLeg: true as const } : {}) } } : credentials;
   // 2026-12-06 P3a — 레그 프롬프트의 참가자 사실 = 카드 나이대(PA3) + 앞 통화 대사 사실. 계산만 하고 저장하지 않는다(X7).
   const participantFacts = effectiveParticipantFacts(session);
+  const callCharacter = sessionCharacterAt(session, callLeg?.legIndex);
   try {
     const credentials = await provider.createCallCredentials({
       sessionId,
@@ -342,6 +344,8 @@ export const createRealtimeCall = onCall<
       ...(!callLeg && isEscalatedVoiceCall(session.channel, session.channelHistory) ? { escalatedCall: true } : {}),
       // §142 — 다통화 레그(부재 = 종전).
       ...(callLeg ? { callLeg: { legIndex: callLeg.legIndex, voiceSlot: callLeg.voiceSlot, ...(callLeg.voiceName ? { voiceName: callLeg.voiceName } : {}), ...(participantFacts ? { participantFacts } : {}) } } : {}),
+      // 2026-12-22 사기범 인물 파일럿 — 세션 문서에 저장된 이 통화 인물(부재 = 종전 · 명단을 시나리오로 되찾지 않는다).
+      ...(callCharacter ? { character: { characterId: callCharacter.characterId, angerArmed: session.angerArmed === true } } : {}),
     }).then(async (c) => {
       const { speechVoiceName, speechElVoiceId, ...rest } = c; // 서버 내부 값은 응답에 싣지 않는다
       if (cloneTts && c.provider === "gemini") return { ...rest, cloneTts };

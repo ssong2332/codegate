@@ -87,6 +87,7 @@ import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
 import { accountAskLine, amountRuleLine, MINOR_AMOUNT_RULE_LINE, MINOR_VOUCHER_AMOUNT_RULE_LINE } from "./smsAmount";
 import { hasVerifyIntercept } from "./verifyIntercept";
+import { findScammerCharacter } from "./scammerCharacters";
 import { isMinorAgeBand, participantFactsLine, usesParticipantContext, type ParticipantFacts } from "../callLegs/participantFacts";
 
 export type SmsPurpose = "identity" | "transfer" | "link";
@@ -3286,9 +3287,11 @@ export function resolveVariantPrompt(
   variant: FlowVariant,
   legIndex = 0,
   participantFacts?: ParticipantFacts,
+  /** 2026-12-22 사기범 인물 파일럿 — 이 통화 인물의 말투 문면(`style`). 부재 = 레그 · 시나리오 페르소나(종전 바이트 · 파일럿 인물은 전부 부재). */
+  personaOverride?: string,
 ): ScenarioPromptDoc {
-  const legPersona = variant.legs[legIndex]?.personaPrompt ?? base.personaPrompt;
-  if (variant.multiCall) return resolveMultiCallLegPrompt(base, variant, legIndex, participantFacts);
+  const legPersona = personaOverride ?? variant.legs[legIndex]?.personaPrompt ?? base.personaPrompt;
+  if (variant.multiCall) return resolveMultiCallLegPrompt(base, variant, legIndex, participantFacts, personaOverride);
   const personaPrompt =
     variant.stages.length === 0
       ? [legPersona, amountRuleLine(variant)].filter(Boolean).join("\n\n") // `current` 변형은 흐름 블록이 없다 — 요구 금액 줄만(W1)
@@ -3374,7 +3377,7 @@ export const MULTI_CALL_NO_PRIOR_TALK_RULE =
   "이 통화는 새로 연결된 통화다. 앞 통화들의 대화 내용은 넘겨받지 못했다 — 상대가 앞 통화에서 누구에게 무슨 말을 했는지(카드를 신청했는지 · 어느 은행을 쓰는지 · 무엇을 의심했는지 등) 너는 모른다. 위 사건 골격과 이 통화에서 상대가 직접 말한 것만 안다. 상대가 앞 통화 이야기를 꺼내면 처음 듣는 것으로 받고, 앞 사람이 한 말을 되풀이하거나 이미 알고 있었다는 듯 말하지 않는다.";
 export const MULTI_CALL_IDENTITY_FIRST_RULE = "그래서 이 통화는 아래 흐름의 1단계 본인 확인부터 시작한다 — 이 단계는 건너뛰지 않는다.";
 
-function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant, legIndex: number, participantFacts?: ParticipantFacts): ScenarioPromptDoc {
+function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant, legIndex: number, participantFacts?: ParticipantFacts, personaOverride?: string): ScenarioPromptDoc {
   const leg = variant.legs[multiCallLegIndex(variant, legIndex)];
   // ⭐ PR-B — 나감 incoming = 다른 사람이 따로 걸어 온다(넘기기 아님).
   const endRule = leg.exit === "incoming"
@@ -3396,7 +3399,7 @@ function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant
     : undefined;
   return {
     ...base,
-    personaPrompt: [forBand(withStaffIdentity(leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity)), brief, lines.join("\n")].filter(Boolean).join("\n\n"),
+    personaPrompt: [forBand(withStaffIdentity(personaOverride ?? leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity)), brief, lines.join("\n")].filter(Boolean).join("\n\n"),
     weakenedTactics: legTacticsOf(variant, leg).map(forBand),
   };
 }
@@ -3474,6 +3477,8 @@ export function resolveSessionScenarioPrompt(
   legIndex?: number,
   /** 2026-12-06 P2(D1) — 앞 통화 시작 요청이 실은 참가자 사실(세션 `relay.participantFacts`). 부재 = 종전. */
   participantFacts?: ParticipantFacts,
+  /** 2026-12-22 사기범 인물 파일럿 — 세션 문서에 저장된 이 통화 인물 id(`sessionCharacterAt`). 부재 = 종전(명단을 시나리오로 되찾지 않는다). */
+  characterId?: string,
 ): ScenarioPromptDoc | undefined {
   const base = SCENARIO_PROMPTS[scenarioId];
   if (!base) return undefined;
@@ -3485,7 +3490,7 @@ export function resolveSessionScenarioPrompt(
     );
     return base;
   }
-  return resolveVariantPrompt(base, variant, variant.multiCall ? (legIndex ?? 0) : 0, participantFacts);
+  return resolveVariantPrompt(base, variant, variant.multiCall ? (legIndex ?? 0) : 0, participantFacts, findScammerCharacter(characterId)?.style);
 }
 
 /**

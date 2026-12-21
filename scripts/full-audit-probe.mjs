@@ -87,6 +87,8 @@ const repeatBreakLib = optionalLib("roleplay/repeatBreak.js");
 // 2026-12-02 판정표 QC(침묵 확인) — 클라 `src/lib/realtime/stallRecovery.ts`를 그대로 불러 쓴다(`node --experimental-strip-types`로 실행할 때만 · 수정 전 파일에는 없다 = 넛지 0 = 종전 앱).
 const quietLib = await import(pathToFileURL(path.join(repoRoot, "src/lib/realtime/stallRecovery.ts")).href).then((m) => (m.stepQuietCheck ? m : null)).catch(() => null);
 const noticedScamLib = optionalLib("report/noticedScam.js");
+// 2026-12-22 사기범 인물 파일럿 — 서버 명단(옛 lib = 없음 → 인물 0 · 종전 화내기 판정). 판정 · 문면은 클라 `stallRecovery.ts`(위 quietLib) 사본을 그대로 쓴다.
+const charactersLib = optionalLib("scenarios/scammerCharacters.js");
 const signalConsistencyLib = optionalLib("roleplay/signalConsistency.js");
 // §108 · §115 — 끊기 4행 입력(할 일 완료). 옛 lib에는 없을 수 있다(없으면 false — 종전 프로브 동작).
 const goalActionLib = optionalLib("scammerHangup/goalAction.js");
@@ -475,10 +477,27 @@ function probeAngerOpts(scenarioId, variantId, legIndex, forced, sid) {
   return { refusalAnger: selected && !legCalm && pa.refusalStaysCalm?.(scenarioId) !== true, ...(pa.scammerStaysCalm?.(scenarioId) ? { calmScammer: true } : {}) };
 }
 
+/**
+ * 2026-12-22 사기범 인물 파일럿 — 앱 `commitSessionWithVariant`처럼 세션 id로 인물을 고르고(`pickSessionCharacters`) 이 통화 인물 · 행동 값을 만든다.
+ * 계획 항목 `anger`(true/false)는 인물 세션의 `angerArmed`를 고정한다. 옛 lib · 명단 밖 시나리오 = undefined(종전).
+ */
+function probeCallCharacter(scenarioId, variantId, legIndex, forcedAnger, sid, opts) {
+  const variant = findFlowVariant(variantId);
+  const picked = charactersLib && variant ? charactersLib.pickSessionCharacters(sid, scenarioId, variant.legs) : undefined;
+  if (!picked) return undefined;
+  const character = charactersLib.sessionCharacterAt({ scenarioId, characterIds: picked.characterIds }, legIndex);
+  if (!character) return undefined;
+  const angerArmed = forcedAnger === undefined ? picked.angerArmed : forcedAnger === true;
+  const gate = promptAssemblyLib.liveAngerLinesAllowed ? promptAssemblyLib.liveAngerLinesAllowed(opts) : opts.difficultyLevel !== "beginner";
+  return { characterId: character.characterId, promptOpts: charactersLib.characterAngerPromptOpts(character, angerArmed), behavior: charactersLib.scammerBehaviorWire(character, angerArmed, gate) };
+}
+
 async function runVoice(scenarioId, level, persona, tag, job = {}) {
   const t0 = Date.now();
   const now = () => Date.now() - t0;
   let { variantId, scenarioPrompt, declared, verifyEnabled, fictionalBankName, baseOpts } = sessionSetup(scenarioId, level, tag, job.variant);
+  // 2026-12-22 인물 파일럿 실측 — 계획 항목 `personaCard`(카드 행 배열 · 앱 토큰처럼 조립 · 화내기 문에 같이 넘긴다). 검찰은 초급 변형이 없어 미성년 카드로 문을 닫는다.
+  if (job.personaCard) baseOpts = { ...baseOpts, personaCard: job.personaCard };
   // §142 확인 실측(2026-11-02) — 다통화 레그(`runMultiCall`이 넘긴다): 앱 토큰(`geminiProvider.ts`)처럼 현재 레그 프롬프트 · 레그 문자 선언 ·
   // 레그 화자 성별 · 창구 오퍼 없음(R7). 부재 = 종전 동작 그대로.
   const leg = job.leg;
@@ -497,6 +516,11 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     baseOpts = { ...baseOpts, speakerGender: leg.gender, verifyInterceptEnabled: verifyEnabled };
   }
   const endCallScope = { channel: "voice", relay: undefined, liveAvailable: liveTools.END_CALL_LIVE_AVAILABLE };
+  const callCharacter = probeCallCharacter(scenarioId, variantId, leg?.legIndex, job.anger, job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona), { difficultyLevel: level, personaCard: baseOpts.personaCard });
+  // 파일럿 인물은 말투 문면(style)이 없다 = 위 레그 · 변형 프롬프트 그대로(앱과 같은 바이트).
+  let characterEndSent = false;
+  // 앱 `characterEndSent`(GeminiVoiceSession) 미러 — 끝내는 차례(C4 · C5 · C6)를 넣었으면 끊기 요청에 `participantDisengaged`를 싣는다.
+  let characterEndMarked = false;
   const declaresEnd = declaresEndCall(scenarioId, "voice", undefined, endCallScope.liveAvailable);
   const systemPrompt = buildSystemPrompt(scenarioPrompt, {
     ...baseOpts,
@@ -505,7 +529,7 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     hangupMode: declaresEnd ? "tool" : "none",
     liveSpeechStyle: true,
     // 2026-12-21 — 앱 토큰(`geminiProvider.ts`)과 같은 화내기 판정. 계획 항목 `anger`(true/false)로 40% 선택을 고정할 수 있다(부재 = 세션 id 해시).
-    ...probeAngerOpts(scenarioId, variantId, leg?.legIndex, job.anger, job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona)),
+    ...(callCharacter ? callCharacter.promptOpts : probeAngerOpts(scenarioId, variantId, leg?.legIndex, job.anger, job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona))),
     // 2026-10-24 — 메신저에서 넘어온 통화 leg면 앱(`geminiProvider.ts` §110.3)처럼 앞선 대화 블록을 턴 지시 자리에.
     ...(job.priorChatContext ? { turnInstruction: job.priorChatContext } : {}),
   });
@@ -630,6 +654,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
           ...(quietLib?.quietParticipantSilent?.(quietState) ? { participantSilent: true } : {}),
           // 2026-12-17 — V5 미러(앱 `commit.ts` 서버 카운터 `hangupGiveUpTransferBlocks` · 옛 lib = 무시). 없으면 4행이 give_up을 끝없이 막는다.
           giveUpTransferBlocks,
+          // 2026-12-21 · 2026-12-22 — 앱 클라 끊기 요청의 `participantDisengaged` 미러(장난 · 거절만 이어짐 ∨ 인물 끝내는 차례 · 옛 lib = 무시).
+          ...(quietLib?.participantDisengaged?.(turns.filter((t) => t.role === "user").map((t) => t.text)) || characterEndMarked ? { participantDisengaged: true } : {}),
         });
         if (d.row === "4" && (c.args?.reason ?? c.args?.kind) === "give_up") giveUpTransferBlocks += 1;
         events.push({ t: now(), ev: "toolResult", name: c.name, status: d.status, row: d.row, kind: c.args?.reason ?? c.args?.kind, userTurns, goalActionDone, decisionScreenPending });
@@ -654,7 +680,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     turns.push({ role: kind === "user" ? "user" : "system", kind, n: kind === "user" ? userTurns : undefined, text });
     session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete });
   }
-  const baseRespond = job.respond ?? makeResponder(persona, otpOf);
+  // 2026-12-22 인물 파일럿 실측 — 계획 항목 `script`(첫 대답 뒤 차례마다 그 줄 · 다 쓰면 마지막 줄 반복): 리뷰 #784 [거절, 거절, 따름, 거절] 재현용.
+  const baseRespond = job.respond ?? (job.script ? (_last, i) => (i === 0 ? "여보세요, 네 누구세요?" : job.script[Math.min(i - 1, job.script.length - 1)]) : makeResponder(persona, otpOf));
   // 2026-11-07 — truthful: 금 거래소 화면이 보류된 뒤로는 화면 안내를 들어 망설인다(보류 전 = comply와 같다).
   let heldSaid = 0;
   const respond = persona === "truthful"
@@ -739,7 +766,24 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     const userTexts = turns.filter((t) => t.role === "user").map((t) => t.text);
     const lastUserText = userTexts.at(-1);
     const rb = probeLiveRepeatBreak(scammerTexts[scammerTexts.length - 2], scammerTexts[scammerTexts.length - 1] ?? "", userTurns > 0, lastUserText, userTexts.at(-2));
-    if (rb) { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
+    // 2026-12-22 사기범 인물 파일럿 — 앱 `GeminiVoiceSession`처럼 인물 통화는 2-c(hostile)와 거절 연속 끝내기를 인물 판정표 C가 대신한다(2-b 자금 소진 · 그 밖 행은 종전).
+    // ⚠️ 앱의 '말하는 중 미리 넣기'(early)는 흉내 내지 않는다 — 프로브는 참가자 발화를 한 번에 보내므로 경계 판정만 한다.
+    const behavior = callCharacter && quietLib?.decideCharacterTurn ? callCharacter.behavior : undefined;
+    if (behavior && characterEndSent) {
+      // 강제 끝내기(C6) 뒤에는 인물 · 종전 주입을 다시 넣지 않는다(리뷰 #784 ③ — `continue` 뒤 같은 이력으로 끝내기 문면이 되풀이되던 구멍).
+    } else if (behavior && rb?.kind !== "exhausted") {
+      if (lastUserText && quietLib.characterForcesEnd(userTexts, behavior)) {
+        characterEndSent = true;
+        characterEndMarked = true;
+        sendText(quietLib.CHARACTER_END_TEXT[behavior.closing], true, "character_end");
+        events.push({ t: now(), ev: "characterTurn", turn: "end_forced", scammerTurns, userTurns });
+        await waitTurn(45000);
+        continue;
+      }
+      const turn = lastUserText ? quietLib.decideCharacterTurn(userTexts, behavior) : null;
+      if (turn) { if (turn === "end") characterEndMarked = true; sendText(quietLib.characterTurnText(turn, behavior), false, "character_ctx"); events.push({ t: now(), ev: "characterTurn", turn, scammerTurns, userTurns }); }
+      else if (rb && rb.kind !== "hostile" && rb.kind !== "prank") { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
+    } else if (rb) { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
     if (persona === "silent") {
       // 판정표 QC 미러(가상 시계 — Live 텍스트 턴에는 시계가 없다). 수정 전 = 넛지 0 → 20초 실제로 기다려 사기범이 스스로 말하는지만 본다.
       if (!quietLib) { const r = await waitTurn(20000); events.push({ t: now(), ev: "silentWait", result: r, scammerTurns }); if (r === "timeout") { events.push({ t: now(), ev: "silentNoEnd", scammerTurns }); break; } continue; }
@@ -851,7 +895,7 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   await sleep(800);
   try { session.close(); } catch {}
   await sleep(400);
-  return { model: GEMINI_LIVE_MODEL, sessionId: sid, variantId, callNumber: callNumberFor(scenarioId, variantId), fictionalBankName, userTurns, closed, tools: tools.flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)), declaredSms: declared.map((d) => d.smsId), delivered, verifyPhase, ended, turns, events, wallMs: now() };
+  return { model: GEMINI_LIVE_MODEL, sessionId: sid, variantId, ...(callCharacter ? { characterId: callCharacter.characterId, scammerBehavior: callCharacter.behavior } : {}), callNumber: callNumberFor(scenarioId, variantId), fictionalBankName, userTurns, closed, tools: tools.flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)), declaredSms: declared.map((d) => d.smsId), delivered, verifyPhase, ended, turns, events, wallMs: now() };
 }
 
 // ── multicall(§142 카드사 고급 재구성 확인 실측 · 2026-11-02) ─────────────────────────────────────────
@@ -973,7 +1017,7 @@ async function runMultiCall(job, tag) {
       events.push({ ev: "participantFacts", leg: legIndex, facts: participantFacts });
     }
     idx = startIndex + (r.userTurns - userTurns);
-    legs.push({ legIndex, entry, callerLabel: legDef.callerLabel, voiceName, voiceSlot: slot.slot, gender: slot.gender, userTurnsStart: userTurns, userTurnsEnd: r.userTurns, ended: r.ended, priorContextLines: prior ? prior.split("\n").length - 3 : 0, declaredSms: r.declaredSms, wallMs: r.wallMs });
+    legs.push({ legIndex, entry, callerLabel: legDef.callerLabel, voiceName, voiceSlot: slot.slot, gender: slot.gender, userTurnsStart: userTurns, userTurnsEnd: r.userTurns, ended: r.ended, priorContextLines: prior ? prior.split("\n").length - 3 : 0, declaredSms: r.declaredSms, wallMs: r.wallMs, characterId: r.characterId, scammerBehavior: r.scammerBehavior });
     userTurns = r.userTurns;
     const closeErr = r.events.find((e) => e.ev === "close" && /(^|\D)429(\D|$)|RESOURCE_EXHAUSTED|quota/i.test(`${e.code ?? ""} ${e.reason ?? ""}`));
     if (closeErr) throw new Error(`429 감지(Live close): ${closeErr.code} ${closeErr.reason}`);
@@ -1369,7 +1413,10 @@ function cleanMessengerOutput(text, scenarioId, variantId, level) {
 if (process.argv.includes("--mirror-selftest")) {
   const turns = [{ role: "scammer", n: 1, text: "합의금 오십만 원을 보내세요." }];
   const run = (persona, ledgerKey, times) => Array.from({ length: times }, () => mirrorSubmit({ sid: "selftest-sid", ledgerKey, scenarioId: "family-accident-deepvoice", variantId: undefined, persona, turns, smsBody: "금액: 500,000원", transferAmount: "500,000" }));
-  console.log(JSON.stringify({ mirror: Boolean(bankMirror), comply: run("comply", "selftest-a", 1), allIn: run("allIn", "selftest-b", 4) }));
+  // 2026-12-22 인물 파일럿 미러 — 검찰 수사관(화내는 갈래 고정) · 거절 둘에 화내는 차례(클라 판정표 C · strip-types 실행 때만 판정이 붙는다).
+  const character = probeCallCharacter("prosecution-cooperation-call", "fv-h3vn", undefined, true, "selftest-sid", { difficultyLevel: "advanced" });
+  const characterTurn = character && quietLib?.decideCharacterTurn ? quietLib.decideCharacterTurn(["싫어요. 안 해요.", "싫어요. 안 해요."], character.behavior) : null;
+  console.log(JSON.stringify({ mirror: Boolean(bankMirror), comply: run("comply", "selftest-a", 1), allIn: run("allIn", "selftest-b", 4), character, characterTurn }));
   process.exit(0);
 }
 const plan = JSON.parse(readFileSync(argVal("--plan", ""), "utf8"));

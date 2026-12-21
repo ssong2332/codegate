@@ -15,6 +15,7 @@ import { resolveSessionCallLeg, type RelayState } from "../callLegs/legPlan";
 import { resolveScenarioEscalation, resolveSessionEscalation, type EscalationSessionView } from "../scenarios/escalation";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import { PUBLIC_SCENARIOS } from "../scenarios/publicMeta";
+import { sessionCharacterAt } from "../scenarios/scammerCharacters";
 
 export type SpeakerGenderAssignment = "male" | "female" | "notApplicable";
 
@@ -76,10 +77,13 @@ export function speakerGenderFor(scenarioId: string): "male" | "female" | undefi
  * 표에 값이 있는 시나리오는 **표 값 그대로**다(오늘 동작 바이트 동일).
  */
 export function resolveSessionSpeakerGender(
-  session: EscalationSessionView & { flowVariantId?: string; voiceSelectionSource?: string; relay?: RelayState },
+  session: EscalationSessionView & { flowVariantId?: string; voiceSelectionSource?: string; relay?: RelayState; characterIds?: readonly string[] },
 ): "male" | "female" | undefined {
   // §142(D5) — 다통화 변형은 현재 레그 화자 성별이 표 값보다 먼저다(레그마다 다른 인물). 다통화가 아닌 세션은 아래 종전 규칙 그대로(바이트 동일).
   const callLeg = resolveSessionCallLeg(findFlowVariant(session.flowVariantId), session);
+  // 2026-12-22 사기범 인물 파일럿(설계 2-3절) — 이 통화 인물의 성별이 맨 앞(인물 id 없는 세션 = 아래 종전 순서). 파일럿 인물 성별 = 지금 표 · 레그 값.
+  const character = sessionCharacterAt(session, callLeg?.legIndex);
+  if (character && character.gender !== "fromParticipant") return character.gender;
   if (callLeg) return callLeg.gender;
   const fromTable = speakerGenderFor(session.scenarioId);
   if (fromTable) return fromTable;

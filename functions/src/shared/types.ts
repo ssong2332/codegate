@@ -197,6 +197,12 @@ export type SessionDoc = {
   // 있다(D-46 · ADR-0004). 부재 = 변형 도입 이전 세션 → 원본 시나리오 프롬프트로 해석(무소급).
   flowVariantId?: string;
   /**
+   * ⭐ 2026-12-22 사기범 인물 파일럿(`scenarios/scammerCharacters.ts` `pickSessionCharacters`) — 레그 번호 순 인물 불투명 id(정당한 제3자 레그 = "")와
+   * 거절 분노 갈래. 변형 확정 트랜잭션이 같이 쓴다(서버만). 부재 = 명단 밖 시나리오 · 옛 세션 → 종전 경로(조립 바이트 동일).
+   */
+  characterIds?: string[];
+  angerArmed?: boolean;
+  /**
    * §142(다통화 · 카드사 고급 재구성) — 레그 런타임 상태. 서버만 쓴다(레그 시작 콜러블 `startCallLeg` · 끊기 승인 `requestScammerHangup`).
    * 판정은 `callLegs/legPlan.ts`. 부재 = 레그 0(다통화가 아닌 세션은 읽지 않는다). `genuineNumberId` = 진짜 기관 번호로 걸어 방어로 끝난 번호(D3).
    */
