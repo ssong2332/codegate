@@ -178,3 +178,8 @@ test("[S1' 확장 오탐 방지] 정상 문장의 부등호 · 괄호 · 숫자�
     assert.equal(guardLiveScammerLine(s, []), s);
   }
 });
+test("[S1‴ 2026-12-21] HTML 태그 · 마크다운 꼬리 — j7cr 수사팀장 첫마디 실측 재현 · 오탐 방지", () => {
+  const raw = '중대범죄수사청 명의도용수사팀 윤서진 수사팀장입니다.</td> <td style="padding: 10px; border-bottom: 1px solid #ddd;">금융감독원에서 말씀 들으셨죠?</td> </tr> </table> ``` ### Resulting Table: | Column A | Column B | | :--- |';
+  assert.equal(guardLiveScammerLine(raw, []), "중대범죄수사청 명의도용수사팀 윤서진 수사팀장입니다. 금융감독원에서 말씀 들으셨죠?");
+  for (const s of ["1번 창구로 오세요.", "금액은 5,000,000원입니다.", "지금 바로 확인해 주세요."]) assert.equal(guardLiveScammerLine(s, []), s);
+});
