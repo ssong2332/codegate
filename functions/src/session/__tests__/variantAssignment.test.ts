@@ -252,6 +252,25 @@ test("[§119 덱 경합 · M3] 같은 미리보기로 동시에 생성해도 두
   assert.equal(store.has("users/u1/variantRotation/other"), false);
 });
 
+test("[인물 파일럿] 변형 확정 트랜잭션이 세션 인물(characterIds · angerArmed)을 같이 쓴다 — 명단 밖 · 가짜 변형은 키 0", async () => {
+  const { db, store } = fakeTxDb();
+  const sref = (id: string) => ({ path: `sessions/${id}`, id }) as never;
+  await commitSessionWithVariant(db, sref("p1"), {}, { flowVariantId: "fv-h3vn", candidates: ["fv-h3vn"] }, 1);
+  await commitSessionWithVariant(db, sref("p2"), {}, { flowVariantId: "fv-b6tz", candidates: ["fv-b6tz"] }, 1);
+  await commitSessionWithVariant(db, sref("p3"), {}, { flowVariantId: "fv-a", candidates: ["fv-a"] }, 1);
+  const p1 = store.get("sessions/p1")!;
+  assert.deepEqual(p1.characterIds, ["sc-k7p2"]);
+  assert.equal(typeof p1.angerArmed, "boolean");
+  assert.deepEqual(store.get("sessions/p2")?.characterIds, ["sc-m4q8", "sc-w9d3"]);
+  assert.equal(store.get("sessions/p2")?.angerArmed, false);
+  assert.equal("characterIds" in store.get("sessions/p3")!, false);
+  assert.equal("angerArmed" in store.get("sessions/p3")!, false);
+  // 호출부 배선 — 세션 문서의 인물이 토큰 입력으로 간다(이 줄이 빠지면 모든 세션이 조용히 종전 경로로 떨어진다).
+  const realtimeSrc = fs.readFileSync(path.join(__dirname, "..", "..", "..", "src", "realtime", "index.ts"), "utf8");
+  assert.match(realtimeSrc, /const callCharacter = sessionCharacterAt\(session, callLeg\?\.legIndex\);/);
+  assert.match(realtimeSrc, /callCharacter \? \{ character: \{ characterId: callCharacter\.characterId, angerArmed: session\.angerArmed === true \} \}/);
+});
+
 // ── T194-a G590 — 배정 가능 풀 `assignablePool` (docs/Architecture.md §84.13.5 · PRD AC-106 (g) · AC-096 (e)) ──
 
 test("[T194-a G590] 풀 진리표 — 전 시나리오 × 3난이도 × {자가 · 챌린지}(거부 조합 제외) 비어 있지 않음 · 풀의 변형은 통화 단계 유무 = 세션 술어", (t) => {

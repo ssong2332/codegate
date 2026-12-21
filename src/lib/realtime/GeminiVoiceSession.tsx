@@ -1401,18 +1401,18 @@ export default function GeminiVoiceSession({
         previousParticipantText = participantText;
       }
       // 2026-12-22 사기범 인물 파일럿(판정표 C) — 인물 행동 값이 있는 통화는 2-b′ · 2-c 주입과 (C) 끝내기 차례를 인물 판정이 대신한다(2-b 자금 소진 · 그 밖 행은 종전).
+      // 자금 소진(2-b) 경계에서도 말하는 중 미리 넣은 인물 차례 표시를 비운다(다음 경계가 주입을 건너뛰지 않게).
+      const earlyTurn = earlyCharacterTurnSent;
+      earlyCharacterTurnSent = null;
       if (scammerBehavior && kind !== "exhausted") {
         const answered = participantText.trim().length > 0 && !handlersRef.current.isHangupLatched();
         if (answered && !refusalEndSent && characterForcesEnd(callParticipantTexts, scammerBehavior)) {
           refusalEndSent = true; // C6 — 통화당 1회 새 차례
-          earlyCharacterTurnSent = null;
           dispatchClientTurn({ type: "request", turn: { kind: "silence", text: CHARACTER_END_TEXT[scammerBehavior.closing] }, nowMs: performance.now() });
           console.info(LIVE_TURN_LOG_PREFIX, "[C6] 인물 거절 한도 — 끝내기 차례");
           return;
         }
         const turn = answered ? decideCharacterTurn(callParticipantTexts, scammerBehavior) : null;
-        const earlyTurn = earlyCharacterTurnSent;
-        earlyCharacterTurnSent = null;
         earlyRepeatBreakSent = null;
         if (turn) {
           if (turn !== earlyTurn && injectContext(characterTurnText(turn, scammerBehavior), "repeatBreak")) console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}"`);
