@@ -155,19 +155,22 @@ export function characterAngerPromptOpts(character: ScammerCharacter, angerArmed
 }
 
 /** 클라로 가는 행동 값(4-4절) — 수법 · 인물 서술 0. */
-export type ScammerBehaviorWire = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing };
+export type ScammerBehaviorWire = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; angerSuppressed?: true };
 
 /**
  * 프롬프트 줄과 같은 해석값에서 만든다 — `angerLinesAllowed` = 조립 함수의 초급 · 미성년 문(`promptAssembly.ts` `liveAngerLinesAllowed`).
- * 문이 닫히면 두 화내기 값이 false라 클라 판정이 끝내는 차례(C5)로 간다(= 현행 거절 2회에 물러섬).
+ * 문이 닫히면(설계 문서 4-3절 C1 "C4 · C6만 봄") 두 화내기 값이 false · `angerSuppressed` 참 → 클라는 거절 2회에 끝내지 않고 C6(`endAfterRefusals`)에서 끝낸다.
+ * 내던지는 끝말(`thrown_line`)은 초급 · 미성년에게 차분히 물러서는 끝말(`retreat_line`)로 바꾼다.
  */
 export function scammerBehaviorWire(character: ScammerCharacter, angerArmed: boolean, angerLinesAllowed: boolean): ScammerBehaviorWire {
   const opts = characterAngerPromptOpts(character, angerArmed);
   const prankAnger = angerLinesAllowed && opts.calmScammer !== true;
+  const closing = character.behavior.closing;
   return {
     angerArmed: prankAnger && opts.refusalAnger,
     prankAnger,
     endAfterRefusals: character.behavior.endAfterRefusals,
-    closing: character.behavior.closing,
+    closing: !angerLinesAllowed && closing === "thrown_line" ? "retreat_line" : closing,
+    ...(angerLinesAllowed ? {} : { angerSuppressed: true as const }),
   };
 }

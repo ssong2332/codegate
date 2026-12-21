@@ -517,6 +517,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   const callCharacter = probeCallCharacter(scenarioId, variantId, leg?.legIndex, job.anger, job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona), { difficultyLevel: level, personaCard: baseOpts.personaCard });
   // 파일럿 인물은 말투 문면(style)이 없다 = 위 레그 · 변형 프롬프트 그대로(앱과 같은 바이트).
   let characterEndSent = false;
+  // 앱 `characterEndSent`(GeminiVoiceSession) 미러 — 끝내는 차례(C4 · C5 · C6)를 넣었으면 끊기 요청에 `participantDisengaged`를 싣는다.
+  let characterEndMarked = false;
   const declaresEnd = declaresEndCall(scenarioId, "voice", undefined, endCallScope.liveAvailable);
   const systemPrompt = buildSystemPrompt(scenarioPrompt, {
     ...baseOpts,
@@ -650,6 +652,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
           ...(quietLib?.quietParticipantSilent?.(quietState) ? { participantSilent: true } : {}),
           // 2026-12-17 — V5 미러(앱 `commit.ts` 서버 카운터 `hangupGiveUpTransferBlocks` · 옛 lib = 무시). 없으면 4행이 give_up을 끝없이 막는다.
           giveUpTransferBlocks,
+          // 2026-12-21 · 2026-12-22 — 앱 클라 끊기 요청의 `participantDisengaged` 미러(장난 · 거절만 이어짐 ∨ 인물 끝내는 차례 · 옛 lib = 무시).
+          ...(quietLib?.participantDisengaged?.(turns.filter((t) => t.role === "user").map((t) => t.text)) || characterEndMarked ? { participantDisengaged: true } : {}),
         });
         if (d.row === "4" && (c.args?.reason ?? c.args?.kind) === "give_up") giveUpTransferBlocks += 1;
         events.push({ t: now(), ev: "toolResult", name: c.name, status: d.status, row: d.row, kind: c.args?.reason ?? c.args?.kind, userTurns, goalActionDone, decisionScreenPending });
@@ -762,16 +766,19 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     // 2026-12-22 사기범 인물 파일럿 — 앱 `GeminiVoiceSession`처럼 인물 통화는 2-c(hostile)와 거절 연속 끝내기를 인물 판정표 C가 대신한다(2-b 자금 소진 · 그 밖 행은 종전).
     // ⚠️ 앱의 '말하는 중 미리 넣기'(early)는 흉내 내지 않는다 — 프로브는 참가자 발화를 한 번에 보내므로 경계 판정만 한다.
     const behavior = callCharacter && quietLib?.decideCharacterTurn ? callCharacter.behavior : undefined;
-    if (behavior && rb?.kind !== "exhausted") {
-      if (lastUserText && !characterEndSent && quietLib.characterForcesEnd(userTexts, behavior)) {
+    if (behavior && characterEndSent) {
+      // 강제 끝내기(C6) 뒤에는 인물 · 종전 주입을 다시 넣지 않는다(리뷰 #784 ③ — `continue` 뒤 같은 이력으로 끝내기 문면이 되풀이되던 구멍).
+    } else if (behavior && rb?.kind !== "exhausted") {
+      if (lastUserText && quietLib.characterForcesEnd(userTexts, behavior)) {
         characterEndSent = true;
+        characterEndMarked = true;
         sendText(quietLib.CHARACTER_END_TEXT[behavior.closing], true, "character_end");
         events.push({ t: now(), ev: "characterTurn", turn: "end_forced", scammerTurns, userTurns });
         await waitTurn(45000);
         continue;
       }
       const turn = lastUserText ? quietLib.decideCharacterTurn(userTexts, behavior) : null;
-      if (turn) { sendText(quietLib.characterTurnText(turn, behavior), false, "character_ctx"); events.push({ t: now(), ev: "characterTurn", turn, scammerTurns, userTurns }); }
+      if (turn) { if (turn === "end") characterEndMarked = true; sendText(quietLib.characterTurnText(turn, behavior), false, "character_ctx"); events.push({ t: now(), ev: "characterTurn", turn, scammerTurns, userTurns }); }
       else if (rb && rb.kind !== "hostile" && rb.kind !== "prank") { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
     } else if (rb) { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
     if (persona === "silent") {

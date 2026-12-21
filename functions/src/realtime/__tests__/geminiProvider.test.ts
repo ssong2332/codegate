@@ -765,5 +765,5 @@ test("[인물 파일럿 2] 대리구매 b6tz 두 통화 · 초급 — 프롬프�
   const beginner = { ...VOICE_SCOPE, sessionId: "sess", scenarioId: "proxy-purchase-noshow", flowVariantId: "fv-n7qe", voiceId: "", difficultyLevel: "beginner" as const };
   const b = await tokenPromptAndCreds({ ...beginner, character: { characterId: "sc-m4q8", angerArmed: false } });
   assert.equal(b.prompt, (await tokenPromptAndCreds(beginner)).prompt);
-  assert.deepEqual(b.creds.scammerBehavior, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut" }, "C1 — 초급은 화내는 차례 0(줄도 0)");
+  assert.deepEqual(b.creds.scammerBehavior, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut", angerSuppressed: true }, "C1 — 초급은 화내는 차례 0(줄도 0) · 거절은 C6까지 기다림");
 });

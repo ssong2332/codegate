@@ -871,7 +871,8 @@ export default function GeminiVoiceSession({
             // 2026-12-21 판 5(fv-z3kp) — 이번 차례에 사기범 소리 · 글 0으로 끊으려 하면 서버가 마무리 한 문장을 말하게 하는 문면을 고른다.
             ...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),
             // 2026-12-21 사용자 결정 — 장난 · 거절만 이어 가는 참가자의 포기 끊기는 서버 4 · 4-b행이 막지 않는다.
-            ...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true as const } : {}),
+            // 2026-12-22 인물 파일럿 — 코드가 끝내는 차례(C4 · C5 · C6)를 넣었으면 그 판정 그대로 싣는다(이력 재계산과 어긋나 4 · 4-b행에 막히지 않게).
+            ...(participantDisengaged(userTextsForGuard()) || characterEndSent ? { participantDisengaged: true as const } : {}),
           });
           if (result.status === "accepted" || result.status === "already_accepted") {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).
@@ -1408,6 +1409,7 @@ export default function GeminiVoiceSession({
         const answered = participantText.trim().length > 0 && !handlersRef.current.isHangupLatched();
         if (answered && !refusalEndSent && characterForcesEnd(callParticipantTexts, scammerBehavior)) {
           refusalEndSent = true; // C6 — 통화당 1회 새 차례
+          characterEndSent = true;
           dispatchClientTurn({ type: "request", turn: { kind: "silence", text: CHARACTER_END_TEXT[scammerBehavior.closing] }, nowMs: performance.now() });
           console.info(LIVE_TURN_LOG_PREFIX, "[C6] 인물 거절 한도 — 끝내기 차례");
           return;
@@ -1415,6 +1417,7 @@ export default function GeminiVoiceSession({
         const turn = answered ? decideCharacterTurn(callParticipantTexts, scammerBehavior) : null;
         earlyRepeatBreakSent = null;
         if (turn) {
+          if (turn === "end") characterEndSent = true;
           if (turn !== earlyTurn && injectContext(characterTurnText(turn, scammerBehavior), "repeatBreak")) console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}"`);
           return;
         }
@@ -1448,12 +1451,15 @@ export default function GeminiVoiceSession({
     // 2026-12-22 사기범 인물 파일럿 — 이 통화 참가자 발화 전체(시간순 · 화낸 기록을 다시 계산하는 입력) · 말하는 중 미리 넣은 인물 차례.
     let callParticipantTexts: string[] = [];
     let earlyCharacterTurnSent: CharacterTurn | null = null;
+    // 인물 판정이 끝내는 차례를 넣었는가(이 통화 · 끊기 요청의 `participantDisengaged`로 싣는다).
+    let characterEndSent = false;
     const noteParticipantSpeechForRepeatBreak = () => {
       if (scammerBehavior) {
         if (earlyCharacterTurnSent !== null || !userBuffer.trim() || handlersRef.current.isHangupLatched()) return;
         const turn = decideCharacterTurn([...callParticipantTexts, userBuffer], scammerBehavior);
         if (turn && injectContext(characterTurnText(turn, scammerBehavior), "repeatBreak")) {
           earlyCharacterTurnSent = turn;
+          if (turn === "end") characterEndSent = true;
           console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (early)`);
         }
         return;

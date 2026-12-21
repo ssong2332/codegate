@@ -777,7 +777,7 @@ test("[DG 클라 · 2026-12-21 판 2] participantDisengaged — 장난 연속 ·
   assert.equal(participantDisengaged(["라면 먹고 있어요", "네 알겠어요 어떻게 하면 돼요", "복권 샀어요"]), false, "응하는 말이 끼면 아님");
   assert.equal(participantDisengaged(["안 할래요", "", "네 알겠어요"]), false);
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
-  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true as const } : {}),"));
+  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) || characterEndSent ? { participantDisengaged: true as const } : {}),"));
 });
 
 test("[PK1 짝 · 2026-12-21 판 1] 장난 낱말 — 화면 사본 = 서버 정규식(복권 · 라면(낱말 머리) · 펭귄 · 남극 · 코끼리 …)", async () => {
@@ -879,4 +879,25 @@ test("[C 배선] 세션 컴포넌트 — 행동 값이 있는 통화만 인물 �
   assert.ok(src.includes("characterForcesEnd(callParticipantTexts, scammerBehavior)"), "C6");
   assert.ok(src.includes('kind !== "prank" && kind !== "hostile"'), "인물 통화는 종전 2-b′ · 2-c 줄을 넣지 않는다");
   assert.ok(src.includes("trailingRefusalCount([...earlierParticipantTexts, olderParticipantText ?? \"\", previousParticipantText ?? \"\"]) >= REFUSAL_FORCE_END_STREAK"), "종전 (C) 유지");
+});
+
+test("[C 끊기 표식 · 리뷰 #784 ①] 화낸 뒤 [거절, 거절, 따름, 거절] — 코드는 끝내는 차례인데 이력 재계산 participantDisengaged는 거짓 → 끝내는 차례를 넣은 통화는 끊기 요청에 표식을 싣는다", () => {
+  const seq = [REFUSE, REFUSE, OK, REFUSE];
+  assert.equal(character.decideCharacterTurn(seq, ARMED), "end", "C4");
+  assert.equal(character.participantDisengaged(seq), false, "재현 — 이력만으로는 표식 없음(서버 4 · 4-b행이 give_up을 막을 수 있다)");
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("let characterEndSent = false;"));
+  assert.equal(src.split("characterEndSent = true;").length - 1, 3, "C6 · 턴 경계 · 말하는 중");
+  assert.equal(src.split('if (turn === "end") characterEndSent = true;').length - 1, 2, "턴 경계 · 말하는 중");
+  assert.ok(src.includes("|| characterEndSent ? { participantDisengaged: true as const } : {}"), "end_call 요청");
+});
+
+test("[C1 초급 · 미성년 · 리뷰 #784 ②] 거절은 C6(셋째)에서 끝 · 둘째에는 끝내지 않음 · 장난 연속은 종전처럼 끝", () => {
+  const BEGINNER = { ...NO_ANGER, angerSuppressed: true } as const;
+  const d = character.decideCharacterTurn;
+  assert.equal(d([REFUSE, REFUSE], BEGINNER), null, "둘째 거절 = 끝내지 않음(설계 문서 C1 — C4 · C6만)");
+  assert.equal(character.characterForcesEnd([REFUSE, REFUSE], BEGINNER), false);
+  assert.equal(character.characterForcesEnd([REFUSE, REFUSE, REFUSE], BEGINNER), true, "셋째 거절 = C6");
+  assert.equal(d([OK, PRANK, PRANK, PRANK], BEGINNER), "end", "장난 연속 = 종전(2-b′ 끝내기)");
+  assert.equal(character.characterTurnText("end", BEGINNER), character.CHARACTER_END_TEXT.retreat_line);
 });

@@ -519,7 +519,7 @@ export function participantDisengaged(texts: readonly string[]): boolean {
  * 상태 저장 0 — 이 통화 참가자 발화(시간순)를 앞에서부터 다시 훑어 계산한다.
  * | # | If(이번 발화까지의 이력) | Then |
  * |---|---|---|
- * | C1 | 래치 · 오프닝(호출부가 거른다) · 초급 · 미성년(서버가 두 화내기 값을 false로 내린다) | 화내는 행 없음 — 아래 C5만 |
+ * | C1 | 래치 · 오프닝(호출부가 거른다) · 초급 · 미성년(서버가 두 화내기 값을 false · `angerSuppressed`를 참으로 내린다) | 화내는 행 없음 · 거절은 C6만(설계 문서 4-3절 C1 "C4 · C6만 봄") · 장난 연속은 종전처럼 C5 |
  * | C2 | 장난 연속(2-b′ — 거절만 둘이면 아님) ∧ 장난에 화내는 인물 ∧ 아직 화 안 냄 | `anger_prank` — 화내는 차례(끝내지 않음) |
  * | C3 | 끝에서 이어진 거절 ≥ 둘 ∧ 화내는 세션 ∧ 아직 화 안 냄 | `anger_refusal` — 화내는 차례(끝내지 않음) |
  * | C4 | 화낸 뒤 거절 · 장난이 한 번 더 | `end` — 끝내는 차례 |
@@ -528,7 +528,7 @@ export function participantDisengaged(texts: readonly string[]): boolean {
  * | C7 | 따르는 말 | 거절 수만 0(화낸 기록은 남는다) |
  */
 export type ScammerClosing = "silent_cut" | "thrown_line" | "retreat_line";
-export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing };
+export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; angerSuppressed?: boolean };
 export type CharacterTurn = "anger_refusal" | "anger_prank" | "end";
 
 export function decideCharacterTurn(texts: readonly string[], behavior: ScammerBehavior): CharacterTurn | null {
@@ -541,7 +541,7 @@ export function decideCharacterTurn(texts: readonly string[], behavior: ScammerB
     const prank = !refusalOnlyPair(said[i], said[i - 1]) && participantPrankStreak(prefix);
     if (angered) turn = refusals > 0 || prank ? "end" : null; // C4 · C7
     else if (prank) turn = behavior.prankAnger ? "anger_prank" : "end"; // C2 · C5
-    else if (refusals >= 2) turn = behavior.angerArmed ? "anger_refusal" : "end"; // C3 · C5
+    else if (refusals >= 2) turn = behavior.angerArmed ? "anger_refusal" : behavior.angerSuppressed ? null : "end"; // C3 · C5 · C1(초급 · 미성년은 C6까지)
     else turn = null;
     if (turn === "anger_prank" || turn === "anger_refusal") angered = true;
   }
