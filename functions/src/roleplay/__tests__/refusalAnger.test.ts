@@ -1,0 +1,35 @@
+// 2026-12-21 사용자 결정 — 거절 · 의심이 이어지면 40% 세션만 한 차례 크게 화내며 몰아붙인 뒤 물러선다(나머지는 압박 없이 물러서는 한마디 + 끝인사).
+// 운영 재검증 h3vn 판: 거절 5번째까지 불이익 경고를 쌓다 "협조하지 않으시면 … 통화 종료하겠습니다"로 끝났다(끝인사 0).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildLiveCallSafetyBlock, LIVE_CALL_REFUSAL_ANGER_RULE, REFUSAL_ANGER_TEXT, refusalAngerSelected } from "../promptAssembly";
+import { HOSTILE_PARTICIPANT, REPEAT_BREAK_HOSTILE_INSTRUCTION } from "../repeatBreak";
+
+test("[RA1] 세션 선택 — 같은 id는 같은 값 · 1,000개 중 약 40%", () => {
+  assert.equal(refusalAngerSelected("abc"), refusalAngerSelected("abc"));
+  let on = 0;
+  for (let i = 0; i < 1000; i++) if (refusalAngerSelected(`sess-${i}-${(i * 7919).toString(36)}`)) on++;
+  assert.ok(on > 330 && on < 470, `선택 ${on}/1000`);
+});
+
+test("[RA2] Live 블록 — 선택된 세션 ∧ 보복 줄 켜짐(초급 · 미성년 아님)일 때만 1줄", () => {
+  assert.ok(buildLiveCallSafetyBlock(false, true, true).includes(LIVE_CALL_REFUSAL_ANGER_RULE));
+  assert.equal(buildLiveCallSafetyBlock(false, true, false).includes(REFUSAL_ANGER_TEXT), false, "미선택 = 0");
+  assert.equal(buildLiveCallSafetyBlock(false, false, true).includes(REFUSAL_ANGER_TEXT), false, "초급 · 미성년 = 0");
+  assert.equal(buildLiveCallSafetyBlock(false), buildLiveCallSafetyBlock(false, true, false), "기본 = 종전 바이트");
+});
+
+test("[RA3] 문면 — 한도(새 신상 0 · 욕설 · 폭력 · 생명 위협 0 · 미성년 0) · 화는 한 차례 · 따옴표 · 숫자 0", () => {
+  assert.match(REFUSAL_ANGER_TEXT, /새 신상은 지어내지 않는다/);
+  assert.match(REFUSAL_ANGER_TEXT, /욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다/);
+  assert.match(REFUSAL_ANGER_TEXT, /미성년자/);
+  assert.match(REFUSAL_ANGER_TEXT, /화는 한 번만/);
+  assert.equal(/[0-9"“”'‘’]/.test(REFUSAL_ANGER_TEXT), false);
+});
+
+test("[RA4] 1-c 지시 — 분노 항목이면 그대로 · 아니면 조건 · 경고 없이 물러서는 한마디 + 끝인사 · '필요 없' = 거절", () => {
+  assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("화를 내며 몰아붙이라는 항목"));
+  assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("조건이나 경고를 붙이지 않고 물러서는 짧은 한마디와 끝인사"));
+  assert.equal(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("가장 센 압박"), false);
+  assert.ok(HOSTILE_PARTICIPANT.test("그런 거 필요 없어요."), "h3vn 판 b3 재현");
+});

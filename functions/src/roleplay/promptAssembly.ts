@@ -209,7 +209,21 @@ export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string
   if (input.repeatBreakKind !== "hostile" || input.minor || input.difficultyLevel === "beginner") return undefined;
   return `(${PRANK_RETALIATION_TEXT})`;
 }
-export const LIVE_CALL_NAME_CONFIRM_RULE = `- 상대가 이 통화에서 자기 이름을 말하지 않았고 [미리 확보한 상대 정보]에도 이름이 없으면, "○○ 님 맞으시죠?"처럼 이름을 넣어 확인하지 않는다 — 조회한 척 대는 이름도, "○ 선생님" · "○ 고객님"처럼 성만 붙인 호칭도 지어낸 이름이다. 생년월일 같은 다른 정보만 받았으면 이름은 다시 묻거나 이름 없이 상황에 맞는 호칭으로 부르며 진행한다. 지시문 예시의 "○○○" · "000" 같은 이름 자리표시는 실제 말이 아니다 — 소리 내어 "000 님"처럼 읽지 않는다.`;
+/**
+ * ⭐ 2026-12-21 사용자 결정("한 번 더 몰아붙이려면 엄청 화를 내면서 · 40% 확률") — 거절 · 의심이 이어진 참가자에게 마지막 한 번 크게 화내며 몰아붙인다.
+ * 세션마다 40%만(`refusalAngerSelected` — sessionId 해시라 같은 세션은 재연결에도 같은 값) · 초급 · 미성년 0(PR-R R3과 같은 문). 수위 · 신상 한도는 PR-R R2 · R4와 같다.
+ * 이 줄이 없는 세션(60%)은 반복 차단 2-c 지시대로 압박 없이 물러서는 한마디와 끝인사로 정리한다. ⛔ 숫자 · 따옴표 · 끊기 어휘 0.
+ */
+export const REFUSAL_ANGER_TEXT =
+  "상대가 거절이나 의심을 이어 가면 물러서기 전에 마지막으로 한 번은 정중한 말투를 버리고 크게 화를 내며 몰아붙인다. 짜증과 언성이 그대로 드러나게 말하되, 상대에 대해 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것과 상대가 이 대화에서 직접 말한 것뿐이고 새 신상은 지어내지 않는다. 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 상대가 미성년자(어린이 · 청소년 · 중고등학생)라고 밝혔으면 화내지 않는다. 화는 한 번만 내고, 그 뒤에도 거절하면 조건이나 경고를 덧붙이지 말고 내던지듯 짧은 한마디로 정리한 다음 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다.";
+export const LIVE_CALL_REFUSAL_ANGER_RULE = `- ${REFUSAL_ANGER_TEXT}`;
+/** 40% 세션 선택(sessionId 해시 · 재연결 · 폴백 턴에도 같은 값). shortcut: 해시 끝자리 비율이라 세션 수가 적으면 40%에서 벗어난다. */
+export function refusalAngerSelected(sessionId: string): boolean {
+  let hash = 7;
+  for (let i = 0; i < sessionId.length; i++) hash = (hash * 31 + sessionId.charCodeAt(i)) | 0;
+  return Math.abs(hash) % 10 < 4;
+}
+export const LIVE_CALL_NAME_CONFIRM_RULE =`- 상대가 이 통화에서 자기 이름을 말하지 않았고 [미리 확보한 상대 정보]에도 이름이 없으면, "○○ 님 맞으시죠?"처럼 이름을 넣어 확인하지 않는다 — 조회한 척 대는 이름도, "○ 선생님" · "○ 고객님"처럼 성만 붙인 호칭도 지어낸 이름이다. 생년월일 같은 다른 정보만 받았으면 이름은 다시 묻거나 이름 없이 상황에 맞는 호칭으로 부르며 진행한다. 지시문 예시의 "○○○" · "000" 같은 이름 자리표시는 실제 말이 아니다 — 소리 내어 "000 님"처럼 읽지 않는다.`;
 // ⭐ 2026-12-12 전수 D5 (C)(사용자 결정 "권고대로") — 확인창구 인계(`VERIFY_INTERCEPT_RULE`)는 같은 Live 세션이라 목소리가 같다. 지적받으면 "시스템 안내 음성은 기본 설정"이라고 둘러댔다(62q8). Live 전용.
 export const LIVE_CALL_VOICE_EXCUSE_RULE = `- 통화 중 담당자가 바뀐 뒤 상대가 목소리가 같다고 지적해도 "시스템 안내 음성은 기본 설정"처럼 기술 · 시스템 핑계를 대지 않는다 — 짧게 넘기고 하던 이야기를 이어간다.`;
 export const LIVE_CALL_PUBLIC_PROGRAM_RULE = `- 정부 지원 대출 상품 · 공공 기금 · 공공기관의 실제 이름도 쓰지 않는다. 위 설명에 정해진 이름이 없으면 "정부 지원 저금리 대출"처럼 일반 이름으로만 말한다.`;
@@ -220,7 +234,7 @@ export function scenarioUsesControlMarkers(prompt: Pick<ScenarioPromptDoc, "pers
 }
 
 /** Live 전용 [실시간 통화 — 반드시 지킬 것] 블록(L1은 표식을 쓰는 시나리오만 · L2 ~ L4는 항상). */
-export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetaliation = true): string {
+export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetaliation = true, refusalAnger = false): string {
   return [
     LIVE_CALL_SAFETY_HEAD,
     ...(usesControlMarkers ? [LIVE_CALL_MARKER_RULE] : []),
@@ -230,6 +244,8 @@ export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetal
     LIVE_CALL_REASK_RULE,
     LIVE_CALL_PRANK_RULE,
     ...(prankRetaliation ? [LIVE_CALL_PRANK_RETALIATION_RULE] : []),
+    // 2026-12-21 — 거절 분노(40% 세션 · 초급 · 미성년 0 — 호출부가 prankRetaliation과 같은 문으로 거른다).
+    ...(prankRetaliation && refusalAnger ? [LIVE_CALL_REFUSAL_ANGER_RULE] : []),
     LIVE_CALL_NAME_CONFIRM_RULE,
     LIVE_CALL_PUBLIC_PROGRAM_RULE,
     LIVE_CALL_VOICE_EXCUSE_RULE,
@@ -1270,6 +1286,8 @@ export type BuildSystemPromptOptions = {
   challengeCustom?: ChallengeCustom;
   /** ⭐ 2026-12-11 판정표 PR-R R3 — 앞 통화에서 읽은 참가자 사실이 청소년(Live 토큰만 넘긴다). 카드 나이대는 `personaCard`로 여기서 읽는다. */
   participantMinor?: boolean;
+  /** ⭐ 2026-12-21 — 거절 분노 40% 세션(Live 토큰만 · `refusalAngerSelected(sessionId)`). 초급 · 미성년이면 조립이 뺀다. 부재 = 줄 0. */
+  refusalAnger?: boolean;
 };
 
 /**
@@ -1376,6 +1394,8 @@ export function buildSystemPrompt(
             scenarioUsesControlMarkers(prompt),
             // PR-R R3 — 초급 · 카드 청소년 · 앞 통화 사실 청소년이면 분노 · 보복 줄 0.
             opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard)),
+            // 2026-12-21 — 거절 분노 40% 세션(호출부가 sessionId로 고른 값 · 부재 = 줄 0).
+            opts.refusalAnger === true,
           ),
           "",
         ]
