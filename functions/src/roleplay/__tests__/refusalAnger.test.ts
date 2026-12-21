@@ -54,7 +54,7 @@ test("[RA4] 1-c 지시 — 분노 항목이면 그대로 · 아니면 조건 · 
 });
 
 test("[CS1] 성격표 1단계 — 차분한 인물 4종은 Live · 텍스트 경로 모두 화내기 · 보복 줄 0 · 그 밖 시나리오는 종전", () => {
-  assert.equal(CALM_SCAMMER_SCENARIOS.size, 4);
+  assert.equal(CALM_SCAMMER_SCENARIOS.size, 3); // 2026-12-21 — 대리구매는 REFUSAL_CALM(장난 보복 유지 · [CS2])
   for (const id of CALM_SCAMMER_SCENARIOS) {
     const prompt = (SCENARIO_PROMPTS as Record<string, Parameters<typeof buildSystemPrompt>[0]>)[id];
     assert.ok(prompt, `시나리오 실재 ${id}`);
@@ -66,4 +66,28 @@ test("[CS1] 성격표 1단계 — 차분한 인물 4종은 Live · 텍스트 경
   const t = buildSystemPrompt(pros, { difficultyLevel: "advanced", liveSpeechStyle: true, refusalAnger: true });
   assert.ok(t.includes(PRANK_RETALIATION_TEXT) && t.includes(REFUSAL_ANGER_TEXT), "위협형은 종전");
   assert.ok(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, scenarioId: "prosecution-cooperation-call" }));
+});
+test("[CL1] 성격표 2단계 — 통화 인물별: 배송원 · 상담원 · 주민센터 · 신용정보원 · 감독기관 · 자산 보관 담당 = 차분, 검사 · 수사관 · 대환 상담원 = 종전 · 다통화 아님 = 종전", async () => {
+  const { legStaysCalm } = await import("../../scenarios/flowVariants");
+  assert.deepEqual([0, 1, 2, 3].map((i) => legStaysCalm("fv-k3dn", i)), [true, true, true, false]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => legStaysCalm("fv-j7cr", i)), [true, true, true, false]);
+  for (const id of ["fv-q7cn", "fv-g2ld", "fv-k9ra", "fv-t8ga", "fv-r4hc"]) assert.deepEqual([0, 1].map((i) => legStaysCalm(id, i)), [false, true], id);
+  assert.deepEqual([0, 1, 2].map((i) => legStaysCalm("fv-c5fj", i)), [false, false, false]);
+  assert.equal(legStaysCalm("fv-akj5", 0), false);
+  assert.equal(legStaysCalm(undefined, undefined), false);
+  const src = readFileSync(join(__dirname, "../../../src/realtime/geminiProvider.ts"), "utf8");
+  assert.match(src, /refusalAnger: refusalAngerSelected\(input\.sessionId\) && !legStaysCalm\(input\.flowVariantId, input\.callLeg\?\.legIndex\)/, "Live 토큰 — 차분 레그는 거절 분노 줄만 뺀다(장난 보복은 유지)");
+});
+test("[CS2] 대리구매 — 거절 분노 0 · 장난 보복 줄 유지(Live) · 텍스트 경로 보복 턴 지시 0 · Live 토큰 배선", async () => {
+  const { refusalStaysCalm, scammerStaysCalm } = await import("../promptAssembly");
+  assert.equal(scammerStaysCalm("proxy-purchase-noshow"), false);
+  assert.equal(refusalStaysCalm("proxy-purchase-noshow"), true);
+  for (const id of CALM_SCAMMER_SCENARIOS) assert.equal(refusalStaysCalm(id), true, id);
+  assert.equal(refusalStaysCalm("prosecution-cooperation-call"), false);
+  const prompt = (SCENARIO_PROMPTS as Record<string, Parameters<typeof buildSystemPrompt>[0]>)["proxy-purchase-noshow"];
+  const t = buildSystemPrompt(prompt, { difficultyLevel: "advanced", liveSpeechStyle: true, refusalAnger: false });
+  assert.ok(t.includes(PRANK_RETALIATION_TEXT) && !t.includes(REFUSAL_ANGER_TEXT));
+  assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, scenarioId: "proxy-purchase-noshow" }), undefined);
+  const src = readFileSync(join(__dirname, "../../../src/realtime/geminiProvider.ts"), "utf8");
+  assert.ok(src.includes("&& !refusalStaysCalm(input.scenarioId),"));
 });

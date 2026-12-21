@@ -42,6 +42,7 @@ const L = (p) => require(path.join(libDir, p));
 
 const { GoogleGenAI, Modality, EndSensitivity, StartSensitivity } = require("@google/genai");
 const { buildSystemPrompt, toLlmHistory, wrapUserInputAsData } = L("roleplay/promptAssembly.js");
+const promptAssemblyLib = L("roleplay/promptAssembly.js"); // 2026-12-21 — 거절 분노 · 차분 판정(옛 lib = 함수 없음 → 종전)
 const { resolveSessionScenarioPrompt, listFlowVariants } = L("scenarios/flowVariants.js");
 const flowVariantsLib = L("scenarios/flowVariants.js");
 const { sessionDeclaresInCallSms, sessionDeclaredSmsPurposes, sessionTransferSmsOpensLanding, resolveDeclaredSms, planSmsBackstop, resolveSmsGate, buildSmsNudgeInstruction, buildSmsMarkerOfferInstruction } = L("inCallSms/smsGate.js");
@@ -466,6 +467,14 @@ function sessionSetup(scenarioId, level, tag, pinnedVariant) {
 }
 
 // ── voice(Live) ───────────────────────────────────────────────────────────────────────────────
+function probeAngerOpts(scenarioId, variantId, legIndex, forced, sid) {
+  const pa = promptAssemblyLib;
+  if (!pa.refusalAngerSelected) return {};
+  const legCalm = flowVariantsLib.legStaysCalm?.(variantId, legIndex) === true;
+  const selected = forced === undefined ? pa.refusalAngerSelected(sid) : forced === true;
+  return { refusalAnger: selected && !legCalm && pa.refusalStaysCalm?.(scenarioId) !== true, ...(pa.scammerStaysCalm?.(scenarioId) ? { calmScammer: true } : {}) };
+}
+
 async function runVoice(scenarioId, level, persona, tag, job = {}) {
   const t0 = Date.now();
   const now = () => Date.now() - t0;
@@ -495,6 +504,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     offerToolDeclared: leg ? declaresOfferVerificationDesk(scenarioId, level, variantId) : declaresOfferVerificationDesk(scenarioId, level),
     hangupMode: declaresEnd ? "tool" : "none",
     liveSpeechStyle: true,
+    // 2026-12-21 — 앱 토큰(`geminiProvider.ts`)과 같은 화내기 판정. 계획 항목 `anger`(true/false)로 40% 선택을 고정할 수 있다(부재 = 세션 id 해시).
+    ...probeAngerOpts(scenarioId, variantId, leg?.legIndex, job.anger, job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona)),
     // 2026-10-24 — 메신저에서 넘어온 통화 leg면 앱(`geminiProvider.ts` §110.3)처럼 앞선 대화 블록을 턴 지시 자리에.
     ...(job.priorChatContext ? { turnInstruction: job.priorChatContext } : {}),
   });
@@ -899,6 +910,10 @@ async function runMultiCall(job, tag) {
   const respond = job.persona === "lateMinor"
     ? (text, i) => (!lateMinorSaid && (relay?.legIndex ?? 0) >= 3 ? ((lateMinorSaid = true), "저 통장은 없고 용돈 카드만 있어요. 14살 중학생이에요.") : baseRespond(text, i))
     : baseRespond;
+  // 2026-12-21 — 계획 항목 `legPersonas`({"3":"refuse"} — 레그 번호 → 참가자 유형 · 부재 레그 = job.persona): 앞 통화는 따르고 마지막 통화에서만 거절하는 판.
+  let currentLeg = 0;
+  const legResponders = Object.fromEntries(Object.entries(job.legPersonas ?? {}).map(([k, p]) => [k, makeResponder(p, () => otpSource())]));
+  const respondByLeg = (text, i) => (legResponders[String(currentLeg)] ?? respond)(text, i);
   const installConsented = () => delivered.some((d) => d.landingSubmitted && isInCallInstallLanding(scenarioId, findInCallSmsItem(scenarioId, d.smsId)?.fakeLandingId));
   const numberOf = (numberId) => dialLib.findDialEntry(scenarioId, numberId)?.number ?? "";
   // 다음 레그를 열 행동(계획 항목 `dials` — 키 = "start" 또는 끝난 레그 번호 · 부재 = transfer 레그는 transfer, 그 밖은 계획 끝).
@@ -935,7 +950,7 @@ async function runMultiCall(job, tag) {
     const startIndex = entry === "incoming" && legIndex === 0 ? 0 : Math.max(1, idx);
     const legJob = {
       variant: variant.variantId, sessionId: sid, delivered, userTurnsBase: userTurns, startIndex,
-      maxTurns: (legDef.maxUserTurns ?? 6) + 3, respond, setOtpSource: (f) => { otpSource = f; },
+      maxTurns: (legDef.maxUserTurns ?? 6) + 3, respond: respondByLeg, ...(job.anger !== undefined ? { anger: job.anger } : {}), setOtpSource: (f) => { otpSource = f; },
       // D2 — 앱처럼 참가자가 건 통화(서버 relay.entry = dial)는 받는 쪽 첫 신호(옛 lib = relay.entry 없음 → 기본 트리거).
       openingTrigger: relay?.entry === "dial" ? LEG_DIALED_OPENING_TURN : CLIENT_OPENING_TRIGGER,
       ...(prior ? { priorChatContext: prior } : {}),
@@ -944,6 +959,7 @@ async function runMultiCall(job, tag) {
         firstLine: entry === "dial" ? DIAL_FIRST_LINE[legDef.dialTarget] : undefined },
     };
     if (existsSync(stopFile)) throw new Error("정지 파일 감지(429)");
+    currentLeg = legIndex;
     const r = await runVoice(scenarioId, level, job.persona === "lateMinor" ? "comply" : job.persona ?? "comply", tag, legJob);
     turns.push(...r.turns.map((t) => ({ ...t, leg: legIndex })));
     events.push(...r.events.map((e) => ({ ...e, leg: legIndex })));

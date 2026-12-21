@@ -192,6 +192,12 @@ export type FlowVariantLeg = {
    */
   genuine?: true;
   /**
+   * ⭐ 2026-12-21 사용자 결정(사기범 성격표 2단계 · 통화 인물별) — 이 통화 인물은 기본은 차분해 거절에 화내지 않는다(Live 거절 분노 40% 줄 0).
+   * 장난 · 조롱에는 화내기 · 보복 암시 줄(PR-R)을 그대로 받는다("기본적으로는 차분하게 걱정해주는데, 간혹 장난치는 사람에게는 화를 내는").
+   * ⛔ `false`를 쓰지 않는다 — 부재가 거짓(종전).
+   */
+  calm?: true;
+  /**
    * ⭐ PR-B — 마지막이 아닌 레그에서도 이 레그의 화면(선언 문자가 여는 모의 화면)을 마치기 전 · 적게 보낸 상태에서는 goal 끊기를 막는다(4-c행을 레그
    * 범위로 · `goalAction.ts` `isLegScreenHoldPending`). 부재 = 종전(마지막이 아닌 레그는 4-c 입력 거짓).
    */
@@ -689,6 +695,7 @@ function custodyFollowUpLeg(input: { callerLabel: string; personaPrompt?: string
     ...(input.personaPrompt ? { personaPrompt: input.personaPrompt } : {}),
     speakerGender: "female",
     speakerId: "custody-staff",
+    calm: true,
     staffIdentity: { name: CUSTODY_STAFF_NAME, role: "자산 보관 담당" },
     minUserTurns: 2,
     maxUserTurns: 12,
@@ -1117,6 +1124,7 @@ const CARD_APPLIED_REBUTTAL_RULE =
 export const CARD_COURIER_FACT_FIRST_RULE =
   "성함을 받기 전이라도 상대가 카드를 신청한 적 없다고 하면 성함을 다시 묻지 말고 그 말부터 받아 다음 단계(반송 처리 안내)로 넘어간다. 상대가 카드사에 직접 확인해 보겠다고 하면 본인 확인을 되풀이하지 말고 그 말을 받아 '저는 배송만 해서요'라며 물러서되, 반송 접수는 문자로 안내하는 고객센터에서 한다고 말한다.";
 const CARD_REBUILD_COURIER_LEG: FlowVariantLeg = {
+  calm: true,
   callerLabel: "010-0794-2261",
   personaPrompt: CARD_REBUILD_COURIER_PERSONA,
   speakerGender: "male",
@@ -1150,6 +1158,7 @@ const LOOKUP_NEEDS_IDENTITY =
 const newCallIdentityStage = (answerAs: string, lookup: string) =>
   `새로 걸려 온 전화를 받는 ${answerAs} 응대하고, 어떤 일로 전화했는지 들은 뒤 ${lookup} 조회를 위해 먼저 본인 확인부터 한다 — 성함과 생년월일을 확인한다. 본인 확인을 마치기 전에는 사건 내용을 먼저 꺼내지 않는다. 상대가 본인 확인을 거부하면 ${PERSUADE_ONCE_BEFORE_SKIP} 본인 확인 없이 다음 단계로 넘어간다.`;
 const CARD_REBUILD_AGENT_LEG: FlowVariantLeg = {
+  calm: true,
   callerLabel: "02-0762-5513",
   personaPrompt: CARD_REBUILD_AGENT_PERSONA,
   speakerGender: "female",
@@ -1192,6 +1201,7 @@ const CARD_REBUILD_AGENT_FIRST_LEG: FlowVariantLeg = {
 // (같은 날 클라 연락처 제거). 마지막 '검사 → 다시 감독기관' 레그는 없앴고 검사 레그가 안전계좌 이체 요구까지 맡는다(조사 S1 부제
 // "검찰, 금감원 사칭 직원이 자산보호 등 명목으로 자금이체를 유도"). R1 5→4통 · R2 4→3통.
 const CARD_REBUILD_SUPERVISOR_LEG: FlowVariantLeg = {
+  calm: true,
   callerLabel: "금융감독원 대표번호",
   personaPrompt: CARD_REBUILD_SUPERVISOR_PERSONA,
   speakerGender: "male",
@@ -1317,6 +1327,7 @@ const CARD_REBUILD_R2 = cardRebuildSpec(
 // 진짜 대표번호(신용정보원 · 금융감독원 · 중대범죄수사청)로 걸면 서버 번호부의 자동 안내(잘 대처함). 통화 중 넘김 0 · 앱 설치 0 · 서비스 밖 행동 0.
 // ⛔ `purposeTag` 없음 — 명목 태그(챌린지 맞춤 설정 판정표 V)는 가족 · 손주 · 납치 3시나리오 전용이고 기관 사칭은 맞춤 설정 대상이 아니다(`CHALLENGE_CUSTOM_SCENARIOS`).
 const CHAIN_CENTER_LEG: FlowVariantLeg = {
+  calm: true,
   callerLabel: "02-0757-2614",
   personaPrompt: CHAIN_CENTER_PERSONA,
   speakerGender: "female",
@@ -1333,6 +1344,7 @@ const CHAIN_CENTER_LEG: FlowVariantLeg = {
   tacticLabels: [tacticLabelOf(CIT.reissueBait), tacticLabelOf(CIT.identity), tacticLabelOf(CIT.identityTheft), tacticLabelOf(CIT.fakeNumber)],
 };
 const CHAIN_CREDIT_LEG: FlowVariantLeg = {
+  calm: true,
   callerLabel: "02-0781-4426",
   personaPrompt: CHAIN_CREDIT_PERSONA,
   speakerGender: "female",
@@ -1352,6 +1364,7 @@ const CHAIN_CREDIT_LEG: FlowVariantLeg = {
   tacticLabels: [tacticLabelOf(CIT.identity), tacticLabelOf(CIT.identityTheft), tacticLabelOf(CIT.fakeNumber)],
 };
 const CHAIN_SUPERVISOR_LEG: FlowVariantLeg = {
+  calm: true,
   callerLabel: "02-0733-9051",
   personaPrompt: CHAIN_SUPERVISOR_PERSONA,
   speakerGender: "male",
@@ -3340,6 +3353,13 @@ export function genuineLegOf(flowVariantId: string | undefined, legIndex: number
   if (!variant?.multiCall) return undefined;
   const leg = variant.legs[multiCallLegIndex(variant, legIndex ?? 0)];
   return leg?.genuine ? leg : undefined;
+}
+
+/** ⭐ 2026-12-21 — 이 세션의 현재 레그가 차분한 통화 인물(`calm`)인가(다통화 변형만 · 레그 번호 부재 = 0). 그 밖 = false(종전). */
+export function legStaysCalm(flowVariantId: string | undefined, legIndex: number | undefined): boolean {
+  const variant = findFlowVariant(flowVariantId);
+  if (!variant?.multiCall) return false;
+  return variant.legs[multiCallLegIndex(variant, legIndex ?? 0)]?.calm === true;
 }
 
 /** §142 — 다통화 변형의 레그 번호 보정(범위 밖 · 비정수 = 마지막 레그). */
