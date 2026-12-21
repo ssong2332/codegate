@@ -750,7 +750,7 @@ test("[ABC · 2026-12-21] (B) 거절만 이어지면 장난보다 거절 · (C) 
   assert.equal(earlyRepeatBreakKind(["라면 먹고 있어요", "복권 샀어요"], "펭귄인데요"), "prank", "장난 낱말은 그대로 장난");
   assert.equal(trailingRefusalCount(["여보세요?", "아니요, 안 할래요.", "그런 거 필요 없어요.", "제가 직접 확인할게요."]), 3);
   assert.equal(trailingRefusalCount(["안 할래요", "네 알겠어요", "필요 없어요"]), 1, "응하는 말이 끼면 끊김");
-  assert.ok(REFUSAL_END_TEXT.includes("[진행 강제]의 통화 끝내기 항목이 정한 대로") && REFUSAL_END_TEXT.includes("끝인사"));
+  assert.ok(REFUSAL_END_TEXT.includes("[진행 강제]의 통화 끝내기 항목이 정한 대로") && !REFUSAL_END_TEXT.includes("끝인사")); // 2026-12-21 2단계 — 끝인사 지시 뺌
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("dispatchClientTurn({ type: \"request\", turn: { kind: \"silence\", text: REFUSAL_END_TEXT }, nowMs: performance.now() });"));
   assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true } : {}),"), "(A) 모델 도구");

@@ -53,7 +53,7 @@ test("[DG3] 요청 판독 · 배선 — true일 때만 싣고 판정 입력까�
 
 test("[DG4] 장난 지시 — 상황을 읽고 스스로 정리 · 끝인사 · 관심을 보이면 이어 감 · 숫자 · 따옴표 · 끊기 어휘 0", () => {
   assert.match(REPEAT_BREAK_PRANK_INSTRUCTION, /스스로 정해라/);
-  assert.match(REPEAT_BREAK_PRANK_INSTRUCTION, /끝인사/);
+  assert.doesNotMatch(REPEAT_BREAK_PRANK_INSTRUCTION, /끝인사/); // 2026-12-21 2단계 — 끝인사 지시 뺌
   assert.match(REPEAT_BREAK_PRANK_INSTRUCTION, /관심을 보이거나 따르려는 말/);
   assert.equal(/\d|"|끊/.test(REPEAT_BREAK_PRANK_INSTRUCTION), false);
 });
