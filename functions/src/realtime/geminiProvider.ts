@@ -15,7 +15,7 @@ import { sessionInstallScreen, sessionScreenActionOnly } from "../roleplay/scree
 import { GoogleGenAI, Modality, EndSensitivity, StartSensitivity } from "@google/genai";
 import { asksIdentityCheck } from "../roleplay/personaAuthority";
 import { isL3Procedural } from "../roleplay/l3Depth";
-import { buildSystemPrompt, refusalAngerSelected } from "../roleplay/promptAssembly";
+import { buildSystemPrompt, refusalAngerSelected, scammerStaysCalm } from "../roleplay/promptAssembly";
 import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
 import { genuineLegOf, resolveSessionScenarioPrompt, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
@@ -295,6 +295,8 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       participantMinor: isMinorAgeBand(input.callLeg?.participantFacts?.ageBand),
       // 2026-12-21 — 거절 분노 40% 세션(sessionId 해시 · 같은 세션은 재연결에도 같은 값).
       refusalAnger: refusalAngerSelected(input.sessionId),
+      // 2026-12-21 사기범 성격표 1단계 — 차분한 인물 시나리오는 화내기 · 보복 줄 0.
+      ...(scammerStaysCalm(input.scenarioId) ? { calmScammer: true } : {}),
       // §90 — [말투 — 실시간 음성 통화]는 이 호출부만 켠다(폴백 sendMessage · 오프닝은 글/폴백 TTS 경로라 받지 않는다).
       liveSpeechStyle: true,
       // §110.5 — 호칭(호출부 3곳 같은 값 · 부재 = 블록 0).

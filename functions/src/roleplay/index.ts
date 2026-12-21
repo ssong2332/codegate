@@ -843,6 +843,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     const prankRetaliationInstruction = prankRetaliationTurnInstruction({
       repeatBreakKind,
       difficultyLevel,
+      scenarioId: session.scenarioId,
       minor:
         participantSaidMinor(participantTexts, { nowYear: new Date().getFullYear(), prevScammerTexts: participantPrevScammer }) ||
         isMinorAgeBand(ageBandFromCard(session.personaCard?.items)) ||
