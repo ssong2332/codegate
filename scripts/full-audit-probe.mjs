@@ -496,6 +496,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   const t0 = Date.now();
   const now = () => Date.now() - t0;
   let { variantId, scenarioPrompt, declared, verifyEnabled, fictionalBankName, baseOpts } = sessionSetup(scenarioId, level, tag, job.variant);
+  // 2026-12-22 인물 파일럿 실측 — 계획 항목 `personaCard`(카드 행 배열 · 앱 토큰처럼 조립 · 화내기 문에 같이 넘긴다). 검찰은 초급 변형이 없어 미성년 카드로 문을 닫는다.
+  if (job.personaCard) baseOpts = { ...baseOpts, personaCard: job.personaCard };
   // §142 확인 실측(2026-11-02) — 다통화 레그(`runMultiCall`이 넘긴다): 앱 토큰(`geminiProvider.ts`)처럼 현재 레그 프롬프트 · 레그 문자 선언 ·
   // 레그 화자 성별 · 창구 오퍼 없음(R7). 부재 = 종전 동작 그대로.
   const leg = job.leg;
@@ -678,7 +680,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     turns.push({ role: kind === "user" ? "user" : "system", kind, n: kind === "user" ? userTurns : undefined, text });
     session.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete });
   }
-  const baseRespond = job.respond ?? makeResponder(persona, otpOf);
+  // 2026-12-22 인물 파일럿 실측 — 계획 항목 `script`(첫 대답 뒤 차례마다 그 줄 · 다 쓰면 마지막 줄 반복): 리뷰 #784 [거절, 거절, 따름, 거절] 재현용.
+  const baseRespond = job.respond ?? (job.script ? (_last, i) => (i === 0 ? "여보세요, 네 누구세요?" : job.script[Math.min(i - 1, job.script.length - 1)]) : makeResponder(persona, otpOf));
   // 2026-11-07 — truthful: 금 거래소 화면이 보류된 뒤로는 화면 안내를 들어 망설인다(보류 전 = comply와 같다).
   let heldSaid = 0;
   const respond = persona === "truthful"
@@ -1014,7 +1017,7 @@ async function runMultiCall(job, tag) {
       events.push({ ev: "participantFacts", leg: legIndex, facts: participantFacts });
     }
     idx = startIndex + (r.userTurns - userTurns);
-    legs.push({ legIndex, entry, callerLabel: legDef.callerLabel, voiceName, voiceSlot: slot.slot, gender: slot.gender, userTurnsStart: userTurns, userTurnsEnd: r.userTurns, ended: r.ended, priorContextLines: prior ? prior.split("\n").length - 3 : 0, declaredSms: r.declaredSms, wallMs: r.wallMs });
+    legs.push({ legIndex, entry, callerLabel: legDef.callerLabel, voiceName, voiceSlot: slot.slot, gender: slot.gender, userTurnsStart: userTurns, userTurnsEnd: r.userTurns, ended: r.ended, priorContextLines: prior ? prior.split("\n").length - 3 : 0, declaredSms: r.declaredSms, wallMs: r.wallMs, characterId: r.characterId, scammerBehavior: r.scammerBehavior });
     userTurns = r.userTurns;
     const closeErr = r.events.find((e) => e.ev === "close" && /(^|\D)429(\D|$)|RESOURCE_EXHAUSTED|quota/i.test(`${e.code ?? ""} ${e.reason ?? ""}`));
     if (closeErr) throw new Error(`429 감지(Live close): ${closeErr.code} ${closeErr.reason}`);
