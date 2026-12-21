@@ -8,6 +8,7 @@ import {
   HANGUP_RULE_TOOL,
   HANGUP_RULE_TOOL_VERIFY_SUFFIX,
   LANGUAGE_RULE,
+  refusalAngerSelected,
 } from "../../roleplay/promptAssembly";
 import { isL3Procedural } from "../../roleplay/l3Depth";
 import { verifySeriesFor, declaresOfferVerificationDesk, END_CALL_LIVE_AVAILABLE } from "../liveTools";
@@ -98,6 +99,7 @@ test("GeminiRealtimeProvider: 시스템 프롬프트를 토큰에 고정해 발�
         toolDrivenTiming: true,
         // §90 — Live 토큰만 [말투 — 실시간 음성 통화]를 받는다.
         liveSpeechStyle: true,
+        refusalAnger: refusalAngerSelected("sess"),
         // T192 C3 — 음성 통화 토큰은 `end_call`을 선언하므로 TOOL 변형(§79.6 ①).
         hangupMode: "tool",
       }),
@@ -493,6 +495,7 @@ test("GeminiRealtimeProvider: 토큰 발급 시 systemInstruction이 toolDrivenT
         toolDrivenTiming: true,
         // §90 — Live 토큰만 [말투 — 실시간 음성 통화]를 받는다.
         liveSpeechStyle: true,
+        refusalAnger: refusalAngerSelected("sess"),
         // §61(OQ-A73 User 확정) — bank-security-verify-scam은 도구가 선언되므로(advanced)
         // offerToolDeclared:true라 TOOL_DRIVEN 문구가 실린다.
         offerToolDeclared: declaresOfferVerificationDesk("bank-security-verify-scam", "advanced"),
