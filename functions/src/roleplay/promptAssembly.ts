@@ -211,7 +211,6 @@ export const LIVE_CALL_PRANK_RETALIATION_RULE = `- ${PRANK_RETALIATION_TEXT}`;
  * - bank-security-verify-scam: 확인을 권하는 인물 설계(파일 머리 주석) — 화내면 설계와 모순(실제 사례 근거 아님 · 인물 정합).
  */
 export const CALM_SCAMMER_SCENARIOS: ReadonlySet<string> = new Set([
-  "proxy-purchase-noshow",
   "family-accident-deepvoice",
   "grandchild-impersonation",
   "bank-security-verify-scam",
@@ -219,10 +218,19 @@ export const CALM_SCAMMER_SCENARIOS: ReadonlySet<string> = new Set([
 export function scammerStaysCalm(scenarioId: string | undefined): boolean {
   return scenarioId !== undefined && CALM_SCAMMER_SCENARIOS.has(scenarioId);
 }
+/**
+ * ⭐ 2026-12-21 사용자 결정("판정대로 가고") — 거절에는 화내지 않지만 장난 · 조롱에는 화내기 · 보복 암시 줄(PR-R)을 받는 시나리오(기본 차분 · 장난에는 화냄).
+ * - proxy-purchase-noshow: 정중한 거절에는 연락을 끊는다(조사 문서 17행) · 조롱 반응은 근거 없음(Codex 의견 · 추정).
+ */
+export const REFUSAL_CALM_SCENARIOS: ReadonlySet<string> = new Set(["proxy-purchase-noshow"]);
+/** 거절 분노 줄을 넣지 않는 시나리오(차분 4 − 대리구매 + 거절만 차분 1). */
+export function refusalStaysCalm(scenarioId: string | undefined): boolean {
+  return scammerStaysCalm(scenarioId) || (scenarioId !== undefined && REFUSAL_CALM_SCENARIOS.has(scenarioId));
+}
 
 /** R1 · R3 텍스트 경로(sendMessage) — 반복 차단 1-c(`hostile`)가 서버의 장난 · 적대 판정이다. 그 턴에만 · 성인 · 초급 아님 · 차분한 인물 시나리오 아님. */
 export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string | null; difficultyLevel: DifficultyLevel | undefined; minor: boolean; scenarioId?: string }): string | undefined {
-  if (input.repeatBreakKind !== "hostile" || input.minor || input.difficultyLevel === "beginner" || scammerStaysCalm(input.scenarioId)) return undefined;
+  if (input.repeatBreakKind !== "hostile" || input.minor || input.difficultyLevel === "beginner" || refusalStaysCalm(input.scenarioId)) return undefined; // 텍스트 경로 1-c는 거절 · 장난을 한 종류로 본다 ⇒ 거절 차분 시나리오도 0
   return `(${PRANK_RETALIATION_TEXT})`;
 }
 /**

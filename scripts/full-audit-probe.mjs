@@ -472,7 +472,7 @@ function probeAngerOpts(scenarioId, variantId, legIndex, forced, sid) {
   if (!pa.refusalAngerSelected) return {};
   const legCalm = flowVariantsLib.legStaysCalm?.(variantId, legIndex) === true;
   const selected = forced === undefined ? pa.refusalAngerSelected(sid) : forced === true;
-  return { refusalAnger: selected && !legCalm, ...(pa.scammerStaysCalm?.(scenarioId) ? { calmScammer: true } : {}) };
+  return { refusalAnger: selected && !legCalm && pa.refusalStaysCalm?.(scenarioId) !== true, ...(pa.scammerStaysCalm?.(scenarioId) ? { calmScammer: true } : {}) };
 }
 
 async function runVoice(scenarioId, level, persona, tag, job = {}) {
