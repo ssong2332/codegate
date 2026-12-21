@@ -103,6 +103,11 @@ import {
   REFUSAL_END_TEXT,
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
+  CHARACTER_END_TEXT,
+  characterForcesEnd,
+  characterTurnText,
+  decideCharacterTurn,
+  type CharacterTurn,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
   decideLiveRepeatBreak,
@@ -1369,6 +1374,8 @@ export default function GeminiVoiceSession({
     // ⭐ §104(전수 검수 2차 F4 · F11) — 직전 두 사기범 턴이 대기 말 · 같은 인적사항 요구 · 거의 같은 말이면 맥락 1줄(`turnComplete:false`).
     // 위 넛지는 참가자가 침묵할 때만 나가므로, 참가자가 말하는 사이사이 반복되는 "대기해 주십시오"는 이 판정이 맡는다(판정표 `stallRecovery.ts` §4).
     let previousScammerTurnText: string | undefined;
+    // 2026-12-22 사기범 인물 파일럿 — 서버 자격 응답의 인물 행동 값(부재 = 종전 판정).
+    const scammerBehavior = credentials.scammerBehavior;
     // 2-c(적대 지속) — 직전 판정 때 넘겨받은 참가자 발화(그 앞 참가자 발화로 쓴다).
     let previousParticipantText: string | undefined;
     let olderParticipantText: string | undefined;
@@ -1388,9 +1395,31 @@ export default function GeminiVoiceSession({
       });
       previousScammerTurnText = scammerText;
       if (participantText.trim()) {
+        callParticipantTexts = [...callParticipantTexts, participantText];
         if (olderParticipantText) earlierParticipantTexts = [...earlierParticipantTexts, olderParticipantText].slice(-2);
         olderParticipantText = previousParticipantText;
         previousParticipantText = participantText;
+      }
+      // 2026-12-22 사기범 인물 파일럿(판정표 C) — 인물 행동 값이 있는 통화는 2-b′ · 2-c 주입과 (C) 끝내기 차례를 인물 판정이 대신한다(2-b 자금 소진 · 그 밖 행은 종전).
+      if (scammerBehavior && kind !== "exhausted") {
+        const answered = participantText.trim().length > 0 && !handlersRef.current.isHangupLatched();
+        if (answered && !refusalEndSent && characterForcesEnd(callParticipantTexts, scammerBehavior)) {
+          refusalEndSent = true; // C6 — 통화당 1회 새 차례
+          earlyCharacterTurnSent = null;
+          dispatchClientTurn({ type: "request", turn: { kind: "silence", text: CHARACTER_END_TEXT[scammerBehavior.closing] }, nowMs: performance.now() });
+          console.info(LIVE_TURN_LOG_PREFIX, "[C6] 인물 거절 한도 — 끝내기 차례");
+          return;
+        }
+        const turn = answered ? decideCharacterTurn(callParticipantTexts, scammerBehavior) : null;
+        const earlyTurn = earlyCharacterTurnSent;
+        earlyCharacterTurnSent = null;
+        earlyRepeatBreakSent = null;
+        if (turn) {
+          if (turn !== earlyTurn && injectContext(characterTurnText(turn, scammerBehavior), "repeatBreak")) console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}"`);
+          return;
+        }
+        if (kind && kind !== "prank" && kind !== "hostile" && injectContext(LIVE_REPEAT_BREAK_TEXT[kind], "repeatBreak")) console.info(LIVE_TURN_LOG_PREFIX, formatLiveRepeatBreakLog(kind));
+        return;
       }
       // 2026-12-21 (C) — 거절 셋째에 대한 대답에서도 끝내지 않았으면 새 차례로 끝내게 한다(통화당 1회 · 맥락 줄 대신).
       if (
@@ -1416,7 +1445,19 @@ export default function GeminiVoiceSession({
     let earlyRepeatBreakSent: "prank" | "hostile" | null = null;
     // 2026-12-21 (C) — 거절 연속 끝내기 차례를 보냈는가(통화당 1회).
     let refusalEndSent = false;
+    // 2026-12-22 사기범 인물 파일럿 — 이 통화 참가자 발화 전체(시간순 · 화낸 기록을 다시 계산하는 입력) · 말하는 중 미리 넣은 인물 차례.
+    let callParticipantTexts: string[] = [];
+    let earlyCharacterTurnSent: CharacterTurn | null = null;
     const noteParticipantSpeechForRepeatBreak = () => {
+      if (scammerBehavior) {
+        if (earlyCharacterTurnSent !== null || !userBuffer.trim() || handlersRef.current.isHangupLatched()) return;
+        const turn = decideCharacterTurn([...callParticipantTexts, userBuffer], scammerBehavior);
+        if (turn && injectContext(characterTurnText(turn, scammerBehavior), "repeatBreak")) {
+          earlyCharacterTurnSent = turn;
+          console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (early)`);
+        }
+        return;
+      }
       if (earlyRepeatBreakSent !== null || handlersRef.current.isHangupLatched()) return;
       const previous = [...earlierParticipantTexts, olderParticipantText, previousParticipantText].filter((t): t is string => typeof t === "string" && t.trim().length > 0);
       const kind = earlyRepeatBreakKind(previous, userBuffer);

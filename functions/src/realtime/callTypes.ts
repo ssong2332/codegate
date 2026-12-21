@@ -72,4 +72,9 @@ export type CreateRealtimeCallResponse = {
    */
   /** 2026-12-06 P2 — `participantContext` = 이 통화의 화면이 참가자 대사 파서 · 맥락 주입을 켠다(1단계 = fv-j7cr만 · 서버 `usesParticipantContext`). */
   callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true; /** 2026-12-06 이월 ② — 이 통화가 청소년이면 상품권 갈래로 바뀌는 레그(안전계좌 요구 수법 레그). */ minorVoucherLeg?: true };
+  /**
+   * 2026-12-22 사기범 인물 파일럿(설계 4-4절) — 이 통화 인물의 행동 값(값만 · 인물 · 수법 서술 0). 인물 있는 Gemini 통화만 · 부재 = 종전 판정.
+   * 화면은 이 값으로 화내는 차례 · 끝내는 차례를 정한다(`src/lib/realtime/stallRecovery.ts` 판정표 C). src/lib/api/types.ts와 1:1.
+   */
+  scammerBehavior?: { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: "silent_cut" | "thrown_line" | "retreat_line" };
 };

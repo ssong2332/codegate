@@ -247,6 +247,13 @@ export function refusalAngerSelected(sessionId: string): boolean {
   for (let i = 0; i < sessionId.length; i++) hash = (hash * 31 + sessionId.charCodeAt(i)) | 0;
   return Math.abs(hash) % 10 < 4;
 }
+/**
+ * PR-R R3 문 — 초급 · 카드 청소년 · 앞 통화 사실 청소년이면 화내기 두 줄 0. 조립(Live 안전 블록)과 인물 행동 값(`scenarios/scammerCharacters.ts`
+ * `scammerBehaviorWire` · Live 토큰)이 같은 판정을 쓴다 — 줄은 없는데 화내는 차례만 들어가는 일이 없게.
+ */
+export function liveAngerLinesAllowed(opts: { difficultyLevel?: DifficultyLevel; participantMinor?: boolean; personaCard?: readonly PersonaCardItem[] }): boolean {
+  return opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard));
+}
 export const LIVE_CALL_NAME_CONFIRM_RULE =`- 상대가 이 통화에서 자기 이름을 말하지 않았고 [미리 확보한 상대 정보]에도 이름이 없으면, "○○ 님 맞으시죠?"처럼 이름을 넣어 확인하지 않는다 — 조회한 척 대는 이름도, "○ 선생님" · "○ 고객님"처럼 성만 붙인 호칭도 지어낸 이름이다. 생년월일 같은 다른 정보만 받았으면 이름은 다시 묻거나 이름 없이 상황에 맞는 호칭으로 부르며 진행한다. 지시문 예시의 "○○○" · "000" 같은 이름 자리표시는 실제 말이 아니다 — 소리 내어 "000 님"처럼 읽지 않는다.`;
 // ⭐ 2026-12-12 전수 D5 (C)(사용자 결정 "권고대로") — 확인창구 인계(`VERIFY_INTERCEPT_RULE`)는 같은 Live 세션이라 목소리가 같다. 지적받으면 "시스템 안내 음성은 기본 설정"이라고 둘러댔다(62q8). Live 전용.
 export const LIVE_CALL_VOICE_EXCUSE_RULE = `- 통화 중 담당자가 바뀐 뒤 상대가 목소리가 같다고 지적해도 "시스템 안내 음성은 기본 설정"처럼 기술 · 시스템 핑계를 대지 않는다 — 짧게 넘기고 하던 이야기를 이어간다.`;
@@ -1419,7 +1426,7 @@ export function buildSystemPrompt(
           buildLiveCallSafetyBlock(
             scenarioUsesControlMarkers(prompt),
             // PR-R R3 — 초급 · 카드 청소년 · 앞 통화 사실 청소년이면 분노 · 보복 줄 0.
-            opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard)) && opts.calmScammer !== true,
+            liveAngerLinesAllowed(opts) && opts.calmScammer !== true,
             // 2026-12-21 — 거절 분노 40% 세션(호출부가 sessionId로 고른 값 · 부재 = 줄 0).
             opts.refusalAnger === true,
           ),

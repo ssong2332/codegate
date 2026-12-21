@@ -826,3 +826,57 @@ test("[무응답 ① 재현] 끝내기 신호 뒤 give_up이 4-b · 6행에 막�
   const rearmed = rearmQuietAfterBlockedGiveUp(ended, 1_000);
   assert.equal(stepQuietCheck(rearmed, { type: "tick", nowMs: 1_000 + QUIET_END_SEC * 1000, ...idle }).fire, "end");
 });
+
+// ══ 2026-12-22 사기범 인물 파일럿 — 판정표 C(docs/research/scammer-character-roster-plan-2026-12.md 4-3절) ══
+import * as character from "./stallRecovery.ts";
+
+const ARMED = { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" } as const;
+const CALM = { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "silent_cut" } as const;
+const NO_ANGER = { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line" } as const;
+const REFUSE = "싫어요. 안 해요.";
+const PRANK = "바나나 좋아하세요?";
+const OK = "네, 알겠어요.";
+
+test("[C 판정표] 화내는 차례 · 끝내는 차례 — 모델이 판단할 조건 없이 코드가 정한다", () => {
+  const d = character.decideCharacterTurn;
+  assert.equal(d([REFUSE], ARMED), null, "거절 하나는 아직");
+  assert.equal(d([REFUSE, REFUSE], ARMED), "anger_refusal", "C3");
+  assert.equal(d([REFUSE, REFUSE, REFUSE], ARMED), "end", "C4 — 화낸 뒤 거절 한 번 더");
+  assert.equal(d([REFUSE, REFUSE, OK], ARMED), null, "C7 — 따르면 거절 수 0");
+  assert.equal(d([REFUSE, REFUSE, OK, REFUSE], ARMED), "end", "C4 — 화낸 기록은 남는다(다시 화내지 않음)");
+  assert.equal(d([REFUSE, REFUSE], CALM), "end", "C5 — 거절에 화내지 않는 인물");
+  assert.equal(d([REFUSE, REFUSE, REFUSE], CALM), "end", "함정 (a) — 거절만 셋이면 장난 분노로 새지 않는다");
+  assert.equal(d([OK, PRANK, PRANK, PRANK], CALM), "anger_prank", "C2");
+  assert.equal(d([OK, PRANK, PRANK, PRANK, PRANK], CALM), "end", "C4 — 화낸 뒤 장난 한 번 더");
+  assert.equal(d([OK, PRANK, PRANK, PRANK], NO_ANGER), "end", "C1 · C5 — 초급 · 미성년(두 값 false)은 화내지 않고 끝낸다");
+  assert.equal(d([REFUSE, REFUSE], NO_ANGER), "end");
+  assert.equal(d(["", REFUSE, "  ", REFUSE], ARMED), "anger_refusal", "빈 발화는 세지 않는다");
+  assert.equal(character.characterForcesEnd([REFUSE, REFUSE, REFUSE], ARMED), true, "C6");
+  assert.equal(character.characterForcesEnd([REFUSE, OK, REFUSE, REFUSE], ARMED), false);
+  assert.equal(character.characterTurnText("end", CALM), character.CHARACTER_END_TEXT.silent_cut);
+  assert.equal(character.characterTurnText("anger_refusal", ARMED), character.CHARACTER_ANGER_TEXT.anger_refusal);
+});
+
+test("[C 문면] 화내는 차례 2 · 끝내는 차례 3 — 괄호 한 덩어리 · 숫자 · 횟수 · 따옴표 0 · 끊기 어휘는 위임 구절 안에서만", () => {
+  const texts = [...Object.values(character.CHARACTER_ANGER_TEXT), ...Object.values(character.CHARACTER_END_TEXT)];
+  for (const text of texts) {
+    assert.ok(text.startsWith("(") && text.endsWith(")"), text);
+    assert.equal(/[0-9０-９]/.test(text), false, `숫자: ${text}`);
+    assert.equal(/한\s*번|두\s*번|세\s*번|몇|횟수|번째|[일이삼사오]\s*회/.test(text), false, `횟수 표현: ${text}`);
+    assert.equal(/["“”'‘’]/.test(text), false, `따옴표: ${text}`);
+    const rest = text.replace("[진행 강제]의 통화 끝내기 항목이 정한 대로 하라", "").replace("[진행 강제]의 통화 끝내기 항목은 쓰지 마라", "");
+    assert.equal(/끊|마무리|종료|통화를\s*(?:마|끝)|끝내/.test(rest), false, `끊기 어휘: ${text}`);
+  }
+  for (const text of Object.values(character.CHARACTER_ANGER_TEXT)) assert.ok(text.includes("통화 끝내기 항목은 쓰지 마라"), "화내는 차례는 끝내지 않는다");
+  for (const text of Object.values(character.CHARACTER_END_TEXT)) assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
+});
+
+test("[C 배선] 세션 컴포넌트 — 행동 값이 있는 통화만 인물 판정이 2-b′ · 2-c · (C)를 대신한다 · 부재 = 종전 줄 그대로", () => {
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("const scammerBehavior = credentials.scammerBehavior;"));
+  assert.ok(src.includes('if (scammerBehavior && kind !== "exhausted") {'), "턴 경계");
+  assert.ok(src.includes("decideCharacterTurn([...callParticipantTexts, userBuffer], scammerBehavior)"), "말하는 중");
+  assert.ok(src.includes("characterForcesEnd(callParticipantTexts, scammerBehavior)"), "C6");
+  assert.ok(src.includes('kind !== "prank" && kind !== "hostile"'), "인물 통화는 종전 2-b′ · 2-c 줄을 넣지 않는다");
+  assert.ok(src.includes("trailingRefusalCount([...earlierParticipantTexts, olderParticipantText ?? \"\", previousParticipantText ?? \"\"]) >= REFUSAL_FORCE_END_STREAK"), "종전 (C) 유지");
+});

@@ -15,7 +15,8 @@ import { sessionInstallScreen, sessionScreenActionOnly } from "../roleplay/scree
 import { GoogleGenAI, Modality, EndSensitivity, StartSensitivity } from "@google/genai";
 import { asksIdentityCheck } from "../roleplay/personaAuthority";
 import { isL3Procedural } from "../roleplay/l3Depth";
-import { buildSystemPrompt, refusalAngerSelected, refusalStaysCalm, scammerStaysCalm } from "../roleplay/promptAssembly";
+import { buildSystemPrompt, liveAngerLinesAllowed, refusalAngerSelected, refusalStaysCalm, scammerStaysCalm } from "../roleplay/promptAssembly";
+import { characterAngerPromptOpts, findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
 import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
 import { genuineLegOf, legStaysCalm, resolveSessionScenarioPrompt, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
@@ -206,7 +207,9 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     // T191 S5(AC-096 (e)) — 세션에 배정된 흐름 변형을 합성한 프롬프트(sendMessage · 오프닝과 같은 단일
     // 해석 지점). flowVariantId 부재 = 원본(무소급).
     // §142 — 다통화 변형은 현재 레그 프롬프트(부재 = 종전).
-    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(input.scenarioId, input.flowVariantId, input.callLeg?.legIndex, input.callLeg?.participantFacts);
+    // 2026-12-22 사기범 인물 파일럿 — 이 통화 인물(부재 = 종전 · 아래 화내기 줄 · 말투 · 행동 값 모두 종전 경로).
+    const character = findScammerCharacter(input.character?.characterId);
+    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(input.scenarioId, input.flowVariantId, input.callLeg?.legIndex, input.callLeg?.participantFacts, character?.characterId);
     if (!resolvedScenarioPrompt) {
       throw new Error(`시나리오 프롬프트가 없습니다: ${input.scenarioId}`);
     }
@@ -295,9 +298,14 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       participantMinor: isMinorAgeBand(input.callLeg?.participantFacts?.ageBand),
       // 2026-12-21 — 거절 분노 40% 세션(sessionId 해시 · 같은 세션은 재연결에도 같은 값).
       // 2026-12-21 — 차분한 통화 인물(레그 `calm`)은 거절 분노 줄 0 · 장난 보복 줄은 유지.
-      refusalAnger: refusalAngerSelected(input.sessionId) && !legStaysCalm(input.flowVariantId, input.callLeg?.legIndex) && !refusalStaysCalm(input.scenarioId),
-      // 2026-12-21 사기범 성격표 1단계 — 차분한 인물 시나리오는 화내기 · 보복 줄 0.
-      ...(scammerStaysCalm(input.scenarioId) ? { calmScammer: true } : {}),
+      // 2026-12-22 사기범 인물 파일럿 — 인물이 있으면 두 줄 옵션은 인물에서 파생(세션 `angerArmed` = 소금 해시 · 설계 4-1절 5번). 부재 = 아래 종전 식 그대로.
+      ...(character
+        ? characterAngerPromptOpts(character, input.character?.angerArmed === true)
+        : {
+            refusalAnger: refusalAngerSelected(input.sessionId) && !legStaysCalm(input.flowVariantId, input.callLeg?.legIndex) && !refusalStaysCalm(input.scenarioId),
+            // 2026-12-21 사기범 성격표 1단계 — 차분한 인물 시나리오는 화내기 · 보복 줄 0.
+            ...(scammerStaysCalm(input.scenarioId) ? { calmScammer: true } : {}),
+          }),
       // §90 — [말투 — 실시간 음성 통화]는 이 호출부만 켠다(폴백 sendMessage · 오프닝은 글/폴백 TTS 경로라 받지 않는다).
       liveSpeechStyle: true,
       // §110.5 — 호칭(호출부 3곳 같은 값 · 부재 = 블록 0).
@@ -455,6 +463,16 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       // §59.6/§59.10 커밋 C(G385/G386) — 도구가 하나도 선언되지 않으면 필드 자체를 붙이지 않는다
       // (buildLiveToolNames가 undefined를 돌려준다 — buildLiveToolDeclarations와 같은 판정).
       ...(liveTools !== undefined ? { liveTools } : {}),
+      // 2026-12-22 사기범 인물 파일럿 — 행동 값(프롬프트 줄과 같은 해석값 · 같은 초급 · 미성년 문). 정당한 제3자 레그 · 인물 부재 = 필드 0.
+      ...(character && !genuineLeg
+        ? {
+            scammerBehavior: scammerBehaviorWire(
+              character,
+              input.character?.angerArmed === true,
+              liveAngerLinesAllowed({ difficultyLevel: input.difficultyLevel, participantMinor: isMinorAgeBand(input.callLeg?.participantFacts?.ageBand), personaCard: input.personaCard }),
+            ),
+          }
+        : {}),
     };
   }
 }

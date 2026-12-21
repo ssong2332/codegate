@@ -27,6 +27,7 @@ import type { HangupRelayContext } from "../scammerHangup/decide";
 import type { LiveToolNames } from "./liveTools";
 import type { FamilyAddressTerm } from "../scenarios/familyAddress";
 import type { ParticipantFacts } from "../callLegs/participantFacts";
+import type { ScammerBehaviorWire } from "../scenarios/scammerCharacters";
 
 export type RealtimeCallInput = {
   sessionId: string;
@@ -94,6 +95,11 @@ export type RealtimeCallInput = {
    * Gemini 경로는 그 레그 프롬프트(`resolveSessionScenarioPrompt(…, legIndex)`)와 레그 목소리 자리(`voiceSlot`)를 쓴다. 부재 = 종전(바이트 동일).
    */
   callLeg?: { legIndex: number; voiceSlot: number; voiceName?: string; participantFacts?: ParticipantFacts };
+  /**
+   * 2026-12-22 사기범 인물 파일럿 — **이미 해석된** 이 통화 인물(세션 `characterIds` · `angerArmed` — 호출부 `createRealtimeCall`이 `sessionCharacterAt`로 1회).
+   * Gemini 경로는 화내기 두 줄 옵션 · 말투 문면 · 클라 행동 값(`scammerBehavior`)을 인물에서 정한다. 부재 = 종전(바이트 동일).
+   */
+  character?: { characterId: string; angerArmed: boolean };
 };
 
 /**
@@ -156,6 +162,8 @@ export type RealtimeCallCredentials = {
    * 있으면 클라는 Live 오디오 대신 출력 전사를 `url`(HTTP · 응답 스트림 PCM)로 보내 받은 소리를 재생한다. 실패하면 Live 음성(판정표 F).
    */
   speechTts?: { url: string; token: string; sampleRate: number };
+  /** 2026-12-22 사기범 인물 파일럿 — 인물 행동 값(값만 · 인물 문면 0). 인물 있는 Gemini 통화만. 클라 판정표 C(`stallRecovery.ts` `decideCharacterTurn`)의 입력. */
+  scammerBehavior?: ScammerBehaviorWire;
 };
 
 export interface RealtimeVoiceProvider {
