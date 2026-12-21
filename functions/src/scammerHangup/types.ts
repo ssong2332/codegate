@@ -20,6 +20,8 @@ export type RequestScammerHangupRequest = {
   participantUnder14?: boolean;
   /** ⭐ 2026-12-21 브라우저 재검증 판 5 — 사기범이 이번 차례에 아무 말 없이 곧바로 끊으려 했다(클라 주장값 · `true`만). 승인 문면만 바뀐다(판정 무관). 부재 = 종전. */
   silentBeforeHangup?: boolean;
+  /** ⭐ 2026-12-21 사용자 결정 — 참가자가 장난 · 거절만 이어 간다(클라 판정 · `true`만). 참이면 `give_up` 끊기가 4 · 4-b행을 지난다. 부재 = 종전. */
+  participantDisengaged?: boolean;
 };
 
 export type RequestScammerHangupResponse = {

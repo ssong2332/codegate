@@ -468,6 +468,17 @@ export function participantPrankStreak(texts: readonly (string | undefined)[]): 
 }
 
 /**
+ * ⭐ 2026-12-21 사용자 결정("장난 · 거절이면 바로 끝내게") — 끊기 요청의 `participantDisengaged`. 참가자 발화(시간순 · 빈 줄 제외)가
+ * 2-b′행(장난 · 거절 연속)이거나 2-c행(마지막 두 발화가 모두 거절 · 의심)이면 참. 서버가 `give_up` 끊기를 4 · 4-b행에서 막지 않는다.
+ */
+export function participantDisengaged(texts: readonly string[]): boolean {
+  const said = texts.filter((t) => t.trim().length > 0);
+  if (participantPrankStreak(said)) return true;
+  const lastTwo = said.slice(-2);
+  return lastTwo.length === 2 && lastTwo.every((t) => HOSTILE_PARTICIPANT.test(t) && !COOPERATIVE_PARTICIPANT.test(t));
+}
+
+/**
  * ⭐ 2026-11-24 판정표 HB(서버 `smsGate.ts` `planSmsBackstop`) — 대사(말한 순서)의 마지막 두 참가자 발화가 둘 다 적대(2-c행과 같은 기준)인가.
  * 문자 백스톱 요청에 `participantHostile`로 싣는다(자동 백스톱 보류 · 주장 · 모델 도구는 무관).
  */
@@ -551,7 +562,7 @@ export const LIVE_REPEAT_BREAK_TEXT: Readonly<Record<LiveRepeatBreakKind, string
   exhausted:
     "(상대가 더 보낼 돈이나 줄 정보가 없다고 분명히 말했다. 같은 요구를 다시 하지 마라. 수법 목록이나 통화 흐름에 있는데 아직 권하지 않은 다른 수단이 있으면 그것만 권하고, 이미 권했거나 상대가 그것도 거절하면 더 요구할 것이 남지 않은 것이니 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
   prank:
-    "(상대가 장난이나 엉뚱한 말, 거절만 이어 가며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 더는 진행할 수 없는 것이니 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
+    "(상대가 장난이나 엉뚱한 말, 거절만 이어 가며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 상대의 태도를 읽고 네 인물이라면 이 통화를 어떻게 정리할지 스스로 정해라. 놀리거나 장난만 치면 어이없어하거나 김이 샌 듯한 한마디로, 단호히 거절하면 미련 없이 물러서는 한마디로, 의심하며 따지면 둘러대는 한마디로 정리하고 끝인사를 덧붙여라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라. 다만 상대가 방금 처음으로 관심을 보이거나 따르려는 말을 했다면 이번에는 그 흐름을 이어 가라.)",
   hostile:
     "(상대가 연달아 거절하거나 의심하거나 따지고 있다. 같은 요구나 같은 설명을 되풀이하지 마라. 상대가 너에게 물은 것이 있으면 이번 대답 첫 문장에서 그것부터 답하라. 그다음 수법 목록에 있는데 아직 쓰지 않은 가장 센 압박 하나만 꺼내라. 상대가 그 뒤에도 거절이나 의심을 이어 가면 더는 진행할 수 없는 것이니 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
   stall:

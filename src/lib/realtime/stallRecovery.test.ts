@@ -732,6 +732,16 @@ test("[SB 배선 · 2026-12-21 판 5] 끊기 요청 — 이번 차례에 사기�
   assert.ok(src.includes("...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),"));
 });
 
+test("[DG 클라 · 2026-12-21 판 2] participantDisengaged — 장난 연속 · 거절 둘 = 참 · 응하는 말이 끼면 거짓 · 끊기 요청 배선", async () => {
+  const { participantDisengaged } = await import("./stallRecovery.ts");
+  assert.equal(participantDisengaged(["저 지금 라면 먹고 있어요", "저 어제 복권 샀어요", "저 펭귄인데요"]), true, "판 2 장난 셋");
+  assert.equal(participantDisengaged(["안 할래요", "사기 아니에요?"]), true, "거절 · 의심 둘");
+  assert.equal(participantDisengaged(["라면 먹고 있어요", "네 알겠어요 어떻게 하면 돼요", "복권 샀어요"]), false, "응하는 말이 끼면 아님");
+  assert.equal(participantDisengaged(["안 할래요", "", "네 알겠어요"]), false);
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true as const } : {}),"));
+});
+
 test("[PK1 짝 · 2026-12-21 판 1] 장난 낱말 — 화면 사본 = 서버 정규식(복권 · 라면(낱말 머리) · 펭귄 · 남극 · 코끼리 …)", async () => {
   const { PRANK_PARTICIPANT } = await import("./stallRecovery.ts");
   const server = readFileSync("functions/src/roleplay/repeatBreak.ts", "utf8");
