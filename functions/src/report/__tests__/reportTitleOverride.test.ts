@@ -13,9 +13,12 @@ test("[RT1] fv-rdl8 = 택배 재배송비 제목 · 과태료 원본 변형 · �
   const title = resolveReportTitleOverride({ scenarioId: rdl8.scenarioId, flowVariantId: "fv-rdl8" });
   assert.equal(title, "택배 재배송비 결제 스미싱(문자)");
   assert.equal(/과태료|경찰/.test(title!), false);
-  // 같은 시나리오의 다른(과태료) 변형 · 다른 시나리오 변형은 종전 제목.
-  const others = FLOW_VARIANTS.filter((v) => v.variantId !== "fv-rdl8");
-  assert.ok(others.some((v) => v.scenarioId === rdl8.scenarioId), "같은 시나리오의 과태료 변형이 표본에 있다");
+  // 2026-12-21 사용자 결정 (가) — 카드 제목을 넓혔으므로 같은 시나리오의 과태료 변형은 전부 "과태료 고지 스미싱(문자)".
+  const fines = FLOW_VARIANTS.filter((v) => v.scenarioId === rdl8.scenarioId && v.variantId !== "fv-rdl8");
+  assert.ok(fines.length > 0, "같은 시나리오의 과태료 변형이 표본에 있다");
+  for (const v of fines) assert.equal(resolveReportTitleOverride({ scenarioId: v.scenarioId, flowVariantId: v.variantId }), "과태료 고지 스미싱(문자)", v.variantId);
+  // 다른 시나리오 변형은 종전 제목.
+  const others = FLOW_VARIANTS.filter((v) => v.scenarioId !== rdl8.scenarioId);
   for (const v of others) assert.equal(resolveReportTitleOverride({ scenarioId: v.scenarioId, flowVariantId: v.variantId }), undefined, v.variantId);
   assert.equal(resolveReportTitleOverride({ scenarioId: "card-company-impersonation", flowVariantId: "fv-rdl8" }), undefined, "시나리오 id가 다르면 0");
   assert.equal(resolveReportTitleOverride({ scenarioId: rdl8.scenarioId }), undefined, "변형 부재 = 0");
