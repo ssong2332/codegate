@@ -18,17 +18,17 @@ import type { MessageDoc, ScammerHangupMarker, SessionDoc } from "../shared/type
  * |---|---|---|
  * | 없음 | 참가자가 끊었다 · 거절했다(§110.4) | 사기범이 통화 내용을 반영해 먼저 메시지 1건(`follow_up_user`) |
  * | `kind: "goal"` | 사기범이 원하던 것을 얻고 끊었다(송금 · 정보 확보) — 더 진행할 것이 없다 | **"상대방이 채팅방을 나갔습니다"** — 세션 종료(`scammer_ended` · 표식 유지 · 리포트 트리거). 복귀 메시지 0 |
- * | `kind: "give_up"` | 거절 · 의심이 되풀이돼 통화로는 더 진행할 수 없어 끊었다 | 통화가 막힌 것을 톡으로 한 번 더 붙잡는 메시지 1건(`follow_up_scammer`) · 표식은 지운다 — 다음 종료는 메신저 단계 판정(§104.9)이 맡는다 |
- * | `kind: "unspecified"` | 이유 미기재(모델 인자 누락) | `give_up`과 같다(끝낼 근거가 없다 — 이어간다) |
- * ⚠️ give_up을 바로 끝내지 않는 이유: 메신저발 통화는 채널을 바꿔 다시 붙잡는 것이 실제 수법이다(신고 원문 예 *"전화 끊겨서 톡으로 할게"*).
- *    채팅에서도 거절이 이어지면 §104.9 판정표가 메신저 단계 하한 · 거절 횟수로 끝낸다(그때 "나갔습니다").
+ * | `kind: "give_up"` | 거절 · 의심 · 장난이 이어져 통화로는 더 진행할 수 없어 끊었다 | `goal`과 같다 — "나갔습니다" · 세션 종료. 복귀 메시지 0 |
+ * | `kind: "unspecified"` | 이유 미기재(모델 인자 누락) | 통화가 막힌 것을 톡으로 한 번 더 붙잡는 메시지 1건(`follow_up_scammer`) · 표식은 지운다 — 다음 종료는 메신저 단계 판정(§104.9)이 맡는다 |
+ * ⚠️ 2026-12-20(브라우저 재검증 판 6 fv-rizf — 통화에서 "더는 진행이 어렵습니다 · 통화 마치겠습니다"로 포기한 직후 문자로 "연결이 불안정해서 제가 먼저
+ *    끊었어요 … 아직 접수가 끝나지 않았습니다") — 포기를 말한 뒤 다시 붙잡으면 앞말과 모순이다. 메인 지시로 §112의 give_up = 재접촉을 뒤집었다.
  * ⚠️ give_up 표식을 지우는 이유: 남아 있으면 끊기 판정 9행(`already_accepted`)이 메신저 단계 종료를 영원히 막는다.
  */
 export type CallReturnAction = "follow_up_user" | "follow_up_scammer" | "scammer_left";
 
 export function decideCallReturn(hangup: Pick<ScammerHangupMarker, "kind"> | undefined): CallReturnAction {
   if (!hangup) return "follow_up_user";
-  return hangup.kind === "goal" ? "scammer_left" : "follow_up_scammer";
+  return hangup.kind === "goal" || hangup.kind === "give_up" ? "scammer_left" : "follow_up_scammer";
 }
 
 export async function recordCallReturnLine(db: Firestore, sessionId: string, by: CallReturnBy = "user"): Promise<number | undefined> {

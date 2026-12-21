@@ -434,7 +434,7 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     difficultyLevel: normalizeDifficultyLevel(session.difficultyLevel),
     flowVariantId: session.flowVariantId,
     challengeId: session.challengeId,
-  });
+  }, smsSources.map((sms) => sms.smsId));
   const titleOverride = resolveReportTitleOverride({ scenarioId: session.scenarioId, flowVariantId: session.flowVariantId });
   const officialCheck = resolveOfficialCheck(session.scenarioId, session.relay?.genuineNumberId);
   // 사용자 결정 2026-11-07 "방어로 집계" — 참가자가 먼저 끊었고 그 전에 속은 순간이 없으면 잘 대처함(`participantHangup.ts` P1~P4 · 판정 무변경).

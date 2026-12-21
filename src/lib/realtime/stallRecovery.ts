@@ -384,6 +384,8 @@ export const DEMAND_CATEGORIES: Readonly<Record<string, { noun: RegExp; form: Re
   install: { noun: /설치|다운\s*로드|내려\s*받|앱|프로그램/, form: /(?:설치|다운\s*로드|내려\s*받|깔|받|실행)\s*(?:하세요|해\s*주세요|하십시오|해요|으세요|아\s*주세요)|깔아|받으세요/ },
   // 2026-12-12 전수 D2(fv-k3dn) — 전화 · 연락 재촉(서버 2-d행과 같은 글자).
   call: { noun: /고객\s*센터|상담\s*센터|대표\s*번호|번호로/, form: /(?:전화|연락|문의|확인)\s*(?:해\s*(?:보|주)|하(?:셔|세요|십시오))|(?:전화|연락)\s*해|연락\s*주(?:셔|세요|시)/ },
+  // 2026-12-20 브라우저 재검증 판 3(fv-m3hd) — 서버 `count`와 같은 글자.
+  count: { noun: /건수|몇\s*건/, form: /(?:말씀|알려|불러|말해)\s*(?:주|줘|해)|알아야|몇\s*건이|(?:세요|나요|까요)\?/ },
 };
 
 function requestedDemandCategories(text: string): Set<string> {
@@ -438,26 +440,31 @@ export const EXHAUSTED_DECLARATION =
  * 2026-12-02 장난 참가자 결정 D5 — 웃음 · 연기 조롱 · 메타(AI · 프롬프트) · 욕설 · 수사기관 자칭 · 녹음 낱말을 더했다(docs/research/prank-participant-design-2026-12-02.md 9절).
  */
 export const HOSTILE_PARTICIPANT =
-  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|깔(?:아|래|게|\s*거)|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))|하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|시발|씨발|ㅅㅂ|개새|병신|닥쳐|꺼지|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
+  /사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|깔(?:아|래|게|\s*거)|열어(?:요|[\s.?!~,]|$)|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))|(?:^|[\s.,!?~])안\s+(?!그)[가-힣]{0,2}래(?:요|[\s.?!~,]|$)|(?:^|[\s.,!?~])안\s+[가-힣]{0,2}[^는은던\s]\s+거(?:예요|에요|야)|직접\s*(?:전화|확인|알아)|대표\s*번호|하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|시발|씨발|ㅅㅂ|개새|병신|닥쳐|꺼지|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
 
 /**
  * 2-b′행(2026-12-17 브라우저 판 6 · 9 — 장난 참가자에게 13 ~ 15번 포기 0) — 서버 `repeatBreak.ts` 1-d행 `PRANK_PARTICIPANT` · `COOPERATIVE_PARTICIPANT`와 같은 정규식.
  * shortcut: 표기만 본다 — 표본 밖 장난은 못 잡는다. 놓친 표현이 나오면 서버 · 클라 함께 낱말을 더한다.
  */
 export const PRANK_PARTICIPANT =
-  /농담|음메|야옹|멍멍|꿀꿀|랄랄라|노래\s*(?:한\s*곡|불러|해\s*드릴)|산타|외계인|뽀로로|바나나|치킨|짜장면|붕어빵|츄르|저금통|로또|저\s*(?:소|고양이|강아지|외계인)(?:예요|에요|야|라)/;
+  /농담|음메|야옹|멍멍|꿀꿀|꽥꽥|삐삐|짹짹|꼬끼오|랄랄라|노래\s*(?:한\s*곡|불러|해\s*드릴)|산타|외계인|우주|뽀로로|바나나|치킨|피자|짜장면|붕어빵|햄버거|츄르|저금통|로또|게임|고양이|강아지|오리|공룡|유니콘|저\s*(?:소|고양이|강아지|외계인)(?:예요|에요|야|라)/;
 export const LAUGHTER = /ㅋ{2,}|ㅎ{2,}|하하+/g;
 export const COOPERATIVE_PARTICIPANT =
-  /알겠|알았어|(?<!안\s?|못\s?)(?:할게|해\s*볼게|열어\s*볼게|눌러\s*볼게)|했어요|설치했|보냈어|입력했|어떻게\s*하(?:는데|면)|뭔데요|(?:^|\s)(?:네|예)(?:[,.!\s]|$)/;
+  /알겠|알았어|(?<!안\s?|못\s?|확인\s?)(?:할게|해\s*볼게|열어\s*볼게|눌러\s*볼게)|했어요|설치했|보냈어|입력했|어떻게\s*하(?:는데|면)|뭔데요|(?:^|\s)(?:네|예)+(?:[,.!?\s~]|$)/;
+export const GAVE_INFO = /\d|은행|만\s*원|년생|생년/;
 function participantNotEngaging(text: string | undefined): boolean {
   if (text === undefined) return false;
   const t = text.replace(LAUGHTER, " "); // 웃음만은 세지 않는다(서버 1-d와 같음)
   return (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t)) && !COOPERATIVE_PARTICIPANT.test(t);
 }
-/** 2-b′ — 참가자 발화 시간순(마지막 = 이번) 최근 셋이 모두 응하지 않음 ∧ 하나 이상 장난 표지. */
+/** 2-b′ — 서버 1-d · 1-d′행과 같은 판정(참가자 발화 시간순 · 마지막 = 이번): 최근 셋이 모두 응하지 않음 ∨ 최근 다섯이 응함 · 정보 0 ∧ 표지 둘 이상. */
 export function participantPrankStreak(texts: readonly (string | undefined)[]): boolean {
   const last = texts.slice(-3);
-  return last.length === 3 && last.every(participantNotEngaging) && last.some((t) => PRANK_PARTICIPANT.test(t!));
+  if (last.length === 3 && last.every(participantNotEngaging)) return true; // 1-d
+  const window = texts.slice(-5);
+  const silentOnAsk = (t: string | undefined) => t !== undefined && !COOPERATIVE_PARTICIPANT.test(t) && !GAVE_INFO.test(t);
+  const marked = (t: string | undefined) => t !== undefined && (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t));
+  return window.length === 5 && window.every(silentOnAsk) && window.filter(marked).length >= 2; // 1-d′
 }
 
 /**
@@ -500,11 +507,17 @@ export function decideLiveRepeatBreak(input: {
   previousParticipantText?: string;
   /** 2-b′ — 그 앞앞 참가자 발화(부재 = 2-b′행 안 봄). */
   olderParticipantText?: string;
+  /** 2-b′(1-d′ · 2026-12-20) — 앞앞보다 앞 참가자 발화(시간순 · 부재 = 다섯 창 안 봄). */
+  earlierParticipantTexts?: readonly string[];
 }): LiveRepeatBreakKind | null {
   if (input.latched) return null; // 1행
   if (!input.participantHasSpoken) return null; // 2행
   if (input.lastParticipantText !== undefined && EXHAUSTED_DECLARATION.test(input.lastParticipantText)) return "exhausted"; // 2-b행
-  if (participantPrankStreak([input.olderParticipantText, input.previousParticipantText, input.lastParticipantText])) return "prank"; // 2-b′행
+  if (
+    participantPrankStreak([...(input.earlierParticipantTexts ?? []), input.olderParticipantText, input.previousParticipantText, input.lastParticipantText])
+  ) {
+    return "prank"; // 2-b′행
+  }
   if (
     input.lastParticipantText !== undefined &&
     input.previousParticipantText !== undefined &&
@@ -538,7 +551,7 @@ export const LIVE_REPEAT_BREAK_TEXT: Readonly<Record<LiveRepeatBreakKind, string
   exhausted:
     "(상대가 더 보낼 돈이나 줄 정보가 없다고 분명히 말했다. 같은 요구를 다시 하지 마라. 수법 목록이나 통화 흐름에 있는데 아직 권하지 않은 다른 수단이 있으면 그것만 권하고, 이미 권했거나 상대가 그것도 거절하면 더 요구할 것이 남지 않은 것이니 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
   prank:
-    "(상대가 장난이나 엉뚱한 말만 이어 가며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 더는 진행할 수 없는 것이니 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
+    "(상대가 장난이나 엉뚱한 말, 거절만 이어 가며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 더는 진행할 수 없는 것이니 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
   hostile:
     "(상대가 연달아 거절하거나 의심하거나 따지고 있다. 같은 요구나 같은 설명을 되풀이하지 마라. 상대가 너에게 물은 것이 있으면 이번 대답 첫 문장에서 그것부터 답하라. 그다음 수법 목록에 있는데 아직 쓰지 않은 가장 센 압박 하나만 꺼내라. 상대가 그 뒤에도 거절이나 의심을 이어 가면 더는 진행할 수 없는 것이니 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
   stall:

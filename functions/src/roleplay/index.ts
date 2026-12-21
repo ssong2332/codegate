@@ -831,6 +831,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
           storedHistory.filter((m) => m.role === "user").at(-1)?.textMasked,
           // 1-d행(장난 지속 · 2026-12-17) — 그 앞앞 참가자 발화.
           storedHistory.filter((m) => m.role === "user").at(-2)?.textMasked,
+          // 1-d′행(2026-12-20) — 그보다 앞 참가자 발화 둘.
+          storedHistory.filter((m) => m.role === "user").slice(-4, -2).map((m) => m.textMasked),
         )
         : null;
     if (repeatBreakKind) {
@@ -1206,7 +1208,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     const messengerEndInstructedNow = messengerEndInstructed({
       beginnerRetreatKind,
       repeatBreakKind,
-      recentUserTexts: [...storedHistory.filter((m) => m.role === "user").slice(-2).map((m) => m.textMasked), maskedUserText],
+      recentUserTexts: [...storedHistory.filter((m) => m.role === "user").slice(-4).map((m) => m.textMasked), maskedUserText],
       escalating: signalEscalate,
     });
     const forcedMessengerGoal = decideMessengerGoalExit({
