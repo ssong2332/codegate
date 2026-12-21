@@ -1,7 +1,7 @@
 // §101 추가 — 모의 랜딩 금액 칸의 검증 · 한글 단위 표기(amountInput.ts 머리 표).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amountDisplay, amountError, amountHint, balanceCapError, formatKoreanAmount, parseAmount, requiredFieldError } from "./amountInput.ts";
+import { amountDisplay, amountError, amountHint, balanceCapError, formatKoreanAmount, numberFieldError, parseAmount, requiredFieldError } from "./amountInput.ts";
 import { readFileSync } from "node:fs";
 import { spokenAccountFrom } from "../bankapp/bankApp.ts";
 
@@ -82,5 +82,16 @@ test("[D7 2026-12-13] 금액 칸 보이는 값만 쉼표 · 저장 값 · 판정
   assert.deepEqual(parseAmount(amountDisplay("3200000")), parseAmount("3200000"), "쉼표 표시가 판정을 바꾸지 않는다");
   const src = readFileSync(new URL("../../components/MessengerFakeLanding.tsx", import.meta.url), "utf8");
   assert.match(src, /value=\{field\.amount \? amountDisplay\(values\[field\.label\] \?\? ""\)/);
-  assert.match(src, /const stored = field\.amount \? next\.replace\(\/,\/g, ""\) : next;/, "저장 값은 쉼표 뺀 입력");
+  // 2026-12-20 의도된 갱신 — 금액 아닌 숫자 칸(계좌 · 카드 번호)의 글자 거르기 분기가 뒤에 붙었다(금액 칸 저장 규칙은 그대로).
+  assert.match(src, /const stored = field\.amount \? next\.replace\(\/,\/g, ""\) : field\.inputMode === "numeric" \? next\.replace\(\/\[\^\\d\\s-\]\/g, ""\) : next;/, "저장 값은 쉼표 뺀 입력");
+});
+
+test("[2026-12-20 숫자 칸] 계좌 · 카드 번호 — 운영 재검증 'abcd' · '훈련가' 막음 · 숫자 · 하이픈 10~16자리만 통과 · 화면 배선", () => {
+  const bad = "숫자와 하이픈(-)으로 10~16자리를 정확히 입력해 주세요.";
+  assert.equal(numberFieldError("통장 계좌번호", ""), "통장 계좌번호를 입력해 주세요.");
+  for (const raw of ["abcd", "훈련가", "302-1184-55ab", "-", "1", "123456789", "12345678901234567"]) assert.equal(numberFieldError("통장 계좌번호", raw), bad, raw);
+  for (const raw of ["302-1184-5527-61", "3021184552761", "1234 5678 9012 3456", "1234567890"]) assert.equal(numberFieldError("체크카드 번호", raw), undefined, raw);
+  const src = readFileSync("src/components/MessengerFakeLanding.tsx", "utf8");
+  assert.ok(src.includes('if (field.inputMode === "numeric" && !field.amount) return numberFieldError(field.label, raw);'), "제출 검증(errorFor)");
+  assert.ok(src.includes('field.inputMode === "numeric" ? next.replace(/[^\\d\\s-]/g, "") : next;'), "입력 중 글자 거르기");
 });

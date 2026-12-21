@@ -450,6 +450,12 @@ test("[설정앱 통화 표시줄 2026-12-17] 통화 중 문자함에서 연 설
   const messenger = renderLandingScreen({ ...install("subsidy-install"), entrySurface: "messenger" }, overrides).markup;
   assert.ok(inCall.includes("inset-x-0 bottom-0 top-12") && !inCall.includes(">12:30<"), "통화 중 = 표시줄 아래부터 · One UI형 가짜 시계 0");
   for (const markup of [noCall, messenger]) assert.ok(!markup.includes("top-12") && markup.includes(">12:30<"), "통화 없음 = 화면 전체 · 종전 상태 표시줄");
+  // 2026-12-20 운영 재검증(판 1 iOS형 상태 줄 두 겹) — 통화 표시줄 아래 iOS형은 신호 · 배터리 0 · '이전 앱'만 남는다. 통화 없으면 종전.
+  const signal = '<rect x="15" y="0" width="3" height="12" rx="1"></rect>';
+  const iosInCall = renderLandingScreen({ ...install("subsidy-install"), skin: "ios", entrySurface: "in-call-sms", callBarShown: true }, overrides).markup;
+  const iosNoCall = renderLandingScreen({ ...install("subsidy-install"), skin: "ios", entrySurface: "in-call-sms", callBarShown: false }, overrides).markup;
+  assert.ok(iosInCall.includes(INSTALL_SETTINGS_COPY.prevApp) && !iosInCall.includes(signal), "통화 중 iOS형 = '이전 앱'만 · 신호 0");
+  assert.ok(iosNoCall.includes(INSTALL_SETTINGS_COPY.prevApp) && iosNoCall.includes(signal), "통화 없음 iOS형 = 종전 상태 표시줄");
 });
 
 test("[설정앱 2026-12-15] 차단을 푸는 가짜 설정 앱 — 가상 보호 토글 하나(무해성 게이트 통과) · One UI형 · iOS형 겉모양만 · 토글 = state만 · 기록 0", () => {
@@ -864,6 +870,18 @@ test("[CR3] 카드 알약 뒤 = 실명 확인 상자: 카탈로그 본인 확인
   assert.ok(lines.includes("사건 기록 열람하기") && lines.includes(CASE_RECORD_SITE_COPY.verifyBack), "제출 · 이전으로");
   assert.match(markup, new RegExp(`<button type="submit"[^>]*background-color:${CASE_RECORD_PORTAL.blue}`), "파랑 제출 알약");
   assert.ok(lines.includes(CASE_RECORD_SITE_COPY.wordmarkEn) && lines.includes(CASE_RECORD_SITE_COPY.pathMenu), "같은 머리");
+  // 2026-12-20 — 카드 위 안내 줄은 카드 단계에만(칸 라벨과 겹침 0) · 생년월일 칸은 뒷자리 첫 숫자 전이면 '-' + 빈 한 칸을 그린다(7자리 검증과 같은 꼴).
+  assert.equal(lines.includes(CASE_RECORD_SITE_COPY.pickLead), false, "실명 확인 단계엔 카드 안내 줄 0");
+  assert.ok(markup.includes("border-dashed"), "생년월일 빈 뒷자리 첫 칸");
+});
+
+test("[CR5 2026-12-20] 운영 재검증(fv-h3vn '칸이 안 보여요') — 카드 단계 첫 화면에 '간편인증 로그인을 누르면 입력 칸이 나온다' 안내 한 줄 · 입력 칸 0 그대로", () => {
+  const { text, markup } = renderLandingScreen(base("case-record-view"));
+  const lines = text.split("\n");
+  assert.ok(lines.includes(CASE_RECORD_SITE_COPY.pickLead), "안내 줄");
+  assert.ok(CASE_RECORD_SITE_COPY.pickLead.includes(CASE_RECORD_SITE_COPY.methods[0].button), "안내 줄이 누를 단추 이름을 가리킨다");
+  assert.ok(lines.indexOf(CASE_RECORD_SITE_COPY.pickLead) < lines.indexOf(CASE_RECORD_SITE_COPY.methods[0].title), "카드보다 위");
+  assert.equal((markup.match(/<input/g) ?? []).length, 0, "첫 화면 입력 칸 0(실제 꼴 유지)");
 });
 
 test("[CR2] 전용 화면은 값을 저장 · 전송하지 않는다(콜백 · 네트워크 0 · 제출 = 부모 handleSubmit) · 카드 알약 = 화면 단계만 · 제출 뒤 머리 = 같은 포털 머리", () => {

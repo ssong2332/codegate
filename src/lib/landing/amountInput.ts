@@ -89,6 +89,22 @@ export function requiredFieldError(label: string, raw: string): string | undefin
 }
 
 /**
+ * 2026-12-20 운영 재검증(fv-z3kp 등록 화면에 'abcd' · '훈련가'를 넣어도 등록 완료) — 계좌번호 · 카드 번호 칸(금액 아닌 숫자 칸) 판정.
+ * | 입력 | 판정 |
+ * |---|---|
+ * | 빈 칸 | `requiredFieldError` |
+ * | 숫자 · 하이픈 · 띄어쓰기 말고 다른 글자 | 막음 |
+ * | 숫자 10 ~ 16자리(계좌 10 ~ 14 · 카드 15 ~ 16) 밖 | 막음 |
+ * | 그 밖 | 통과 |
+ */
+export function numberFieldError(label: string, raw: string): string | undefined {
+  const required = requiredFieldError(label, raw);
+  if (required) return required;
+  const digits = raw.replace(/\D/g, "").length;
+  return /^[\d\s-]+$/.test(raw.trim()) && digits >= 10 && digits <= 16 ? undefined : "숫자와 하이픈(-)으로 10~16자리를 정확히 입력해 주세요.";
+}
+
+/**
  * ⭐ P2-d(2026-10-31 · 메인 "권고대로") — 훈련용 이체 화면의 이체 한도. 근거: 하나은행 모바일OTP 이용안내 *"이체한도 1일 최대 5천만원, 1회 최대 1천만원"*
  * (https://www.kebhana.com/cont/info/info01/info0104/info010404/index.jsp — 2026-10-31 열람). 은행 · 보안 매체 · 등급마다 다르다(보안카드 · OTP 1등급은 더 크다).
  * 한 세션의 이체 화면은 많아야 둘이라 1회 한도 안에서는 1일 한도에 닿지 않는다 — 1일 한도는 화면에 안내만 한다.
