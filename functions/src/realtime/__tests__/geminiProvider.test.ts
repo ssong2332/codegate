@@ -496,6 +496,7 @@ test("GeminiRealtimeProvider: 토큰 발급 시 systemInstruction이 toolDrivenT
         // §90 — Live 토큰만 [말투 — 실시간 음성 통화]를 받는다.
         liveSpeechStyle: true,
         refusalAnger: refusalAngerSelected("sess"),
+        calmScammer: true,
         // §61(OQ-A73 User 확정) — bank-security-verify-scam은 도구가 선언되므로(advanced)
         // offerToolDeclared:true라 TOOL_DRIVEN 문구가 실린다.
         offerToolDeclared: declaresOfferVerificationDesk("bank-security-verify-scam", "advanced"),

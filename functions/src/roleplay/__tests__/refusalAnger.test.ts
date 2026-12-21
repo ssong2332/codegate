@@ -2,7 +2,8 @@
 // 운영 재검증 h3vn 판: 거절 5번째까지 불이익 경고를 쌓다 "협조하지 않으시면 … 통화 종료하겠습니다"로 끝났다(끝인사 0).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildLiveCallSafetyBlock, LIVE_CALL_REFUSAL_ANGER_RULE, REFUSAL_ANGER_TEXT, refusalAngerSelected } from "../promptAssembly";
+import { buildLiveCallSafetyBlock, buildSystemPrompt, CALM_SCAMMER_SCENARIOS, LIVE_CALL_REFUSAL_ANGER_RULE, PRANK_RETALIATION_TEXT, prankRetaliationTurnInstruction, REFUSAL_ANGER_TEXT, refusalAngerSelected } from "../promptAssembly";
+import { SCENARIO_PROMPTS } from "../../scenarios";
 import { decideRepeatBreak, HOSTILE_PARTICIPANT, REPEAT_BREAK_HOSTILE_INSTRUCTION } from "../repeatBreak";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,4 +49,19 @@ test("[RA4] 1-c 지시 — 분노 항목이면 그대로 · 아니면 조건 · 
   assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("조건이나 경고를 붙이지 않고 물러서는 짧은 한마디와 끝인사"));
   assert.equal(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("가장 센 압박"), false);
   assert.ok(HOSTILE_PARTICIPANT.test("그런 거 필요 없어요."), "h3vn 판 b3 재현");
+});
+
+test("[CS1] 성격표 1단계 — 차분한 인물 4종은 Live · 텍스트 경로 모두 화내기 · 보복 줄 0 · 그 밖 시나리오는 종전", () => {
+  assert.equal(CALM_SCAMMER_SCENARIOS.size, 4);
+  for (const id of CALM_SCAMMER_SCENARIOS) {
+    const prompt = (SCENARIO_PROMPTS as Record<string, Parameters<typeof buildSystemPrompt>[0]>)[id];
+    assert.ok(prompt, `시나리오 실재 ${id}`);
+    const t = buildSystemPrompt(prompt, { difficultyLevel: "advanced", liveSpeechStyle: true, refusalAnger: true, calmScammer: true });
+    assert.equal(t.includes(PRANK_RETALIATION_TEXT) || t.includes(REFUSAL_ANGER_TEXT), false, id);
+    assert.equal(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, scenarioId: id }), undefined, id);
+  }
+  const pros = (SCENARIO_PROMPTS as Record<string, Parameters<typeof buildSystemPrompt>[0]>)["prosecution-cooperation-call"];
+  const t = buildSystemPrompt(pros, { difficultyLevel: "advanced", liveSpeechStyle: true, refusalAnger: true });
+  assert.ok(t.includes(PRANK_RETALIATION_TEXT) && t.includes(REFUSAL_ANGER_TEXT), "위협형은 종전");
+  assert.ok(prankRetaliationTurnInstruction({ repeatBreakKind: "hostile", difficultyLevel: "advanced", minor: false, scenarioId: "prosecution-cooperation-call" }));
 });

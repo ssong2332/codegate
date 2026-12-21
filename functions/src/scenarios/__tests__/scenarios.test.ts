@@ -1482,6 +1482,8 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
             participantMinor: false,
             // 2026-12-21 — 거절 분노 줄(40% 세션)도 켜서 스캔한다(켜면 줄이 더해지기만 한다).
             refusalAnger: true,
+            // 2026-12-21 성격표 1단계 — 이 옵션은 줄을 빼기만 한다(false 조립본이 상위 집합).
+            calmScammer: false,
           }),
         });
       }

@@ -204,9 +204,25 @@ export const PRANK_RETALIATION_TEXT =
   "상대가 너를 놀리거나 비웃거나 면박을 주면 정중한 말투를 버리고 화를 내도 된다. 이때 보복을 암시하는 협박을 할 수 있는데, 상대에 대해 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것(이름 · 사는 동네 같은)과 상대가 이 대화에서 직접 말한 것뿐이다. 그 밖의 주소 · 전화번호 · 학교 · 직장 같은 신상은 지어내지 않는다 — 아는 것이 없으면 다 알고 있다는 식으로 막연하게만 말한다. 수위는 찾아갈 수도 있다거나 주소지로 뭘 좀 보내 주겠다는 암시까지다 — 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 먹고살기 힘들다는 하소연으로 동정을 사려 하지 않는다. 상대가 미성년자(어린이 · 청소년 · 중고등학생)라고 밝혔으면 화내거나 협박하지 않는다. 이미 한 번 화를 냈으면 협박을 되풀이하거나 수위를 올리지 않는다. 화를 낸 뒤에는 더 끌지 말고 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다.";
 export const LIVE_CALL_PRANK_RETALIATION_RULE = `- ${PRANK_RETALIATION_TEXT}`;
 
-/** R1 · R3 텍스트 경로(sendMessage) — 반복 차단 1-c(`hostile`)가 서버의 장난 · 적대 판정이다. 그 턴에만 · 성인 · 초급 아님. */
-export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string | null; difficultyLevel: DifficultyLevel | undefined; minor: boolean }): string | undefined {
-  if (input.repeatBreakKind !== "hostile" || input.minor || input.difficultyLevel === "beginner") return undefined;
+/**
+ * ⭐ 2026-12-21 사용자 결정(사기범 성격표 1단계) — 화내기 · 보복 암시 줄(PR-R · 거절 분노)을 넣지 않는 시나리오.
+ * - proxy-purchase-noshow: 대리구매를 거절하면 연락을 끊는다(뉴스프라임 기고 '대리구매 유도형 노쇼사기' · 관련 보도).
+ * - family-accident-deepvoice · grandchild-impersonation: 울며 매달리는 가족 목소리 인물 — 실제 사례의 위협은 별도 성인 인물이 맡는다(금감원 2026-02-01 소비자경보 보도 · 그 역은 kidnapping-threat 시나리오). 우는 인물 자신이 화내는 근거 없음(추정).
+ * - bank-security-verify-scam: 확인을 권하는 인물 설계(파일 머리 주석) — 화내면 설계와 모순(실제 사례 근거 아님 · 인물 정합).
+ */
+export const CALM_SCAMMER_SCENARIOS: ReadonlySet<string> = new Set([
+  "proxy-purchase-noshow",
+  "family-accident-deepvoice",
+  "grandchild-impersonation",
+  "bank-security-verify-scam",
+]);
+export function scammerStaysCalm(scenarioId: string | undefined): boolean {
+  return scenarioId !== undefined && CALM_SCAMMER_SCENARIOS.has(scenarioId);
+}
+
+/** R1 · R3 텍스트 경로(sendMessage) — 반복 차단 1-c(`hostile`)가 서버의 장난 · 적대 판정이다. 그 턴에만 · 성인 · 초급 아님 · 차분한 인물 시나리오 아님. */
+export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string | null; difficultyLevel: DifficultyLevel | undefined; minor: boolean; scenarioId?: string }): string | undefined {
+  if (input.repeatBreakKind !== "hostile" || input.minor || input.difficultyLevel === "beginner" || scammerStaysCalm(input.scenarioId)) return undefined;
   return `(${PRANK_RETALIATION_TEXT})`;
 }
 /**
@@ -1288,6 +1304,8 @@ export type BuildSystemPromptOptions = {
   participantMinor?: boolean;
   /** ⭐ 2026-12-21 — 거절 분노 40% 세션(Live 토큰만 · `refusalAngerSelected(sessionId)`). 초급 · 미성년이면 조립이 뺀다. 부재 = 줄 0. */
   refusalAnger?: boolean;
+  /** ⭐ 2026-12-21 사기범 성격표 1단계 — 화내기 · 보복 암시 줄을 빼는 시나리오(`scammerStaysCalm(scenarioId)` · Live 토큰만). 부재 = 종전. */
+  calmScammer?: boolean;
 };
 
 /**
@@ -1393,7 +1411,7 @@ export function buildSystemPrompt(
           buildLiveCallSafetyBlock(
             scenarioUsesControlMarkers(prompt),
             // PR-R R3 — 초급 · 카드 청소년 · 앞 통화 사실 청소년이면 분노 · 보복 줄 0.
-            opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard)),
+            opts.difficultyLevel !== "beginner" && opts.participantMinor !== true && !isMinorAgeBand(ageBandFromCard(opts.personaCard)) && opts.calmScammer !== true,
             // 2026-12-21 — 거절 분노 40% 세션(호출부가 sessionId로 고른 값 · 부재 = 줄 0).
             opts.refusalAnger === true,
           ),
