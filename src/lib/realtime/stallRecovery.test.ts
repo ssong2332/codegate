@@ -732,6 +732,32 @@ test("[SB 배선 · 2026-12-21 판 5] 끊기 요청 — 이번 차례에 사기�
   assert.ok(src.includes("...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),"));
 });
 
+test("[ABC · 2026-12-21] (B) 거절만 이어지면 장난보다 거절 · (C) 거절 셋 끝내기 차례 · (A) 문자 요청에 표식", async () => {
+  const { decideLiveRepeatBreak, earlyRepeatBreakKind, trailingRefusalCount, REFUSAL_END_TEXT } = await import("./stallRecovery.ts");
+  // h3vn 판 2 재현 — b2 · b3 · b4 거절 셋: 종전 prank → hostile
+  const kind = decideLiveRepeatBreak({
+    previousScammerTurn: "가",
+    scammerTurn: "나",
+    latched: false,
+    participantHasSpoken: true,
+    lastParticipantText: "제가 직접 확인할게요.",
+    previousParticipantText: "그런 거 필요 없어요.",
+    olderParticipantText: "아니요, 안 할래요.",
+    earlierParticipantTexts: ["여보세요?"],
+  });
+  assert.equal(kind, "hostile");
+  assert.equal(earlyRepeatBreakKind(["아니요, 안 할래요.", "그런 거 필요 없어요."], "제가 직접 확인할게요."), "hostile");
+  assert.equal(earlyRepeatBreakKind(["라면 먹고 있어요", "복권 샀어요"], "펭귄인데요"), "prank", "장난 낱말은 그대로 장난");
+  assert.equal(trailingRefusalCount(["여보세요?", "아니요, 안 할래요.", "그런 거 필요 없어요.", "제가 직접 확인할게요."]), 3);
+  assert.equal(trailingRefusalCount(["안 할래요", "네 알겠어요", "필요 없어요"]), 1, "응하는 말이 끼면 끊김");
+  assert.ok(REFUSAL_END_TEXT.includes("[진행 강제]의 통화 끝내기 항목이 정한 대로") && REFUSAL_END_TEXT.includes("끝인사"));
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("dispatchClientTurn({ type: \"request\", turn: { kind: \"silence\", text: REFUSAL_END_TEXT }, nowMs: performance.now() });"));
+  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true } : {}),"), "(A) 모델 도구");
+  const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
+  assert.ok(page.includes("...(participantRefusingNowRef.current() ? { participantDisengaged: true } : {}),"), "(A) 백스톱");
+});
+
 test("[ER · 2026-12-21 (가)] 말하는 중 미리 판정 — h3vn 거절 2번째에 hostile · 첫 거절 · 응하는 말은 null · 배선(턴 경계 중복 금지)", async () => {
   const { earlyRepeatBreakKind } = await import("./stallRecovery.ts");
   assert.equal(earlyRepeatBreakKind(["여보세요?", "아니요, 안 할래요."], "그런 거 필요 없어요."), "hostile", "판 1 재현");

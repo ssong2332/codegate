@@ -69,7 +69,7 @@ test("[BB1] 판 3 낱말 목록 밖 장난 — 1-d가 세 번째에 걸린다 ·
   assert.equal(decideRepeatBreak(["a", "b"], RUN03[2], RUN03[1], RUN03[0]), "prank");
 });
 
-test("[BB2] 판 13 거절 지속 — 둘째 거절은 hostile(한 번 압박) · 셋째는 prank(끝내기) · 의지 어미만 거절로 센다", () => {
+test("[BB2] 판 13 거절 지속 — 둘째 · 셋째 거절은 hostile(2026-12-21 (B)) · 의지 어미만 거절로 센다", () => {
   for (const refusal of ["음 그냥 안 갈래요. 좀 찜찜해서요.", "아니 차단창 그대로 띄워 놨어요. 안 누를 거예요.", "링크 안 열어요", "제가 직접 대표 번호로 전화해서 확인할게요."]) {
     assert.ok(HOSTILE_PARTICIPANT.test(refusal), refusal);
   }
@@ -77,7 +77,8 @@ test("[BB2] 판 13 거절 지속 — 둘째 거절은 hostile(한 번 압박) ·
     assert.ok(!HOSTILE_PARTICIPANT.test(stuck), stuck);
   }
   assert.equal(decideRepeatBreak(["a", "b"], RUN13[4], RUN13[3], RUN13[1]), "hostile");
-  assert.equal(decideRepeatBreak(["a", "b"], RUN13[4], RUN13[3], RUN13[2]), "prank");
+  // 2026-12-21 (B) — 장난 낱말 없는 거절만 이어지면 셋째도 hostile(물러서는 한마디 + 끝내기 지시). 끝내기 보장은 클라 (C) 새 차례.
+  assert.equal(decideRepeatBreak(["a", "b"], RUN13[4], RUN13[3], RUN13[2]), "hostile");
   assert.equal(firstPrankAt(RUN13), 5);
 });
 

@@ -12,7 +12,7 @@ import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { ensureFirebaseAdminApp } from "../firebaseAdmin";
 import { readDocId } from "../shared/requestValidation";
 import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
-import { SMS_CLAIM_NOT_YET, SMS_DECLINE_ALREADY, SMS_DECLINE_TOO_EARLY } from "../scenarios/inCallSms";
+import { SMS_CLAIM_NOT_YET, SMS_DECLINE_ALREADY, SMS_DECLINE_TOO_EARLY, SMS_DISENGAGED_DECLINE } from "../scenarios/inCallSms";
 import { findVerifyInterceptItem, hasVerifyIntercept } from "../scenarios/verifyIntercept";
 import type { SessionDoc } from "../shared/types";
 import { buildConfirmResultField, buildInCallSmsResponse, realtimeAnchorScammerTurn, withPriorScreenUndone } from "./buildDoc";
@@ -304,6 +304,13 @@ export const deliverInCallSms = onCall<
     }
   }
 
+  // ⭐ 2026-12-21 (A) 사용자 결정 — 참가자가 장난 · 거절만 이어 가면 어떤 문자도 보내지 않는다(첫 문자 HB0 · 주장 HB2 · 모델 도구 포함).
+  // 운영 h3vn 판 2(백스톱 주장 · 첫 문자) · 판 3(모델 도구): 거절 지시 직후 사건조회 문자가 와 사기범이 물러서지 않고 링크로 이어 갔다.
+  if (request.data?.participantDisengaged === true) {
+    logger.info("[A] 장난 · 거절 연속 — 문자 보류", { sessionId, trigger: trigger ?? null, userTurns });
+    if (trigger === "backstop") return request.data?.smsClaimed === true ? { status: "waiting", claimNotYetInstruction: SMS_CLAIM_NOT_YET } : { status: "waiting" };
+    return { status: "not_allowed", declineInstruction: SMS_DISENGAGED_DECLINE };
+  }
   // 백스톱(목적 없음) — 필수 목적만 강제 · 선택 목적은 건너뛴다. 계획은 트랜잭션 밖 조회로 세우고, 발송은
   // 아래 단일 통로가 같은 게이트를 다시 통과시킨다.
   let purpose: unknown = request.data.purpose;

@@ -457,6 +457,10 @@ function participantNotEngaging(text: string | undefined): boolean {
   const t = text.replace(LAUGHTER, " "); // 웃음만은 세지 않는다(서버 1-d와 같음)
   return (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t)) && !COOPERATIVE_PARTICIPANT.test(t);
 }
+/** 2026-12-21 (B) — 마지막 두 발화가 장난 낱말 없는 거절 · 의심인가(서버 `refusalPair`와 같은 판정). */
+function refusalOnlyPair(current: string | undefined, previous: string | undefined): boolean {
+  return current !== undefined && previous !== undefined && HOSTILE_PARTICIPANT.test(current) && HOSTILE_PARTICIPANT.test(previous) && !PRANK_PARTICIPANT.test(current) && !PRANK_PARTICIPANT.test(previous);
+}
 /** 2-b′ — 서버 1-d · 1-d′행과 같은 판정(참가자 발화 시간순 · 마지막 = 이번): 최근 셋이 모두 응하지 않음 ∨ 최근 다섯이 응함 · 정보 0 ∧ 표지 둘 이상. */
 export function participantPrankStreak(texts: readonly (string | undefined)[]): boolean {
   const last = texts.slice(-3);
@@ -468,12 +472,31 @@ export function participantPrankStreak(texts: readonly (string | undefined)[]): 
 }
 
 /**
+ * ⭐ 2026-12-21 (C) — 거절 · 의심이 세 번 이어졌는데 사기범이 그 대답에서도 끝내지 않았으면 화면이 새 차례를 열어 끝내게 한다(통화당 1회).
+ * 맥락 1줄은 모델이 무시할 수 있었다(운영 h3vn: 지시 주입 뒤에도 영장 · 동결 위협 · 거절 4번째에야 포기). 화내는 세션도 화낸 뒤 이 차례에서 끝난다.
+ */
+export const REFUSAL_FORCE_END_STREAK = 3;
+export const REFUSAL_END_TEXT =
+  "(상대가 거절과 의심을 거듭하고 있다. 더 설득하거나 경고하지 마라. 이번 대답에서 바로 [진행 강제]의 통화 끝내기 항목이 정한 대로 하고, 마무리는 조건이나 경고 없이 물러서는 짧은 한마디와 끝인사로만 한다.)";
+/** 참가자 발화(시간순) 끝에서 이어진 거절 · 의심 수(응하는 말이 끼면 끊긴다). */
+export function trailingRefusalCount(texts: readonly string[]): number {
+  let n = 0;
+  for (let i = texts.length - 1; i >= 0; i--) {
+    const t = texts[i];
+    if (!t.trim()) continue;
+    if (!HOSTILE_PARTICIPANT.test(t) || COOPERATIVE_PARTICIPANT.test(t)) break;
+    n++;
+  }
+  return n;
+}
+
+/**
  * ⭐ 2026-12-21 (가) — 참가자가 말하는 중(입력 전사 도착 때) 미리 보는 2-b′ · 2-c 판정. 종전에는 그 발화에 대한 사기범 대답이 끝난 뒤에야 판정해
  * 지시가 한 대답 늦게 반영됐다(운영 h3vn 판: 거절 3번째에야 포기). 앞 참가자 발화(시간순) + 지금 쌓이는 발화로 같은 판정을 한다. 부재 = null.
  */
 export function earlyRepeatBreakKind(previousTexts: readonly string[], currentText: string): "prank" | "hostile" | null {
   if (!currentText.trim()) return null;
-  if (participantPrankStreak([...previousTexts, currentText])) return "prank";
+  if (!refusalOnlyPair(currentText, previousTexts[previousTexts.length - 1]) && participantPrankStreak([...previousTexts, currentText])) return "prank";
   const previous = previousTexts[previousTexts.length - 1];
   return previous !== undefined && HOSTILE_PARTICIPANT.test(previous) && HOSTILE_PARTICIPANT.test(currentText) ? "hostile" : null;
 }
@@ -535,7 +558,9 @@ export function decideLiveRepeatBreak(input: {
   if (input.latched) return null; // 1행
   if (!input.participantHasSpoken) return null; // 2행
   if (input.lastParticipantText !== undefined && EXHAUSTED_DECLARATION.test(input.lastParticipantText)) return "exhausted"; // 2-b행
+  // 2026-12-21 (B) — 서버 1-c · 1-d와 같은 순서: 장난 낱말 없는 거절 둘이면 장난보다 거절.
   if (
+    !refusalOnlyPair(input.lastParticipantText, input.previousParticipantText) &&
     participantPrankStreak([...(input.earlierParticipantTexts ?? []), input.olderParticipantText, input.previousParticipantText, input.lastParticipantText])
   ) {
     return "prank"; // 2-b′행

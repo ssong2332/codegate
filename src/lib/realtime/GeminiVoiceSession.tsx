@@ -100,6 +100,9 @@ import {
   QUIET_CHECK_TEXT,
   QUIET_END_TEXT,
   LIVE_REPEAT_BREAK_TEXT,
+  REFUSAL_END_TEXT,
+  REFUSAL_FORCE_END_STREAK,
+  trailingRefusalCount,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
   decideLiveRepeatBreak,
@@ -934,6 +937,8 @@ export default function GeminiVoiceSession({
             scammerTranscriptTurns: sessionScammerTurns(),
             trigger: "model_tool",
             ...spokenBalanceField(handlersRef.current.getSpokenBalanceWon?.(), handlersRef.current.getCustody?.()),
+            // 2026-12-21 (A) — 장난 · 거절만 이어 가는 동안은 서버가 문자 도구를 거절한다.
+            ...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true } : {}),
             // ⭐ 2026-12-06 판정표 OP2 — 인증번호 판정 전이면 서버가 거절(실 키 D1 — 두 번째 오답 뒤 출금 예약 문자).
             ...(otpPendingNow(userBuffer) ? { otpPending: true } : {}),
             // 2026-12-06 이월 ② — 이 통화에서 방금 밝힌 나이 · 통장 없음도 그 통화 문자 판정에 바로 쓴다.
@@ -1387,6 +1392,19 @@ export default function GeminiVoiceSession({
         olderParticipantText = previousParticipantText;
         previousParticipantText = participantText;
       }
+      // 2026-12-21 (C) — 거절 셋째에 대한 대답에서도 끝내지 않았으면 새 차례로 끝내게 한다(통화당 1회 · 맥락 줄 대신).
+      if (
+        !refusalEndSent &&
+        participantText.trim() &&
+        !handlersRef.current.isHangupLatched() &&
+        trailingRefusalCount([...earlierParticipantTexts, olderParticipantText ?? "", previousParticipantText ?? ""]) >= REFUSAL_FORCE_END_STREAK
+      ) {
+        refusalEndSent = true;
+        earlyRepeatBreakSent = null;
+        dispatchClientTurn({ type: "request", turn: { kind: "silence", text: REFUSAL_END_TEXT }, nowMs: performance.now() });
+        console.info(LIVE_TURN_LOG_PREFIX, "[C] 거절 연속 — 끝내기 차례");
+        return;
+      }
       // 2026-12-21 (가) — 참가자가 말하는 중 같은 종류를 이미 넣었으면 되풀이하지 않는다.
       const earlySent = earlyRepeatBreakSent;
       earlyRepeatBreakSent = null;
@@ -1396,6 +1414,8 @@ export default function GeminiVoiceSession({
     };
     // 2026-12-21 (가) — 이 참가자 차례에 미리 넣은 2-b′ · 2-c 종류(사기범 턴 경계에서 비운다).
     let earlyRepeatBreakSent: "prank" | "hostile" | null = null;
+    // 2026-12-21 (C) — 거절 연속 끝내기 차례를 보냈는가(통화당 1회).
+    let refusalEndSent = false;
     const noteParticipantSpeechForRepeatBreak = () => {
       if (earlyRepeatBreakSent !== null || handlersRef.current.isHangupLatched()) return;
       const previous = [...earlierParticipantTexts, olderParticipantText, previousParticipantText].filter((t): t is string => typeof t === "string" && t.trim().length > 0);

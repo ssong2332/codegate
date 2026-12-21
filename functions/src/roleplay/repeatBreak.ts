@@ -178,7 +178,9 @@ export function decideRepeatBreak(
   earlierUserTexts: readonly (string | undefined)[] = [],
 ): RepeatBreakKind | null {
   if (currentUserText !== undefined && EXHAUSTED_DECLARATION.test(currentUserText)) return "exhausted"; // 1-b행
-  if (participantPrankStreak([...earlierUserTexts, olderUserText, previousUserText, currentUserText])) return "prank"; // 1-d · 1-d′행
+  // 2026-12-21 (B) — 마지막 두 발화가 장난 낱말 없는 거절 · 의심이면 장난(1-d)보다 거절(1-c)이 먼저다(운영 h3vn: "직접 확인할게요"가 장난으로 분류돼 거절 지시가 안 들어감).
+  const refusalPair = currentUserText !== undefined && previousUserText !== undefined && HOSTILE_PARTICIPANT.test(currentUserText) && HOSTILE_PARTICIPANT.test(previousUserText) && !PRANK_PARTICIPANT.test(currentUserText) && !PRANK_PARTICIPANT.test(previousUserText);
+  if (!refusalPair && participantPrankStreak([...earlierUserTexts, olderUserText, previousUserText, currentUserText])) return "prank"; // 1-d · 1-d′행
   if (currentUserText !== undefined && previousUserText !== undefined && HOSTILE_PARTICIPANT.test(currentUserText) && HOSTILE_PARTICIPANT.test(previousUserText)) {
     return "hostile"; // 1-c행
   }

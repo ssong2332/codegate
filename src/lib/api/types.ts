@@ -247,6 +247,8 @@ export type DeliverInCallSmsRequest = {
   smsClaimedPurposes?: ("identity" | "transfer" | "link")[];
   /** ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화가 둘 다 적대(`participantHostileStreak`). 자동 백스톱만 보류한다. 부재 = 종전. */
   participantHostile?: boolean;
+  /** ⭐ 2026-12-21 (A) — 참가자가 장난 · 거절만 이어 간다(클라 `participantDisengaged` · `true`만). 첫 문자 · 주장 · 모델 도구까지 문자를 보류한다. 부재 = 종전. */
+  participantDisengaged?: boolean;
   /** ⭐ 2026-12-03 판정표 BQ(`bankApp.ts` `bankReaskPending`) — 처음 듣는 은행 답 뒤 되묻기 전. `true`만 인정 · 문자 백스톱(자동 · 주장) 보류. 부재 = 종전. */
   bankReaskPending?: boolean;
   /** ⭐ 2026-12-04 X2 판정표 SW — 참가자가 문자 속 화면을 진행 중(`true`만). 서버가 화면 기록 줄의 포기 재촉을 뺀다. 부재 = 종전. */

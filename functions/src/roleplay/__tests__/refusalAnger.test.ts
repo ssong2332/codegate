@@ -3,7 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildLiveCallSafetyBlock, LIVE_CALL_REFUSAL_ANGER_RULE, REFUSAL_ANGER_TEXT, refusalAngerSelected } from "../promptAssembly";
-import { HOSTILE_PARTICIPANT, REPEAT_BREAK_HOSTILE_INSTRUCTION } from "../repeatBreak";
+import { decideRepeatBreak, HOSTILE_PARTICIPANT, REPEAT_BREAK_HOSTILE_INSTRUCTION } from "../repeatBreak";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE } from "../../scammerHangup/guidance";
 
 test("[RA1] 세션 선택 — 같은 id는 같은 값 · 1,000개 중 약 40%", () => {
@@ -32,6 +34,13 @@ test("[RA5] (나) 포기 승인 문면 — 끝내는 말만 하고 끝인사가 
   assert.ok(SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE.includes("끝인사를 하지 않았다면 경고 없이 끝인사 한마디만 하라"));
   assert.ok(REFUSAL_ANGER_TEXT.includes("화를 내는 그 대답에서는 화만 내고"));
   assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("이번 대답에서는 그대로 화만 내라"));
+});
+
+test("[RA6] (B) 서버 1-c · 1-d — 장난 낱말 없는 거절 둘이면 거절 · (A) 문자 보류 배선", () => {
+  assert.equal(decideRepeatBreak(["가", "나"], "제가 직접 확인할게요.", "그런 거 필요 없어요.", "아니요, 안 할래요.", ["여보세요?"]), "hostile");
+  const src = readFileSync(join(__dirname, "..", "..", "..", "src", "inCallSms", "index.ts"), "utf8");
+  assert.ok(src.includes("if (request.data?.participantDisengaged === true) {"));
+  assert.ok(src.includes('return { status: "not_allowed", declineInstruction: SMS_DISENGAGED_DECLINE };'));
 });
 
 test("[RA4] 1-c 지시 — 분노 항목이면 그대로 · 아니면 조건 · 경고 없이 물러서는 한마디 + 끝인사 · '필요 없' = 거절", () => {
