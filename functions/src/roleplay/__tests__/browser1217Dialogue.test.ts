@@ -79,7 +79,8 @@ function firstPrankAt(texts: readonly string[]): number {
 
 test("[BR2] 판 6 · 9 장난 지속 — 1-d prank · 메신저 E2p가 걸리고 따르는 판은 0", () => {
   // 웃음만은 세지 않는다(E2와 같은 사용자 결정) — "설치 차단됐대요 ㅋㅋㅋ"(설치를 해 본 참가자)는 장난으로 안 센다 → 4 · 5 · 6번째 장난에서.
-  assert.equal(firstPrankAt(RUN09_MESSENGER), 6, "판 9 문자");
+  // 2026-12-20 1-d′(다섯 발화가 응함 · 정보 0 ∧ 표지 둘 이상) — 판 9 문자는 다섯째에 걸린다(종전 1-d만으로는 여섯째).
+  assert.equal(firstPrankAt(RUN09_MESSENGER), 5, "판 9 문자");
   assert.ok(firstPrankAt(RUN06_CALL) > 0 && firstPrankAt(RUN06_CALL) <= 6, `판 6 통화: ${firstPrankAt(RUN06_CALL)}`);
   for (const [name, texts] of Object.entries(COMPLY_RUNS)) assert.equal(firstPrankAt(texts), 0, name);
   // 웃으며 응하는 지인 · 자녀 대화(메신저) — 웃음만으로는 끝맺지 않는다.

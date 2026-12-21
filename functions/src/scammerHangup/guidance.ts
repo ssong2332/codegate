@@ -7,6 +7,14 @@ import type { ScammerHangupStatus } from "./decide";
 export const SCAMMER_HANGUP_ACCEPTED_GUIDANCE =
   "(통화가 곧 끊긴다. 작별 인사를 아직 하지 않았다면 네 인물 말투 그대로 상황에 맞는 짧은 마무리 한마디만 하고 더는 말하지 마라. 마무리 한마디는 통화를 끝내는 말이 드러나는 완결된 한 문장으로 한다(예: 남은 절차 · 비밀 당부 · 경고 중 하나와 끝인사). '기록했습니다', '알겠습니다'처럼 앞 말에 대한 짧은 대답만으로 끝내지 않는다. 이미 했다면 아무 말도 하지 마라.)";
 
+/**
+ * ⭐ 2026-12-20(브라우저 재검증 판 13 fv-h3vn — 거절 끝에 "모든 법적 절차는 강제 집행으로 전환됩니다"로 통화가 끝남 · 마무리 0) — `give_up` 승인 문면.
+ * 위 승인 문면은 마무리 예로 '경고'를 들고 "이미 했다면 아무 말도 하지 마라"라서, 방금 한 위협을 마무리로 보고 말없이 끝낼 수 있었다.
+ * 포기 끊기는 위협 · 재촉 없이 물러서는 한 문장으로 끝낸다. 정본(§79.5) 승인 문면은 바이트 그대로. ⛔ 숫자 · 횟수 0(G130).
+ */
+export const SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE =
+  "(통화가 곧 끊긴다. 상대가 응하지 않아 더 진행할 수 없어 끝내는 것이다. 위협이나 재촉, 불이익 경고는 다시 하지 마라. 네 인물 말투 그대로 더는 진행이 어렵다는 뜻의 짧은 물러서는 한 문장과 끝인사만 하고 더는 말하지 마라. 방금 한 말이 위협이나 재촉이었다면 그것은 마무리가 아니다. 이미 물러서는 끝인사를 했다면 아무 말도 하지 마라.)";
+
 /** 거절(공통). */
 export const SCAMMER_HANGUP_DECLINED_GUIDANCE =
   "(아직 통화를 끝낼 때가 아니다. 끝내겠다는 말을 하지 말고 하던 이야기를 그대로 이어가라.)";
@@ -87,7 +95,9 @@ export function scammerHangupGuidance(
   status: ScammerHangupStatus,
   options: { followUpPending?: boolean; goalActionDone?: boolean; verbalTransferPending?: boolean; giveUp?: boolean } = {},
 ): string {
-  if (status === "accepted" || status === "already_accepted") return SCAMMER_HANGUP_ACCEPTED_GUIDANCE;
+  if (status === "accepted" || status === "already_accepted") {
+    return options.giveUp === true ? SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE : SCAMMER_HANGUP_ACCEPTED_GUIDANCE;
+  }
   // §127 — 할 일을 마친 뒤 6행에 막히면 다시 끊게 한다(그 밖 6행 · 다른 status는 종전 문면).
   if (status === "blocked_pending" && options.goalActionDone === true) return SCAMMER_HANGUP_RETRY_AFTER_GOAL_GUIDANCE;
   // §115 — 후속 단계가 남아 막힌 경우만 되풀이 금지 문면(그 밖 확인 무력화 세션은 종전 문면 그대로).

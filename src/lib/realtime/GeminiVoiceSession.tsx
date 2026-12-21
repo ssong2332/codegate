@@ -1361,6 +1361,8 @@ export default function GeminiVoiceSession({
     // 2-c(적대 지속) — 직전 판정 때 넘겨받은 참가자 발화(그 앞 참가자 발화로 쓴다).
     let previousParticipantText: string | undefined;
     let olderParticipantText: string | undefined;
+    // 2-b′(1-d′ · 2026-12-20) — 그보다 앞 참가자 발화 둘(시간순).
+    let earlierParticipantTexts: string[] = [];
     const noteScammerTurnForRepeatBreak = (scammerText: string, participantText: string) => {
       const kind = decideLiveRepeatBreak({
         previousScammerTurn: previousScammerTurnText,
@@ -1369,12 +1371,13 @@ export default function GeminiVoiceSession({
         ...(participantText.trim() ? { lastParticipantText: participantText } : {}),
         ...(participantText.trim() && previousParticipantText ? { previousParticipantText } : {}),
         // 2-b′(장난 지속 · 2026-12-17) — 그 앞앞 참가자 발화.
-        ...(participantText.trim() && olderParticipantText ? { olderParticipantText } : {}),
+        ...(participantText.trim() && olderParticipantText ? { olderParticipantText, earlierParticipantTexts } : {}),
         latched: handlersRef.current.isHangupLatched(),
         participantHasSpoken: handlersRef.current.getSessionUserTurns() > 0,
       });
       previousScammerTurnText = scammerText;
       if (participantText.trim()) {
+        if (olderParticipantText) earlierParticipantTexts = [...earlierParticipantTexts, olderParticipantText].slice(-2);
         olderParticipantText = previousParticipantText;
         previousParticipantText = participantText;
       }

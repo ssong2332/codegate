@@ -100,7 +100,12 @@ export function extractLinkMarker(
     // 남는다 → 백틱째 지운다. ② 마커 바로 뒤에 조사가 붙어 있으면("링크 [[LINK:id]]에") "링크 에"가 남는다 → 마커 앞 공백을 지운다.
     .replace(new RegExp(`\`${MARKER_GAP}\``, "g"), MARKER_GAP)
     // 리뷰 Minor 2 — 마커 뒤가 **조사 목록**(뒤에 한글이 더 붙지 않는 꼴)일 때만이다. "아래 [[LINK:x]]확인"은 "아래 확인"으로 둔다.
-    .replace(new RegExp(`[ \\t]*${MARKER_GAP}(?=${MARKER_PARTICLE})`, "g"), "")
+    // 2026-12-20(fv-rdl8 메신저 실 키 — "재배송 신청은 [[LINK:x]]에서" → "신청은에서") — 조사를 받을 명사(링크 · 주소 · 화면 · 사이트 · 페이지)가 마커 앞에
+    // 없으면 마커 자리를 "링크"로 바꿔 조사가 앞말에 겹치지 않게 한다. 명사가 있으면 종전(앞 공백만 지운다 — "링크 [[LINK:x]]에" → "링크에").
+    .replace(
+      new RegExp(`(링크|주소|화면|사이트|페이지)?([ \\t]*)${MARKER_GAP}(?=${MARKER_PARTICLE})`, "g"),
+      (_whole: string, noun: string | undefined, space: string) => noun ?? `${space}링크`,
+    )
     .replace(new RegExp(MARKER_GAP, "g"), "")
     // 마커 제거로 생긴 연속 공백·구두점 앞 공백만 정리한다(문장 구조 자체는 건드리지 않음).
     // 마커가 문장 끝("...확인해 주세요 [[LINK:id]].")에 있으면 제거 후 "확인해 주세요 ."처럼

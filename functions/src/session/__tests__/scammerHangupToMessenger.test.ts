@@ -12,10 +12,10 @@ import {
 const SRC = path.resolve(__dirname, "../../../src");
 const readSrc = (rel: string) => readFileSync(path.join(SRC, rel), "utf8").replace(/\r\n/g, "\n");
 
-test("[§112] 판정표 — 표식 없음 = 참가자가 끊음 · goal = 사기범 나감 · give_up · unspecified = 톡으로 이어감", () => {
+test("[§112] 판정표 — 표식 없음 = 참가자가 끊음 · goal · give_up = 사기범 나감(2026-12-20 판 6) · unspecified = 톡으로 이어감", () => {
   assert.equal(decideCallReturn(undefined), "follow_up_user");
   assert.equal(decideCallReturn({ kind: "goal" }), "scammer_left");
-  assert.equal(decideCallReturn({ kind: "give_up" }), "follow_up_scammer");
+  assert.equal(decideCallReturn({ kind: "give_up" }), "scammer_left");
   assert.equal(decideCallReturn({ kind: "unspecified" }), "follow_up_scammer");
 });
 
