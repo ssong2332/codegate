@@ -755,7 +755,7 @@ test("[ABC · 2026-12-21] (B) 거절만 이어지면 장난보다 거절 · (C) 
   assert.ok(src.includes("dispatchClientTurn({ type: \"request\", turn: { kind: \"silence\", text: REFUSAL_END_TEXT }, nowMs: performance.now() });"));
   assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true } : {}),"), "(A) 모델 도구");
   const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
-  assert.ok(page.includes("? { participantDisengaged: true } : {}),"), "(A) 백스톱");
+  assert.ok(page.includes("...(participantRefusingNowRef.current() ? { participantDisengaged: true } : {}),"), "(A) 백스톱");
 });
 
 test("[ER · 2026-12-21 (가)] 말하는 중 미리 판정 — h3vn 거절 2번째에 hostile · 첫 거절 · 응하는 말은 null · 배선(턴 경계 중복 금지)", async () => {
