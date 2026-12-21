@@ -858,6 +858,8 @@ export default function GeminiVoiceSession({
             ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
             // 2026-12-06 under14 포기 시점 — 만 14세 미만 주입을 보낸 통화의 포기 끊기는 서버 4-d · 5행을 건너뛴다.
             ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
+            // 2026-12-21 판 5(fv-z3kp) — 이번 차례에 사기범 소리 · 글 0으로 끊으려 하면 서버가 마무리 한 문장을 말하게 하는 문면을 고른다.
+            ...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),
           });
           if (result.status === "accepted" || result.status === "already_accepted") {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).

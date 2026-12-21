@@ -18,6 +18,8 @@ export type RequestScammerHangupRequest = {
   screenInProgress?: boolean;
   /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
   participantUnder14?: boolean;
+  /** ⭐ 2026-12-21 브라우저 재검증 판 5 — 사기범이 이번 차례에 아무 말 없이 곧바로 끊으려 했다(클라 주장값 · `true`만). 승인 문면만 바뀐다(판정 무관). 부재 = 종전. */
+  silentBeforeHangup?: boolean;
 };
 
 export type RequestScammerHangupResponse = {

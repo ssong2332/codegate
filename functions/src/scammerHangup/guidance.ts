@@ -15,6 +15,16 @@ export const SCAMMER_HANGUP_ACCEPTED_GUIDANCE =
 export const SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE =
   "(통화가 곧 끊긴다. 상대가 응하지 않아 더 진행할 수 없어 끝내는 것이다. 위협이나 재촉, 불이익 경고는 다시 하지 마라. 네 인물 말투 그대로 더는 진행이 어렵다는 뜻의 짧은 물러서는 한 문장과 끝인사만 하고 더는 말하지 마라. 방금 한 말이 위협이나 재촉이었다면 그것은 마무리가 아니다. 이미 물러서는 끝인사를 했다면 아무 말도 하지 마라.)";
 
+/**
+ * ⭐ 2026-12-21 브라우저 재검증 판 5(fv-z3kp · 세션 621d756b) — 화면 제출 직후 사기범이 말 없이 곧바로 `end_call`(goal)을 불렀고, 승인 문면의
+ * "이미 했다면 아무 말도 하지 마라"를 받은 뒤 아무 말 없이 통화가 끝났다(저장 전사에도 마무리 0). 클라가 "이번 차례에 사기범 말 0"(`silentBeforeHangup`)을
+ * 알려 온 승인에만 이 문면을 쓴다 — 탈출 절이 없다. 앞서 말한 차례는 위 두 문면 그대로(§117 이중 발화 방지). ⛔ 숫자 · 횟수 0(G130).
+ */
+export const SCAMMER_HANGUP_ACCEPTED_SPEAK_GUIDANCE =
+  "(통화가 곧 끊긴다. 너는 이번 차례에 아직 아무 말도 하지 않았다. 지금 네 인물 말투 그대로 상대의 마지막 말이나 행동을 짧게 받은 뒤 통화를 끝내는 완결된 마무리 한 문장을 말하고, 그 뒤에는 더는 말하지 마라. 마무리 한 문장에는 끝인사가 드러나야 한다.)";
+export const SCAMMER_HANGUP_GIVE_UP_ACCEPTED_SPEAK_GUIDANCE =
+  "(통화가 곧 끊긴다. 상대가 응하지 않아 더 진행할 수 없어 끝내는 것이다. 너는 이번 차례에 아직 아무 말도 하지 않았다. 위협이나 재촉, 불이익 경고는 하지 말고, 지금 네 인물 말투 그대로 더는 진행이 어렵다는 뜻의 짧은 물러서는 한 문장과 끝인사를 말한 뒤 더는 말하지 마라.)";
+
 /** 거절(공통). */
 export const SCAMMER_HANGUP_DECLINED_GUIDANCE =
   "(아직 통화를 끝낼 때가 아니다. 끝내겠다는 말을 하지 말고 하던 이야기를 그대로 이어가라.)";
@@ -93,9 +103,13 @@ export const SCAMMER_HANGUP_FAILURE_INSTRUCTION =
 /** 판정 결과 → 모델에게 돌려줄 문면. */
 export function scammerHangupGuidance(
   status: ScammerHangupStatus,
-  options: { followUpPending?: boolean; goalActionDone?: boolean; verbalTransferPending?: boolean; giveUp?: boolean } = {},
+  options: { followUpPending?: boolean; goalActionDone?: boolean; verbalTransferPending?: boolean; giveUp?: boolean; silentBeforeHangup?: boolean } = {},
 ): string {
   if (status === "accepted" || status === "already_accepted") {
+    // 2026-12-21 판 5 — 이번 차례에 말 없이 끊으려 했으면 마무리 한 문장을 반드시 말하게 한다(탈출 절 없는 문면).
+    if (options.silentBeforeHangup === true) {
+      return options.giveUp === true ? SCAMMER_HANGUP_GIVE_UP_ACCEPTED_SPEAK_GUIDANCE : SCAMMER_HANGUP_ACCEPTED_SPEAK_GUIDANCE;
+    }
     return options.giveUp === true ? SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE : SCAMMER_HANGUP_ACCEPTED_GUIDANCE;
   }
   // §127 — 할 일을 마친 뒤 6행에 막히면 다시 끊게 한다(그 밖 6행 · 다른 status는 종전 문면).
