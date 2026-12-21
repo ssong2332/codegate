@@ -103,6 +103,7 @@ import {
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
   decideLiveRepeatBreak,
+  earlyRepeatBreakKind,
   formatLiveRepeatBreakLog,
   formatStallNudgeLog,
   isStallLine,
@@ -1386,8 +1387,22 @@ export default function GeminiVoiceSession({
         olderParticipantText = previousParticipantText;
         previousParticipantText = participantText;
       }
-      if (kind && injectContext(LIVE_REPEAT_BREAK_TEXT[kind], "repeatBreak")) {
+      // 2026-12-21 (가) — 참가자가 말하는 중 같은 종류를 이미 넣었으면 되풀이하지 않는다.
+      const earlySent = earlyRepeatBreakSent;
+      earlyRepeatBreakSent = null;
+      if (kind && kind !== earlySent && injectContext(LIVE_REPEAT_BREAK_TEXT[kind], "repeatBreak")) {
         console.info(LIVE_TURN_LOG_PREFIX, formatLiveRepeatBreakLog(kind));
+      }
+    };
+    // 2026-12-21 (가) — 이 참가자 차례에 미리 넣은 2-b′ · 2-c 종류(사기범 턴 경계에서 비운다).
+    let earlyRepeatBreakSent: "prank" | "hostile" | null = null;
+    const noteParticipantSpeechForRepeatBreak = () => {
+      if (earlyRepeatBreakSent !== null || handlersRef.current.isHangupLatched()) return;
+      const previous = [...earlierParticipantTexts, olderParticipantText, previousParticipantText].filter((t): t is string => typeof t === "string" && t.trim().length > 0);
+      const kind = earlyRepeatBreakKind(previous, userBuffer);
+      if (kind && injectContext(LIVE_REPEAT_BREAK_TEXT[kind], "repeatBreak")) {
+        earlyRepeatBreakSent = kind;
+        console.info(LIVE_TURN_LOG_PREFIX, `${formatLiveRepeatBreakLog(kind)} (early)`);
       }
     };
     /** 비어 있지 않은 사기범 턴 경계마다 1회(`turnComplete` 처리부) — 그 턴의 전사로 대기 여부를 정한다. */
@@ -1903,6 +1918,8 @@ export default function GeminiVoiceSession({
           }
           // §82.4.2(G543) — 참가자가 말하기 시작했다 = 침묵 넛지 취소.
           if (sc.inputTranscription.text.trim()) noteUserSpeechForNudge();
+          // 2026-12-21 (가) — 장난 · 거절 연속을 말하는 중에 미리 판정해 그 발화에 대한 대답부터 지시가 닿게 한다.
+          if (sc.inputTranscription.text.trim()) noteParticipantSpeechForRepeatBreak();
         }
         if (sc?.outputTranscription?.text) {
           ({ buffer: scammerBuffer, boundaryPending: scammerToolBoundary } = appendScammerChunk(
