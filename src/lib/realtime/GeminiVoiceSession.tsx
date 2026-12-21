@@ -106,6 +106,7 @@ import {
   formatLiveRepeatBreakLog,
   formatStallNudgeLog,
   isStallLine,
+  participantDisengaged,
   quietCheckDelayMs,
   quietParticipantSilent,
   rearmQuietAfterBlockedGiveUp,
@@ -860,6 +861,8 @@ export default function GeminiVoiceSession({
             ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
             // 2026-12-21 판 5(fv-z3kp) — 이번 차례에 사기범 소리 · 글 0으로 끊으려 하면 서버가 마무리 한 문장을 말하게 하는 문면을 고른다.
             ...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),
+            // 2026-12-21 사용자 결정 — 장난 · 거절만 이어 가는 참가자의 포기 끊기는 서버 4 · 4-b행이 막지 않는다.
+            ...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true as const } : {}),
           });
           if (result.status === "accepted" || result.status === "already_accepted") {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).

@@ -224,7 +224,7 @@ export const REPEAT_BREAK_HOSTILE_INSTRUCTION =
 
 /** 1-d행 지시(서버 소유 · 클라 `LIVE_REPEAT_BREAK_TEXT.prank`와 같은 글자). 끝내는 방법은 [진행 강제] 끊기 항목에 맡긴다(메신저는 `messengerEndInstructed` E2p가 서버에서 끝맺는다). */
 export const REPEAT_BREAK_PRANK_INSTRUCTION =
-  "(상대가 장난이나 엉뚱한 말, 거절만 이어 가며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 더는 진행할 수 없는 것이니 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)";
+  "(상대가 장난이나 엉뚱한 말, 거절만 이어 가며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 상대의 태도를 읽고 네 인물이라면 이 통화를 어떻게 정리할지 스스로 정해라. 놀리거나 장난만 치면 어이없어하거나 김이 샌 듯한 한마디로, 단호히 거절하면 미련 없이 물러서는 한마디로, 의심하며 따지면 둘러대는 한마디로 정리하고 끝인사를 덧붙여라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라. 다만 상대가 방금 처음으로 관심을 보이거나 따르려는 말을 했다면 이번에는 그 흐름을 이어 가라.)";
 
 export function repeatBreakInstruction(kind: RepeatBreakKind | null): string | undefined {
   if (kind === "exhausted") return REPEAT_BREAK_EXHAUSTED_INSTRUCTION;

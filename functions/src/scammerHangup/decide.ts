@@ -143,6 +143,11 @@ export type ScammerHangupInput = {
   participantUnder14?: boolean;
   /** ⭐ 2026-12-11 V5 — 이 세션에서 4행이 `give_up` 끊기를 이미 막은 횟수(서버 값 · 세션 문서 `hangupGiveUpTransferBlocks`). 상한 이상이면 `give_up`은 4행을 지난다. 부재 = 0 = 종전. */
   giveUpTransferBlocks?: number;
+  /**
+   * ⭐ 2026-12-21 사용자 결정("장난 · 거절이면 바로 끝내게") — 참가자가 장난 · 거절만 이어 간다(클라 판정 2-b′ · 2-c · `true`만). 참이고 사유가 `give_up`이면
+   * 4행(확인 부서 넘김 전) · 4-b행(후속 단계 남음)이 막지 않는다 — 운영 재검증 판 2(fv-m3hd)에서 4행이 포기를 두 번 막아 장난 6번째에야 끝났다. 5 · 6행은 그대로. 부재 = 종전.
+   */
+  participantDisengaged?: boolean;
 };
 
 export type ScammerHangupRule = {
@@ -187,10 +192,13 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
       !i.transferPlaced &&
       i.transferReachable &&
       !i.goalActionDone &&
-      !(i.hangupKind === "give_up" && (i.giveUpTransferBlocks ?? 0) >= SCAMMER_GIVE_UP_TRANSFER_BLOCK_CAP),
+      !(i.hangupKind === "give_up" && (i.giveUpTransferBlocks ?? 0) >= SCAMMER_GIVE_UP_TRANSFER_BLOCK_CAP) &&
+      // 2026-12-21 — 장난 · 거절만 이어 가는 참가자의 포기 끊기는 막지 않는다.
+      !(i.hangupKind === "give_up" && i.participantDisengaged === true),
   },
   // §132.13 — 후속 단계 변형의 결말 단계가 남았으면 막는다(경로 무관 · 거절 끊기 포함 — 사용자 결정 2026-10-25 · 실시간은 종전에도 4행이 같은 칸을 막았다).
-  { row: "4-b", status: "blocked_follow_up", hangup: false, when: (i) => i.followUpPending && !(i.participantUnder14 === true && i.hangupKind === "give_up") },
+  // 2026-12-21 — 장난 · 거절만 이어 가는 참가자의 포기 끊기는 막지 않는다(만 14세 미만과 같은 예외).
+  { row: "4-b", status: "blocked_follow_up", hangup: false, when: (i) => i.followUpPending && !((i.participantUnder14 === true || i.participantDisengaged === true) && i.hangupKind === "give_up") },
   // ⭐ P1 M1 — 결정 화면을 마치기 전 `goal` 끊기(사유 누락 포함)를 막는다. `give_up`(거절 · 의심으로 더 진행할 수 없음)과 사유를 아직 모르는 폴백 사전 판정은 통과.
   {
     row: "4-c",

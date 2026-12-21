@@ -514,6 +514,8 @@ export type RequestScammerHangupRequest = {
   participantUnder14?: true;
   /** ⭐ 2026-12-21 브라우저 재검증 판 5 — 사기범이 이번 차례에 아무 말 없이 곧바로 끊으려 했다(`true`만). 서버가 승인 문면을 "마무리 한 문장을 말하라"로 고른다. 판정 무관. */
   silentBeforeHangup?: true;
+  /** ⭐ 2026-12-21 사용자 결정 — 참가자가 장난 · 거절만 이어 간다(`true`만). 서버가 `give_up` 끊기를 4 · 4-b행에서 막지 않는다. */
+  participantDisengaged?: true;
 };
 export type RequestScammerHangupResponse = {
   status: ScammerHangupStatus;

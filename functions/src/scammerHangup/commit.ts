@@ -53,6 +53,8 @@ export type RealtimeHangupClaims = {
   screenInProgress?: boolean;
   /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
   participantUnder14?: boolean;
+  /** ⭐ 2026-12-21 사용자 결정 — 참가자가 장난 · 거절만 이어 간다(클라 판정 2-b′ · 2-c · `true`만). 참이면 `give_up` 끊기가 4 · 4-b행을 지난다. 부재 = 종전. */
+  participantDisengaged?: boolean;
 };
 
 export type RealtimeHangupRefs<Ref> = {
@@ -156,6 +158,7 @@ export async function decideAndMarkRealtimeHangup<Ref>(
     ...(claims.participantSilent ? { participantSilent: true } : {}),
     ...(claims.screenInProgress ? { screenInProgress: true } : {}),
     ...(claims.participantUnder14 ? { participantUnder14: true } : {}),
+    ...(claims.participantDisengaged ? { participantDisengaged: true } : {}),
     // ⭐ 2026-12-11 V5 — 4행이 `give_up`을 이미 막은 횟수(서버가 센 값 · 클라 주장값 아님).
     giveUpTransferBlocks: session.hangupGiveUpTransferBlocks ?? 0,
   });
