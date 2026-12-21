@@ -204,6 +204,16 @@ test("[FX-P2] 흐름 공유 — 단계 순서 · 단계 표시는 과태료와 �
   assert.deepEqual([...FX_CHECKOUT_LANDING_IDS], [FX_CHECKOUT_LANDING_ID, FX_REDELIVERY_LANDING_ID]);
 });
 
+test("[FX-P6] 운송장 번호 ≠ 승인 번호 — 브라우저 실 키 검증(2026-12-20)에서 두 값이 418-237로 같았다", () => {
+  const digits = (s: string | undefined) => (s ?? "").replace(/\D/g, "");
+  const waybill = FX_REDELIVERY_COPY.bill.rows.find(([label]) => label === "운송장 번호")?.[1];
+  const approval = FX_REDELIVERY_COPY.done.rows.find(([label]) => label === "승인 번호")?.[1];
+  const fineApproval = FX_CHECKOUT_COPY.done.rows.find(([label]) => label === "승인 번호")?.[1];
+  assert.ok(waybill && approval);
+  assert.notEqual(digits(approval), digits(waybill));
+  assert.notEqual(digits(approval), digits(fineApproval), "과태료 승인 번호와도 다르게");
+});
+
 test("[FX-P3] 내역 날짜 — 배송 시도 일시 · 보관 기한이 연 시각으로 채워지고 빈 칸 0 · 과태료 행과 다른 라벨(AC-079)", () => {
   const now = new Date(2026, 11, 15, 10, 0);
   assert.deepEqual(fxRedeliveryDates(now), { attemptedAt: "12월 13일 14:37", keepUntil: "12월 18일까지" });
