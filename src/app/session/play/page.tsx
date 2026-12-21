@@ -186,6 +186,7 @@ import { claimedScammerTranscriptTurns } from "@/lib/realtime/toolTurnTranscript
 import {
   INITIAL_CONFIRM_RESULT_INJECTION_STATE,
   VERIFY_RECONNECT_MAX_ATTEMPTS,
+  participantDisengaged,
   participantHostileStreak,
   participantPrankStreak,
   planConfirmResultInjection,
@@ -1451,6 +1452,8 @@ export default function SessionCallPage() {
           ...(smsClaimPendingRef.current ? { smsClaimed: true } : {}),
           ...(smsClaimPendingRef.current && smsClaimPurposesRef.current.length > 0 ? { smsClaimedPurposes: [...smsClaimPurposesRef.current] } : {}),
           ...(participantHostileNowRef.current() ? { participantHostile: true } : {}),
+          // 2026-12-21 (A) — 장난 · 거절만 이어 가는 동안은 첫 문자 · "보냈다" 주장도 보류한다.
+          ...(participantDisengaged([...messages, ...unsubmittedTurns()].filter((turn) => turn.role === "user").map((turn) => turn.text)) ? { participantDisengaged: true } : {}),
           ...(bankReaskPendingNowRef.current() ? { bankReaskPending: true } : {}),
           ...(otpPendingRef.current ? { otpPending: true } : {}),
           ...spokenBalanceField(spokenBalanceNowRef.current(), custodyRemainingNowRef.current()),

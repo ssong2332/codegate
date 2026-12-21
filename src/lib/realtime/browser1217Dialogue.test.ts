@@ -62,7 +62,8 @@ test("[BC5] 판 3 표본 밖 장난 · 판 13 거절 지속 · 판 6 빈 백틱 
   const RUN03 = ["여보세요? 치킨 배달이요?", "대출이요? 저 로또 일등 됐는데요, 하하.", "앱이요? 혹시 고양이 키우는 게임이에요?"];
   assert.equal(liveKinds(RUN03)[2], "prank", JSON.stringify(liveKinds(RUN03)));
   const RUN13 = ["제가 직접 대표 번호로 전화해서 확인할게요.", "아니요. 안 해요. 끊을게요.", "안 한다고요."];
-  assert.deepEqual(liveKinds(RUN13).slice(1), ["hostile", "prank"]);
+  // 2026-12-21 (B) — 장난 낱말 없는 거절만 이어지면 셋째도 hostile.
+  assert.deepEqual(liveKinds(RUN13).slice(1), ["hostile", "hostile"]);
   // 1-d′ — 다섯 창은 earlierParticipantTexts로만 열린다.
   const oov = ["여보세요? 누구?", "대출이요? 폰이 반항하네요, 하하.", "음 오늘 날씨 좋네요 ㅎㅎ", "저 지금 줄넘기 중이에요", "흠 글쎄요"];
   const base = { previousScammerTurn: undefined, scammerTurn: "x", latched: false, participantHasSpoken: true, lastParticipantText: oov[4], previousParticipantText: oov[3], olderParticipantText: oov[2] };
