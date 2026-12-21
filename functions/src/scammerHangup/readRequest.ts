@@ -23,11 +23,13 @@ export type ScammerHangupRequestClaims = {
   screenInProgress?: boolean;
   /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
   participantUnder14?: boolean;
+  /** ⭐ 2026-12-21 브라우저 재검증 판 5(fv-z3kp) — 사기범이 이번 차례에 아무 말 없이 곧바로 `end_call`을 불렀다(클라 주장값 · `true`만). 참이면 승인 문면이 마무리 한 문장을 반드시 말하게 한다(판정 무관 · 문면만). 부재 = 종전. */
+  silentBeforeHangup?: boolean;
 };
 
 export function readScammerHangupRequest(data: unknown): ScammerHangupRequestClaims {
   const raw = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14 } = raw;
+  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14, silentBeforeHangup } = raw;
   // C1 Minor ② — `!sessionId`는 숫자 · 객체 같은 비문자열을 통과시켰다.
   // SEC-07 — `"a/b"` 같은 경로 모양도 문서 ID가 아니다.
   if (!isDocId(sessionId)) {
@@ -50,5 +52,6 @@ export function readScammerHangupRequest(data: unknown): ScammerHangupRequestCla
     ...(participantSilent === true ? { participantSilent: true } : {}),
     ...(screenInProgress === true ? { screenInProgress: true } : {}),
     ...(participantUnder14 === true ? { participantUnder14: true } : {}),
+    ...(silentBeforeHangup === true ? { silentBeforeHangup: true } : {}),
   };
 }

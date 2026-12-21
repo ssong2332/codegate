@@ -46,7 +46,7 @@ test("[V5] goal 막힘 · 옵션 없음 = 종전 문면 · 후속 단계 대기(
 test("[V5 배선] 실시간 끊기 콜러블이 끊기 사유를 문면 선택에 넘긴다", () => {
   assert.ok(
     code("scammerHangup/index.ts").includes(
-      'scammerHangupGuidance(decision.status, { followUpPending, goalActionDone, verbalTransferPending, giveUp: kind === "give_up" })',
+      'scammerHangupGuidance(decision.status, { followUpPending, goalActionDone, verbalTransferPending, giveUp: kind === "give_up", silentBeforeHangup })',
     ),
   );
 });

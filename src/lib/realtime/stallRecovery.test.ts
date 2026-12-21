@@ -727,6 +727,19 @@ test("[QC 배선] 세션 컴포넌트 — 턴 경계 · 참가자 발화 · 정�
   assert.ok(src.includes("if (handlersRef.current.isHangupLatched()) return; // G510"), "래치 뒤 0");
 });
 
+test("[SB 배선 · 2026-12-21 판 5] 끊기 요청 — 이번 차례에 사기범 소리 · 글 0이면 silentBeforeHangup(서버가 마무리 한 문장 문면을 고른다)", () => {
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),"));
+});
+
+test("[PK1 짝 · 2026-12-21 판 1] 장난 낱말 — 화면 사본 = 서버 정규식(복권 · 라면(낱말 머리) · 펭귄 · 남극 · 코끼리 …)", async () => {
+  const { PRANK_PARTICIPANT } = await import("./stallRecovery.ts");
+  const server = readFileSync("functions/src/roleplay/repeatBreak.ts", "utf8");
+  assert.ok(server.includes(PRANK_PARTICIPANT.source), "서버 · 화면 같은 글자");
+  for (const t of ["복권 당첨되면 좋겠다", "라면 먹고 있어요", "펭귄 좋아해요", "코끼리 소리 낼게요"]) assert.ok(PRANK_PARTICIPANT.test(t), t);
+  assert.equal(PRANK_PARTICIPANT.test("그렇다라면 다시 설명해 주세요"), false, "어미 -라면 0");
+});
+
 // ── 2026-12-11 운영 E2E 재확인 V5 남은 구멍(m3hd 거절 b07281ad) — 끊기(give_up)가 4행에 막힌 뒤 모델이 말 없이 멈춤(빈 마감 → 넛지 0) ──
 test("[V5 재현] 4행 give_up 막힘 뒤 빈 마감만 오면 침묵 확인이 걸리지 않는다 → 막힘 응답 시각으로 다시 건다(끝내기 뒤면 끝내기 한 번 더)", async () => {
   const { INITIAL_QUIET_CHECK_STATE, QUIET_CHECK_SEC, QUIET_END_SEC, rearmQuietAfterBlockedGiveUp, stepQuietCheck } = await import("./stallRecovery.ts");
