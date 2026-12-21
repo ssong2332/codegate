@@ -32,7 +32,9 @@ test("[RA3] 문면 — 한도(새 신상 0 · 욕설 · 폭력 · 생명 위협 
 });
 
 test("[RA5] (나) 포기 승인 문면 — 끝내는 말만 하고 끝인사가 없었으면 끝인사 한마디 · (다) 화내는 대답에서는 끝내기 항목을 쓰지 않음", () => {
-  assert.ok(SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE.includes("끝인사를 하지 않았다면 경고 없이 끝인사 한마디만 하라"));
+  // 2026-12-21 2단계(실제 사례 조사 — 확인된 끝은 모두 인사 없이 끊음) — 끝인사 지시를 뺐다.
+  assert.ok(SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE.includes("짧은 물러서는 한 문장만 하고 더는 말하지 마라. 끝인사는 하지 않아도 된다."));
+  assert.ok(!SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE.includes("끝인사 한마디"));
   assert.ok(REFUSAL_ANGER_TEXT.includes("화를 내는 그 대답에서는 화만 내고"));
   assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("이번 대답에서는 그대로 화만 내라"));
 });
@@ -46,7 +48,7 @@ test("[RA6] (B) 서버 1-c · 1-d — 장난 낱말 없는 거절 둘이면 거�
 
 test("[RA4] 1-c 지시 — 분노 항목이면 그대로 · 아니면 조건 · 경고 없이 물러서는 한마디 + 끝인사 · '필요 없' = 거절", () => {
   assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("화를 내며 몰아붙이라는 항목"));
-  assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("조건이나 경고를 붙이지 않고 물러서는 짧은 한마디와 끝인사"));
+  assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("조건이나 경고를 붙이지 않고 물러서는 짧은 한마디로") && !REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("끝인사"));
   assert.equal(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("가장 센 압박"), false);
   assert.ok(HOSTILE_PARTICIPANT.test("그런 거 필요 없어요."), "h3vn 판 b3 재현");
 });

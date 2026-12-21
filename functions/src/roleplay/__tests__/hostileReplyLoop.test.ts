@@ -46,7 +46,7 @@ test("[1-c 문면] 답부터 · 거절 분노 항목(40% 세션)이면 한 차�
   const t = REPEAT_BREAK_HOSTILE_INSTRUCTION;
   assert.ok(t.includes("첫 문장에서 그것부터 답하라"));
   assert.ok(t.includes("화를 내며 몰아붙이라는 항목이 있고 아직 화를 내지 않았으면"));
-  assert.ok(t.includes("조건이나 경고를 붙이지 않고 물러서는 짧은 한마디와 끝인사"));
+  assert.ok(t.includes("조건이나 경고를 붙이지 않고 물러서는 짧은 한마디로"));
   assert.ok(t.includes("[진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
   assert.equal(/[0-9０-９]|한\s*번|두\s*번|번째|["“”'‘’]/.test(t), false);
   assert.ok(t.startsWith("(") && t.endsWith(")"));
