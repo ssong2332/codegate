@@ -732,6 +732,18 @@ test("[SB 배선 · 2026-12-21 판 5] 끊기 요청 — 이번 차례에 사기�
   assert.ok(src.includes("...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),"));
 });
 
+test("[ER · 2026-12-21 (가)] 말하는 중 미리 판정 — h3vn 거절 2번째에 hostile · 첫 거절 · 응하는 말은 null · 배선(턴 경계 중복 금지)", async () => {
+  const { earlyRepeatBreakKind } = await import("./stallRecovery.ts");
+  assert.equal(earlyRepeatBreakKind(["여보세요?", "아니요, 안 할래요."], "그런 거 필요 없어요."), "hostile", "판 1 재현");
+  assert.equal(earlyRepeatBreakKind(["여보세요?"], "아니요, 안 할래요."), null, "거절 하나");
+  assert.equal(earlyRepeatBreakKind(["아니요, 안 할래요."], "네 알겠어요"), null);
+  assert.equal(earlyRepeatBreakKind(["라면 먹고 있어요", "복권 샀어요"], "펭귄인데요"), "prank");
+  assert.equal(earlyRepeatBreakKind(["안 할래요"], ""), null);
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("if (sc.inputTranscription.text.trim()) noteParticipantSpeechForRepeatBreak();"));
+  assert.ok(src.includes("if (kind && kind !== earlySent && injectContext(LIVE_REPEAT_BREAK_TEXT[kind], \"repeatBreak\")) {"));
+});
+
 test("[DG 클라 · 2026-12-21 판 2] participantDisengaged — 장난 연속 · 거절 둘 = 참 · 응하는 말이 끼면 거짓 · 끊기 요청 배선", async () => {
   const { participantDisengaged } = await import("./stallRecovery.ts");
   assert.equal(participantDisengaged(["저 지금 라면 먹고 있어요", "저 어제 복권 샀어요", "저 펭귄인데요"]), true, "판 2 장난 셋");

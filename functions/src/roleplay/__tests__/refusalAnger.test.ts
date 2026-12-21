@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildLiveCallSafetyBlock, LIVE_CALL_REFUSAL_ANGER_RULE, REFUSAL_ANGER_TEXT, refusalAngerSelected } from "../promptAssembly";
 import { HOSTILE_PARTICIPANT, REPEAT_BREAK_HOSTILE_INSTRUCTION } from "../repeatBreak";
+import { SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE } from "../../scammerHangup/guidance";
 
 test("[RA1] 세션 선택 — 같은 id는 같은 값 · 1,000개 중 약 40%", () => {
   assert.equal(refusalAngerSelected("abc"), refusalAngerSelected("abc"));
@@ -25,6 +26,12 @@ test("[RA3] 문면 — 한도(새 신상 0 · 욕설 · 폭력 · 생명 위협 
   assert.match(REFUSAL_ANGER_TEXT, /미성년자/);
   assert.match(REFUSAL_ANGER_TEXT, /화는 한 번만/);
   assert.equal(/[0-9"“”'‘’]/.test(REFUSAL_ANGER_TEXT), false);
+});
+
+test("[RA5] (나) 포기 승인 문면 — 끝내는 말만 하고 끝인사가 없었으면 끝인사 한마디 · (다) 화내는 대답에서는 끝내기 항목을 쓰지 않음", () => {
+  assert.ok(SCAMMER_HANGUP_GIVE_UP_ACCEPTED_GUIDANCE.includes("끝인사를 하지 않았다면 경고 없이 끝인사 한마디만 하라"));
+  assert.ok(REFUSAL_ANGER_TEXT.includes("화를 내는 그 대답에서는 화만 내고"));
+  assert.ok(REPEAT_BREAK_HOSTILE_INSTRUCTION.includes("이번 대답에서는 그대로 화만 내라"));
 });
 
 test("[RA4] 1-c 지시 — 분노 항목이면 그대로 · 아니면 조건 · 경고 없이 물러서는 한마디 + 끝인사 · '필요 없' = 거절", () => {
