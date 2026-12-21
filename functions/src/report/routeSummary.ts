@@ -28,8 +28,14 @@ export type RouteSummary = { label: string; routeCount: number };
  * 2026-12-17 브라우저 실 키 검증 — 시나리오 id는 같지만 소재가 다른 변형의 리포트 머리 제목(세션이 끝난 뒤 리포트에만 — X1 범위 밖).
  * 시나리오 카드(세션 전)는 변형을 모르므로 여기서 바뀌지 않는다. 표에 없는 변형 = 부재(시나리오 제목 그대로).
  */
+// 2026-12-21 사용자 결정 (가) — 시나리오 카드 제목을 "공공기관·택배 사칭 스미싱(문자)"로 넓혔으므로 과태료 변형도 리포트에는 소재 제목을 단다.
+const FINE_REPORT_TITLE = "과태료 고지 스미싱(문자)";
 const REPORT_TITLE_BY_VARIANT: Readonly<Record<string, string>> = {
   "fv-rdl8": "택배 재배송비 결제 스미싱(문자)",
+  "fv-prr3": FINE_REPORT_TITLE,
+  "fv-tvq2": FINE_REPORT_TITLE,
+  "fv-g454": FINE_REPORT_TITLE,
+  "fv-k7qm": FINE_REPORT_TITLE,
 };
 
 export function resolveReportTitleOverride(session: { scenarioId: string; flowVariantId?: string }): string | undefined {

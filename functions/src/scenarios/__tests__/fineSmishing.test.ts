@@ -26,10 +26,11 @@ const OLD = /택배|배송|재배송|운송장|송장/;
 
 test("[FN1 · FN7] 첫 문자 · 제목 = 경찰청 과태료 고지 · 택배 소재 0", () => {
   assert.equal(ID, "messenger-parcel-smishing-sms");
-  assert.equal(meta.title, "과태료 고지 스미싱(문자)");
+  // 2026-12-21 사용자 결정 (가) — 카드 제목 · 유형 · 성향은 택배 재배송비 변형(fv-rdl8)까지 덮게 넓혔다. 과태료 판의 첫 문자 · 프롬프트에는 여전히 택배 소재 0.
+  assert.equal(meta.title, "공공기관·택배 사칭 스미싱(문자)");
   const opening = meta.deepvoiceLines[0].text;
   assert.match(opening, /^\[경찰청\] 교통법규 위반 과태료 15,000원 고지서/);
-  const scenarioText = JSON.stringify(meta) + messengerParcelSmishingSmsPrompt.personaPrompt + messengerParcelSmishingSmsPrompt.weakenedTactics.join("\n") + PARCEL_ADVANCED_LEG_PERSONA;
+  const scenarioText = JSON.stringify(meta.deepvoiceLines) + meta.callerLabel + messengerParcelSmishingSmsPrompt.personaPrompt + messengerParcelSmishingSmsPrompt.weakenedTactics.join("\n") + PARCEL_ADVANCED_LEG_PERSONA;
   assert.equal(OLD.test(scenarioText), false, `택배 소재 잔존: ${scenarioText.match(OLD)?.[0]}`);
 });
 

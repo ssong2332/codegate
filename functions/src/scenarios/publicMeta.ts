@@ -245,10 +245,10 @@ export const messengerFriendLoanKakaoScenario: ScenarioMeta = {
 };
 
 export const messengerParcelSmishingSmsScenario: ScenarioMeta = {
-  title: "과태료 고지 스미싱(문자)",
-  fraudType: "공공기관 사칭 과태료 문자(링크 누르기 유도)",
+  title: "공공기관·택배 사칭 스미싱(문자)",
+  fraudType: "공공기관·택배 사칭 문자(과태료·재배송비 링크 누르기 유도)",
   estimatedDuration: "약 3~5분",
-  difficulty: "기관 이름으로 온 과태료 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
+  difficulty: "기관이나 택배 이름으로 온 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 15,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
   ],
