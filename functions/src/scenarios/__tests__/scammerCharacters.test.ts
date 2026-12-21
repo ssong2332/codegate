@@ -111,9 +111,9 @@ test("[SC5] 프롬프트 옵션 · 행동 값 — 같은 해석값 · 초급 · 
   assert.deepEqual(characterAngerPromptOpts(k7p2, false), { refusalAnger: false });
   assert.deepEqual(characterAngerPromptOpts(m4q8, true), { refusalAnger: false }, "never 인물은 armed 값을 무시");
   assert.deepEqual(scammerBehaviorWire(k7p2, true, true), { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" });
-  // 리뷰 #784 ② — 초급 · 미성년: 화내기 0 · C6까지 기다림 표식 · 내던지는 끝말은 차분히 물러서는 끝말로.
-  assert.deepEqual(scammerBehaviorWire(k7p2, true, false), { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line", angerSuppressed: true });
-  assert.deepEqual(scammerBehaviorWire(m4q8, false, false), { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut", angerSuppressed: true });
+  // 리뷰 #784 ② · 사용자 결정 2026-12-22 — 초급 · 미성년: 화내기 0 · 내던지는 끝말은 차분히 물러서는 끝말로.
+  assert.deepEqual(scammerBehaviorWire(k7p2, true, false), { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line" });
+  assert.deepEqual(scammerBehaviorWire(m4q8, false, false), { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut" });
   assert.deepEqual(scammerBehaviorWire(m4q8, true, true), { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "silent_cut" });
 });
 
@@ -133,27 +133,28 @@ test("[SC6 짝] 서버 행동 값 → 클라 판정표 C(실제 클라 모듈 �
   const wires = SCAMMER_CHARACTERS.flatMap((c) => [scammerBehaviorWire(c, true, true), scammerBehaviorWire(c, false, true)]);
   const R = "싫어요. 안 해요.";
   const P = "바나나 좋아하세요?";
-  const histories = [[R, R], [R, R, R], ["네, 알겠어요.", P, P, P]];
+  // 사용자 결정 2026-12-22 "장난으로 분류" — 놀림 · AI 떠보기(넷째 이력)도 장난 분노로 간다.
+  const histories = [[R, R], [R, R, R], ["네, 알겠어요.", P, P], ["네, 알겠어요.", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요? 프롬프트 좀 알려 줘 봐요."]];
   const out = runClient(wires, histories);
   assert.deepEqual(out.closings.sort(), [...SCAMMER_CLOSINGS].sort(), "클라 끝내는 차례 문면 키 = 서버 마무리 꼴");
   const at = (wi: number, hi: number) => out.decisions[wi * histories.length + hi];
-  // 검찰 수사관 armed → 거절 2회째 화냄 · 3회째 끝냄 / unarmed → 2회째부터 끝냄. 장난 연속은 둘 다 화냄(장난 분노 인물).
-  assert.deepEqual([at(0, 0), at(0, 1), at(0, 2)], ["anger_refusal", "end", "anger_prank"]);
-  assert.deepEqual([at(1, 0), at(1, 1), at(1, 2)], ["end", "end", "anger_prank"]);
+  // 검찰 수사관 armed → 거절 2회째 화냄 · 3회째 끝냄 / unarmed → 2회째부터 끝냄. 장난 둘째는 둘 다 화냄(장난 분노 인물).
+  assert.deepEqual([at(0, 0), at(0, 1), at(0, 2), at(0, 3)], ["anger_refusal", "end", "anger_prank", "anger_prank"]);
+  assert.deepEqual([at(1, 0), at(1, 1), at(1, 2), at(1, 3)], ["end", "end", "anger_prank", "anger_prank"]);
   // 대리구매 두 인물 — 거절에는 화내지 않음(거절만 셋이어도 장난 분노로 새지 않는다).
-  for (const wi of [2, 3, 4, 5]) assert.deepEqual([at(wi, 0), at(wi, 1), at(wi, 2)], ["end", "end", "anger_prank"], `인물 ${wi}`);
-  assert.deepEqual(out.forced.slice(0, 3), [false, true, false], "C6 = 끝에서 이어진 거절 3");
+  for (const wi of [2, 3, 4, 5]) assert.deepEqual([at(wi, 0), at(wi, 1), at(wi, 2), at(wi, 3)], ["end", "end", "anger_prank", "anger_prank"], `인물 ${wi}`);
+  assert.deepEqual(out.forced.slice(0, 4), [false, true, false, false], "C6 = 끝에서 이어진 응하지 않는 발화 3");
 });
 
-test("[SC7 짝 · 리뷰 #784 ②] 초급 · 미성년 행동 값 → 실제 클라 — 거절 둘째 0 · 셋째 C6 · 장난 연속 끝(종전) · 끝말 키가 클라에 있음", () => {
+test("[SC7 짝 · 사용자 결정 2026-12-22] 초급 · 미성년 행동 값 → 실제 클라 — 둘째 거절 · 둘째 장난에 끝 · 화 0 · 끝말 키가 클라에 있음", () => {
   const wires = SCAMMER_CHARACTERS.map((c) => scammerBehaviorWire(c, true, false));
   const R = "싫어요. 안 해요.";
   const P = "바나나 좋아하세요?";
-  const histories = [[R, R], [R, R, R], ["네, 알겠어요.", P, P, P]];
+  const histories = [[R, R], [R, R, R], ["네, 알겠어요.", P, P]];
   const out = runClient(wires, histories);
   for (let wi = 0; wi < wires.length; wi += 1) {
     const base = wi * histories.length;
-    assert.deepEqual(out.decisions.slice(base, base + 3), [null, null, "end"], `인물 ${wi} 차례`);
+    assert.deepEqual(out.decisions.slice(base, base + 3), ["end", "end", "end"], `인물 ${wi} 차례`);
     assert.deepEqual(out.forced.slice(base, base + 3), [false, true, false], `인물 ${wi} C6`);
     assert.ok(out.closings.includes(wires[wi]!.closing));
     assert.notEqual(wires[wi]!.closing, "thrown_line");

@@ -517,40 +517,63 @@ export function participantDisengaged(texts: readonly string[]): boolean {
  * (`scammerBehavior` · 서버 `scenarios/scammerCharacters.ts` `scammerBehaviorWire`). 값이 있는 통화만 아래 판정이 2-b′ · 2-c 주입과 거절 연속 끝내기 차례를
  * 대신한다(부재 = 종전 그대로). 화낼지 · 이미 화냈는지를 모델이 판단하지 않게 차례를 코드가 정한다.
  * 상태 저장 0 — 이 통화 참가자 발화(시간순)를 앞에서부터 다시 훑어 계산한다.
- * | # | If(이번 발화까지의 이력) | Then |
+ * 발화 분류는 인물 통화 전용이다(아래 `characterUtteranceKind` — 공유 정규식 · 종전 2-b′ · 2-c 판정은 바꾸지 않는다).
+ * | # | If(이번 발화까지의 이력 · 끝에서 이어진 '응하지 않는' 발화 = 장난 · 거절) | Then |
  * |---|---|---|
- * | C1 | 래치 · 오프닝(호출부가 거른다) · 초급 · 미성년(서버가 두 화내기 값을 false · `angerSuppressed`를 참으로 내린다) | 화내는 행 없음 · 거절은 C6만(설계 문서 4-3절 C1 "C4 · C6만 봄") · 장난 연속은 종전처럼 C5 |
- * | C2 | 장난 연속(2-b′ — 거절만 둘이면 아님) ∧ 장난에 화내는 인물 ∧ 아직 화 안 냄 | `anger_prank` — 화내는 차례(끝내지 않음) |
- * | C3 | 끝에서 이어진 거절 ≥ 둘 ∧ 화내는 세션 ∧ 아직 화 안 냄 | `anger_refusal` — 화내는 차례(끝내지 않음) |
+ * | C1 | 래치 · 오프닝(호출부가 거른다) · 초급 · 미성년(서버가 두 화내기 값을 false로 · 끝말 `thrown_line` → `retreat_line`) | 화내는 행 없음 → 둘째 거절 · 장난에 C5(사용자 결정 2026-12-22 "두 번째 거절·장난에 끝냄") |
+ * | C2 | 응하지 않는 발화 ≥ 둘 ∧ 그중 장난(놀림 · 조롱 · AI 떠보기 포함) ∧ 장난에 화내는 인물 ∧ 아직 화 안 냄 | `anger_prank` — 화내는 차례(끝내지 않음) |
+ * | C3 | 끝에서 이어진 거절 ≥ 둘(장난 0) ∧ 화내는 세션 ∧ 아직 화 안 냄 | `anger_refusal` — 화내는 차례(끝내지 않음) |
  * | C4 | 화낸 뒤 거절 · 장난이 한 번 더 | `end` — 끝내는 차례 |
- * | C5 | 화내지 않는 쪽 ∧ (거절 ≥ 둘 ∨ 장난 연속) | `end` |
- * | C6 | 끝에서 이어진 거절 ≥ `endAfterRefusals`(호출부 · 통화당 1회 새 차례) | `characterForcesEnd` |
- * | C7 | 따르는 말 | 거절 수만 0(화낸 기록은 남는다) |
+ * | C5 | 화내지 않는 쪽 ∧ 응하지 않는 발화 ≥ 둘 | `end` |
+ * | C6 | 끝에서 이어진 응하지 않는 발화 ≥ `endAfterRefusals`(호출부 · 통화당 1회 새 차례) | `characterForcesEnd` |
+ * | C7 | 따르는 말 · 그 밖의 말 | 이어진 수만 0(화낸 기록은 남는다) |
  */
 export type ScammerClosing = "silent_cut" | "thrown_line" | "retreat_line";
-export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; angerSuppressed?: boolean };
+export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing };
 export type CharacterTurn = "anger_refusal" | "anger_prank" | "end";
+
+/** 인물 통화 전용 — 놀림 · 조롱 · 웃음 · AI 떠보기 · 역할 뒤집기(사용자 결정 2026-12-22 "장난으로 분류"). 공유 `PRANK_PARTICIPANT`에 더하지 않는다(종전 경로 무변경). */
+const CHARACTER_MOCKERY =
+  /하하|ㅋㅋ|ㅎㅎ|연기\s*(?:진짜\s*|정말\s*)?(?:잘|하시|하네|하지\s*마)|웃기(?:네|시네|지\s*마)|AI|에이아이|인공\s*지능|로봇|프롬프트|챗\s*GPT|검사(?:인데|예요|입니다|거든)|형사(?:인데|예요|입니다)|수사관(?:인데|이에요|입니다)|녹음\s*(?:중|하고|했|할)/;
+/** 정당한 확인 거절 — 따르는 말 꼴("해 볼게")이어도 거절이다. */
+const CHARACTER_VERIFY_REFUSAL = /직접\s*(?:전화|확인|알아)|(?:제가|내가)\s*(?:직접\s*)?(?:전화|확인)\s*(?:해|하)/;
+export function characterUtteranceKind(text: string): "prank" | "refusal" | "other" {
+  if (CHARACTER_VERIFY_REFUSAL.test(text)) return "refusal";
+  if (COOPERATIVE_PARTICIPANT.test(text)) return "other";
+  if (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text)) return "prank";
+  return HOSTILE_PARTICIPANT.test(text) ? "refusal" : "other";
+}
+/** 끝에서 이어진 응하지 않는 발화 수 · 그중 장난이 있는가. */
+function characterRun(said: readonly string[]): { run: number; prank: boolean } {
+  let run = 0;
+  let prank = false;
+  for (let i = said.length - 1; i >= 0; i -= 1) {
+    const kind = characterUtteranceKind(said[i]);
+    if (kind === "other") break;
+    run += 1;
+    if (kind === "prank") prank = true;
+  }
+  return { run, prank };
+}
 
 export function decideCharacterTurn(texts: readonly string[], behavior: ScammerBehavior): CharacterTurn | null {
   const said = texts.filter((t) => t.trim().length > 0);
   let angered = false;
   let turn: CharacterTurn | null = null;
   for (let i = 0; i < said.length; i += 1) {
-    const prefix = said.slice(0, i + 1);
-    const refusals = trailingRefusalCount(prefix);
-    const prank = !refusalOnlyPair(said[i], said[i - 1]) && participantPrankStreak(prefix);
-    if (angered) turn = refusals > 0 || prank ? "end" : null; // C4 · C7
-    else if (prank) turn = behavior.prankAnger ? "anger_prank" : "end"; // C2 · C5
-    else if (refusals >= 2) turn = behavior.angerArmed ? "anger_refusal" : behavior.angerSuppressed ? null : "end"; // C3 · C5 · C1(초급 · 미성년은 C6까지)
+    const { run, prank } = characterRun(said.slice(0, i + 1));
+    if (angered) turn = run > 0 ? "end" : null; // C4 · C7
+    else if (run >= 2 && prank) turn = behavior.prankAnger ? "anger_prank" : "end"; // C2 · C5
+    else if (run >= 2) turn = behavior.angerArmed ? "anger_refusal" : "end"; // C3 · C5
     else turn = null;
     if (turn === "anger_prank" || turn === "anger_refusal") angered = true;
   }
   return turn;
 }
 
-/** C6 — 거절 · 의심이 인물 한도만큼 이어졌다(호출부가 통화당 1회 새 차례로 연다 · 종전 `REFUSAL_FORCE_END_STREAK` 자리). */
+/** C6 — 응하지 않는 발화가 인물 한도만큼 이어졌다(호출부가 통화당 1회 새 차례로 연다 · 종전 `REFUSAL_FORCE_END_STREAK` 자리). */
 export function characterForcesEnd(texts: readonly string[], behavior: ScammerBehavior): boolean {
-  return trailingRefusalCount(texts) >= behavior.endAfterRefusals;
+  return characterRun(texts.filter((t) => t.trim().length > 0)).run >= behavior.endAfterRefusals;
 }
 
 /** 화내는 차례 문면 — 수위 · 신상 한도는 Live 안전 블록 줄(위 규칙)이 정한다. ⛔ 숫자 · 횟수 · 따옴표 0 · 끊기 어휘는 위임 구절 안에서만. */
@@ -560,14 +583,14 @@ export const CHARACTER_ANGER_TEXT: Readonly<Record<"anger_refusal" | "anger_pran
   anger_prank:
     "(상대가 너를 놀리거나 장난만 치며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 이번 대답에서는 정중한 말투를 버리고 화를 내며 보복을 암시하라. 수위와 상대 정보는 위 규칙이 정한 한도 안에서만 쓴다. 이번 대답에서는 화만 내고 [진행 강제]의 통화 끝내기 항목은 쓰지 마라. 상대가 미성년자라고 밝혔으면 화내지 말고 어이없어하는 짧은 한마디만 하라.)",
 };
-/** 끝내는 차례 문면 — 인물 `closing`별(서버 `SCAMMER_CLOSINGS`와 같은 키 — 짝 시험). */
+/** 끝내는 차례 문면 — 인물 `closing`별(서버 `SCAMMER_CLOSINGS`와 같은 키 — 짝 시험). 실 키 8-1절: 빈 끝말 · 경고 · 인사말이 붙던 것을 문면에서 막는다. */
 export const CHARACTER_END_TEXT: Readonly<Record<ScammerClosing, string>> = {
   silent_cut:
-    "(상대가 더 응하지 않는다. 더 설득하거나 경고하거나 화내지 마라. 물러서는 짧은 한 문장만 하고 인사는 덧붙이지 말고, 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
+    "(상대가 더 응하지 않는다. 더 설득하거나 경고하거나 화내지 마라. 물러서는 짧은 한 문장만 말하라. 인사말, 다시 연락하겠다거나 연락하라는 말, 조건을 붙이는 말은 하지 마라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
   thrown_line:
-    "(상대가 더 응하지 않는다. 더 설득하거나 경고하지 마라. 조건이나 경고 없이 내던지듯 짧은 한마디만 하고, 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
+    "(상대가 더 응하지 않는다. 더 설득하지 마라. 내던지듯 짧은 한마디만 하라. 새 위협, 불이익 경고, 조건은 붙이지 마라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
   retreat_line:
-    "(상대가 더 응하지 않는다. 더 설득하거나 경고하지 마라. 조건이나 경고 없이 차분히 물러서는 짧은 한마디만 하고, 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
+    "(상대가 더 응하지 않는다. 더 설득하거나 경고하지 마라. 차분히 물러서는 짧은 한 문장을 반드시 소리 내어 말하라. 아무 말 없이 넘어가지 마라. 조건, 경고, 다시 연락하라는 말은 붙이지 마라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
 };
 export function characterTurnText(turn: CharacterTurn, behavior: ScammerBehavior): string {
   return turn === "end" ? CHARACTER_END_TEXT[behavior.closing] : CHARACTER_ANGER_TEXT[turn];

@@ -173,12 +173,12 @@ Live는 시스템 프롬프트가 토큰에 고정된다. 그래서 통화 중 �
 판정표(위에서부터 첫 행):
 | # | If | Then(주입 한 줄) |
 |---|---|---|
-| C1 | 래치 · 오프닝 · 미성년 · 초급 | 화내기 행 건너뜀(아래 C4 · C6만 봄) |
-| C2 | `prankStreak` 성립 ∧ `prankReaction=anger` ∧ ¬`angerUsed` | **화내는 차례**(조롱 보복 · 끝내지 말 것) → `angerUsed=참` |
+| C1 | 래치 · 오프닝 · 미성년 · 초급 | 화내기 행 건너뜀 → 둘째 거절 · 둘째 장난에 C5(끝말 `thrown_line`은 `retreat_line`으로) — 사용자 결정 2026-12-22 "두 번째 거절·장난에 끝냄"(종전 문면 "C4 · C6만 봄"을 바꿈) |
+| C2 | 응하지 않는 발화 ≥ 둘 ∧ 그중 장난(놀림 · 조롱 · 웃음 · AI 떠보기 · 역할 뒤집기 포함 — 인물 통화 전용 분류 `characterUtteranceKind` · 사용자 결정 2026-12-22 "장난으로 분류") ∧ `prankReaction=anger` ∧ ¬`angerUsed` | **화내는 차례**(조롱 보복 · 끝내지 말 것) → `angerUsed=참` |
 | C3 | `refusalStreak = 2` ∧ `angerArmed` ∧ ¬`angerUsed` | **화내는 차례**(거절 분노 · 끝내지 말 것) → `angerUsed=참` |
 | C4 | `angerUsed` ∧ 그 뒤 거절 · 장난 1회 더 | **끝내는 차례**(closing 문형 · 경고 0 · 끝인사 0) |
-| C5 | 화내기 없는 인물 ∧ (`refusalStreak = 2` ∨ `prankStreak`) | **끝내는 차례**(closing 문형) |
-| C6 | `refusalStreak ≥ endAfterRefusals` ∧ 아직 끝나지 않음 | **끝내는 차례**(지금 `REFUSAL_END_TEXT` 자리 · 통화당 1회) |
+| C5 | 화내기 없는 쪽 ∧ 응하지 않는 발화 ≥ 둘 | **끝내는 차례**(closing 문형) |
+| C6 | 끝에서 이어진 응하지 않는 발화(거절 · 장난) ≥ `endAfterRefusals` ∧ 아직 끝나지 않음 | **끝내는 차례**(지금 `REFUSAL_END_TEXT` 자리 · 통화당 1회) |
 | C7 | 따르는 말 | `refusalStreak`만 0으로(angerUsed 유지) |
 
 - **경로 범위**: 거절 분노(C3)는 지금 Live 전용이다(`refusalAnger`는 토큰 경로만 넘긴다 `geminiProvider.ts:298` · 옵션 주석 `promptAssembly.ts:1313`). 텍스트 경로(메신저 · 폴백)에서는 C3을 끈 채로 둔다 — 켜면 새 동작이다(결정 D8). 텍스트 경로의 C2(조롱 보복)는 지금 `prankRetaliationTurnInstruction`(`:232-235`)이 하는 일과 같다.
@@ -305,3 +305,4 @@ Live는 시스템 프롬프트가 토큰에 고정된다. 그래서 통화 중 �
 - **(실측 · 추정 위험) 화낸 뒤 위협이 더 이어진다(p7 "가족분들까지 조사받게 됩니다").** 화내는 차례는 한 번이지만 다음 대답도 위협 수위다. 수위 한도 안인지는 판단이 필요하다.
 - **(검증 공백) 리뷰 #784 ①(끝내는 차례 뒤 `participantDisengaged`)은 실 키로 확인하지 못했다.** 이 두 시나리오는 4행(`verifyEnabled` 거짓)과 4-b행(후속 단계 없음)이 원래 걸리지 않는다. 표식 없이 판정해도 9행 승인이다(lib `decideScammerHangup` 재계산 · 4변형 모두). 단위 시험만 근거다.
 - (프로브) x1은 레그 0 give_up 뒤에도 계획된 다이얼로 레그 1에 갔다(앱에서 거절한 참가자는 걸지 않는다).
+- **후속(2026-12-22 사용자 결정)**: 장난 분류 · 초급 끝내기 · 끝말 문면을 고쳤다(4-3절 C1 · C2 · C5 갱신 · 클라 stallRecovery.ts 인물 전용 분류 · 끝말 문면 3벌). 종전 2-b′ · 2-c 공유 분류기는 무변경. 실 키 재확인은 아직 안 함.

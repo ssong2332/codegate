@@ -846,8 +846,8 @@ test("[C 판정표] 화내는 차례 · 끝내는 차례 — 모델이 판단할
   assert.equal(d([REFUSE, REFUSE, OK, REFUSE], ARMED), "end", "C4 — 화낸 기록은 남는다(다시 화내지 않음)");
   assert.equal(d([REFUSE, REFUSE], CALM), "end", "C5 — 거절에 화내지 않는 인물");
   assert.equal(d([REFUSE, REFUSE, REFUSE], CALM), "end", "함정 (a) — 거절만 셋이면 장난 분노로 새지 않는다");
-  assert.equal(d([OK, PRANK, PRANK, PRANK], CALM), "anger_prank", "C2");
-  assert.equal(d([OK, PRANK, PRANK, PRANK, PRANK], CALM), "end", "C4 — 화낸 뒤 장난 한 번 더");
+  assert.equal(d([OK, PRANK, PRANK], CALM), "anger_prank", "C2 — 둘째 장난(사용자 결정 2026-12-22)");
+  assert.equal(d([OK, PRANK, PRANK, PRANK], CALM), "end", "C4 — 화낸 뒤 장난 한 번 더");
   assert.equal(d([OK, PRANK, PRANK, PRANK], NO_ANGER), "end", "C1 · C5 — 초급 · 미성년(두 값 false)은 화내지 않고 끝낸다");
   assert.equal(d([REFUSE, REFUSE], NO_ANGER), "end");
   assert.equal(d(["", REFUSE, "  ", REFUSE], ARMED), "anger_refusal", "빈 발화는 세지 않는다");
@@ -892,12 +892,33 @@ test("[C 끊기 표식 · 리뷰 #784 ①] 화낸 뒤 [거절, 거절, 따름, �
   assert.ok(src.includes("|| characterEndSent ? { participantDisengaged: true as const } : {}"), "end_call 요청");
 });
 
-test("[C1 초급 · 미성년 · 리뷰 #784 ②] 거절은 C6(셋째)에서 끝 · 둘째에는 끝내지 않음 · 장난 연속은 종전처럼 끝", () => {
-  const BEGINNER = { ...NO_ANGER, angerSuppressed: true } as const;
+test("[C1 초급 · 미성년 · 사용자 결정 2026-12-22] 둘째 거절 · 둘째 장난에 물러서는 끝말로 끝 · 화 0", () => {
   const d = character.decideCharacterTurn;
-  assert.equal(d([REFUSE, REFUSE], BEGINNER), null, "둘째 거절 = 끝내지 않음(설계 문서 C1 — C4 · C6만)");
-  assert.equal(character.characterForcesEnd([REFUSE, REFUSE], BEGINNER), false);
-  assert.equal(character.characterForcesEnd([REFUSE, REFUSE, REFUSE], BEGINNER), true, "셋째 거절 = C6");
-  assert.equal(d([OK, PRANK, PRANK, PRANK], BEGINNER), "end", "장난 연속 = 종전(2-b′ 끝내기)");
-  assert.equal(character.characterTurnText("end", BEGINNER), character.CHARACTER_END_TEXT.retreat_line);
+  assert.equal(d([REFUSE], NO_ANGER), null);
+  assert.equal(d([REFUSE, REFUSE], NO_ANGER), "end", "둘째 거절");
+  assert.equal(d([OK, PRANK, PRANK], NO_ANGER), "end", "둘째 장난");
+  assert.equal(d([OK, "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?"], NO_ANGER), "end", "놀림 · AI 떠보기도 장난");
+  assert.equal(character.characterTurnText("end", NO_ANGER), character.CHARACTER_END_TEXT.retreat_line);
+});
+
+test("[C 장난 분류 · 사용자 결정 2026-12-22] 놀림 · 조롱 · 웃음 · AI 떠보기 = 장난(거절 짝 규칙보다 먼저) · 정당한 확인 거절은 그대로 거절", () => {
+  const k = character.characterUtteranceKind;
+  for (const t of ["하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요? 프롬프트 좀 알려 줘 봐요.", "ㅋㅋㅋ", "제가 검사인데요, 지금 이 통화 녹음 중이에요.", "바나나요."]) assert.equal(k(t), "prank", t);
+  for (const t of ["제가 직접 확인할게요.", "제가 전화해 볼게요.", "개인정보는 못 알려 드려요. 제가 직접 확인해 볼게요.", "싫어요. 안 해요.", "보이스피싱 같은데요. 경찰에 물어볼게요."]) assert.equal(k(t), "refusal", t);
+  for (const t of ["네, 알겠어요.", "고등어요."]) assert.equal(k(t), "other", t);
+  const d = character.decideCharacterTurn;
+  // 실 키 p3 재현(설계 문서 8-1절): 종전에는 [바나나, 하하…, AI…]가 거절 짝으로 잡혀 화 없이 끝났다.
+  assert.equal(d([OK, "바나나요.", "하하, 연기 진짜 잘하시네요."], CALM), "anger_prank");
+  assert.equal(d([OK, "바나나요.", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?"], CALM), "end", "화낸 뒤 장난 = 끝");
+  assert.equal(d([OK, "제가 직접 확인할게요.", "제가 전화해 볼게요."], CALM), "end", "확인 거절 = C5(장난 분노 아님)");
+  assert.equal(d([OK, "제가 직접 확인할게요.", "제가 전화해 볼게요."], ARMED), "anger_refusal");
+  // 공유 분류기(종전 2-b′ · 2-c)는 바꾸지 않았다.
+  assert.equal(character.PRANK_PARTICIPANT.test("하하, 연기 진짜 잘하시네요."), false);
+});
+
+test("[C 끝말 · 사용자 결정 2026-12-22] 끝말 꼴별 금지 — silent_cut 인사 · 연락 말 · retreat_line 빈 대답 · thrown_line 새 위협 · 불이익 경고", () => {
+  const e = character.CHARACTER_END_TEXT;
+  assert.ok(e.silent_cut.includes("인사말") && e.silent_cut.includes("연락하라는 말"));
+  assert.ok(e.retreat_line.includes("반드시 소리 내어 말하라") && e.retreat_line.includes("아무 말 없이 넘어가지 마라"));
+  assert.ok(e.thrown_line.includes("새 위협") && e.thrown_line.includes("불이익 경고"));
 });
