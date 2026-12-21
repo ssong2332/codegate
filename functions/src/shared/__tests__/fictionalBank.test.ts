@@ -235,7 +235,8 @@ test("[은행명] ⭐ 서버가 클라·모델에 내보내는 문자열 전수 
 test("[계좌] §81.6 세션 계좌번호 — 계좌 문자가 있으면 그 문자 속 계좌, 없으면 예시 계좌 · 프롬프트에 예시 잔존 0 · 같은 번호만 쓰라는 1문장", () => {
   assert.equal(resolveSessionAccountNumber("institutional-impersonation"), "210-3391-5540-08");
   assert.equal(resolveSessionAccountNumber("courier-customs-scam"), "604-2270-1183-91");
-  assert.equal(resolveSessionAccountNumber("family-accident-deepvoice"), EXAMPLE_ACCOUNT_NUMBER, "계좌 문자 없는 시나리오는 예시 계좌");
+  assert.equal(resolveSessionAccountNumber("family-accident-deepvoice"), "713-5584-0296-17", "계좌 문자(합의금)가 있으면 그 문자 속 계좌");
+  assert.equal(resolveSessionAccountNumber("no-such-scenario"), EXAMPLE_ACCOUNT_NUMBER, "계좌 문자 없는 시나리오는 예시 계좌");
   let withSms = 0;
   for (const [id, scenario] of Object.entries(SCENARIO_PROMPTS)) {
     const account = resolveSessionAccountNumber(id);
@@ -269,4 +270,12 @@ test("[계좌] §81.6 문자 문서 — 자리표시자 줄의 계좌번호를 a
       }
     }
   }
+});
+
+test("[계좌 고유] 2026-12-21 — 계좌 문자는 공통 예시 계좌를 쓰지 않는다(시나리오가 달라도 같은 번호가 나오던 결함)", async () => {
+  const { IN_CALL_SMS } = await import("../../scenarios/inCallSms");
+  const used: string[] = [];
+  for (const items of Object.values(IN_CALL_SMS)) for (const item of items) { const n = extractAccountNumber(item.body); if (n) used.push(n); }
+  assert.ok(used.length > 0);
+  assert.equal(used.includes(EXAMPLE_ACCOUNT_NUMBER), false);
 });
