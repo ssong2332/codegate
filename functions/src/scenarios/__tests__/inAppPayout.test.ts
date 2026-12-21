@@ -75,10 +75,10 @@ test("[K2] 납치 고급 페르소나 · 수법 — 말로 보냈다 = 받음 0 
 test("[K3] 문자 문서 미리 채움 · 끊기 4-c · 화면 행동만 인정 · 요구액 비교", () => {
   const doc = buildInCallSmsDoc(findInCallSmsItem(KIDNAP, "kidnap-ransom-account")!, {} as FirebaseFirestore.Timestamp, 2, KIDNAP, "미르은행");
   assert.equal(doc.bankName, "미르은행");
-  assert.equal(doc.accountNumber, "948-2716-5093-27");
+  assert.equal(doc.accountNumber, "826-4019-3375-62"); // 2026-12-21 — 시나리오마다 다른 가상 계좌
   assert.equal(doc.accountHolder, "박정호");
   assert.equal(doc.transferAmount, "500000");
-  assert.ok(doc.body.includes("미르은행 948-2716-5093-27") && !doc.body.includes("OO은행"));
+  assert.ok(doc.body.includes("미르은행 826-4019-3375-62") && !doc.body.includes("OO은행"));
 
   const declared = variant("fv-k268").sms;
   const base = { scenarioId: KIDNAP, flowVariantId: "fv-k268", mockScreens: [], declared, declaredKnown: true, verifyEnabled: false, followUpUserTurns: undefined };
