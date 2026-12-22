@@ -8,6 +8,7 @@ import { FLOW_VARIANTS, findFlowVariant, resolveSessionScenarioPrompt, type Flow
 import { SCAMMER_BOTS, characterBotCall, characterCalledFirstOpening } from "../characters";
 import { SCAMMER_CHARACTERS } from "../scammerCharacters";
 import { buildSystemPrompt } from "../../roleplay/promptAssembly";
+import { CASE_RECORD_NAMES } from "../fictionalNames";
 import { LANDING_FORM_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION } from "../../inCallSms/confirmResult";
 import { buildLegCallbackOpeningContext, planLegStart, type RelayState } from "../../callLegs/legPlan";
 
@@ -108,4 +109,28 @@ test("[R3b 배선] 발급 지점 — 레그 > 0 갈래에서 이 통화 인물�
   assert.ok(src.includes("buildLegCallbackOpeningContext(legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "종전 호출");
   assert.ok(src.includes("characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "인물 표식 호출");
   assert.ok(src.indexOf("characterCalledFirstOpening(sessionCharacterAt") < src.indexOf("} else if (isEscalatedVoiceCall("), "레그 > 0 갈래 안");
+});
+
+// 2026-12-22 운영 브라우저 2판(main d500470f) — 끝말 순서 · 주무관 소개 반복 · 거래처 담당 화 · 수사관 첫 대사.
+test("[R4 끝말 순서] 세 봇 문서 — 말과 끊기의 순서는 앱 지시가 먼저, 지시에 순서가 없을 때만 [진행 강제]", () => {
+  for (const b of SCAMMER_BOTS) assert.ok(b.instruction.includes("말과 끊기의 순서는 그 앱 지시를 따르고, 지시에 순서가 없으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다."), b.characterId);
+});
+
+test("[R5 주무관 소개 반복 · R6 거래처 담당 화] 해당 봇 조립에만 · 다른 봇에는 없음", () => {
+  const NO_REPEAT = "소속 · 이름 · 용건을 처음부터 되풀이하지 않고";
+  for (const variantId of ["fv-n7qe", "fv-w2pk", "fv-b6tz"]) assert.ok(assembled(variantId, 0, "sc-m4q8").includes(NO_REPEAT), variantId);
+  for (const id of ["sc-k7p2", "sc-w9d3"]) assert.equal(bot(id).instruction.includes(NO_REPEAT), false, id);
+  const SHARP = "평소의 싹싹하고 정중한 말투를 버리고 장사하는 사람답게 짜증 내며 쏘아붙이되, 통화를 끝내지 않는다";
+  assert.ok(assembled("fv-b6tz", 1, "sc-w9d3").includes(SHARP));
+  assert.equal(bot("sc-m4q8").instruction.includes(SHARP), false);
+});
+
+test("[R7 수사관 첫 대사] 팀장은 담당자일 뿐 · 첫 소개에서 말하지 않음 · 봇 통화 조립에 팀장 이름이 든 소개 예시 0 · 인물 없는 조립은 종전", () => {
+  const prompt = assembled("fv-h3vn", 0, "sc-k7p2");
+  assert.ok(prompt.includes(`- ${CASE_RECORD_NAMES.teamLead} 수사팀장은 네 사건을 맡은 담당 팀장일 뿐 사건 당사자가 아니다.`));
+  const EXAMPLE = `${CASE_RECORD_NAMES.teamLead} 수사팀장님 사건 때문에`;
+  assert.equal(prompt.includes(EXAMPLE), false, "수법 예시(CB3)");
+  assert.ok(prompt.includes("수사관입니다, 본인 명의 계좌 건으로 연락드렸습니다'"), "바뀐 예시");
+  const v = findFlowVariant("fv-h3vn")!;
+  assert.ok(buildSystemPrompt(resolveSessionScenarioPrompt(v.scenarioId, v.variantId, 0)!, { difficultyLevel: v.level }).includes(EXAMPLE), "인물 없음 = 종전");
 });

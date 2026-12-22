@@ -943,13 +943,12 @@ test("[C 문면] 화내는 차례 2 · 끝내는 차례 3 — 괄호 한 덩어�
   }
   for (const text of Object.values(character.CHARACTER_ANGER_TEXT)) assert.ok(text.includes("통화 끝내기 항목은 쓰지 마라"), "화내는 차례는 끝내지 않는다");
   for (const text of Object.values(character.CHARACTER_END_TEXT)) assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
-  // 2026-12-22 음성 끝말 — 버린 말 잇지 않기 · 말 먼저(가로채기 2차 프로브) · 숫자 · 따옴표 0 · silent_cut만 종전 순서.
+  // 2026-12-22 음성 끝말 — 버린 말 잇지 않기 · 말 먼저(가로채기 2차 프로브) · 숫자 · 따옴표 0. 2026-12-22 브라우저 2판(b6tz 통화 2 — end_call 먼저 · 끝말 앞 7.9초) 뒤 세 꼴 모두 말 먼저.
   for (const [closing, text] of Object.entries(character.CHARACTER_LIVE_END_TEXT)) {
     assert.ok(text.startsWith("(") && text.endsWith(")"), text);
     assert.equal(/[0-9０-９"“”’]/.test(text), false, closing);
     assert.ok(text.includes("방금 하다 만 말이 있어도 잇지 말고 새로 말하라"), closing);
-    if (closing === "silent_cut") assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
-    else assert.ok(text.includes("먼저 소리 내어 끝까지 말하고") && text.includes("`end_call` 도구를 reason give_up으로") && text.includes("말하기 전에 도구부터 부르지 마라"), closing);
+    assert.ok(text.includes("먼저 소리 내어 끝까지 말하고") && text.includes("`end_call` 도구를 reason give_up으로") && text.includes("말하기 전에 도구부터 부르지 마라"), closing);
   }
 });
 
@@ -1075,4 +1074,10 @@ test("[C 문자 보류 · 2026-12-22] 끝내는 차례면 문자 요청도 parti
   const pool = [OK, REFUSE, PRANK, "바나나요.", "하하, 연기 진짜 잘하시네요.", ""];
   for (const a of pool) for (const b of pool) for (const c of pool) assert.equal(req([a, b, c], undefined), participantDisengaged([a, b, c]), `${a} / ${b} / ${c}`);
   // 세 요청(백스톱 · 모델 문자 도구 · 끊기)은 부모 getter 하나를 읽는다 — 배선은 [DG 단일 원천].
+});
+
+test("[C 끝말 silent_cut · 2026-12-22 b6tz] 음성 끝말은 소리 내어 말한 뒤 end_call · 종전 금지 유지 · 텍스트 문면은 그대로", () => {
+  const live = character.CHARACTER_LIVE_END_TEXT.silent_cut;
+  for (const piece of ["반드시 소리 내어 말하라", "먼저 소리 내어 끝까지 말하고", "말하기 전에 도구부터 부르지 마라", "경고하거나 화내지 마라", "인사말, 다시 연락하겠다거나 연락하라는 말, 조건을 붙이는 말은 하지 마라"]) assert.ok(live.includes(piece), piece);
+  assert.ok(character.CHARACTER_END_TEXT.silent_cut.includes("그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"), "텍스트 경로 = 종전");
 });
