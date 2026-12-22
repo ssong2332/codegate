@@ -1,0 +1,111 @@
+// 2026-12-22 운영 확인(인물 독립 봇 #785 브라우저 2판) 결함 2 · 3 — 사용자 지시 "각 봇에 규칙으로 명시해서 사용하지 않는 시나리오에서 따르지 않도록".
+// 규칙은 인물 봇 문서(`characters/sc-*.bot.ts`)에만 · 코드 분기(방향 표식)는 인물 봇 통화에만 · 인물 없는 통화 = 종전 바이트.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
+import { FLOW_VARIANTS, findFlowVariant, resolveSessionScenarioPrompt, type FlowVariant } from "../flowVariants";
+import { SCAMMER_BOTS, characterBotCall, characterCalledFirstOpening } from "../characters";
+import { SCAMMER_CHARACTERS } from "../scammerCharacters";
+import { buildSystemPrompt } from "../../roleplay/promptAssembly";
+import { LANDING_FORM_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION } from "../../inCallSms/confirmResult";
+import { buildLegCallbackOpeningContext, planLegStart, type RelayState } from "../../callLegs/legPlan";
+
+const read = (rel: string) => readFileSync(path.resolve(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
+const bot = (id: string) => SCAMMER_BOTS.find((b) => b.characterId === id)!;
+/** 봇 통화 조립(Live 토큰과 같은 옵션 꼴). */
+const assembled = (variantId: string, legIndex: number, characterId: string) => {
+  const v = findFlowVariant(variantId)!;
+  return buildSystemPrompt(resolveSessionScenarioPrompt(v.scenarioId, variantId, legIndex, undefined, characterId)!, {
+    difficultyLevel: v.level,
+    liveSpeechStyle: true,
+    hangupMode: "tool",
+    characterBot: true,
+  });
+};
+
+/** 결함 2 규칙 — 화내는 차례 전에는 장난 · 거절을 짚거나 꾸짖지 않고 용건으로 돌아간다. */
+const PRE_ANGER_RULE = /그 지시가 오기 전에는 장난 · 놀림 · 웃음 · 엉뚱한 말(?: · 거절)?을 짚거나 (?:꾸짖지|나무라지) 않는다/;
+const BOT_CALLS = [
+  ["fv-h3vn", 0, "sc-k7p2"],
+  ["fv-n7qe", 0, "sc-m4q8"],
+  ["fv-w2pk", 0, "sc-m4q8"],
+  ["fv-b6tz", 0, "sc-m4q8"],
+  ["fv-b6tz", 1, "sc-w9d3"],
+] as const;
+
+test("[R2 운영 판1] 화내는 차례 전 핀잔 · 위협 금지 — 세 봇 문서 · 봇 통화 조립에 규칙 1회 · 판1 실제 핀잔 문구를 금지 예로 · 역검증(규칙 줄 뺀 사본은 실패)", () => {
+  for (const b of SCAMMER_BOTS) assert.equal(b.instruction.split("그 지시가 오기 전에는").length - 1, 1, `${b.characterId}: 규칙 1회`);
+  for (const [variantId, legIndex, characterId] of BOT_CALLS) {
+    const prompt = assembled(variantId, legIndex, characterId);
+    assert.match(prompt, PRE_ANGER_RULE, `${variantId} 레그 ${legIndex}`);
+  }
+  // 판1(fv-h3vn) 42.3초 · 71.7초 실제 핀잔이 금지 예로 적혀 있다.
+  for (const phrase of ["장난치실 상황이 아닙니다", "웃으실 때가 아닙니다"]) assert.ok(bot("sc-k7p2").instruction.includes(phrase), phrase);
+  assert.match(bot("sc-k7p2").instruction, /처벌 · 영장 · 불이익 경고를 하지 않고/);
+  // 역검증 — 규칙 문장을 뺀 사본에는 규칙이 없다(시험이 실제로 이 줄을 본다).
+  for (const b of SCAMMER_BOTS) {
+    const stripped = b.instruction.replace(/그 지시가 오기 전에는[^\n]*/, "");
+    assert.doesNotMatch(stripped, PRE_ANGER_RULE, `${b.characterId} 역검증`);
+  }
+});
+
+test("[R3a 운영 판2] 주무관 봇 — 앱 제출 알림 전 '확인됐다' 금지 · 그 알림 문면이 실제로 '(앱 확인:'으로 시작 · 역검증", () => {
+  const RULE = /그 알림이 오기 전에는 상대가 "네" · "할게요" · "봤어요"라고 해도 "공문 확인되셨고요"/;
+  for (const variantId of ["fv-n7qe", "fv-w2pk", "fv-b6tz"]) assert.match(assembled(variantId, 0, "sc-m4q8"), RULE, variantId);
+  // 규칙이 가리키는 앱 알림(업체 확인 화면 = 입력형 제출 · 결제 화면 = 이체 제출)이 실제로 그 머리로 시작한다.
+  for (const notice of [LANDING_FORM_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION]) assert.ok(notice.startsWith("(앱 확인: "), notice.slice(0, 20));
+  assert.doesNotMatch(bot("sc-m4q8").instruction.replace(/- 문자 링크 화면\(공문 업체 확인[^\n]*/, ""), RULE, "역검증");
+  // 다른 봇에는 이 규칙을 싣지 않는다(이 인물의 결함).
+  for (const id of ["sc-k7p2", "sc-w9d3"]) assert.doesNotMatch(bot(id).instruction, RULE, id);
+});
+
+test("[R3b 재현 · 운영 판2] b6tz 레그 0 끝 → callback = 레그 1이 incoming · 인물 봇 통화엔 방향 표식 · 봇 문서가 그 표식으로 첫마디를 정함", () => {
+  const b6tz = findFlowVariant("fv-b6tz") as FlowVariant;
+  assert.equal(b6tz.legs[1]?.entry, "dial", "정의 = 참가자가 거는 통화");
+  const relay: RelayState = { legIndex: 0, legStartUserTurns: [0], connected: true, legEnded: 0 };
+  const plan = planLegStart({ variant: b6tz, relay, action: "callback", installConsented: false, userTurns: 4 });
+  assert.equal(plan.status, "connected");
+  if (plan.status !== "connected") return;
+  assert.equal(plan.entry, "incoming", "운영 판2 startcallleg callback = 실제 incoming");
+  // 종전 j7cr 전용 지시는 b6tz에 0(CB0 — 그래서 봇이 '전화 주신 거 맞으실까요?'라고 했다).
+  assert.equal(buildLegCallbackOpeningContext(b6tz, plan.legIndex, plan.entry, plan.rejoin), undefined);
+  const mark = characterCalledFirstOpening("sc-w9d3", b6tz, plan.legIndex, plan.entry, plan.rejoin);
+  assert.ok(mark?.startsWith("[이번 통화는 네가 먼저 건 전화다]"), "인물 봇 통화 = 표식");
+  // 봇 문서가 같은 표식 글자로 갈래를 정하고, 상대가 걸어 왔다는 말을 금지한다.
+  const w9d3 = bot("sc-w9d3").instruction;
+  assert.ok(w9d3.includes('앱이 "[이번 통화는 네가 먼저 건 전화다]"라고 알려 주면'), "봇 규칙이 표식을 가리킨다");
+  assert.ok(w9d3.includes('"전화 주신 거 맞으시죠"') && w9d3.includes("말은 하지 않는다"), "금지 문구");
+  // 참가자가 실제로 건 통화 · 재연결 · 레그 0 = 표식 0(받는 쪽 응대 종전).
+  assert.equal(characterCalledFirstOpening("sc-w9d3", b6tz, 1, "dial"), undefined);
+  assert.equal(characterCalledFirstOpening("sc-w9d3", b6tz, 1, "incoming", "callback"), undefined);
+  assert.equal(characterCalledFirstOpening("sc-m4q8", b6tz, 0, "incoming"), undefined);
+});
+
+test("[R3b 불변] 인물 없음 · 봇 없는 통화 · 표식 없는 봇 = 방향 표식 0(모든 변형 × 레그 × 실제 entry) · j7cr 종전 지시 바이트 그대로", () => {
+  const entries = ["dial", "transfer", "incoming"] as const;
+  for (const v of FLOW_VARIANTS) {
+    v.legs.forEach((_, legIndex) => {
+      for (const entry of entries) {
+        assert.equal(characterCalledFirstOpening(undefined, v, legIndex, entry), undefined, `${v.variantId} ${legIndex} ${entry} 인물 없음`);
+        for (const c of SCAMMER_CHARACTERS) {
+          const out = characterCalledFirstOpening(c.characterId, v, legIndex, entry);
+          const expected = characterBotCall(c.characterId, v.variantId, legIndex) && entry === "incoming" && v.legs[legIndex]?.entry === "dial" ? bot(c.characterId).calledFirstOpening : undefined;
+          assert.equal(out, expected, `${v.variantId} ${legIndex} ${entry} ${c.characterId}`);
+        }
+      }
+    });
+  }
+  // 표식을 가진 봇 통화는 b6tz 레그 1 하나뿐.
+  const hits = FLOW_VARIANTS.flatMap((v) => v.legs.map((_, i) => [v, i] as const)).filter(([v, i]) => SCAMMER_CHARACTERS.some((c) => characterCalledFirstOpening(c.characterId, v, i, "incoming")));
+  assert.deepEqual(hits.map(([v, i]) => `${v.variantId}#${i}`), ["fv-b6tz#1"]);
+  const j7cr = findFlowVariant("fv-j7cr") as FlowVariant;
+  assert.match(buildLegCallbackOpeningContext(j7cr, 1, "incoming") ?? "", /^\[이번 통화는 네가 먼저 건 전화다\] 이번에는 상대가 걸어 온 것이 아니라/);
+});
+
+test("[R3b 배선] 발급 지점 — 레그 > 0 갈래에서 이 통화 인물로만 표식을 싣는다(종전 j7cr 호출 줄 그대로)", () => {
+  const src = read("realtime/index.ts");
+  assert.ok(src.includes("buildLegCallbackOpeningContext(legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "종전 호출");
+  assert.ok(src.includes("characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "인물 표식 호출");
+  assert.ok(src.indexOf("characterCalledFirstOpening(sessionCharacterAt") < src.indexOf("} else if (isEscalatedVoiceCall("), "레그 > 0 갈래 안");
+});

@@ -10,6 +10,8 @@ export type ScammerBot = {
   calls: Readonly<Record<string, (variantStages: readonly string[]) => readonly string[]>>;
   /** 이 봇의 행동 규칙과 어긋나 조립에서만 빼는 수법 라벨(변형 수법 · 리포트 라벨은 그대로). */
   dropTactics?: readonly string[];
+  /** 정의는 참가자가 거는 통화(`entry: "dial"`)인데 실제로는 이 봇 쪽이 먼저 건 통화로 열렸을 때 싣는 방향 표식(행동은 `instruction`이 정한다 · 부재 = 싣지 않음). */
+  calledFirstOpening?: string;
 };
 
 /** 조립에 넘기는 이 통화의 봇(`flowVariants.ts` `resolveVariantPrompt`). */

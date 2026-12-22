@@ -33,6 +33,7 @@ import { resolveFictionalBankName } from "../shared/fictionalBank";
 import { resolveHangupRelay } from "../scammerHangup/relayContext";
 import { resolveSessionSpeakerGender } from "./scenarioVoice";
 import { sessionCharacterAt } from "../scenarios/scammerCharacters";
+import { characterCalledFirstOpening } from "../scenarios/characters";
 import { REALTIME_SETUP_LOG_MESSAGE, startSetupTiming, takeColdStartFlag } from "./setupTiming";
 import { buildPriorChatContext, CLONE_SHORT_CALL_RULE, priorChatActions, type PriorChatMessage } from "./priorChatContext";
 import { PUBLIC_SCENARIOS } from "../scenarios/publicMeta";
@@ -222,6 +223,9 @@ export const createRealtimeCall = onCall<
     // 2026-12-06 이월 ④ — 참가자 발신 레그가 콜백(상대가 먼저 건 통화)으로 열렸으면 '받는 쪽' 전제를 첫 턴 지시로 뒤집는다(부재 = 종전 바이트).
     const callbackOpening = legVariant ? buildLegCallbackOpeningContext(legVariant, callLeg.legIndex, callLeg.entry, rejoin) : undefined;
     if (callbackOpening) priorChatContext = [priorChatContext, callbackOpening].filter(Boolean).join("\n");
+    // 2026-12-22 운영 확인 3(b) — 인물 봇 통화만: 콜백으로 열렸으면 그 봇의 방향 표식(봇 문서가 첫마디를 정한다 · 인물 없음 = 종전 바이트).
+    const calledFirst = legVariant ? characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin) : undefined;
+    if (calledFirst) priorChatContext = [priorChatContext, calledFirst].filter(Boolean).join("\n");
   } else if (isEscalatedVoiceCall(session.channel, session.channelHistory)) {
     try {
       const sessionRef = db.collection("sessions").doc(sessionId);
