@@ -40,7 +40,7 @@ export function decideCharacterTurn(texts: readonly string[], behavior: ScammerB
   for (let i = 0; i < said.length; i += 1) {
     const { run, prank } = characterRun(said.slice(0, i + 1));
     if (angered) turn = run > 0 ? "end" : null;
-    else if (run >= 2 && prank) turn = behavior.prankAnger ? "anger_prank" : "end";
+    else if (run >= (behavior.prankAngerFirst ? 1 : 2) && prank) turn = behavior.prankAnger ? "anger_prank" : "end";
     else if (run >= 2) turn = behavior.angerArmed ? "anger_refusal" : "end";
     else turn = null;
     if (turn === "anger_prank" || turn === "anger_refusal") angered = true;

@@ -513,6 +513,16 @@ export function participantDisengaged(texts: readonly string[]): boolean {
 }
 
 /**
+ * 2026-12-22 사용자 결정 A — `participantDisengaged`의 입력 = 이 통화(레그) 대사만(통화마다 다른 인물이 받는다).
+ * 서버가 다통화 변형 메시지에만 `legIndex`를 찍는다(`submitTranscript.ts` `messageLegIndex`) — 지금 통화 번호와 같은 것만 남긴다.
+ * 둘 다 부재 = 0(단일 레그 = 세션 전체 · 텍스트 경로 `roleplay/index.ts`의 `(m.legIndex ?? 0) === (legIndex ?? 0)`와 같은 비교).
+ * 미제출 턴(표식 0)은 호출부가 지금 통화로 붙인다.
+ */
+export function callLegTurns<T extends { legIndex?: number }>(turns: readonly T[], legIndex: number | undefined): T[] {
+  return turns.filter((turn) => (turn.legIndex ?? 0) === (legIndex ?? 0));
+}
+
+/**
  * ⭐ 2026-12-22 사기범 인물 파일럿(docs/research/scammer-character-roster-plan-2026-12.md 4-3절 판정표 C) — 서버가 통화 자격 응답에 실은 인물 행동 값
  * (`scammerBehavior` · 서버 `scenarios/scammerCharacters.ts` `scammerBehaviorWire`). 값이 있는 통화만 아래 판정이 2-b′ · 2-c 주입과 거절 연속 끝내기 차례를
  * 대신한다(부재 = 종전 그대로). 화낼지 · 이미 화냈는지를 모델이 판단하지 않게 차례를 코드가 정한다.
@@ -522,6 +532,7 @@ export function participantDisengaged(texts: readonly string[]): boolean {
  * |---|---|---|
  * | C1 | 래치 · 오프닝(호출부가 거른다) · 초급 · 미성년(서버가 두 화내기 값을 false로 · 끝말 `thrown_line` → `retreat_line`) | 화내는 행 없음 → 둘째 거절 · 장난에 C5(사용자 결정 2026-12-22 "두 번째 거절·장난에 끝냄") |
  * | C2 | 응하지 않는 발화 ≥ 둘 ∧ 그중 장난(놀림 · 조롱 · AI 떠보기 포함) ∧ 장난에 화내는 인물 ∧ 아직 화 안 냄 | `anger_prank` — 화내는 차례(끝내지 않음) |
+ * | C2′ | 행동 값 `prankAngerFirst`(서버: 인물 `armedFirstPrankAnger` ∧ 화내기 세션 · 2026-12-22 사용자 결정 B) ∧ 응하지 않는 발화 ≥ 하나 ∧ 그중 장난 ∧ 아직 화 안 냄 | `anger_prank`(첫 장난) |
  * | C3 | 끝에서 이어진 거절 ≥ 둘(장난 0) ∧ 화내는 세션 ∧ 아직 화 안 냄 | `anger_refusal` — 화내는 차례(끝내지 않음) |
  * | C4 | 화낸 뒤 거절 · 장난이 한 번 더 | `end` — 끝내는 차례 |
  * | C5 | 화내지 않는 쪽 ∧ 응하지 않는 발화 ≥ 둘 | `end` |
@@ -529,7 +540,7 @@ export function participantDisengaged(texts: readonly string[]): boolean {
  * | C7 | 따르는 말 · 그 밖의 말 | 이어진 수만 0(화낸 기록은 남는다) |
  */
 export type ScammerClosing = "silent_cut" | "thrown_line" | "retreat_line";
-export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing };
+export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; prankAngerFirst?: true };
 export type CharacterTurn = "anger_refusal" | "anger_prank" | "end";
 
 /** 인물 통화 전용 — 놀림 · 조롱 · 웃음 · AI 떠보기 · 역할 뒤집기(사용자 결정 2026-12-22 "장난으로 분류"). 공유 `PRANK_PARTICIPANT`에 더하지 않는다(종전 경로 무변경). */
@@ -563,7 +574,7 @@ export function decideCharacterTurn(texts: readonly string[], behavior: ScammerB
   for (let i = 0; i < said.length; i += 1) {
     const { run, prank } = characterRun(said.slice(0, i + 1));
     if (angered) turn = run > 0 ? "end" : null; // C4 · C7
-    else if (run >= 2 && prank) turn = behavior.prankAnger ? "anger_prank" : "end"; // C2 · C5
+    else if (run >= (behavior.prankAngerFirst ? 1 : 2) && prank) turn = behavior.prankAnger ? "anger_prank" : "end"; // C2 · C2′ · C5
     else if (run >= 2) turn = behavior.angerArmed ? "anger_refusal" : "end"; // C3 · C5
     else turn = null;
     if (turn === "anger_prank" || turn === "anger_refusal") angered = true;

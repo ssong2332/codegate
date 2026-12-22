@@ -175,6 +175,7 @@ Live는 시스템 프롬프트가 토큰에 고정된다. 그래서 통화 중 �
 |---|---|---|
 | C1 | 래치 · 오프닝 · 미성년 · 초급 | 화내기 행 건너뜀 → 둘째 거절 · 둘째 장난에 C5(끝말 `thrown_line`은 `retreat_line`으로) — 사용자 결정 2026-12-22 "두 번째 거절·장난에 끝냄"(종전 문면 "C4 · C6만 봄"을 바꿈) |
 | C2 | 응하지 않는 발화 ≥ 둘 ∧ 그중 장난(놀림 · 조롱 · 웃음 · AI 떠보기 · 역할 뒤집기 포함 — 인물 통화 전용 분류 `characterUtteranceKind` · 사용자 결정 2026-12-22 "장난으로 분류") ∧ `prankReaction=anger` ∧ ¬`angerUsed` | **화내는 차례**(조롱 보복 · 끝내지 말 것) → `angerUsed=참` |
+| C2′ | 인물 데이터 `armedFirstPrankAnger`(지금 수사관 sc-k7p2만) ∧ 이 세션 `angerArmed` ∧ 응하지 않는 발화 ≥ 하나 ∧ 그중 장난 ∧ ¬`angerUsed` | **화내는 차례**(첫 장난 · 사용자 결정 2026-12-22 B — 운영 브라우저 2판 연속 첫 장난 핀잔) → `angerUsed=참` · 행동 값 `prankAngerFirst` · 같은 통화 재연결은 그 통화 앞 대사로 이력을 시작 |
 | C3 | `refusalStreak = 2` ∧ `angerArmed` ∧ ¬`angerUsed` | **화내는 차례**(거절 분노 · 끝내지 말 것) → `angerUsed=참` |
 | C4 | `angerUsed` ∧ 그 뒤 거절 · 장난 1회 더 | **끝내는 차례**(closing 문형 · 경고 0 · 끝인사 0) |
 | C5 | 화내기 없는 쪽 ∧ 응하지 않는 발화 ≥ 둘 | **끝내는 차례**(closing 문형) |

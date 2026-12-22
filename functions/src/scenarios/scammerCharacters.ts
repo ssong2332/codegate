@@ -21,6 +21,11 @@ export type ScammerBehavior = {
   /** 거절 · 의심이 이만큼 이어지면 화면이 끝내는 차례를 새로 연다(통화당 1회). armed면 3 이상(2회째가 화내는 차례). */
   endAfterRefusals: number;
   closing: ScammerClosing;
+  /**
+   * 2026-12-22 사용자 결정 B — 화내기로 정해진 세션(`angerArmed`)에서는 첫 장난에 화면이 화내는 차례를 넣는다(판정표 C2′). 부재 = 둘째 장난(C2).
+   * 근거: 운영 브라우저 2판 연속으로 수사관이 봇 지시를 어기고 첫 장난에 혼자 꾸짖었다(browser-bots run1 42초 · browser-bots2 run1 49초).
+   */
+  armedFirstPrankAnger?: true;
 };
 
 import { characterBotCall } from "./characters";
@@ -53,7 +58,7 @@ export const SCAMMER_CHARACTERS: readonly ScammerCharacter[] = [
     gender: "male",
     ageBand: "40대(추정)",
     temperament: "authoritative",
-    behavior: { refusalAnger: { kind: "armed", rate: 0.4 }, prankReaction: "anger", endAfterRefusals: 3, closing: "thrown_line" },
+    behavior: { refusalAnger: { kind: "armed", rate: 0.4 }, prankReaction: "anger", endAfterRefusals: 3, closing: "thrown_line", armedFirstPrankAnger: true },
   },
   {
     characterId: "sc-m4q8",
@@ -160,7 +165,8 @@ export function characterAngerPromptOpts(character: ScammerCharacter, angerArmed
 }
 
 /** 클라로 가는 행동 값(4-4절) — 수법 · 인물 서술 0. */
-export type ScammerBehaviorWire = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing };
+/** `prankAngerFirst` = 판정표 C2′(첫 장난에 화) — 인물 `armedFirstPrankAnger` ∧ 이 통화 `angerArmed`일 때만 키가 있다(부재 = 종전 바이트). */
+export type ScammerBehaviorWire = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; prankAngerFirst?: true };
 
 /**
  * 프롬프트 줄과 같은 해석값에서 만든다 — `angerLinesAllowed` = 조립 함수의 초급 · 미성년 문(`promptAssembly.ts` `liveAngerLinesAllowed`).
@@ -171,10 +177,12 @@ export function scammerBehaviorWire(character: ScammerCharacter, angerArmed: boo
   const opts = characterAngerPromptOpts(character, angerArmed);
   const prankAnger = angerLinesAllowed && opts.calmScammer !== true;
   const closing = character.behavior.closing;
+  const armed = prankAnger && opts.refusalAnger;
   return {
-    angerArmed: prankAnger && opts.refusalAnger,
+    angerArmed: armed,
     prankAnger,
     endAfterRefusals: character.behavior.endAfterRefusals,
     closing: !angerLinesAllowed && closing === "thrown_line" ? "retreat_line" : closing,
+    ...(armed && character.behavior.armedFirstPrankAnger ? { prankAngerFirst: true as const } : {}),
   };
 }

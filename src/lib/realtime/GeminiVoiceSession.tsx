@@ -347,6 +347,8 @@ export type GeminiVoiceSessionProps = {
   isScreenInProgress?: () => boolean;
   /** ⭐ 2026-12-22 — 참가자 장난 · 거절 연속(공용 2-b′ · 2-c · 부모 participantDisengaged · 세션 대사 + 진행 중 발화 · 중복 0). 문자 도구 · 끊기 요청이 백스톱과 같은 값을 싣는다. 부재 = false. */
   isParticipantDisengaged?: () => boolean;
+  /** ⭐ 2026-12-22 사용자 결정 A · B — 그 통화(레그 번호) 참가자 대사(부모 · 턴 끝난 것만). 인물 판정표 C 이력 시드(같은 통화 재연결에도 화는 한 번). 부재 = 빈 이력(종전). */
+  getCallLegUserTexts?: (legIndex: number | undefined) => string[];
   /** 부모 클라 항 — 지시 큐 비어 있지 않음 ∨ 이번 턴 지시 처리 중 ∨ 교대 대기(`isRelaySwitchPending` — S7 전 `false`). */
   getPendingInstruction: () => boolean;
   /** 승인 · 종료 래치(`isEndLatched(callEndingRef.current)`) — 마이크 · 클라 텍스트 턴 · 침묵 넛지 차단의 판정(G510). */
@@ -473,6 +475,7 @@ export default function GeminiVoiceSession({
   getCustody,
   isScreenInProgress,
   isParticipantDisengaged,
+  getCallLegUserTexts,
   getPendingInstruction,
   isHangupLatched,
   onScammerHangupAccepted,
@@ -511,6 +514,7 @@ export default function GeminiVoiceSession({
     getCustody,
     isScreenInProgress,
     isParticipantDisengaged,
+    getCallLegUserTexts,
     getPendingInstruction,
     isHangupLatched,
     onScammerHangupAccepted,
@@ -566,6 +570,7 @@ export default function GeminiVoiceSession({
       getCustody,
       isScreenInProgress,
       isParticipantDisengaged,
+      getCallLegUserTexts,
       getPendingInstruction,
       isHangupLatched,
       onScammerHangupAccepted,
@@ -599,6 +604,7 @@ export default function GeminiVoiceSession({
     getCustody,
     isScreenInProgress,
     isParticipantDisengaged,
+    getCallLegUserTexts,
     getPendingInstruction,
     isHangupLatched,
     onScammerHangupAccepted,
@@ -1498,7 +1504,8 @@ export default function GeminiVoiceSession({
     // 2026-12-21 (C) — 거절 연속 끝내기 차례를 보냈는가(통화당 1회).
     let refusalEndSent = false;
     // 2026-12-22 사기범 인물 봇 — 이 통화 참가자 발화 전체(시간순 · 화낸 기록을 다시 계산하는 입력).
-    let callParticipantTexts: string[] = [];
+    // 2026-12-22 사용자 결정 B — 같은 통화 재연결(`connectionSeq`로 새로 마운트)이면 그 통화 앞 대사로 시작한다(화낸 기록이 남아 화는 한 번).
+    let callParticipantTexts: string[] = scammerBehavior ? (handlersRef.current.getCallLegUserTexts?.(credentials.callLeg?.legIndex) ?? []) : [];
     // 인물 판정이 끝내는 차례를 넣었는가(이 통화 · 끊기 요청의 `participantDisengaged`로 싣는다).
     let characterEndSent = false;
     // 끝내는 차례 문면이 실제로 모델에 나갔고 그 대답을 기다리는 중인가(`sendClientTurn`이 세운다 · 다음 사기범 턴 경계가 읽고 비운다).
