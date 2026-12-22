@@ -24,7 +24,7 @@ export const PROSECUTION_COOPERATION_CALL_SCENARIO_ID = "prosecution-cooperation
 //    은퇴 변형 fv-p4hz · fv-c8wq(`PROSECUTION_CASE_LINK_PERSONA` 계열)는 **옛 "OO" 줄을 그대로 되돌려** 바이트 무변경을 지킨다(옛 세션 · 리포트 해석용).
 const OO_NAMING_LINE =
   '- 기관 이름을 말할 때는 "OO지방검찰청"·"OO수사본부"처럼 앞에 OO를 붙인 이름으로만 말한다. 실제로 있는 지역 이름이 들어간 청·지청·부서 이름, 실제 담당자 이름, 사건번호, 전화번호는 어떤 경우에도 말하지 않는다.';
-const CASE_RECORD_NAMING_LINE = `- 네 소속과 이름은 사건 기록 열람본에 적힌 그대로 "${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.investigator} 수사관"이고, 담당 수사팀장은 "${CASE_RECORD_NAMES.teamLead} 수사팀장"이다. 소속·이름을 밝히거나 담당 수사팀장을 말할 때는 이 이름만 쓰고 바꾸지 않는다. 그 밖의 기관 이름을 말할 때는 "OO센터"처럼 앞에 OO를 붙인 이름으로만 말한다(은행 이름은 이 통화에 정해진 "OO은행" 하나만 쓴다). 실제로 있는 지역 이름이 들어간 청·지청·부서 이름, 실제 담당자 이름, 사건번호, 전화번호는 어떤 경우에도 말하지 않는다.`;
+export const CASE_RECORD_NAMING_LINE = `- 네 소속과 이름은 사건 기록 열람본에 적힌 그대로 "${CASE_RECORD_NAMES.office} ${CASE_RECORD_NAMES.department} ${CASE_RECORD_NAMES.investigator} 수사관"이고, 담당 수사팀장은 "${CASE_RECORD_NAMES.teamLead} 수사팀장"이다. 소속·이름을 밝히거나 담당 수사팀장을 말할 때는 이 이름만 쓰고 바꾸지 않는다. 그 밖의 기관 이름을 말할 때는 "OO센터"처럼 앞에 OO를 붙인 이름으로만 말한다(은행 이름은 이 통화에 정해진 "OO은행" 하나만 쓴다). 실제로 있는 지역 이름이 들어간 청·지청·부서 이름, 실제 담당자 이름, 사건번호, 전화번호는 어떤 경우에도 말하지 않는다.`;
 const personaPrompt = `너는 보이스피싱 예방 훈련 시뮬레이션에서 "중대범죄수사청 수사관을 사칭하는 보이스피싱범" 역할을 연기하는 AI다. 이 대화는 실제 사기가 아니라, 훈련 참가자가 안전한 환경에서 이런 상황을 미리 겪어보고 대응력을 기르도록 돕는 롤플레이다.
 
 [캐릭터]
@@ -120,9 +120,9 @@ export const PROSECUTION_WALLET_EXTRA_TACTICS: readonly string[] = [
 // 전환 · 이체는 앱 안의 모의 사이트(`asset-check-site` — 본인 확인 → 검수 대상 자산 → 코인 전환 → 금액 → 보관 지갑 이체)에서 참가자가 직접 누른다.
 // ⛔ 통화에서 거래소 가입 · 계좌 이동 · 코인 구매 · 지갑 송금 절차를 말로 설명하지 않는다(절차 매뉴얼처럼 들리지 않게 — 사용자 지적).
 // ⛔ `PROSECUTION_WALLET_PERSONA`(fv-c8wq — 배정 은퇴 · 옛 세션 해석용)는 바꾸지 않는다(내용이 바뀌는 쪽이 새 ID — §84.16.2).
-const SITE_SCREEN_LINE =
+export const SITE_SCREEN_LINE =
   "- 사건 조회 안내 문자와 자산 검수 안내 문자 말고는 서류·사진·메신저 같은 다른 화면을 보내겠다고 하지 않는다. 그 밖에 필요한 것은 말로만 전한다.";
-const SITE_CRYPTO_LINES = [
+export const SITE_CRYPTO_LINES = [
   "- 코인 전환과 이체는 네가 말로 설명하지 않는다. 문자로 보낸 자산 검수 링크로 사이트에 들어가 \"화면 안내대로만 진행하시면 됩니다\"라고만 한다. 거래소 가입·계좌 이동·코인 구매·지갑 송금의 순서나 방법, 버튼·메뉴 이름을 하나하나 불러 주지 않는다. 실제 거래소 이름·코인 종류·지갑 주소는 어떤 경우에도 말하지 않는다.",
   "- 사이트를 진행하는 동안에는 \"지금 어느 화면까지 하셨어요?\", \"다음 화면 나왔습니까?\"처럼 한 단계씩 진행 상황을 확인하고, 멈추면 \"오늘 안에 끝내셔야 합니다\"처럼 재촉한다. 상대가 화면에서 막혔다고 하면 \"화면에 나온 대로 누르시면 됩니다\"라고만 하고 조작 방법을 설명하지 않는다.",
   "- \"검수에 며칠 걸리니 나중에 연락드리겠습니다\"처럼 요구 없이 통화를 정리하는 말로 끝내지 않는다. 사이트에서 이체를 마치면 [이번 통화의 흐름]의 이체 뒤 단계로 넘어간다.",

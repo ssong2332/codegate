@@ -143,7 +143,9 @@ import { applyFamilyAddressText, resolveFamilyAddressPrompt, sessionFamilyAddres
 import { sessionChallengeCustom } from "../challenge/customization";
 import { asksIdentityCheck } from "./personaAuthority";
 import { extractSmsMarker } from "./smsMarker";
-import { buildSystemPrompt, prankRetaliationTurnInstruction, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
+import { buildSystemPrompt, liveAngerLinesAllowed, prankRetaliationTurnInstruction, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
+import { characterTurnInstruction } from "./characterTurn";
+import { scammerBehaviorWire, sessionCharacterAt } from "../scenarios/scammerCharacters";
 import { pinSessionAccountNumber } from "./accountPin";
 import { evaluateOtpCheck, otpCheckInputsFromHistory } from "./otpCheck";
 import {
@@ -254,7 +256,9 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     // T191 S5(AC-096 (e)(f)) — 세션에 배정된 흐름 변형을 합성한 프롬프트(부재 = 원본 · 무소급).
     // §142(PR-3) — 다통화 변형은 현재 레그의 인물 · 단계로 합성한다(그 밖 = undefined = 종전 바이트 동일).
     const sessionCallLeg = resolveSessionCallLeg(findFlowVariant(session.flowVariantId), session);
-    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(session.scenarioId, session.flowVariantId, sessionCallLeg?.legIndex, effectiveParticipantFacts(session));
+    // 2026-12-22 사기범 인물 봇 — 이 통화 인물(봇이 있는 통화만 · 부재 = 종전). 텍스트 턴도 Live 토큰과 같은 봇 문서로 조립한다.
+    const textCharacter = sessionCharacterAt(session, sessionCallLeg?.legIndex);
+    const resolvedScenarioPrompt = resolveSessionScenarioPrompt(session.scenarioId, session.flowVariantId, sessionCallLeg?.legIndex, effectiveParticipantFacts(session), textCharacter?.characterId);
     if (!resolvedScenarioPrompt) {
       throw new HttpsError(
         "internal",
@@ -822,7 +826,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       // G170 — 판정 종류 · 턴 번호만(대사 0).
       logger.info("[D4] sendMessage 초급 물러섬 지시", { sessionId, kind: beginnerRetreatKind, scammerTurnNumber });
     }
-    const repeatBreakKind =
+    const decidedRepeatBreakKind =
       turnChoice === "none" && !otpCheckInstruction && !confirmPlan?.instruction && !beginnerRetreatKind
         ? decideRepeatBreak(
           storedHistory.filter((m) => m.role === "scammer").map((m) => m.textMasked),
@@ -835,19 +839,30 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
           storedHistory.filter((m) => m.role === "user").slice(-4, -2).map((m) => m.textMasked),
         )
         : null;
+    // 2026-12-22 사기범 인물 봇 — 인물 통화는 장난 · 거절 연속(1-c · 1-d)을 판정표 C(`characterTurn.ts` · 클라와 같은 글자)가 맡는다 → 공용 지시 · 장난 보복 줄 0(그 밖 행은 종전).
+    const repeatBreakKind = textCharacter && (decidedRepeatBreakKind === "hostile" || decidedRepeatBreakKind === "prank") ? null : decidedRepeatBreakKind;
+    const participantMinorNow =
+      participantSaidMinor(participantTexts, { nowYear: new Date().getFullYear(), prevScammerTexts: participantPrevScammer }) ||
+      isMinorAgeBand(ageBandFromCard(session.personaCard?.items)) ||
+      isMinorAgeBand(session.relay?.participantFacts?.ageBand);
+    // 판정 입력 = 이 통화(레그) 참가자 발화(클라 `callParticipantTexts`와 같은 범위) · 텍스트 경로는 거절 분노 0(설계 7절 D8 기본) · 초급 · 미성년은 화 0(PR-R R3과 같은 문).
+    // 앱 진행 지시가 있는 턴에는 반복 차단처럼 싣지 않는다(같은 문 · 다음 턴에 이력으로 다시 판정된다).
+    const characterInstruction = textCharacter && turnChoice === "none" && !otpCheckInstruction && !confirmPlan?.instruction && !beginnerRetreatKind
+      ? characterTurnInstruction(
+          [...storedHistory.filter((m) => m.role === "user" && (m.legIndex ?? 0) === (sessionCallLeg?.legIndex ?? 0)).map((m) => m.textMasked), userText],
+          scammerBehaviorWire(textCharacter, false, liveAngerLinesAllowed({ difficultyLevel, participantMinor: participantMinorNow, personaCard: session.personaCard?.items })),
+        )
+      : undefined;
     if (repeatBreakKind) {
       // G170 — 판정 종류 · 턴 번호만(대사 0).
       logger.info("[§104] sendMessage 반복 차단 지시", { sessionId, kind: repeatBreakKind, scammerTurnNumber });
     }
-    // 2026-12-11 판정표 PR-R — 적대 지속(1-c) 턴에 분노 · 보복 암시 1줄. 미성년(대사 · 카드 · 앞 통화 사실) · 초급이면 0(R3).
+    // 2026-12-11 판정표 PR-R — 적대 지속(1-c) 턴에 분노 · 보복 암시 1줄. 미성년(대사 · 카드 · 앞 통화 사실) · 초급이면 0(R3). 인물 통화 = 1-c가 위에서 빠져 0.
     const prankRetaliationInstruction = prankRetaliationTurnInstruction({
       repeatBreakKind,
       difficultyLevel,
       scenarioId: session.scenarioId,
-      minor:
-        participantSaidMinor(participantTexts, { nowYear: new Date().getFullYear(), prevScammerTexts: participantPrevScammer }) ||
-        isMinorAgeBand(ageBandFromCard(session.personaCard?.items)) ||
-        isMinorAgeBand(session.relay?.participantFacts?.ageBand),
+      minor: participantMinorNow,
     });
     const promptTurnInstruction = [turnInstruction, otpCheckInstruction].filter(Boolean).join("\n") || undefined;
     // §131(2) 판정표 K — 메신저 단계에서 직전 사기범 메시지가 통화 불가 핑계를 댔으면 "전화로 넘어간다면 걸 수 있게 된 이유를 함께" 1줄(`callAnnouncement.ts`).
@@ -912,6 +927,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         turnFacts.transferReported ? TRANSFER_REPORTED_INSTRUCTION : undefined,
         personaAnchorInstruction(session.scenarioId),
         participantReading.instruction,
+        // 2026-12-22 사기범 인물 봇 — 판정표 C 이번 대답 지시(화내는 · 끝내는 차례 · 텍스트 턴은 한 요청 = 한 대답이라 이 턴 지시가 곧 새 차례).
+        characterInstruction,
       ]
         .filter(Boolean)
         .join("\n") || undefined;
@@ -1039,6 +1056,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
         ...(familyAddressPrompt ? { familyAddress: familyAddressPrompt } : {}),
         // W6+b — 챌린지 맞춤 설정(호출부 6곳 같은 값 · 부재 = 종전).
         challengeCustom: sessionChallengeCustom(session),
+        // 2026-12-22 사기범 인물 봇 — 인물 통화면 봇 조립(부재 = 종전 바이트).
+        ...(textCharacter ? { characterBot: true } : {}),
         // T192 C3 — 사전 판정이 `accepted`인 턴만 "signal"(§79.6 ②). 그 밖 = "none"(종전 문면 바이트 동일 · G505).
         hangupMode,
       }),

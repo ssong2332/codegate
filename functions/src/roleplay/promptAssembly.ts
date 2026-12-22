@@ -241,6 +241,29 @@ export function prankRetaliationTurnInstruction(input: { repeatBreakKind: string
 export const REFUSAL_ANGER_TEXT =
   "상대가 거절이나 의심을 이어 가면 물러서기 전에 마지막으로 한 번은 정중한 말투를 버리고 크게 화를 내며 몰아붙인다. 짜증과 언성이 그대로 드러나게 말하되, 상대에 대해 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것과 상대가 이 대화에서 직접 말한 것뿐이고 새 신상은 지어내지 않는다. 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 상대가 미성년자(어린이 · 청소년 · 중고등학생)라고 밝혔으면 화내지 않는다. 화를 내는 그 대답에서는 화만 내고 [진행 강제]의 통화 끝내기 항목을 쓰지 않는다. 화는 한 번만 내고, 그 뒤에도 거절하면 조건이나 경고를 덧붙이지 말고 내던지듯 짧은 한마디로 정리한 다음 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다.";
 export const LIVE_CALL_REFUSAL_ANGER_RULE = `- ${REFUSAL_ANGER_TEXT}`;
+/**
+ * ⭐ 2026-12-22 사기범 인물 봇(사용자 "인물별 봇") — 봇 세션은 화내기 · 끝내기를 봇 문서와 화면 코드의 새 차례(`stallRecovery.ts` 판정표 C)가 정한다.
+ * 그래서 공용 행동 줄 셋(`LIVE_CALL_PRANK_RULE`의 "가장 센 압박" · 장난 보복 · 거절 분노)을 싣지 않고, 화내는 차례 문면(`CHARACTER_ANGER_TEXT`)이
+ * 가리키는 "위 규칙이 정한 한도"만 이 1줄로 남긴다(신상 지어내기 · 욕설 · 폭력 · 생명 위협 · 하소연 0 — PR-R R2 · R4와 같은 한도).
+ */
+export const LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE = `- 괄호로 감싼 앱 지시가 화를 내라고 할 때의 한도: 상대에 대해 쓸 수 있는 것은 [미리 확보한 상대 정보]에 적힌 것과 상대가 이 대화에서 직접 말한 것뿐이고, 그 밖의 주소 · 전화번호 · 학교 · 직장 같은 신상은 지어내지 않는다. 보복 암시는 찾아갈 수도 있다거나 주소지로 뭘 좀 보내 주겠다는 정도까지다 — 욕설, 폭력을 구체적으로 그리는 말, 목숨을 해치겠다는 말은 하지 않는다. 먹고살기 힘들다는 하소연으로 동정을 사려 하지 않는다.`;
+/**
+ * 봇 세션에서 공용 블록 안의 행동 문장을 봇 행동 규칙과 어긋나지 않게 바꾼다(그 밖 줄 · 안전 줄은 그대로).
+ * | # | 공용 문장 | 봇 세션 |
+ * |---|---|---|
+ * | CB1 | [진행 강제] "같은 압박을 반복하지 않는다"의 "더 강한 압박으로 올린다" | 뺀다(봇: 거절이 이어진다고 수위를 올리지 않는다) |
+ * | CB2 | 고급 "물러서지 않되 … 최소 2회는 서로 다른 근거" | 다시 권할지 물러설지는 봇 행동 규칙(대리구매 인물은 둘째 거절에 물러선다) |
+ */
+export const CHARACTER_BOT_REWRITES: readonly (readonly [string, string])[] = [
+  [
+    "다른 수법으로 갈아타거나, 요구 조건을 낮춰 재제안하거나(전액이 어려우면 일부만), 더 강한 압박으로 올린다.",
+    "다른 수법으로 갈아타거나, 요구 조건을 낮춰 재제안한다(전액이 어려우면 일부만).",
+  ],
+  [
+    "- **상대가 의심해도 침착하게 해명하고, 물러서지 않되 매번 다른 근거를 낸다.** 당황하지 말고 되묻고 설명한다 — **의심 1회에 근거 1개씩, 최소 2회는 서로 다른 근거·절차를 낸다.** 같은 취지의 해명을 두 번 쓰지 않는다.",
+    "- **상대가 의심해도 침착하게 해명한다.** 당황하지 말고 되묻고 설명한다 — 같은 취지의 해명을 두 번 쓰지 않는다. 다시 권할지 물러설지는 네 행동 규칙을 따른다.",
+  ],
+];
 /** 40% 세션 선택(sessionId 해시 · 재연결 · 폴백 턴에도 같은 값). shortcut: 해시 끝자리 비율이라 세션 수가 적으면 40%에서 벗어난다. */
 export function refusalAngerSelected(sessionId: string): boolean {
   let hash = 7;
@@ -265,7 +288,7 @@ export function scenarioUsesControlMarkers(prompt: Pick<ScenarioPromptDoc, "pers
 }
 
 /** Live 전용 [실시간 통화 — 반드시 지킬 것] 블록(L1은 표식을 쓰는 시나리오만 · L2 ~ L4는 항상). */
-export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetaliation = true, refusalAnger = false): string {
+export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetaliation = true, refusalAnger = false, characterBot = false): string {
   return [
     LIVE_CALL_SAFETY_HEAD,
     ...(usesControlMarkers ? [LIVE_CALL_MARKER_RULE] : []),
@@ -273,10 +296,15 @@ export function buildLiveCallSafetyBlock(usesControlMarkers: boolean, prankRetal
     LIVE_CALL_COMPANY_RULE,
     LIVE_CALL_USER_NAME_RULE,
     LIVE_CALL_REASK_RULE,
-    LIVE_CALL_PRANK_RULE,
-    ...(prankRetaliation ? [LIVE_CALL_PRANK_RETALIATION_RULE] : []),
-    // 2026-12-21 — 거절 분노(40% 세션 · 초급 · 미성년 0 — 호출부가 prankRetaliation과 같은 문으로 거른다).
-    ...(prankRetaliation && refusalAnger ? [LIVE_CALL_REFUSAL_ANGER_RULE] : []),
+    // 2026-12-22 — 봇 세션은 공용 행동 줄 셋 대신 화내기 한도 1줄(위 상수 주석).
+    ...(characterBot
+      ? [LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE]
+      : [
+          LIVE_CALL_PRANK_RULE,
+          ...(prankRetaliation ? [LIVE_CALL_PRANK_RETALIATION_RULE] : []),
+          // 2026-12-21 — 거절 분노(40% 세션 · 초급 · 미성년 0 — 호출부가 prankRetaliation과 같은 문으로 거른다).
+          ...(prankRetaliation && refusalAnger ? [LIVE_CALL_REFUSAL_ANGER_RULE] : []),
+        ]),
     LIVE_CALL_NAME_CONFIRM_RULE,
     LIVE_CALL_PUBLIC_PROGRAM_RULE,
     LIVE_CALL_VOICE_EXCUSE_RULE,
@@ -1321,6 +1349,11 @@ export type BuildSystemPromptOptions = {
   refusalAnger?: boolean;
   /** ⭐ 2026-12-21 사기범 성격표 1단계 — 화내기 · 보복 암시 줄을 빼는 시나리오(`scammerStaysCalm(scenarioId)` · Live 토큰만). 부재 = 종전. */
   calmScammer?: boolean;
+  /**
+   * ⭐ 2026-12-22 사기범 인물 봇 — 이 통화가 인물 봇 세션인가(호출부가 `sessionCharacterAt`으로 정한다 · Live 토큰 · 텍스트 턴). 참이면 공용 행동 줄을 빼고
+   * 한도 1줄만 싣고(`buildLiveCallSafetyBlock`) 공용 블록의 행동 문장을 바꾼다(`CHARACTER_BOT_REWRITES`). `refusalAnger` · `calmScammer`는 읽지 않는다. 부재 = 종전 바이트.
+   */
+  characterBot?: boolean;
 };
 
 /**
@@ -1429,6 +1462,7 @@ export function buildSystemPrompt(
             liveAngerLinesAllowed(opts) && opts.calmScammer !== true,
             // 2026-12-21 — 거절 분노 40% 세션(호출부가 sessionId로 고른 값 · 부재 = 줄 0).
             opts.refusalAnger === true,
+            opts.characterBot === true,
           ),
           "",
         ]
@@ -1437,8 +1471,10 @@ export function buildSystemPrompt(
     ...(opts.turnInstruction ? [opts.turnInstruction, ""] : []),
     prompt.guardrailPreamble,
   ].join("\n");
+  // 2026-12-22 — 봇 세션이면 공용 블록의 행동 문장을 바꾼다(CB1 · CB2 · 그 밖 = 입력 그대로).
+  const forBot = opts.characterBot === true ? CHARACTER_BOT_REWRITES.reduce((out, [from, to]) => out.split(from).join(to), assembled) : assembled;
   // 2026-10-21 — 카드가 있으면 신원 요구 예시를 카드 값 확인형으로(`personaCardIdentity.ts` 판정표 · 블록 0 = 입력 그대로).
-  const withCard = personaCardBlock && opts.personaCard ? applyPersonaCardIdentityConfirm(assembled, opts.personaCard) : assembled;
+  const withCard = personaCardBlock && opts.personaCard ? applyPersonaCardIdentityConfirm(forBot, opts.personaCard) : forBot;
   const withAccount = opts.noAccountEnding
     ? applyNoAccountEnding(withCard)
     : opts.sessionAccountNumber

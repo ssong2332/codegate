@@ -181,7 +181,7 @@ export async function commitSessionWithVariant<T extends object>(
     }
     // 2026-12-22 사기범 인물 파일럿 — **확정** 변형으로 인물을 고른다(명단 밖 시나리오 = 필드 0 · 종전).
     const variant = findFlowVariant(flowVariantId);
-    const characters = variant ? pickSessionCharacters(sessionRef.id, variant.scenarioId, variant.legs) : undefined;
+    const characters = variant ? pickSessionCharacters(sessionRef.id, variant.scenarioId, variant.legs, variant.variantId) : undefined;
     tx.set(sessionRef, { ...sessionDoc, flowVariantId, ...(characters ?? {}) }, { merge: true });
     return flowVariantId;
   });

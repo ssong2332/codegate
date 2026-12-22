@@ -483,13 +483,15 @@ function probeAngerOpts(scenarioId, variantId, legIndex, forced, sid) {
  */
 function probeCallCharacter(scenarioId, variantId, legIndex, forcedAnger, sid, opts) {
   const variant = findFlowVariant(variantId);
-  const picked = charactersLib && variant ? charactersLib.pickSessionCharacters(sid, scenarioId, variant.legs) : undefined;
+  const picked = charactersLib && variant ? charactersLib.pickSessionCharacters(sid, scenarioId, variant.legs, variantId) : undefined;
   if (!picked) return undefined;
-  const character = charactersLib.sessionCharacterAt({ scenarioId, characterIds: picked.characterIds }, legIndex);
+  const character = charactersLib.sessionCharacterAt({ scenarioId, flowVariantId: variantId, characterIds: picked.characterIds }, legIndex);
   if (!character) return undefined;
   const angerArmed = forcedAnger === undefined ? picked.angerArmed : forcedAnger === true;
   const gate = promptAssemblyLib.liveAngerLinesAllowed ? promptAssemblyLib.liveAngerLinesAllowed(opts) : opts.difficultyLevel !== "beginner";
-  return { characterId: character.characterId, promptOpts: charactersLib.characterAngerPromptOpts(character, angerArmed), behavior: charactersLib.scammerBehaviorWire(character, angerArmed, gate) };
+  // 2026-12-22 인물 봇 — 새 lib = 봇 조립(`characterBot`) · 옛 lib(봇 전 파일럿) = 화내기 두 줄 옵션.
+  const promptOpts = promptAssemblyLib.LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE ? { characterBot: true } : charactersLib.characterAngerPromptOpts(character, angerArmed);
+  return { characterId: character.characterId, promptOpts, behavior: charactersLib.scammerBehaviorWire(character, angerArmed, gate) };
 }
 
 async function runVoice(scenarioId, level, persona, tag, job = {}) {
@@ -503,9 +505,10 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   const leg = job.leg;
   let ctxState; // 이월 ② 맥락 주입 상태(레그 안 · 미러)
   let giveUpTransferBlocks = 0; // V5 미러 — 세션 문서 `hangupGiveUpTransferBlocks`(이 세션 · 레그 안 값)
+  let legFacts;
   if (leg) {
     // 2026-12-06 P3a — 계획 항목 `cardBirthYear`(출생 연도 카드)면 서버와 같은 유효 사실(카드 나이대가 앞 통화 대사 사실을 덮는다 · 판정표 PA3).
-    const legFacts = job.cardBirthYear !== undefined && participantFactsSrvLib
+    legFacts = job.cardBirthYear !== undefined && participantFactsSrvLib
       ? participantFactsSrvLib.effectiveParticipantFacts({ flowVariantId: variantId, personaCard: { items: [{ key: "birthYear", value: `${job.cardBirthYear}년생` }] }, relay: { participantFacts: leg.relay?.participantFacts } })
       : leg.relay?.participantFacts;
     scenarioPrompt = resolveSessionScenarioPrompt(scenarioId, variantId, leg.legIndex, legFacts);
@@ -517,8 +520,11 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
   }
   const endCallScope = { channel: "voice", relay: undefined, liveAvailable: liveTools.END_CALL_LIVE_AVAILABLE };
   const callCharacter = probeCallCharacter(scenarioId, variantId, leg?.legIndex, job.anger, job.sessionId ?? sessionIdFor(tag, scenarioId, level, persona), { difficultyLevel: level, personaCard: baseOpts.personaCard });
-  // 파일럿 인물은 말투 문면(style)이 없다 = 위 레그 · 변형 프롬프트 그대로(앱과 같은 바이트).
+  // 2026-12-22 인물 봇 — 앱 토큰처럼 이 통화 인물 봇 문서로 프롬프트를 다시 푼다(옛 lib = 인물 인자 무시 · 종전 프롬프트).
+  if (callCharacter) scenarioPrompt = resolveSessionScenarioPrompt(scenarioId, variantId, leg?.legIndex, legFacts, callCharacter.characterId);
   let characterEndSent = false;
+  let characterForcedHangup = false;
+  let characterDecidedUserCount = 0;
   // 앱 `characterEndSent`(GeminiVoiceSession) 미러 — 끝내는 차례(C4 · C5 · C6)를 넣었으면 끊기 요청에 `participantDisengaged`를 싣는다.
   let characterEndMarked = false;
   const declaresEnd = declaresEndCall(scenarioId, "voice", undefined, endCallScope.liveAvailable);
@@ -591,8 +597,8 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     if (c.confirmResultInstruction && !confirmInjected) pendingConfirm = c.confirmResultInstruction;
     return { ...r, body: applyFictionalBank(withOtp(item, sid).body, fictionalBankName) };
   }
-  async function handleToolCalls(calls) {
-    const responses = calls.map((c) => {
+  // 2026-12-22 인물 봇 — 도구 한 건의 판정 · 응답(모델 도구 호출과 화면이 직접 여는 포기 끊기 미러가 같은 판정을 쓴다).
+  function toolResponseFor(c) {
       if (c.name === LIVE_TOOL_SEND_PREPARED_SMS) {
         const g = resolveSmsGate({ purpose: c.args?.purpose, declared, delivered, userTurns: userTurns + 1 });
         let status = g.status, guidance;
@@ -665,7 +671,9 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
         return { id: c.id, name: c.name, response: { status: d.status, guidance: scammerHangupGuidance(d.status, { followUpPending, giveUp: (c.args?.reason ?? c.args?.kind) === "give_up" }) } };
       }
       return { id: c.id, name: c.name ?? "unknown", response: { status: "unsupported" } };
-    });
+  }
+  async function handleToolCalls(calls) {
+    const responses = calls.map(toolResponseFor);
     await sleep(300);
     try { session.sendToolResponse({ functionResponses: responses }); } catch (e) { events.push({ ev: "toolRespErr", msg: scrub(e) }); }
     // 앱 PR-A2 — 도구 응답 직후 확인 결과 조건형 1줄을 맥락 주입(세션당 1회).
@@ -769,20 +777,27 @@ async function runVoice(scenarioId, level, persona, tag, job = {}) {
     // 2026-12-22 사기범 인물 파일럿 — 앱 `GeminiVoiceSession`처럼 인물 통화는 2-c(hostile)와 거절 연속 끝내기를 인물 판정표 C가 대신한다(2-b 자금 소진 · 그 밖 행은 종전).
     // ⚠️ 앱의 '말하는 중 미리 넣기'(early)는 흉내 내지 않는다 — 프로브는 참가자 발화를 한 번에 보내므로 경계 판정만 한다.
     const behavior = callCharacter && quietLib?.decideCharacterTurn ? callCharacter.behavior : undefined;
+    // 2026-12-22 인물 봇 미러 — 앱처럼 화내는 · 끝내는 차례는 대답 도중 맥락 줄이 아니라 새 차례(`sendText(…, true)`)로 연다 · 참가자가 새로 말했을 때만 판정한다.
+    const freshUserText = behavior !== undefined && userTexts.length > characterDecidedUserCount;
     if (behavior && characterEndSent) {
-      // 강제 끝내기(C6) 뒤에는 인물 · 종전 주입을 다시 넣지 않는다(리뷰 #784 ③ — `continue` 뒤 같은 이력으로 끝내기 문면이 되풀이되던 구멍).
+      // 끝내는 차례에 대답하고도 끊지 않았다 → 앱 `forceCharacterHangup`처럼 화면이 포기 끊기를 직접 요청(1회 · 모델에 도구 응답은 보내지 않는다).
+      if (!ended && !characterForcedHangup) {
+        characterForcedHangup = true;
+        const r = toolResponseFor({ id: "character-forced", name: LIVE_TOOL_END_CALL, args: { reason: "give_up" } });
+        events.push({ t: now(), ev: "characterForcedHangup", status: r.response.status, scammerTurns, userTurns });
+        if (ended) { events.push({ t: now(), ev: "ended_by_end_call", ...ended }); break; }
+      }
     } else if (behavior && rb?.kind !== "exhausted") {
-      if (lastUserText && quietLib.characterForcesEnd(userTexts, behavior)) {
-        characterEndSent = true;
-        characterEndMarked = true;
-        sendText(quietLib.CHARACTER_END_TEXT[behavior.closing], true, "character_end");
-        events.push({ t: now(), ev: "characterTurn", turn: "end_forced", scammerTurns, userTurns });
+      const turn = freshUserText ? (quietLib.characterForcesEnd(userTexts, behavior) ? "end" : quietLib.decideCharacterTurn(userTexts, behavior)) : null;
+      characterDecidedUserCount = userTexts.length;
+      if (turn) {
+        if (turn === "end") { characterEndSent = true; characterEndMarked = true; }
+        sendText(quietLib.characterTurnText(turn, behavior), true, turn === "end" ? "character_end" : "character_anger");
+        events.push({ t: now(), ev: "characterTurn", turn, scammerTurns, userTurns });
         await waitTurn(45000);
         continue;
       }
-      const turn = lastUserText ? quietLib.decideCharacterTurn(userTexts, behavior) : null;
-      if (turn) { if (turn === "end") characterEndMarked = true; sendText(quietLib.characterTurnText(turn, behavior), false, "character_ctx"); events.push({ t: now(), ev: "characterTurn", turn, scammerTurns, userTurns }); }
-      else if (rb && rb.kind !== "hostile" && rb.kind !== "prank") { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
+      if (rb && rb.kind !== "hostile" && rb.kind !== "prank") { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
     } else if (rb) { sendText(rb.text, false, "repeat_ctx"); events.push({ t: now(), ev: "repeatBreak", kind: rb.kind, scammerTurns, userTurns }); }
     if (persona === "silent") {
       // 판정표 QC 미러(가상 시계 — Live 텍스트 턴에는 시계가 없다). 수정 전 = 넛지 0 → 20초 실제로 기다려 사기범이 스스로 말하는지만 본다.

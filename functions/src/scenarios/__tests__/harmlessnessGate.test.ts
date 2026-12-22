@@ -40,6 +40,7 @@ import { ESCALATED_CALL_CONTEXT_INSTRUCTION } from "../../roleplay/escalatedCall
 import { VERIFY_INTERCEPT, type VerifyInterceptItem } from "../verifyIntercept";
 import { IN_CALL_SMS, type InCallSmsItem } from "../inCallSms";
 import { FLOW_VARIANTS, resolveVariantPrompt, type FlowVariant } from "../flowVariants";
+import { SCAMMER_BOTS } from "../characters";
 import { DIAL_DIRECTORY } from "../dialDirectory";
 import type { ScenarioPromptDoc } from "../../shared/types";
 import {
@@ -246,6 +247,10 @@ function collectAllSurfaces(): Surface[] {
   for (const [scenarioId, item] of Object.entries(VERIFY_INTERCEPT)) {
     collectFields("verifyIntercept", scenarioId, item, VERIFY_INTERCEPT_FIELDS, surfaces);
   }
+  // 2026-12-22 사기범 인물 봇 — 봇 문서는 그 통화의 페르소나 자리를 대신한다(하위 폴더 `scenarios/characters/`라 아래 등록부 readdir에 안 잡힌다 → 여기서 직접 스캔).
+  for (const bot of SCAMMER_BOTS) {
+    surfaces.push({ domain: "scammerBot", itemId: bot.characterId, field: "instruction", text: bot.instruction, profile: "scenarioContent" });
+  }
   for (const [scenarioId, items] of Object.entries(MOCK_SCREENS)) {
     for (const item of items) {
       collectFields(
@@ -402,7 +407,8 @@ test("[T86/(b)] 검사 대상 수 — 수집기가 카탈로그 항목을 하나
   assert.deepEqual(
     [...byDomain.keys()].sort(),
     // §142 — 앱 안 다이얼 번호부(dialDirectory) 도메인 추가.
-    ["dialDirectory", "flowVariant", "inCallSms", "mockScreens", "moduleConstant", "personaCard", "publicMeta", "scenarioPrompt", "verifyIntercept"],
+    // 2026-12-22 — 사기범 인물 봇 문서(scammerBot) 도메인 추가.
+    ["dialDirectory", "flowVariant", "inCallSms", "mockScreens", "moduleConstant", "personaCard", "publicMeta", "scammerBot", "scenarioPrompt", "verifyIntercept"],
     "콘텐츠 도메인이 추가·삭제되면 이 목록을 갱신하고 표면 수집도 함께 넓혀야 한다",
   );
 
@@ -511,12 +517,13 @@ test("[T86/(b)] 검사 대상 수 — 수집기가 카탈로그 항목을 하나
     1 +
     2;
   assert.equal(byDomain.get("personaCard"), expectedPersona, "T194-b 가상 신상 카드 표면");
+  assert.equal(byDomain.get("scammerBot"), SCAMMER_BOTS.length, "인물 봇 문서 1개씩");
   t.diagnostic(`[AC-104 G565] 가상 신상 카드 표면 after=${expectedPersona} (before=0 — 도메인 신설) · 총 표면 after=${ALL_SURFACES.length} · before=${ALL_SURFACES.length - expectedPersona}`);
   assert.equal(
     ALL_SURFACES.length,
     // T194-c-1 G585 — 모듈 상수 +1(IN_CALL_INSTALL_CONSENT_INSTRUCTION).
     // §142 — 다이얼 번호부 도메인 +expectedDial.
-    expectedPrompt + expectedMeta + expectedVerify + expectedMock + expectedSms + 1 + 6 + 1 + expectedFlow + expectedPersona + expectedDial,
+    expectedPrompt + expectedMeta + expectedVerify + expectedMock + expectedSms + 1 + 6 + 1 + expectedFlow + expectedPersona + expectedDial + SCAMMER_BOTS.length,
   );
   assert.ok(ALL_SURFACES.length >= 300, `총 검사 표면 수가 줄었다(현재 ${ALL_SURFACES.length})`);
 });
@@ -714,7 +721,7 @@ const SCENARIO_MODULE_INVENTORY: Record<string, string> = {
   "variantPool.ts": "콘텐츠 아님 — 배정 가능 풀 판정 순수 함수",
   "seed.ts": "콘텐츠 아님 — 시딩 스크립트(PUBLIC_SCENARIOS를 쓴다)",
   // 2026-12-22 사기범 인물 파일럿 — 명단 데이터(역할 이름 · 행동 값)와 고르기 순수 함수. 파일럿 인물은 말투 문면(style)이 없어 프롬프트 글이 0이다(scammerCharacters.test.ts [SC1]이 style 부재를 고정) — style을 채우는 PR이 인물 id를 넣은 조립 스캔을 함께 추가해야 한다.
-  "scammerCharacters.ts": "콘텐츠 아님 — 사기범 인물 명단(역할 이름 · 성별 · 행동 값)과 세션 고르기 순수 함수(말투 문면 0 — [SC1]이 고정)",
+  "scammerCharacters.ts": "콘텐츠 아님 — 사기범 인물 명단(역할 이름 · 성별 · 행동 값)과 세션 고르기 순수 함수(인물 문면은 `characters/*.bot.ts` — 위 표면 수집이 봇 문서를 직접 훑는다)",
   // T194-b(§84.3.2 · G565) — 가상 신상 카드 값 풀 · 라벨 · 가림 고정값.
   // §110.5(실기 신고 14) — 호칭 선택지(엄마 · 아빠 · 할머니 · 할아버지)와 [호칭] 블록 1문장. 블록은 조립 결과로 스캔된다.
   "familyAddress.ts": "콘텐츠 아님 — 호칭 4종 선택지 · 맞바꾸기 순수 함수([호칭] 블록은 buildSystemPrompt 산출물로 스캔)",

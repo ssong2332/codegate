@@ -55,7 +55,8 @@ test("[G510 · R4 · R5] 준비 신호는 승인 응답 전송 뒤 첫 turnCompl
   assert.ok(toolBlock.indexOf("session.sendToolResponse(") < toolBlock.indexOf("armHangupDrain();"), "대기가 응답 전송 앞에서 걸린다");
   // R4 해제 지점 3곳(turnComplete · interrupted · onclose)이 모두 beginHangupDrain을 부른다.
   // §143 UI3 — 복제 목소리 통화는 합성 대기 조각이 다 끝난 때(cloneTts onIdle)도 해제 지점이다(그 전엔 beginHangupDrain이 기다린다).
-  assert.equal((sessionCode.match(/beginHangupDrain\(\);/g) ?? []).length, 4, "R4 해제 지점이 4곳(turnComplete · 끼어들기 · close · 복제 합성 끝)이 아니다");
+  // 2026-12-22 인물 봇 — 끝내는 차례 대답 뒤 화면이 직접 연 포기 끊기 승인(그 대답 turnComplete는 이미 지났다)도 해제 지점이다.
+  assert.equal((sessionCode.match(/beginHangupDrain\(\);/g) ?? []).length, 5, "R4 해제 지점이 5곳(turnComplete · 끼어들기 · close · 복제 합성 끝 · 인물 화면 끊기)이 아니다");
   const tc = slice(sessionCode, "if (hasTurnComplete) {", "onerror:");
   assert.ok(tc.indexOf('dispatchClientTurn({ type: "turnComplete"') < tc.indexOf("beginHangupDrain();"));
   // R5 — 잔여 재생 계산은 순수 함수 하나.
@@ -72,7 +73,8 @@ test("[G510 · R4 · R5] 준비 신호는 승인 응답 전송 뒤 첫 turnCompl
 
 test("[G552 ⓒ · §79.18 (3) ↳ ②] send_prepared_sms · end_call이 같은 사용자 발화 함수(claimedUserTurns) · 원천 = 부모 getter", () => {
   assert.match(sessionCode, /const claimedUserTurns = \(\) => handlersRef\.current\.getSessionUserTurns\(\) \+ \(userBuffer\.trim\(\) \? 1 : 0\);/);
-  assert.equal((sessionCode.match(/userTurns: claimedUserTurns\(\),/g) ?? []).length, 2, "두 분기가 같은 함수를 쓰지 않는다");
+  // 2026-12-22 인물 봇 — 끝내는 차례 뒤 화면이 직접 연 포기 끊기(`forceCharacterHangup`)도 같은 함수를 쓴다.
+  assert.equal((sessionCode.match(/userTurns: claimedUserTurns\(\),/g) ?? []).length, 3, "세 분기가 같은 함수를 쓰지 않는다");
 });
 
 // ── 부모 화면(§79.9 · §79.11 · G515 · G528) ──────────────────────────────────────────────────
