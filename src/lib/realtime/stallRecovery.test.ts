@@ -805,7 +805,8 @@ test("[DG 단일 원천 · 2026-12-22 운영 fv-h3vn 26bf8238] 백스톱 · 모�
   const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
   // 2026-12-22 사용자 결정 A — 부모 입력 = 이 통화(레그) 대사(아래 [DG 레그 범위]).
   assert.ok(page.includes("withPendingUserTurn([...callLegTurns(messages, legIndex), ...unsubmittedTurns()], pending)"), "부모 입력");
-  assert.ok(page.includes("participantDisengaged(callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText))"));
+  // 2026-12-22 — 인물 판정의 끝내는 차례를 더하는 `requestParticipantDisengaged`로 바뀜(아래 [C 문자 보류]).
+  assert.match(page, /requestParticipantDisengaged\(\s*callLegUserTextsRef\.current\(realtime\.credentials\?\.callLeg\?\.legIndex, liveTurnPhaseRef\.current\.pendingUserText\),\s*realtime\.credentials\?\.scammerBehavior,\s*\)/);
   assert.ok(page.includes("const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);"));
   assert.ok(page.includes("isParticipantDisengaged={isParticipantDisengaged}"), "세션에 넘김");
 });
@@ -1040,4 +1041,29 @@ test("[C 끝말 · 사용자 결정 2026-12-22] 끝말 꼴별 금지 — silent_
   assert.ok(e.silent_cut.includes("인사말") && e.silent_cut.includes("연락하라는 말"));
   assert.ok(e.retreat_line.includes("반드시 소리 내어 말하라") && e.retreat_line.includes("아무 말 없이 넘어가지 마라"));
   assert.ok(e.thrown_line.includes("새 위협") && e.thrown_line.includes("불이익 경고"));
+});
+
+test("[C 문자 보류 · 2026-12-22] 끝내는 차례면 문자 요청도 participantDisengaged · 화내는 차례 · 따르는 말 = 보류 0 · 인물 없음 = 공용 판정 그대로", () => {
+  const { requestParticipantDisengaged: req, participantDisengaged } = character;
+  const FIRST = { ...ARMED, prankAngerFirst: true } as const;
+  // 재현 — 끝내는 차례인데 공용 판정은 거짓이라 서버가 문자를 보류하지 않았다(다음 AI 떠보기 대사에서야 참).
+  const seq = ["여보세요?", "바나나요.", "하하, 연기 진짜 잘하시네요."];
+  for (const b of [FIRST, NO_ANGER]) {
+    assert.equal(character.decideCharacterTurn(seq, b), "end");
+    assert.equal(participantDisengaged(seq), false);
+    assert.equal(req(seq, b), true);
+  }
+  assert.equal(req(seq, CALM), false, "화내는 차례만 — 새로 보류 0");
+  assert.equal(req([REFUSE, REFUSE, OK, REFUSE], ARMED), true, "C4");
+  // C6 — 화내지 않는 인물의 [확인 거절, 확인 거절, 장난]: 둘째에 끝내는 차례가 나갔고, 셋째의 판정표 값은 화지만 한도(C6)로 여전히 끝이다.
+  const verify = ["제가 직접 확인할게요.", "제가 전화해 볼게요.", "바나나요."];
+  assert.equal(character.decideCharacterTurn(verify, CALM), "anger_prank");
+  assert.equal(participantDisengaged(verify), false);
+  assert.equal(req(verify, CALM), true, "C6");
+  assert.equal(req([...verify, OK], CALM), false);
+  assert.equal(req([...seq, OK], FIRST), false, "끝내는 차례 뒤 따르는 말 = 문자 다시 가능");
+  // 인물 없는 통화 = 공용 판정과 같은 값.
+  const pool = [OK, REFUSE, PRANK, "바나나요.", "하하, 연기 진짜 잘하시네요.", ""];
+  for (const a of pool) for (const b of pool) for (const c of pool) assert.equal(req([a, b, c], undefined), participantDisengaged([a, b, c]), `${a} / ${b} / ${c}`);
+  // 세 요청(백스톱 · 모델 문자 도구 · 끊기)은 부모 getter 하나를 읽는다 — 배선은 [DG 단일 원천].
 });
