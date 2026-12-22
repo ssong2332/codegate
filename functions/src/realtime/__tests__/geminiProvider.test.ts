@@ -753,7 +753,8 @@ test("[인물 봇 1] 검찰 수사관 — 토큰 프롬프트 = 봇 문서 조�
     assert.ok(prompt.includes(SCAMMER_BOTS.find((b) => b.characterId === "sc-k7p2")!.instruction.slice(0, 200)), "봇 문서");
     for (const line of [LIVE_CALL_REFUSAL_ANGER_RULE, LIVE_CALL_PRANK_RETALIATION_RULE]) assert.equal(prompt.includes(line), false);
     assert.ok(prompt.includes(LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE));
-    assert.deepEqual(creds.scammerBehavior, { angerArmed, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" });
+    // 2026-12-22 사용자 결정 B — 화내기 세션만 첫 장난에 화(판정표 C2′ · 인물 데이터 `armedFirstPrankAnger`).
+    assert.deepEqual(creds.scammerBehavior, { angerArmed, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line", ...(angerArmed ? { prankAngerFirst: true } : {}) });
     assert.ok(!JSON.stringify(creds).includes("수사관"), "응답에 인물 서술 0");
   }
   assert.equal(prompts[0], prompts[1], "화내는 갈래는 프롬프트를 바꾸지 않는다(화면 코드의 새 차례만 바뀐다)");
