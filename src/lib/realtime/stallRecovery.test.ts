@@ -822,7 +822,20 @@ test("[무응답 ① 재현] 끝내기 신호 뒤 give_up이 4-b · 6행에 막�
     assert.equal(rearmsQuietAfterGiveUpBlock(status, "give_up"), true, status);
     assert.equal(rearmsQuietAfterGiveUpBlock(status, "goal"), false, `${status} goal = 종전`);
   }
-  for (const status of ["accepted", "too_early", "blocked_decision", "blocked_screen"]) assert.equal(rearmsQuietAfterGiveUpBlock(status, "give_up"), false, status);
+  // 2026-12-22 run2 — blocked_screen(4-d)은 다시 거는 쪽으로 옮겼다(아래 [4-d 재현]).
+  for (const status of ["accepted", "too_early", "blocked_decision"]) assert.equal(rearmsQuietAfterGiveUpBlock(status, "give_up"), false, status);
+  const rearmed = rearmQuietAfterBlockedGiveUp(ended, 1_000);
+  assert.equal(stepQuietCheck(rearmed, { type: "tick", nowMs: 1_000 + QUIET_END_SEC * 1000, ...idle }).fire, "end");
+});
+
+// ── 2026-12-22 run2(fv-b6tz 통화 1) — 끝내기 신호(15:29:26) → give_up 4-d(blocked_screen · 06:29:29) → 다시 걸리는 곳 0 → 약 9분 막다른 통화 ──
+test("[4-d 재현] 끝내기 신호 뒤 give_up이 4-d(화면 진행 중)에 막혀도 침묵 확인을 다시 건다(goal = 종전)", async () => {
+  const { QUIET_END_SEC, rearmQuietAfterBlockedGiveUp, rearmsQuietAfterGiveUpBlock, stepQuietCheck } = await import("./stallRecovery.ts");
+  const idle = { modelIdle: true, userSpeakingLocally: false, otherNudgeArmed: false };
+  const ended = { armedAt: null, stage: 2 } as const;
+  assert.equal(stepQuietCheck(ended, { type: "tick", nowMs: 150_000, ...idle }).fire, null, "재현: 다시 걸지 않으면 신호 0");
+  assert.equal(rearmsQuietAfterGiveUpBlock("blocked_screen", "give_up"), true);
+  assert.equal(rearmsQuietAfterGiveUpBlock("blocked_screen", "goal"), false);
   const rearmed = rearmQuietAfterBlockedGiveUp(ended, 1_000);
   assert.equal(stepQuietCheck(rearmed, { type: "tick", nowMs: 1_000 + QUIET_END_SEC * 1000, ...idle }).fire, "end");
 });

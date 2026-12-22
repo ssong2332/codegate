@@ -116,6 +116,24 @@ test("[§142 배선] 통화 화면 — 끊기 legEnd는 종료 래치 대신 통
   assert.ok(hook.includes("const startLeg = useCallback(async (sessionId: string) => {"));
 });
 
+// 2026-12-22 run2(fv-b6tz) — 통화 1 끝: 모델 end_call(give_up) 요청 중 참가자가 먼저 끊음 → 세션 언마운트 뒤 늦게 온 승인(legEnd 실림)이
+// handleScammerHangupAccepted(legEnd)를 불러 legEndRef가 남음 → 통화 2(마지막) give_up 승인 뒤 handleScammerHangupReady가 그 묵은 값으로
+// beginLegTransition → 서버 로그 submitrealtimetranscript at:leg legIndex 1 · endsession 0 · 전화 앱 키패드에 머묾.
+test("[run2 늦은 승인] 언마운트(cancelled) 뒤 온 end_call 승인은 부모 래치 · legEnd를 넘기지 않는다", () => {
+  const session = read("src/lib/realtime/GeminiVoiceSession.tsx");
+  const guard = 'if (!cancelled && (result.status === "accepted" || result.status === "already_accepted")) {';
+  const at = session.indexOf(guard);
+  assert.ok(at >= 0, "승인 분기에 cancelled 가드가 없다");
+  assert.ok(session.indexOf("else handlersRef.current.onScammerHangupAccepted(result.legEnd);", at) > at, "가드 안에서 부모로 넘긴다");
+  // legEndRef를 비우는 곳은 소비 지점 하나뿐 — 늦은 승인이 들어오면 다음 통화까지 남는다(가드가 유일한 차단).
+  const page = read("src/app/session/play/page.tsx");
+  assert.equal(page.split("legEndRef.current = null;").length - 1, 1);
+  // 역검증 — 가드를 뺀 사본은 같은 검사에 걸린다.
+  const poisoned = session.replace(guard, 'if (result.status === "accepted" || result.status === "already_accepted") {');
+  assert.notEqual(poisoned, session);
+  assert.equal(poisoned.indexOf(guard), -1);
+});
+
 test("[§142 화면] 다이얼 화면 — 실제 전화 발신 0(tel: 링크 0) · 세션 중 '모의' 표식 0", () => {
   const code = read("src/components/CallLegScreens.tsx").replace(/^\/\/.*$/gm, "");
   assert.ok(!code.includes("tel:"));
