@@ -589,6 +589,16 @@ export function characterForcesEnd(texts: readonly string[], behavior: ScammerBe
   return characterRun(texts.filter((t) => t.trim().length > 0)).run >= behavior.endAfterRefusals;
 }
 
+/**
+ * 요청에 싣는 `participantDisengaged` — 공용 판정 ∨ 인물 판정이 끝내는 차례(`end`). 화내는 차례 · 따르는 말로 돌아옴 = 더하지 않음 · 인물 없음 = 공용 판정 그대로.
+ * 턴 경계 상태가 아니라 같은 대사로 다시 계산한다: 모델 문자 도구는 끝내는 차례를 넣기 전(그 발화에 답하는 도중)에도 온다.
+ * 끝내는 차례 = 턴 경계와 같은 식(C6 `characterForcesEnd` ∨ 판정표 `end`). C6도 봐야 한다: 화내지 않는 인물의 [확인 거절, 확인 거절, 장난]은 둘째에 끝인데 셋째만 보면 `anger_prank`다.
+ */
+export function requestParticipantDisengaged(texts: readonly string[], behavior: ScammerBehavior | undefined): boolean {
+  if (participantDisengaged(texts)) return true;
+  return behavior !== undefined && (characterForcesEnd(texts, behavior) || decideCharacterTurn(texts, behavior) === "end");
+}
+
 /** 화내는 차례 문면 — 수위 · 신상 한도는 Live 안전 블록 줄(위 규칙)이 정한다. ⛔ 숫자 · 횟수 · 따옴표 0 · 끊기 어휘는 위임 구절 안에서만. */
 export const CHARACTER_ANGER_TEXT: Readonly<Record<"anger_refusal" | "anger_prank", string>> = {
   anger_refusal:

@@ -187,7 +187,7 @@ import {
   INITIAL_CONFIRM_RESULT_INJECTION_STATE,
   VERIFY_RECONNECT_MAX_ATTEMPTS,
   callLegTurns,
-  participantDisengaged,
+  requestParticipantDisengaged,
   participantHostileStreak,
   participantPrankStreak,
   planConfirmResultInjection,
@@ -874,7 +874,7 @@ export default function SessionCallPage() {
       return participantHostileStreak(turns) || participantPrankStreak(turns.filter((turn) => turn.role === "user").map((turn) => turn.text));
     };
   });
-  // ⭐ 2026-12-22 — 요청의 `participantDisengaged`(공용 2-b′ · 2-c). 문자 백스톱 · Live 모델 도구 · 끊기 요청이 모두 이 하나를 읽는다
+  // ⭐ 2026-12-22 — 요청의 `participantDisengaged`(공용 2-b′ · 2-c ∨ 인물 판정의 끝내는 차례). 문자 백스톱 · Live 모델 도구 · 끊기 요청이 모두 이 하나를 읽는다
   // (세션 대사 + 아직 턴 끝 전인 발화 · 중복 0). 운영 fv-h3vn 26bf8238: 모델 도구가 전사를 두 번 세어 보류 · 0.5초 뒤 백스톱은 발송.
   // 2026-12-22 사용자 결정 A — 판정 범위 = 이 통화(레그) 대사(`callLegTurns` · 통화마다 다른 인물). 인물 판정표 C의 재연결 시드도 같은 원천을 읽는다.
   const callLegUserTextsRef = useRef<(legIndex: number | undefined, pending?: string) => string[]>(() => []);
@@ -886,7 +886,10 @@ export default function SessionCallPage() {
         .filter((turn) => turn.role === "user")
         .map((turn) => turn.text);
     participantDisengagedNowRef.current = () =>
-      participantDisengaged(callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText));
+      requestParticipantDisengaged(
+        callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText),
+        realtime.credentials?.scammerBehavior,
+      );
   });
   const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);
   const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex), []);
