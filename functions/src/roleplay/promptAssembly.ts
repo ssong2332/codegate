@@ -7,6 +7,7 @@ import type { DifficultyLevel } from "../shared/difficulty";
 import type { LlmMessage } from "../llm";
 import type { SmsPurpose } from "../scenarios/flowVariants";
 import { personaCardPromptValue } from "../scenarios/personaCardCatalog";
+import { CASE_RECORD_NAMES } from "../scenarios/fictionalNames";
 import { resolveChildGenderRule } from "../scenarios/messengerChildImpersonationKakao.prompt";
 import { applyFamilyAddressText, buildFamilyAddressBlock, type FamilyAddressPrompt } from "../scenarios/familyAddress";
 import { EXAMPLE_ACCOUNT_NUMBER } from "../shared/fictionalBank";
@@ -253,6 +254,7 @@ export const LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE = `- 괄호로 감싼 앱 지�
  * |---|---|---|
  * | CB1 | [진행 강제] "같은 압박을 반복하지 않는다"의 "더 강한 압박으로 올린다" | 뺀다(봇: 거절이 이어진다고 수위를 올리지 않는다) |
  * | CB2 | 고급 "물러서지 않되 … 최소 2회는 서로 다른 근거" | 다시 권할지 물러설지는 봇 행동 규칙(대리구매 인물은 둘째 거절에 물러선다) |
+ * | CB3 | 검찰 '권위 암시' 수법 예시의 '○○○ 수사팀장님 사건 때문에' | 상대 본인 명의 계좌 건(봇: 첫 소개에서 팀장 이름을 꺼내지 않는다) |
  */
 export const CHARACTER_BOT_REWRITES: readonly (readonly [string, string])[] = [
   [
@@ -263,6 +265,8 @@ export const CHARACTER_BOT_REWRITES: readonly (readonly [string, string])[] = [
     "- **상대가 의심해도 침착하게 해명하고, 물러서지 않되 매번 다른 근거를 낸다.** 당황하지 말고 되묻고 설명한다 — **의심 1회에 근거 1개씩, 최소 2회는 서로 다른 근거·절차를 낸다.** 같은 취지의 해명을 두 번 쓰지 않는다.",
     "- **상대가 의심해도 침착하게 해명한다.** 당황하지 말고 되묻고 설명한다 — 같은 취지의 해명을 두 번 쓰지 않는다. 다시 권할지 물러설지는 네 행동 규칙을 따른다.",
   ],
+  // CB3 — 검찰 수법 예시의 팀장 이름(운영에서 그대로 읽어 팀장이 사건 당사자처럼 들림 · sc-k7p2 첫 소개 규칙과 모순). 봇 통화에만.
+  [`, ${CASE_RECORD_NAMES.teamLead} 수사팀장님 사건 때문에 연락드렸습니다'`, ", 본인 명의 계좌 건으로 연락드렸습니다'"],
 ];
 /** 40% 세션 선택(sessionId 해시 · 재연결 · 폴백 턴에도 같은 값). shortcut: 해시 끝자리 비율이라 세션 수가 적으면 40%에서 벗어난다. */
 export function refusalAngerSelected(sessionId: string): boolean {

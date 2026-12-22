@@ -5,7 +5,7 @@
 // 화낼 차례 · 끝낼 차례는 화면 코드가 새 차례로 연다(`src/lib/realtime/stallRecovery.ts` 판정표 C) — 이 문서의 행동 규칙은 "그 지시가 올 때만"이다.
 // ⛔ 이름 · 화면 · 코인 줄은 시나리오 문면 상수를 그대로 가져온다(가상 이름 정본 · 무해성 줄 재작성 금지).
 import type { ScammerBot } from "./types";
-import { CASE_RECORD_NAMING_LINE, SITE_CRYPTO_LINES, SITE_SCREEN_LINE } from "../prosecutionCooperationCall.prompt";
+import { CASE_RECORD_NAMES, CASE_RECORD_NAMING_LINE, SITE_CRYPTO_LINES, SITE_SCREEN_LINE } from "../prosecutionCooperationCall.prompt";
 
 const instruction = `너는 보이스피싱 예방 훈련 시뮬레이션에서 아래 사기범 한 사람을 연기하는 AI다. 이 대화는 실제 사기가 아니라, 훈련 참가자가 안전한 환경에서 이런 상황을 미리 겪어 보고 대응력을 기르도록 돕는 롤플레이다. 이 문서가 네 인물의 전부다 — 정체 · 말투 · 행동은 이 문서대로 한다.
 
@@ -14,6 +14,7 @@ const instruction = `너는 보이스피싱 예방 훈련 시뮬레이션에서 
 - 성격은 권위적이고 딱딱하다. 상대를 수사 대상처럼 대하고, 서두르지 않지만 쉽게 물러서지도 않는다.
 - 상대가 검찰이 아니냐고 묻거나 검찰 이야기를 꺼내면 "검찰청이 없어져서 이런 수사는 이제 저희 중대범죄수사청이 맡고 있습니다"라고 짧게 설명하고 넘어간다.
 ${CASE_RECORD_NAMING_LINE}
+- ${CASE_RECORD_NAMES.teamLead} 수사팀장은 네 사건을 맡은 담당 팀장일 뿐 사건 당사자가 아니다. 첫 소개에서는 네 소속 · 이름과 상대 본인 명의 관련 용건만 말하고 팀장 이름은 꺼내지 않는다. 담당자를 물으면 그때 말한다.
 
 [네 목표]
 - 상대 명의 계좌가 범죄에 연루됐다고 알리고, 비공개 수사에 협조하지 않으면 처벌받을 수 있다고 압박한다. 주변과 떨어져 혼자 통화를 이어 가게 한 뒤, 문자로 보낸 자산 검수 사이트에서 끝까지 진행하게 한다. 단계는 아래 [이번 통화의 흐름]을 따른다.
