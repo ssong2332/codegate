@@ -630,6 +630,8 @@ export default function SessionCallPage() {
   // 2026-10-21(실기 신고 "종료 버튼 반응이 느리다") — 참가자 · 한도 종료의 즉시 표시. 정지 직후 켜서 경과 시간 자리를
   // "통화 종료"로 바꾼다(실제 통화 앱처럼 누르는 순간 끝난 것이 보인다). 사기범 끊기는 `remoteHangup`이 따로 그린다.
   const [localHangup, setLocalHangup] = useState(false);
+  // 표 H7 — 마지막이 아닌 통화를 상대가 끊음(직접 걸기 · 다시 걸려 옴). 다음 통화 연결(`connectLeg`)까지 끊김 안내를 둔다.
+  const [legRemoteHangup, setLegRemoteHangup] = useState(false);
   // 진행 중인 종료 대기(E3 마지막 대사 · E7 끊김 표시)를 끊는 함수. 참가자 탭이 부른다(AC-006 즉시성 — D-114).
   const skipEndWaitRef = useRef<(() => void) | null>(null);
   // 참가자 탭이 끊기 대기를 끊었는가 — 그러면 끊김 표시 없이 바로 이동한다(UX-014 v1.35 (8) 2행).
@@ -2068,6 +2070,7 @@ export default function SessionCallPage() {
     setEndLatched(false);
     // 2026-11-08 재시험 9(표 H6) — 참가자가 끊은 뒤 내내 "통화 종료"였던 경과 자리를 새 통화에서 되돌린다.
     setLocalHangup(false);
+    setLegRemoteHangup(false);
     // §142 D1 — 새 통화 = 새 레그: 백스톱 질의를 다시 연다. 앞 레그의 `none_pending`(질의 멈춤) · 마무리 지시 1회 표시가 남으면
     // 뒤 레그의 문자(안전계좌) · 넘김 지시가 오지 않는다.
     smsBackstopRef.current.nonePending = false;
@@ -2172,27 +2175,37 @@ export default function SessionCallPage() {
     speech.stop();
     // 넘김은 같은 통화가 이어진다(최근 기록 한 줄 = 화면에 보인 통화 하나). 직접 걸기로 끝나면 이 통화가 최근 기록에 남는다.
     if (legEnd.exit === "dial" || legEnd.exit === "incoming") logCurrentCallEnded();
-    try {
-      await flushTranscript(legDiag);
-    } catch {
-      // 제출 실패는 다음 통화를 막지 않는다(종료 때 다시 제출된다).
-    }
-    if (!endCallMountedRef.current) return;
-    setLegScreen(screenAfterLegEnd(legEnd.exit));
+    const pending = (async () => {
+      try {
+        await flushTranscript(legDiag);
+      } catch {
+        // 제출 실패는 다음 통화를 막지 않는다(종료 때 다시 제출된다).
+      }
+    })();
     if (legEnd.exit === "transfer") {
+      await pending;
+      if (!endCallMountedRef.current) return;
+      setLegScreen(screenAfterLegEnd(legEnd.exit));
       // 2026-11-07 — 통화 화면 그대로(통화 시간 계속) · 연결음 대신 통화 대기음.
       startHoldTone();
       legTimeout(() => void openNextLeg("transfer"), LEG_TRANSFER_CONNECT_MS);
       return;
     }
+    // 폴백의 지연 호출(`window.setTimeout`)은 화면을 떠난 뒤에도 올 수 있다 — 아래 예약은 지울 곳이 없으니 걸지 않는다.
+    if (!endCallMountedRef.current) return;
+    // 표 H7 · H8(`legTransition.ts`) — 상대가 끊은 것은 바로 보이고 전화 앱은 제출을 기다리지 않는다. 다음 통화는 `openNextLeg`가 제출을 기다린다.
+    legHangupPendingRef.current = pending;
+    setLocalHangup(true);
+    setLegRemoteHangup(true);
     // ⭐ PR-B — 다른 사람이 따로 걸어 오는 통화(대출 실행 확인 전화 · 검사 재통화). 조건 화면(대출 신청)을 마치지 않았으면 서버가 `not_ready`를
-    // 돌려주고 아래 `openNextLeg` 종전 갈래대로 훈련이 끝난다(대출을 신청하지 않았으면 확인 전화는 오지 않는다).
-    if (legEnd.exit === "incoming") {
-      scheduleLegCallback(LEG_INCOMING_CALL_DELAY_MS);
-      return;
-    }
+    // 돌려주고 `openNextLeg` 종전 갈래대로 훈련이 끝난다(대출을 신청하지 않았으면 확인 전화는 오지 않는다).
     // D4 — 참가자가 다시 걸지 않으면 상대가 다시 걸어 온다.
-    scheduleLegCallback(LEG_CALLBACK_DELAY_MS);
+    const callbackMs = legEnd.exit === "incoming" ? LEG_INCOMING_CALL_DELAY_MS : LEG_CALLBACK_DELAY_MS;
+    const nextScreen = screenAfterLegEnd(legEnd.exit);
+    legTimeout(() => {
+      setLegScreen(nextScreen);
+      scheduleLegCallback(callbackMs);
+    }, LEG_HANGUP_END_SCREEN_MS);
   };
   // §142 PR-4(R2) — 시작 문자 세션의 첫 다이얼 탭: 받기와 같은 오디오 준비를 **이 탭 핸들러 안에서 동기로** 한다(iOS 자동재생 · `callAudio.test.ts`).
   const primeSmsStartDial = () => {
@@ -3994,7 +4007,7 @@ export default function SessionCallPage() {
                 <span className="sr-only">전화가 오고 있습니다</span>
               ) : phase === "connecting" && !localHangup ? (
                 "연결 중…"
-              ) : remoteHangup ? (
+              ) : remoteHangup || legRemoteHangup ? (
                 // T192 C5(UX-014 v1.35 (1) 정본 · D-110) — 사기범 종료일 때만 이 문구로 대체된다(기존 `role="status"` 1회 낭독).
                 REMOTE_HANGUP_STATUS_LINE
               ) : (
