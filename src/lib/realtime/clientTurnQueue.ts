@@ -48,6 +48,8 @@ export type ClientTurnEvent =
   | { type: "stall"; nowMs: number }
   /** 응답 대기 타임아웃 점검. */
   | { type: "tick"; nowMs: number }
+  /** 2026-12-22 인물 봇 — 자동 대답을 가로채는 지시: 지금 바로 보낸다(서버가 그 대답을 끊는다). 보류분은 그대로. */
+  | { type: "preempt"; turn: ClientTurn; nowMs: number }
   /** 2026-12-04 판정표 UL2 — 아직 보내지 않은 보류분에서 이 턴(종류 · 문면이 같은 것)을 뺀다. 보낸 턴 · 진행 상태는 그대로. */
   | { type: "withdraw"; turn: ClientTurn; nowMs: number };
 
@@ -93,6 +95,8 @@ export function stepClientTurnQueue(
         return { state: { ...state, awaitingSince: event.nowMs }, send: event.turn };
       }
       return { state: { ...state, pending: [...state.pending, event.turn] }, send: null };
+    case "preempt":
+      return { state: { ...state, modelTurnActive: false, awaitingSince: event.nowMs, afterInterrupt: false, toolPending: false }, send: event.turn };
     case "modelAudio":
       return { state: { ...state, modelTurnActive: true, awaitingSince: null, afterInterrupt: false }, send: null };
     case "toolCall":

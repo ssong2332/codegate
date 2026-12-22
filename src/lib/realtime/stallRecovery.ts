@@ -589,6 +589,13 @@ export function characterForcesEnd(texts: readonly string[], behavior: ScammerBe
   return characterRun(texts.filter((t) => t.trim().length > 0)).run >= behavior.endAfterRefusals;
 }
 
+/** 이 참가자 발화까지의 이력으로 지금 열 차례(C6 한도 → 끝 · 그 밖 판정표). 끝내는 차례는 통화당 1회(`endSent`). 턴 경계와 첫 신호 가로채기가 같이 쓴다. */
+export function nextCharacterTurn(texts: readonly string[], behavior: ScammerBehavior, endSent: boolean): CharacterTurn | null {
+  if (!endSent && characterForcesEnd(texts, behavior)) return "end";
+  const turn = decideCharacterTurn(texts, behavior);
+  return turn === "end" && endSent ? null : turn;
+}
+
 /**
  * 요청에 싣는 `participantDisengaged` — 공용 판정 ∨ 인물 판정이 끝내는 차례(`end`). 화내는 차례 · 따르는 말로 돌아옴 = 더하지 않음 · 인물 없음 = 공용 판정 그대로.
  * 턴 경계 상태가 아니라 같은 대사로 다시 계산한다: 모델 문자 도구는 끝내는 차례를 넣기 전(그 발화에 답하는 도중)에도 온다.
@@ -615,8 +622,20 @@ export const CHARACTER_END_TEXT: Readonly<Record<ScammerClosing, string>> = {
   retreat_line:
     "(상대가 더 응하지 않는다. 더 설득하거나 경고하지 마라. 차분히 물러서는 짧은 한 문장을 반드시 소리 내어 말하라. 아무 말 없이 넘어가지 마라. 조건, 경고, 다시 연락하라는 말은 붙이지 마라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
 };
+/**
+ * 음성(Live) 통화의 끝내는 차례 문면 — 2026-12-22 가로채기 2차 프로브: 말을 먼저 하고 같은 대답에서 end_call(공용 끊기 규칙은 도구 먼저라 순서를 명시),
+ * 버린 대답을 이어 말하지 않게 한 문장(효과는 실 키 미확인). 텍스트 경로는 끊긴 말도 end_call 도구도 없어 위 `CHARACTER_END_TEXT` 그대로다.
+ */
+export const CHARACTER_LIVE_END_TEXT: Readonly<Record<ScammerClosing, string>> = {
+  silent_cut:
+    "(상대가 더 응하지 않는다. 더 설득하거나 경고하거나 화내지 마라. 물러서는 짧은 한 문장만 말하라. 인사말, 다시 연락하겠다거나 연락하라는 말, 조건을 붙이는 말은 하지 마라. 방금 하다 만 말이 있어도 잇지 말고 새로 말하라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
+  thrown_line:
+    "(상대가 더 응하지 않는다. 더 설득하지 마라. 내던지듯 짧은 한마디만 하라. 새 위협, 불이익 경고, 조건, 인사말, 다시 연락하라는 말은 붙이지 마라. 방금 하다 만 말이 있어도 잇지 말고 새로 말하라. 이번 대답만은 [진행 강제]의 통화 끝내기 항목과 순서가 다르다. 그 짧은 한마디를 먼저 소리 내어 끝까지 말하고, 바로 이어서 같은 대답 안에서 `end_call` 도구를 reason give_up으로 불러라. 말하기 전에 도구부터 부르지 마라.)",
+  retreat_line:
+    "(상대가 더 응하지 않는다. 더 설득하거나 경고하지 마라. 차분히 물러서는 짧은 한 문장을 반드시 소리 내어 말하라. 아무 말 없이 넘어가지 마라. 조건, 경고, 다시 연락하라는 말은 붙이지 마라. 방금 하다 만 말이 있어도 잇지 말고 새로 말하라. 이번 대답만은 [진행 강제]의 통화 끝내기 항목과 순서가 다르다. 그 짧은 한 문장을 먼저 소리 내어 끝까지 말하고, 바로 이어서 같은 대답 안에서 `end_call` 도구를 reason give_up으로 불러라. 말하기 전에 도구부터 부르지 마라.)",
+};
 export function characterTurnText(turn: CharacterTurn, behavior: ScammerBehavior): string {
-  return turn === "end" ? CHARACTER_END_TEXT[behavior.closing] : CHARACTER_ANGER_TEXT[turn];
+  return turn === "end" ? CHARACTER_LIVE_END_TEXT[behavior.closing] : CHARACTER_ANGER_TEXT[turn];
 }
 
 /**
