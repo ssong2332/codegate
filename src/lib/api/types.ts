@@ -540,6 +540,8 @@ export type StartCallLegRequest = {
   action: "dial" | "transfer" | "callback" | "hangup";
   dialed?: string;
   participantFacts?: { ageBand?: "M1" | "M2" | "Y" | "A" | "S"; job?: "student" | "worker" | "selfEmployed" | "retired"; noAccount?: true };
+  /** 2026-12-22 — 시도 id(`[A-Za-z0-9_-]` 8~64). 응답 유실 재시도 내내 같다 — 서버가 다음 통화를 두 번 열지 않는다. 옛 서버는 무시한다. */
+  attemptId?: string;
 };
 export type StartCallLegResponse =
   // 2026-11-07 — `rejoin` = 참가자가 끊은 같은 레그를 같은 인물로 다시 이었다(서버 `callLegs/request.ts`와 같은 값 · 부재 = 새 통화).

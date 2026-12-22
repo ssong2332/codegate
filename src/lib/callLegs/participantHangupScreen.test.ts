@@ -80,7 +80,7 @@ test("[표 H5 배선] 끊기 기록이 서버에 닿기 전에 건 번호는 그
   assert.ok(leg.includes("legHangupPendingRef.current = null;"));
   const open = slice("const openNextLeg = async", "const beginLegTransition = async");
   const wait = open.indexOf("await legHangupPendingRef.current;");
-  assert.ok(wait >= 0 && wait < open.indexOf("await startCallLeg({ sessionId, action"), "H5 — 서버 호출 전에 기다린다");
+  assert.ok(wait >= 0 && wait < open.indexOf("() => startCallLeg({ sessionId, action"), "H5 — 서버 호출 전에 기다린다");
   assert.ok(open.includes("if (!endCallMountedRef.current || isEndLatched(callEndingRef.current)) {"), "끊기 응답이 훈련 종료였으면 걸지 않는다");
 });
 
