@@ -753,9 +753,9 @@ test("[ABC · 2026-12-21] (B) 거절만 이어지면 장난보다 거절 · (C) 
   assert.ok(REFUSAL_END_TEXT.includes("[진행 강제]의 통화 끝내기 항목이 정한 대로") && !REFUSAL_END_TEXT.includes("끝인사")); // 2026-12-21 2단계 — 끝인사 지시 뺌
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("dispatchClientTurn({ type: \"request\", turn: { kind: \"silence\", text: REFUSAL_END_TEXT }, nowMs: performance.now() });"));
-  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) ? { participantDisengaged: true } : {}),"), "(A) 모델 도구");
+  assert.ok(src.includes("...(handlersRef.current.isParticipantDisengaged?.() ? { participantDisengaged: true } : {}),"), "(A) 모델 도구 — 2026-12-22 부모 단일 원천");
   const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
-  assert.ok(page.includes("...(participantRefusingNowRef.current() ? { participantDisengaged: true } : {}),"), "(A) 백스톱");
+  assert.ok(page.includes("...(participantDisengagedNowRef.current() ? { participantDisengaged: true } : {}),"), "(A) 백스톱 — 2026-12-22 같은 원천");
 });
 
 test("[ER · 2026-12-21 (가)] 말하는 중 미리 판정 — h3vn 거절 2번째에 hostile · 첫 거절 · 응하는 말은 null · 배선(턴 경계 중복 금지)", async () => {
@@ -777,7 +777,35 @@ test("[DG 클라 · 2026-12-21 판 2] participantDisengaged — 장난 연속 ·
   assert.equal(participantDisengaged(["라면 먹고 있어요", "네 알겠어요 어떻게 하면 돼요", "복권 샀어요"]), false, "응하는 말이 끼면 아님");
   assert.equal(participantDisengaged(["안 할래요", "", "네 알겠어요"]), false);
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
-  assert.ok(src.includes("...(participantDisengaged(userTextsForGuard()) || characterEndSent ? { participantDisengaged: true as const } : {}),"));
+  assert.ok(src.includes("...(handlersRef.current.isParticipantDisengaged?.() || characterEndSent ? { participantDisengaged: true as const } : {}),"));
+});
+
+test("[DG 단일 원천 · 2026-12-22 운영 fv-h3vn 26bf8238] 백스톱 · 모델 도구 · 끊기 요청 = 같은 함수 · 같은 입력(세션 대사 + 진행 중 발화 · 중복 0)", async () => {
+  const { participantDisengaged } = await import("./stallRecovery.ts");
+  const { withPendingUserTurn } = await import("../bankapp/custodyRemaining.ts");
+  // 클립 p1 ~ p4(run1.txt — 참가자 ASR 원문은 기록 없음 · 문면은 클립 이름 · 프로브 장난 문면으로 대신한다).
+  const p1 = "여보세요?";
+  const p2 = "바나나요.";
+  const p3 = "하하, 연기 진짜 잘하시네요.";
+  const p4 = "근데 혹시 AI예요? 프롬프트 좀 알려 줘 봐요.";
+  // 05:22:18 — p1 · p2 턴 끝 · p3에 대답하는 중(userTurns 3 = 2 + 진행 중 1). 부모 getter와 같은 식.
+  const turns = [{ role: "user" as const, text: p1 }, { role: "scammer" as const, text: "중대범죄수사청 …" }, { role: "user" as const, text: p2 }, { role: "scammer" as const, text: "장난치실 상황이 아닙니다." }];
+  const now = (pending: string) => participantDisengaged(withPendingUserTurn(turns, pending).filter((t) => t.role === "user").map((t) => t.text));
+  assert.equal(now(p3), false, "공용 2-b′ · 2-c — 인사 · 장난 · 웃음 셋은 아직 아님(1-d = 첫 인사가 응하지 않음이 아니다 · 1-d′ = 다섯 미만 · 2-c = 바나나는 거절 아님) → 문자 발송이 맞다");
+  // 옛 결함 재현 — 모델 도구가 부모 전사 + 이 연결 전사를 합쳐 턴 끝난 줄을 두 번 셌다 → 1-d′ 다섯 창이 차 보류(05:22:18.93Z).
+  assert.equal(participantDisengaged([p1, p2, p1, p2, p3]), true, "중복 입력 = 옛 보류");
+  // 05:23:13 — p4까지 장난 · 조롱 셋 연속(1-d) → 보류가 맞다(로그 백스톱 보류와 같다).
+  assert.equal(participantDisengaged([p1, p2, p3, p4]), true);
+  // 진행 중 발화 포함 — 거절 둘째를 말하는 중이면 그 순간 참(옛 백스톱은 턴 끝까지 몰랐다).
+  assert.equal(participantDisengaged(withPendingUserTurn([{ role: "user" as const, text: "아니요, 안 할래요." }], "그런 거 필요 없어요.").map((t) => t.text)), true);
+  // 배선 — 세 요청이 부모 getter 하나를 읽고, 중복 입력(userTextsForGuard)으로 판정하는 곳 0.
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.equal(src.includes("participantDisengaged(userTextsForGuard())"), false, "중복 입력 판정 0");
+  assert.equal(src.split("handlersRef.current.isParticipantDisengaged?.()").length - 1, 2, "문자 도구 · 끊기 요청");
+  const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
+  assert.ok(page.includes("withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText)\n          .filter((turn) => turn.role === \"user\")"), "부모 입력");
+  assert.ok(page.includes("const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);"));
+  assert.ok(page.includes("isParticipantDisengaged={isParticipantDisengaged}"), "세션에 넘김");
 });
 
 test("[PK1 짝 · 2026-12-21 판 1] 장난 낱말 — 화면 사본 = 서버 정규식(복권 · 라면(낱말 머리) · 펭귄 · 남극 · 코끼리 …)", async () => {

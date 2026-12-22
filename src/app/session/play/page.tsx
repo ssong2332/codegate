@@ -186,6 +186,7 @@ import { claimedScammerTranscriptTurns } from "@/lib/realtime/toolTurnTranscript
 import {
   INITIAL_CONFIRM_RESULT_INJECTION_STATE,
   VERIFY_RECONNECT_MAX_ATTEMPTS,
+  participantDisengaged,
   participantHostileStreak,
   participantPrankStreak,
   planConfirmResultInjection,
@@ -868,6 +869,18 @@ export default function SessionCallPage() {
       return participantHostileStreak(turns) || participantPrankStreak(turns.filter((turn) => turn.role === "user").map((turn) => turn.text));
     };
   });
+  // ⭐ 2026-12-22 — 요청의 `participantDisengaged`(공용 2-b′ · 2-c). 문자 백스톱 · Live 모델 도구 · 끊기 요청이 모두 이 하나를 읽는다
+  // (세션 대사 + 아직 턴 끝 전인 발화 · 중복 0). 운영 fv-h3vn 26bf8238: 모델 도구가 전사를 두 번 세어 보류 · 0.5초 뒤 백스톱은 발송.
+  const participantDisengagedNowRef = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    participantDisengagedNowRef.current = () =>
+      participantDisengaged(
+        withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText)
+          .filter((turn) => turn.role === "user")
+          .map((turn) => turn.text),
+      );
+  });
+  const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
   const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current()), []);
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
@@ -1452,7 +1465,7 @@ export default function SessionCallPage() {
           ...(smsClaimPendingRef.current && smsClaimPurposesRef.current.length > 0 ? { smsClaimedPurposes: [...smsClaimPurposesRef.current] } : {}),
           ...(participantHostileNowRef.current() ? { participantHostile: true } : {}),
           // 2026-12-21 (A) — 장난 · 거절만 이어 가는 동안은 첫 문자 · "보냈다" 주장도 보류한다.
-          ...(participantRefusingNowRef.current() ? { participantDisengaged: true } : {}),
+          ...(participantDisengagedNowRef.current() ? { participantDisengaged: true } : {}),
           ...(bankReaskPendingNowRef.current() ? { bankReaskPending: true } : {}),
           ...(otpPendingRef.current ? { otpPending: true } : {}),
           ...spokenBalanceField(spokenBalanceNowRef.current(), custodyRemainingNowRef.current()),
@@ -3711,6 +3724,7 @@ export default function SessionCallPage() {
             getSpokenBalanceWon={getSpokenBalanceWon}
             getCustody={getCustody}
             isScreenInProgress={isScreenInProgress}
+            isParticipantDisengaged={isParticipantDisengaged}
             getPendingInstruction={getPendingInstruction}
             isHangupLatched={isHangupLatched}
             onScammerHangupAccepted={handleScammerHangupAccepted}
