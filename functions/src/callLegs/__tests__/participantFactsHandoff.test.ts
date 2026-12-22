@@ -95,7 +95,7 @@ test("[범위] 1단계는 fv-j7cr만 — 다른 다통화 변형은 사실을 �
 
 test("[배선] 서버 — 요청 → 판정 입력 · 토큰 입력 · 응답 표시", () => {
   const read = (rel: string) => readFileSync(path.resolve(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
-  assert.match(read("callLegs/index.ts"), /participantFacts: usesParticipantContext\(session\.flowVariantId\) \? participantFacts : undefined \}\)/);
+  assert.match(read("callLegs/index.ts"), /participantFacts: usesParticipantContext\(session\.flowVariantId\) \? participantFacts : undefined, attemptId \}\)/);
   const realtime = read("realtime/index.ts");
   // 2026-12-06 P3a — 레그 토큰의 사실 = 유효 사실(카드 나이대 PA3 + 앞 통화 대사 사실 · 계산만).
   assert.match(realtime, /const participantFacts = effectiveParticipantFacts\(session\);/);
