@@ -136,7 +136,9 @@ export async function decideAndMarkRealtimeHangup<Ref>(
     transferPlaced,
     // T192 C6-R — 실시간 경로는 진리표 1행(항상 true · 동작 변화 0). 같은 함수를 부른다(판정 지점 하나 — G596).
     transferReachable: isVerifyTransferReachable({ path: "realtime", scenarioId: session.scenarioId, offerDoc }),
-    goalActionDone,
+    // 2026-12-22 — 마지막이 아닌 레그의 `goalActionDone`은 앞 통화 제출 · 문자 도착 뒤 발화 수로도 참이고 그 레그 화면 대기를 알 길이 없다(4-c 입력 거짓)
+    // → 화면 보류 레그의 화면을 다 마친 때만 참으로 넘긴다(4-d가 채우는 중에 열리지 않게 · 다통화는 4행 대상이 아니다).
+    goalActionDone: legScope ? legScope.screenHoldPending === false && goalActionDone : goalActionDone,
     // §142 — 마지막이 아닌 레그에는 후속 단계 · 결정 화면이 없다(4-b · 4-c 입력 거짓).
     // F2 — 마지막이 아닌 레그는 번호 문자가 남았을 때만 4-b(다음 번호가 문자에만 있는 레그 · 사유 무관).
     followUpPending: legScope ? legScope.dialSmsPending === true : followUpPending,
