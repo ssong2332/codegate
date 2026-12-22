@@ -89,3 +89,28 @@ test("[G437] 이 변경 문구에 세션 중 표식 낱말 0", () => {
   const block = src.slice(src.indexOf("export const LEG_HANGUP_END_SCREEN_MS"), src.indexOf("export function showsReconnectingNotice"));
   assert.ok(!/모의|훈련용|시뮬레이션/.test(block));
 });
+
+test("[표 H7 ~ H9 배선] 상대가 끊은 마지막 아닌 통화 — 끊김 표시 · 전화 앱 예약이 제출을 기다리지 않는다 · 다음 통화는 기다린다 · 넘김은 종전", () => {
+  const begin = slice("const beginLegTransition = async", "const primeSmsStartDial = ");
+  const at = (s: string) => {
+    const i = begin.indexOf(s);
+    assert.ok(i >= 0, s);
+    return i;
+  };
+  // H9 — 넘김 갈래가 먼저 끝난다: 끊김 표시는 그 뒤에만 있다.
+  const transfer = begin.slice(at('if (legEnd.exit === "transfer") {'), at("legHangupPendingRef.current = pending;"));
+  assert.ok(transfer.includes("await pending;") && transfer.includes("startHoldTone();"));
+  assert.ok(!transfer.includes("setLocalHangup(true);") && !transfer.includes("setLegRemoteHangup(true);"), "H9");
+  // H7 · H8 — 직접 걸기 · 상대가 걸어 옴 갈래에는 await가 없다(제출이 늦어도 화면은 간다).
+  const remote = begin.slice(at("legHangupPendingRef.current = pending;"));
+  assert.ok(!/\bawait\b/.test(remote), "H8");
+  assert.ok(remote.includes("setLocalHangup(true);") && remote.includes("setLegRemoteHangup(true);"), "H7");
+  assert.match(remote, /legTimeout\(\(\) => \{\s*setLegScreen\(nextScreen\);\s*scheduleLegCallback\(callbackMs\);\s*\}, LEG_HANGUP_END_SCREEN_MS\);/);
+  assert.ok(remote.includes('legEnd.exit === "incoming" ? LEG_INCOMING_CALL_DELAY_MS : LEG_CALLBACK_DELAY_MS'));
+  // 제출 실패가 다음 통화를 막지 않는다(대기 약속은 거절되지 않는다) · 언마운트 뒤 예약 0.
+  assert.match(begin, /const pending = \(async \(\) => \{\s*try \{\s*await flushTranscript\(legDiag\);\s*\} catch \{/);
+  assert.ok(remote.length < begin.length && begin.lastIndexOf("if (!endCallMountedRef.current) return;") < at("legHangupPendingRef.current = pending;"));
+  // 다음 통화 연결에서 되돌린다 · 경과 자리 문구.
+  assert.ok(slice("const connectLeg = ", "const openNextLeg = ").includes("setLegRemoteHangup(false);"));
+  assert.match(page, /\) : remoteHangup \|\| legRemoteHangup \? \(\s*(\/\/[^\n]*\n\s*)?REMOTE_HANGUP_STATUS_LINE/);
+});
