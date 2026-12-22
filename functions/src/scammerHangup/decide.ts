@@ -145,7 +145,7 @@ export type ScammerHangupInput = {
   giveUpTransferBlocks?: number;
   /**
    * ⭐ 2026-12-21 사용자 결정("장난 · 거절이면 바로 끝내게") — 참가자가 장난 · 거절만 이어 간다(클라 판정 2-b′ · 2-c · `true`만). 참이고 사유가 `give_up`이면
-   * 4행(확인 부서 넘김 전) · 4-b행(후속 단계 남음)이 막지 않는다 — 운영 재검증 판 2(fv-m3hd)에서 4행이 포기를 두 번 막아 장난 6번째에야 끝났다. 5 · 6행은 그대로. 부재 = 종전.
+   * 4행(확인 부서 넘김 전) · 4-b행(후속 단계 남음) · 6행(지시 · 문자 대기)이 막지 않는다 — 운영 재검증 판 2(fv-m3hd)에서 4행이 포기를 두 번 막아 장난 6번째에야 끝났고, 2026-12-23 fv-h3vn에서 6행이 막아 끝말 뒤 통화가 이어졌다. 5행은 그대로. 부재 = 종전.
    */
   participantDisengaged?: boolean;
 };
@@ -235,7 +235,8 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     status: "blocked_pending",
     hangup: false,
     // §79.19 (4) — 클라 항(지시 대기) ∨ 서버 항(문자 대기). 같은 status · 같은 로그 row.
-    when: (i) => i.pendingInstruction || i.smsAwaitingUser,
+    // 2026-12-23 — 장난 · 거절만 이어 가는 참가자의 포기 끊기는 막지 않는다(4 · 4-b행과 같은 예외 · 끝말을 한 뒤 통화가 이어지던 것).
+    when: (i) => (i.pendingInstruction || i.smsAwaitingUser) && !(i.hangupKind === "give_up" && i.participantDisengaged === true),
   },
   { row: "7", status: "limit_reached", hangup: false, when: (i) => i.limitReached },
   { row: "9", status: "accepted", hangup: true, when: () => true },
