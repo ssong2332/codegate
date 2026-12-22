@@ -352,7 +352,8 @@ test("[PR-A2 체크리스트 · end_call 끔] 서버 스위치가 false(주입)�
 
 test("[PR-A2 체크리스트 · end_call 끔] 새 코드는 끊기 경로를 참조하지 않는다 — 순수 규칙 · 넛지 블록 · 맥락 주입 effect · 결과 주입 · 재시도 경로", () => {
   const blocks: Array<[string, string]> = [
-    ["stallRecovery.ts", recoveryCode],
+    // 2026-12-22 — 음성 끝말 문면(`CHARACTER_LIVE_END_TEXT`)은 모델에게 주는 글이라 도구 이름을 쓴다(말 먼저 → end_call). 코드의 끊기 경로 참조가 아니다.
+    ["stallRecovery.ts", recoveryCode.replace(/export const CHARACTER_LIVE_END_TEXT[\s\S]*?\n\};/, "")],
     ["넛지 블록", slice(sessionCode, "let stallNudgeState = INITIAL_STALL_NUDGE_STATE;", "let turnInProgress = false;")],
     ["맥락 주입 effect", slice(sessionCode, "if (!contextTurn || !contextTurn.text.trim()) return;", "}, [contextTurn?.seq]);")],
     ["결과 주입(화면)", slice(pageCode, "const offerConfirmResult = useCallback(", "const handleConfirmResultInstruction = ")],
@@ -926,7 +927,7 @@ test("[C 판정표] 화내는 차례 · 끝내는 차례 — 모델이 판단할
   assert.equal(d(["", REFUSE, "  ", REFUSE], ARMED), "anger_refusal", "빈 발화는 세지 않는다");
   assert.equal(character.characterForcesEnd([REFUSE, REFUSE, REFUSE], ARMED), true, "C6");
   assert.equal(character.characterForcesEnd([REFUSE, OK, REFUSE, REFUSE], ARMED), false);
-  assert.equal(character.characterTurnText("end", CALM), character.CHARACTER_END_TEXT.silent_cut);
+  assert.equal(character.characterTurnText("end", CALM), character.CHARACTER_LIVE_END_TEXT.silent_cut);
   assert.equal(character.characterTurnText("anger_refusal", ARMED), character.CHARACTER_ANGER_TEXT.anger_refusal);
 });
 
@@ -942,13 +943,21 @@ test("[C 문면] 화내는 차례 2 · 끝내는 차례 3 — 괄호 한 덩어�
   }
   for (const text of Object.values(character.CHARACTER_ANGER_TEXT)) assert.ok(text.includes("통화 끝내기 항목은 쓰지 마라"), "화내는 차례는 끝내지 않는다");
   for (const text of Object.values(character.CHARACTER_END_TEXT)) assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
+  // 2026-12-22 음성 끝말 — 버린 말 잇지 않기 · 말 먼저(가로채기 2차 프로브) · 숫자 · 따옴표 0 · silent_cut만 종전 순서.
+  for (const [closing, text] of Object.entries(character.CHARACTER_LIVE_END_TEXT)) {
+    assert.ok(text.startsWith("(") && text.endsWith(")"), text);
+    assert.equal(/[0-9０-９"“”’]/.test(text), false, closing);
+    assert.ok(text.includes("방금 하다 만 말이 있어도 잇지 말고 새로 말하라"), closing);
+    if (closing === "silent_cut") assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
+    else assert.ok(text.includes("먼저 소리 내어 끝까지 말하고") && text.includes("`end_call` 도구를 reason give_up으로") && text.includes("말하기 전에 도구부터 부르지 마라"), closing);
+  }
 });
 
 test("[C 배선] 세션 컴포넌트 — 행동 값이 있는 통화만 인물 판정이 2-b′ · 2-c · (C)를 대신한다 · 부재 = 종전 줄 그대로", () => {
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("const scammerBehavior = credentials.scammerBehavior;"));
   assert.ok(src.includes('if (scammerBehavior && kind !== "exhausted") {'), "턴 경계");
-  assert.ok(src.includes("characterForcesEnd(callParticipantTexts, scammerBehavior)"), "C6");
+  assert.ok(src.includes("nextCharacterTurn(callParticipantTexts, scammerBehavior, refusalEndSent)"), "C6 · 판정표(첫 신호 가로채기와 같은 함수)");
   // 2026-12-22 인물 봇 — 화내는 · 끝내는 차례는 대답 도중 맥락 줄이 아니라 새 차례(실 키 8-1절 한 박자 늦음) · 말하는 중 미리 넣기 0.
   assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });'), "새 차례");
   assert.equal(src.includes("injectContext(characterTurnText("), false, "대답 도중 주입 0");
@@ -1018,7 +1027,7 @@ test("[C1 초급 · 미성년 · 사용자 결정 2026-12-22] 둘째 거절 · �
   assert.equal(d([REFUSE, REFUSE], NO_ANGER), "end", "둘째 거절");
   assert.equal(d([OK, PRANK, PRANK], NO_ANGER), "end", "둘째 장난");
   assert.equal(d([OK, "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?"], NO_ANGER), "end", "놀림 · AI 떠보기도 장난");
-  assert.equal(character.characterTurnText("end", NO_ANGER), character.CHARACTER_END_TEXT.retreat_line);
+  assert.equal(character.characterTurnText("end", NO_ANGER), character.CHARACTER_LIVE_END_TEXT.retreat_line);
 });
 
 test("[C 장난 분류 · 사용자 결정 2026-12-22] 놀림 · 조롱 · 웃음 · AI 떠보기 = 장난(거절 짝 규칙보다 먼저) · 정당한 확인 거절은 그대로 거절", () => {
