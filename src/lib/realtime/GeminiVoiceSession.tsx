@@ -917,7 +917,9 @@ export default function GeminiVoiceSession({
             // 2026-12-22 인물 파일럿 — 코드가 끝내는 차례(C4 · C5 · C6)를 넣었으면 그 판정 그대로 싣는다(이력 재계산과 어긋나 4 · 4-b행에 막히지 않게).
             ...(handlersRef.current.isParticipantDisengaged?.() || characterEndSent ? { participantDisengaged: true as const } : {}),
           });
-          if (result.status === "accepted" || result.status === "already_accepted") {
+          // 2026-12-22 run2(fv-b6tz) — 참가자가 먼저 끊어 이 세션이 내려간 뒤 온 늦은 승인은 화면에 넘기지 않는다.
+          // 넘기면 마지막이 아닌 통화의 통화 끝 값이 남아 다음(마지막) 통화 끝을 훈련 종료 대신 통화 전환으로 보냈다.
+          if (!cancelled && (result.status === "accepted" || result.status === "already_accepted")) {
             // R2 — 응답 전송 **전에** 부모 래치를 건다(마이크 · 클라 텍스트 턴 · 침묵 넛지가 즉시 멈춘다 — G510).
             // 2026-12-07 — 만 14세 미만 포기 끊기는 레그 끝 · 메신저 복귀가 아니라 훈련 종료다(서버도 같은 판정으로 legEnd를 싣지 않는다).
             if (participantState.sentUnder14) handlersRef.current.onScammerHangupAccepted(undefined, true);

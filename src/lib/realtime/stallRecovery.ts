@@ -289,8 +289,10 @@ export function rearmQuietAfterBlockedGiveUp(state: QuietCheckState, nowMs: numb
  * 다시 걸리는 곳이 없어 약 150초 침묵했다. 4행과 같이 4-b · 6행(`blocked_pending`) 막힘에도 침묵 확인을 다시 건다. goal 막힘 · 다른 status는 종전.
  * shortcut: 참가자가 끝까지 말이 없으면 4-b 막힘이 끝날 때까지 끝내기 신호가 약 20초마다 되풀이된다 — 서버 4-b에 상한이 없다.
  */
+// 2026-12-22 run2(fv-b6tz 통화 1) — 4-d(blocked_screen)도 같다: 끝내기 신호 뒤 화면 진행 중이라 막히자 다시 걸리는 곳이 없어 약 9분 막다른 통화가 됐다.
+// shortcut: 화면이 열린 채 참가자가 말이 없으면 끝내기 신호 · 4-d 막힘이 약 20초마다 되풀이된다 — 상한은 화면 진행 판정(SCREEN_WORK_MAX_MS 5분)뿐.
 export function rearmsQuietAfterGiveUpBlock(status: string, reason: string | undefined): boolean {
-  return reason === "give_up" && (status === "blocked_transfer" || status === "blocked_follow_up" || status === "blocked_pending");
+  return reason === "give_up" && (status === "blocked_transfer" || status === "blocked_follow_up" || status === "blocked_pending" || status === "blocked_screen");
 }
 
 // ── 3. 자동 호 전환 실패(R8 · F8) ─────────────────────────────────────────────────────────────
