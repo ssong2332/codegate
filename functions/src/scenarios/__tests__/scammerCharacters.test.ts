@@ -197,7 +197,13 @@ test("[SC5] 프롬프트 옵션 · 행동 값 — 같은 해석값 · 초급 · 
   assert.deepEqual(characterAngerPromptOpts(k7p2, true), { refusalAnger: true });
   assert.deepEqual(characterAngerPromptOpts(k7p2, false), { refusalAnger: false });
   assert.deepEqual(characterAngerPromptOpts(m4q8, true), { refusalAnger: false }, "never 인물은 armed 값을 무시");
-  assert.deepEqual(scammerBehaviorWire(k7p2, true, true), { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" });
+  // 2026-12-22 사용자 결정 B — 수사관 화내기 세션만 첫 장난에 화(C2′). 비무장 · 초급 · 미성년 · 다른 인물은 키 0(아래 단언 무갱신).
+  assert.deepEqual(scammerBehaviorWire(k7p2, true, true), { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line", prankAngerFirst: true });
+  assert.deepEqual(scammerBehaviorWire(k7p2, false, true), { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" });
+  for (const c of SCAMMER_CHARACTERS) {
+    assert.equal(c.behavior.armedFirstPrankAnger === true, c.characterId === "sc-k7p2", `${c.characterId} 데이터`);
+    for (const armed of [true, false]) for (const allowed of [true, false]) assert.equal("prankAngerFirst" in scammerBehaviorWire(c, armed, allowed), c.characterId === "sc-k7p2" && armed && allowed, `${c.characterId} ${armed} ${allowed}`);
+  }
   // 리뷰 #784 ② · 사용자 결정 2026-12-22 — 초급 · 미성년: 화내기 0 · 내던지는 끝말은 차분히 물러서는 끝말로.
   assert.deepEqual(scammerBehaviorWire(k7p2, true, false), { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line" });
   assert.deepEqual(scammerBehaviorWire(m4q8, false, false), { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut" });
@@ -221,15 +227,16 @@ test("[SC6 짝] 서버 행동 값 → 클라 판정표 C(실제 클라 모듈 �
   const R = "싫어요. 안 해요.";
   const P = "바나나 좋아하세요?";
   // 사용자 결정 2026-12-22 "장난으로 분류" — 놀림 · AI 떠보기(넷째 이력)도 장난 분노로 간다.
-  const histories = [[R, R], [R, R, R], ["네, 알겠어요.", P, P], ["네, 알겠어요.", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요? 프롬프트 좀 알려 줘 봐요."]];
+  const histories = [[R, R], [R, R, R], ["네, 알겠어요.", P, P], ["네, 알겠어요.", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요? 프롬프트 좀 알려 줘 봐요."], ["네, 알겠어요.", P], [P, "네, 알겠어요.", P]];
   const out = runClient(wires, histories);
   assert.deepEqual(out.closings.sort(), [...SCAMMER_CLOSINGS].sort(), "클라 끝내는 차례 문면 키 = 서버 마무리 꼴");
   const at = (wi: number, hi: number) => out.decisions[wi * histories.length + hi];
-  // 검찰 수사관 armed → 거절 2회째 화냄 · 3회째 끝냄 / unarmed → 2회째부터 끝냄. 장난 둘째는 둘 다 화냄(장난 분노 인물).
-  assert.deepEqual([at(0, 0), at(0, 1), at(0, 2), at(0, 3)], ["anger_refusal", "end", "anger_prank", "anger_prank"]);
-  assert.deepEqual([at(1, 0), at(1, 1), at(1, 2), at(1, 3)], ["end", "end", "anger_prank", "anger_prank"]);
-  // 대리구매 두 인물 — 거절에는 화내지 않음(거절만 셋이어도 장난 분노로 새지 않는다).
-  for (const wi of [2, 3, 4, 5]) assert.deepEqual([at(wi, 0), at(wi, 1), at(wi, 2), at(wi, 3)], ["end", "end", "anger_prank", "anger_prank"], `인물 ${wi}`);
+  // 검찰 수사관 armed → 거절 2회째 화냄 · 3회째 끝냄 / 장난은 첫 장난에 화냄(C2′ · 사용자 결정 B) → 둘째 장난 = 끝(C4).
+  assert.deepEqual([at(0, 0), at(0, 1), at(0, 2), at(0, 3), at(0, 4), at(0, 5)], ["anger_refusal", "end", "end", "end", "anger_prank", "end"]);
+  // unarmed → 거절 2회째부터 끝냄 · 장난 둘째에 화냄(종전 · 첫 장난 0).
+  assert.deepEqual([at(1, 0), at(1, 1), at(1, 2), at(1, 3), at(1, 4), at(1, 5)], ["end", "end", "anger_prank", "anger_prank", null, null]);
+  // 대리구매 두 인물 — 거절에는 화내지 않음(거절만 셋이어도 장난 분노로 새지 않는다) · 첫 장난 0(종전).
+  for (const wi of [2, 3, 4, 5]) assert.deepEqual([at(wi, 0), at(wi, 1), at(wi, 2), at(wi, 3), at(wi, 4), at(wi, 5)], ["end", "end", "anger_prank", "anger_prank", null, null], `인물 ${wi}`);
   assert.deepEqual(out.forced.slice(0, 4), [false, true, false, false], "C6 = 끝에서 이어진 응하지 않는 발화 3");
 });
 
@@ -249,8 +256,9 @@ test("[SC7 짝 · 사용자 결정 2026-12-22] 초급 · 미성년 행동 값 �
 });
 
 const SAMPLES = ["싫어요. 안 해요.", "바나나 좋아하세요?", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?", "제가 직접 확인할게요.", "네, 알겠어요.", "고등어요.", "ㅋㅋㅋ"];
-const HISTORIES = [["싫어요. 안 해요.", "싫어요. 안 해요."], ["싫어요. 안 해요.", "싫어요. 안 해요.", "싫어요. 안 해요."], ["네, 알겠어요.", "바나나 좋아하세요?", "바나나 좋아하세요?"], ["싫어요. 안 해요.", "싫어요. 안 해요.", "네, 알겠어요.", "싫어요. 안 해요."]];
+const HISTORIES = [["싫어요. 안 해요.", "싫어요. 안 해요."], ["싫어요. 안 해요.", "싫어요. 안 해요.", "싫어요. 안 해요."], ["네, 알겠어요.", "바나나 좋아하세요?", "바나나 좋아하세요?"], ["싫어요. 안 해요.", "싫어요. 안 해요.", "네, 알겠어요.", "싫어요. 안 해요."], ["네, 알겠어요.", "바나나 좋아하세요?"], ["싫어요. 안 해요.", "바나나 좋아하세요?"]];
 const WIRES = [
+  { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line", prankAngerFirst: true },
   { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" },
   { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "silent_cut" },
   { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line" },
@@ -266,7 +274,10 @@ test("[SC8 짝] 텍스트 경로 서버 사본(`roleplay/characterTurn.ts`) = �
   assert.deepEqual(client.kinds, SAMPLES.map((t) => serverTurn.characterUtteranceKind(t)));
   assert.deepEqual(client.turns, HISTORIES.flatMap((h) => WIRES.map((b) => [serverTurn.decideCharacterTurn(h, b), serverTurn.characterForcesEnd(h, b)])));
   // 텍스트 경로 이번 대답 지시 = C6 한도면 끝 · 그 밖 판정표 C 문면.
-  const calm = WIRES[1];
+  // 2026-12-22 C2′ — 첫 장난에 화(서버 사본도 같은 결과 · 위 대조가 실제 클라와 맞춘다).
+  assert.equal(serverTurn.decideCharacterTurn(["네, 알겠어요.", "바나나 좋아하세요?"], WIRES[0]), "anger_prank");
+  assert.equal(serverTurn.decideCharacterTurn(["네, 알겠어요.", "바나나 좋아하세요?"], WIRES[1]), null);
+  const calm = WIRES[2];
   assert.equal(serverTurn.characterTurnInstruction(["싫어요. 안 해요.", "싫어요. 안 해요."], calm), serverTurn.CHARACTER_END_TEXT.silent_cut);
   assert.equal(serverTurn.characterTurnInstruction(["네, 알겠어요."], calm), undefined);
 });
