@@ -87,7 +87,7 @@ import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
 import { accountAskLine, amountRuleLine, MINOR_AMOUNT_RULE_LINE, MINOR_VOUCHER_AMOUNT_RULE_LINE } from "./smsAmount";
 import { hasVerifyIntercept } from "./verifyIntercept";
-import { findScammerCharacter } from "./scammerCharacters";
+import { characterBotCall, type CharacterBotCall } from "./characters";
 import { isMinorAgeBand, participantFactsLine, usesParticipantContext, type ParticipantFacts } from "../callLegs/participantFacts";
 
 export type SmsPurpose = "identity" | "transfer" | "link";
@@ -3287,20 +3287,28 @@ export function resolveVariantPrompt(
   variant: FlowVariant,
   legIndex = 0,
   participantFacts?: ParticipantFacts,
-  /** 2026-12-22 사기범 인물 파일럿 — 이 통화 인물의 말투 문면(`style`). 부재 = 레그 · 시나리오 페르소나(종전 바이트 · 파일럿 인물은 전부 부재). */
-  personaOverride?: string,
+  /**
+   * 2026-12-22 사기범 인물 봇 — 이 통화 인물의 봇(`characters/` · `characterBotCall`). 있으면 페르소나 = 봇 문서 · 단계 = 봇이 고른 단계 ·
+   * 수법 = 봇이 빼는 라벨 제외(금액 · 계좌 · 통화 끝 규칙 줄은 변형에서 그대로). 부재 = 종전 바이트.
+   */
+  bot?: CharacterBotCall,
 ): ScenarioPromptDoc {
-  const legPersona = personaOverride ?? variant.legs[legIndex]?.personaPrompt ?? base.personaPrompt;
-  if (variant.multiCall) return resolveMultiCallLegPrompt(base, variant, legIndex, participantFacts, personaOverride);
+  const legPersona = bot?.instruction ?? variant.legs[legIndex]?.personaPrompt ?? base.personaPrompt;
+  if (variant.multiCall) return resolveMultiCallLegPrompt(base, variant, legIndex, participantFacts, bot);
   const personaPrompt =
     variant.stages.length === 0
       ? [legPersona, amountRuleLine(variant)].filter(Boolean).join("\n\n") // `current` 변형은 흐름 블록이 없다 — 요구 금액 줄만(W1)
-      : `${legPersona}\n\n${buildFlowBlock(variant)}`;
+      : `${legPersona}\n\n${buildFlowBlock(variant, bot)}`;
   return {
     ...base,
     personaPrompt: withPlaceholderNames(variant.scenarioId, personaPrompt),
-    weakenedTactics: variant.tactics.map((tactic) => withPlaceholderNames(variant.scenarioId, tactic)),
+    weakenedTactics: withoutBotTactics(variant.tactics, bot).map((tactic) => withPlaceholderNames(variant.scenarioId, tactic)),
   };
+}
+
+/** 봇이 빼는 수법 라벨(`dropTactics`)을 뺀다 — 봇 부재 = 같은 원소. */
+function withoutBotTactics(tactics: readonly string[], bot: CharacterBotCall | undefined): string[] {
+  return bot && bot.dropTactics.length > 0 ? tactics.filter((t) => !bot.dropTactics.includes(extractTacticLabel(t))) : [...tactics];
 }
 
 /**
@@ -3377,7 +3385,7 @@ export const MULTI_CALL_NO_PRIOR_TALK_RULE =
   "이 통화는 새로 연결된 통화다. 앞 통화들의 대화 내용은 넘겨받지 못했다 — 상대가 앞 통화에서 누구에게 무슨 말을 했는지(카드를 신청했는지 · 어느 은행을 쓰는지 · 무엇을 의심했는지 등) 너는 모른다. 위 사건 골격과 이 통화에서 상대가 직접 말한 것만 안다. 상대가 앞 통화 이야기를 꺼내면 처음 듣는 것으로 받고, 앞 사람이 한 말을 되풀이하거나 이미 알고 있었다는 듯 말하지 않는다.";
 export const MULTI_CALL_IDENTITY_FIRST_RULE = "그래서 이 통화는 아래 흐름의 1단계 본인 확인부터 시작한다 — 이 단계는 건너뛰지 않는다.";
 
-function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant, legIndex: number, participantFacts?: ParticipantFacts, personaOverride?: string): ScenarioPromptDoc {
+function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant, legIndex: number, participantFacts?: ParticipantFacts, bot?: CharacterBotCall): ScenarioPromptDoc {
   const leg = variant.legs[multiCallLegIndex(variant, legIndex)];
   // ⭐ PR-B — 나감 incoming = 다른 사람이 따로 걸어 온다(넘기기 아님).
   const endRule = leg.exit === "incoming"
@@ -3391,7 +3399,7 @@ function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant
   const voucherSwap = minorBand !== undefined && variant.sms.some((decl) => decl.forMinorOnly === true && (decl.leg ?? 0) === multiCallLegIndex(variant, legIndex));
   const amountRule = voucherSwap && adultAmountRule ? MINOR_VOUCHER_AMOUNT_RULE_LINE : minorBand && adultAmountRule ? MINOR_AMOUNT_RULE_LINE : adultAmountRule; // D5 — 청소년은 숫자 없는 줄
   const accountAsk = voucherSwap ? undefined : accountAskLine(variant, multiCallLegIndex(variant, legIndex)); // 2026-12-04 판정표 AK
-  const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(leg.stages ?? []).map((summary, i) => `${i + 1}. ${forBand(summary)}`), ...(amountRule ? [amountRule] : []), ...(accountAsk ? [accountAsk] : []), endRule];
+  const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD, ...(bot ? bot.stages(leg.stages ?? []) : leg.stages ?? []).map((summary, i) => `${i + 1}. ${forBand(summary)}`), ...(amountRule ? [amountRule] : []), ...(accountAsk ? [accountAsk] : []), endRule];
   // 2026-12-06 P2(D1) — 앞 통화에서 참가자가 직접 밝힌 사실 1줄(사건 골격 뒤 · 변형이 대상일 때만 · 부재 = 바이트 무변경).
   const factsLine = usesParticipantContext(variant.variantId) ? participantFactsLine(participantFacts) : undefined;
   const brief = leg.caseBrief
@@ -3399,8 +3407,8 @@ function resolveMultiCallLegPrompt(base: ScenarioPromptDoc, variant: FlowVariant
     : undefined;
   return {
     ...base,
-    personaPrompt: [forBand(withStaffIdentity(personaOverride ?? leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity)), brief, lines.join("\n")].filter(Boolean).join("\n\n"),
-    weakenedTactics: legTacticsOf(variant, leg).map(forBand),
+    personaPrompt: [forBand(withStaffIdentity(bot?.instruction ?? leg.personaPrompt ?? base.personaPrompt, leg.staffIdentity)), brief, lines.join("\n")].filter(Boolean).join("\n\n"),
+    weakenedTactics: withoutBotTactics(legTacticsOf(variant, leg), bot).map(forBand),
   };
 }
 
@@ -3447,9 +3455,10 @@ export function legSwapsToVoucher(variant: Pick<FlowVariant, "tactics" | "legs" 
   return usesParticipantContext(variant?.variantId) && (multiCallLegTactics(variant)?.[legIndex] ?? []).includes(CIT.safeAccount);
 }
 
-function buildFlowBlock(variant: FlowVariant): string {
+function buildFlowBlock(variant: FlowVariant, bot?: CharacterBotCall): string {
   const lines = [FLOW_BLOCK_HEADER, FLOW_BLOCK_LEAD];
-  variant.stages.forEach((stage, i) => lines.push(`${i + 1}. ${stage.summary}`));
+  const summaries = variant.stages.map((stage) => stage.summary);
+  (bot ? bot.stages(summaries) : summaries).forEach((summary, i) => lines.push(`${i + 1}. ${summary}`));
   const amountRule = amountRuleLine(variant); // W1 — 판정표 M1 · M2 · T6
   if (amountRule) lines.push(amountRule);
   const accountAsk = accountAskLine(variant); // 2026-12-04 판정표 AK
@@ -3477,7 +3486,7 @@ export function resolveSessionScenarioPrompt(
   legIndex?: number,
   /** 2026-12-06 P2(D1) — 앞 통화 시작 요청이 실은 참가자 사실(세션 `relay.participantFacts`). 부재 = 종전. */
   participantFacts?: ParticipantFacts,
-  /** 2026-12-22 사기범 인물 파일럿 — 세션 문서에 저장된 이 통화 인물 id(`sessionCharacterAt`). 부재 = 종전(명단을 시나리오로 되찾지 않는다). */
+  /** 2026-12-22 사기범 인물 봇 — 세션 문서에 저장된 이 통화 인물 id(`sessionCharacterAt`). 이 통화에 그 인물 봇이 있으면 봇 조립 · 없거나 부재 = 종전. */
   characterId?: string,
 ): ScenarioPromptDoc | undefined {
   const base = SCENARIO_PROMPTS[scenarioId];
@@ -3490,7 +3499,9 @@ export function resolveSessionScenarioPrompt(
     );
     return base;
   }
-  return resolveVariantPrompt(base, variant, variant.multiCall ? (legIndex ?? 0) : 0, participantFacts, findScammerCharacter(characterId)?.style);
+  const legIndexForVariant = variant.multiCall ? (legIndex ?? 0) : 0;
+  const bot = characterBotCall(characterId, variant.variantId, variant.multiCall ? multiCallLegIndex(variant, legIndexForVariant) : 0);
+  return resolveVariantPrompt(base, variant, legIndexForVariant, participantFacts, bot);
 }
 
 /**

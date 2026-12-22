@@ -875,8 +875,11 @@ test("[C 배선] 세션 컴포넌트 — 행동 값이 있는 통화만 인물 �
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("const scammerBehavior = credentials.scammerBehavior;"));
   assert.ok(src.includes('if (scammerBehavior && kind !== "exhausted") {'), "턴 경계");
-  assert.ok(src.includes("decideCharacterTurn([...callParticipantTexts, userBuffer], scammerBehavior)"), "말하는 중");
   assert.ok(src.includes("characterForcesEnd(callParticipantTexts, scammerBehavior)"), "C6");
+  // 2026-12-22 인물 봇 — 화내는 · 끝내는 차례는 대답 도중 맥락 줄이 아니라 새 차례(실 키 8-1절 한 박자 늦음) · 말하는 중 미리 넣기 0.
+  assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });'), "새 차례");
+  assert.equal(src.includes("injectContext(characterTurnText("), false, "대답 도중 주입 0");
+  assert.ok(src.includes("if (scammerBehavior) return;"), "말하는 중 인물 주입 0");
   assert.ok(src.includes('kind !== "prank" && kind !== "hostile"'), "인물 통화는 종전 2-b′ · 2-c 줄을 넣지 않는다");
   assert.ok(src.includes("trailingRefusalCount([...earlierParticipantTexts, olderParticipantText ?? \"\", previousParticipantText ?? \"\"]) >= REFUSAL_FORCE_END_STREAK"), "종전 (C) 유지");
 });
@@ -887,9 +890,20 @@ test("[C 끊기 표식 · 리뷰 #784 ①] 화낸 뒤 [거절, 거절, 따름, �
   assert.equal(character.participantDisengaged(seq), false, "재현 — 이력만으로는 표식 없음(서버 4 · 4-b행이 give_up을 막을 수 있다)");
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("let characterEndSent = false;"));
-  assert.equal(src.split("characterEndSent = true;").length - 1, 3, "C6 · 턴 경계 · 말하는 중");
-  assert.equal(src.split('if (turn === "end") characterEndSent = true;').length - 1, 2, "턴 경계 · 말하는 중");
+  assert.equal(src.split("characterEndSent = true;").length - 1, 1, "턴 경계 끝내는 차례(C4 · C5 · C6 한 곳)");
   assert.ok(src.includes("|| characterEndSent ? { participantDisengaged: true as const } : {}"), "end_call 요청");
+});
+
+test("[C 끝 · 인물 봇 2026-12-22] 끝내는 차례에 대답하고도 끊지 않으면 다음 사기범 턴 경계에서 화면이 포기 끊기를 직접 요청(participantDisengaged) · 승인 = 래치 · 남은 재생 뒤 끊김", () => {
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("if (behavior && turn.text === CHARACTER_END_TEXT[behavior.closing]) characterEndTurnSent = true;"), "끝내는 차례가 실제로 나간 시점");
+  assert.ok(src.includes('if (endTurnAnswered && !latched && !(participantText.trim() && characterUtteranceKind(participantText) === "other")) {'), "그 대답 뒤 경계 · 따르는 말이면 이어 감");
+  assert.ok(src.includes("void forceCharacterHangup();"));
+  const force = src.slice(src.indexOf("const forceCharacterHangup = async () => {"), src.indexOf("const dispatchToolCall = async ("));
+  for (const piece of ['kind: "give_up",', "participantDisengaged: true,", "handlersRef.current.onScammerHangupAccepted(result.legEnd);", "armHangupDrain();", "beginHangupDrain();", "if (characterForcedHangupSent) return;"]) {
+    assert.ok(force.includes(piece), piece);
+  }
+  assert.ok(force.indexOf("onScammerHangupAccepted(result.legEnd)") < force.indexOf("armHangupDrain();"), "래치 뒤 재생 대기");
 });
 
 test("[C1 초급 · 미성년 · 사용자 결정 2026-12-22] 둘째 거절 · 둘째 장난에 물러서는 끝말로 끝 · 화 0", () => {

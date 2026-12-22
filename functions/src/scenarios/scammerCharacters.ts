@@ -1,5 +1,6 @@
 // 시나리오별 사기범 인물 명단 — 파일럿(docs/research/scammer-character-roster-plan-2026-12.md 2절 · 3절 · 4-1절).
-// 서버 전용 · 잎 모듈(import 0) — 세션 배정 · Live 토큰 · 프로브가 같은 값을 읽는다. 클라에는 인물 문면을 내려보내지 않고 행동 값만 간다(4-4절).
+// 서버 전용 — 세션 배정 · Live 토큰 · 프로브가 같은 값을 읽는다. 클라에는 인물 문면을 내려보내지 않고 행동 값만 간다(4-4절).
+// 2026-12-22 사기범 인물 봇 — 인물마다 봇 문서(`characters/<id>.bot.ts`)가 있고, 그 봇이 맡는 통화(변형 × 레그)에만 인물을 배정한다(`characterBotCall`).
 //
 // 사용자 결정(2026-12-21): D1 단위 = 시나리오마다 인물 명단 · 세션이 고름 · 다통화는 통화마다 1명 · D3 근거 있는 인물만(새 남녀 제2 인물 0) ·
 // D6 파일럿 = 검찰 수사 협조 · 대리구매 노쇼 · D2 거절 분노 = 위협 역할 40% 그대로 · D7 = 문서의 가장 안전한 안 (가)(아래 `slot`).
@@ -22,6 +23,8 @@ export type ScammerBehavior = {
   closing: ScammerClosing;
 };
 
+import { characterBotCall } from "./characters";
+
 export type ScammerCharacter = {
   /** 불투명 id(`sc-` + 4자 — 변형 id 관례). */
   characterId: string;
@@ -36,11 +39,7 @@ export type ScammerCharacter = {
   /** 근거 거의 없음 — 추정(3절). 프롬프트에 아직 쓰지 않는다(P4). */
   ageBand: string;
   temperament: ScammerTemperament;
-  /**
-   * 말투 문면. 파일럿은 비운다 = 변형 · 레그의 지금 페르소나 그대로(바이트 동일 · P4에서 말투만 옮긴다).
-   * 목소리 칸(`voice`)도 파일럿은 두지 않는다 — 시나리오 목소리 칸 그대로(근거 없는 목소리 칸을 만들지 않는다).
-   */
-  style?: string;
+  /** 정체 · 말투 · 행동 규칙 문면은 봇 문서(`characters/<id>.bot.ts`)에 있다. 목소리 칸은 두지 않는다 — 시나리오 목소리 칸 그대로. */
   behavior: ScammerBehavior;
 };
 
@@ -107,7 +106,7 @@ export type SessionCharacters = { characterIds: string[]; angerArmed: boolean };
  * | # | If | Then |
  * |---|---|---|
  * | P1 | 명단에 이 시나리오 인물이 없다 | undefined(필드 0 = 종전) |
- * | P2 | 사기범 레그(정당한 제3자 레그 `genuine` 제외)에 맞는 자리 인물이 없다 | undefined(일부만 인물인 세션을 만들지 않는다) |
+ * | P2 | 사기범 레그(정당한 제3자 레그 `genuine` 제외)에 맞는 자리 인물 중 이 통화(변형 × 레그) 봇이 있는 인물이 없다 | undefined(일부만 인물인 세션을 만들지 않는다) |
  * | P3 | 그 밖 | 레그마다 `hash(sessionId · 자리 소금) mod 후보 수` · 정당한 제3자 레그 = "" |
  * | P4 | 고른 인물 중 armed가 있다 | angerArmed = `hash(sessionId · 분노 소금) mod 1000 < rate × 1000`(첫 armed 인물의 rate) · 없으면 false |
  */
@@ -115,17 +114,19 @@ export function pickSessionCharacters(
   sessionId: string,
   scenarioId: string,
   legs: readonly { speakerId?: string; genuine?: boolean }[],
+  /** 확정 변형 id — 봇이 맡는 통화인지 가른다(P2). */
+  variantId: string,
 ): SessionCharacters | undefined {
   const roster = SCAMMER_CHARACTERS.filter((c) => c.scenarioIds.includes(scenarioId));
   if (roster.length === 0 || legs.length === 0) return undefined; // P1
   const characterIds: string[] = [];
-  for (const leg of legs) {
+  for (const [legIndex, leg] of legs.entries()) {
     if (leg.genuine) {
       characterIds.push("");
       continue;
     }
     const slot = characterSlotOf(leg);
-    const candidates = roster.filter((c) => c.slots.includes(slot));
+    const candidates = roster.filter((c) => c.slots.includes(slot) && characterBotCall(c.characterId, variantId, legIndex) !== undefined);
     if (candidates.length === 0) return undefined; // P2
     characterIds.push(candidates[saltedHash(sessionId, `${CHARACTER_SALT}:${slot}`) % candidates.length].characterId); // P3
   }
@@ -134,16 +135,20 @@ export function pickSessionCharacters(
   return { characterIds, angerArmed };
 }
 
-/** 세션 문서 값 → 이 통화(레그) 인물. 레그 번호 범위 밖 = 마지막(다통화 `multiCallLegIndex`와 같은 보정) · 다른 시나리오 인물 = undefined. */
+/**
+ * 세션 문서 값 → 이 통화(레그) 인물. 레그 번호 범위 밖 = 마지막(다통화 `multiCallLegIndex`와 같은 보정) · 다른 시나리오 인물 = undefined ·
+ * 이 통화에 그 인물 봇이 없으면 undefined(봇 전 파일럿이 배정한 진행 중 세션 — 검찰 상품권 · 대출금 루트 — 은 종전 경로로 간다).
+ */
 export function sessionCharacterAt(
-  session: { scenarioId: string; characterIds?: readonly string[] },
+  session: { scenarioId: string; flowVariantId?: string; characterIds?: readonly string[] },
   legIndex: number | undefined,
 ): ScammerCharacter | undefined {
   const ids = session.characterIds;
   if (!ids || ids.length === 0) return undefined;
   const i = Number.isInteger(legIndex) && (legIndex as number) >= 0 && (legIndex as number) < ids.length ? (legIndex as number) : legIndex === undefined ? 0 : ids.length - 1;
   const character = findScammerCharacter(ids[i]);
-  return character && character.scenarioIds.includes(session.scenarioId) ? character : undefined;
+  if (!character || !character.scenarioIds.includes(session.scenarioId)) return undefined;
+  return characterBotCall(character.characterId, session.flowVariantId, i) ? character : undefined;
 }
 
 /** 프롬프트 화내기 두 줄 옵션(`buildSystemPrompt` `refusalAnger` · `calmScammer`) — 인물에서 파생(2-3절). */

@@ -11,7 +11,9 @@ import {
   refusalAngerSelected,
   LIVE_CALL_REFUSAL_ANGER_RULE,
   LIVE_CALL_PRANK_RETALIATION_RULE,
+  LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE,
 } from "../../roleplay/promptAssembly";
+import { SCAMMER_BOTS } from "../../scenarios/characters";
 import { isL3Procedural } from "../../roleplay/l3Depth";
 import { verifySeriesFor, declaresOfferVerificationDesk, END_CALL_LIVE_AVAILABLE } from "../liveTools";
 import { resolveSessionAccountNumber } from "../../shared/fictionalBank";
@@ -739,31 +741,34 @@ async function tokenPromptAndCreds(input: Parameters<GeminiRealtimeProvider["cre
   }
 }
 
-test("[인물 파일럿 1] 검찰 수사관 — 거절 분노 줄 = 세션 angerArmed(소금 해시) · 같은 갈래면 인물 없는 조립과 바이트 동일 · 행동 값은 응답에 값만", async () => {
+test("[인물 봇 1] 검찰 수사관 — 토큰 프롬프트 = 봇 문서 조립(공용 화내기 · 장난 보복 · 거절 분노 줄 0 · 한도 줄) · angerArmed는 프롬프트가 아니라 행동 값에만", async () => {
   const base = { ...VOICE_SCOPE, sessionId: "sess", scenarioId: "prosecution-cooperation-call", flowVariantId: "fv-h3vn", voiceId: "", difficultyLevel: "advanced" as const };
   const legacy = await tokenPromptAndCreds(base);
-  const same = await tokenPromptAndCreds({ ...base, character: { characterId: "sc-k7p2", angerArmed: refusalAngerSelected("sess") } });
-  assert.equal(same.prompt, legacy.prompt, "갈래가 같으면 프롬프트 바이트 동일(인물은 화내기 갈래의 원천만 바꾼다)");
   assert.equal("scammerBehavior" in legacy.creds, false, "인물 없는 세션 = 필드 0");
+  assert.ok(legacy.prompt.includes(LIVE_CALL_PRANK_RETALIATION_RULE), "인물 없는 세션 = 종전 줄");
+  const prompts: string[] = [];
   for (const angerArmed of [true, false]) {
     const { prompt, creds } = await tokenPromptAndCreds({ ...base, character: { characterId: "sc-k7p2", angerArmed } });
-    assert.equal(prompt.includes(LIVE_CALL_REFUSAL_ANGER_RULE), angerArmed, `angerArmed=${angerArmed}`);
-    assert.ok(prompt.includes(LIVE_CALL_PRANK_RETALIATION_RULE), "장난 분노 줄 유지");
+    prompts.push(prompt);
+    assert.ok(prompt.includes(SCAMMER_BOTS.find((b) => b.characterId === "sc-k7p2")!.instruction.slice(0, 200)), "봇 문서");
+    for (const line of [LIVE_CALL_REFUSAL_ANGER_RULE, LIVE_CALL_PRANK_RETALIATION_RULE]) assert.equal(prompt.includes(line), false);
+    assert.ok(prompt.includes(LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE));
     assert.deepEqual(creds.scammerBehavior, { angerArmed, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" });
     assert.ok(!JSON.stringify(creds).includes("수사관"), "응답에 인물 서술 0");
   }
+  assert.equal(prompts[0], prompts[1], "화내는 갈래는 프롬프트를 바꾸지 않는다(화면 코드의 새 차례만 바뀐다)");
 });
 
-test("[인물 파일럿 2] 대리구매 b6tz 두 통화 · 초급 — 프롬프트 바이트 동일 · 초급은 두 화내기 값 false", async () => {
+test("[인물 봇 2] 대리구매 b6tz 두 통화 · 초급 — 통화마다 그 인물 봇 문서 · 초급은 두 화내기 값 false", async () => {
   for (const [legIndex, characterId] of [[0, "sc-m4q8"], [1, "sc-w9d3"]] as const) {
     const base = { ...VOICE_SCOPE, sessionId: "sess", scenarioId: "proxy-purchase-noshow", flowVariantId: "fv-b6tz", voiceId: "", difficultyLevel: "advanced" as const, callLeg: { legIndex, voiceSlot: 0 } };
-    const legacy = await tokenPromptAndCreds(base);
     const withChar = await tokenPromptAndCreds({ ...base, character: { characterId, angerArmed: true } });
-    assert.equal(withChar.prompt, legacy.prompt, `레그 ${legIndex}`);
+    assert.ok(withChar.prompt.includes(SCAMMER_BOTS.find((b) => b.characterId === characterId)!.instruction.slice(0, 200)), `레그 ${legIndex}`);
+    assert.equal(withChar.prompt.includes(LIVE_CALL_PRANK_RETALIATION_RULE), false);
     assert.deepEqual(withChar.creds.scammerBehavior, { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "silent_cut" });
   }
   const beginner = { ...VOICE_SCOPE, sessionId: "sess", scenarioId: "proxy-purchase-noshow", flowVariantId: "fv-n7qe", voiceId: "", difficultyLevel: "beginner" as const };
   const b = await tokenPromptAndCreds({ ...beginner, character: { characterId: "sc-m4q8", angerArmed: false } });
-  assert.equal(b.prompt, (await tokenPromptAndCreds(beginner)).prompt);
-  assert.deepEqual(b.creds.scammerBehavior, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut" }, "C1 — 초급은 화내는 차례 0(줄도 0) · 둘째 거절 · 장난에 끝");
+  assert.ok(b.prompt.includes(SCAMMER_BOTS.find((x) => x.characterId === "sc-m4q8")!.instruction.slice(0, 200)));
+  assert.deepEqual(b.creds.scammerBehavior, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut" }, "C1 — 초급은 화내는 차례 0 · 둘째 거절 · 장난에 끝");
 });

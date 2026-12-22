@@ -133,7 +133,7 @@ test("[배선] 레그 토큰 · 텍스트 폴백 · 문자 발송 두 길이 같
   const src = (rel: string) => readFileSync(path.join(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
   assert.ok(src("realtime/index.ts").includes("const participantFacts = effectiveParticipantFacts(session);"));
   assert.ok(src("realtime/index.ts").includes("...(participantFacts ? { participantFacts } : {}) } } : {}),"));
-  assert.ok(src("roleplay/index.ts").includes("resolveSessionScenarioPrompt(session.scenarioId, session.flowVariantId, sessionCallLeg?.legIndex, effectiveParticipantFacts(session));"));
+  assert.ok(src("roleplay/index.ts").includes("resolveSessionScenarioPrompt(session.scenarioId, session.flowVariantId, sessionCallLeg?.legIndex, effectiveParticipantFacts(session), textCharacter?.characterId);"), "2026-12-22 인물 봇 — 끝 인자 = 이 통화 인물(부재 = 종전)");
   assert.ok(src("roleplay/index.ts").includes("minorDemandWon: sessionMinorDemandWon(session, spokenBalanceWonFrom(request.data?.spokenBalanceWon)),"));
   // X7 — 상황값을 세션 문서에 쓰는 경로가 없다(계산만).
   assert.ok(!/update\([^)]*ageBand/.test(src("callLegs/participantFacts.ts")));

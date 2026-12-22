@@ -96,9 +96,10 @@ test("[§104 배선] sendMessage — 앱 진행 지시가 없는 턴에만 반�
   assert.match(
     src,
     // D4 2차(2026-11-07) — 초급 물러섬 · 마무리 지시가 있는 턴은 반복 차단을 판정하지 않는다(반대 방향 지시 — `beginnerRetreat.ts`).
-    /const repeatBreakKind =\n\s*turnChoice === "none" && !otpCheckInstruction && !confirmPlan\?\.instruction && !beginnerRetreatKind\n\s*\? decideRepeatBreak\(\n\s*storedHistory\.filter\(\(m\) => m\.role === "scammer"\)\.map\(\(m\) => m\.textMasked\),\n\s*maskedUserText,\n\s*\/\/ 1-c행\(적대 지속\) — 그 앞 참가자 발화\.\n\s*storedHistory\.filter\(\(m\) => m\.role === "user"\)\.at\(-1\)\?\.textMasked,\n\s*\/\/ 1-d행\(장난 지속 · 2026-12-17\) — 그 앞앞 참가자 발화\.\n\s*storedHistory\.filter\(\(m\) => m\.role === "user"\)\.at\(-2\)\?\.textMasked,\n\s*\/\/ 1-d′행\(2026-12-20\) — 그보다 앞 참가자 발화 둘\.\n\s*storedHistory\.filter\(\(m\) => m\.role === "user"\)\.slice\(-4, -2\)\.map\(\(m\) => m\.textMasked\),\n\s*\)\n\s*: null;/,
+    // 2026-12-22 인물 봇 — 판정 값은 `decidedRepeatBreakKind`(인물 통화는 그 뒤 1-c · 1-d를 빼 `repeatBreakKind`가 된다).
+    /const decidedRepeatBreakKind =\n\s*turnChoice === "none" && !otpCheckInstruction && !confirmPlan\?\.instruction && !beginnerRetreatKind\n\s*\? decideRepeatBreak\(\n\s*storedHistory\.filter\(\(m\) => m\.role === "scammer"\)\.map\(\(m\) => m\.textMasked\),\n\s*maskedUserText,\n\s*\/\/ 1-c행\(적대 지속\) — 그 앞 참가자 발화\.\n\s*storedHistory\.filter\(\(m\) => m\.role === "user"\)\.at\(-1\)\?\.textMasked,\n\s*\/\/ 1-d행\(장난 지속 · 2026-12-17\) — 그 앞앞 참가자 발화\.\n\s*storedHistory\.filter\(\(m\) => m\.role === "user"\)\.at\(-2\)\?\.textMasked,\n\s*\/\/ 1-d′행\(2026-12-20\) — 그보다 앞 참가자 발화 둘\.\n\s*storedHistory\.filter\(\(m\) => m\.role === "user"\)\.slice\(-4, -2\)\.map\(\(m\) => m\.textMasked\),\n\s*\)\n\s*: null;/,
   );
-  const iKind = src.indexOf("const repeatBreakKind =");
+  const iKind = src.indexOf("const decidedRepeatBreakKind =");
   assert.ok(src.indexOf("const confirmPlan =") < iKind, "확인 결과 판정 뒤에 계산해야 한다");
   assert.ok(iKind < src.indexOf("const completion = await completeWithFallback("), "LLM 호출 앞에서 계산해야 한다");
 });

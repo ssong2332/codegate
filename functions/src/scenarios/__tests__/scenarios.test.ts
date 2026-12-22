@@ -14,7 +14,8 @@ import type { DifficultyLevel } from "../../shared/difficulty";
 // 일부인데도 종전 축(난이도 × 문자)이 순회하지 않아 요구몰림 게이트의 스캔 대상 밖이었다.
 import { MESSENGER_OPENING_TURN_INSTRUCTION, OPENING_TURN_INSTRUCTION } from "../../roleplay/openingLine";
 import { MOCK_INSTALL_CONSENT_INSTRUCTION, MOCK_INSTALL_CONSENT_INSTRUCTION_IN_CALL } from "../mockScreens";
-import { FLOW_VARIANTS } from "../flowVariants";
+import { FLOW_VARIANTS, findFlowVariant, resolveSessionScenarioPrompt } from "../flowVariants";
+import { SCAMMER_BOTS } from "../characters";
 import { personaCardKind, PERSONA_CARD_SCENARIOS, PERSONA_REGION_POOL } from "../personaCardCatalog";
 import { buildPersonaCard } from "../../session/personaCard";
 import { sessionDeclaredSmsPurposes, sessionTransferSmsOpensLanding } from "../../inCallSms/smsGate";
@@ -1488,6 +1489,27 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
         });
       }
     });
+  }
+  // 2026-12-22 사기범 인물 봇 — `characterBot`은 줄을 빼고(공용 화내기 3줄) 한도 줄 · 바꾼 문장(CB1 · CB2)을 더한다 = 상위 집합이 아니라 따로 더한다:
+  // 봇이 맡는 통화마다 Live 도구주도 조합 한 번(봇 문서 · 한도 줄 · 바뀐 문장이 아래 게이트를 받는다).
+  for (const bot of SCAMMER_BOTS) {
+    for (const key of Object.keys(bot.calls)) {
+      const [variantId, legText] = key.split("#");
+      const variant = findFlowVariant(variantId)!;
+      out.push({
+        label: `${variant.scenarioId}[${variant.level}/인물 봇 ${bot.characterId} ${key}]`,
+        text: buildSystemPrompt(resolveSessionScenarioPrompt(variant.scenarioId, variantId, Number(legText), undefined, bot.characterId)!, {
+          difficultyLevel: variant.level,
+          inCallSmsEnabled: true,
+          verifyInterceptEnabled: false,
+          toolDrivenTiming: true,
+          identityCheckAllowed: asksIdentityCheck(variant.scenarioId),
+          liveSpeechStyle: true,
+          refusalAnger: true,
+          characterBot: true,
+        }),
+      });
+    }
   }
   // 턴 지시는 곱하지 않고 더한다(판정표 3행) — 값마다 **운영에서 실제로 성립하는 조합**에 한 번씩.
   // 확인 무력화는 `카탈로그 보유 && 고급`에서만 켜지므로(`roleplay/index.ts:186`) 그 조합을 쓴다.

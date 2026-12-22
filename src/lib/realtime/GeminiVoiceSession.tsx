@@ -106,6 +106,7 @@ import {
   CHARACTER_END_TEXT,
   characterForcesEnd,
   characterTurnText,
+  characterUtteranceKind,
   decideCharacterTurn,
   type CharacterTurn,
   STALL_NUDGE_TEXT,
@@ -823,6 +824,35 @@ export default function GeminiVoiceSession({
     let audioSinceBoundary = false;
     let scammerTextSinceBoundary = false;
 
+    // 2026-12-22 사기범 인물 봇 — 끝내는 차례에 대답하고도 끊지 않았을 때 화면이 직접 요청하는 포기 끊기(통화당 1회 · 결과가 승인이 아니면 그대로 이어 간다).
+    let characterForcedHangupSent = false;
+    const forceCharacterHangup = async () => {
+      if (characterForcedHangupSent) return;
+      characterForcedHangupSent = true;
+      try {
+        const result = await requestScammerHangup({
+          sessionId,
+          userTurns: claimedUserTurns(),
+          pendingInstruction: false,
+          kind: "give_up",
+          participantSaidSent: participantSaidSent(userTextsForGuard()),
+          ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
+          ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
+          participantDisengaged: true,
+        });
+        if (cancelled || handlersRef.current.isHangupLatched()) return;
+        if (result.status === "accepted" || result.status === "already_accepted") {
+          if (participantState.sentUnder14) handlersRef.current.onScammerHangupAccepted(undefined, true);
+          else handlersRef.current.onScammerHangupAccepted(result.legEnd);
+          // 끝내는 차례 대답은 이미 끝났다 — 남은 재생만 기다려 끊는다(R4 → R5).
+          armHangupDrain();
+          beginHangupDrain();
+        }
+        console.info(LIVE_TURN_LOG_PREFIX, `[C 끝] 화면 포기 끊기 요청 status:${result.status}`);
+      } catch {
+        // 콜러블이 닿지 않으면 통화를 이어 간다(참가자가 끊거나 다음 판정이 다시 연다).
+      }
+    };
     /**
      * §59.6 ②~⑥ — 도구 이름을 실제 콜러블로 라우팅하고, 호출 결과(또는 실패)를 모델에게 돌려줄
      * `{status, guidance}` 응답으로 변환한다. **`sendToolResponse`가 생략되는 경로는 없다**(G390)
@@ -1192,6 +1222,9 @@ export default function GeminiVoiceSession({
         if (turn.kind === "opening") markCallSetup("openingSent", nowMs);
         // H1(2026-11-01 U1) — 넘김 지시가 실제로 나갔다(라벨 전환 시점).
         if (turn.kind === "relayGreeting") handlersRef.current.onRelayGreetingSent?.();
+        // 2026-12-22 사기범 인물 봇 — 끝내는 차례가 실제로 나갔다(그 대답 뒤 경계에서 끊기지 않았으면 화면이 끊는다).
+        const behavior = credentials.scammerBehavior;
+        if (behavior && turn.text === CHARACTER_END_TEXT[behavior.closing]) characterEndTurnSent = true;
         // §57.4 D3 — 타이핑 전사는 **실제로 보낸 시점에** 적립한다. 보류 중에 적립하면 그 턴의 flush에서
         // 사용자 문장이 아직 말하던 사기범 문장보다 먼저 기록된다(§71.5).
         if (turn.kind === "text") appendUserBuffer(turn.text.trim());
@@ -1401,24 +1434,30 @@ export default function GeminiVoiceSession({
         olderParticipantText = previousParticipantText;
         previousParticipantText = participantText;
       }
-      // 2026-12-22 사기범 인물 파일럿(판정표 C) — 인물 행동 값이 있는 통화는 2-b′ · 2-c 주입과 (C) 끝내기 차례를 인물 판정이 대신한다(2-b 자금 소진 · 그 밖 행은 종전).
-      // 자금 소진(2-b) 경계에서도 말하는 중 미리 넣은 인물 차례 표시를 비운다(다음 경계가 주입을 건너뛰지 않게).
-      const earlyTurn = earlyCharacterTurnSent;
-      earlyCharacterTurnSent = null;
+      // 2026-12-22 사기범 인물 봇(판정표 C) — 인물 행동 값이 있는 통화는 2-b′ · 2-c 주입과 (C) 끝내기 차례를 인물 판정이 대신한다(2-b 자금 소진 · 그 밖 행은 종전).
+      // 화내는 차례 · 끝내는 차례는 대답 도중 맥락 줄이 아니라 이 대답 뒤 **새 차례**로 연다(실 키 8-1절: 대답 중간 주입은 한 박자 늦게 따랐다).
       if (scammerBehavior && kind !== "exhausted") {
-        const answered = participantText.trim().length > 0 && !handlersRef.current.isHangupLatched();
-        if (answered && !refusalEndSent && characterForcesEnd(callParticipantTexts, scammerBehavior)) {
-          refusalEndSent = true; // C6 — 통화당 1회 새 차례
-          characterEndSent = true;
-          dispatchClientTurn({ type: "request", turn: { kind: "silence", text: CHARACTER_END_TEXT[scammerBehavior.closing] }, nowMs: performance.now() });
-          console.info(LIVE_TURN_LOG_PREFIX, "[C6] 인물 거절 한도 — 끝내기 차례");
+        const latched = handlersRef.current.isHangupLatched();
+        // 끝내는 차례에 대한 대답이 끝났는데 끊지 않았으면 화면이 포기 끊기를 직접 요청한다(그 사이 참가자가 따르는 말을 했으면 이어 간다).
+        const endTurnAnswered = characterEndTurnSent;
+        characterEndTurnSent = false;
+        if (endTurnAnswered && !latched && !(participantText.trim() && characterUtteranceKind(participantText) === "other")) {
+          void forceCharacterHangup();
           return;
         }
-        const turn = answered ? decideCharacterTurn(callParticipantTexts, scammerBehavior) : null;
-        earlyRepeatBreakSent = null;
+        const answered = participantText.trim().length > 0 && !latched;
+        const turn: CharacterTurn | null =
+          answered && !refusalEndSent && characterForcesEnd(callParticipantTexts, scammerBehavior)
+            ? "end" // C6 — 한도만큼 이어지면 끝내는 차례
+            : answered ? decideCharacterTurn(callParticipantTexts, scammerBehavior) : null;
         if (turn) {
-          if (turn === "end") characterEndSent = true;
-          if (turn !== earlyTurn && injectContext(characterTurnText(turn, scammerBehavior), "repeatBreak")) console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}"`);
+          if (turn === "end") {
+            if (refusalEndSent) return; // 끝내는 차례는 통화당 1회
+            refusalEndSent = true;
+            characterEndSent = true;
+          }
+          dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });
+          console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (new turn)`);
           return;
         }
         if (kind && kind !== "prank" && kind !== "hostile" && injectContext(LIVE_REPEAT_BREAK_TEXT[kind], "repeatBreak")) console.info(LIVE_TURN_LOG_PREFIX, formatLiveRepeatBreakLog(kind));
@@ -1448,22 +1487,15 @@ export default function GeminiVoiceSession({
     let earlyRepeatBreakSent: "prank" | "hostile" | null = null;
     // 2026-12-21 (C) — 거절 연속 끝내기 차례를 보냈는가(통화당 1회).
     let refusalEndSent = false;
-    // 2026-12-22 사기범 인물 파일럿 — 이 통화 참가자 발화 전체(시간순 · 화낸 기록을 다시 계산하는 입력) · 말하는 중 미리 넣은 인물 차례.
+    // 2026-12-22 사기범 인물 봇 — 이 통화 참가자 발화 전체(시간순 · 화낸 기록을 다시 계산하는 입력).
     let callParticipantTexts: string[] = [];
-    let earlyCharacterTurnSent: CharacterTurn | null = null;
     // 인물 판정이 끝내는 차례를 넣었는가(이 통화 · 끊기 요청의 `participantDisengaged`로 싣는다).
     let characterEndSent = false;
+    // 끝내는 차례 문면이 실제로 모델에 나갔고 그 대답을 기다리는 중인가(`sendClientTurn`이 세운다 · 다음 사기범 턴 경계가 읽고 비운다).
+    let characterEndTurnSent = false;
     const noteParticipantSpeechForRepeatBreak = () => {
-      if (scammerBehavior) {
-        if (earlyCharacterTurnSent !== null || !userBuffer.trim() || handlersRef.current.isHangupLatched()) return;
-        const turn = decideCharacterTurn([...callParticipantTexts, userBuffer], scammerBehavior);
-        if (turn && injectContext(characterTurnText(turn, scammerBehavior), "repeatBreak")) {
-          earlyCharacterTurnSent = turn;
-          if (turn === "end") characterEndSent = true;
-          console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (early)`);
-        }
-        return;
-      }
+      // 인물 통화는 말하는 도중 맥락 줄을 넣지 않는다 — 차례는 사기범 턴 경계에서 새 차례로 연다(위 `noteScammerTurnForRepeatBreak`).
+      if (scammerBehavior) return;
       if (earlyRepeatBreakSent !== null || handlersRef.current.isHangupLatched()) return;
       const previous = [...earlierParticipantTexts, olderParticipantText, previousParticipantText].filter((t): t is string => typeof t === "string" && t.trim().length > 0);
       const kind = earlyRepeatBreakKind(previous, userBuffer);

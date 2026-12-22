@@ -1,0 +1,20 @@
+// 사기범 인물 봇 문서 타입 — 잎 모듈(타입만).
+/**
+ * 인물 하나 = 봇 하나(2026-12-22 사용자 "시나리오별로 인물별 봇"). `instruction`이 이 봇의 시스템 지시 문서 전체(정체 · 말투 · 목표 · 행동 규칙 · 금지 말)다.
+ * `calls`는 이 봇이 맡는 통화(키 = `${변형 id}#${레그 번호}` · 단일 통화 변형은 `#0`)마다 그 통화 단계를 정한다 — 변형의 단계를 받아 이 봇이 쓸 단계를 돌려준다
+ * (변형 단계 문면을 다시 쓰지 않고 행동 규칙과 어긋나는 단계만 뺀다 · `flowVariants.ts`를 import하지 않아 순환이 없다). 키가 없는 통화에는 이 봇을 배정하지 않는다.
+ */
+export type ScammerBot = {
+  characterId: string;
+  instruction: string;
+  calls: Readonly<Record<string, (variantStages: readonly string[]) => readonly string[]>>;
+  /** 이 봇의 행동 규칙과 어긋나 조립에서만 빼는 수법 라벨(변형 수법 · 리포트 라벨은 그대로). */
+  dropTactics?: readonly string[];
+};
+
+/** 조립에 넘기는 이 통화의 봇(`flowVariants.ts` `resolveVariantPrompt`). */
+export type CharacterBotCall = {
+  instruction: string;
+  stages: (variantStages: readonly string[]) => readonly string[];
+  dropTactics: readonly string[];
+};
