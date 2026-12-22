@@ -136,7 +136,7 @@ export type ScammerHangupInput = {
   participantSilent?: boolean;
   /**
    * ⭐ 2026-12-04 브라우저 E2E X2(사용자 결정 — 화면을 하는 동안 포기 판정을 미룬다) — 참가자가 문자 속 화면을 진행 중이다(클라 주장값 · 판정표 SW — 연 지 5분 미만).
-   * 참이고 사유가 `give_up`이면 4-d행이 막는다. 부재 = 거짓 = 종전.
+   * 참이고 사유가 `give_up`이면 4-d행이 막는다 — 단 할 일을 이미 끝냈으면(`goalActionDone` ∧ ¬`decisionScreenPending`) 막지 않는다(2026-12-22 사용자 결정). 부재 = 거짓 = 종전.
    */
   screenInProgress?: boolean;
   /** ⭐ 2026-12-06 under14 포기 시점 — 참가자가 만 14세 미만이라 밝혀 클라가 포기 지시를 넣었다(클라 주장값 · `true`만). 참이면 `give_up` 끊기의 4-d · 5행을 건너뛴다(안전 장치 — 한 대답 안에서 끝낸다). 부재 = 종전. */
@@ -207,7 +207,18 @@ export const SCAMMER_HANGUP_RULES: readonly ScammerHangupRule[] = [
     when: (i) => i.decisionScreenPending && i.hangupKind !== undefined && i.hangupKind !== "give_up",
   },
   // ⭐ 2026-12-04 X2 — 참가자가 문자 속 화면을 진행 중이면 `give_up` 끊기를 막는다(느리게 채우는 참가자 = 포기한 것이 아니다 · 화면을 닫거나 5분이 지나면 열린다).
-  { row: "4-d", status: "blocked_screen", hangup: false, when: (i) => i.screenInProgress === true && i.participantUnder14 !== true && i.hangupKind === "give_up" },
+  // ⭐ 2026-12-22 사용자 결정 — 더 할 화면이 없으면(결과 화면을 열어 둔 것) 막지 않는다. `goalActionDone`만으로는 모자란다: 화면 하나 제출 · 문자 도착 뒤 발화 수로도 참이라,
+  // 다음 화면을 채우는 중일 수 있다 → `decisionScreenPending`이 거짓일 때만. (마지막이 아닌 레그의 입력은 `commit.ts`가 좁힌다.)
+  {
+    row: "4-d",
+    status: "blocked_screen",
+    hangup: false,
+    when: (i) =>
+      i.screenInProgress === true &&
+      i.participantUnder14 !== true &&
+      i.hangupKind === "give_up" &&
+      !(i.goalActionDone && !i.decisionScreenPending),
+  },
   {
     row: "5",
     status: "too_early",

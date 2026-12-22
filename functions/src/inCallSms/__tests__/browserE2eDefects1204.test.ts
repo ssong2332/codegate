@@ -6,6 +6,7 @@
 // | E3 | D2 금액 — 남은 예금 500만(같은 초 답)이 실리면 문자 500만 · 앞 답 2천만이 실리면 1,000만(B5 재현 · 1회 한도) |
 // | E4 | X2 화면 기록 줄 — 포기 단계에서 참가자가 화면을 진행 중이면 포기 문장 대신 기다림 문장 · 아니면 종전 |
 // | E5 | X2 끊기 4-d — 화면 진행 중 `give_up` = blocked_screen · `goal` · 화면 닫힘 = 종전 · 배선 |
+// | E6 | 2026-12-22 사용자 결정 — 할 일을 끝냈고 더 할 화면이 없으면 4-d가 막지 않는다 · 다음 화면을 채우는 중 · 남은 통화가 있는 레그 = 막힘 |
 // 클라 쪽(D1 · D2 진행 중 발화 · 화면 열림 판정)은 `src/lib/bankapp/browserE2eDefects1204.test.ts`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,6 +15,9 @@ import * as path from "node:path";
 import { CUSTODY_ASK_FIRST_INSTRUCTION, CUSTODY_ASK_MAX_TURNS, custodyLowAction, isLowSpokenBalance } from "../lowBalanceSkip";
 import { custodyRemainingWonFrom, fitSmsBodyAmount } from "../../session/cardBalanceFit";
 import { findInCallSmsItem } from "../../scenarios/inCallSms";
+import { resolveDeclaredSms, type DeliveredSmsRecord } from "../smsGate";
+import { finalDecisionScreenSms, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending } from "../../scammerHangup/goalAction";
+import { decideAndMarkRealtimeHangup, type HangupLegScope } from "../../scammerHangup/commit";
 import { buildLiveScreenStatusInstruction, SCREEN_PRESSURE_SENTENCES, type ScreenFact } from "../../roleplay/screenAction";
 import { decideScammerHangup, SCAMMER_HANGUP_MIN_USER_TURNS, type ScammerHangupInput } from "../../scammerHangup/decide";
 import { scammerHangupGuidance, SCAMMER_HANGUP_SCREEN_IN_PROGRESS_GUIDANCE } from "../../scammerHangup/guidance";
@@ -101,4 +105,71 @@ test("[E5 · X2] 끊기 4-d — 화면 진행 중 give_up = blocked_screen(기�
   // 배선 — 콜러블 → 트랜잭션 → 판정 입력.
   assert.match(read("scammerHangup/index.ts"), /\.\.\.\(screenInProgress \? \{ screenInProgress: true \} : \{\}\),/);
   assert.match(read("scammerHangup/commit.ts"), /\.\.\.\(claims\.screenInProgress \? \{ screenInProgress: true \} : \{\}\),/);
+});
+
+test("[E6 · 2026-12-22] 끊기 4-d — 더 할 화면이 없으면 결과 화면이 열려 있어도 give_up 통과 · 뒤 5 · 6행은 그대로", () => {
+  const open: ScammerHangupInput = { ...PASSING, screenInProgress: true };
+  const done: ScammerHangupInput = { ...open, goalActionDone: true };
+  assert.deepEqual(decideScammerHangup(done), { status: "accepted", hangup: true, row: "9" });
+  assert.equal(decideScammerHangup({ ...done, decisionScreenPending: true }).row, "4-d", "다음 화면이 남았다");
+  assert.equal(decideScammerHangup(open).row, "4-d", "끝내지 않음 = 종전");
+  assert.equal(decideScammerHangup({ ...done, userTurns: 0 }).row, "5");
+  assert.equal(decideScammerHangup({ ...done, userTurns: 0, participantSilent: true }).status, "accepted", "침묵 끝내기 경로");
+  assert.equal(decideScammerHangup({ ...done, smsAwaitingUser: true }).row, "6");
+});
+
+test("[E6 · 여러 화면] fv-h3vn — 앞 화면만 제출하고 결정 화면을 채우는 중이면 goalActionDone이 참이어도 막힌다", () => {
+  const scenarioId = "prosecution-cooperation-call";
+  const { declared } = resolveDeclaredSms(scenarioId, "fv-h3vn");
+  const last = finalDecisionScreenSms(scenarioId, declared)!;
+  const first = declared.find((d) => d.smsId !== last.smsId && findInCallSmsItem(scenarioId, d.smsId)?.fakeLandingId)!;
+  const decide = (submitted: string[]) => {
+    const delivered: DeliveredSmsRecord[] = declared.map((d) => ({ smsId: d.smsId, userTurnsAtArrival: 1, ...(submitted.includes(d.smsId) ? { landingSubmitted: true as const } : {}) }));
+    const goalActionDone = hasCompletedGoalAction({ delivered, mockScreens: [], declared, declaredKnown: true, userTurns: 9 });
+    const decisionScreenPending = isDecisionScreenPending({ scenarioId, flowVariantId: "fv-h3vn", delivered, mockScreens: [], declared, declaredKnown: true, verifyEnabled: false, followUpUserTurns: undefined });
+    assert.equal(goalActionDone, true);
+    return decideScammerHangup({ ...PASSING, userTurns: 9, screenInProgress: true, goalActionDone, decisionScreenPending }).status;
+  };
+  assert.equal(decide([first.smsId]), "blocked_screen");
+  assert.equal(decide([first.smsId, last.smsId]), "accepted");
+});
+
+test("[E6 · 다통화] 마지막이 아닌 레그 — 앞 통화 제출로 참인 goalActionDone은 4-d를 열지 않는다 · 화면 보류 레그의 화면을 다 마치면 연다", async () => {
+  const run = async (screenHoldPending: boolean | undefined) => {
+    const legScope: HangupLegScope = { nonLastLeg: true, legIndex: 1, turnsSinceLegStart: 5, ...(screenHoldPending === undefined ? {} : { screenHoldPending }) };
+    const decision = await decideAndMarkRealtimeHangup<string>(
+      { get: async () => ({ exists: true, data: () => ({ status: "active", scenarioId: "card-company-impersonation", channel: "voice" }) }), update: () => undefined },
+      { session: "s", verifyOffer: () => undefined, legScope },
+      { userTurns: 9, pendingInstruction: false, kind: "give_up", screenInProgress: true },
+      [],
+      {} as FirebaseFirestore.Timestamp,
+      true,
+      false,
+      false,
+    );
+    return decision.status;
+  };
+  assert.equal(await run(undefined), "blocked_screen", "화면 보류가 아닌 레그 — 남은 화면을 알 수 없다(종전)");
+  assert.equal(await run(true), "blocked_screen");
+  assert.equal(await run(false), "accepted");
+});
+
+test("[E6 · fv-b6tz 재현] 통화 1 = 공문 화면을 마쳐야 열림 · 통화 2 = 통화 1 제출만으로는 안 열리고 거래처 이체를 마쳐야 열림", () => {
+  const scenarioId = "proxy-purchase-noshow";
+  const leg = (legIndex: number) => resolveDeclaredSms(scenarioId, "fv-b6tz", { relay: { legIndex, legStartUserTurns: [0, 0], connected: true } }).declared;
+  const record = (smsId: string, submitted: boolean): DeliveredSmsRecord => ({ smsId, userTurnsAtArrival: 1, ...(submitted ? { landingSubmitted: true as const } : {}) });
+  const [letter] = leg(0);
+  const [account] = leg(1);
+  assert.equal(isLegScreenHoldPending({ scenarioId, declared: leg(0), delivered: [record(letter!.smsId, false)] }), true);
+  assert.equal(isLegScreenHoldPending({ scenarioId, declared: leg(0), delivered: [record(letter!.smsId, true)] }), false);
+  const second = (submitted: boolean) => {
+    const delivered = [record(letter!.smsId, true), record(account!.smsId, submitted)];
+    const declared = leg(1);
+    const goalActionDone = hasCompletedGoalAction({ delivered, mockScreens: [], declared, declaredKnown: true, userTurns: 9 });
+    const decisionScreenPending = isDecisionScreenPending({ scenarioId, flowVariantId: "fv-b6tz", delivered, mockScreens: [], declared, declaredKnown: true, verifyEnabled: false, followUpUserTurns: undefined });
+    assert.equal(goalActionDone, true, "통화 1 제출로 이미 참");
+    return decideScammerHangup({ ...PASSING, userTurns: 9, screenInProgress: true, goalActionDone, decisionScreenPending }).status;
+  };
+  assert.equal(second(false), "blocked_screen");
+  assert.equal(second(true), "accepted");
 });
