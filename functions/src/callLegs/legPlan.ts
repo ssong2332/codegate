@@ -27,6 +27,8 @@ export type RelayState = {
   rejoin?: { kind: LegRejoinKind; atUserTurns: number };
   /** 2026-12-06 P2(D1) — 다음 통화 시작 요청이 실은 참가자 사실(나이대 enum 등 · 원문 0). 그 통화 프롬프트 사건 골격 뒤 1줄. 부재 = 없음. */
   participantFacts?: ParticipantFacts;
+  /** 2026-12-22 — 이 레그를 연 요청의 시도 id(`planLegStart` 재요청 판별). 부재 = 옛 화면. */
+  startAttemptId?: string;
 };
 
 /** 참가자가 끊은 레그의 재연결 방식 — `redial` = 참가자가 그 상대 번호로 다시 걸었다 · `callback` = 상대가 다시 걸어 왔다. */
@@ -68,6 +70,8 @@ export type LegStartPlan =
       relay: RelayState;
       /** 참가자가 끊은 같은 레그를 다시 이었다(부재 = 새 레그). */
       rejoin?: LegRejoinKind;
+      /** 같은 시도 id의 재요청 — 첫 응답을 다시 준다(호출부는 relay를 쓰지 않는다). */
+      replayed: boolean;
     }
   | { status: "genuine"; entry: DialEntry }
   | { status: "unknown_number" }
@@ -108,6 +112,9 @@ export function legNextReady(leg: Pick<FlowVariantLeg, "opensNextAfterLanding">,
  * | P3 | dial · 마지막 레그 — 그 밖 번호 | 9 · 10행과 같은 판정(진짜 안내 / unknown_number — 다음 레그가 없다) |
  * | P4 | 그 밖 | 아래 3행부터 종전(다음 레그 대상 번호 = 가로채기 판정 · 그 밖 = 진짜 안내 / unknown_number) |
  * 재연결은 `legStartUserTurns`를 그대로 둔다(그 레그 문자 하한 · 끊기 하한이 처음 연결 기준으로 이어진다).
+ *
+ * 2026-12-22 — 위 표들보다 먼저: 요청 `attemptId`가 relay `startAttemptId`와 같고 그 레그가 아직 연결 중(`connected === true`)이면
+ * 응답만 잃은 재요청이다 — 새로 전이하지 않고 첫 응답을 relay에서 다시 만든다. id가 없거나 다르면 아래 종전 판정.
  */
 export function planLegStart(input: {
   variant: MultiCallVariant;
@@ -121,11 +128,25 @@ export function planLegStart(input: {
   submittedLandings?: readonly string[];
   /** 2026-12-06 P2(D1) — 화면이 실은 참가자 사실(새 통화 relay에 담긴다). 부재 = 앞 relay 값 유지. */
   participantFacts?: ParticipantFacts;
+  /** 2026-12-22 — 화면의 시도 id(재시도 내내 같다). 연결 성공 때 relay에 남긴다. */
+  attemptId?: string;
 }): LegStartPlan {
-  const { variant, relay, action } = input;
+  const { variant, relay, action, attemptId } = input;
   if (!variant.multiCall) return { status: "not_ready", reason: "not_multi_call" };
   const connected = isLegConnected(variant, relay);
   const current = currentLegIndex(variant, relay);
+  const attempt = attemptId ? { startAttemptId: attemptId } : {};
+  if (attemptId && relay?.startAttemptId === attemptId && relay.connected === true) {
+    return {
+      status: "connected",
+      legIndex: current,
+      leg: variant.legs[current],
+      entry: resolveLegEntry(variant, relay, current),
+      ...(relay.rejoin ? { rejoin: relay.rejoin.kind } : {}),
+      relay,
+      replayed: true,
+    };
+  }
   const opensNext = (index: number): boolean =>
     variant.legs[index]?.exit === "incoming" && index < variant.legs.length - 1 && legNextReady(variant.legs[index], input.submittedLandings);
   if (relay?.hungUpBy === "participant" && relay.legEnded === current && !(action === "callback" && opensNext(current))) {
@@ -136,6 +157,7 @@ export function planLegStart(input: {
       leg,
       entry,
       rejoin: kind,
+      replayed: false,
       relay: {
         legIndex: current,
         legStartUserTurns: [...(relay.legStartUserTurns ?? [])],
@@ -143,6 +165,7 @@ export function planLegStart(input: {
         entry,
         rejoin: { kind, atUserTurns: Math.max(0, Math.floor(input.userTurns)) },
         ...(relay.participantFacts ? { participantFacts: relay.participantFacts } : {}),
+        ...attempt,
       },
     });
     if (action === "callback") return rejoinRelay("incoming", "callback");
@@ -183,6 +206,7 @@ export function planLegStart(input: {
     legIndex: target,
     leg,
     entry,
+    replayed: false,
     relay: {
       legIndex: target,
       legStartUserTurns: [...(relay?.legStartUserTurns ?? []).slice(0, target), Math.max(0, Math.floor(input.userTurns))],
@@ -190,6 +214,7 @@ export function planLegStart(input: {
       entry,
       // P2(D1) — 이번 요청이 실은 사실이 우선, 없으면 앞 통화에서 이어진 값.
       ...(input.participantFacts ?? relay?.participantFacts ? { participantFacts: (input.participantFacts ?? relay?.participantFacts) as ParticipantFacts } : {}),
+      ...attempt,
     },
   });
   if (action === "transfer") return nextRelay("transfer");

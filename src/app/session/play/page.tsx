@@ -232,6 +232,7 @@ import {
   screenAfterParticipantHangup,
   labelAfterLegConnect,
   showsReconnectingNotice,
+  startLegWithRetry,
   type LegScreen,
 } from "@/lib/callLegs/legTransition";
 import { buildRecents, officialNumberForTitle, type PhoneCallLog } from "@/lib/callLegs/phoneApp";
@@ -421,7 +422,10 @@ export default function SessionCallPage() {
   // 2026-11-07 Edge 시험 판 1 · 26 — 통화 화면에 보이는 경과(`callElapsedSince` 표). 지금 통화가 연결된 시각(받기 · 새 통화 연결 — 넘김은 같은 통화라 유지)부터의
   // 벽시계 경과다. 위 `elapsedSec`(세션 경과 — 한도 종료 · 지시 큐 · 녹음 표시가 읽는다)는 바꾸지 않는다. 갱신은 같은 타이머 effect에서.
   const callStartMsRef = useRef<number | null>(null);
-  const [callDisplaySec, setCallDisplaySec] = useState(0);
+  const [liveCallSec, setCallDisplaySec] = useState(0);
+  // 2026-12-22 운영 결함 — 통화가 끝난 시각의 길이. 있으면 화면 시간은 거기서 멈춘다(통화 사이 대기가 통화 시간에 붙지 않게).
+  const [endedCallSec, setEndedCallSec] = useState<number | null>(null);
+  const callDisplaySec = endedCallSec ?? liveCallSec;
   const [muted, setMuted] = useState(false);
   // 2026-10-27 — One UI 9 통화 화면(`samsung` 스킨)의 시트(더 보기 · 오디오 기기 · 연락처 · 통화 어시스트).
   const [callPanel, setCallPanel] = useState<CallExtraPanel | null>(null);
@@ -608,6 +612,10 @@ export default function SessionCallPage() {
   const legEndRef = useRef<CallLegEnd | null>(null);
   const legSwitchingRef = useRef(false);
   const legTimersRef = useRef<number[]>([]);
+  // 2026-12-22 — `clearLegTimers`마다 1 증가. 다음 통화 요청의 재시도는 값이 바뀌면 버린다(그 통화 끊기 · 훈련 종료 · 화면 이탈 · 새 다이얼).
+  const legTimerEpochRef = useRef(0);
+  // 응답을 받지 못한 다이얼의 시도 id(번호별) — 같은 번호를 다시 누르면 같은 id로 보낸다. 어떤 응답이든 오면 비운다.
+  const dialAttemptIdsRef = useRef(new Map<string, string>());
   // 2026-11-07 — 통화 중 넘김 대기음(`LEG_TRANSFER_HOLD_TONE`)의 정지 함수 · 넘김 직전에 보이던 발신자 라벨(넘긴 뒤에도 그대로 — `labelAfterLegConnect`).
   const holdToneStopRef = useRef<(() => void) | null>(null);
   const transferShownLabelRef = useRef<string | null>(null);
@@ -2029,6 +2037,7 @@ export default function SessionCallPage() {
   };
   /** `keepHoldTone` — 넘긴 통화를 실시간으로 여는 동안은 대기음을 이어 둔다(연결되면 effect가 멈춘다). */
   const clearLegTimers = (opts?: { keepHoldTone?: boolean }) => {
+    legTimerEpochRef.current += 1;
     for (const id of legTimersRef.current) window.clearTimeout(id);
     legTimersRef.current = [];
     ringbackStopRef.current?.();
@@ -2060,6 +2069,7 @@ export default function SessionCallPage() {
       callStartMsRef.current = callLogNowMs();
       setCallDisplaySec(0);
     }
+    if (via !== "transfer") setEndedCallSec(null);
     // 2026-11-18 재시험 25(판정표 CC) — 새 통화 = 앞 통화 사기범 자막을 비운다(넘김은 같은 통화 — 유지).
     if (legConnectClearsCaption(via)) {
       setLiveScammerCaption(null);
@@ -2104,8 +2114,20 @@ export default function SessionCallPage() {
         return;
       }
       const participantFacts = participantFactsForRequest(participantFactsRef.current);
-      const result = await startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}), ...(participantFacts ? { participantFacts } : {}) });
-      if (!endCallMountedRef.current) return;
+      // 2026-12-22 — 전송 실패는 같은 시도 id로 다시 보낸다(`startLegWithRetry` 표). 재시도는 이 호출만 — 응답 뒤 화면 코드의 예외는 다시 보내지 않는다.
+      // 시도 id는 전사 batch id와 같은 꼴(32자)을 쓴다.
+      const dialDigits = action === "dial" ? digitsOf(dialed ?? "") : null;
+      const attemptId = (dialDigits !== null && dialAttemptIdsRef.current.get(dialDigits)) || newTranscriptBatchId();
+      if (dialDigits !== null) dialAttemptIdsRef.current.set(dialDigits, attemptId);
+      const epoch = legTimerEpochRef.current;
+      const result = await startLegWithRetry(
+        () => startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}), ...(participantFacts ? { participantFacts } : {}), attemptId }),
+        (ms) => new Promise<void>((resolve) => legTimeout(resolve, ms)),
+        () => legTimerEpochRef.current !== epoch || !endCallMountedRef.current || isEndLatched(callEndingRef.current),
+      );
+      // null = 그 사이 이 시도가 버려졌다 — 화면은 버린 쪽(끊기 · 종료)이 정리한다.
+      if (result === null || !endCallMountedRef.current) return;
+      dialAttemptIdsRef.current.clear();
       if (result.status === "connected") {
         setLegRejoin(result.rejoin ?? null);
         // 2026-12-04b 판정표 PI — 후속 통화 '담당 직원'에게 앞 통화 본인 확인 문답(참가자 원문) 메모 1줄 — 새 통화가 연결되면 넣는다(`connectLeg`).
@@ -2233,6 +2255,8 @@ export default function SessionCallPage() {
   };
   // 2026-11-07 — 최근 기록: 지금 통화를 끝난 통화 한 줄로 남긴다(통화 길이 = 연결부터 지금까지).
   const logCurrentCallEnded = () => {
+    // 2026-12-22 — 화면의 통화 시간도 여기서 멈춘다(다음 통화 연결 `connectLeg`가 되돌린다 · 넘김은 같은 통화라 부르지 않는다).
+    setEndedCallSec(callElapsedSince(callLogNowMs(), callStartMsRef.current, elapsedSecRef.current));
     const current = currentCallRef.current;
     currentCallRef.current = null;
     if (!current) return;

@@ -163,7 +163,7 @@ test("[배선] 전달 방식 종류 · 통화 세션 · 화면 · 요청 타입"
   assert.match(page, /realtime\.credentials\?\.callLeg\?\.participantContext === true/);
   assert.match(page, /participantContext=\{participantContext\}/);
   assert.match(page, /participantFactsForRequest\(participantFactsRef\.current\)/);
-  assert.match(page, /startCallLeg\(\{ sessionId, action, \.\.\.\(dialed \? \{ dialed \} : \{\}\), \.\.\.\(participantFacts \? \{ participantFacts \} : \{\}\) \}\)/);
+  assert.match(page, /startCallLeg\(\{ sessionId, action, \.\.\.\(dialed \? \{ dialed \} : \{\}\), \.\.\.\(participantFacts \? \{ participantFacts \} : \{\}\), attemptId \}\)/);
   const types = read("../api/types.ts");
   assert.match(types, /participantFacts\?: \{ ageBand\?:/);
   assert.match(types, /participantContext\?: true; minorVoucherLeg\?: true \};\n\};/);

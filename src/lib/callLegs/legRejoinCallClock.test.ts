@@ -65,3 +65,18 @@ test("[판 26 배선] 새 통화(넘김 제외)마다 기점을 다시 잡고 00
   // 세션 경과(한도 종료)는 바뀌지 않는다.
   assert.ok(page.includes("if (elapsedSec * 1000 < limitMs) return;"));
 });
+
+// 2026-12-22 운영 결함 — 통화 1(1분 56초)이 끝난 뒤 다음 통화를 못 열고 훈련이 끝나자 통화 시간이 2분 27초로 나왔다(끊김 1.5초 + 콜백 대기 30초).
+test("[12-22 시계] 통화가 끝나면 화면 시간이 멈춘다 — 다음 통화 연결만 되돌린다 · 넘김은 계속 · 못 연 길(not_ready · 실패)도 멈춘 값", () => {
+  assert.ok(page.includes("const callDisplaySec = endedCallSec ?? liveCallSec;"));
+  const log = page.slice(page.indexOf("const logCurrentCallEnded = () => {"), page.indexOf("const hangupCurrentLeg = async"));
+  assert.ok(log.indexOf("setEndedCallSec(callElapsedSince(callLogNowMs(), callStartMsRef.current, elapsedSecRef.current));") < log.indexOf("if (!current) return;"));
+  // 끝나는 두 길 — 상대가 끊음(직접 걸기 · 상대가 걸어 옴) · 참가자가 끊음. 넘김(`transfer`)은 같은 통화라 멈추지 않는다.
+  assert.ok(page.includes('if (legEnd.exit === "dial" || legEnd.exit === "incoming") logCurrentCallEnded();'));
+  assert.ok(page.includes('if (kind === "hangup") logCurrentCallEnded();'));
+  assert.equal((page.match(/logCurrentCallEnded\(\)/g) ?? []).length, 2);
+  // 되돌리는 곳은 새 통화 연결 1곳 — 다음 통화 요청(`not_ready` · 실패로 훈련 종료)은 시간을 건드리지 않는다.
+  assert.equal((page.match(/setEndedCallSec\(null\)/g) ?? []).length, 1);
+  const connect = page.slice(page.indexOf("const connectLeg = (callerLabelForLeg"), page.indexOf("const openNextLeg = async"));
+  assert.ok(connect.includes('if (via !== "transfer") setEndedCallSec(null);'));
+});

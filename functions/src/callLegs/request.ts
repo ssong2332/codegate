@@ -9,7 +9,8 @@ import { readParticipantFacts, type ParticipantFacts } from "./participantFacts"
 /** 2026-11-07 — `hangup` = 참가자가 통화를 먼저 끊었다(레그 끝 · 세션 계속 — `planLegHangup`). */
 export type StartCallLegAction = LegStartAction | "hangup";
 /** 2026-12-06 P2(D1) — `participantFacts` = 화면이 대사에서 읽은 나이대 · 신분 · 통장 유무 판정값(다음 통화 사건 골격 뒤 1줄 · 대화 원문 0). */
-export type StartCallLegRequest = { sessionId: string; action: StartCallLegAction; dialed?: string; participantFacts?: ParticipantFacts };
+/** 2026-12-22 — `attemptId` = 화면의 시도 id(응답 유실 재시도 내내 같다 · 부재 = 옛 화면). `planLegStart`. */
+export type StartCallLegRequest = { sessionId: string; action: StartCallLegAction; dialed?: string; participantFacts?: ParticipantFacts; attemptId?: string };
 export type StartCallLegResponse =
   | { status: "connected"; legIndex: number; callerLabel: string; entry: "dial" | "transfer" | "incoming"; rejoin?: "redial" | "callback"; carryIdentity?: true }
   | { status: "ended"; legIndex: number }
@@ -19,6 +20,7 @@ export type StartCallLegResponse =
 
 const ACTIONS: readonly StartCallLegAction[] = ["dial", "transfer", "callback", "hangup"];
 const MAX_DIALED_LENGTH = 20;
+const ATTEMPT_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 /** 요청 판독(순수 · 세션 read 앞 — 무효 요청이 read 비용을 태우지 않는다). */
 export function readStartCallLegRequest(data: unknown): StartCallLegRequest {
@@ -32,7 +34,11 @@ export function readStartCallLegRequest(data: unknown): StartCallLegRequest {
     throw new HttpsError("invalid-argument", "action이 올바르지 않습니다.");
   }
   const participantFacts = action === "hangup" ? undefined : readParticipantFacts(raw.participantFacts);
-  const facts = participantFacts ? { participantFacts } : {};
+  const attemptId = action === "hangup" ? undefined : raw.attemptId;
+  if (attemptId !== undefined && (typeof attemptId !== "string" || !ATTEMPT_ID_PATTERN.test(attemptId))) {
+    throw new HttpsError("invalid-argument", "attemptId가 올바르지 않습니다.");
+  }
+  const facts = { ...(participantFacts ? { participantFacts } : {}), ...(attemptId ? { attemptId } : {}) };
   if (action !== "dial") return { sessionId, action: action as StartCallLegAction, ...facts };
   const dialed = raw.dialed;
   if (typeof dialed !== "string" || dialed.length === 0 || dialed.length > MAX_DIALED_LENGTH) {

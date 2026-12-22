@@ -23,6 +23,8 @@ import {
   showsReconnectingNotice,
   legScreenCoversCallShell,
   hangupMeaning,
+  LEG_START_RETRY_DELAYS_MS,
+  startLegWithRetry,
 } from "./legTransition.ts";
 import { splitBodyAtDialNumber } from "../incallsms/inCallSms.ts";
 import { RINGBACK_TONE } from "../messenger/voiceTalkDial.ts";
@@ -97,7 +99,7 @@ test("[§142 배선] 통화 화면 — 끊기 legEnd는 종료 래치 대신 통
   const page = read("src/app/session/play/page.tsx");
   assert.ok(page.includes("const handleScammerHangupAccepted = (legEnd?: CallLegEnd, endTraining?: true) => {"));
   assert.ok(page.includes("void beginLegTransition(legEnd);"));
-  assert.ok(page.includes("const result = await startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}), ...(participantFacts ? { participantFacts } : {}) });"));
+  assert.ok(page.includes("() => startCallLeg({ sessionId, action, ...(dialed ? { dialed } : {}), ...(participantFacts ? { participantFacts } : {}), attemptId }),"));
   assert.ok(page.includes("void realtime.startLeg(sessionId);"));
   // D2 — 레그 전환 연결은 `legOpeningTurnFor`(참가자가 건 통화 = 받는 쪽 신호 · 그 밖 = 기본 트리거 null).
   assert.ok(page.includes("resumeTurn={legOpeningTurn !== undefined ? legOpeningTurn : openingTurnFor({"));
@@ -311,4 +313,68 @@ test("[LP 배선] 서버가 다음 통화를 열면 바로 미리 받기 · 받�
   const legSlot = hook.slice(hook.indexOf("const getLegSlot = useCallback"), hook.indexOf("const statusRef"));
   assert.ok(legSlot.includes("speechTtsHandoff.start(issued.speechTts)"));
   assert.ok(!legSlot.includes("cloneTtsHandoff"), "복제 통화 데우기는 레그 경로에 넣지 않는다");
+});
+
+// 2026-12-22 운영 결함 — 콜백 `startCallLeg`가 상태 0으로 한 번 실패하자 훈련이 바로 끝났다.
+const failing = (codes: (string | undefined)[]) => {
+  const waits: number[] = [];
+  let calls = 0;
+  return {
+    waits,
+    count: () => calls,
+    call: async () => {
+      const i = calls++;
+      if (i < codes.length) throw Object.assign(new Error("x"), codes[i] ? { code: codes[i] } : {});
+      return "ok";
+    },
+    wait: async (ms: number) => void waits.push(ms),
+  };
+};
+
+test("[RT1] 전송 계열 오류는 1 · 2 · 4초 간격으로 최대 3회 다시 보낸다", async () => {
+  assert.deepEqual([...LEG_START_RETRY_DELAYS_MS], [1000, 2000, 4000]);
+  for (const code of ["functions/internal", "functions/unavailable", "functions/deadline-exceeded"]) {
+    const f = failing([code, code, code]);
+    assert.equal(await startLegWithRetry(f.call, f.wait, () => false), "ok", code);
+    assert.equal(f.count(), 4);
+    assert.deepEqual(f.waits, [1000, 2000, 4000]);
+  }
+});
+
+test("[RT2] 네 번 다 실패하면 던진다 · 그 밖의 오류는 한 번도 다시 보내지 않는다", async () => {
+  const all = failing(Array(4).fill("functions/internal"));
+  await assert.rejects(startLegWithRetry(all.call, all.wait, () => false));
+  assert.equal(all.count(), 4);
+  for (const code of ["functions/failed-precondition", "functions/permission-denied", "functions/unauthenticated", "functions/invalid-argument", "functions/resource-exhausted", "functions/unknown", "auth-invalidation/blocked", undefined]) {
+    const f = failing([code]);
+    await assert.rejects(startLegWithRetry(f.call, f.wait, () => false), undefined, String(code));
+    assert.equal(f.count(), 1);
+    assert.deepEqual(f.waits, []);
+  }
+});
+
+test("[RT3] 버려진 시도(끊기 · 종료 · 화면 이탈)는 더 요청하지 않는다 — 요청 중 · 대기 중 둘 다", async () => {
+  const inFlight = failing(["functions/internal"]);
+  assert.equal(await startLegWithRetry(inFlight.call, inFlight.wait, () => true), null);
+  assert.equal(inFlight.count(), 1);
+  assert.deepEqual(inFlight.waits, []);
+  const sleeping = failing(["functions/internal"]);
+  let gone = false;
+  assert.equal(await startLegWithRetry(sleeping.call, async () => void (gone = true), () => gone), null);
+  assert.equal(sleeping.count(), 1);
+});
+
+test("[RT 배선] 다음 통화 요청만 재시도 · 시도 id(다이얼은 번호별 재사용) · 타이머 정리로 취소 · 대기음 · 다이얼 잠금 유지", () => {
+  const page = read("src/app/session/play/page.tsx");
+  const open = page.slice(page.indexOf("const openNextLeg = async"), page.indexOf("const beginLegTransition = async"));
+  assert.equal((open.match(/startCallLeg\(/g) ?? []).length, 1);
+  assert.ok(open.includes("(ms) => new Promise<void>((resolve) => legTimeout(resolve, ms)),"), "legTimeout 체계");
+  assert.ok(open.includes("() => legTimerEpochRef.current !== epoch || !endCallMountedRef.current || isEndLatched(callEndingRef.current),"));
+  assert.ok(open.includes("const attemptId = (dialDigits !== null && dialAttemptIdsRef.current.get(dialDigits)) || newTranscriptBatchId();"));
+  assert.ok(open.indexOf("if (result === null || !endCallMountedRef.current) return;") < open.indexOf("dialAttemptIdsRef.current.clear();"));
+  // 응답을 받기 전에는 다이얼 잠금(`legDialing`)을 풀지 않고 타이머(대기음 포함)를 지우지 않는다.
+  const request = open.slice(open.indexOf("const participantFacts ="), open.indexOf("dialAttemptIdsRef.current.clear();"));
+  assert.ok(!request.includes("setLegDialing(false)") && !request.includes("clearLegTimers(") && !request.includes("stopHoldTone("));
+  const clear = page.slice(page.indexOf("const clearLegTimers = "), page.indexOf("const legTimeout = "));
+  assert.ok(clear.includes("legTimerEpochRef.current += 1;"));
 });

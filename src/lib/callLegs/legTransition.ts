@@ -207,6 +207,32 @@ export function showsReconnectingNotice(input: {
   return !input.legOpening;
 }
 
+/**
+ * 2026-12-22 운영 결함 — 다음 통화를 여는 `startCallLeg`가 한 번 닿지 못하자(상태 0) 훈련이 바로 끝났다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | RT1 | 전송 계열 오류(`internal` = 상태 0 · 500 / `unavailable` = 503 / `deadline-exceeded` = 시간 초과) · 재시도 3회 미만 | 1 · 2 · 4초 뒤 같은 요청(같은 `attemptId`) |
+ * | RT2 | 재시도 3회를 다 썼다 · 그 밖의 오류(권한 · 상태 · 입력 · 인증 · 코드 없음) | 던진다(호출부 종전 처리) |
+ * | RT3 | 그 사이 이 시도가 버려졌다(`abandoned`) | `null` — 더 요청하지 않는다 |
+ * 상태 0인 코드는 `@firebase/functions` `codeForHTTPStatus(0)`가 `internal`로 낸다(서버 500과 구분 불가 — 서버가 시도 id로 멱등).
+ */
+export const LEG_START_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
+const TRANSPORT_ERROR_CODES: readonly string[] = ["functions/internal", "functions/unavailable", "functions/deadline-exceeded"];
+
+export async function startLegWithRetry<T>(call: () => Promise<T>, wait: (ms: number) => Promise<void>, abandoned: () => boolean): Promise<T | null> {
+  for (let retries = 0; ; retries += 1) {
+    try {
+      return await call();
+    } catch (error) {
+      if (abandoned()) return null;
+      const code = (error as { code?: unknown } | null)?.code;
+      if (retries >= LEG_START_RETRY_DELAYS_MS.length || typeof code !== "string" || !TRANSPORT_ERROR_CODES.includes(code)) throw error;
+      await wait(LEG_START_RETRY_DELAYS_MS[retries]);
+      if (abandoned()) return null;
+    }
+  }
+}
+
 /** 키패드 입력(숫자 · `*` · `#`만 · 자리 수 상한). */
 export function pressDialKey(digits: string, key: string): string {
   if (!/^[0-9*#]$/.test(key)) return digits;
