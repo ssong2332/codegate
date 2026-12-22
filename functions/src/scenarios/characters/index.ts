@@ -14,3 +14,23 @@ export function characterBotCall(characterId: string | undefined, variantId: str
   const stages = bot?.calls[`${variantId}#${legIndex}`];
   return bot && stages ? { instruction: bot.instruction, stages, dropTactics: bot.dropTactics ?? [] } : undefined;
 }
+
+/**
+ * 2026-12-22 운영 확인 3(b) — 이 통화 봇의 '네가 먼저 건 전화' 표식(인물 세션만 · 종전 j7cr 콜백 지시 `buildLegCallbackOpeningContext`와 별개).
+ * | # | If | Then |
+ * |---|---|---|
+ * | CF1 | 재연결 ∨ 실제 entry ≠ incoming ∨ 레그 정의 entry ≠ dial | undefined |
+ * | CF2 | 이 통화(변형 × 레그)에 봇이 없다 ∨ 봇에 `calledFirstOpening`이 없다 | undefined(인물 없는 세션 = 종전 바이트) |
+ * | CF3 | 그 밖 | 봇의 `calledFirstOpening` |
+ */
+export function characterCalledFirstOpening(
+  characterId: string | undefined,
+  variant: { variantId: string; legs: readonly { entry?: string }[] },
+  legIndex: number,
+  actualEntry: string,
+  rejoin?: unknown,
+): string | undefined {
+  if (rejoin || actualEntry !== "incoming" || variant.legs[legIndex]?.entry !== "dial") return undefined; // CF1
+  if (!characterBotCall(characterId, variant.variantId, legIndex)) return undefined; // CF2
+  return SCAMMER_BOTS.find((b) => b.characterId === characterId)?.calledFirstOpening; // CF2 · CF3
+}
