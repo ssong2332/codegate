@@ -846,7 +846,8 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
       isMinorAgeBand(ageBandFromCard(session.personaCard?.items)) ||
       isMinorAgeBand(session.relay?.participantFacts?.ageBand);
     // 판정 입력 = 이 통화(레그) 참가자 발화(클라 `callParticipantTexts`와 같은 범위) · 텍스트 경로는 거절 분노 0(설계 7절 D8 기본) · 초급 · 미성년은 화 0(PR-R R3과 같은 문).
-    const characterInstruction = textCharacter
+    // 앱 진행 지시가 있는 턴에는 반복 차단처럼 싣지 않는다(같은 문 · 다음 턴에 이력으로 다시 판정된다).
+    const characterInstruction = textCharacter && turnChoice === "none" && !otpCheckInstruction && !confirmPlan?.instruction && !beginnerRetreatKind
       ? characterTurnInstruction(
           [...storedHistory.filter((m) => m.role === "user" && (m.legIndex ?? 0) === (sessionCallLeg?.legIndex ?? 0)).map((m) => m.textMasked), userText],
           scammerBehaviorWire(textCharacter, false, liveAngerLinesAllowed({ difficultyLevel, participantMinor: participantMinorNow, personaCard: session.personaCard?.items })),

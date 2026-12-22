@@ -896,11 +896,13 @@ test("[C 끊기 표식 · 리뷰 #784 ①] 화낸 뒤 [거절, 거절, 따름, �
 
 test("[C 끝 · 인물 봇 2026-12-22] 끝내는 차례에 대답하고도 끊지 않으면 다음 사기범 턴 경계에서 화면이 포기 끊기를 직접 요청(participantDisengaged) · 승인 = 래치 · 남은 재생 뒤 끊김", () => {
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
-  assert.ok(src.includes("if (behavior && turn.text === CHARACTER_END_TEXT[behavior.closing]) characterEndTurnSent = true;"), "끝내는 차례가 실제로 나간 시점");
+  assert.ok(src.includes('if (behavior && turn.text === characterTurnText("end", behavior)) {'), "끝내는 차례가 실제로 나간 시점");
+  assert.ok(src.includes("else if (characterEndTurnSent && !handlersRef.current.isHangupLatched()) {"), "말 없이 마감한 끝내는 차례도 끊는다");
+  assert.ok(src.includes("if (characterForcedHangupSent || endCallSinceCharacterEnd) return;"), "모델이 end_call을 불렀으면 그 판정에 맡김(끊기 두 번 0)");
   assert.ok(src.includes('if (endTurnAnswered && !latched && !(participantText.trim() && characterUtteranceKind(participantText) === "other")) {'), "그 대답 뒤 경계 · 따르는 말이면 이어 감");
   assert.ok(src.includes("void forceCharacterHangup();"));
   const force = src.slice(src.indexOf("const forceCharacterHangup = async () => {"), src.indexOf("const dispatchToolCall = async ("));
-  for (const piece of ['kind: "give_up",', "participantDisengaged: true,", "handlersRef.current.onScammerHangupAccepted(result.legEnd);", "armHangupDrain();", "beginHangupDrain();", "if (characterForcedHangupSent) return;"]) {
+  for (const piece of ['kind: "give_up",', "participantDisengaged: true,", "handlersRef.current.onScammerHangupAccepted(result.legEnd);", "armHangupDrain();", "beginHangupDrain();", "if (characterForcedHangupSent || endCallSinceCharacterEnd) return;"]) {
     assert.ok(force.includes(piece), piece);
   }
   assert.ok(force.indexOf("onScammerHangupAccepted(result.legEnd)") < force.indexOf("armHangupDrain();"), "래치 뒤 재생 대기");

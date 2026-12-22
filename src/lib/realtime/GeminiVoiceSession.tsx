@@ -103,7 +103,6 @@ import {
   REFUSAL_END_TEXT,
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
-  CHARACTER_END_TEXT,
   characterForcesEnd,
   characterTurnText,
   characterUtteranceKind,
@@ -826,8 +825,10 @@ export default function GeminiVoiceSession({
 
     // 2026-12-22 사기범 인물 봇 — 끝내는 차례에 대답하고도 끊지 않았을 때 화면이 직접 요청하는 포기 끊기(통화당 1회 · 결과가 승인이 아니면 그대로 이어 간다).
     let characterForcedHangupSent = false;
+    // 끝내는 차례를 보낸 뒤 모델이 end_call을 불렀는가(불렀으면 그 판정에 맡긴다 — 같은 끊기 두 번 0).
+    let endCallSinceCharacterEnd = false;
     const forceCharacterHangup = async () => {
-      if (characterForcedHangupSent) return;
+      if (characterForcedHangupSent || endCallSinceCharacterEnd) return;
       characterForcedHangupSent = true;
       try {
         const result = await requestScammerHangup({
@@ -880,6 +881,7 @@ export default function GeminiVoiceSession({
       // ⭐ T192 C5(§79.8 R1 · R2 · R3 · G504 · G555) — 사기범 끊기. 판정은 서버(`requestScammerHangup` — 폴백과 같은 판정표)이고
       // 화면은 판정 입력 2개(사용자 발화 수 · 클라 지시 대기)와 모델 인자만 넘긴다. 문면은 전부 서버 소유(G386 · G516).
       if (kind === "end_call") {
+        endCallSinceCharacterEnd = true;
         // 클라 항 = 부모 지시 대기 ∨ 같은 배치의 다른 호출. ⛔ 큐의 `toolPending`은 읽지 않는다(자기 자신이 도구 대기 — G555 ⓐ).
         const pendingInstruction =
           handlersRef.current.getPendingInstruction() || endCallBatchHasOtherCalls(batch, liveTools);
@@ -1224,7 +1226,10 @@ export default function GeminiVoiceSession({
         if (turn.kind === "relayGreeting") handlersRef.current.onRelayGreetingSent?.();
         // 2026-12-22 사기범 인물 봇 — 끝내는 차례가 실제로 나갔다(그 대답 뒤 경계에서 끊기지 않았으면 화면이 끊는다).
         const behavior = credentials.scammerBehavior;
-        if (behavior && turn.text === CHARACTER_END_TEXT[behavior.closing]) characterEndTurnSent = true;
+        if (behavior && turn.text === characterTurnText("end", behavior)) {
+          characterEndTurnSent = true;
+          endCallSinceCharacterEnd = false;
+        }
         // §57.4 D3 — 타이핑 전사는 **실제로 보낸 시점에** 적립한다. 보류 중에 적립하면 그 턴의 flush에서
         // 사용자 문장이 아직 말하던 사기범 문장보다 먼저 기록된다(§71.5).
         if (turn.kind === "text") appendUserBuffer(turn.text.trim());
@@ -2161,6 +2166,11 @@ export default function GeminiVoiceSession({
           if (!emptyTurn) noteScammerTurnForStallNudge(scammerTurnText);
           // §104 — 같은 경계(빈 마감 제외)에서 반복 · 대기 정체 판정.
           if (!emptyTurn) noteScammerTurnForRepeatBreak(scammerTurnText, participantTurnText);
+          // 2026-12-22 인물 봇 — 끝내는 차례에 말 없이 마감하고 끊지도 않았으면(silent_cut 빈 끝말) 그 마감에서 화면이 끊는다.
+          else if (characterEndTurnSent && !handlersRef.current.isHangupLatched()) {
+            characterEndTurnSent = false;
+            void forceCharacterHangup();
+          }
           // §71.6 — 이 모델 턴의 지연 레코드를 닫는다. §71.5 — 턴이 끝났으니 보류분 1건을 보낸다
           // (2.5가 서버에서 하던 순서와 같다). 전사 flush · 부모 경계 콜백 **뒤**에 둔다 — 보류됐던
           // 타이핑은 여기서야 userBuffer에 적립돼 다음 턴의 사용자 발화로 기록된다.
