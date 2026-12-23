@@ -4,7 +4,7 @@
 (() => {
   if (window.__x) return "already";
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const X = (window.__x = { net: [], ws: [], out: [], say: [], con: [], log: [], vs: [], sub: [], r429: 0, pause: false });
+  const X = (window.__x = { sms: [], net: [], ws: [], out: [], say: [], con: [], log: [], vs: [], sub: [], r429: 0, pause: false });
   const emit = (...e) => X.sub.forEach((f) => { try { f(...e); } catch (err) { X.subErr = String(err).slice(0, 120); } });
   const playPage = () => !/\/session\/end|\/report/.test(location.pathname);
 
@@ -89,6 +89,19 @@
     }
     return { txt: txt.join("|").slice(0, 900), times: times.join(","), covered: covered.join(" ; ") };
   };
+  // 화면에 뜬 문자 본문(알림 배너 · 대화방)을 모아 둔다 — 참가자가 문자를 열기 전에도 볼 수 있게.
+  X.seeSms = (txt) => {
+    const parts = txt.split("|");
+    // 배너는 첫 줄만, 대화방은 전문 — 한쪽이 다른 쪽의 앞부분이면 같은 문자다
+    const norm = (s) => s.replace("[Web발신]", "").replace(/\s+/g, "");
+    parts.forEach((p, i) => {
+      const body = p === "메시지" && parts[i + 1] === "지금" ? parts[i + 3] : /^\[[^\]]+\]/.test(p) && p.length >= 20 ? p : "";
+      if (!body) return;
+      const at = X.sms.findIndex((s) => norm(s).startsWith(norm(body)) || norm(body).startsWith(norm(s)));
+      if (at < 0) X.sms.push(body);
+      else if (body.length > X.sms[at].length) X.sms[at] = body;
+    });
+  };
   let last = "";
   setInterval(() => {
     try {
@@ -96,6 +109,7 @@
       const key = location.pathname + v.txt + v.times + v.covered;
       if (key !== last) {
         last = key;
+        X.seeSms(v.txt);
         X.log.push({ t: Date.now(), p: location.pathname, times: v.times, txt: v.txt.slice(0, 350), cov: v.covered.slice(0, 120), vs: document.visibilityState[0] });
       }
     } catch (e) { X.visErr = String(e); }
@@ -297,7 +311,7 @@
   };
 
   // ── 기록 · 저장 ──
-  window.__dump = () => JSON.stringify({ at: Date.now(), path: location.pathname, forcedAnger: !!X.forcedAnger, net: X.net, ws: X.ws, out: X.out, say: X.say, con: X.con.slice(-800), vs: X.vs, log: X.log.slice(-600), r429: X.r429 });
+  window.__dump = () => JSON.stringify({ at: Date.now(), path: location.pathname, ua: navigator.userAgent, sms: X.sms, forcedAnger: !!X.forcedAnger, net: X.net, ws: X.ws, out: X.out, say: X.say, con: X.con.slice(-800), vs: X.vs, log: X.log.slice(-600), r429: X.r429 });
   const route = () => sessionStorage.getItem("fv.devRouteOverride") || "x";
   // 페이지가 사라져도 남게
   setInterval(() => { try { localStorage.setItem("__qa_" + route(), window.__dump()); } catch (e) { X.bkErr = String(e).slice(0, 80); } }, 6000);

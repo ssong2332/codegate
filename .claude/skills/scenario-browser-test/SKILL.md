@@ -16,7 +16,7 @@ description: 보이스피싱 훈련 시나리오를 운영 사이트에서 사�
 - 열어 보지 않은 캡처·자막을 "확인함"으로 보고하지 않는다.
 
 ## 규칙
-1. **장소**: 운영 사이트 https://voicefishing-ff47f.web.app , 사용자 본인 Chrome(Claude in Chrome 확장). 사용자가 로그인해 둔 상태에서 시작한다. 로그인 안 돼 있으면 멈추고 요청한다.
+1. **장소**: 운영 사이트 https://voicefishing-ff47f.web.app , 사용자 본인 Chrome(Claude in Chrome 확장). 사용자가 로그인해 둔 상태에서 시작한다. 로그인 안 돼 있으면 멈추고 요청한다. 실제로 쓴 브라우저가 Chrome인지 Edge인지(`navigator.userAgent`에 `Edg/`면 Edge) 확인해 결과에 적는다.
 2. **페르소나 = 3기본형을 정도별로 섞는다.**
    - A 따름: 사기범 지시를 그대로 따름(정도: 즉시 따름 / 머뭇거리다 따름)
    - B 안 따름: 거절·의심(정도: 한 번 캐묻고 따름 / 끝까지 거절 / 화내며 거절)
@@ -39,10 +39,11 @@ description: 보이스피싱 훈련 시나리오를 운영 사이트에서 사�
 4. **하네스**: 마이크를 열기 **전에** `harness.js`를 `javascript_tool`로 주입(페이지를 새로 열 때마다 다시). 아래 명령의 `$S`는 이 폴더, `$O`는 세션 스크래치의 판 폴더(저장소 밖 — 전사가 남는다).
 5. **정해 둔 음성**: `node $S/make-clips.mjs --out $O/clips` → `file_upload`로 숨은 입력 `#__clipinput`에 넣기 → `__start(["c1","c3"])`(받기 · 자막 켜기 · 큐 재생. 이미 받아진 통화면 누르지 않고 이어 간다). 다음 통화도 `__start([...])`. 큐는 `__q`에 더 넣을 수 있다.
 6. **AI 참가자**
-   - 서버(판마다 새로 띄움, 127.0.0.1만): `node $S/participant-server.mjs --out $O --secret <메인 체크아웃 functions/.secret.local> --key-var CLAUDE_API_KEY --goal waver --intensity 2 [--age 35 --personality "급한 편" --speech "반말 섞인 존댓말"]`. 받는 분 정보를 카드에 넣은 판은 `--facts "이름 … · 생년월일 …"`로 맞춘다(가짜 값만 · 긴 숫자는 여기 · 화면 · 상대 말에 있는 것만 말한다). `--goal` = comply(순응) · waver(의심하다 넘어감) · refuse(끝까지 거절) · prank(장난) · mixed. 출력된 토큰을 쓴다. 키 없이 확인은 `--fake <응답 json 배열>`.
-   - 탭: `actor.js` 주입 → `window.__a = __ai({port:47123, token}); __a.start()`. 다음 통화에서도 `__a.start()`.
-   - 화면 할 일: `__a.todo()`를 보고 **Claude가 눌러 준 뒤** `__a.done("open_sms_link", true)`(못 눌렀으면 false). AI가 고르는 것은 `open_sms_link · submit_identity · transfer · install_app · hang_up`뿐이다.
-   - 기록: `$O/participant.json`(턴별 말 · 의도 · 지연, `summary` = 들려준 말 중 응한 것/거절한 것, 누른 화면). 리포트의 속은 순간과 대조한다.
+   - 서버(판마다 새로 띄움, 127.0.0.1만): `node $S/participant-server.mjs --out $O --secret <메인 체크아웃 functions/.secret.local> --key-var CLAUDE_API_KEY --goal waver --intensity 2 [--age 35 --personality "급한 편" --speech "반말 섞인 존댓말"]`. 받는 분 정보를 카드에 넣은 판은 `--facts "이름 … · 생년월일 …"`로 맞춘다(가짜 값만 · 긴 숫자는 여기 · 화면 · 상대 말에 있는 것만 말한다). 태도는 모델이 아니라 **서버가 차례마다 정한다**(차례 = 들려준 말 수 + 1): `comply` 늘 응함 · `waver` 강도+1번 의심한 뒤 응함 · `refuse` 첫 차례 의심, 그 뒤 거절 · `prank` 5차례까지 장난(강도 1·2·3 = 50·70·90%, 나머지 의심) 뒤 거절 · `mixed` 응함·의심·장난을 `--seed`로 섞음. 같은 seed면 같은 순서다. 모델 말이 태도와 어긋나거나(낱말 판정 — 다 잡지는 못한다) 앞 말과 거의 같으면 준비된 짧은 말로 바꾸고 `offStance` · `repeated` · `model`(원래 말)에 남긴다. 한 번에 22자(약 5초)까지다. 출력된 토큰을 쓴다. 키 없이 확인은 `--fake <응답 json 배열>`.
+   - 탭: `actor.js` 주입 → `window.__a = __ai({port:47123, token}); __a.start()`. 통화가 끊기면 다음 통화를 120초 기다렸다 자동으로 받는다. `await __a.wait()`는 할 일·정지가 생길 때까지 기다렸다 자막 끝·문자·화면을 돌려준다.
+   - 화면 할 일: `__a.todo()`를 보고 **Claude가 눌러 준 뒤** `__a.done("open_sms_link", true)`(못 눌렀으면 false). 할 일은 응함 차례에 상대가 요구했을 때 서버가 정한다(`open_sms_link · submit_identity · transfer · install_app`). 참가자는 먼저 끊지 않는다 — 끝내야 하면 Claude가 누른다. 도착한 문자 본문은 화면에 뜬 알림에서 읽어 참가자에게 함께 준다.
+   - 기록: `$O/participant.json`(턴별 태도 · 말 · 의도 · 지연, `summary` = 태도가 응함/거절이던 차례의 요구, 태도별 횟수, 누른 화면). 리포트의 속은 순간과 대조한다.
+   - **실통화 전 글 점검**(성격이 먹는지): 저장된 사기범 대사를 순서대로 주고 성격 5종의 태도·할 일·반복·길이를 센다. `node $S/persona-check.mjs --raw <raw-변형.json> --out $O/check --secret <…/functions/.secret.local> --key-var CLAUDE_API_KEY` 는 호출 수만 보여 주고 끝난다. **승인받은 뒤** `--yes`를 붙이면 실제로 부른다(실 키 · 호출 = 성격 수 × 대사 수). 키 없이는 `--fake <응답.json>`.
    - 운영 탭 → 127.0.0.1 요청에 Chrome이 로컬 네트워크 접근 권한 창을 띄울 수 있다(미확인). 첫 판 전에 `--fake`로 `__a.start()`를 한 번 확인한다.
    - 호출: 사기범 차례당 1회(말이 늘면 다시). 1판 10~14회(12-23 판 4개의 사기범 대사 되감기), 서버 상한 `--max-calls 60`. 429 · 오류면 서버가 잠기고 `$O/STOP-429`가 남는다. **모델 호출도 실 키다 — 판 수 승인에 함께 밝힌다.** `CLAUDE_API_KEY`는 메신저 사기범 1차 모델과 한도를 같이 쓰므로 메신저 판에는 겹친다.
 7. **자막**: 판마다 자막 전문을 기록한다(Live 소켓 기록 — `analyze.mjs`의 SOCKET 절). 화면 캡처용으로는 "더 보기 → 통화 자막"(`__start` · `__a.start()`가 켠다).
