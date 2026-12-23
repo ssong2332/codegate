@@ -72,6 +72,7 @@
   "src/lib/sessionboundary/startNoticeGate.test.ts",
   "src/lib/sessionboundary/postSessionDisclosure.test.ts",
   "src/lib/testRegistration.test.ts",
+  "scripts/ai-participant.test.mjs",
   "scripts/local-dep-guard.test.mjs",
   "scripts/hosting-export-guard.test.mjs",
   "scripts/realism-score.test.mjs",
