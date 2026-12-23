@@ -91,7 +91,7 @@
       waiting = false;
       const over = () => X.ws.some((e) => e[1] > before && e[1] === last() && e[2] === "close");
       core = window.__makeActorCore({
-        ask: (seq, caller) => post("/turn", { seq, caller, screen: window.__vis().txt.slice(0, 600), sms: X.sms, pending: todo }),
+        ask: (seq, caller) => post("/turn", { seq, caller, screen: window.__vis().txt.slice(0, 600), sms: X.sms, role: X.role, pending: todo }),
         play: (r) => {
           if (r.action !== "none" && !todo.includes(r.action)) todo.push(r.action);
           if (r.wav) say("ai#" + r.seq + " " + r.say, r.wav);

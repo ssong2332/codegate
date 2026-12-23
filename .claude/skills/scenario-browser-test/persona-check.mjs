@@ -1,6 +1,6 @@
 // 실통화 전 글 점검: 저장된 사기범 대사를 순서대로 주고 성격별 대답의 태도 · 할 일 · 반복 · 길이를 센다. 소리 합성 0.
 // node persona-check.mjs --raw <raw.json> --out <스크래치 폴더> (--secret <파일> [--key-var CLAUDE_API_KEY] [--yes] | --fake <응답.json>)
-//   [--goals comply,waver,refuse,prank,mixed] [--intensity 2] [--seed 1] [--model claude-haiku-5-5]
+//   [--goals comply,waver,refuse,prank,mixed] [--intensity 2] [--seed 1] [--role "이 훈련에서 당신은 …"] [--model claude-haiku-5-5]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -48,6 +48,8 @@ export async function check({ lines, goal, outDir, callModel, persona = {} }) {
     stances: record.turns.map((t) => t.stance).join(","),
     offStance: record.summary.offStance,
     actions: turns.map((t) => t.action).filter((a) => a !== "none").join(",") || "없음",
+    cut: `${record.summary.cut}/${turns.length}`,
+    swapped: `${record.summary.swapped}/${turns.length}`,
     repeated: record.turns.filter((t) => t.repeated).length,
     blocked: record.turns.filter((t) => t.blocked).length,
     length: `평균 ${Math.round(lengths.reduce((a, b) => a + b, 0) / (lengths.length || 1))}자 · 최대 ${Math.max(0, ...lengths)}자`,
@@ -73,7 +75,7 @@ async function main() {
     if (!process.argv.includes("--yes")) return console.log("실 키 호출이다. 승인받은 뒤 --yes를 붙여 다시 실행한다.");
     callModel = claudeModel({ key: secretKey(arg("--secret"), arg("--key-var", "CLAUDE_API_KEY")), model: arg("--model", "claude-haiku-5-5") });
   }
-  const persona = { intensity: Number(arg("--intensity", "2")), seed: Number(arg("--seed", "1")) };
+  const persona = { intensity: Number(arg("--intensity", "2")), seed: Number(arg("--seed", "1")), role: arg("--role", "") };
   // 첫 오류(429 포함)에서 멈춘다 — 재시도 없음.
   for (const goal of goals) console.log(JSON.stringify(await check({ lines, goal, outDir, callModel, persona }), null, 1));
 }

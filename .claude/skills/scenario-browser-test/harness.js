@@ -4,7 +4,7 @@
 (() => {
   if (window.__x) return "already";
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const X = (window.__x = { sms: [], net: [], ws: [], out: [], say: [], con: [], log: [], vs: [], sub: [], r429: 0, pause: false });
+  const X = (window.__x = { role: "", sms: [], net: [], ws: [], out: [], say: [], con: [], log: [], vs: [], sub: [], r429: 0, pause: false });
   const emit = (...e) => X.sub.forEach((f) => { try { f(...e); } catch (err) { X.subErr = String(err).slice(0, 120); } });
   const playPage = () => !/\/session\/end|\/report/.test(location.pathname);
 
@@ -110,6 +110,8 @@
       if (key !== last) {
         last = key;
         X.seeSms(v.txt);
+        // 벨 직전 역할 안내(AI 참가자에게 준다). 훈련이 끝나면 비운다.
+        X.role = playPage() ? (v.txt.split("|").find((s) => s.startsWith("이 훈련에서 당신은")) ?? X.role) : "";
         X.log.push({ t: Date.now(), p: location.pathname, times: v.times, txt: v.txt.slice(0, 350), cov: v.covered.slice(0, 120), vs: document.visibilityState[0] });
       }
     } catch (e) { X.visErr = String(e); }

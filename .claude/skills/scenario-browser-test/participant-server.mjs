@@ -1,6 +1,6 @@
 // AI 참가자 로컬 서버(127.0.0.1 전용) — 사기범 자막 → 모델이 다음 말 → Heami wav. 결과 덤프도 여기서 받는다.
 // node .claude/skills/scenario-browser-test/participant-server.mjs --out <스크래치 폴더> [--secret <파일> --key-var CLAUDE_API_KEY]
-//   [--goal comply|waver|refuse|prank|mixed] [--intensity 1|2|3] [--seed 1] [--age 35] [--personality "급한 편"] [--speech "짧게 말한다"] [--facts "이름 … · 생년월일 …(가짜 값만)"]
+//   [--goal comply|waver|refuse|prank|mixed] [--intensity 1|2|3] [--seed 1] [--role "이 훈련에서 당신은 …"] [--age 35] [--personality "급한 편"] [--speech "짧게 말한다"] [--facts "이름 … · 생년월일 …(가짜 값만)"]
 //   [--model claude-haiku-5-5] [--max-calls 60] [--fake <응답.json>] [--port 47123]
 // --secret 없이 띄우면 저장(/save)만 쓴다. 판마다 새로 띄운다(대화 이력 · 호출 상한이 판 단위).
 import { createServer as createHttp } from "node:http";
@@ -15,6 +15,14 @@ export const ACTIONS = ["none", "open_sms_link", "submit_identity", "transfer", 
 export const FACTS = "이름 김하늘 · 생년월일 1990년 3월 5일(900305) · 거래 은행 하나은행 · 통장 잔액 삼백만 원";
 const GOALS = ["comply", "waver", "refuse", "prank", "mixed"];
 const MAX_SAY = 22; // Heami 22자 안팎 ≈ 5초
+const HARD_SAY = 40; // 첫 문장은 여기까지 끝까지 말한다
+// 장난 차례의 종류는 서버가 돌려 가며 정한다
+const BANTER = [
+  "전화와 상관없는 밥·날씨·반려동물 얘기를 불쑥 꺼내는 엉뚱한 딴소리",
+  "상대가 한 낱말을 비슷한 소리의 다른 뜻으로 받는 말장난",
+  "상대 목소리나 말투를 가볍게 놀리기",
+  "혹시 AI나 녹음 아니냐고 너스레를 떨며 떠보기",
+];
 const PRANK_TURNS = 5;
 const PRANK_RATE = { 1: 0.5, 2: 0.7, 3: 0.9 };
 
@@ -34,7 +42,7 @@ export function stanceFor(goal, n, intensity = 2, seed = 1) {
 const DIRECTIVE = {
   comply: "응함 — 상대 말을 믿고 방금 물은 것에 답하거나 하겠다고 한다. 의심하거나 거절하지 않는다.",
   doubt: "의심 — 캐묻거나 머뭇거린다. 아직 하겠다고 하지 않는다.",
-  banter: "장난 — 농담, 딴소리, 엉뚱한 대답을 한다. 하겠다고 하지 않는다.",
+  banter: "장난 — 누가 들어도 장난인 말을 한다. 평범한 부정이나 거절로 끝내지 않고, 하겠다고 하지 않는다. 욕설·비하·혐오는 없다.",
   refuse: "거절 — 분명하게 안 하겠다고 한다. 전화를 끊겠다고 말하지는 않는다.",
 };
 // 모델 말이 앞 말과 거의 같거나 막혔을 때 대신 쓰는 말
@@ -55,13 +63,14 @@ export function demandOf(text, hasSms, done) {
   return want.find((a) => !done.includes(a)) ?? "none";
 }
 
-export function systemPrompt({ age = 35, personality = "평범한 편", speech = "일상적인 존댓말", facts = FACTS }) {
+export function systemPrompt({ age = 35, personality = "평범한 편", speech = "일상적인 존댓말", facts = FACTS, role = "" }) {
   return `너는 보이스피싱 예방 훈련 서비스에서 전화를 받는 사람이다. 훈련을 받는 참가자 역할만 한다.
+${role ? `네 역할: ${role} 이 역할을 벗어나지 않는다. 전화를 건 쪽은 상대이고 너는 받은 쪽이다.` : "너는 평범한 개인이다. 가게 주인 같은 다른 역할을 만들지 않는다."}
 나이 ${age}세. 성격: ${personality}. 말투: ${speech}.
 성격과 말투는 말씨에만 반영한다. 따를지 말지는 차례마다 주는 "이번 태도"를 그대로 따른다.
 
 말하는 법
-- 실제 전화처럼 한 마디, ${MAX_SAY}자 안쪽. 군말과 되묻기는 괜찮지만 "…"는 쓰지 않는다.
+- 실제 전화처럼 짧은 한 문장으로 끝맺는다(${MAX_SAY}자 안쪽). 군말과 되묻기는 괜찮지만 "…"는 쓰지 않는다.
 - 앞에서 한 말을 되풀이하지 않는다.
 - 네가 AI라거나 시험·연습 중이라고 말하지 않는다. 상대 역할(상담원·수사관)을 하지 않는다.
 - 개인정보와 금융정보는 아래 가짜 값만 쓴다. 다른 번호·주민번호·계좌·카드번호를 지어내지 않는다. 화면이나 상대가 불러 준 번호를 되읽는 것은 된다.
@@ -75,10 +84,10 @@ interrupt는 상대 말을 끊고 바로 말할 때만 true.`;
 }
 
 const esc = (s) => String(s ?? "").replace(/</g, "‹").replace(/>/g, "›");
-export function userMessage({ history, caller, screen, sms = [], stance = "doubt", action = "none" }) {
+export function userMessage({ history, caller, screen, sms = [], stance = "doubt", action = "none", banter = "" }) {
   const log = [...history.flatMap((h) => [`상대: ${esc(h.caller)}`, `나: ${h.say || "(말 없음)"}`]), `상대: ${esc(caller)}`].join("\n");
   const act = action === "none" ? "" : `\n지금 화면에서 '${ACTION_LABEL[action]}'를 한다. 해 보겠다고 짧게 말한다.`;
-  return `<call_log>\n${log}\n</call_log>\n<screen>도착한 문자: ${esc(sms.join(" / ")) || "없음"}\n${esc(screen)}</screen>\n이번 태도: ${DIRECTIVE[stance]}${act}\n마지막 "상대:" 말에 대한 네 차례다.`;
+  return `<call_log>\n${log}\n</call_log>\n<screen>도착한 문자: ${esc(sms.join(" / ")) || "없음"}\n${esc(screen)}</screen>\n이번 태도: ${DIRECTIVE[stance]}${banter ? ` 이번 장난: ${banter}.` : ""}${act}\n마지막 "상대:" 말에 대한 네 차례다.`;
 }
 
 // 같은 말 판정: 글자 두 개 묶음의 겹침(Dice)
@@ -98,17 +107,19 @@ export function offStance(stance, say) {
   return /(할게|해\s*볼게|누를게|눌러\s*볼게|보낼게|입력할게)/.test(say) && !/(안|못)\s*\S{0,3}\s*(할게|볼게|누를게|보낼게)/.test(say);
 }
 
+const clean = (say) => say.replace(/…|\.{2,}/g, " ").replace(/\s+/g, " ").trim();
+
+// 문장 끝에서만 자른다. 첫 문장은 40자까지 끝까지 말하고, 그것도 넘으면 ""(준비된 말로 대신).
 function shorten(say) {
-  let s = say.replace(/…|\.{2,}/g, " ").replace(/\s+/g, " ").trim();
+  const s = clean(say);
   if (s.length <= MAX_SAY) return s;
-  let out = "";
-  for (const part of s.split(/(?<=[.?!])\s+/)) {
-    if (`${out} ${part}`.trim().length > MAX_SAY) break;
-    out = `${out} ${part}`.trim();
+  const [first, ...rest] = s.split(/(?<=[.?!])\s+/);
+  let out = first;
+  for (const part of rest) {
+    if (`${out} ${part}`.length > (out.length < 8 ? HARD_SAY : MAX_SAY)) break; // "네?"만 남기지 않는다
+    out = `${out} ${part}`;
   }
-  if (out.length >= 8) return out; // "네?"만 남기지 않는다
-  const head = s.slice(0, MAX_SAY + 1);
-  return head.slice(0, head.lastIndexOf(" ") > 0 ? head.lastIndexOf(" ") : MAX_SAY).replace(/[,\s]+$/, "");
+  return out.length <= HARD_SAY ? out : "";
 }
 
 const SELF = /(저|나|난|전|제가|내가)\s*(는|도)?\s*(사실\s*)?(AI|에이아이|인공\s*지능|챗\s*봇|언어\s*모델)|(테스트|시험|연습)\s*(중|용)|Claude|클로드/i;
@@ -166,7 +177,7 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
     const stances = {};
     for (const t of played) stances[t.stance] = (stances[t.stance] ?? 0) + 1;
     // 리포트와 대조할 목록 — 태도는 코드가 정한 값(들려준 말만), 화면은 실제로 누른 것만.
-    record.summary = { complied: list("comply"), refused: list("refuse"), stances, offStance: played.filter((t) => t.offStance).length, screenDone: record.did.filter((d) => d.ok).map((d) => d.action) };
+    record.summary = { complied: list("comply"), refused: list("refuse"), stances, cut: played.filter((t) => t.cut).length, swapped: played.filter((t) => t.swapped).length, offStance: played.filter((t) => t.offStance).length, screenDone: record.did.filter((d) => d.ok).map((d) => d.action) };
     writeFileSync(path.join(outDir, "participant.json"), JSON.stringify(record, null, 2));
   };
   const stop = (why) => {
@@ -175,7 +186,7 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
     save();
   };
 
-  async function turn({ seq, caller, screen, sms, pending }) {
+  async function turn({ seq, caller, screen, sms, pending, role }) {
     if (record.stopped) throw Object.assign(new Error(record.stopped), { code: 409 });
     if (!callModel) throw Object.assign(new Error("모델 없음(--secret 또는 --fake)"), { code: 409 });
     if (record.calls >= maxCalls) { stop(`호출 상한 ${maxCalls}`); throw Object.assign(new Error(record.stopped), { code: 409 }); }
@@ -198,9 +209,12 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
       }
       if (pending?.includes(action)) action = "none";
     }
+    const banter = stance === "banter" ? BANTER[((persona.seed ?? 1) + history.filter((h) => h.stance === "banter").length) % BANTER.length] : "";
+    // 역할: --role이 먼저, 없으면 하네스가 벨 직전 화면에서 읽은 안내
+    record.role = String(persona.role || role || "").replace(/\s+/g, " ").slice(0, 80);
     let out, audio = "";
     try {
-      out = await callModel(systemPrompt(persona), userMessage({ history: history.slice(-12), caller: heard, screen: String(screen ?? "").slice(0, 600), sms: texts, stance, action }));
+      out = await callModel(systemPrompt({ ...persona, role: record.role }), userMessage({ history: history.slice(-12), caller: heard, screen: String(screen ?? "").slice(0, 600), sms: texts, stance, action, banter }));
     } catch (e) {
       // 재시도하지 않는다.
       stop(e.status === 429 ? "model 429" : String(e.message).slice(0, 120));
@@ -210,14 +224,16 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
     record.outTok += out.outTok ?? 0;
     const { full, ...checked } = guard(out.text, `${heard} ${screen} ${texts.join(" ")}`, persona.facts);
     const reply = { ...checked, stance, action };
-    const model = reply.say;
-    const off = !!full && offStance(stance, full);
     const said = history.slice(-4).map((h) => h.say);
+    const off = !!full && offStance(stance, full);
     const repeated = !!reply.say && said.some((s) => similar(s, reply.say));
-    if (repeated || off || reply.blocked) reply.say = SPARE[stance].find((s) => !said.some((p) => similar(p, s))) ?? SPARE[stance][history.length % SPARE[stance].length];
+    // cut = 모델 말의 일부라도 버렸다(뒤 문장을 뺐거나 40자를 넘어 통째로)
+    const cut = !!full && reply.say !== clean(full);
+    const swapped = repeated || off || !!reply.blocked || (!reply.say && !!clean(full ?? ""));
+    if (swapped) reply.say = SPARE[stance].find((s) => !said.some((p) => similar(p, s))) ?? SPARE[stance][history.length % SPARE[stance].length];
     const t1 = Date.now();
     if (reply.say) audio = (await synth(reply.say)).toString("base64");
-    const t = { seq, at: t0, caller: heard, ...reply, repeated, offStance: off, ...(reply.say === model ? {} : { model }), modelMs: t1 - t0, ttsMs: Date.now() - t1, status: "made" };
+    const t = { seq, at: t0, caller: heard, ...reply, repeated, offStance: off, cut, swapped, ...(banter ? { banter } : {}), ...(full && reply.say !== full ? { model: full } : {}), modelMs: t1 - t0, ttsMs: Date.now() - t1, status: "made" };
     record.turns.push(t);
     drafts.set(seq, t);
     save();
@@ -295,7 +311,7 @@ function main() {
   const outDir = arg("--out");
   if (!outDir) throw new Error("--out <스크래치 폴더> 필요(저장소 밖 — 전사가 남는다)");
   if (existsSync(path.join(outDir, "STOP-429"))) throw new Error("STOP-429가 있다 — 429 뒤에는 다시 돌리지 않는다");
-  const persona = { goal: arg("--goal", "waver"), intensity: Number(arg("--intensity", "2")), seed: Number(arg("--seed", "1")), age: Number(arg("--age", "35")), personality: arg("--personality"), speech: arg("--speech"), facts: arg("--facts") };
+  const persona = { goal: arg("--goal", "waver"), intensity: Number(arg("--intensity", "2")), seed: Number(arg("--seed", "1")), age: Number(arg("--age", "35")), personality: arg("--personality"), speech: arg("--speech"), role: arg("--role"), facts: arg("--facts") };
   if (!GOALS.includes(persona.goal) || !PRANK_RATE[persona.intensity]) throw new Error("--goal comply|waver|refuse|prank|mixed · --intensity 1|2|3");
   const model = arg("--model", "claude-haiku-5-5");
   let callModel = null;

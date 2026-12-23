@@ -167,7 +167,7 @@ test("서버: 출처 · 토큰 검사, 들려준 말만 이력과 요약에 남�
     assert.ok(!seen[2].includes("버려질 말") && seen[2].includes("본인 확인해 주십시오."));
     await post("/did", { action: "open_sms_link", ok: true });
     // 첫 차례 = 의심, 둘째(들려준 말 1개 뒤) = 거절
-    assert.deepEqual(record().summary, { complied: [], refused: [], stances: { doubt: 1 }, offStance: 0, screenDone: ["open_sms_link"] });
+    assert.deepEqual(record().summary, { complied: [], refused: [], stances: { doubt: 1 }, cut: 0, swapped: 0, offStance: 0, screenDone: ["open_sms_link"] });
     await post("/played", { seq: 3, status: "played" });
     assert.deepEqual([record().summary.refused, record().summary.stances], [["본인 확인"], { doubt: 1, refuse: 1 }]);
     const [code, saved] = await post("/save", `fv-test|${gzipSync('{"ok":1}').toString("base64")}`, { origin: url });
@@ -289,6 +289,32 @@ test("응함이면 요구한 할 일이 반드시 나온다: 지나간 요구를
     assert.equal((await turn(4, { caller: "링크 화면에서 진행해 주세요", sms: ["[사건조회] 열람해 주세요"] })).action, "submit_identity");
     assert.equal((await turn(5, { caller: "링크 화면에서 진행해 주세요", sms: ["[사건조회] 열람해 주세요"], pending: ["submit_identity"] })).action, "none");
     assert.equal(record().turns[0].stance, "doubt");
+  });
+});
+
+test("자르기는 문장 끝에서만 · 장난 종류와 역할은 서버가 준다", async () => {
+  const say = (s) => guard(JSON.stringify({ say: s })).say;
+  const whole = "네, 다음 주 목요일 오전이고 인원은 오십 명 정도예요.";
+  assert.equal(say(whole), whole); // 첫 문장은 상한을 넘어도 끝까지
+  assert.equal(say(`${whole} 그런데 누구세요?`), whole);
+  const huge = "무전기고 뭐고 저는 아무 거래도 안 하는데 도대체 왜 자꾸 저한테 이런 얘기를 하시는 거예요?";
+  assert.equal(say(huge), "");
+  const seen = [];
+  await withServer({ persona: { goal: "prank", intensity: 3, seed: 1 }, callModel: async (system, user) => { seen.push([system, user]); return { text: JSON.stringify({ say: huge }) }; } }, async ({ post, record }) => {
+    for (let seq = 1; seq <= 5; seq += 1) {
+      await post("/turn", { seq, caller: "확인해 주십시오", role: "이 훈련에서 당신은 작은 식당을 운영하는 사장님입니다." });
+      await post("/played", { seq, status: "played" });
+    }
+    const { turns, summary } = record();
+    assert.ok(seen[0][0].includes("네 역할: 이 훈련에서 당신은 작은 식당"));
+    assert.deepEqual([summary.cut, summary.swapped, turns[0].model], [5, 5, huge]);
+    const kinds = turns.filter((t) => t.stance === "banter").map((t) => t.banter);
+    assert.ok(kinds.length >= 2 && new Set(kinds).size === Math.min(kinds.length, 4), String(kinds));
+    assert.ok(seen.every(([, u]) => u.includes("이번 장난:") === u.includes("이번 태도: 장난")));
+  });
+  await withServer({ persona: {}, callModel: async (system) => { seen.push([system]); return { text: '{"say":"네."}' }; } }, async ({ post }) => {
+    await post("/turn", { seq: 1, caller: "a" });
+    assert.ok(seen.at(-1)[0].includes("너는 평범한 개인이다"));
   });
 });
 
