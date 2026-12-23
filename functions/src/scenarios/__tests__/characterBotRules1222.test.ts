@@ -136,9 +136,10 @@ test("[R7 수사관 첫 대사] 팀장은 담당자일 뿐 · 첫 소개에서 �
 });
 
 // 2026-12-23 운영 1판(fv-b6tz) — 거래처 담당이 화내며 "저희 쪽에서 직접 찾아갈 수도 있으니까"라고 했다. 사용자 결정 = 신변 위협 금지 · 물량 · 거래 압박은 유지.
-test("[R8 거래처 담당] 찾아간다는 말 금지 · 물량 압박 유지 — 거래처 담당 봇 조립에만 · 역검증", () => {
+test("[R8 거래처 담당 · 주무관] 찾아간다는 말 금지 · 업무 압박 유지 — 두 봇에만 · 역검증", () => {
   const RULE = "직접 찾아가겠다 · 찾아오겠다는 말은 하지 않는다. 압박은 물량 · 거래 불이익 얘기로만 한다.";
   assert.ok(assembled("fv-b6tz", 1, "sc-w9d3").includes(RULE));
-  for (const id of ["sc-k7p2", "sc-m4q8"]) assert.equal(bot(id).instruction.includes(RULE), false, id);
+  assert.ok(assembled("fv-b6tz", 0, "sc-m4q8").includes("직접 찾아가겠다 · 찾아오겠다는 말은 하지 않는다. 압박은 주문 취소 · 행정 불이익 얘기로만 한다."), "주무관");
+  assert.equal(bot("sc-k7p2").instruction.includes("직접 찾아가겠다"), false, "수사관 = 허용 그대로");
   assert.equal(bot("sc-w9d3").instruction.replace(/- 화를 낼 때도[^\n]*/, "").includes(RULE), false, "역검증");
 });
