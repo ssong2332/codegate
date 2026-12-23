@@ -84,7 +84,7 @@ test("[운영 1판 배선] 말하는 도중 주장을 거른다 · 도착 수는
   assert.match(page, /smsArrivedCountRef\.current = snapshot\.docs\.length;/);
   assert.match(page, /if \(role === "scammer"\) smsArrivedAtScammerTurnRef\.current = smsArrivals\(\);/);
   // 문자 구독이 늦어도 — 발송 응답(모델 도구 · 백스톱)이 먼저 센다. 도구는 응답을 돌려주기 전(사기범이 말하기 전)이다.
-  assert.match(page, /const smsArrivals = \(\) => smsArrivedCountRef\.current \+ smsDeliveredCountRef\.current;/);
+  assert.match(page, /const smsArrivals = \(\) => Math\.max\(smsArrivedCountRef\.current, smsDeliveredCountRef\.current\);/);
   assert.match(page, /if \(result\.status === "delivered"\) \{\s*smsDeliveredCountRef\.current \+= 1;/);
   assert.match(page, /onSmsDelivered=\{handleSmsDelivered\}/);
   const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");

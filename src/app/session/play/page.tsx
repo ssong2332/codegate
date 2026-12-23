@@ -748,9 +748,9 @@ export default function SessionCallPage() {
   const smsClaimPurposesRef = useRef<SmsClaimPurpose[]>([]);
   // 2026-12-23 — 도착한 문자 수와, 마지막 사기범 턴 경계 때의 그 수(`claimRefersToJustArrivedSms`).
   const smsArrivedCountRef = useRef(0);
-  // 발송 응답(`delivered` — 모델 도구 · 백스톱)은 문자 구독보다 먼저 올 수 있어 따로 센다. 도착 수 = 둘의 합.
+  // 발송 응답(`delivered` — 모델 도구 · 백스톱)은 문자 구독보다 먼저 올 수 있어 따로 센다. 도착 수 = 둘 중 큰 값(더하면 늦게 온 구독이 같은 문자를 다음 턴에 또 센다).
   const smsDeliveredCountRef = useRef(0);
-  const smsArrivals = () => smsArrivedCountRef.current + smsDeliveredCountRef.current;
+  const smsArrivals = () => Math.max(smsArrivedCountRef.current, smsDeliveredCountRef.current);
   const smsArrivedAtScammerTurnRef = useRef(0);
   // 판정표 T(2026-11-09) — 링크 있는 문자(이체 · 링크 화면)가 이미 도착했는가. 턴 끝 링크 가리킴 판정이 읽는다(아래 `inCallSms` effect가 갱신).
   const linkSmsArrivedRef = useRef(false);
