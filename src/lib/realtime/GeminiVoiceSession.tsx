@@ -51,7 +51,7 @@ import {
   resolveToolCallKind,
   type LiveToolFunctionCall,
 } from "./liveToolResponse";
-import { HANGUP_DRAIN_CAP_MS, HANGUP_FINAL_TURN_CAP_MS, hangupDrainDelayMs } from "@/lib/session/callEnding";
+import { HANGUP_DRAIN_CAP_MS, HANGUP_FINAL_TURN_CAP_MS, dropAfterFinalLine, hangupDrainDelayMs } from "@/lib/session/callEnding";
 import {
   GEMINI_OUTPUT_GAIN,
   LIMITER_INPUT_RANGE,
@@ -841,6 +841,9 @@ export default function GeminiVoiceSession({
     // R2 이후 · 응답 전송 직후에 건다(`toolCall` 처리부).
     // 이번 배치에서 끊기가 승인됐는가 — 응답 전송 직후 R4를 걸지 정하는 1회용 표시(래치 아님 · 래치는 부모 소유).
     let armDrainAfterSend = false;
+    // 2026-12-23 — 승인된 끊기를 부른 대답에 대사가 이미 있었다(그 대사가 끝말 — `silentBeforeHangup`의 반대). 응답 전송 뒤 모델의 새 말을 버린다.
+    let lineSpokenBeforeHangup = false;
+    let finalLineSpoken = false;
     // PR-A2(audit-A R1) — 이번 배치의 `send_prepared_sms`가 받은 서버 결과 신호. 도구 응답 전송 뒤 1회 부모에 넘기고 비운다.
     let confirmResultAfterToolResponse: string | null = null;
     const armHangupDrain = () => {
@@ -925,6 +928,7 @@ export default function GeminiVoiceSession({
         // 클라 항 = 부모 지시 대기 ∨ 같은 배치의 다른 호출. ⛔ 큐의 `toolPending`은 읽지 않는다(자기 자신이 도구 대기 — G555 ⓐ).
         const pendingInstruction =
           handlersRef.current.getPendingInstruction() || endCallBatchHasOtherCalls(batch, liveTools);
+        const spoke = audioSinceBoundary || scammerTextSinceBoundary;
         try {
           const result = await requestScammerHangup({
             sessionId,
@@ -953,6 +957,7 @@ export default function GeminiVoiceSession({
             if (participantState.sentUnder14) handlersRef.current.onScammerHangupAccepted(undefined, true);
             else handlersRef.current.onScammerHangupAccepted(result.legEnd);
             armDrainAfterSend = true;
+            lineSpokenBeforeHangup = spoke;
           }
           // ⭐ 2026-12-11 V5 — give_up이 4행에 막힌 뒤 모델이 말 없이 멈추면 빈 마감이라 침묵 확인이 안 걸린다 → 막힘 응답 시각으로 다시 건다.
           // 2026-12-13 무응답 ① — 4-b · 6행 막힘도 같다(e434a01b 150초 침묵).
@@ -1979,6 +1984,7 @@ export default function GeminiVoiceSession({
         // 마이크를 모두 기다린 뒤에 나가므로 첫 오디오가 출력보다 먼저 오는 일은 대개 없지만, 맥락 주입 등 예외 경로도 이 큐가 받는다.
         const handleLiveMessage = (message: LiveServerMessageLike): void => {
         if (cancelled || transcriptFinalized) return;
+        message = dropAfterFinalLine(message, finalLineSpoken);
 
         // ⭐ §59.10 커밋 A + reviewer Critical #1 수정(G383/G385/G386/G390) — 도구가 실제로
         // 선언되는 세션(SMS 카탈로그 보유 시나리오 대부분 · 확인 무력화 카탈로그 보유 6종의
@@ -2035,6 +2041,12 @@ export default function GeminiVoiceSession({
               if (armDrainAfterSend) {
                 armDrainAfterSend = false;
                 armHangupDrain();
+                if (lineSpokenBeforeHangup) {
+                  // 끝말은 이미 나갔다 — 남은 글을 합성에 넘기고 예약된 소리가 끝나는 대로 끊는다(2026-12-23 "mals").
+                  finalLineSpoken = true;
+                  cloneTts?.endTurn();
+                  beginHangupDrain();
+                }
               }
               // PR-A2(audit-A R1) — 도착 안내(도구 응답)가 나간 **뒤** 결과 신호를 부모에 넘긴다(세션당 1회 판정 · 래치는 부모).
               const confirmText = confirmResultAfterToolResponse;

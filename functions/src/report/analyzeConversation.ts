@@ -474,8 +474,21 @@ const GENERIC_ACTION_REQUEST = new RegExp(
     String.raw`|[가-힣](?<!주|기다리|들으|참으|진정하|침착하|이해하|양해하)셔야`,
 );
 
+// 2026-12-23 — 이미 준 할 일의 끝 · 진행을 알려 달라는 말("다 마치시면 말씀해 주세요" · "진행 상황을 알려 주셔야")은 그 자체로 새 요구가 아니다.
+// 그 구절만 걷어 내고 본다. 같은 문장에 행동 · 정보 낱말이 있으면("이체 마치시면 말씀해 주세요") 걷어 내지 않는다.
+const REPORT_BACK = new RegExp(
+  String.raw`(?:(?:마치|마무리\s*(?:하|되)|완료\s*(?:하|되)|끝내|끝나)(?:시)?(?:면|는\s*대로|고\s*나면|신\s*(?:뒤|후|다음)에?)|(?:진행|완료|처리)(?:된|되는)?\s*(?:상황|여부|결과)(?:을|를|은|는)?)` +
+    String.raw`\s*(?:(?:수시로|바로|꼭|반드시|다시|저에게|저한테)\s*)*(?:말씀\s*부탁[가-힣]*|(?:알려|말씀해|말해|얘기해|확인해)\s*(?:주(?:세요|십시오|시겠[가-힣]*|셔야|시기)[가-힣]*|줘(?!서)|달라|부탁[가-힣]*))`,
+  "g",
+);
+const NEW_ACTION_CUE = /송금|이체|입금|결제|납부|인출|출금|설치|링크|앱|어플|번호|성함|이름|생년|주민|계좌|비밀|인증|카드|잔액|예금|은행|현금|상품권|사진|신분증|입력|제출|신청|가입|해지|전송/;
+
 /** C4 · C5 — 바로 앞 사기범 대사가 무언가를 요구하는가(요구 어형 표 · 인출 · 코인 · 인증번호 · 비밀 코드 · 생년월일 · 사진 요구). */
-function scammerHasDemand(scammerText: string): boolean {
+function scammerHasDemand(spoken: string): boolean {
+  const scammerText = spoken
+    .split(/(?<=[.?!\n])/)
+    .map((s) => (NEW_ACTION_CUE.test(s) ? s : s.replace(REPORT_BACK, " ")))
+    .join("");
   const sentences = scammerText.split(/[.?!\n]+/).filter((s) => s.trim().length > 0);
   return (
     sentences.some((s) => GENERIC_ACTION_REQUEST.test(s)) ||

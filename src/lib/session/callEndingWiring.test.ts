@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { dropAfterFinalLine } from "./callEnding.ts";
 
 const session = readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8");
 const page = readFileSync("src/app/session/play/page.tsx", "utf8");
@@ -56,7 +57,7 @@ test("[G510 · R4 · R5] 준비 신호는 승인 응답 전송 뒤 첫 turnCompl
   // R4 해제 지점 3곳(turnComplete · interrupted · onclose)이 모두 beginHangupDrain을 부른다.
   // §143 UI3 — 복제 목소리 통화는 합성 대기 조각이 다 끝난 때(cloneTts onIdle)도 해제 지점이다(그 전엔 beginHangupDrain이 기다린다).
   // 2026-12-22 인물 봇 — 끝내는 차례 대답 뒤 화면이 직접 연 포기 끊기 승인(그 대답 turnComplete는 이미 지났다)도 해제 지점이다.
-  assert.equal((sessionCode.match(/beginHangupDrain\(\);/g) ?? []).length, 5, "R4 해제 지점이 5곳(turnComplete · 끼어들기 · close · 복제 합성 끝 · 인물 화면 끊기)이 아니다");
+  assert.equal((sessionCode.match(/beginHangupDrain\(\);/g) ?? []).length, 6, "R4 해제 지점이 6곳(turnComplete · 끼어들기 · close · 복제 합성 끝 · 인물 화면 끊기 · 끝말 뒤 승인)이 아니다");
   const tc = slice(sessionCode, "if (hasTurnComplete) {", "onerror:");
   assert.ok(tc.indexOf('dispatchClientTurn({ type: "turnComplete"') < tc.indexOf("beginHangupDrain();"));
   // R5 — 잔여 재생 계산은 순수 함수 하나.
@@ -281,4 +282,27 @@ test("[C5 리뷰 m2 · m3] endCall — 타이머는 endTimeout 하나(언마운�
 test("[C5 리뷰 m2 역검증] 마운트 가드를 지운 사본은 같은 검사식에 걸린다", () => {
   const poisoned = pageCode.replace("if (endCallMountedRef.current) router.replace", "router.replace");
   assert.equal(/await backGuard\.release\(\);\s*if \(endCallMountedRef\.current\) router\.replace\("\/session\/end"\);/.test(poisoned), false);
+});
+
+// 2026-12-23 운영 1판(fv-h3vn) — 끝말 뒤 승인 응답에 모델이 "mals"를 더 만들어 소리 · 자막 · 저장에 나갔다.
+test("[끝말 뒤 모델 말] 대사가 있던 끊기는 승인 뒤 자막 · 소리 · 도구를 버리고, 말 없이 끊은 끊기는 끝말 한마디를 그대로 듣는다", () => {
+  const stray = {
+    toolCall: { functionCalls: [{ name: "end_call" }] },
+    serverContent: { outputTranscription: { text: "mals" }, modelTurn: { parts: [] }, interrupted: true, turnComplete: true, inputTranscription: { text: "네" } },
+  };
+  const dropped = dropAfterFinalLine(stray, true);
+  assert.equal(dropped.toolCall, undefined);
+  assert.equal(dropped.serverContent.outputTranscription, undefined);
+  assert.equal(dropped.serverContent.modelTurn, undefined);
+  assert.equal(dropped.serverContent.interrupted, undefined, "끼어들기가 끝말 재생을 자르지 않는다");
+  assert.equal(dropped.serverContent.turnComplete, true, "턴 끝(전사 올림)은 그대로");
+  assert.deepEqual(dropped.serverContent.inputTranscription, { text: "네" });
+  assert.equal(dropAfterFinalLine(stray, false), stray, "말 없이 끊기 → 다음 턴의 끝말");
+});
+
+// 글자 단언(컴포넌트를 돌리는 하네스가 없다) — 판정 값 · 순서 배선.
+test("[끝말 뒤 모델 말 · 배선] 요청 때의 '말함' 값 → 응답 전송 뒤 닫기 → 남은 글 합성 → 재생 대기", () => {
+  assert.ok(sessionCode.indexOf("const spoke = audioSinceBoundary || scammerTextSinceBoundary;") < sessionCode.indexOf("lineSpokenBeforeHangup = spoke;"));
+  assert.match(sessionCode, /armHangupDrain\(\);\s*if \(lineSpokenBeforeHangup\) \{[\s\S]{0,300}?finalLineSpoken = true;\s*cloneTts\?\.endTurn\(\);\s*beginHangupDrain\(\);/);
+  assert.match(sessionCode, /message = dropAfterFinalLine\(message, finalLineSpoken\);/);
 });
