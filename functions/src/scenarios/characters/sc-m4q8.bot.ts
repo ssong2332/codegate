@@ -46,5 +46,6 @@ const sameStages = (stages: readonly string[]) => stages;
 export const SC_M4Q8_BOT: ScammerBot = {
   characterId: "sc-m4q8",
   instruction,
+  resumeLine: "아, 네, 감사합니다. 그럼 이어서 말씀드릴게요. 지금 통화 괜찮으시죠?",
   calls: { "fv-n7qe#0": sameStages, "fv-w2pk#0": sameStages, "fv-b6tz#0": sameStages },
 };

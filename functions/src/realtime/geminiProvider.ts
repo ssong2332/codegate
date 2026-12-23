@@ -16,7 +16,8 @@ import { GoogleGenAI, Modality, EndSensitivity, StartSensitivity } from "@google
 import { asksIdentityCheck } from "../roleplay/personaAuthority";
 import { isL3Procedural } from "../roleplay/l3Depth";
 import { buildSystemPrompt, liveAngerLinesAllowed, refusalAngerSelected, refusalStaysCalm, scammerStaysCalm } from "../roleplay/promptAssembly";
-import { findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
+import { characterAngerLine, findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
+import { characterResumeLine } from "../scenarios/characters";
 import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
 import { genuineLegOf, legStaysCalm, resolveSessionScenarioPrompt, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
@@ -466,6 +467,8 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       // 2026-12-22 사기범 인물 파일럿 — 행동 값(프롬프트 줄과 같은 해석값 · 같은 초급 · 미성년 문). 정당한 제3자 레그 · 인물 부재 = 필드 0.
       ...(character && !genuineLeg
         ? {
+            scammerResumeLine: characterResumeLine(character.characterId),
+            ...(input.character?.angerArmed === true ? { scammerAngerLine: characterAngerLine(character, input.sessionId) } : {}),
             scammerBehavior: scammerBehaviorWire(
               character,
               input.character?.angerArmed === true,

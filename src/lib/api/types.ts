@@ -205,6 +205,9 @@ export type CreateRealtimeCallResponse = {
   fictionalBankName?: string;
   /** 2026-12-22 사기범 인물 파일럿 — 이 통화 인물의 행동 값(값만). 있으면 화면이 화내는 차례 · 끝내는 차례를 정한다(`stallRecovery.ts` 판정표 C). functions/src/realtime/callTypes.ts와 1:1. */
   scammerBehavior?: { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: "silent_cut" | "thrown_line" | "retreat_line"; prankAngerFirst?: true };
+  /** 2026-12-23 — 인물의 앱 대사(끝 차례를 거둘 때 합성 목소리로 말한다). */
+  scammerResumeLine?: string;
+  scammerAngerLine?: string;
   /** §142 — 다통화 변형이면 이 토큰이 맡은 통화(서버 `relay`가 정한다 · functions/src/realtime/callTypes.ts와 1:1). 부재 = 종전. */
   /** §142 D2 — `entry`: 이 통화가 실제로 열린 방식(서버 `relay.entry`) — `dial`이면 참가자가 건 통화다. */
   callLeg?: { legIndex: number; callerLabel: string; entry?: "dial" | "transfer" | "incoming"; participantContext?: true; minorVoucherLeg?: true };

@@ -28,7 +28,7 @@ export type ScammerBehavior = {
   armedFirstPrankAnger?: true;
 };
 
-import { characterBotCall } from "./characters";
+import { SCAMMER_BOTS, characterBotCall } from "./characters";
 
 export type ScammerCharacter = {
   /** 불투명 id(`sc-` + 4자 — 변형 id 관례). */
@@ -103,6 +103,12 @@ function saltedHash(seed: string, salt: string): number {
 }
 const CHARACTER_SALT = "scammer-character";
 const ANGER_SALT = "scammer-anger";
+
+/** 2026-12-23 — 이 세션의 거절 화 대사(sessionId로 고정 · 재연결해도 같다 · 대사 없는 인물 = undefined). */
+export function characterAngerLine(character: ScammerCharacter, sessionId: string): string | undefined {
+  const lines = SCAMMER_BOTS.find((b) => b.characterId === character.characterId)?.angerLines;
+  return lines?.[saltedHash(sessionId, "scammer-anger-line") % lines.length];
+}
 
 export type SessionCharacters = { characterIds: string[]; angerArmed: boolean };
 

@@ -30,6 +30,12 @@
 // | X4 | 대답이 이미 마감 | 호출부는 그 마감에서 화면 포기 끊기를 이미 요청했다(승인되면 끊김 · 되돌리지 않음 · `cancelEnd`는 false). 문 단독으로는 자막 0 마감 뒤 취소도 다음 대답에서 resume(X2) |
 // | X5 | 끊기 요청(end_call)이 이미 호출부로 갔다 | 유지(U1 — 서버 승인은 되돌리지 못한다) |
 // | X6 | resume 대기 중 빈 마감이 지나가거나 다른 차례를 보냄 | 대기 유지 — 다음 대답을 끊는다(내용이 올 때만 동작 = 침묵 0). 해제 = resume 전송 · 턴 경계 · 초기화 |
+// 2026-12-23 운영 1판 — 지시문으로 못 막은 둘을 코드가 막는다.
+// | # | If(취소 뒤) | Then |
+// |---|---|---|
+// | R1 | 새로 응하지 않는 말(`refusesAgain`) · 앱 끝 차례가 아직 없다 | 모델의 give_up은 서버 없이 거절(`declinesGiveUp`). 대답 마감 · 턴 경계로 풀리지 않는다 · goal · 만 14세 미만 · 침묵 끝내기 신호 뒤는 막지 않는다 |
+// | R2 | 덧붙인 말이 따르는 뜻(`follows`) ∧ 합성 스트림 있음(`appLine`) ∧ 이 연결에서 처음 | 지시 대답의 자막 · 도구를 버리고 앱 대사를 자막 자리에 1번 넣는다(소리 · 저장 · 마이크 · 침묵 확인 = 평소 사기범 대사의 길) |
+// | R3 | 화내는 차례를 앱 대사로 말한다(`sayNext` · 실제 전송 지점에서 무장) | R2와 같은 바꿔치기 · R2의 1회 제한과 무관 |
 // 취소 뒤 다시 거절하면 resume 대답 뒤 턴 경계 판정이 다시 정한다. 대답이 끝내 안 오면 침묵 확인(호출부가 취소 · resume 때 건다 — 뒤따르는 전사 조각이 다시 풀 수 있다).
 
 export const PREEMPT_HOLD_MS = 300;
@@ -54,15 +60,21 @@ export type CharacterPreemptDeps = {
   latched: () => boolean;
   /** 지금 참가자 발화까지의 판정(보낼 차례가 없으면 null). */
   judge: (utterance: string) => PreemptTurn | null;
-  send: (turn: PreemptTurn) => void;
+  send: (turn: PreemptTurn, utterance: string) => void;
   /** 합친 발화로도 끝 차례인가. `committed` = 그 발화가 이미 호출부 이력에 올라 있다(턴 경계에서 연 끝 차례). */
   stillEnds: (utterance: string, committed: boolean) => boolean;
   /** 표시를 되돌리고 안 나간 끝 차례는 뺀다. 끝 차례가 이미 모델에 나갔으면 true. */
   cancelEnd: (committed: boolean) => boolean;
   /** 이미 전달 중인 끝 대답의 예약 재생 · 안 올린 자막을 버린다. */
   cutReply: () => void;
-  /** 끝 지시를 거두고 이어 가라는 차례를 바로 보낸다. */
-  resume: () => void;
+  /** 덧붙인 말이 따르겠다는 뜻인가. */
+  follows: (added: string) => boolean;
+  /** 취소 뒤 새 말이 다시 응하지 않는 말인가. */
+  refusesAgain: (words: string) => boolean;
+  /** 앱이 대신 말할 대사 · 말할 길(합성 스트림)이 없으면 null. */
+  appLine: () => string | null;
+  /** 끝 지시를 거두고 차례를 바로 보낸다 — `line`이 있으면 "그대로 말하라", 없으면 이어 가라. */
+  resume: (line: string | null) => void;
   declineTools: (calls: PreemptToolCall[]) => void;
 };
 
@@ -82,7 +94,13 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
   let ownTurn = false;
   type PendingEnd = { committed: boolean; base: string; since: string; replying: boolean; requested: boolean };
   let pendingEnd: PendingEnd | null = null;
-  let revoked = false;
+  /** R1 — 취소 뒤 새 말(이번 발화분). null = 막는 중이 아니다. */
+  let heldWords: string | null = null;
+  /** R2 — 취소를 만든 덧붙인 말 · 다음 대답에 넣을 대사 · 지금 바꿔치기 중 · 이미 썼다. */
+  let added = "";
+  let say: string | null = null;
+  let swapping = false;
+  let lineUsed = false;
   /** X2 — 취소한 끝 대답의 첫 신호를 기다린다. */
   let cutNext = false;
 
@@ -132,11 +150,38 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     cutNext = false;
     phase = "discarding";
     ownTurn = true;
-    deps.resume();
+    say = !lineUsed && deps.follows(added) ? deps.appLine() : null;
+    if (say !== null) lineUsed = true;
+    deps.resume(say);
+  };
+  const swap = (m: PreemptMessage) => {
+    if (say !== null) {
+      // 대답이 빈 마감이어도 대사는 넣는다(침묵 0). 그 밖의 신호(취소 통보 등)는 그대로.
+      if (!hasContent(m) && !m.serverContent?.turnComplete) return forward(m);
+      forward({ serverContent: { outputTranscription: { text: say } } });
+      say = null;
+      swapping = true;
+    }
+    const calls = m.toolCall?.functionCalls ?? [];
+    if (calls.length > 0) deps.declineTools(calls);
+    if (m.serverContent?.turnComplete || m.serverContent?.interrupted) swapping = false;
+    const rest = { ...m.serverContent };
+    delete rest.outputTranscription; // 모델 자막은 버린다 — 소리 조각 · 마감은 턴 진행 판정에 필요하다
+    if (Object.keys(rest).length > 0) forward({ serverContent: rest });
+  };
+  /** 참가자 새 말 — R1 해제 · 아직 안 넣은 대사 거두기. */
+  const noteAfterCancel = (text: string) => {
+    if (heldWords === null) return;
+    added += text;
+    heldWords += text;
+    if (!deps.refusesAgain(heldWords)) return;
+    heldWords = null;
+    say = null;
   };
   const route = (m: PreemptMessage) => {
     if (phase === "closing" && (hasAudio(m) || hasTool(m))) phase = "idle"; // P5 — 지시 대답 시작
     if (phase === "discarding" || phase === "closing") return discard(m);
+    if (say !== null || swapping) return swap(m);
     if (cutNext && hasContent(m) && !deps.latched()) {
       resume(); // X2
       return discard(m);
@@ -163,11 +208,13 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     }
     clearHold();
     delivered = true;
-    revoked = false;
-    if (turn === "end") pendingEnd = { committed: false, base: utterance, since: "", replying: false, requested: false };
+    if (turn === "end") {
+      heldWords = null;
+      pendingEnd = { committed: false, base: utterance, since: "", replying: false, requested: false };
+    }
     phase = "discarding";
     ownTurn = true;
-    deps.send(turn);
+    deps.send(turn, utterance);
     const queued = held;
     held = [];
     queued.forEach(route);
@@ -176,17 +223,19 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
   const onInput = (text: string) => {
     if (!text.trim()) return;
     utterance += text;
+    noteAfterCancel(text);
     if (phase === "held") return judgeHeld();
     if (!pendingEnd || pendingEnd.requested || deps.latched()) return; // U1 · X5
     pendingEnd.since += text;
     if (BACKCHANNEL_ONLY.test(pendingEnd.since)) return; // U2
     const merged = pendingEnd.committed ? `${pendingEnd.base} ${utterance}` : utterance;
     if (deps.stillEnds(merged, pendingEnd.committed)) return; // U3
-    const { committed, replying } = pendingEnd; // U4
+    const { committed, replying, since: pendingSince } = pendingEnd; // U4
     pendingEnd = null;
     utterance = merged;
     delivered = false;
-    revoked = true;
+    added = pendingSince;
+    heldWords = "";
     ownTurn = false;
     if (!deps.cancelEnd(committed)) return; // X1
     if (!replying) {
@@ -216,12 +265,18 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     /** 타이핑 전송도 참가자 발화다. */
     typed(text: string) {
       utterance += text;
+      noteAfterCancel(text);
     },
     clientTurnSent() {
       ownTurn = true;
     },
+    /** R3 — 다음 대답의 자막 · 도구를 버리고 이 대사를 넣는다. */
+    sayNext(line: string) {
+      say = line;
+    },
     /** 턴 경계가 연 끝 차례(안전망) — 같은 취소 규칙을 쓴다. */
     endStarted(base: string) {
+      heldWords = null;
       pendingEnd = { committed: true, base, since: "", replying: false, requested: false };
     },
     /** 비어 있지 않은 사기범 턴 경계 — 이 발화를 호출부 이력으로 넘긴다. */
@@ -230,11 +285,12 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
       utterance = "";
       delivered = false;
       pendingEnd = null;
-      revoked = false;
+      if (heldWords !== null) heldWords = ""; // R1 — 막는 것은 유지 · 발화만 새로
       cutNext = false;
       return taken;
     },
-    endRevoked: () => revoked,
+    declinesGiveUp: (reason: string | undefined, ctx: { under14: boolean; silent: boolean }) =>
+      reason === "give_up" && heldWords !== null && !ctx.under14 && !ctx.silent,
     busy: () => phase === "held" || phase === "discarding" || phase === "closing",
     /** 재연결 · 통화 종료 — 붙잡은 것은 다음 연결로 넘기지 않는다. */
     reset() {
@@ -248,7 +304,10 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
       delivered = false;
       ownTurn = false;
       pendingEnd = null;
-      revoked = false;
+      heldWords = null; // 새 연결의 모델에는 거둔 끝 지시가 없다
+      added = "";
+      say = null;
+      swapping = false;
       cutNext = false;
     },
   };

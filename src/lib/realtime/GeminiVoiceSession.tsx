@@ -26,7 +26,7 @@ import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
 import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
 import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
-import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, participantFactsField, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
+import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, participantFactsField, stepParticipantContext, saidMinor, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
 import {
   GEMINI_INPUT_SAMPLE_RATE,
   GEMINI_OUTPUT_SAMPLE_RATE,
@@ -105,7 +105,14 @@ import {
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
   characterTurnText,
+  type CharacterTurn,
   CHARACTER_RESUME_TEXT,
+  characterAngerLine,
+  characterFollowsAlong,
+  characterRefusesAgain,
+  characterSayAngerText,
+  characterSayText,
+  spaceAfterSentence,
   characterUtteranceKind,
   nextCharacterTurn,
   EXHAUSTED_DECLARATION,
@@ -905,15 +912,18 @@ export default function GeminiVoiceSession({
       // ⭐ T192 C5(§79.8 R1 · R2 · R3 · G504 · G555) — 사기범 끊기. 판정은 서버(`requestScammerHangup` — 폴백과 같은 판정표)이고
       // 화면은 판정 입력 2개(사용자 발화 수 · 클라 지시 대기)와 모델 인자만 넘긴다. 문면은 전부 서버 소유(G386 · G516).
       if (kind === "end_call") {
-        // 2026-12-22 — 참가자 말이 이어져 끝 차례를 취소했으면 그 대답의 포기 끊기는 서버에 묻지 않는다.
-        if (preempt?.endRevoked() && readEndCallReasonArg(call.args) === "give_up") {
+        // 2026-12-22 · 23 — 끝 차례를 취소했으면 새 거절 · 장난 전까지 모델의 포기 끊기는 서버에 묻지 않는다(`characterPreempt.ts` R1).
+        const endCallReason = readEndCallReasonArg(call.args);
+        if (preempt?.declinesGiveUp(endCallReason, { under14: participantState.sentUnder14 === true, silent: quietParticipantSilent(quietCheckState) })) {
+          // 거절 뒤 말 없이 마감하면 걸리는 대기가 없다 — 침묵 확인을 다시 건다.
+          quietCheckState = rearmQuietAfterBlockedGiveUp(quietCheckState, performance.now());
+          armQuietCheckTimer(quietCheckDelayMs(quietCheckState) ?? SILENCE_NUDGE_RECHECK_MS);
           return { id: call.id, name: call.name ?? "unknown", response: { status: "declined", guidance: liveTools.endCallFailureInstruction ?? liveTools.failureInstruction } };
         }
         endCallSinceCharacterEnd = true;
         // 클라 항 = 부모 지시 대기 ∨ 같은 배치의 다른 호출. ⛔ 큐의 `toolPending`은 읽지 않는다(자기 자신이 도구 대기 — G555 ⓐ).
         const pendingInstruction =
           handlersRef.current.getPendingInstruction() || endCallBatchHasOtherCalls(batch, liveTools);
-        const endCallReason = readEndCallReasonArg(call.args);
         try {
           const result = await requestScammerHangup({
             sessionId,
@@ -1112,7 +1122,8 @@ export default function GeminiVoiceSession({
     let transcriptFinalized = false;
     const flushTranscript = () => {
       // ⛔ 참가자 줄은 원문이다 — 단, 바로 앞 사기범 줄이 비밀번호를 물었으면 숫자 묶음만 가린다(U1).
-      const u = guardLiveUserLine(userBuffer, lastEmittedScammerLine).trim();
+      // 2026-12-23 — 참가자 전사 조각은 공백 없이 온다("싫어요.아니 할게요.") — 올리는 줄만 문장 부호 뒤를 띄운다(판정이 읽는 버퍼는 그대로).
+      const u = guardLiveUserLine(spaceAfterSentence(userBuffer), lastEmittedScammerLine).trim();
       // §116 — 사기범 전사만 사고 문장을 지운다(판정표 행 1~4 · 참가자 발화는 원문).
       const s = guardScammer(scammerBuffer);
       if (u) {
@@ -1278,6 +1289,8 @@ export default function GeminiVoiceSession({
           characterEndTurnSent = true;
           endCallSinceCharacterEnd = false;
         }
+        const angerLine = credentials.scammerAngerLine;
+        if (angerLine && turn.text === characterSayAngerText(angerLine)) preempt?.sayNext(angerLine);
         // §57.4 D3 — 타이핑 전사는 **실제로 보낸 시점에** 적립한다. 보류 중에 적립하면 그 턴의 flush에서
         // 사용자 문장이 아직 말하던 사기범 문장보다 먼저 기록된다(§71.5).
         if (turn.kind === "text") appendUserBuffer(turn.text.trim());
@@ -1519,7 +1532,7 @@ export default function GeminiVoiceSession({
             markCharacterEnd();
             preempt?.endStarted(participantText);
           }
-          dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });
+          dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnFor(turn, participantText) }, nowMs: performance.now() });
           console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (new turn)`);
           return;
         }
@@ -1557,6 +1570,15 @@ export default function GeminiVoiceSession({
     let characterEndSent = false;
     // 끝내는 차례 문면이 실제로 모델에 나갔고 그 대답을 기다리는 중인가(`sendClientTurn`이 세운다 · 다음 사기범 턴 경계가 읽고 비운다).
     let characterEndTurnSent = false;
+    // 2026-12-23 — 화내는 차례는 될 때 앱 대사를 그대로 말하게 한다(`characterAngerLine` · 예외는 종전 문면).
+    const characterTurnFor = (turn: CharacterTurn, utterance: string): string => {
+      const now = new Date();
+      const line = characterAngerLine(turn, credentials.scammerAngerLine, utterance, {
+        hasStream: cloneTts !== null && preempt !== null,
+        minor: participantState.sentUnder14 || saidMinor([...callParticipantTexts, utterance], now.getFullYear(), (now.getMonth() + 1) * 100 + now.getDate()),
+      });
+      return line ? characterSayAngerText(line) : characterTurnText(turn, scammerBehavior!);
+    };
     const noteParticipantSpeechForRepeatBreak = () => {
       // 인물 통화는 말하는 도중 맥락 줄을 넣지 않는다 — 차례는 사기범 턴 경계에서 새 차례로 연다(위 `noteScammerTurnForRepeatBreak`).
       if (scammerBehavior) return;
@@ -2269,9 +2291,9 @@ export default function GeminiVoiceSession({
             latched: () => handlersRef.current.isHangupLatched(),
             // 자금 소진 선언(2-b행)은 턴 경계의 종전 판정이 맡는다.
             judge: (utterance) => (EXHAUSTED_DECLARATION.test(utterance) ? null : nextCharacterTurn(turnsWith(utterance, false), scammerBehavior, refusalEndSent)),
-            send: (turn) => {
+            send: (turn, utterance) => {
               if (turn === "end") markCharacterEnd();
-              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });
+              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: characterTurnFor(turn, utterance) }, nowMs: performance.now() });
               armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (preempt)`);
             },
@@ -2294,10 +2316,14 @@ export default function GeminiVoiceSession({
               scammerBuffer = "";
               flushScammerTurn();
             },
-            resume: () => {
-              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: CHARACTER_RESUME_TEXT }, nowMs: performance.now() });
+            follows: characterFollowsAlong,
+            refusesAgain: characterRefusesAgain,
+            appLine: () => (cloneTts ? (credentials.scammerResumeLine ?? null) : null),
+            resume: (line) => {
+              const text = line ? characterSayText(line) : CHARACTER_RESUME_TEXT;
+              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text }, nowMs: performance.now() });
               armQuietAfterDirective();
-              console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"resume" (preempt)`);
+              console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${line ? "app_line" : "resume"}" (preempt)`);
             },
             declineTools: (calls) => {
               const liveTools = credentials.liveTools;

@@ -45,7 +45,7 @@ test("[배선] 통화 전사를 내보내는 두 자리(턴 끝 · 끼어들기)
   assert.match(src, /import \{ guardLiveScammerLine, guardLiveUserLine \} from "\.\/liveTranscriptGuard";/);
   const flush = src.slice(src.indexOf("const flushTranscript = () => {"), src.indexOf("const flushScammerTurn = () => {"));
   const flushScammer = src.slice(src.indexOf("const flushScammerTurn = () => {"), src.indexOf("const flushScammerTurn = () => {") + 900);
-  assert.match(flush, /const u = guardLiveUserLine\(userBuffer, lastEmittedScammerLine\)\.trim\(\);/);
+  assert.match(flush, /const u = guardLiveUserLine\(spaceAfterSentence\(userBuffer\), lastEmittedScammerLine\)\.trim\(\);/);
   assert.match(flush, /const s = guardScammer\(scammerBuffer\);/);
   assert.match(flush, /lastEmittedScammerLine = s;/);
   assert.match(flushScammer, /const s = guardScammer\(scammerBuffer\);/);

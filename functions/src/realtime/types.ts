@@ -164,6 +164,10 @@ export type RealtimeCallCredentials = {
   speechTts?: { url: string; token: string; sampleRate: number };
   /** 2026-12-22 사기범 인물 파일럿 — 인물 행동 값(값만 · 인물 문면 0). 인물 있는 Gemini 통화만. 클라 판정표 C(`stallRecovery.ts` `decideCharacterTurn`)의 입력. */
   scammerBehavior?: ScammerBehaviorWire;
+  /** 2026-12-23 — 인물 봇의 앱 대사(클라가 끝 차례를 거둘 때 합성 목소리로 말한다). */
+  scammerResumeLine?: string;
+  /** 2026-12-23 — 거절에 화낼 때 앱이 대신 말하는 대사(세션마다 하나 · 화내기 세션만). */
+  scammerAngerLine?: string;
 };
 
 export interface RealtimeVoiceProvider {
