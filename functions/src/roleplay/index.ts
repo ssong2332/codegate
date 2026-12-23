@@ -765,7 +765,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     const screenFacts: ScreenFact[] = [];
     if (screenApplies && (smsDelivered.some((d) => d.fakeLandingId !== undefined) || storedHistory.some((m) => (m.attachments ?? []).length > 0))) {
       const records = await loadMockRecords();
-      screenFacts.push(...inCallScreenFacts(session.scenarioId, smsDelivered, records), ...messengerScreenFacts(session.scenarioId, storedHistory, records));
+      screenFacts.push(...inCallScreenFacts(session.scenarioId, smsDelivered, records, session), ...messengerScreenFacts(session.scenarioId, storedHistory, records));
     }
     const screenPlan = planScreenAction({ applies: screenApplies, facts: screenFacts, currentUserText: maskedUserText });
     if (screenPlan) {

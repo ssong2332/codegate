@@ -31,6 +31,8 @@ import { isCompletionClaim } from "../inCallSms/confirmResult";
 import { USER_TRANSFER_REPORT } from "./actionAcknowledgement";
 import { sessionReachableLandingIds } from "../scenarios/reachability";
 import { HOSTILE_PARTICIPANT, participantPrankStreak } from "./repeatBreak";
+import { currentLegIndex, type RelayState } from "../callLegs/legPlan";
+import { findFlowVariant } from "../scenarios/flowVariants";
 
 /** #192 조립 바이트 고정 변형(챌린지 고급) — 이 판정의 지시 · 규칙 · 보류를 모두 받지 않는다(바뀌면 해시 기준값이 깨진다 · 보고 대상). */
 export const SCREEN_ACTION_EXEMPT_VARIANTS: readonly string[] = ["fv-akj5", "fv-6s5p"];
@@ -72,12 +74,18 @@ export function screenKindOf(scenarioId: string, landingId: string): ScreenKind 
 /** `mockScreens/{landingId}` 문서에서 판정에 쓰는 필드만. `amountComparison` = N1 메신저 이체 화면 제출의 비교 결과(부재 = 모름). */
 export type MockScreenRecord = { landingId: string; consented: boolean; submitted: boolean; amountComparison?: AmountComparison; shortfallUncoverable?: true };
 
-/** 통화 중 문자 표면의 화면 사실(도착 순서). */
+/**
+ * 통화 중 문자 표면의 화면 사실(도착 순서). 다통화 변형에서 **다른 통화의 문자**가 연 화면은 마침 여부만 남기고 보낸 시점을 뺀다
+ * (시점을 모르면 재촉 · 포기 대상이 아니다 — 2026-12-24 통화 2가 통화 1의 미제출 횟수를 이어받아 첫 용건 뒤 바로 끊었다). 같은 통화의 재연결은 같은 번호라 이어 센다.
+ */
 export function inCallScreenFacts(
   scenarioId: string,
   delivered: readonly DeliveredSmsRecord[],
   mockScreens: readonly MockScreenRecord[],
+  call?: { flowVariantId?: string; relay?: RelayState },
 ): ScreenFact[] {
+  const variant = findFlowVariant(call?.flowVariantId);
+  const otherCallSms = new Set(variant?.multiCall ? variant.sms.filter((s) => (s.leg ?? 0) !== currentLegIndex(variant, call?.relay)).map((s) => s.smsId) : []);
   const consented = new Set(mockScreens.filter((m) => m.consented).map((m) => m.landingId));
   const facts: ScreenFact[] = [];
   for (const record of delivered) {
@@ -88,7 +96,7 @@ export function inCallScreenFacts(
       landingId: record.fakeLandingId,
       kind,
       done: kind === "install" ? consented.has(record.fakeLandingId) : record.landingSubmitted === true,
-      ...(record.userTurnsAtArrival !== undefined ? { offeredAtUserTurns: record.userTurnsAtArrival } : {}),
+      ...(record.userTurnsAtArrival !== undefined && !otherCallSms.has(record.smsId) ? { offeredAtUserTurns: record.userTurnsAtArrival } : {}),
       ...(record.landingAmountComparison ? { amount: record.landingAmountComparison } : {}),
       ...(record.landingShortfallUncoverable ? { uncoverable: true as const } : {}),
     });

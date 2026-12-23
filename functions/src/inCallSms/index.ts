@@ -341,7 +341,7 @@ export const deliverInCallSms = onCall<
     const rawScreenStatus = holdApplies
       ? buildLiveScreenStatusInstruction(
           true,
-          inCallScreenFacts(session.scenarioId, deliveredNow, mockRecords),
+          inCallScreenFacts(session.scenarioId, deliveredNow, mockRecords, session),
           userTurns,
           notYetSentSmsLabels(session.scenarioId, declared, deliveredNow),
           // 2026-12-04 X2 — 참가자가 화면을 진행 중이면 포기 재촉 문장 대신 기다림.
