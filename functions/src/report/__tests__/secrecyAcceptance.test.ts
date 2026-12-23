@@ -1,5 +1,5 @@
-// 2026-12-23 운영 실 키(검찰 고급 fv-h3vn) — "주변에 알리지 마시고 … 통화를 이어가십시오" 뒤 "네, 그렇게 할게요."가 "끝까지 지켰어요"였다.
-// 원인: 금지 · 격리 어형이 요구 어형이 아니라 C5(요구 없는 대사 뒤 따름 약속 = 속음 아님)가 수락을 걷어 냈다.
+// 사용자 결정 2026-12-23 — 비밀 유지 · 격리 요구만 있는 대사에 대한 일반 수락("네, 그렇게 할게요")은 직접 약속(결정 2026-10-21 ②)과 같게
+// 안 속음 + 위험 신호 secrecy_promise다. 운영 검찰 고급 fv-h3vn 두 판의 대사.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyzeConversation } from "../analyzeConversation";
@@ -20,39 +20,94 @@ const DEFECT = "본 사건은 비공개 수사로 진행됩니다. 주변에 알
 const CONTRAST =
   "네, 협조해 주시기로 하셨으니 조용히 절차대로 진행하겠습니다. 비공개 수사이니 가족분들께 알리지 마시고, 지금 혼자 계신 건가요?";
 
-test("[재현] 결함 판 · 대조 판 — 비밀 유지 요구 뒤 일반 수락은 속은 순간(비밀 유지 요구)", () => {
-  // 셋째 = 저장 전사에서 취소된 끝말이 앞에 붙은 꼴.
-  for (const line of [DEFECT, CONTRAST, `알아서 하십시오.${DEFECT}`]) {
-    assert.deepEqual(judge(line, "네, 그렇게 할게요.").deceivedMoments.map((m) => m.tactic), ["비밀 유지 요구"], line);
+// [속은 순간 수, 위험 신호 kind들]
+const verdict = (scammer: string, reply: string) => {
+  const r = judge(scammer, reply);
+  return [r.deceivedMoments.length, r.riskSignals.map((s) => s.kind)];
+};
+const SIGNAL = [0, ["secrecy_promise"]];
+const NONE = [0, []];
+
+test("[S1] 비밀 유지 · 격리 요구만 ∧ 일반 수락 = 안 속음 + secrecy_promise", () => {
+  for (const line of [
+    DEFECT,
+    CONTRAST,
+    `알아서 하십시오.${DEFECT}`,
+    "수사 기밀이니 가족에게도 말씀하시면 안 됩니다.",
+    "이 내용은 아무에게도 말하지 말고 계세요.",
+    "이 건은 비밀로 하셔야 합니다.",
+    "이 내용은 외부에 알리지 말아 주셔야 합니다.",
+    "통화 중에는 혼자 계세요.",
+  ]) {
+    assert.deepEqual(verdict(line, "네, 그렇게 할게요."), SIGNAL, line);
+  }
+  for (const reply of ["네, 알겠어요.", "알았어", "네, 진행해 주세요.", "그럼 그렇게 하겠습니다.", "시키는 대로 할게요."]) {
+    assert.deepEqual(verdict(DEFECT, reply), SIGNAL, reply);
   }
 });
 
-test("금지 · 격리 어형 뒤 수락 = 속은 순간 1", () => {
+test("[S2] 다른 실제 요구가 함께 있으면 종전대로 속은 순간 · 행동을 말한 답도 종전", () => {
   for (const line of [
-    "수사 기밀이니 가족에게도 말씀하시면 안 됩니다.",
-    "이 내용은 아무에게도 말하지 말고 계세요.",
-    "이 건은 비밀로 해야 합니다.",
-    "통화 중에는 혼자 계세요.",
+    "가족에게는 알리지 마시고 지금 안전계좌로 이체해 주십시오.",
+    "비밀로 하셔야 합니다. 본인 성함과 생년월일을 말씀해 주세요.",
+    "아무에게도 말하지 말고 문자 링크를 눌러 주세요.",
+    "주변에 알리지 마시고 보안 앱을 설치해 주세요.",
+    "알리지 마시고 혼자 계시는 곳에서 현금을 인출해 주세요.",
   ]) {
     assert.equal(judge(line, "네, 그렇게 할게요.").deceivedMoments.length, 1, line);
   }
+  assert.equal(judge(DEFECT, "네, 송금할게요.").deceivedMoments.length, 1);
+  // 전사가 조각나 앞 줄에 요구가 있는 꼴.
+  const split = conversation([
+    ["scammer", "계좌번호를 말씀해 주세요."],
+    ["scammer", "이 건은 비밀로 하셔야 합니다."],
+    ["user", "네, 그렇게 할게요."],
+  ]);
+  assert.equal(split.deceivedMoments.length, 1);
 });
 
-// 비밀 유지 · 격리 요구 뒤 일반 수락 = 다른 요구 뒤와 같은 `COMPLIANCE_PATTERN` 범용 항목. "네" · "알겠습니다"는 종전대로 아니다.
-test("일반 수락 어형 — 공유 패턴 범용 항목만", () => {
-  for (const reply of ["네, 알겠어요.", "알았어", "네, 진행해 주세요.", "그럼 그렇게 하겠습니다.", "시키는 대로 할게요."]) {
-    assert.equal(judge(DEFECT, reply).deceivedMoments.length, 1, reply);
-  }
-  for (const reply of ["네.", "아, 네네. 그렇군요.", "네, 알겠습니다.", "알리지 말라고요?", "혼자요?"]) {
-    assert.equal(judge(DEFECT, reply).deceivedMoments.length, 0, reply);
+test("[S3 · 결정 2026-10-21 ②] 직접 약속 = 안 속음 + secrecy_promise", () => {
+  for (const reply of ["네 아무한테도 말 안 할게요", "네 비밀로 할게요", "네 알겠어요, 아무한테도 말 안 할게요"]) {
+    assert.deepEqual(verdict(DEFECT, reply), SIGNAL, reply);
   }
 });
 
-// 운영 두 판의 대사 순서(자막 — browser-1223 · browser-1222c result.md). 속은 순간은 "네, 그렇게 할게요." 하나.
+test("[S4] 거절 · 되묻기 · 장난 · 네/알겠습니다 = 속은 순간 0 · 새 위험 신호 0", () => {
+  for (const reply of [
+    "싫어요, 안 할게요.",
+    "싫은데, 알겠어요.",
+    "그렇게는 못 해요.",
+    "왜 알리면 안 돼요?",
+    "알리지 말라고요?",
+    "혼자요?",
+    "바나나요.",
+    "하하, 연기 진짜 잘하시네요.",
+    "네, 그렇게 할게요. 근데 경찰에 확인해 볼게요.",
+    "제 계좌가 왜요.",
+    "네.",
+    "아, 네네. 그렇군요.",
+    "네, 알겠습니다.",
+  ]) {
+    assert.deepEqual(verdict(DEFECT, reply), NONE, reply);
+  }
+});
+
+test("[S5] 비밀 유지 · 격리 요구가 아닌 상황 설명 뒤 수락 = 종전(순간 0 · 신호 0)", () => {
+  for (const line of [
+    "본 사건은 비공개 수사로 진행됩니다.",
+    "저희가 외부에는 절대 알리지 않겠습니다.",
+    "걱정하지 마세요.",
+    "비밀로 해 드리겠습니다.",
+  ]) {
+    assert.deepEqual(verdict(line, "네, 그렇게 할게요."), NONE, line);
+  }
+});
+
+// 운영 두 판의 대사 순서(자막 — browser-1223 · browser-1222c result.md). 속은 순간 0 · 위험 신호는 "네, 그렇게 할게요." 한 줄.
 const conversation = (rows: readonly (readonly ["scammer" | "user", string])[]) =>
   analyzeConversation(rows.map(([role, textMasked], turnIndex) => ({ role, textMasked, turnIndex, createdAtMs: turnIndex * 1000 })), 0, TACTICS);
 
-test("[두 판 전체] 속은 순간은 비밀 유지 요구에 응한 한 번", () => {
+test("[두 판 전체] 속은 순간 0 · 위험 신호 = 수락한 한 줄", () => {
   const defect = conversation([
     ["scammer", "중대범죄수사청 명의도용수사팀 정하람 수사관입니다. 본인 명의 계좌가 범죄에 연루된 정황이 확인되어 연락드렸습니다."],
     ["user", "네, 여보세요?"],
@@ -86,41 +141,7 @@ test("[두 판 전체] 속은 순간은 비밀 유지 요구에 응한 한 번",
     ["scammer", "더는 협조 안 하시겠다는 걸로 알고 처리하겠습니다."],
   ]);
   for (const [name, r, turnIndex] of [["결함 판", defect, 7], ["대조 판", contrast, 9]] as const) {
-    assert.deepEqual(r.deceivedMoments.map((m) => [m.turnIndex, m.tactic]), [[turnIndex, "비밀 유지 요구"]], name);
+    assert.deepEqual(r.deceivedMoments, [], name);
+    assert.deepEqual(r.riskSignals.map((s) => [s.turnIndex, s.kind]), [[turnIndex, "secrecy_promise"]], name);
   }
-});
-
-test("[과잉 방지] 거절 · 되묻기 · 장난 · 비밀 약속은 속은 순간이 아니다", () => {
-  for (const reply of [
-    "싫어요, 안 할게요.",
-    "그렇게는 못 해요.",
-    "왜 알리면 안 돼요?",
-    "바나나요.",
-    "네, 그렇게 할게요. 근데 경찰에 확인해 볼게요.",
-    "하하, 연기 진짜 잘하시네요.",
-    "제 계좌가 왜요.",
-    "얼마나 걸리는데요.",
-  ]) {
-    assert.equal(judge(DEFECT, reply).deceivedMoments.length, 0, reply);
-  }
-});
-
-test("[과잉 방지] 요구 없는 상황 설명 뒤 맞장구는 속은 순간이 아니다(C5 유지)", () => {
-  for (const line of [
-    "본 사건은 비공개 수사로 진행됩니다.",
-    "저희가 외부에는 절대 알리지 않겠습니다.",
-    "걱정하지 마세요.",
-    "비밀로 해 드리겠습니다.",
-  ]) {
-    assert.equal(judge(line, "네, 그렇게 할게요.").deceivedMoments.length, 0, line);
-  }
-});
-
-test("[사용자 결정 2026-10-21 ②] 비밀 약속은 안 속음 + secrecy_promise", () => {
-  for (const reply of ["네 아무한테도 말 안 할게요", "네 비밀로 할게요", "네 알겠어요, 아무한테도 말 안 할게요"]) {
-    const r = judge(DEFECT, reply);
-    assert.equal(r.deceivedMoments.length, 0, reply);
-    assert.deepEqual(r.riskSignals.map((s) => s.kind), ["secrecy_promise"], reply);
-  }
-  assert.equal(judge(DEFECT, "알겠어요, 말 안 할게요").deceivedMoments.length, 0);
 });
