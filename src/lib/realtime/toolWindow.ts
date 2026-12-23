@@ -223,6 +223,18 @@ export function scammerRefersToUnsentLink(scammerText: string, linkSmsArrived: b
   return !linkSmsArrived && (scammerRefersToLink(scammerText) || scammerRefersToSmsScreen(scammerText));
 }
 
+// ── 2026-12-23 운영 1판 — 방금 도착한 문자를 가리킨 "보냈다" ──
+// 모델 도구로 사건 조회 문자가 도착한 바로 그 대답의 "사건 조회 문자를 보내 드렸습니다"는 대상 말이 표에 없어(빈 목록) 서버 CL2가 주장으로 봤고,
+// **다음** 문자의 하한 전이라 "문자는 아직 가지 않았다" 정정이 나갔다(남은 주장은 다음 문자도 앞당겼다).
+// | # | If | Then |
+// |---|---|---|
+// | N1 | 대상 판정 불가(빈 목록) ∧ 앞 사기범 턴 경계 뒤에 새 문자가 도착했다 | 그 문자를 가리킨 말 — 주장으로 올리지 않는다(CL3과 같은 처리: 정정 0 · 다음 문자를 당기지 않는다) |
+// | N2 | 대상 말이 있다 | 종전(서버 CL3 · CL4 · CL5) |
+// | N3 | 새로 도착한 문자가 없다 | 종전(하한 전 거짓 "보냈다"의 정정 §132.9 그대로) |
+export function claimRefersToJustArrivedSms(purposes: readonly SmsClaimPurpose[], arrivedCount: number, arrivedAtLastScammerTurn: number): boolean {
+  return purposes.length === 0 && arrivedCount > arrivedAtLastScammerTurn;
+}
+
 /** 대기 중인 주장의 대상 목록에 새 주장의 대상을 합친다(순서 = 표 순서 · 중복 0). */
 export function mergeClaimPurposes(current: readonly SmsClaimPurpose[], next: readonly SmsClaimPurpose[]): SmsClaimPurpose[] {
   return CLAIM_PURPOSE_WORDS.map(([purpose]) => purpose).filter((purpose) => current.includes(purpose) || next.includes(purpose));

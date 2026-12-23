@@ -175,7 +175,7 @@ import {
   type VerifyOfferPhase,
 } from "@/lib/verifyintercept";
 import { scammerClaimsSmsSent, shouldFireBackstop, shouldRequestSmsBackstop } from "@/lib/realtime/toolWindow";
-import { mergeClaimPurposes, scammerRefersToUnsentLink, smsClaimPurposes, type SmsClaimPurpose } from "@/lib/realtime/toolWindow";
+import { claimRefersToJustArrivedSms, mergeClaimPurposes, scammerRefersToUnsentLink, smsClaimPurposes, type SmsClaimPurpose } from "@/lib/realtime/toolWindow";
 import {
   countTranscriptFlush,
   deliveryForInstruction,
@@ -746,6 +746,9 @@ export default function SessionCallPage() {
   const smsClaimPendingRef = useRef(false);
   // 판정표 CL(2026-11-08 · B1) — 대기 중인 주장들이 가리키는 문자 목적(합집합). 주장이 내려가면 비운다.
   const smsClaimPurposesRef = useRef<SmsClaimPurpose[]>([]);
+  // 2026-12-23 — 도착한 문자 수와, 마지막 사기범 턴 경계 때의 그 수(`claimRefersToJustArrivedSms`).
+  const smsArrivedCountRef = useRef(0);
+  const smsArrivedAtScammerTurnRef = useRef(0);
   // 판정표 T(2026-11-09) — 링크 있는 문자(이체 · 링크 화면)가 이미 도착했는가. 턴 끝 링크 가리킴 판정이 읽는다(아래 `inCallSms` effect가 갱신).
   const linkSmsArrivedRef = useRef(false);
   // §132.9 — 하한 전 "보냈다" 주장에 정정 1줄을 이미 넣었는가(주장이 내려가면 초기화).
@@ -983,6 +986,7 @@ export default function SessionCallPage() {
     // §126 — 말하는 도중 이미 올린 주장이면 턴 끝에서 다시 올리지 않는다(그 사이 도착했으면 주장이 남아 다음 문자를 당기게 된다).
     const claimRaisedMidTurn = role === "scammer" && smsClaimRaisedMidTurnRef.current;
     if (role === "scammer") smsClaimRaisedMidTurnRef.current = false;
+    if (role === "scammer") smsArrivedAtScammerTurnRef.current = smsArrivedCountRef.current;
     if (role === "scammer" && !claimRaisedMidTurn && scammerClaimsSmsSent(text)) {
       smsClaimPendingRef.current = true;
       // §108 — 다음 사용자 발화를 기다리지 않고 지금 묻는다(아래 백스톱 effect의 의존성).
@@ -1253,6 +1257,7 @@ export default function SessionCallPage() {
       orderBy("arrivedAt", "asc"),
     );
     const unsubscribe = onSnapshot(smsQuery, (snapshot) => {
+      smsArrivedCountRef.current = snapshot.docs.length;
       setInCallSms(
         snapshot.docs.map((docSnap) => {
           const data = docSnap.data();
@@ -1562,6 +1567,8 @@ export default function SessionCallPage() {
   // 위 백스톱 effect를 깨워 주장 질의를 보낸다 — 게이트가 열려 있으면 문자가 그 말과 함께 도착한다.
   const handleScammerSmsClaim = useCallback((claimedUserTurns: number, purposes: SmsClaimPurpose[]) => {
     smsClaimRaisedMidTurnRef.current = true;
+    // 방금 도착한 문자를 가리킨 말이면 대기 주장을 만들지 않는다(앞선 주장이 있으면 그대로).
+    if (claimRefersToJustArrivedSms(purposes, smsArrivedCountRef.current, smsArrivedAtScammerTurnRef.current)) return;
     smsClaimPendingRef.current = true;
     smsClaimPurposesRef.current = mergeClaimPurposes(smsClaimPurposesRef.current, purposes);
     smsClaimUserTurnsRef.current = Math.max(smsClaimUserTurnsRef.current, claimedUserTurns);
