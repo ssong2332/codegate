@@ -25,7 +25,7 @@ export type ScammerHangupRequestClaims = {
   participantUnder14?: boolean;
   /** ⭐ 2026-12-21 브라우저 재검증 판 5(fv-z3kp) — 사기범이 이번 차례에 아무 말 없이 곧바로 `end_call`을 불렀다(클라 주장값 · `true`만). 참이면 승인 문면이 마무리 한 문장을 반드시 말하게 한다(판정 무관 · 문면만). 부재 = 종전. */
   silentBeforeHangup?: boolean;
-  /** ⭐ 2026-12-21 사용자 결정 — 참가자가 장난 · 거절만 이어 간다(클라 판정 · `true`만). 참이면 `give_up` 끊기가 4 · 4-b행을 지난다. 부재 = 종전. */
+  /** ⭐ 2026-12-21 사용자 결정 — 참가자가 장난 · 거절만 이어 간다(클라 판정 · `true`만). 참이면 `give_up` 끊기가 4 · 4-b · 6행을 지난다. 부재 = 종전. */
   participantDisengaged?: boolean;
 };
 

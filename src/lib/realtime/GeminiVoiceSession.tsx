@@ -105,6 +105,7 @@ import {
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
   characterTurnText,
+  CHARACTER_RESUME_TEXT,
   characterUtteranceKind,
   nextCharacterTurn,
   EXHAUSTED_DECLARATION,
@@ -917,7 +918,7 @@ export default function GeminiVoiceSession({
             ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
             // 2026-12-21 판 5(fv-z3kp) — 이번 차례에 사기범 소리 · 글 0으로 끊으려 하면 서버가 마무리 한 문장을 말하게 하는 문면을 고른다.
             ...(!audioSinceBoundary && !scammerTextSinceBoundary ? { silentBeforeHangup: true as const } : {}),
-            // 2026-12-21 사용자 결정 — 장난 · 거절만 이어 가는 참가자의 포기 끊기는 서버 4 · 4-b행이 막지 않는다.
+            // 2026-12-21 사용자 결정 — 장난 · 거절만 이어 가는 참가자의 포기 끊기는 서버 4 · 4-b · 6행이 막지 않는다.
             // 2026-12-22 인물 파일럿 — 코드가 끝내는 차례(C4 · C5 · C6)를 넣었으면 그 판정 그대로 싣는다(이력 재계산과 어긋나 4 · 4-b행에 막히지 않게).
             ...(handlersRef.current.isParticipantDisengaged?.() || characterEndSent ? { participantDisengaged: true as const } : {}),
           });
@@ -2227,6 +2228,12 @@ export default function GeminiVoiceSession({
         // 2026-12-22 인물 봇 — 자동 대답의 첫 신호에서 가로채는 문(`characterPreempt.ts` 판정표). 인물 없는 통화는 종전 그대로 바로 처리한다.
         if (scammerBehavior) {
           const turnsWith = (utterance: string, committed: boolean) => [...(committed ? callParticipantTexts.slice(0, -1) : callParticipantTexts), utterance];
+          // 지시 대답이 안 오면 사기범 턴 경계가 없어 걸리는 대기가 없다 — 종전 침묵 확인(QC3)을 여기서 건다.
+          const armQuietAfterDirective = () => {
+            quietCheckState = stepQuietCheck(quietCheckState, { type: "scammerTurn", nowMs: performance.now(), stallLike: false }).state;
+            const delay = quietCheckDelayMs(quietCheckState);
+            if (delay !== null) armQuietCheckTimer(delay);
+          };
           preempt = createCharacterPreempt({
             forward: (message) => handleLiveMessage(message as LiveServerMessageLike),
             latched: () => handlersRef.current.isHangupLatched(),
@@ -2234,22 +2241,33 @@ export default function GeminiVoiceSession({
             judge: (utterance) => (EXHAUSTED_DECLARATION.test(utterance) ? null : nextCharacterTurn(turnsWith(utterance, false), scammerBehavior, refusalEndSent)),
             send: (turn) => {
               if (turn === "end") markCharacterEnd();
-              const nowMs = performance.now();
-              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs });
-              // 지시 대답이 안 오면 사기범 턴 경계가 없어 걸리는 대기가 없다 — 종전 침묵 확인(QC3)을 여기서 건다.
-              quietCheckState = stepQuietCheck(quietCheckState, { type: "scammerTurn", nowMs, stallLike: false }).state;
-              const delay = quietCheckDelayMs(quietCheckState);
-              if (delay !== null) armQuietCheckTimer(delay);
+              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });
+              armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (preempt)`);
             },
             stillEnds: (utterance, committed) => nextCharacterTurn(turnsWith(utterance, committed), scammerBehavior, false) === "end",
             cancelEnd: (committed) => {
+              const sent = characterEndTurnSent;
               refusalEndSent = false;
               characterEndSent = false;
               characterEndTurnSent = false;
               if (committed) callParticipantTexts = callParticipantTexts.slice(0, -1);
               dispatchClientTurn({ type: "withdraw", turn: { kind: "silence", text: characterTurnText("end", scammerBehavior) }, nowMs: performance.now() });
+              if (sent) armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"end" cancelled (more speech)`);
+              return sent;
+            },
+            cutReply: () => {
+              stopAllPlayback();
+              stopSpeaking();
+              // 먼저 비워 저장 전사에 안 올라간다 — 나머지 초기화는 종전 지점(`flushScammerTurn`)에 맡긴다.
+              scammerBuffer = "";
+              flushScammerTurn();
+            },
+            resume: () => {
+              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: CHARACTER_RESUME_TEXT }, nowMs: performance.now() });
+              armQuietAfterDirective();
+              console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"resume" (preempt)`);
             },
             declineTools: (calls) => {
               const liveTools = credentials.liveTools;

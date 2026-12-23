@@ -321,7 +321,7 @@ test("[G501] 사유 판독 — 누락 · 오기입은 unspecified(거절 0) · �
   }
   // A2 ㉢(2026-11-01) — 5행도 사유를 읽는다: 목소리 복제 짧은 통화(`shortCloneCall`)의 포기 끊기만 하한 예외(그 밖 입력에서는 종전 판정).
   const rulesReadingKind = SCAMMER_HANGUP_RULES.filter((r) => r.when.toString().includes("hangupKind")).map((r) => r.row);
-  assert.deepEqual(rulesReadingKind, ["4", "4-b", "4-c", "4-d", "5"], "사유를 읽는 행이 4 · 4-b · 4-c · 4-d · 5 말고도 생겼다(2026-12-04 X2 4-d · 2026-12-07 4-b under14 = give_up만 · 2026-12-11 V5 4행 = give_up 막힘 상한)");
+  assert.deepEqual(rulesReadingKind, ["4", "4-b", "4-c", "4-d", "5", "6"], "사유를 읽는 행이 4 · 4-b · 4-c · 4-d · 5 · 6 말고도 생겼다(2026-12-23 6행 = disengaged give_up 예외 · 2026-12-04 X2 4-d · 2026-12-07 4-b under14 = give_up만 · 2026-12-11 V5 4행 = give_up 막힘 상한)");
   const tooEarly = { ...PASSING, userTurns: 0 };
   assert.equal(decideScammerHangup({ ...tooEarly, hangupKind: "give_up" }).status, "too_early", "짧은 통화가 아니면 종전 하한");
   assert.equal(decideScammerHangup({ ...tooEarly, hangupKind: "give_up", shortCloneCall: true }).status, "accepted", "짧은 통화의 포기 끊기 = 하한 예외");

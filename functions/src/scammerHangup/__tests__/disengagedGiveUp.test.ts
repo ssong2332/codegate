@@ -1,5 +1,5 @@
 // 2026-12-21 사용자 결정 "장난·거절이면 바로 끝내게" — 운영 재검증 판 2(fv-m3hd · 세션 d79ce0e3): 장난 4번째 뒤 give_up을 4행이 두 번 막아(blocked_transfer ×2)
-// 장난 6번째에야 끝났다. 참가자가 장난 · 거절만 이어 가면(클라 `participantDisengaged`) give_up 끊기는 4 · 4-b행을 지난다. 5 · 6행 · goal은 종전.
+// 장난 6번째에야 끝났다. 참가자가 장난 · 거절만 이어 가면(클라 `participantDisengaged`) give_up 끊기는 4 · 4-b · 6행(2026-12-23)을 지난다. 5행 · goal은 종전.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,12 +33,21 @@ test("[DG1] 판 2 재현 — 4행이 give_up을 막던 자리 · disengaged면 �
   assert.equal(decideScammerHangup({ ...base, participantDisengaged: true, hangupKind: "goal" }).status, "blocked_transfer", "goal은 예외 아님");
 });
 
-test("[DG2] 4-b행(후속 단계 남음)도 disengaged give_up은 통과 · 5 · 6행은 그대로", () => {
+test("[DG2] 4-b행(후속 단계 남음)도 disengaged give_up은 통과 · 5행은 그대로", () => {
   const followUp = { ...base, verifyEnabled: false, followUpPending: true };
   assert.equal(decideScammerHangup(followUp).status, "blocked_follow_up");
   assert.equal(decideScammerHangup({ ...followUp, participantDisengaged: true }).status, "accepted");
   assert.equal(decideScammerHangup({ ...base, participantDisengaged: true, userTurns: 0 }).status, "too_early", "5행 하한 그대로");
-  assert.equal(decideScammerHangup({ ...base, participantDisengaged: true, pendingInstruction: true }).status, "blocked_pending", "6행 그대로");
+});
+
+// 2026-12-23 운영 2판(fv-h3vn c94d5a12) — 끝말 "더는 답변 안 받겠습니다" 뒤 give_up이 6행 blocked_pending에 막혀 통화가 이어졌다.
+test("[DG2b] 6행(지시 · 문자 대기)도 disengaged give_up은 통과 · goal과 표식 없는 요청은 그대로 막힘", () => {
+  const open = { ...base, verifyEnabled: false };
+  for (const waiting of [{ pendingInstruction: true }, { smsAwaitingUser: true }]) {
+    assert.deepEqual(decideScammerHangup({ ...open, ...waiting }), { status: "blocked_pending", hangup: false, row: "6" }, "표식 없음 = 종전");
+    assert.equal(decideScammerHangup({ ...open, ...waiting, participantDisengaged: true }).status, "accepted");
+    assert.equal(decideScammerHangup({ ...open, ...waiting, participantDisengaged: true, hangupKind: "goal" }).status, "blocked_pending", "goal은 예외 아님");
+  }
 });
 
 test("[DG3] 요청 판독 · 배선 — true일 때만 싣고 판정 입력까지 간다", () => {

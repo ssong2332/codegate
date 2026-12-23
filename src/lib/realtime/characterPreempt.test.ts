@@ -21,7 +21,7 @@ function harness(history: string[] = []) {
   const forwarded: PreemptMessage[] = [];
   const sent: CharacterTurn[] = [];
   const declined: PreemptToolCall[] = [];
-  const state = { history: [...history], endSent: false, latched: false, cancelled: 0 };
+  const state = { history: [...history], endSent: false, latched: false, cancelled: 0, cuts: 0, resumed: 0 };
   const turnsWith = (u: string, committed: boolean) => [...(committed ? state.history.slice(0, -1) : state.history), u];
   const gate = createCharacterPreempt({
     forward: (m) => forwarded.push(m),
@@ -35,8 +35,17 @@ function harness(history: string[] = []) {
     stillEnds: (u, committed) => nextCharacterTurn(turnsWith(u, committed), ARMED, false) === "end",
     cancelEnd: (committed) => {
       state.cancelled += 1;
+      const wasSent = state.endSent;
       state.endSent = false;
       if (committed) state.history.pop();
+      return wasSent;
+    },
+    cutReply: () => {
+      state.cuts += 1;
+    },
+    resume: () => {
+      state.resumed += 1;
+      gate.clientTurnSent(); // 세션의 sendClientTurn
     },
     declineTools: (calls) => declined.push(...calls),
   });
@@ -150,6 +159,10 @@ test("[취소] '싫어요' / '아니, 할게요' — 끝 차례 취소 1회 · �
   assert.equal(h.state.cancelled, 1);
   assert.equal(h.state.endSent, false);
   assert.equal(h.gate.endRevoked(), true, "이 대답의 포기 end_call은 서버 없이 거절");
+  // 2026-12-23 — 취소 뒤 첫 대답은 끝 지시의 대답이다. 종전 단언(그대로 통과)이 "알아서 하십시오."를 내보낸 결함이었다.
+  h.feed(said("알아서 하십시오."), tool("t9", "end_call"), interrupted, done);
+  assert.deepEqual(h.output(), []);
+  assert.equal(h.state.resumed, 1);
   h.feed(audio, done);
   assert.deepEqual(h.output(), [audio, done]);
   assert.deepEqual(h.sent, ["end"], "합친 말은 따르는 말 — 새 지시 0");
@@ -190,6 +203,85 @@ test("[취소 · 턴 경계가 연 끝 차례] 이력에 올린 발화를 되돌
   assert.equal(h.gate.takeBoundary().utterance, "싫어요. 아니, 할게요.");
 });
 
+// 2026-12-23 운영 2판(fv-h3vn c94d5a12) 612.9 ~ 616.6초 — "싫어요." → 끝 지시 → "아니 할게요." 취소 → 그런데 "알아서 하십시오." · end_call · 이어 말함.
+test("[X2 운영 2판 재현] 입력 전사와 끝 대답 첫 자막이 같은 때 — 끝말 · 끊기 · 이어 말함 0 · resume 1회 · 새 대답만 통과", () => {
+  const h = harness([REFUSE, REFUSE]);
+  h.feed(input("싫어요."), said("비공개 수사로"));
+  h.feed(interrupted, done);
+  h.feed({ serverContent: { inputTranscription: { text: " 아니 할게요." }, outputTranscription: { text: "알아서 " } } });
+  h.feed(said("하십시오."), audio, tool("t1", "end_call"), said("본 사건은 비공개"), cancel("t1"), interrupted, done);
+  assert.deepEqual(h.output(), [], "끝 대답 = 소리 · 자막 · 도구 · 마감 0");
+  assert.equal(h.state.resumed, 1);
+  assert.equal(h.state.cuts, 0);
+  h.feed(said("네, 그럼"), audio, done);
+  assert.deepEqual(h.output(), [said("네, 그럼"), audio, done]);
+  assert.deepEqual(h.gate.takeBoundary(), { utterance: "싫어요. 아니 할게요.", delivered: false });
+});
+
+test("[X2] 앞 자동 대답을 버리는 중(끊김 전)에 취소 — 앞 대답의 끊김 뒤 오는 끝 대답도 버린다 · 끊김 0으로 끝까지 온 끝 대답은 마감에서 풀림", () => {
+  const h = harness([REFUSE, REFUSE]);
+  h.feed(input("싫어요."), audio, input(" 아니 할게요."), interrupted, done);
+  assert.equal(h.state.resumed, 0, "끝 대답의 첫 신호 전에는 안 보낸다");
+  h.feed(said("알아서"), done);
+  assert.equal(h.state.resumed, 1);
+  h.feed(audio, done);
+  assert.deepEqual(h.output(), [audio, done]);
+});
+
+test("[X3] 끝 대답이 전달 중 — 재생 · 안 올린 자막을 버리고 바로 resume · 남은 조각 0", () => {
+  const h = harness([REFUSE, REFUSE]);
+  h.feed(input("싫어요."), audio, interrupted, done, said("알아서"));
+  h.feed(input(" 아니 할게요."));
+  assert.deepEqual([h.state.cuts, h.state.resumed], [1, 1]);
+  h.feed(said(" 하십시오."), tool("t1", "end_call"), interrupted, done, audio, done);
+  assert.deepEqual(h.output(), [said("알아서"), audio, done]);
+});
+
+test("[X1 · X5 · X6] 안 나간 차례 = withdraw만 · 끊기 요청이 이미 간 뒤 = 유지 · 빈 마감 · 새 차례 뒤에도 끝 대답은 버린다", () => {
+  const queued = harness([REFUSE, REFUSE, "싫어요."]);
+  queued.gate.takeBoundary();
+  queued.gate.endStarted("싫어요."); // endSent = false → 큐에 있던 차례
+  queued.feed(input("아니, 할게요."), audio, done);
+  assert.deepEqual([queued.state.cancelled, queued.state.resumed], [1, 0]);
+  assert.deepEqual(queued.output(), [audio, done]);
+
+  const requested = harness([REFUSE, REFUSE]);
+  requested.feed(input("싫어요."), audio, interrupted, done, tool("t1", "end_call"), input(" 아니 할게요."));
+  assert.equal(requested.state.cancelled, 0, "X5");
+
+  // X6 — 끊긴 턴의 빈 마감 · 다른 차례 전송으로 대기가 풀리면 다음 자동 대답(끝말일 수 있다)이 그대로 나간다.
+  const kept = harness([REFUSE, REFUSE]);
+  kept.feed(input("싫어요."), audio, interrupted, done, input(" 아니 할게요."), done);
+  kept.gate.clientTurnSent();
+  kept.feed(said("알아서"), interrupted, done, audio, done);
+  assert.equal(kept.state.resumed, 1);
+  assert.deepEqual(kept.output(), [done, audio, done]);
+});
+
+test("[X4] 자막 없이 마감한 끝 대답 뒤 취소 — 바로 보내지 않는다(resume 대답을 버리지 않게)", () => {
+  const h = harness([REFUSE, REFUSE]);
+  h.feed(input("싫어요."), audio, interrupted, done, audio, done, input(" 아니 할게요."));
+  assert.deepEqual([h.state.cuts, h.state.resumed], [0, 0]);
+  h.feed(said("네"), interrupted, done, audio, done);
+  assert.equal(h.state.resumed, 1);
+  assert.deepEqual(h.output(), [audio, done, audio, done]);
+});
+
+test("[X4 끊긴 대답] 끝 대답이 끊긴 뒤 취소 — 재생 버리기 · 바로 보내기 0(빈 마감이 호출부에 가서 끊김 표시가 풀린다)", () => {
+  const h = harness([REFUSE, REFUSE]);
+  h.feed(input("싫어요."), audio, interrupted, done, said("알아서"), interrupted, input(" 아니 할게요."), done);
+  assert.deepEqual([h.state.cuts, h.state.resumed], [0, 0]);
+  assert.deepEqual(h.output(), [said("알아서"), interrupted, done]);
+});
+
+test("[취소 뒤 다시 거절] resume 대답은 통과 · 경계에서 다시 판정(delivered 거짓)", () => {
+  const h = harness([REFUSE, REFUSE]);
+  h.feed(input("싫어요."), audio, input(" 아니 할게요."), input(" 아니다, 안 해요."), interrupted, done, said("알아서"), interrupted, done, audio, done);
+  assert.equal(h.state.resumed, 1);
+  assert.deepEqual(h.output(), [audio, done]);
+  assert.equal(h.gate.takeBoundary().delivered, false);
+});
+
 test("[초기화] 재연결 · 통화 종료 — 붙잡은 것 · 타이머 · 발화가 다음 연결로 새지 않는다", () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
@@ -228,4 +320,8 @@ test("[배선] 인물 통화만 문을 세운다 · 인물 없는 통화 = 종�
   assert.ok(src.includes("endReplyCut = characterEndTurnSent && !sc.turnComplete;"));
   assert.ok(src.includes("if (endReplyCut) return;"));
   assert.ok(src.includes('if (preempt?.endRevoked() && readEndCallReasonArg(call.args) === "give_up") {'));
+  assert.ok(src.includes("const sent = characterEndTurnSent;\n"), "X1 — 지우기 전에 읽는다");
+  assert.ok(src.includes('cutReply: () => {\n              stopAllPlayback();\n              stopSpeaking();\n'), "X3 — 재생");
+  assert.ok(src.includes('scammerBuffer = "";\n              flushScammerTurn();\n            },'), "X3 — 안 올린 자막은 비운 뒤 초기화");
+  assert.ok(src.includes("text: CHARACTER_RESUME_TEXT }"));
 });

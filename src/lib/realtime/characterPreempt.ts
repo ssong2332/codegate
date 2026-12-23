@@ -18,7 +18,19 @@
 // | U1 | 끊기가 이미 승인됐다(래치) | 되돌리지 않는다 |
 // | U2 | 더 온 말이 맞장구 · 문장부호뿐("네" · "음" · "어") | 끝 차례 유지 |
 // | U3 | 합친 전사의 판정이 여전히 끝 | 유지(다시 보내지 않는다) |
-// | U4 | 합친 전사의 판정이 끝이 아니다 | 취소 — 호출부가 표시를 되돌리고, 이 대답의 포기 end_call은 서버 없이 거절한다 |
+// | U4 | 합친 전사의 판정이 끝이 아니다 | 취소 — 호출부가 표시를 되돌리고, 이 대답의 포기 end_call은 서버 없이 거절한다. 끝 대답은 아래 X행 |
+//
+// U4 뒤 끝 대답 처리(2026-12-23 — "싫어요" / "아니 할게요"에 취소하고도 "알아서 하십시오."가 나갔다). 이어 가라는 차례(resume)를 보내 끝 대답을 끊는다.
+// 서버가 끊김을 확실히 주는 조건(생성 중 = 첫 신호가 온 뒤)에서만 보낸다 — P2와 같은 조건이라 앞 자동 대답의 끊김과도 섞이지 않는다.
+// | # | 취소 때 끝 차례 · 대답 | Then |
+// |---|---|---|
+// | X1 | 차례가 아직 큐에 있다(안 나감) | 호출부의 withdraw로 끝 — resume 0 |
+// | X2 | 나갔고 대답이 아직 안 옴(앞 대답을 버리는 중 포함) | 대답의 첫 신호에서 resume · 그 대답은 P4 ~ P6으로 버림 |
+// | X3 | 대답이 이미 전달 중 | 바로 resume · 호출부가 예약 재생 · 안 올린 자막을 버림(이미 난 소리는 되돌리지 못한다) |
+// | X4 | 대답이 이미 마감 | 호출부는 그 마감에서 화면 포기 끊기를 이미 요청했다(승인되면 끊김 · 되돌리지 않음 · `cancelEnd`는 false). 문 단독으로는 자막 0 마감 뒤 취소도 다음 대답에서 resume(X2) |
+// | X5 | 끊기 요청(end_call)이 이미 호출부로 갔다 | 유지(U1 — 서버 승인은 되돌리지 못한다) |
+// | X6 | resume 대기 중 빈 마감이 지나가거나 다른 차례를 보냄 | 대기 유지 — 다음 대답을 끊는다(내용이 올 때만 동작 = 침묵 0). 해제 = resume 전송 · 턴 경계 · 초기화 |
+// 취소 뒤 다시 거절하면 resume 대답 뒤 턴 경계 판정이 다시 정한다. 대답이 끝내 안 오면 침묵 확인(호출부가 취소 · resume 때 건다 — 뒤따르는 전사 조각이 다시 풀 수 있다).
 
 export const PREEMPT_HOLD_MS = 300;
 export const STALE_TOOL_ANSWER_MS = 1000;
@@ -45,7 +57,12 @@ export type CharacterPreemptDeps = {
   send: (turn: PreemptTurn) => void;
   /** 합친 발화로도 끝 차례인가. `committed` = 그 발화가 이미 호출부 이력에 올라 있다(턴 경계에서 연 끝 차례). */
   stillEnds: (utterance: string, committed: boolean) => boolean;
-  cancelEnd: (committed: boolean) => void;
+  /** 표시를 되돌리고 안 나간 끝 차례는 뺀다. 끝 차례가 이미 모델에 나갔으면 true. */
+  cancelEnd: (committed: boolean) => boolean;
+  /** 이미 전달 중인 끝 대답의 예약 재생 · 안 올린 자막을 버린다. */
+  cutReply: () => void;
+  /** 끝 지시를 거두고 이어 가라는 차례를 바로 보낸다. */
+  resume: () => void;
   declineTools: (calls: PreemptToolCall[]) => void;
 };
 
@@ -63,8 +80,11 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
   let delivered = false;
   /** 다음 대답이 우리가 보낸 텍스트 턴(오프닝 · 넛지 · 지시)에 대한 것이다. */
   let ownTurn = false;
-  let pendingEnd: { committed: boolean; base: string; since: string } | null = null;
+  type PendingEnd = { committed: boolean; base: string; since: string; replying: boolean; requested: boolean };
+  let pendingEnd: PendingEnd | null = null;
   let revoked = false;
+  /** X2 — 취소한 끝 대답의 첫 신호를 기다린다. */
+  let cutNext = false;
 
   const clearHold = () => {
     if (holdTimer) clearTimeout(holdTimer);
@@ -79,6 +99,12 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     if (m.serverContent?.turnComplete) {
       phase = "idle";
       ownTurn = false;
+    }
+    if (pendingEnd) {
+      if (hasContent(m)) pendingEnd.replying = true;
+      if (m.toolCall?.functionCalls?.some((c) => c.name === "end_call")) pendingEnd.requested = true;
+      // X4 — 마감됐거나 끊긴 대답은 지금 끊을 것이 없다(뒤에 취소하면 X2).
+      if (m.serverContent?.turnComplete || m.serverContent?.interrupted) pendingEnd.replying = false;
     }
     deps.forward(m);
   };
@@ -102,9 +128,19 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     if (m.serverContent?.interrupted) phase = "closing";
     if (m.serverContent?.turnComplete) phase = "idle";
   };
+  const resume = () => {
+    cutNext = false;
+    phase = "discarding";
+    ownTurn = true;
+    deps.resume();
+  };
   const route = (m: PreemptMessage) => {
     if (phase === "closing" && (hasAudio(m) || hasTool(m))) phase = "idle"; // P5 — 지시 대답 시작
     if (phase === "discarding" || phase === "closing") return discard(m);
+    if (cutNext && hasContent(m) && !deps.latched()) {
+      resume(); // X2
+      return discard(m);
+    }
     if (phase === "held") {
       held.push(m);
       if (m.serverContent?.turnComplete || m.serverContent?.interrupted) release();
@@ -128,7 +164,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     clearHold();
     delivered = true;
     revoked = false;
-    if (turn === "end") pendingEnd = { committed: false, base: utterance, since: "" };
+    if (turn === "end") pendingEnd = { committed: false, base: utterance, since: "", replying: false, requested: false };
     phase = "discarding";
     ownTurn = true;
     deps.send(turn);
@@ -141,18 +177,24 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     if (!text.trim()) return;
     utterance += text;
     if (phase === "held") return judgeHeld();
-    if (!pendingEnd || deps.latched()) return; // U1
+    if (!pendingEnd || pendingEnd.requested || deps.latched()) return; // U1 · X5
     pendingEnd.since += text;
     if (BACKCHANNEL_ONLY.test(pendingEnd.since)) return; // U2
     const merged = pendingEnd.committed ? `${pendingEnd.base} ${utterance}` : utterance;
     if (deps.stillEnds(merged, pendingEnd.committed)) return; // U3
-    const { committed } = pendingEnd; // U4
+    const { committed, replying } = pendingEnd; // U4
     pendingEnd = null;
     utterance = merged;
     delivered = false;
     revoked = true;
     ownTurn = false;
-    deps.cancelEnd(committed);
+    if (!deps.cancelEnd(committed)) return; // X1
+    if (!replying) {
+      cutNext = true; // X2
+      return;
+    }
+    deps.cutReply(); // X3
+    resume();
   };
 
   return {
@@ -180,7 +222,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     },
     /** 턴 경계가 연 끝 차례(안전망) — 같은 취소 규칙을 쓴다. */
     endStarted(base: string) {
-      pendingEnd = { committed: true, base, since: "" };
+      pendingEnd = { committed: true, base, since: "", replying: false, requested: false };
     },
     /** 비어 있지 않은 사기범 턴 경계 — 이 발화를 호출부 이력으로 넘긴다. */
     takeBoundary() {
@@ -189,6 +231,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
       delivered = false;
       pendingEnd = null;
       revoked = false;
+      cutNext = false;
       return taken;
     },
     endRevoked: () => revoked,
@@ -206,6 +249,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
       ownTurn = false;
       pendingEnd = null;
       revoked = false;
+      cutNext = false;
     },
   };
 }
