@@ -117,6 +117,22 @@ export const HANGUP_TAIL_MS = 300;
 /** R5 — 승인부터 준비 신호까지 전체 상한(판단값). */
 export const HANGUP_DRAIN_CAP_MS = 15000;
 
+/**
+ * 끝말이 이미 나간 끊기 승인 뒤의 서버 메시지 — 모델이 새로 만드는 자막 · 소리 · 도구(와 그 소리를 자르는 끼어들기)를 뺀다.
+ * 턴 끝 · 참가자 전사는 남긴다. 말 없이 승인됐으면(`finalLineSpoken` 거짓) 그대로 — 그 다음 턴이 끝말이다.
+ */
+export function dropAfterFinalLine<M extends { toolCall?: unknown; serverContent?: object }>(message: M, finalLineSpoken: boolean): M {
+  if (!finalLineSpoken) return message;
+  const { serverContent } = message;
+  return {
+    ...message,
+    toolCall: undefined,
+    ...(serverContent
+      ? { serverContent: { ...serverContent, outputTranscription: undefined, modelTurn: undefined, interrupted: undefined } }
+      : {}),
+  };
+}
+
 /** R5 — 마지막 응답 뒤 준비 신호까지의 지연 = 잔여 재생 + 꼬리 · 0 이상 · 전체 상한 이하. 비유한 입력은 0으로 본다. */
 export function hangupDrainDelayMs(remainingPlaybackMs: number): number {
   const remaining = Number.isFinite(remainingPlaybackMs) ? Math.max(0, remainingPlaybackMs) : 0;
