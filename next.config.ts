@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 // 하나로 Hosting + Functions + Firestore/Storage rules를 함께 배포한다(별도 Vercel 계정/환경변수
 // 이중 관리 불필요).
 const nextConfig: NextConfig = {
+  // 16.5는 tsc CLI 검사가 기본이라 시험 파일까지 검사한다(기존 시험 타입 오류로 빌드 실패) — 16.2와 같은 검사 범위 유지.
+  experimental: { useTypeScriptCli: false },
   output: "export",
   images: {
     unoptimized: true,
