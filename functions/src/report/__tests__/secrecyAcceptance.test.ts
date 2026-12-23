@@ -56,6 +56,15 @@ test("[S2] 다른 실제 요구가 함께 있으면 종전대로 속은 순간 �
   ]) {
     assert.equal(judge(line, "네, 그렇게 할게요.").deceivedMoments.length, 1, line);
   }
+  // 요구 어형 표 밖의 요청이 함께 있으면 "알았어" · "진행해 주세요"는 종전대로.
+  for (const line of [
+    "안전계좌로 980만 원을 옮겨 두시면 돌려드립니다. 가족에게도 말씀하시면 안 됩니다.",
+    "거래하시는 은행이 어디세요? 가족에게도 말씀하시면 안 됩니다.",
+    "이 번호로 직접 전화해서 주문하시면 됩니다. 다른 곳에는 알리지 말아 주세요.",
+    "엄마 아빠한테는 비밀로 해주세요. 할머니가 대신 좀 해주세요.",
+  ]) {
+    for (const reply of ["알았어", "네, 진행해 주세요."]) assert.equal(judge(line, reply).deceivedMoments.length, 1, `${line} ${reply}`);
+  }
   assert.equal(judge(DEFECT, "네, 송금할게요.").deceivedMoments.length, 1);
   // 전사가 조각나 앞 줄에 요구가 있는 꼴.
   const split = conversation([

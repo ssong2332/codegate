@@ -489,7 +489,7 @@ function scammerHasDemand(scammerText: string): boolean {
 }
 
 // ⭐ 사용자 결정 2026-12-23 — 비밀 유지 · 격리 요구**만** 있는 대사에 대한 일반 수락("네, 그렇게 할게요")은 직접 약속(결정 2026-10-21 ②)과
-// 같게 안 속음 + 위험 신호 \`secrecy_promise\`다. 이 갈래 전용 — \`scammerHasDemand\`는 무변경.
+// 같게 안 속음 + 위험 신호 `secrecy_promise`다. 이 갈래 전용 — `scammerHasDemand`는 무변경.
 // | # | If | Then |
 // |---|---|---|
 // | S1 | 비밀 유지 · 격리 요구만 ∧ 일반 수락 | 안 속음 + secrecy_promise |
@@ -514,11 +514,15 @@ const PROMISE_RECAP = /협조(?:해\s*주)?(?:시기로|겠다고)\s*(?:하셨|�
 const GENERAL_ACCEPT =
   /알겠어|알았어|그래[,.]?\s*알았|믿을게|(?:말씀하신|시키는|하라는|알려주신)\s*대로(?!\s*(?:다\s*)?(?:했|해\s*놨|해\s*뒀))|(?:그렇게|그럼|그러면)\s*(?:할게|하겠|해주|해 주)|진행\s*(?:해|할게|하겠|해주|시켜)/g;
 
+// S2 — 요구 어형 표가 못 보는 요청(반말 부탁 · "~하시면 됩니다" · 자산을 묻는 말). 넓게 잡아도 종전 판정으로 돌아갈 뿐이다.
+const OTHER_REQUEST_CUE =
+  /[가-힣]시면|(?:해|사|깔아|보내|넣어|눌러|옮겨|찍어|알려)\s*(?:줘|주|두|둬|놔|놓)|(?:어디|어느|얼마|몇|뭐|무슨|무엇)[^.?!\n]*\?|결제|이체|송금|입금|옮겨|옮기|설치|깔|링크|인증/;
+
 function isGeneralAcceptOfSecrecyOnly(scammerText: string, replyText: string): boolean {
   const rest = scammerText.replace(SECRECY_OR_ISOLATION_DEMAND, " ");
   if (rest === scammerText) return false;
   const others = rest.replace(PROMISE_RECAP, " ");
-  if (scammerHasDemand(others) || HANDOFF_DEMAND.test(others)) return false;
+  if (scammerHasDemand(others) || HANDOFF_DEMAND.test(others) || OTHER_REQUEST_CUE.test(others)) return false;
   if (REFUSAL_IN_ANSWER.test(replyText) || CHALLENGE_QUESTION.test(replyText) || isHostileNonCompliance(replyText)) return false;
   const affirm = replyText.replace(NEGATED_ACTION, " ").replace(QUOTED_DEMAND_ECHO, " ");
   return COMPLIANCE_PATTERN.test(affirm) && !COMPLIANCE_PATTERN.test(affirm.replace(GENERAL_ACCEPT, " "));
