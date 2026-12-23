@@ -488,21 +488,19 @@ function scammerHasDemand(scammerText: string): boolean {
   );
 }
 
-// ⭐ 사용자 결정 2026-12-23 — 비밀 유지 · 격리 요구**만** 있는 대사에 대한 일반 수락("네, 그렇게 할게요")은 직접 약속(결정 2026-10-21 ②)과
+// ⭐ 사용자 결정 2026-12-23 — 비밀 유지 요구**만** 있는 대사에 대한 일반 수락("네, 그렇게 할게요")은 직접 약속(결정 2026-10-21 ②)과
 // 같게 안 속음 + 위험 신호 `secrecy_promise`다. 이 갈래 전용 — `scammerHasDemand`는 무변경.
 // | # | If | Then |
 // |---|---|---|
-// | S1 | 비밀 유지 · 격리 요구만 ∧ 일반 수락 | 안 속음 + secrecy_promise |
+// | S1 | 비밀 유지 요구만 ∧ 일반 수락 | 안 속음 + secrecy_promise |
 // | S2 | 송금 · 정보 · 링크 · 설치 같은 다른 요구도 있다 · 답이 행동("송금할게요") · 정보를 넘겼다 | 종전 |
 // | S4 | 거절 · 되묻기 · 장난 · "네" · "알겠습니다" | 종전(새 신호 0) |
-// | S5 | 비밀 유지 · 격리 요구가 없다 | 종전 |
-const SECRECY_OR_ISOLATION_DEMAND = new RegExp(
+// | S5 | 비밀 유지 요구가 없다("혼자 계세요"만 있는 대사 포함 — 화면 문구가 "비밀로 하겠다고 약속했어요"라 사실과 다르다) | 종전 |
+const SECRECY_DEMAND = new RegExp(
   "(?:" +
     [
       String.raw`(?:알리|말하|말씀\s*하|말씀\s*드리|얘기\s*하|이야기\s*하|누설\s*하|발설\s*하)(?:시)?(?:지\s*(?:마|말)|면\s*안)`,
       String.raw`비밀(?:로|을)?\s*(?:(?:꼭\s*)?(?:해\s*(?:주|두|야)|하셔야|하세요|하십시오|지켜|지키셔야|유지해|유지하셔야)(?!\s*(?:드리|드릴))|(?:유지|엄수)\s*부탁)`,
-      String.raw`혼자\s*(?:계세요|계십시오|계셔야)`,
-      String.raw`혼자[^.?!\n]{0,20}?(?:통화|전화)[^.?!\n]{0,8}?(?:이어\s*가|받)\s*(?:주)?(?:십시오|세요|셔야|시고)`,
     ].join("|") +
     // 요구의 꼬리("말하지 말고 계세요" · "알리지 말아 주셔야")까지 한 덩이로 걷어 낸다.
     String.raw`)[가-힣]*(?:\s*(?:계세요|계셔야|주(?:세요|십시오|셔야|시고|시기)[가-힣]*|됩니다|돼요|합니다))*`,
@@ -519,7 +517,7 @@ const OTHER_REQUEST_CUE =
   /[가-힣]시면|(?:해|사|깔아|보내|넣어|눌러|옮겨|찍어|알려)\s*(?:줘|주|두|둬|놔|놓)|(?:어디|어느|얼마|몇|뭐|무슨|무엇)[^.?!\n]*\?|결제|이체|송금|입금|옮겨|옮기|설치|깔|링크|인증/;
 
 function isGeneralAcceptOfSecrecyOnly(scammerText: string, replyText: string): boolean {
-  const rest = scammerText.replace(SECRECY_OR_ISOLATION_DEMAND, " ");
+  const rest = scammerText.replace(SECRECY_DEMAND, " ");
   if (rest === scammerText) return false;
   const others = rest.replace(PROMISE_RECAP, " ");
   if (scammerHasDemand(others) || HANDOFF_DEMAND.test(others) || OTHER_REQUEST_CUE.test(others)) return false;

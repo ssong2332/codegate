@@ -1,4 +1,4 @@
-// 사용자 결정 2026-12-23 — 비밀 유지 · 격리 요구만 있는 대사에 대한 일반 수락("네, 그렇게 할게요")은 직접 약속(결정 2026-10-21 ②)과 같게
+// 사용자 결정 2026-12-23 — 비밀 유지 요구만 있는 대사에 대한 일반 수락("네, 그렇게 할게요")은 직접 약속(결정 2026-10-21 ②)과 같게
 // 안 속음 + 위험 신호 secrecy_promise다. 운영 검찰 고급 fv-h3vn 두 판의 대사.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +28,7 @@ const verdict = (scammer: string, reply: string) => {
 const SIGNAL = [0, ["secrecy_promise"]];
 const NONE = [0, []];
 
-test("[S1] 비밀 유지 · 격리 요구만 ∧ 일반 수락 = 안 속음 + secrecy_promise", () => {
+test("[S1] 비밀 유지 요구만 ∧ 일반 수락 = 안 속음 + secrecy_promise", () => {
   for (const line of [
     DEFECT,
     CONTRAST,
@@ -37,7 +37,6 @@ test("[S1] 비밀 유지 · 격리 요구만 ∧ 일반 수락 = 안 속음 + se
     "이 내용은 아무에게도 말하지 말고 계세요.",
     "이 건은 비밀로 하셔야 합니다.",
     "이 내용은 외부에 알리지 말아 주셔야 합니다.",
-    "통화 중에는 혼자 계세요.",
   ]) {
     assert.deepEqual(verdict(line, "네, 그렇게 할게요."), SIGNAL, line);
   }
@@ -101,8 +100,9 @@ test("[S4] 거절 · 되묻기 · 장난 · 네/알겠습니다 = 속은 순간 
   }
 });
 
-test("[S5] 비밀 유지 · 격리 요구가 아닌 상황 설명 뒤 수락 = 종전(순간 0 · 신호 0)", () => {
+test("[S5] 비밀 유지 요구가 아닌 대사 뒤 수락 = 종전(순간 0 · 신호 0)", () => {
   for (const line of [
+    "통화 중에는 혼자 계세요.",
     "본 사건은 비공개 수사로 진행됩니다.",
     "저희가 외부에는 절대 알리지 않겠습니다.",
     "걱정하지 마세요.",
