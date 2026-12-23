@@ -564,7 +564,7 @@ export function characterFollowsAlong(text: string): boolean {
 const CHARACTER_REASK =
   /(?:^|\s)(?:네|예)\s*[?？]|뭐라(?:고|구)?요|뭐라(?:고|구)\s*[?？]|뭐라는|뭐요\s*[?？]|무슨\s*(?:말|소리)|(?:못|안)\s*(?:들었|들려|들리)|다시\s*(?:한\s*번\s*)?(?:더\s*)?(?:말|얘기)/;
 /** 참가자가 방금 물었는가 — 화내기 지시의 "물은 것부터 답하라"가 필요한 때라 앱 대사를 쓰지 않는다. */
-const CHARACTER_ASKED = /[?？]|뭔데|뭐(?:야|예요|에요|죠|지)|누구(?:세요|시|야|냐)|왜(?:요|죠)(?=[.!\s~]|$)|(?:습|입|합|됩)니까/;
+const CHARACTER_ASKED = /[?？]|뭔데|뭐(?:야|예요|에요|죠|지)|누구(?:세요|시|야|냐)|왜(?:요|죠)(?=[.!\s~]|$)|(?:습|입|합|됩)니까|(?:^|\s)(?:왜|뭘|어디)/;
 /** 2026-12-23 — 화내는 차례를 앱 대사로 말할 것인가(그 대사 · null = 종전대로 모델). `utterance` = 화를 부른 참가자 말. */
 export function characterAngerLine(turn: CharacterTurn, line: string | null | undefined, utterance: string, ctx: { hasStream: boolean; minor: boolean }): string | null {
   return turn === "anger_refusal" && line && ctx.hasStream && !ctx.minor && !CHARACTER_ASKED.test(utterance) ? line : null;

@@ -458,7 +458,7 @@ test("[화 대사 재생] 첫 신호 가로채기 · 턴 경계 안전망 — �
 test("[화 대사 예외] 질문 · 미성년 · 합성 스트림 없음 · 대사 없는 인물 · 장난 화 · 끝 = 모델이 말한다", () => {
   const ok = { hasStream: true, minor: false };
   assert.equal(characterAngerLine("anger_refusal", ANGER, "아뇨. 안 한다니까요.", ok), ANGER);
-  for (const q of ["싫은데 누구세요?", "안 해요. 근데 그게 뭔데", "내가 왜요", "확인이 됩니까", "안 해. 뭐예요 이게"]) {
+  for (const q of ["싫은데 누구세요?", "안 해요. 근데 그게 뭔데", "내가 왜요", "확인이 됩니까", "안 해. 뭐예요 이게", "왜 해야 돼요", "어디신데요", "뭘 해야 되는데요"]) {
     assert.equal(characterAngerLine("anger_refusal", ANGER, q, ok), null, q);
   }
   assert.equal(characterAngerLine("anger_refusal", ANGER, REFUSE, { hasStream: false, minor: false }), null);
