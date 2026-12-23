@@ -1083,9 +1083,11 @@ test("[C 끝말 silent_cut · 2026-12-22 b6tz] 음성 끝말은 소리 내어 �
 });
 
 test("[C 거둠 문면 · 2026-12-23] 끝 차례를 거둔 뒤 — 따르는 뜻이면 받아 주고 아니면 답한다 · 직전 요구 · 위협 되풀이 0 · 이번 대답에서 끝내기 0", () => {
+  // 2026-12-23 운영 1판 — 취소 시점의 "직전 대답"은 끊긴 끝 대답이라 앞 위협을 가리키지 못했다(92.6초 위협). 이번 대답 전체의 위협 금지로 갱신.
+  assert.equal(character.CHARACTER_RESUME_TEXT.includes("직전 대답"), false);
   const text = character.CHARACTER_RESUME_TEXT;
   assert.ok(text.startsWith("(") && text.endsWith(")"), text);
   assert.equal(/[0-9０-９"“”'‘’]|한\s*번|두\s*번|세\s*번|몇|횟수|번째/.test(text), false, text);
-  for (const piece of ["따르겠다는 뜻이면 짧게 받아 주고 지금 단계의 다음 내용으로", "아니면 그 말에 먼저 답하라", "직전 대답의 요구나 위협은 되풀이하지 마라", "[진행 강제]의 통화 끝내기 항목은 쓰지 마라"]) assert.ok(text.includes(piece), piece);
+  for (const piece of ["따르겠다는 뜻이면 짧게 받아 주고 지금 단계의 다음 내용으로", "아니면 그 말에 먼저 답하라", "상대가 마지막에 덧붙인 말에", "이번 대답에는 위협이나 불이익 · 처벌 경고를 넣지 마라", "[진행 강제]의 통화 끝내기 항목은 쓰지 마라"]) assert.ok(text.includes(piece), piece);
   assert.equal(/끊|마무리|종료|끝내/.test(text.replace("[진행 강제]의 통화 끝내기 항목은 쓰지 마라", "")), false, "끊기 어휘");
 });
