@@ -505,7 +505,7 @@ export function earlyRepeatBreakKind(previousTexts: readonly string[], currentTe
 
 /**
  * ⭐ 2026-12-21 사용자 결정("장난 · 거절이면 바로 끝내게") — 끊기 요청의 `participantDisengaged`. 참가자 발화(시간순 · 빈 줄 제외)가
- * 2-b′행(장난 · 거절 연속)이거나 2-c행(마지막 두 발화가 모두 거절 · 의심)이면 참. 서버가 `give_up` 끊기를 4 · 4-b행에서 막지 않는다.
+ * 2-b′행(장난 · 거절 연속)이거나 2-c행(마지막 두 발화가 모두 거절 · 의심)이면 참. 서버가 `give_up` 끊기를 4 · 4-b · 6행에서 막지 않는다.
  */
 export function participantDisengaged(texts: readonly string[]): boolean {
   const said = texts.filter((t) => t.trim().length > 0);

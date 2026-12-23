@@ -237,7 +237,7 @@ test("[X3] 끝 대답이 전달 중 — 재생 · 안 올린 자막을 버리고
   assert.deepEqual(h.output(), [said("알아서"), audio, done]);
 });
 
-test("[X1 · X5 · X6] 안 나간 차례 = withdraw만 · 끊기 요청이 이미 간 뒤 = 유지 · 빈 마감 · 새 차례 뒤에는 버리지 않는다", () => {
+test("[X1 · X5 · X6] 안 나간 차례 = withdraw만 · 끊기 요청이 이미 간 뒤 = 유지 · 빈 마감 · 새 차례 뒤에도 끝 대답은 버린다", () => {
   const queued = harness([REFUSE, REFUSE, "싫어요."]);
   queued.gate.takeBoundary();
   queued.gate.endStarted("싫어요."); // endSent = false → 큐에 있던 차례
@@ -249,15 +249,13 @@ test("[X1 · X5 · X6] 안 나간 차례 = withdraw만 · 끊기 요청이 이�
   requested.feed(input("싫어요."), audio, interrupted, done, tool("t1", "end_call"), input(" 아니 할게요."));
   assert.equal(requested.state.cancelled, 0, "X5");
 
-  for (const release of [(h: ReturnType<typeof harness>) => h.feed(done), (h: ReturnType<typeof harness>) => h.gate.clientTurnSent()]) {
-    const h = harness([REFUSE, REFUSE]);
-    h.feed(input("싫어요."), audio, interrupted, done, input(" 아니 할게요."));
-    release(h);
-    const before = h.output().length;
-    h.feed(audio);
-    assert.equal(h.output().length, before + 1, "X6 — 통과");
-    assert.equal(h.state.resumed, 0);
-  }
+  // X6 — 끊긴 턴의 빈 마감 · 다른 차례 전송으로 대기가 풀리면 다음 자동 대답(끝말일 수 있다)이 그대로 나간다.
+  const kept = harness([REFUSE, REFUSE]);
+  kept.feed(input("싫어요."), audio, interrupted, done, input(" 아니 할게요."), done);
+  kept.gate.clientTurnSent();
+  kept.feed(said("알아서"), interrupted, done, audio, done);
+  assert.equal(kept.state.resumed, 1);
+  assert.deepEqual(kept.output(), [done, audio, done]);
 });
 
 test("[X4] 자막 없이 마감한 끝 대답 뒤 취소 — 바로 보내지 않는다(resume 대답을 버리지 않게)", () => {
@@ -267,6 +265,13 @@ test("[X4] 자막 없이 마감한 끝 대답 뒤 취소 — 바로 보내지 �
   h.feed(said("네"), interrupted, done, audio, done);
   assert.equal(h.state.resumed, 1);
   assert.deepEqual(h.output(), [audio, done, audio, done]);
+});
+
+test("[X4 끊긴 대답] 끝 대답이 끊긴 뒤 취소 — 재생 버리기 · 바로 보내기 0(빈 마감이 호출부에 가서 끊김 표시가 풀린다)", () => {
+  const h = harness([REFUSE, REFUSE]);
+  h.feed(input("싫어요."), audio, interrupted, done, said("알아서"), interrupted, input(" 아니 할게요."), done);
+  assert.deepEqual([h.state.cuts, h.state.resumed], [0, 0]);
+  assert.deepEqual(h.output(), [said("알아서"), interrupted, done]);
 });
 
 test("[취소 뒤 다시 거절] resume 대답은 통과 · 경계에서 다시 판정(delivered 거짓)", () => {
