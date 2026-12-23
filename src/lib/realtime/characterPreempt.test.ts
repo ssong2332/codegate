@@ -316,6 +316,7 @@ test("[배선] 인물 통화만 문을 세운다 · 인물 없는 통화 = 종�
   assert.ok(src.includes("if (endReplyCut) return;"));
   assert.ok(src.includes('if (preempt?.endRevoked() && readEndCallReasonArg(call.args) === "give_up") {'));
   assert.ok(src.includes("const sent = characterEndTurnSent;\n"), "X1 — 지우기 전에 읽는다");
-  assert.ok(src.includes('cutReply: () => {\n              stopAllPlayback();\n              stopSpeaking();\n              scammerBuffer = "";'), "X3 — 재생 · 안 올린 자막");
+  assert.ok(src.includes('cutReply: () => {\n              stopAllPlayback();\n              stopSpeaking();\n'), "X3 — 재생");
+  assert.ok(src.includes('scammerBuffer = "";\n              flushScammerTurn();\n            },'), "X3 — 안 올린 자막은 비운 뒤 초기화");
   assert.ok(src.includes("text: CHARACTER_RESUME_TEXT }"));
 });

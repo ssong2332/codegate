@@ -2260,9 +2260,9 @@ export default function GeminiVoiceSession({
             cutReply: () => {
               stopAllPlayback();
               stopSpeaking();
+              // 먼저 비워 저장 전사에 안 올라간다 — 나머지 초기화는 종전 지점(`flushScammerTurn`)에 맡긴다.
               scammerBuffer = "";
-              scammerToolBoundary = false;
-              smsClaimRaisedThisTurn = false;
+              flushScammerTurn();
             },
             resume: () => {
               dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: CHARACTER_RESUME_TEXT }, nowMs: performance.now() });
