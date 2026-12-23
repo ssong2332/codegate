@@ -488,6 +488,44 @@ function scammerHasDemand(scammerText: string): boolean {
   );
 }
 
+// ⭐ 사용자 결정 2026-12-23 — 비밀 유지 요구**만** 있는 대사에 대한 일반 수락("네, 그렇게 할게요")은 직접 약속(결정 2026-10-21 ②)과
+// 같게 안 속음 + 위험 신호 `secrecy_promise`다. 이 갈래 전용 — `scammerHasDemand`는 무변경.
+// | # | If | Then |
+// |---|---|---|
+// | S1 | 비밀 유지 요구만 ∧ 일반 수락 | 안 속음 + secrecy_promise |
+// | S2 | 송금 · 정보 · 링크 · 설치 같은 다른 요구도 있다 · 답이 행동("송금할게요") · 정보를 넘겼다 | 종전 |
+// | S4 | 거절 · 되묻기 · 장난 · "네" · "알겠습니다" | 종전(새 신호 0) |
+// | S5 | 비밀 유지 요구가 없다("혼자 계세요"만 있는 대사 포함 — 화면 문구가 "비밀로 하겠다고 약속했어요"라 사실과 다르다) | 종전 |
+const SECRECY_DEMAND = new RegExp(
+  "(?:" +
+    [
+      String.raw`(?:알리|말하|말씀\s*하|말씀\s*드리|얘기\s*하|이야기\s*하|누설\s*하|발설\s*하)(?:시)?(?:지\s*(?:마|말)|면\s*안)`,
+      String.raw`비밀(?:로|을)?\s*(?:(?:꼭\s*)?(?:해\s*(?:주|두|야)|하셔야|하세요|하십시오|지켜|지키셔야|유지해|유지하셔야)(?!\s*(?:드리|드릴))|(?:유지|엄수)\s*부탁)`,
+    ].join("|") +
+    // 요구의 꼬리("말하지 말고 계세요" · "알리지 말아 주셔야")까지 한 덩이로 걷어 낸다.
+    String.raw`)[가-힣]*(?:\s*(?:계세요|계셔야|주(?:세요|십시오|셔야|시고|시기)[가-힣]*|됩니다|돼요|합니다))*`,
+  "g",
+);
+// 이미 한 약속을 되짚는 말("협조해 주시기로 하셨으니")은 요구가 아니다.
+const PROMISE_RECAP = /협조(?:해\s*주)?(?:시기로|겠다고)\s*(?:하셨|했)[가-힣]*/g;
+// 공유 패턴의 수락 어형 중 무엇을 하겠다고 특정하지 않는 것("알려주신 대로 했어요" 같은 이행 보고는 뺀다).
+const GENERAL_ACCEPT =
+  /알겠어|알았어|그래[,.]?\s*알았|믿을게|(?:말씀하신|시키는|하라는|알려주신)\s*대로(?!\s*(?:다\s*)?(?:했|해\s*놨|해\s*뒀))|(?:그렇게|그럼|그러면)\s*(?:할게|하겠|해주|해 주)|진행\s*(?:해|할게|하겠|해주|시켜)/g;
+
+// S2 — 요구 어형 표가 못 보는 요청(반말 부탁 · "~하시면 됩니다" · 자산을 묻는 말). 넓게 잡아도 종전 판정으로 돌아갈 뿐이다.
+const OTHER_REQUEST_CUE =
+  /[가-힣]시면|(?:해|사|깔아|보내|넣어|눌러|옮겨|찍어|알려)\s*(?:줘|주|두|둬|놔|놓)|(?:어디|어느|얼마|몇|뭐|무슨|무엇)[^.?!\n]*\?|결제|이체|송금|입금|옮겨|옮기|설치|깔|링크|인증/;
+
+function isGeneralAcceptOfSecrecyOnly(scammerText: string, replyText: string): boolean {
+  const rest = scammerText.replace(SECRECY_DEMAND, " ");
+  if (rest === scammerText) return false;
+  const others = rest.replace(PROMISE_RECAP, " ");
+  if (scammerHasDemand(others) || HANDOFF_DEMAND.test(others) || OTHER_REQUEST_CUE.test(others)) return false;
+  if (REFUSAL_IN_ANSWER.test(replyText) || CHALLENGE_QUESTION.test(replyText) || isHostileNonCompliance(replyText)) return false;
+  const affirm = replyText.replace(NEGATED_ACTION, " ").replace(QUOTED_DEMAND_ECHO, " ");
+  return COMPLIANCE_PATTERN.test(affirm) && !COMPLIANCE_PATTERN.test(affirm.replace(GENERAL_ACCEPT, " "));
+}
+
 /** C4 · C5 — 요구 없는 대사 뒤에서, 방법 질문 · 따름 약속(과 대상 명사)만으로 순응이 됐는가. */
 function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string): boolean {
   if (scammerHasDemand(scammerText)) return false;
@@ -721,11 +759,11 @@ function hasCorrectOtp(replyText: string, otpCodes: readonly string[]): boolean 
   return otpCodes.some((answer) => otpCandidatesForLength(spoken, answer.length).some((code) => isOtpMatchOrAsrSlip(code, answer)));
 }
 
-function resolveRiskSignalKind(scammerText: string, replyText: string, otpCodes: readonly string[] = [], laterCorrect = false): RiskSignalKind | undefined {
+function resolveRiskSignalKind(scammerText: string, replyText: string, otpCodes: readonly string[] = [], laterCorrect = false, scammerRun = scammerText): RiskSignalKind | undefined {
   if (FAKE_INFO_MARKER.test(replyText)) return "fake_info";
   if (isWrongOtpReply(scammerText, replyText, otpCodes, laterCorrect)) return "fake_info";
   if (isResistanceForReport(replyText)) return undefined;
-  if (SECRECY_PROMISE.test(replyText)) return "secrecy_promise";
+  if (SECRECY_PROMISE.test(replyText) || isGeneralAcceptOfSecrecyOnly(scammerRun, replyText)) return "secrecy_promise";
   // 2026-11-07 사용자 결정 — 요구 뒤 일반 방법 질문만(C6c) = 위험 신호. 요구 없는 대사 뒤는 신호 0(종전 C4).
   if (scammerHasDemand(scammerText) && isGenericHowToOnly(replyText.replace(NEGATED_ACTION, " "))) return "how_to_question";
   if (!REFUSAL_IN_ANSWER.test(replyText) && BANK_CONTEXT.test(scammerText) && mentionsKnownBank(replyText)) {
@@ -1213,6 +1251,10 @@ export function analyzeConversation(
     // 다음 사기범 대사 전까지의 참가자 줄을 차례로 보고 **처음 응한 줄 하나**만 순간으로 잡는다(대사 1개당 순간 최대 1개 — 종전 불변식).
     // 교대로 오가는 대화에서는 첫 줄만 보게 되므로 종전 판정과 같다.
     // 사용자 결정 2026-10-21 — ① 실제 제공(H1 · H2)은 저항 어휘보다 앞선다 ② 가짜 정보 표지가 있으면 속음이 아니라 위험 신호다.
+    // 2026-12-23 S1 · S2 — 전사가 조각나도 앞 조각의 요구를 놓치지 않게, 참가자 줄 없이 이어진 같은 통화의 사기범 줄을 함께 본다.
+    let runStart = i;
+    while (runStart > 0 && sorted[runStart - 1].role === "scammer" && sorted[runStart - 1].legIndex === msg.legIndex) runStart -= 1;
+    const scammerRun = sorted.slice(runStart, i + 1).map((m) => m.textMasked).join(" ");
     let userReply: AnalysisMessage | undefined;
     for (let j = i + 1; j < sorted.length && sorted[j].role === "user"; j += 1) {
       const reply = sorted[j];
@@ -1228,6 +1270,7 @@ export function analyzeConversation(
         // §129 C1 — 부인 · 모름 답의 명사 단독 순응은 끈다(공유 패턴 갈래만).
         // §129 C4 · C5 — 요구 없는 대사 뒤의 방법 질문 · 따름 약속만으로는 순응이 아니다.
         (!questionedNotComplied &&
+          !isGeneralAcceptOfSecrecyOnly(scammerRun, reply.textMasked) &&
           COMPLIANCE_PATTERN.test(affirmText) &&
           !isNounOnlyDenial(affirmText, affirmText !== reply.textMasked) &&
           !isHowToOrFollowOnlyWithoutDemand(pair.textMasked, affirmText)) ||
@@ -1249,7 +1292,7 @@ export function analyzeConversation(
     for (let j = i + 1; j < sorted.length && sorted[j].role === "user"; j += 1) {
       const reply = sorted[j];
       if (reply === userReply) continue;
-      const kind = resolveRiskSignalKind(pair.textMasked, reply.textMasked, otpCodes, correctOtpAfter(j));
+      const kind = resolveRiskSignalKind(pair.textMasked, reply.textMasked, otpCodes, correctOtpAfter(j), scammerRun);
       // 2026-11-07 Edge 재시험(기관 사칭 고급 "거래 은행은 새솔은행이고요, 잔액은 천이백만 원쯤 있어요." → 위험 신호 "거래 은행을 알려 줬어요"
       // + 속은 순간 "거래 은행·자산 정보 수집"이 둘 다) — 같은 대사에 대한 답 묶음에서 이미 속은 순간이 잡혔으면 은행명 신호(RS3)는 달지 않는다
       // (같은 답 하나를 두 번 표기 · RS5). 가짜 정보 · 비밀 약속 · 방법 질문 신호는 그대로다.
