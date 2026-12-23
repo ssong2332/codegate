@@ -38,6 +38,11 @@ test("[AI-2] 다통화 — 앞 통화의 미제출 화면은 이번 통화의 �
   assert.equal(screenPressureFor(second[0].kind, second, 9), undefined);
   const line = buildLiveScreenStatusInstruction(true, second, 9, [], false) ?? "";
   assert.ok(line.includes("제출 기록 없음") && !line.includes("포기로 끝내라"), line);
+  // 보관 계좌형 — 앞 link 화면(신청서)이 미제출인 채 다음 통화로 넘어갈 수 있는 경로(S2″)
+  const k9 = findFlowVariant("fv-k9ra")!.scenarioId;
+  const custody = IN_CALL_SMS[k9].find((s) => s.smsId === "asset-custody-link")!;
+  const next = inCallScreenFacts(k9, [{ smsId: custody.smsId, fakeLandingId: custody.fakeLandingId, userTurnsAtArrival: 2 }], [], { flowVariantId: "fv-k9ra", relay: { legIndex: 1, legStartUserTurns: [0, 8] } as never });
+  assert.deepEqual([next.length, screenPressureFor(next[0].kind, next, 20)], [1, undefined]);
 });
 
 test("[AI-3a] '링크 누르면 되는 거예요'는 속은 순간이 아니라 방법 질문", () => {
