@@ -931,8 +931,8 @@ test("[C 판정표] 화내는 차례 · 끝내는 차례 — 모델이 판단할
   assert.equal(character.characterTurnText("anger_refusal", ARMED), character.CHARACTER_ANGER_TEXT.anger_refusal);
 });
 
-test("[C 문면] 화내는 차례 2 · 끝내는 차례 3 — 괄호 한 덩어리 · 숫자 · 횟수 · 따옴표 0 · 끊기 어휘는 위임 구절 안에서만", () => {
-  const texts = [...Object.values(character.CHARACTER_ANGER_TEXT), ...Object.values(character.CHARACTER_END_TEXT)];
+test("[C 문면] 화내는 차례 2 · 음성 끝내는 차례 3 — 괄호 한 덩어리 · 숫자 · 횟수 · 따옴표 0 · 끊기 어휘는 위임 구절 안에서만", () => {
+  const texts = Object.values(character.CHARACTER_ANGER_TEXT);
   for (const text of texts) {
     assert.ok(text.startsWith("(") && text.endsWith(")"), text);
     assert.equal(/[0-9０-９]/.test(text), false, `숫자: ${text}`);
@@ -942,7 +942,6 @@ test("[C 문면] 화내는 차례 2 · 끝내는 차례 3 — 괄호 한 덩어�
     assert.equal(/끊|마무리|종료|통화를\s*(?:마|끝)|끝내/.test(rest), false, `끊기 어휘: ${text}`);
   }
   for (const text of Object.values(character.CHARACTER_ANGER_TEXT)) assert.ok(text.includes("통화 끝내기 항목은 쓰지 마라"), "화내는 차례는 끝내지 않는다");
-  for (const text of Object.values(character.CHARACTER_END_TEXT)) assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
   // 2026-12-22 음성 끝말 — 버린 말 잇지 않기 · 말 먼저(가로채기 2차 프로브) · 숫자 · 따옴표 0. 2026-12-22 브라우저 2판(b6tz 통화 2 — end_call 먼저 · 끝말 앞 7.9초) 뒤 세 꼴 모두 말 먼저.
   for (const [closing, text] of Object.entries(character.CHARACTER_LIVE_END_TEXT)) {
     assert.ok(text.startsWith("(") && text.endsWith(")"), text);
@@ -1046,7 +1045,7 @@ test("[C 장난 분류 · 사용자 결정 2026-12-22] 놀림 · 조롱 · 웃�
 });
 
 test("[C 끝말 · 사용자 결정 2026-12-22] 끝말 꼴별 금지 — silent_cut 인사 · 연락 말 · retreat_line 빈 대답 · thrown_line 새 위협 · 불이익 경고", () => {
-  const e = character.CHARACTER_END_TEXT;
+  const e = character.CHARACTER_LIVE_END_TEXT;
   assert.ok(e.silent_cut.includes("인사말") && e.silent_cut.includes("연락하라는 말"));
   assert.ok(e.retreat_line.includes("반드시 소리 내어 말하라") && e.retreat_line.includes("아무 말 없이 넘어가지 마라"));
   assert.ok(e.thrown_line.includes("새 위협") && e.thrown_line.includes("불이익 경고"));
@@ -1077,10 +1076,9 @@ test("[C 문자 보류 · 2026-12-22] 끝내는 차례면 문자 요청도 parti
   // 세 요청(백스톱 · 모델 문자 도구 · 끊기)은 부모 getter 하나를 읽는다 — 배선은 [DG 단일 원천].
 });
 
-test("[C 끝말 silent_cut · 2026-12-22 b6tz] 음성 끝말은 소리 내어 말한 뒤 end_call · 종전 금지 유지 · 텍스트 문면은 그대로", () => {
+test("[C 끝말 silent_cut · 2026-12-22 b6tz] 음성 끝말은 소리 내어 말한 뒤 end_call · 종전 금지 유지", () => {
   const live = character.CHARACTER_LIVE_END_TEXT.silent_cut;
   for (const piece of ["반드시 소리 내어 말하라", "먼저 소리 내어 끝까지 말하고", "말하기 전에 도구부터 부르지 마라", "경고하거나 화내지 마라", "인사말, 다시 연락하겠다거나 연락하라는 말, 조건을 붙이는 말은 하지 마라"]) assert.ok(live.includes(piece), piece);
-  assert.ok(character.CHARACTER_END_TEXT.silent_cut.includes("그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"), "텍스트 경로 = 종전");
 });
 
 test("[C 거둠 문면 · 2026-12-23] 끝 차례를 거둔 뒤 — 따르는 뜻이면 받아 주고 아니면 답한다 · 직전 요구 · 위협 되풀이 0 · 이번 대답에서 끝내기 0", () => {

@@ -8,7 +8,7 @@
 
 export type ScammerGender = "male" | "female" | "fromParticipant";
 export type ScammerTemperament = "calm" | "brisk" | "authoritative" | "cold" | "pleading" | "evasive";
-/** 끝내는 차례의 마무리 꼴(클라 `stallRecovery.ts` `CHARACTER_END_TEXT` 키와 같다 — 짝 시험). */
+/** 끝내는 차례의 마무리 꼴(클라 `stallRecovery.ts` `CHARACTER_LIVE_END_TEXT` 키와 같다 — 짝 시험). */
 export type ScammerClosing = "silent_cut" | "thrown_line" | "retreat_line";
 export const SCAMMER_CLOSINGS: readonly ScammerClosing[] = ["silent_cut", "thrown_line", "retreat_line"];
 

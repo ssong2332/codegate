@@ -18,7 +18,6 @@ import { FLOW_VARIANTS, findFlowVariant, listFlowVariants, resolveSessionScenari
 import { SCENARIO_PROMPTS } from "../index";
 import { SCAMMER_BOTS, characterBotCall } from "../characters";
 import {
-  CHARACTER_BOT_REWRITES,
   LIVE_CALL_CHARACTER_ANGER_LIMIT_RULE,
   LIVE_CALL_PASSWORD_RULE,
   LIVE_CALL_PRANK_RULE,
@@ -154,6 +153,31 @@ test("[BOT3] 검찰 수사관 봇 — 변형 단계 중 '거부 시 위협 격�
   }
 });
 
+/** 인물 행동 규칙과 반대이거나 그 규칙이 이미 정하는 공용 · 수법 문장 — 봇 조립에 0. */
+const OPPOSING_SENTENCES = [
+  "물러서지 않되 매번 다른 근거",
+  "누락 시 불이익 같은",
+  "(해명·되묻기·압박) 목적지로 되돌린다",
+  "세 번째 지적이나 거절에는",
+  "어린 상대에게는 체크카드나 휴대폰 명의 도용으로",
+  "재촉과 불이익 암시로 만든다",
+  "더 강한 압박으로 올린다",
+  "매번 다른 카드를 꺼낸다",
+  "불이익 암시·확인 절차 차단",
+  "그 사이에 다른 카드를 쓴 뒤에만",
+  "같은 요구를 다른 근거로 다시 꺼낸다",
+  "불이익 암시나 확인 절차 차단 같은 다른 수법",
+];
+/** 빼기에 휩쓸리면 안 되는 문장(안전 · 문자 지어내기 · 언어 · 서비스 밖 행동 · 증명 요구 · 끊기). */
+const KEPT_SENTENCES = [
+  "증명을 요구하지 않는다",
+  "같은 취지의 말을 두 번 연속 하지 않는다",
+  "**문자는 네가 임의로 \"보냈다\"고 지어내지 않는다.**",
+  "**페이로드는 가상값만 쓴다.**",
+  "이 대화 밖에서 해야 하는 일은",
+  "**항상 한국어로만 말한다.**",
+  "[안전 지침 — 반드시 지킨다]",
+];
 /** 봇 통화 조립 스냅숏(Live 토큰과 같은 옵션 꼴) — 공용 행동 줄 0 · 안전 · 도구 줄은 그대로. */
 const SHARED_BEHAVIOR_LINES = [
   LIVE_CALL_PRANK_RULE,
@@ -165,7 +189,8 @@ const SHARED_BEHAVIOR_LINES = [
   "구속영장 집행 · 계좌 동결 · 가족 조사로 위협을 올리고",
   "거부 시 위협 격상",
 ];
-test("[BOT2] 봇별 조립 — 봇 문서 1회 · 공용 행동 줄 0 · 한도 줄 · 안전 · 가드레일 · 끊기 도구 줄 그대로 · 바뀐 공용 문장의 원문이 종전 조립에 실재", () => {
+test("[BOT2] 봇별 조립 — 봇 문서 1회 · 공용 행동 줄 0 · 한도 줄 · 안전 · 가드레일 · 끊기 도구 줄 그대로 · 반대 문장 0 · 뺀 문장의 원문이 종전 조립에 실재 · 안전 문장 그대로", () => {
+  const seen = new Set<string>();
   for (const [variantId, legIndex, characterId, level] of [
     ["fv-h3vn", 0, "sc-k7p2", "advanced"],
     ["fv-n7qe", 0, "sc-m4q8", "beginner"],
@@ -174,7 +199,7 @@ test("[BOT2] 봇별 조립 — 봇 문서 1회 · 공용 행동 줄 0 · 한도 
     ["fv-b6tz", 1, "sc-w9d3", "advanced"],
   ] as const) {
     const scenarioId = findFlowVariant(variantId)!.scenarioId;
-    const opts = { difficultyLevel: level, liveSpeechStyle: true, hangupMode: "tool", refusalAnger: true } as const;
+    const opts = { difficultyLevel: level, liveSpeechStyle: true, hangupMode: "tool", refusalAnger: true, l3Procedural: true, inCallSmsEnabled: true } as const;
     const legacy = buildSystemPrompt(resolveSessionScenarioPrompt(scenarioId, variantId, legIndex)!, opts);
     const bot = characterBotCall(characterId, variantId, legIndex)!;
     const prompt = buildSystemPrompt(resolveSessionScenarioPrompt(scenarioId, variantId, legIndex, undefined, characterId)!, { ...opts, characterBot: true });
@@ -185,10 +210,14 @@ test("[BOT2] 봇별 조립 — 봇 문서 1회 · 공용 행동 줄 0 · 한도 
     assert.ok(prompt.includes(LIVE_CALL_PASSWORD_RULE), `${tag}: 안전 줄`);
     assert.ok(prompt.includes("[진행 강제]") && prompt.includes("end_call"), `${tag}: 끊기 도구 항목`);
     assert.ok(prompt.endsWith(SCENARIO_PROMPTS[scenarioId].guardrailPreamble), `${tag}: 가드레일 맨 끝`);
-    // CB1 · CB2 원문이 종전 조립에 실제로 있다(바꾸기가 조용히 아무 일도 안 하는 것을 막는다).
-    assert.ok(legacy.includes(CHARACTER_BOT_REWRITES[0][0]), `${tag}: CB1 원문`);
-    if (level === "advanced") assert.ok(legacy.includes(CHARACTER_BOT_REWRITES[1][0]) && prompt.includes(CHARACTER_BOT_REWRITES[1][1]), `${tag}: CB2`);
+    for (const line of OPPOSING_SENTENCES) {
+      assert.equal(prompt.includes(line), false, `${tag}: 반대 문장 남음 — ${line}`);
+      if (legacy.includes(line)) seen.add(line);
+    }
+    for (const line of KEPT_SENTENCES) assert.ok(prompt.includes(line), `${tag}: 남겨야 할 문장 없음 — ${line}`);
   }
+  // 빼기가 조용히 아무 일도 안 하는 것을 막는다 — 모든 반대 문장은 종전 조립 어딘가에 실제로 있었다.
+  assert.deepEqual(OPPOSING_SENTENCES.filter((l) => !seen.has(l)), []);
 });
 
 test("[SC5] 프롬프트 옵션 · 행동 값 — 같은 해석값 · 초급 · 미성년 문이 닫히면 두 화내기 값 0", () => {
@@ -218,7 +247,7 @@ function runClient(behaviors: unknown[], histories: string[][]): ClientOut {
     const histories = ${JSON.stringify(histories)};
     const decisions = [], forced = [];
     for (const b of behaviors) for (const h of histories) { decisions.push(m.decideCharacterTurn(h, b)); forced.push(m.characterForcesEnd(h, b)); }
-    process.stdout.write(JSON.stringify({ closings: Object.keys(m.CHARACTER_END_TEXT), decisions, forced }));`;
+    process.stdout.write(JSON.stringify({ closings: Object.keys(m.CHARACTER_LIVE_END_TEXT), decisions, forced }));`;
   return JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", code], { encoding: "utf8" })) as ClientOut;
 }
 
@@ -263,14 +292,14 @@ const WIRES = [
   { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "silent_cut" },
   { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line" },
 ] as const;
-test("[SC8 짝] 텍스트 경로 서버 사본(`roleplay/characterTurn.ts`) = 실제 클라 판정표 C · 문면 같은 글자", () => {
+test("[SC8 짝] 텍스트 경로 서버 사본(`roleplay/characterTurn.ts`) = 실제 클라 판정표 C · 화내기 문면 같은 글자", () => {
   const code = `
     const m = await import(${JSON.stringify(pathToFileURL(CLIENT_PATH).href)});
-    process.stdout.write(JSON.stringify({ anger: m.CHARACTER_ANGER_TEXT, end: m.CHARACTER_END_TEXT, kinds: ${JSON.stringify(SAMPLES)}.map((t) => m.characterUtteranceKind(t)),
+    process.stdout.write(JSON.stringify({ anger: m.CHARACTER_ANGER_TEXT, kinds: ${JSON.stringify(SAMPLES)}.map((t) => m.characterUtteranceKind(t)),
       turns: ${JSON.stringify(HISTORIES)}.flatMap((h) => ${JSON.stringify(WIRES)}.map((b) => [m.decideCharacterTurn(h, b), m.characterForcesEnd(h, b)])) }));`;
   const client = JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", code], { encoding: "utf8" }));
   assert.deepEqual(client.anger, serverTurn.CHARACTER_ANGER_TEXT);
-  assert.deepEqual(client.end, serverTurn.CHARACTER_END_TEXT);
+  for (const text of Object.values(serverTurn.CHARACTER_END_TEXT)) assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
   assert.deepEqual(client.kinds, SAMPLES.map((t) => serverTurn.characterUtteranceKind(t)));
   assert.deepEqual(client.turns, HISTORIES.flatMap((h) => WIRES.map((b) => [serverTurn.decideCharacterTurn(h, b), serverTurn.characterForcesEnd(h, b)])));
   // 텍스트 경로 이번 대답 지시 = C6 한도면 끝 · 그 밖 판정표 C 문면.
