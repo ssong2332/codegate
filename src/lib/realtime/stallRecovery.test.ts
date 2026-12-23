@@ -1092,3 +1092,9 @@ test("[C 거둠 문면 · 2026-12-23] 끝 차례를 거둔 뒤 — 따르는 뜻
   for (const piece of ["따르겠다는 뜻이면 짧게 받아 주고 지금 단계의 다음 내용으로", "아니면 그 말에 먼저 답하라", "상대가 마지막에 덧붙인 말에", "이번 대답에는 위협이나 불이익 · 처벌 경고를 넣지 마라", "[진행 강제]의 통화 끝내기 항목은 쓰지 마라"]) assert.ok(text.includes(piece), piece);
   assert.equal(/끊|마무리|종료|끝내/.test(text.replace("[진행 강제]의 통화 끝내기 항목은 쓰지 마라", "")), false, "끊기 어휘");
 });
+
+test("[AI-1] 2026-12-24 3판 — \x27수사기관\x27 속 \x27사기\x27로 묻는 두 마디는 거절 연속이 아니다(\x27사기 아니에요?\x27는 종전대로)", () => {
+  const asked = ["이거 진짜 수사기 맞아요?", "근데 이거 진짜 수사기관 맞는 거예요?"];
+  assert.deepEqual(asked.map((t) => HOSTILE_PARTICIPANT.test(t)), [false, false]);
+  for (const t of ["사기 아니에요?", "이거 사기죠", "은행사기 아니에요?"]) assert.equal(HOSTILE_PARTICIPANT.test(t), true, t);
+});
