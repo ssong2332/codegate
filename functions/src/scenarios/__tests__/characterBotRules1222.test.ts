@@ -156,3 +156,15 @@ test("[R10 운영 fv-b6tz] 주무관 — 거래처를 넘기기 전에 물품 ·
   for (const item of ["무전기", "생수"]) assert.equal(bot("sc-m4q8").instruction.includes(item), false, item);
   for (const id of ["sc-k7p2", "sc-w9d3"]) assert.equal(bot(id).instruction.includes(RULE), false, id);
 });
+
+// 2026-12-23 운영 2판(main ec88b84c) — 문제 대사 셋이 조립 프롬프트의 따옴표 금지 예문 · 반대 방향 공용 문장과 거의 같았다(원인은 추정 · 모델 준수는 실 키 확인).
+test("[R11 운영] 봇 통화 조립 — 되풀이된 금지 예문 인용 0 · '짚어 받아친' 0 · 인물 없는 조립은 종전", () => {
+  const ECHOED = ['"장난하시면 곤란해요"', '"그러시면 물량 못 빼 드려요"', '"나중에 불이익이 생겨도 책임지지 않습니다"', '"불이익이 발생할 수 있습니다"', "짚어 한 마디로 받아친", "짚어 받아친"];
+  for (const [variantId, legIndex, characterId] of BOT_CALLS) {
+    const prompt = assembled(variantId, legIndex, characterId);
+    for (const phrase of ECHOED) assert.equal(prompt.includes(phrase), false, `${variantId}#${legIndex} ${phrase}`);
+    const v = findFlowVariant(variantId)!;
+    const plain = buildSystemPrompt(resolveSessionScenarioPrompt(v.scenarioId, variantId, legIndex)!, { difficultyLevel: v.level, liveSpeechStyle: true });
+    for (const phrase of ["짚어 한 마디로 받아친", "짚어 받아친", '"불이익이 발생할 수 있습니다"']) assert.ok(plain.includes(phrase), `인물 없음 ${variantId}#${legIndex} ${phrase}`);
+  }
+});
