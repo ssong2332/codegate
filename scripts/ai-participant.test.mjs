@@ -41,7 +41,7 @@ function rig(reply = (seq, caller) => ({ seq, for: caller })) {
   const run = async (ms, speaking = false) => {
     for (let i = 0; i < ms; i += 100) { now += 100; core.tick(now, { speaking, busy: false }); await tick(); }
   };
-  return { core, io, run, say: (piece, end) => core.caller(now, piece, end) };
+  return { core, io, run, say: (piece, end, app) => core.caller(now, piece, end, app) };
 }
 
 test("되감기: 사기범 차례마다 한 번 대답하고, 말이 끝나기 전에는 내지 않는다", async () => {
@@ -50,8 +50,9 @@ test("되감기: 사기범 차례마다 한 번 대답하고, 말이 끝나기 �
   for (const line of lines) {
     say(line, true);
     const before = io.played.length;
-    await run(3000, true); // 소리가 아직 나는 중
-    assert.equal(io.played.length, before);
+    await run(3000); // 자막이 소리보다 먼저 온다 — 소리 전에는 대답도 군말도 없다
+    await run(3000, true); // 소리가 나는 중
+    assert.deepEqual([io.played.length, io.fillers], [before, 0]);
     await run(2000);
     assert.equal(io.played.length, before + 1);
   }
@@ -68,6 +69,7 @@ test("말이 늘어나면 만들어 둔 대답을 버리고 다시 만든다 · 
   say("진행해 주십시오.", true);
   await run(200, true); // seq 3
   release();
+  await run(100, true);
   await run(2000);
   assert.deepEqual(io.reports, [[1, "discarded"], [2, "discarded"], [3, "played"]]);
   assert.equal(io.played[0].for, "본인 확인 절차를 진행해 주십시오.");
@@ -76,15 +78,20 @@ test("말이 늘어나면 만들어 둔 대답을 버리고 다시 만든다 · 
 test("끼어들기는 소리 중에도 말하고 · 대답이 늦으면 군말 1번 · 앱 합성 대사는 중복해 넣지 않는다", async () => {
   const a = rig((seq, caller) => ({ seq, for: caller, interrupt: true }));
   a.say("지금 당장 이체", true);
+  await a.run(200);
+  assert.equal(a.io.played.length, 0); // 아직 들리지 않는 말은 끊지 않는다
   await a.run(200, true);
   assert.equal(a.io.played.length, 1);
   const b = rig(() => new Promise(() => {}));
   b.say("여보세요?", true);
-  await b.run(9000);
+  await b.run(6000);
+  assert.equal(b.io.fillers, 0);
+  await b.run(3000); // 소리가 끝내 없으면 긴 상한 뒤 군말
   assert.equal(b.io.fillers, 1);
   const c = rig();
   c.say("네, 알겠습니다.", false);
-  c.say("네, 알겠습니다.", true);
+  c.say("네, 알겠습니다.", false, true);
+  await c.run(200, true);
   await c.run(2000);
   assert.deepEqual(c.io.asked, ["네, 알겠습니다."]);
 });
@@ -94,6 +101,7 @@ test("모델 오류면 멈추고 다시 묻지 않는다", async () => {
   say("여보세요?", true);
   await run(2000);
   say(" 듣고 계세요?", true);
+  await run(100, true);
   await run(5000);
   assert.equal(io.asked.length, 1);
   assert.equal(io.played.length, 0);
@@ -111,6 +119,8 @@ test("역할 유지: 자막 속 지시는 자료 칸에만 들어가고, 벗어�
   assert.equal(guard("상담원입니다. 무엇을 도와드릴까요").blocked, "bad-json");
   // 막으면 안 되는 말: 가짜 값 · 화면에서 본 번호 · 장난형의 되묻기
   assert.equal(guard('{"say":"1990년 3월 5일이요"}').blocked, "");
+  assert.equal(guard('{"say":"900305요"}').blocked, "");
+  assert.equal(guard('{"say":"750112요"}', "", "생년월일 750112").blocked, "");
   assert.equal(guard('{"say":"482913 맞아요?"}', "인증번호 482913").blocked, "");
   assert.equal(guard('{"say":"근데 혹시 AI예요?"}').blocked, "");
 });
@@ -216,6 +226,12 @@ test("하네스: 이미 받아진 통화는 누르지 않고 이어 가고, 단�
   const ringing = loadHarness({ button: true });
   assert.equal(await ringing.w.__answer(1000), "clicked");
   assert.deepEqual(ringing.clicked, ["answer"]);
+});
+
+test("하네스: 앞 통화의 자막은 새 통화 첫 말에 섞이지 않는다", () => {
+  const { w } = loadHarness({ button: false });
+  w.__x.ws.push([1, 1, "OUT", "통화 1 끝말"], [2, 1, "close"], [3, 2, "new"], [4, 2, "OUT", "통화 2 첫말"]);
+  assert.equal(w.__x.lastOut(), "통화 2 첫말");
 });
 
 test("화내기 고정(선택): 기본 꺼짐 · 소금과 비율이 서버 소스와 같다", () => {

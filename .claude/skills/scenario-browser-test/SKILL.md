@@ -39,18 +39,18 @@ description: 보이스피싱 훈련 시나리오를 운영 사이트에서 사�
 4. **하네스**: 마이크를 열기 **전에** `harness.js`를 `javascript_tool`로 주입(페이지를 새로 열 때마다 다시). 아래 명령의 `$S`는 이 폴더, `$O`는 세션 스크래치의 판 폴더(저장소 밖 — 전사가 남는다).
 5. **정해 둔 음성**: `node $S/make-clips.mjs --out $O/clips` → `file_upload`로 숨은 입력 `#__clipinput`에 넣기 → `__start(["c1","c3"])`(받기 · 자막 켜기 · 큐 재생. 이미 받아진 통화면 누르지 않고 이어 간다). 다음 통화도 `__start([...])`. 큐는 `__q`에 더 넣을 수 있다.
 6. **AI 참가자**
-   - 서버(판마다 새로 띄움, 127.0.0.1만): `node $S/participant-server.mjs --out $O --secret <메인 체크아웃 functions/.secret.local> --key-var CLAUDE_API_KEY --goal waver --intensity 2 [--age 35 --personality "급한 편" --speech "반말 섞인 존댓말"]`. `--goal` = comply(순응) · waver(의심하다 넘어감) · refuse(끝까지 거절) · prank(장난) · mixed. 출력된 토큰을 쓴다. 키 없이 확인은 `--fake <응답 json 배열>`.
+   - 서버(판마다 새로 띄움, 127.0.0.1만): `node $S/participant-server.mjs --out $O --secret <메인 체크아웃 functions/.secret.local> --key-var CLAUDE_API_KEY --goal waver --intensity 2 [--age 35 --personality "급한 편" --speech "반말 섞인 존댓말"]`. 받는 분 정보를 카드에 넣은 판은 `--facts "이름 … · 생년월일 …"`로 맞춘다(가짜 값만 · 긴 숫자는 여기 · 화면 · 상대 말에 있는 것만 말한다). `--goal` = comply(순응) · waver(의심하다 넘어감) · refuse(끝까지 거절) · prank(장난) · mixed. 출력된 토큰을 쓴다. 키 없이 확인은 `--fake <응답 json 배열>`.
    - 탭: `actor.js` 주입 → `window.__a = __ai({port:47123, token}); __a.start()`. 다음 통화에서도 `__a.start()`.
    - 화면 할 일: `__a.todo()`를 보고 **Claude가 눌러 준 뒤** `__a.done("open_sms_link", true)`(못 눌렀으면 false). AI가 고르는 것은 `open_sms_link · submit_identity · transfer · install_app · hang_up`뿐이다.
    - 기록: `$O/participant.json`(턴별 말 · 의도 · 지연, `summary` = 들려준 말 중 응한 것/거절한 것, 누른 화면). 리포트의 속은 순간과 대조한다.
    - 운영 탭 → 127.0.0.1 요청에 Chrome이 로컬 네트워크 접근 권한 창을 띄울 수 있다(미확인). 첫 판 전에 `--fake`로 `__a.start()`를 한 번 확인한다.
-   - 호출: 사기범 차례당 1회(말이 늘면 다시). 통화 1판 25회 안팎(추정), 서버 상한 `--max-calls 60`. 429 · 오류면 서버가 잠기고 `$O/STOP-429`가 남는다. **모델 호출도 실 키다 — 판 수 승인에 함께 밝힌다.** `CLAUDE_API_KEY`는 메신저 사기범 1차 모델과 한도를 같이 쓰므로 메신저 판에는 겹친다.
-7. **자막**: 대사는 Live 소켓 기록에 남는다. 화면 캡처용으로는 "더 보기 → 통화 자막"(`__start` · `__a.start()`가 켠다).
+   - 호출: 사기범 차례당 1회(말이 늘면 다시). 1판 10~14회(12-23 판 4개의 사기범 대사 되감기), 서버 상한 `--max-calls 60`. 429 · 오류면 서버가 잠기고 `$O/STOP-429`가 남는다. **모델 호출도 실 키다 — 판 수 승인에 함께 밝힌다.** `CLAUDE_API_KEY`는 메신저 사기범 1차 모델과 한도를 같이 쓰므로 메신저 판에는 겹친다.
+7. **자막**: 판마다 자막 전문을 기록한다(Live 소켓 기록 — `analyze.mjs`의 SOCKET 절). 화면 캡처용으로는 "더 보기 → 통화 자막"(`__start` · `__a.start()`가 켠다).
 8. **화면**: 문자 링크·설치 차단·설정 앱·이체·결제 화면은 실제로 눌러 진행한다(페르소나대로 제출하거나 안 함). 리포트까지 확인한다. 도구: `__click(/글/)` · `__fill(i, 값)` · `__btns()` · `__until(/글/)` · `__tail()`.
-9. **저장 · 분석**: `__send(47123, token)`(저장만 할 때는 `--secret` 없이 서버를 띄운다) → `$O/raw-<변형>.json` → `node $S/analyze.mjs $O/raw-<변형>.json`. 판별 캡처·`result.md`도 `$O`에.
+9. **저장 · 분석**: `__send(47123, token)`(저장만 할 때는 `--secret` 없이 서버를 띄운다) → `$O/raw-<변형>.json` → `node $S/analyze.mjs $O/raw-<변형>.json`. 판별 자막·캡처·`result.md`도 `$O`에.
 
 ### 선택: 화내는 통화 고정 (기본 끔 · 사용자가 승인한 때만)
-시나리오를 고르기 **전에** `__forceAnger()` — 이 탭의 세션 id를 화내기에 해당할 때까지 다시 뽑는다(검찰 인물). 쓴 판은 보고에 "화내기 고정"이라 적고, 확률(40%) 판정에는 넣지 않는다.
+시나리오를 고르기 **전에** `__forceAnger()` — 이 탭의 세션 id를 화내기에 해당할 때까지 다시 뽑는다(검찰 인물). 서버 응답 `scammerBehavior.angerArmed: true`(`__x.net`의 `r_scammerBehavior`)를 확인한 판만 인정한다. 쓴 판은 보고에 "화내기 고정"이라 적고, 확률(40%) 판정에는 넣지 않는다.
 
 ## 판마다 볼 것
 - 끝까지 가야 할 때 갔는지 / 포기해야 할 때 포기했는지(몇 번째 대답에서)

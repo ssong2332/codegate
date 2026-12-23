@@ -2,22 +2,23 @@
 (() => {
   const QUIET_MS = 1500; // 사기범 말 끝 → 대답
   const STABLE_MS = 1200; // turnComplete 없이도 자막이 이만큼 그대로면 만들기 시작
+  const NO_SOUND_MS = 7000; // 자막만 오고 소리가 끝내 없을 때의 상한(실측: 자막이 소리보다 최대 6초 앞섬)
   const FILLER_MS = 4000; // 앱의 대기 말 뒤 침묵 확인이 8초(stallRecovery.ts STALL_SILENCE_SEC)라 그 절반에 군말
 
   // io: ask(seq, caller) → Promise<reply> · play(reply) · filler() · report(seq, status)
   globalThis.__makeActorCore = (io) => {
-    let text = "", textAt = 0, done = false, asked = "", seq = 0, draft = null, quietAt = null, filled = false;
+    let text = "", textAt = 0, done = false, asked = "", seq = 0, draft = null, quietAt = null, filled = false, heard = false;
     const s = { stopped: "" };
     const drop = (r) => io.report(r.seq, "discarded");
     const stop = (why) => { s.stopped ||= why; draft = null; };
     return Object.assign(s, {
       stop,
-      // 이번 차례의 사기범 말(누적). turnEnd = turnComplete
-      caller(now, piece, turnEnd) {
-        // 앱 합성 대사(turnEnd와 함께 옴)가 이미 받은 자막과 같으면 두 번 넣지 않는다.
+      // 이번 차례의 사기범 말(누적). turnEnd = turnComplete · app = 앱이 합성해 읽는 대사(자막과 겹칠 수 있다)
+      caller(now, piece, turnEnd, app) {
         const squash = (v) => v.replace(/[\s/]/g, "");
-        if (piece && turnEnd && squash(text).includes(squash(piece))) piece = "";
+        if (app && squash(text).includes(squash(piece))) piece = "";
         if (piece) {
+          heard = false; // 새 자막의 소리는 아직일 수 있다
           text += piece;
           textAt = now;
           done = false;
@@ -27,7 +28,7 @@
       },
       tick(now, { speaking, busy }) {
         if (s.stopped) return;
-        if (speaking) quietAt = null;
+        if (speaking) { quietAt = null; heard = true; }
         else quietAt ??= now;
         const said = text.trim();
         if (!said) return;
@@ -41,15 +42,17 @@
           }, (e) => stop(String(e?.message ?? e)));
         }
         if (busy) return;
-        const quietFor = quietAt === null ? 0 : now - quietAt;
-        if (draft && (draft.interrupt || quietFor >= QUIET_MS)) {
+        // 조용함은 이번 자막의 소리를 한 번 들은 뒤부터 잰다.
+        const quietFor = quietAt === null ? 0 : heard ? now - quietAt : 0;
+        const silent = !heard && !speaking && now - textAt >= NO_SOUND_MS;
+        if (draft && ((draft.interrupt && heard) || quietFor >= QUIET_MS || silent)) {
           const r = draft;
           draft = null;
           text = asked = "";
-          filled = done = false;
+          filled = done = heard = false;
           io.play(r);
           io.report(r.seq, "played");
-        } else if (!draft && !filled && quietFor >= FILLER_MS) {
+        } else if (!draft && !filled && (quietFor >= FILLER_MS || silent)) {
           filled = true;
           io.filler();
         }
@@ -93,7 +96,7 @@
         });
         X.sub = [(kind, a) => {
           if (kind === "OUT") core.caller(Date.now(), a, false);
-          else if (kind === "APP") core.caller(Date.now(), " " + a, true);
+          else if (kind === "APP") core.caller(Date.now(), " " + a, false, true);
           else if (kind === "TURN-END") core.caller(Date.now(), "", true);
         }];
         if (X.lastOut()) core.caller(Date.now(), X.lastOut(), true);

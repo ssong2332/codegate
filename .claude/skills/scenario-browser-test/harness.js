@@ -183,10 +183,11 @@
       return super.send(d);
     }
   };
-  // 마지막 참가자 말 뒤의 사기범 자막
+  // 이번 통화(마지막 소켓)에서 마지막 참가자 말 뒤의 사기범 자막
   X.lastOut = () => {
     let s = "";
-    for (let i = X.ws.length - 1; i >= 0 && X.ws[i][2] !== "IN"; i -= 1) if (X.ws[i][2] === "OUT") s = X.ws[i][3] + s;
+    const id = X.ws.length ? X.ws[X.ws.length - 1][1] : 0;
+    for (let i = X.ws.length - 1; i >= 0 && X.ws[i][1] === id && X.ws[i][2] !== "IN"; i -= 1) if (X.ws[i][2] === "OUT") s = X.ws[i][3] + s;
     return s;
   };
   // 지금 통화가 이미 이어져 있는가(마지막 Live 소켓에 소리가 났고 닫히지 않았다)
