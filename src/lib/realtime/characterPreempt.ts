@@ -35,6 +35,7 @@
 // |---|---|---|
 // | R1 | 새로 응하지 않는 말(`refusesAgain`) · 앱 끝 차례가 아직 없다 | 모델의 give_up은 서버 없이 거절(`declinesGiveUp`). 대답 마감 · 턴 경계로 풀리지 않는다 · goal · 만 14세 미만 · 침묵 끝내기 신호 뒤는 막지 않는다 |
 // | R2 | 덧붙인 말이 따르는 뜻(`follows`) ∧ 합성 스트림 있음(`appLine`) ∧ 이 연결에서 처음 | 지시 대답의 자막 · 도구를 버리고 앱 대사를 자막 자리에 1번 넣는다(소리 · 저장 · 마이크 · 침묵 확인 = 평소 사기범 대사의 길) |
+// | R3 | 화내는 차례를 앱 대사로 말한다(`sayNext` · 실제 전송 지점에서 무장) | R2와 같은 바꿔치기 · R2의 1회 제한과 무관 |
 // 취소 뒤 다시 거절하면 resume 대답 뒤 턴 경계 판정이 다시 정한다. 대답이 끝내 안 오면 침묵 확인(호출부가 취소 · resume 때 건다 — 뒤따르는 전사 조각이 다시 풀 수 있다).
 
 export const PREEMPT_HOLD_MS = 300;
@@ -59,7 +60,7 @@ export type CharacterPreemptDeps = {
   latched: () => boolean;
   /** 지금 참가자 발화까지의 판정(보낼 차례가 없으면 null). */
   judge: (utterance: string) => PreemptTurn | null;
-  send: (turn: PreemptTurn) => void;
+  send: (turn: PreemptTurn, utterance: string) => void;
   /** 합친 발화로도 끝 차례인가. `committed` = 그 발화가 이미 호출부 이력에 올라 있다(턴 경계에서 연 끝 차례). */
   stillEnds: (utterance: string, committed: boolean) => boolean;
   /** 표시를 되돌리고 안 나간 끝 차례는 뺀다. 끝 차례가 이미 모델에 나갔으면 true. */
@@ -213,7 +214,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     }
     phase = "discarding";
     ownTurn = true;
-    deps.send(turn);
+    deps.send(turn, utterance);
     const queued = held;
     held = [];
     queued.forEach(route);
@@ -268,6 +269,10 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     },
     clientTurnSent() {
       ownTurn = true;
+    },
+    /** R3 — 다음 대답의 자막 · 도구를 버리고 이 대사를 넣는다. */
+    sayNext(line: string) {
+      say = line;
     },
     /** 턴 경계가 연 끝 차례(안전망) — 같은 취소 규칙을 쓴다. */
     endStarted(base: string) {

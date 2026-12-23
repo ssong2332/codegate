@@ -16,7 +16,7 @@ import { GoogleGenAI, Modality, EndSensitivity, StartSensitivity } from "@google
 import { asksIdentityCheck } from "../roleplay/personaAuthority";
 import { isL3Procedural } from "../roleplay/l3Depth";
 import { buildSystemPrompt, liveAngerLinesAllowed, refusalAngerSelected, refusalStaysCalm, scammerStaysCalm } from "../roleplay/promptAssembly";
-import { findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
+import { characterAngerLine, findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
 import { characterResumeLine } from "../scenarios/characters";
 import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
@@ -468,6 +468,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       ...(character && !genuineLeg
         ? {
             scammerResumeLine: characterResumeLine(character.characterId),
+            ...(input.character?.angerArmed === true ? { scammerAngerLine: characterAngerLine(character, input.sessionId) } : {}),
             scammerBehavior: scammerBehaviorWire(
               character,
               input.character?.angerArmed === true,

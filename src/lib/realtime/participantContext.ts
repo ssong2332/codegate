@@ -165,6 +165,14 @@ function jobIn(text: string): ParticipantJob | undefined {
   return undefined;
 }
 
+/** 이 통화 대사에 미성년(만 19세 미만)이라고 밝힌 말이 있는가 — 카드 · 통화 전 판정은 서버가 따로 한다. */
+export function saidMinor(texts: readonly string[], nowYear: number, nowMD: number): boolean {
+  return texts.some((text) => {
+    const patch = parseParticipantStatement(text, nowYear, nowMD);
+    return patch.under14 === true || patch.ageBand === "M1" || patch.ageBand === "M2";
+  });
+}
+
 /**
  * 한 발화(또는 지금까지 쌓인 이 차례 발화) → 읽힌 값. `nowYear` = 올해(시험이 고정한다).
  * 같은 발화에 나이 표현이 둘이면 나이 후보 중 **어린 쪽**(PA1 · D7 — 16/17 · 18/19 경계는 어린 쪽).

@@ -958,7 +958,8 @@ test("[C 배선] 세션 컴포넌트 — 행동 값이 있는 통화만 인물 �
   assert.ok(src.includes('if (scammerBehavior && kind !== "exhausted") {'), "턴 경계");
   assert.ok(src.includes("nextCharacterTurn(callParticipantTexts, scammerBehavior, refusalEndSent)"), "C6 · 판정표(첫 신호 가로채기와 같은 함수)");
   // 2026-12-22 인물 봇 — 화내는 · 끝내는 차례는 대답 도중 맥락 줄이 아니라 새 차례(실 키 8-1절 한 박자 늦음) · 말하는 중 미리 넣기 0.
-  assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });'), "새 차례");
+  // 2026-12-23 — 화내는 차례는 앱 대사 문면이 될 수 있어 `characterTurnFor`를 거친다(지시문으로 '장난'이 안 없어짐).
+  assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnFor(turn, participantText) }, nowMs: performance.now() });'), "새 차례");
   assert.equal(src.includes("injectContext(characterTurnText("), false, "대답 도중 주입 0");
   assert.ok(src.includes("if (scammerBehavior) return;"), "말하는 중 인물 주입 0");
   assert.ok(src.includes('kind !== "prank" && kind !== "hostile"'), "인물 통화는 종전 2-b′ · 2-c 줄을 넣지 않는다");

@@ -48,6 +48,11 @@ export const SC_K7P2_BOT: ScammerBot = {
   characterId: "sc-k7p2",
   instruction,
   resumeLine: "네, 알겠습니다. 그럼 이어서 안내드리겠습니다. 지금 통화 계속 가능하시죠?",
+  angerLines: [
+    "지금 수사에 협조를 안 하시겠다는 겁니까! 이러시면 저희도 가만히 있을 수가 없습니다!",
+    "아니, 계속 거부만 하시면 어쩌자는 겁니까! 본인 일인데 이렇게 비협조적으로 나오실 겁니까!",
+    "도대체 왜 이렇게 협조를 안 하십니까! 거부하시면 그 불이익은 본인이 감당하셔야 합니다!",
+  ],
   calls: { "fv-h3vn#0": withoutEscalationStage },
   dropTactics: ["거부 시 위협 격상"],
 };

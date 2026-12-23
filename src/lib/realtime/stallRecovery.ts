@@ -558,7 +558,19 @@ export function characterUtteranceKind(text: string): "prank" | "refusal" | "oth
 }
 /** 2026-12-23 — 끝 차례를 거두게 한 덧붙인 말이 따르겠다는 뜻인가(앱 대사를 쓰는 조건 · "안 할게요" · 따짐 · 장난이 섞이면 아니다). */
 export function characterFollowsAlong(text: string): boolean {
-  return COOPERATIVE_PARTICIPANT.test(text) && !characterRefusesAgain(text);
+  return COOPERATIVE_PARTICIPANT.test(text) && !characterRefusesAgain(text) && !CHARACTER_REASK.test(text);
+}
+/** 되묻기("네? 뭐라고요?" · "잘 안 들려요")는 "네"가 있어도 따르는 뜻이 아니다. "네, 뭐부터 하면 돼요?"는 따른다. */
+const CHARACTER_REASK =
+  /(?:^|\s)(?:네|예)\s*[?？]|뭐라(?:고|구)?요|뭐라(?:고|구)\s*[?？]|뭐라는|뭐요\s*[?？]|무슨\s*(?:말|소리)|(?:못|안)\s*(?:들었|들려|들리)|다시\s*(?:한\s*번\s*)?(?:더\s*)?(?:말|얘기)/;
+/** 참가자가 방금 물었는가 — 화내기 지시의 "물은 것부터 답하라"가 필요한 때라 앱 대사를 쓰지 않는다. */
+const CHARACTER_ASKED = /[?？]|뭔데|뭐(?:야|예요|에요|죠|지)|누구(?:세요|시|야|냐)|왜(?:요|죠)(?=[.!\s~]|$)|(?:습|입|합|됩)니까/;
+/** 2026-12-23 — 화내는 차례를 앱 대사로 말할 것인가(그 대사 · null = 종전대로 모델). `utterance` = 화를 부른 참가자 말. */
+export function characterAngerLine(turn: CharacterTurn, line: string | null | undefined, utterance: string, ctx: { hasStream: boolean; minor: boolean }): string | null {
+  return turn === "anger_refusal" && line && ctx.hasStream && !ctx.minor && !CHARACTER_ASKED.test(utterance) ? line : null;
+}
+export function characterSayAngerText(line: string): string {
+  return `(상대가 연달아 거절하거나 의심하고 있다. 이번 대답에서는 도구 없이 다음 문장만 화난 말투로 글자 그대로 말하고 아무것도 덧붙이지 마라: ${line})`;
 }
 /** 2026-12-23 — 거둔 뒤 새로 응하지 않는 말(거절 · 장난 · 자금 소진). 참이면 모델의 give_up을 다시 서버에 묻는다. "네, 안 할게요"는 "네"가 있어도 거절이다. */
 export function characterRefusesAgain(text: string): boolean {

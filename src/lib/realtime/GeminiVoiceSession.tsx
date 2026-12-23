@@ -26,7 +26,7 @@ import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
 import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
 import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
-import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, participantFactsField, stepParticipantContext, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
+import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, participantFactsField, stepParticipantContext, saidMinor, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
 import {
   GEMINI_INPUT_SAMPLE_RATE,
   GEMINI_OUTPUT_SAMPLE_RATE,
@@ -105,9 +105,12 @@ import {
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
   characterTurnText,
+  type CharacterTurn,
   CHARACTER_RESUME_TEXT,
+  characterAngerLine,
   characterFollowsAlong,
   characterRefusesAgain,
+  characterSayAngerText,
   characterSayText,
   spaceAfterSentence,
   characterUtteranceKind,
@@ -1286,6 +1289,8 @@ export default function GeminiVoiceSession({
           characterEndTurnSent = true;
           endCallSinceCharacterEnd = false;
         }
+        const angerLine = credentials.scammerAngerLine;
+        if (angerLine && turn.text === characterSayAngerText(angerLine)) preempt?.sayNext(angerLine);
         // §57.4 D3 — 타이핑 전사는 **실제로 보낸 시점에** 적립한다. 보류 중에 적립하면 그 턴의 flush에서
         // 사용자 문장이 아직 말하던 사기범 문장보다 먼저 기록된다(§71.5).
         if (turn.kind === "text") appendUserBuffer(turn.text.trim());
@@ -1527,7 +1532,7 @@ export default function GeminiVoiceSession({
             markCharacterEnd();
             preempt?.endStarted(participantText);
           }
-          dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });
+          dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnFor(turn, participantText) }, nowMs: performance.now() });
           console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (new turn)`);
           return;
         }
@@ -1565,6 +1570,15 @@ export default function GeminiVoiceSession({
     let characterEndSent = false;
     // 끝내는 차례 문면이 실제로 모델에 나갔고 그 대답을 기다리는 중인가(`sendClientTurn`이 세운다 · 다음 사기범 턴 경계가 읽고 비운다).
     let characterEndTurnSent = false;
+    // 2026-12-23 — 화내는 차례는 될 때 앱 대사를 그대로 말하게 한다(`characterAngerLine` · 예외는 종전 문면).
+    const characterTurnFor = (turn: CharacterTurn, utterance: string): string => {
+      const now = new Date();
+      const line = characterAngerLine(turn, credentials.scammerAngerLine, utterance, {
+        hasStream: cloneTts !== null && preempt !== null,
+        minor: participantState.sentUnder14 || saidMinor([...callParticipantTexts, utterance], now.getFullYear(), (now.getMonth() + 1) * 100 + now.getDate()),
+      });
+      return line ? characterSayAngerText(line) : characterTurnText(turn, scammerBehavior!);
+    };
     const noteParticipantSpeechForRepeatBreak = () => {
       // 인물 통화는 말하는 도중 맥락 줄을 넣지 않는다 — 차례는 사기범 턴 경계에서 새 차례로 연다(위 `noteScammerTurnForRepeatBreak`).
       if (scammerBehavior) return;
@@ -2277,9 +2291,9 @@ export default function GeminiVoiceSession({
             latched: () => handlersRef.current.isHangupLatched(),
             // 자금 소진 선언(2-b행)은 턴 경계의 종전 판정이 맡는다.
             judge: (utterance) => (EXHAUSTED_DECLARATION.test(utterance) ? null : nextCharacterTurn(turnsWith(utterance, false), scammerBehavior, refusalEndSent)),
-            send: (turn) => {
+            send: (turn, utterance) => {
               if (turn === "end") markCharacterEnd();
-              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: characterTurnText(turn, scammerBehavior) }, nowMs: performance.now() });
+              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: characterTurnFor(turn, utterance) }, nowMs: performance.now() });
               armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (preempt)`);
             },

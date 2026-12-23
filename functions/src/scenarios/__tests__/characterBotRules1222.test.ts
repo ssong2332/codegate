@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { FLOW_VARIANTS, findFlowVariant, resolveSessionScenarioPrompt, type FlowVariant } from "../flowVariants";
 import { SCAMMER_BOTS, characterBotCall, characterCalledFirstOpening } from "../characters";
-import { SCAMMER_CHARACTERS } from "../scammerCharacters";
+import { SCAMMER_CHARACTERS, characterAngerLine, findScammerCharacter } from "../scammerCharacters";
 import { buildSystemPrompt } from "../../roleplay/promptAssembly";
 import { CASE_RECORD_NAMES } from "../fictionalNames";
 import { LANDING_FORM_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION } from "../../inCallSms/confirmResult";
@@ -170,3 +170,19 @@ test("[R11 운영] 봇 통화 조립 — 되풀이된 금지 예문 인용 0 · 
     for (const phrase of ["짚어 한 마디로 받아친", "짚어 받아친", '"불이익이 발생할 수 있습니다"']) assert.ok(plain.includes(phrase), `인물 없음 ${variantId}#${legIndex} ${phrase}`);
   }
 });
+
+test("[2026-12-23 화 대사] 거절에 화내는 인물만 3개 · 장난 · 방문 · 끊기 · 인사 · 단계 언급 0 · 세션마다 고르고 재연결은 같은 값", () => {
+  for (const bot of SCAMMER_BOTS) {
+    const armed = findScammerCharacter(bot.characterId)!.behavior.refusalAnger.kind === "armed";
+    assert.equal((bot.angerLines?.length ?? 0) > 0, armed, bot.characterId);
+    for (const line of bot.angerLines ?? []) {
+      assert.doesNotMatch(line, /장난|놀리|놀림|웃|농담|찾아|방문|주소|끊|종료|마치겠|그만하겠|안녕|수고|들어가세요|연락|문자|링크|사이트|화면|인증|계좌|성함|생년|아까|방금/, line);
+    }
+  }
+  const k7p2 = findScammerCharacter("sc-k7p2")!;
+  const picked = new Set(Array.from({ length: 40 }, (_, i) => characterAngerLine(k7p2, `s-${i}`)));
+  assert.equal(picked.size, 3);
+  assert.equal(characterAngerLine(k7p2, "s-1"), characterAngerLine(k7p2, "s-1"));
+  assert.equal(characterAngerLine(findScammerCharacter("sc-m4q8")!, "s-1"), undefined);
+});
+
