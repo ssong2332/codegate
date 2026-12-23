@@ -76,6 +76,8 @@ export type RealtimeCallControls = {
    * 새 세션이 마운트되자마자 그 신호로 닫히기 때문). 상태는 `reconnecting`(화면 phase 유지 · 종료 셸 0).
    */
   suspendForLeg: () => void;
+  /** 2026-12-23 — 세션 컴포넌트에 넘기는 마감 함수 자리(`stop` · `suspendForLeg`가 먼저 부른다). */
+  finalizeTranscriptRef: { current: (() => void) | null };
   /** T-TTS4 결함 B(판정표 LP1) — 서버가 다음 통화를 연 직후(`startCallLeg` connected) 벨 · 연결음 동안 그 통화의 자격을 받아 두고 Chirp를 데운다. 상태 무변경. */
   prefetchLeg: (sessionId: string) => void;
   /** §142 — 서버가 다음 통화를 연 뒤(`startCallLeg` connected) 새 자격증명으로 다음 인물의 Live 세션을 띄운다. 실패 = `error`(텍스트로 이어감). */
@@ -340,7 +342,12 @@ export function useRealtimeCall(): RealtimeCallState & RealtimeCallControls {
     if (statusRef.current === "connecting" || statusRef.current === "active") denyMicrophone(issued);
   }, [retainFallbackCredentials, getPrefetchSlot]);
 
+  // 2026-12-23 — 통화를 끝내는 두 길(`stop` · `suspendForLeg`)은 호출부가 곧바로 전사를 제출한다. 세션 컴포넌트의 effect 정리는 그 뒤에 돌므로
+  // 여기서 동기로 남은 전사를 먼저 올리게 한다(`GeminiVoiceSession`이 건다).
+  const finalizeTranscriptRef = useRef<(() => void) | null>(null);
+
   const stop = useCallback(() => {
+    finalizeTranscriptRef.current?.();
     setStopSignal((n) => n + 1);
     // 리뷰 Minor — 다시 잇는 발급이 렌더 전에 끝나도 새 세션을 붙이지 않게 미러를 먼저 내린다(`reconnect`의 확인과 짝).
     if (statusRef.current === "active" || statusRef.current === "reconnecting") statusRef.current = "ended";
@@ -373,6 +380,7 @@ export function useRealtimeCall(): RealtimeCallState & RealtimeCallControls {
 
   const suspendForLeg = useCallback(() => {
     if (statusRef.current !== "active" && statusRef.current !== "reconnecting") return;
+    finalizeTranscriptRef.current?.();
     statusRef.current = "reconnecting";
     setStatus("reconnecting");
     setCredentials(null);
@@ -457,6 +465,7 @@ export function useRealtimeCall(): RealtimeCallState & RealtimeCallControls {
     stop,
     reconnect,
     suspendForLeg,
+    finalizeTranscriptRef,
     prefetchLeg,
     startLeg,
     handleActive,

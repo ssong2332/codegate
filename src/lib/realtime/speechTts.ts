@@ -174,6 +174,11 @@ export class SpeechTtsStream {
     return this.inFlight || this.buffer.trim() !== "" || this.carry.length > 0;
   }
 
+  /** 아직 합성에 넘기지 않은 글 = 소리가 난 적 없는 꼬리(통화를 끝낼 때 저장에서 뺀다 — `dropUnsentTail`). */
+  unsentText(): string {
+    return this.buffer;
+  }
+
   setHandlers(handlers: CloneTtsHandlers) {
     this.handlers = handlers;
   }

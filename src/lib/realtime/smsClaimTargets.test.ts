@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mergeClaimPurposes, scammerClaimsSmsSent, smsClaimPurposes, SMS_SENT_CLAIM } from "./toolWindow.ts";
+import { claimRefersToJustArrivedSms, mergeClaimPurposes, scammerClaimsSmsSent, smsClaimPurposes, SMS_SENT_CLAIM } from "./toolWindow.ts";
 
 test("[A1 재현 a] '문자로 간 인증번호'가 주장으로 잡힌다(종전 정규식은 못 잡음) · 앞으로 보내겠다는 말은 아니다", () => {
   const said = "본인 확인 마지막 절차입니다. 문자로 간 인증번호 여섯 자리를 불러주시겠습니까?";
@@ -60,4 +60,33 @@ test("[A1 · B1 배선] 말하는 도중 · 턴 끝 주장 모두 대상 목록�
   // 화면 계약 = 목적 enum 목록만(문장 원문 0).
   const types = readFileSync("src/lib/api/types.ts", "utf8");
   assert.ok(types.includes('smsClaimedPurposes?: ("identity" | "transfer" | "link")[];'));
+});
+
+// ── 2026-12-23 운영 1판 — 모델 도구로 방금 도착한 사건 조회 문자를 가리킨 "보냈다"에 "아직 가지 않았다" 정정이 나갔다 ──
+const TRIAL_CLAIM = "저희 쪽 번호로 사건 조회 문자를 보내 드렸습니다. 링크를 누르셔서 본인 확인 후 직접 사건 기록을 확인해 보시기 바랍니다.";
+
+test("[운영 1판] 대상 말 없는 주장 ∧ 방금 도착한 문자 = 주장 아님 · 도착한 것이 없으면 종전(정정 유지)", () => {
+  assert.equal(scammerClaimsSmsSent(TRIAL_CLAIM), true);
+  assert.deepEqual(smsClaimPurposes(TRIAL_CLAIM), [], "표에 대상 말이 없다 — 서버는 판정 불가를 주장으로 본다");
+  assert.equal(claimRefersToJustArrivedSms([], 1, 0), true);
+  // N3 — 새 문자가 없으면(하한 전 거짓 "보냈다") 종전대로 주장.
+  assert.equal(claimRefersToJustArrivedSms([], 0, 0), false);
+  assert.equal(claimRefersToJustArrivedSms([], 1, 1), false);
+  // N2 — 대상 말이 있으면(아직 안 온 다른 문자일 수 있다) 서버 판정표 CL이 정한다.
+  assert.equal(claimRefersToJustArrivedSms(["transfer"], 1, 0), false);
+});
+
+// 실통화의 주장은 모두 말하는 도중 올라온다(출력 전사) — 거르면 `smsClaimRaisedMidTurnRef`가 남아 턴 끝에서도 다시 올리지 않는다.
+test("[운영 1판 배선] 말하는 도중 주장을 거른다 · 도착 수는 문자 구독에서 · 사기범 턴 경계마다 갱신", () => {
+  const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /if \(claimRefersToJustArrivedSms\(purposes, smsArrivals\(\), smsArrivedAtScammerTurnRef\.current\)\) return;\s*\n\s*smsClaimPendingRef\.current = true;/);
+  assert.match(page, /smsClaimRaisedMidTurnRef\.current = true;\s*\n\s*\/\/ [^\n]*\n\s*if \(claimRefersToJustArrivedSms/);
+  assert.match(page, /smsArrivedCountRef\.current = snapshot\.docs\.length;/);
+  assert.match(page, /if \(role === "scammer"\) smsArrivedAtScammerTurnRef\.current = smsArrivals\(\);/);
+  // 문자 구독이 늦어도 — 발송 응답(모델 도구 · 백스톱)이 먼저 센다. 도구는 응답을 돌려주기 전(사기범이 말하기 전)이다.
+  assert.match(page, /const smsArrivals = \(\) => Math\.max\(smsArrivedCountRef\.current, smsDeliveredCountRef\.current\);/);
+  assert.match(page, /if \(result\.status === "delivered"\) \{\s*smsDeliveredCountRef\.current \+= 1;/);
+  assert.match(page, /onSmsDelivered=\{handleSmsDelivered\}/);
+  const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.match(session, /if \(result\.status === "delivered"\) handlersRef\.current\.onSmsDelivered\?\.\(\);/);
 });

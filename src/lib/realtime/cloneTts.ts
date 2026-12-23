@@ -215,6 +215,11 @@ export class CloneTtsStream {
     return this.inFlight.size > 0 || this.buffer.trim() !== "";
   }
 
+  /** 아직 합성에 넘기지 않은 글 = 소리가 난 적 없는 꼬리(통화를 끝낼 때 저장에서 뺀다 — `dropUnsentTail`). */
+  unsentText(): string {
+    return this.buffer;
+  }
+
   /** §143.21 판정표 HO — 벨 울리는 동안 미리 연 스트림을 통화 세션이 넘겨받을 때 처리기를 바꿔 낀다. */
   setHandlers(handlers: CloneTtsHandlers) {
     this.handlers = handlers;
@@ -269,7 +274,7 @@ export class CloneTtsStream {
 // | HO5 | 통화 화면이 내려감(받지 않고 떠남) | 닫는다(GPU 연결을 붙잡아 두지 않는다) |
 
 /** 세션이 같은 변수로 다루는 합성 스트림의 겉모양 — 복제(`CloneTtsStream`)와 일반 통화(`SpeechTtsStream` · T-TTS2)가 함께 맞춘다. */
-export type TtsStreamLike = Pick<CloneTtsStream, "push" | "endTurn" | "cancel" | "busy" | "close" | "setHandlers" | "isClosed"> & {
+export type TtsStreamLike = Pick<CloneTtsStream, "push" | "endTurn" | "cancel" | "busy" | "unsentText" | "close" | "setHandlers" | "isClosed"> & {
   open(timeoutMs?: number): Promise<boolean>;
 };
 

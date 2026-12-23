@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { appendScammerChunk, shouldMarkToolBoundary } from "./toolTurnTranscript.ts";
+import { appendScammerChunk, dropUnsentTail, shouldMarkToolBoundary } from "./toolTurnTranscript.ts";
+import { SpeechTtsStream, takeSentenceChunk } from "./speechTts.ts";
 
 /** 한 턴의 이벤트를 차례로 넣어 flush 직전 버퍼를 얻는다(호출부 `GeminiVoiceSession`과 같은 순서). */
 function runTurn(events: Array<{ chunk: string } | { tool: true }>): string {
@@ -65,4 +66,43 @@ test("[§117 배선] GeminiVoiceSession — 도구 호출에서 표시 · 출력
   assert.ok(replay.includes('<p className="whitespace-pre-line text-[17px] leading-[1.55] text-ink">{item.textMasked}</p>'));
   const rewind = readFileSync("src/app/report/rewind/page.tsx", "utf8");
   assert.ok(rewind.includes("className={`whitespace-pre-line rounded-[8px] px-4 py-3 text-[17px] leading-[1.55] ${"));
+});
+
+// ── 2026-12-23 운영 1판 — 끊기 승인 뒤 `turnComplete`가 안 온 채 전사를 제출해 마지막 두 줄이 빠졌다 ──
+test("[운영 1판] 합성에 안 넘긴 꼬리('더 이상 ')만 떼고 소리 난 끝말은 남긴다(도구 경계 줄바꿈 포함)", async () => {
+  const said: string[] = [];
+  const stream = new SpeechTtsStream(
+    "https://tts.invalid", "t", { onPcm() {}, onIdle() {}, onFatal() {}, guard: (t) => t }, takeSentenceChunk,
+    async (_u, init) => { said.push(JSON.parse(String(init.body)).text); return new Response(new Uint8Array(2)); }, 60_000,
+  );
+  stream.push("나중에 책임지셔야 ");
+  stream.push("합니다.");
+  stream.push("더 이상 ");
+  assert.equal(stream.unsentText().trim(), "더 이상");
+  const buffer = appendScammerChunk("나중에 책임지셔야 합니다.", "더 이상 ", true).buffer;
+  assert.equal(dropUnsentTail(buffer, stream.unsentText()), "나중에 책임지셔야 합니다.");
+  stream.close();
+  assert.deepEqual(said, ["나중에 책임지셔야 합니다."]);
+});
+
+test("[과잉 방지] 안 넘긴 글이 없거나 끝이 맞지 않으면 그대로", () => {
+  assert.equal(dropUnsentTail("절차대로 진행해 주십시오.", ""), "절차대로 진행해 주십시오.");
+  assert.equal(dropUnsentTail("절차대로 진행해 주십시오.", "  "), "절차대로 진행해 주십시오.");
+  assert.equal(dropUnsentTail("절차대로 진행해 주십시오.", "더 이상"), "절차대로 진행해 주십시오.");
+  assert.equal(dropUnsentTail("더 이상 ", "더 이상 "), "", "턴 전체가 안 넘긴 글이면 저장 0");
+});
+
+test("[운영 1판 배선] 통화를 끝내는 두 길이 먼저 마감하고, 마감은 1회 · 뒤 메시지 무시 · 참가자 줄 먼저", () => {
+  const read = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const hook = read("./useRealtimeCall.ts");
+  assert.match(hook, /const stop = useCallback\(\(\) => \{\s*finalizeTranscriptRef\.current\?\.\(\);/);
+  assert.match(hook, /finalizeTranscriptRef\.current\?\.\(\);\s*statusRef\.current = "reconnecting";/, "suspendForLeg");
+  const session = read("./GeminiVoiceSession.tsx");
+  assert.match(session, /if \(finalizeTranscriptRef\) finalizeTranscriptRef\.current = finalizeTranscript;/);
+  assert.match(session, /if \(transcriptFinalized\) return;\s*transcriptFinalized = true;\s*dropUnsoundedTail\(\);\s*flushTranscript\(\);/);
+  assert.match(session, /if \(u && !transcriptFinalized && !handlersRef\.current\.isHangupLatched\(\)\)/, "마지막 올림에서 클라 턴 전송 0");
+  assert.match(session, /if \(cancelled \|\| transcriptFinalized\) return;/);
+  assert.match(session, /finalizeTranscript\(\);\s*cloneTts\?\.close\(\);/, "합성 스트림을 닫기 전 · 언마운트 경로");
+  assert.ok(session.indexOf('onTranscriptTurn("user", u)') < session.indexOf('onTranscriptTurn("scammer", s)'));
+  assert.match(read("../../app/session/play/page.tsx"), /finalizeTranscriptRef=\{realtime\.finalizeTranscriptRef\}/);
 });

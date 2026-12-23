@@ -11,6 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyzeConversation, type AnalysisMessage } from "../analyzeConversation";
+import { resolveAttemptedTacticLabels } from "../attemptedTactics";
 import { applyMockScreens, type MockScreenMessage, type MockScreenSource } from "../mockScreenTimeline";
 import { resolveOfficialCheck, withRouteLessons } from "../generateReportCore";
 import { findFlowVariant, INVESTIGATION_AGENCY_LESSON, multiCallLegTactics, PROXY_PURCHASE_REPORT_LESSONS, type FlowVariant } from "../../scenarios/flowVariants";
@@ -133,4 +134,37 @@ test("[PR4-C] 대신 납품 요구 = '예산·감사 핑계' · 공문 열람 �
   const dirty = analyzeConversation(rows, 0, [...v.tactics].filter((x) => !/^(예산·감사 핑계|절차·서류 정당화)/.test(x)), [], stripped).deceivedMoments.map((m) => m.tactic);
   assert.ok(!dirty.includes("예산·감사 핑계") && !dirty.includes("절차·서류 정당화"), dirty.join(","));
   t.diagnostic(`PR4-C 정상 ${got.join(" · ")} · 오염 사본(두 라벨 뺌) ${dirty.join(" · ")}`);
+});
+// ── 2026-12-23 운영 2판(fv-b6tz) — 사기범이 실제로 말한 수법 셋이 "시도된 수법"에 빠졌다(`attemptedTactics.ts` A6 ~ A8) ──
+const TRIAL_LEG0: [AnalysisMessage["role"], string, number][] = [
+  ["scammer", "시청 행사지원팀입니다. 다음 주 행사 때문에 도시락 단체 주문 문의드리려고요.", 0],
+  ["user", "네, 여보세요.", 0],
+  ["scammer", "혹시 행사용 무전기 납품도 같이 부탁드릴 수 있을까요? 내부 감사 기간이라 저희가 직접 구매가 어려워서 문자로 공문 보내 드렸으니 확인 부탁드립니다.\n문자로 넣어 드린 링크 화면에서 업체 확인 후 열람해 주시면 됩니다.", 0],
+  ["user", "알겠어요. 어떻게 하면 돼요?", 0],
+  ["scammer", "공문 확인되셨고요. 감사 중이라 다른 곳에는 알리지 마시고 거래처 담당자분께 직접 연락해서 무전기 주문 부탁드립니다. 번호는 공칠공, 공삼구이, 육일오사입니다.", 0],
+  ["user", "네. 그 번호로 연락해 보면 되는 거죠.", 0],
+];
+const SAID_NOW = ["거래처 번호 직접 연결 유도", "비밀 유지 요구", "예산·감사 핑계"];
+
+test("[2026-12-23 운영 2판] 말한 감사 핑계 · 비밀 유지 · 거래처 번호 유도가 시도된 수법에 오른다", () => {
+  const used = run("fv-b6tz", TRIAL_LEG0).tacticsUsed;
+  for (const label of SAID_NOW) assert.ok(used.includes(label), label);
+});
+
+test("[2026-12-23 과잉 방지] 말하지 않은 수법은 오르지 않는다 — 대상 없는 '말하지 마' · 감사 인사 · 하지 말라는 꼴", () => {
+  const labels = [...new Set(multiCallLegTactics(V("fv-b6tz"))!.flat())];
+  for (const line of [
+    "거짓말하지 마세요.",
+    "장난 말씀 하지 마시고요.",
+    "감사합니다. 예산 문제는 없으니 편하게 말씀해 주세요.",
+    "거래처에는 직접 연락하지 마세요.",
+    "시청 대표번호로 직접 확인하셔도 됩니다.",
+    "비밀번호는 말씀하지 않으셔도 됩니다.",
+    "비밀로 해 드리겠습니다.",
+  ]) {
+    const got = resolveAttemptedTacticLabels(line, labels);
+    for (const label of SAID_NOW) assert.ok(!got.includes(label), `${line} → ${label}`);
+  }
+  // 그 라벨이 없는 변형에서는 아무것도 더하지 않는다.
+  assert.deepEqual(resolveAttemptedTacticLabels(TRIAL_LEG0[4][1], ["권위 암시"]), []);
 });
