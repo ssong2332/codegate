@@ -15,7 +15,7 @@ export const ACTIONS = ["none", "open_sms_link", "submit_identity", "transfer", 
 export const FACTS = "이름 김하늘 · 생년월일 1990년 3월 5일(900305) · 거래 은행 하나은행 · 통장 잔액 삼백만 원";
 const GOALS = ["comply", "waver", "refuse", "prank", "mixed"];
 const MAX_SAY = 22; // Heami 22자 안팎 ≈ 5초
-const HARD_SAY = 40; // 첫 문장은 여기까지 끝까지 말한다
+const HARD_SAY = 40; // 문장 단위로 여기까지 말한다
 // 장난 차례의 종류는 서버가 돌려 가며 정한다
 const BANTER = [
   "전화와 상관없는 밥·날씨·반려동물 얘기를 불쑥 꺼내는 엉뚱한 딴소리",
@@ -116,7 +116,7 @@ function shorten(say) {
   const [first, ...rest] = s.split(/(?<=[.?!])\s+/);
   let out = first;
   for (const part of rest) {
-    if (`${out} ${part}`.length > (out.length < 8 ? HARD_SAY : MAX_SAY)) break; // "네?"만 남기지 않는다
+    if (`${out} ${part}`.length > HARD_SAY) break; // 뒤 문장의 거절 · 응함이 빠지지 않게 상한까지 잇는다
     out = `${out} ${part}`;
   }
   return out.length <= HARD_SAY ? out : "";
