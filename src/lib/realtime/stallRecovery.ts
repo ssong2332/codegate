@@ -572,9 +572,17 @@ export function characterAngerLine(turn: CharacterTurn, line: string | null | un
 export function characterSayAngerText(line: string): string {
   return `(상대가 연달아 거절하거나 의심하고 있다. 이번 대답에서는 도구 없이 다음 문장만 화난 말투로 글자 그대로 말하고 아무것도 덧붙이지 마라: ${line})`;
 }
-/** 2026-12-23 — 거둔 뒤 새로 응하지 않는 말(거절 · 장난 · 자금 소진). 참이면 모델의 give_up을 다시 서버에 묻는다. "네, 안 할게요"는 "네"가 있어도 거절이다. */
+/** 2026-12-23 — 거둔 뒤 새로 응하지 않는 말(거절 · 장난 · 자금 소진). 참이면 앱 대사를 쓰지 않는다. "네, 안 할게요"는 "네"가 있어도 거절이다. */
 export function characterRefusesAgain(text: string): boolean {
   return EXHAUSTED_DECLARATION.test(text) || characterUtteranceKind(text) !== "other" || HOSTILE_PARTICIPANT.test(text);
+}
+/**
+ * 2026-12-23 — 끝 차례를 거둔 통화에서 앱 끝 차례 없이도 모델의 give_up을 다시 여는 말: 자금 소진 선언(판정표가 끝 차례를 내지 않는다) ·
+ * 판정표가 따르는 말로 세는 거절("네, 안 할게요")이 앞의 응하지 않는 말에 이어 왔을 때(판정표는 못 세어 앱도 모델도 못 끝낸다). 그 밖의 거절 · 장난은 판정표의 끝 차례가 연다.
+ */
+export function characterReleasesGiveUp(words: string, previous: string): boolean {
+  const uncounted = (text: string) => characterUtteranceKind(text) === "other" && HOSTILE_PARTICIPANT.test(text);
+  return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && characterRefusesAgain(previous));
 }
 /** 끝에서 이어진 응하지 않는 발화 수 · 그중 장난이 있는가. */
 function characterRun(said: readonly string[]): { run: number; prank: boolean } {

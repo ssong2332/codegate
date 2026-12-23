@@ -33,10 +33,11 @@
 // 2026-12-23 운영 1판 — 지시문으로 못 막은 둘을 코드가 막는다.
 // | # | If(취소 뒤) | Then |
 // |---|---|---|
-// | R1 | 새로 응하지 않는 말(`refusesAgain`) · 앱 끝 차례가 아직 없다 | 모델의 give_up은 서버 없이 거절(`declinesGiveUp`). 대답 마감 · 턴 경계로 풀리지 않는다 · goal · 만 14세 미만 · 침묵 끝내기 신호 뒤는 막지 않는다 |
+// | R1 | 앱 끝 차례가 아직 없다 | 모델의 give_up은 서버 없이 거절(`declinesGiveUp`). 새 거절 · 장난 **한 번 · 대답 마감 · 턴 경계로 풀리지 않는다**. 푸는 것 = 앱 판정표의 끝 차례 · `releases`(자금 소진 선언 · 판정표가 못 세는 거절이 둘째로 옴) · goal · 만 14세 미만 · 침묵 끝내기 신호 뒤는 막지 않는다 |
+// | R4 | 참가자 말에 대한 대답이 막힌 give_up을 불렀다(`overrules`) | 도구는 넘기지 않고 이어 가라는 차례를 보내 그 대답을 버린다(X3과 같은 길 · 침묵 0) · 끝말 소리가 아직 안 났으면 버리고(저장 0), 났으면(`heard`) 두고 저장한다. 우리가 보낸 차례(화 · 넛지 · 이 이어 가기)의 대답은 건드리지 않고 R1의 도구 거절 — 되풀이 0 |
 // | R2 | 덧붙인 말이 따르는 뜻(`follows`) ∧ 합성 스트림 있음(`appLine`) ∧ 이 연결에서 처음 | 지시 대답의 자막 · 도구를 버리고 앱 대사를 자막 자리에 1번 넣는다(소리 · 저장 · 마이크 · 침묵 확인 = 평소 사기범 대사의 길) |
 // | R3 | 화내는 차례를 앱 대사로 말한다(`sayNext` · 실제 전송 지점에서 무장) | R2와 같은 바꿔치기 · R2의 1회 제한과 무관 |
-// 취소 뒤 다시 거절하면 resume 대답 뒤 턴 경계 판정이 다시 정한다. 대답이 끝내 안 오면 침묵 확인(호출부가 취소 · resume 때 건다 — 뒤따르는 전사 조각이 다시 풀 수 있다).
+// 취소 뒤 다시 거절하면 턴 경계 · 첫 신호 판정이 다시 정한다(한 번 = 끝 아님 · 판정표 C). 대답이 끝내 안 오면 침묵 확인(호출부가 취소 · resume 때 건다 — 뒤따르는 전사 조각이 다시 풀 수 있다).
 
 export const PREEMPT_HOLD_MS = 300;
 export const STALE_TOOL_ANSWER_MS = 1000;
@@ -69,8 +70,16 @@ export type CharacterPreemptDeps = {
   cutReply: () => void;
   /** 덧붙인 말이 따르겠다는 뜻인가. */
   follows: (added: string) => boolean;
-  /** 취소 뒤 새 말이 다시 응하지 않는 말인가. */
+  /** 취소 뒤 새 말이 다시 응하지 않는 말인가(앱 대사를 거둔다). */
   refusesAgain: (words: string) => boolean;
+  /** 앱 끝 차례 없이도 모델의 give_up을 다시 열 말인가. `previous` = 앞 사기범 턴 경계의 참가자 말(취소 뒤). */
+  releases: (words: string, previous: string) => boolean;
+  /** 지금 온 도구 호출에 서버에 보내지 않을 포기 끊기가 있는가. */
+  overrules: (calls: PreemptToolCall[]) => boolean;
+  /** 이번 대답의 소리가 이미 났는가. */
+  heard: () => boolean;
+  /** 이미 난 대답은 자르지 않고 저장 버퍼에 남긴다. */
+  keepReply: () => void;
   /** 앱이 대신 말할 대사 · 말할 길(합성 스트림)이 없으면 null. */
   appLine: () => string | null;
   /** 끝 지시를 거두고 차례를 바로 보낸다 — `line`이 있으면 "그대로 말하라", 없으면 이어 가라. */
@@ -96,6 +105,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
   let pendingEnd: PendingEnd | null = null;
   /** R1 — 취소 뒤 새 말(이번 발화분). null = 막는 중이 아니다. */
   let heldWords: string | null = null;
+  let previousWords = "";
   /** R2 — 취소를 만든 덧붙인 말 · 다음 대답에 넣을 대사 · 지금 바꿔치기 중 · 이미 썼다. */
   let added = "";
   let say: string | null = null;
@@ -113,6 +123,13 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
   const hasContent = (m: PreemptMessage) => hasTool(m) || hasAudio(m) || Boolean(m.serverContent?.outputTranscription?.text);
 
   const forward = (m: PreemptMessage) => {
+    // R4
+    if (heldWords !== null && !ownTurn && m.toolCall?.functionCalls && !deps.latched() && deps.overrules(m.toolCall.functionCalls)) {
+      added = ""; // 앱 대사는 쓰지 않는다
+      (deps.heard() ? deps.keepReply : deps.cutReply)();
+      resume();
+      return discard(m);
+    }
     if (hasContent(m)) phase = "open";
     if (m.serverContent?.turnComplete) {
       phase = "idle";
@@ -131,7 +148,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     const queued = held;
     held = [];
     phase = "open";
-    queued.forEach(forward);
+    queued.forEach(route); // R4가 도중에 버리기로 바꾸면 남은 것도 버린다
   };
   const discard = (m: PreemptMessage) => {
     const calls = m.toolCall?.functionCalls ?? [];
@@ -169,14 +186,13 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     delete rest.outputTranscription; // 모델 자막은 버린다 — 소리 조각 · 마감은 턴 진행 판정에 필요하다
     if (Object.keys(rest).length > 0) forward({ serverContent: rest });
   };
-  /** 참가자 새 말 — R1 해제 · 아직 안 넣은 대사 거두기. */
+  /** 참가자 새 말 — 아직 안 넣은 대사 거두기 · R1 해제(`releases`). */
   const noteAfterCancel = (text: string) => {
     if (heldWords === null) return;
     added += text;
     heldWords += text;
-    if (!deps.refusesAgain(heldWords)) return;
-    heldWords = null;
-    say = null;
+    if (deps.refusesAgain(heldWords)) say = null;
+    if (deps.releases(heldWords, previousWords)) heldWords = null;
   };
   const route = (m: PreemptMessage) => {
     if (phase === "closing" && (hasAudio(m) || hasTool(m))) phase = "idle"; // P5 — 지시 대답 시작
@@ -236,6 +252,7 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     delivered = false;
     added = pendingSince;
     heldWords = "";
+    previousWords = "";
     ownTurn = false;
     if (!deps.cancelEnd(committed)) return; // X1
     if (!replying) {
@@ -285,7 +302,10 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
       utterance = "";
       delivered = false;
       pendingEnd = null;
-      if (heldWords !== null) heldWords = ""; // R1 — 막는 것은 유지 · 발화만 새로
+      if (heldWords?.trim()) {
+        previousWords = heldWords; // R1 — 막는 것은 유지 · 발화만 새로
+        heldWords = "";
+      }
       cutNext = false;
       return taken;
     },

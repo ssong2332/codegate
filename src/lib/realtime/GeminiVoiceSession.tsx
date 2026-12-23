@@ -110,6 +110,7 @@ import {
   characterAngerLine,
   characterFollowsAlong,
   characterRefusesAgain,
+  characterReleasesGiveUp,
   characterSayAngerText,
   characterSayText,
   spaceAfterSentence,
@@ -912,7 +913,7 @@ export default function GeminiVoiceSession({
       // ⭐ T192 C5(§79.8 R1 · R2 · R3 · G504 · G555) — 사기범 끊기. 판정은 서버(`requestScammerHangup` — 폴백과 같은 판정표)이고
       // 화면은 판정 입력 2개(사용자 발화 수 · 클라 지시 대기)와 모델 인자만 넘긴다. 문면은 전부 서버 소유(G386 · G516).
       if (kind === "end_call") {
-        // 2026-12-22 · 23 — 끝 차례를 취소했으면 새 거절 · 장난 전까지 모델의 포기 끊기는 서버에 묻지 않는다(`characterPreempt.ts` R1).
+        // 2026-12-22 · 23 — 끝 차례를 취소했으면 앱 판정표가 다시 끝 차례를 낼 때까지 모델의 포기 끊기는 서버에 묻지 않는다(`characterPreempt.ts` R1 · R4).
         const endCallReason = readEndCallReasonArg(call.args);
         if (preempt?.declinesGiveUp(endCallReason, { under14: participantState.sentUnder14 === true, silent: quietParticipantSilent(quietCheckState) })) {
           // 거절 뒤 말 없이 마감하면 걸리는 대기가 없다 — 침묵 확인을 다시 건다.
@@ -2318,6 +2319,18 @@ export default function GeminiVoiceSession({
             },
             follows: characterFollowsAlong,
             refusesAgain: characterRefusesAgain,
+            releases: characterReleasesGiveUp,
+            overrules: (calls) =>
+              calls.some((c) => c.name === "end_call" && readEndCallReasonArg(c.args) === "give_up") &&
+              participantState.sentUnder14 !== true &&
+              !quietParticipantSilent(quietCheckState),
+            // 예약된 재생 소스가 있으면 났다(복제 통화의 Live 음성은 예약하지 않는다 — `agentSpeaking`은 소리가 없어도 선다).
+            heard: () => scheduledSources.size > 0,
+            keepReply: () => {
+              // 버퍼는 둔다 — 먼저 내보내면 저장에서 참가자 거절보다 앞선다. 다음 대답과는 도구 경계처럼 띄운다.
+              scammerToolBoundary = true;
+              cloneTts?.endTurn();
+            },
             appLine: () => (cloneTts ? (credentials.scammerResumeLine ?? null) : null),
             resume: (line) => {
               const text = line ? characterSayText(line) : CHARACTER_RESUME_TEXT;
