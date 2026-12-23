@@ -228,6 +228,8 @@ export type GeminiVoiceSessionProps = {
    * 아직 턴 마감이 안 온 참가자 말 · 소리가 난 사기범 말을 `onTranscriptTurn`으로 올린다(1회 · 그 뒤 서버 메시지는 읽지 않는다).
    */
   finalizeTranscriptRef?: { current: (() => void) | null };
+  /** 2026-12-23 — 모델 도구 `send_prepared_sms`가 문자를 도착시켰다(도구 응답 전 · 뒤따르는 "보냈다"는 이 문자를 가리킨다). */
+  onSmsDelivered?: () => void;
   /**
    * ⭐ §140 판정표 4 — 지금까지의 통화 전사 전체(부모 `transcriptRef` — 이 연결 이전 · §99 · §136 복원분 포함). 조용히 다시 연결한 뒤
    * 맥락으로 다시 넣는다. 부재 = 이 연결이 내보낸 전사만 쓴다.
@@ -491,6 +493,7 @@ export default function GeminiVoiceSession({
   resumeTurn,
   onConnectionLost,
   onScammerSmsClaim,
+  onSmsDelivered,
   onRelayGreetingSent,
 }: GeminiVoiceSessionProps) {
   // §99 — 마운트 시점 값만 쓴다(첫 턴은 연결 직후 1회).
@@ -529,6 +532,7 @@ export default function GeminiVoiceSession({
     onCloneTtsFailed,
     onConnectionLost,
     onScammerSmsClaim,
+    onSmsDelivered,
     onRelayGreetingSent,
   });
   const mutedRef = useRef(muted);
@@ -585,6 +589,7 @@ export default function GeminiVoiceSession({
       onCloneTtsFailed,
       onConnectionLost,
       onScammerSmsClaim,
+      onSmsDelivered,
       onRelayGreetingSent,
     };
   }, [
@@ -619,6 +624,7 @@ export default function GeminiVoiceSession({
     onCloneTtsFailed,
     onConnectionLost,
     onScammerSmsClaim,
+    onSmsDelivered,
     onRelayGreetingSent,
   ]);
 
@@ -1006,6 +1012,7 @@ export default function GeminiVoiceSession({
             // 2026-12-06 이월 ② — 이 통화에서 방금 밝힌 나이 · 통장 없음도 그 통화 문자 판정에 바로 쓴다.
             ...participantFactsField(participantState.facts),
           });
+          if (result.status === "delivered") handlersRef.current.onSmsDelivered?.();
           // PR-A2(audit-A R1) — 서버 결과 신호는 도구 응답에 섞지 않고, 응답을 **보낸 뒤** 부모에 넘긴다(아래 `toolCall` 처리부).
           if (result.status === "delivered" && result.confirmResultInstruction) {
             confirmResultAfterToolResponse = result.confirmResultInstruction;

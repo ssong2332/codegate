@@ -748,6 +748,9 @@ export default function SessionCallPage() {
   const smsClaimPurposesRef = useRef<SmsClaimPurpose[]>([]);
   // 2026-12-23 — 도착한 문자 수와, 마지막 사기범 턴 경계 때의 그 수(`claimRefersToJustArrivedSms`).
   const smsArrivedCountRef = useRef(0);
+  // 발송 응답(`delivered` — 모델 도구 · 백스톱)은 문자 구독보다 먼저 올 수 있어 따로 센다. 도착 수 = 둘의 합.
+  const smsDeliveredCountRef = useRef(0);
+  const smsArrivals = () => smsArrivedCountRef.current + smsDeliveredCountRef.current;
   const smsArrivedAtScammerTurnRef = useRef(0);
   // 판정표 T(2026-11-09) — 링크 있는 문자(이체 · 링크 화면)가 이미 도착했는가. 턴 끝 링크 가리킴 판정이 읽는다(아래 `inCallSms` effect가 갱신).
   const linkSmsArrivedRef = useRef(false);
@@ -986,7 +989,7 @@ export default function SessionCallPage() {
     // §126 — 말하는 도중 이미 올린 주장이면 턴 끝에서 다시 올리지 않는다(그 사이 도착했으면 주장이 남아 다음 문자를 당기게 된다).
     const claimRaisedMidTurn = role === "scammer" && smsClaimRaisedMidTurnRef.current;
     if (role === "scammer") smsClaimRaisedMidTurnRef.current = false;
-    if (role === "scammer") smsArrivedAtScammerTurnRef.current = smsArrivedCountRef.current;
+    if (role === "scammer") smsArrivedAtScammerTurnRef.current = smsArrivals();
     if (role === "scammer" && !claimRaisedMidTurn && scammerClaimsSmsSent(text)) {
       smsClaimPendingRef.current = true;
       // §108 — 다음 사용자 발화를 기다리지 않고 지금 묻는다(아래 백스톱 effect의 의존성).
@@ -1515,6 +1518,7 @@ export default function SessionCallPage() {
         if (!smsClaimPendingRef.current) smsClaimPurposesRef.current = [];
         // §53.6 (3) — 전환이 끝난 오퍼가 연 문자에는 announce 값이 없다(서버가 생략) — 그때는 주입하지 않는다.
         if (result.status === "delivered") {
+          smsDeliveredCountRef.current += 1;
           // PR-A2(audit-A R1) — 결과 신호 판정을 안내를 큐에 넣기 **전에** 한다(위 `offerConfirmResult` 주석).
           offerConfirmResult(result.confirmResultInstruction, result.announceInstruction);
         }
@@ -1565,10 +1569,13 @@ export default function SessionCallPage() {
 
   // ⭐ §126 — 사기범이 말하는 도중 "문자를 보냈다"가 보였다(`GeminiVoiceSession` 출력 전사 · 턴당 1회). 턴 끝 flush를 기다리지 않고
   // 위 백스톱 effect를 깨워 주장 질의를 보낸다 — 게이트가 열려 있으면 문자가 그 말과 함께 도착한다.
+  const handleSmsDelivered = useCallback(() => {
+    smsDeliveredCountRef.current += 1;
+  }, []);
   const handleScammerSmsClaim = useCallback((claimedUserTurns: number, purposes: SmsClaimPurpose[]) => {
     smsClaimRaisedMidTurnRef.current = true;
     // 방금 도착한 문자를 가리킨 말이면 대기 주장을 만들지 않는다(앞선 주장이 있으면 그대로).
-    if (claimRefersToJustArrivedSms(purposes, smsArrivedCountRef.current, smsArrivedAtScammerTurnRef.current)) return;
+    if (claimRefersToJustArrivedSms(purposes, smsArrivals(), smsArrivedAtScammerTurnRef.current)) return;
     smsClaimPendingRef.current = true;
     smsClaimPurposesRef.current = mergeClaimPurposes(smsClaimPurposesRef.current, purposes);
     smsClaimUserTurnsRef.current = Math.max(smsClaimUserTurnsRef.current, claimedUserTurns);
@@ -3757,6 +3764,7 @@ export default function SessionCallPage() {
             onUserSpeakingChange={realtime.handleUserSpeakingChange}
             onTranscriptTurn={handleTranscriptTurn}
             finalizeTranscriptRef={realtime.finalizeTranscriptRef}
+            onSmsDelivered={handleSmsDelivered}
             readTranscript={readTranscriptForResume}
             readOtpCompareCode={readOtpCompareCode}
             participantContext={participantContext}

@@ -79,8 +79,14 @@ test("[운영 1판] 대상 말 없는 주장 ∧ 방금 도착한 문자 = 주�
 // 실통화의 주장은 모두 말하는 도중 올라온다(출력 전사) — 거르면 `smsClaimRaisedMidTurnRef`가 남아 턴 끝에서도 다시 올리지 않는다.
 test("[운영 1판 배선] 말하는 도중 주장을 거른다 · 도착 수는 문자 구독에서 · 사기범 턴 경계마다 갱신", () => {
   const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /if \(claimRefersToJustArrivedSms\(purposes, smsArrivedCountRef\.current, smsArrivedAtScammerTurnRef\.current\)\) return;\s*\n\s*smsClaimPendingRef\.current = true;/);
+  assert.match(page, /if \(claimRefersToJustArrivedSms\(purposes, smsArrivals\(\), smsArrivedAtScammerTurnRef\.current\)\) return;\s*\n\s*smsClaimPendingRef\.current = true;/);
   assert.match(page, /smsClaimRaisedMidTurnRef\.current = true;\s*\n\s*\/\/ [^\n]*\n\s*if \(claimRefersToJustArrivedSms/);
   assert.match(page, /smsArrivedCountRef\.current = snapshot\.docs\.length;/);
-  assert.match(page, /if \(role === "scammer"\) smsArrivedAtScammerTurnRef\.current = smsArrivedCountRef\.current;/);
+  assert.match(page, /if \(role === "scammer"\) smsArrivedAtScammerTurnRef\.current = smsArrivals\(\);/);
+  // 문자 구독이 늦어도 — 발송 응답(모델 도구 · 백스톱)이 먼저 센다. 도구는 응답을 돌려주기 전(사기범이 말하기 전)이다.
+  assert.match(page, /const smsArrivals = \(\) => smsArrivedCountRef\.current \+ smsDeliveredCountRef\.current;/);
+  assert.match(page, /if \(result\.status === "delivered"\) \{\s*smsDeliveredCountRef\.current \+= 1;/);
+  assert.match(page, /onSmsDelivered=\{handleSmsDelivered\}/);
+  const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.match(session, /if \(result\.status === "delivered"\) handlersRef\.current\.onSmsDelivered\?\.\(\);/);
 });
