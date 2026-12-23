@@ -556,6 +556,14 @@ export function characterUtteranceKind(text: string): "prank" | "refusal" | "oth
   if (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text)) return "prank";
   return HOSTILE_PARTICIPANT.test(text) ? "refusal" : "other";
 }
+/** 2026-12-23 — 끝 차례를 거두게 한 덧붙인 말이 따르겠다는 뜻인가(앱 대사를 쓰는 조건 · "안 할게요" · 따짐 · 장난이 섞이면 아니다). */
+export function characterFollowsAlong(text: string): boolean {
+  return COOPERATIVE_PARTICIPANT.test(text) && !characterRefusesAgain(text);
+}
+/** 2026-12-23 — 거둔 뒤 새로 응하지 않는 말(거절 · 장난 · 자금 소진). 참이면 모델의 give_up을 다시 서버에 묻는다. "네, 안 할게요"는 "네"가 있어도 거절이다. */
+export function characterRefusesAgain(text: string): boolean {
+  return EXHAUSTED_DECLARATION.test(text) || characterUtteranceKind(text) !== "other" || HOSTILE_PARTICIPANT.test(text);
+}
 /** 끝에서 이어진 응하지 않는 발화 수 · 그중 장난이 있는가. */
 function characterRun(said: readonly string[]): { run: number; prank: boolean } {
   let run = 0;
@@ -625,6 +633,14 @@ export const CHARACTER_END_TEXT: Readonly<Record<ScammerClosing, string>> = {
 /** 2026-12-23 — 끝내는 차례를 보낸 뒤 참가자가 따르겠다고 이어 말해 거둘 때(`characterPreempt.ts` X행). 음성 통화 전용. */
 export const CHARACTER_RESUME_TEXT =
   "(상대가 이어서 말했다. 물러서라던 앞의 지시는 거둔다. 하던 대답은 잇지 말고, 상대가 마지막에 덧붙인 말에 네 인물로 짧게 대답하라. 그 말이 따르겠다는 뜻이면 짧게 받아 주고 지금 단계의 다음 내용으로 이어 가라. 아니면 그 말에 먼저 답하라. 이번 대답에는 위협이나 불이익 · 처벌 경고를 넣지 마라. 이번 대답에서는 [진행 강제]의 통화 끝내기 항목은 쓰지 마라.)";
+/** 2026-12-23 — 공백 없이 이어 온 참가자 전사 조각("싫어요.아니 할게요.")의 문장 부호 뒤를 띄운다. 낱말 중간 조각은 부호가 없어 그대로. */
+export function spaceAfterSentence(text: string): string {
+  return text.replace(/([.?!…])(?=[가-힣])/g, "$1 ");
+}
+/** 2026-12-23 — 앱이 대사를 대신 말할 때 보내는 차례(대답은 화면이 버린다 · 모델 문맥을 들은 말과 맞춘다). 음성 통화 전용. */
+export function characterSayText(line: string): string {
+  return `(상대가 이어서 말했다. 물러서라던 앞의 지시는 거둔다. 하던 대답은 잇지 말고, 이번 대답에서는 도구 없이 다음 문장만 글자 그대로 말하고 아무것도 덧붙이지 마라: ${line})`;
+}
 /**
  * 음성(Live) 통화의 끝내는 차례 문면 — 2026-12-22 가로채기 2차 프로브: 말을 먼저 하고 같은 대답에서 end_call(공용 끊기 규칙은 도구 먼저라 순서를 명시),
  * 버린 대답을 이어 말하지 않게 한 문장(효과는 실 키 미확인). 텍스트 경로는 끊긴 말도 end_call 도구도 없어 위 `CHARACTER_END_TEXT` 그대로다.

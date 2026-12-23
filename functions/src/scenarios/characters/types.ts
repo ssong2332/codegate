@@ -10,6 +10,11 @@ export type ScammerBot = {
   calls: Readonly<Record<string, (variantStages: readonly string[]) => readonly string[]>>;
   /** 이 봇의 행동 규칙과 어긋나 조립에서만 빼는 수법 라벨(변형 수법 · 리포트 라벨은 그대로). */
   dropTactics?: readonly string[];
+  /**
+   * 2026-12-23 — 끝 차례를 거둘 때 앱이 모델 대신 말하는 한 대사(클라 `characterPreempt.ts` R2). 어느 단계에서도 맞는 말만:
+   * 위협 · 장난 · 끝인사 · 이미 받은 정보 · 문자 언급 0 · 대답할 수 있는 짧은 물음으로 끝낸다.
+   */
+  resumeLine: string;
   /** 정의는 참가자가 거는 통화(`entry: "dial"`)인데 실제로는 이 봇 쪽이 먼저 건 통화로 열렸을 때 싣는 방향 표식(행동은 `instruction`이 정한다 · 부재 = 싣지 않음). */
   calledFirstOpening?: string;
 };

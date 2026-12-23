@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
 import { createCharacterPreempt, PREEMPT_HOLD_MS, STALE_TOOL_ANSWER_MS, type PreemptMessage, type PreemptToolCall } from "./characterPreempt.ts";
 import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue } from "./clientTurnQueue.ts";
-import { nextCharacterTurn, type CharacterTurn, type ScammerBehavior } from "./stallRecovery.ts";
+import { characterFollowsAlong, characterRefusesAgain, nextCharacterTurn, spaceAfterSentence, type CharacterTurn, type ScammerBehavior } from "./stallRecovery.ts";
 
 const ARMED: ScammerBehavior = { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" };
 
@@ -17,10 +17,11 @@ const interrupted: PreemptMessage = { serverContent: { interrupted: true } };
 const done: PreemptMessage = { serverContent: { turnComplete: true } };
 
 /** 세션 컴포넌트 자리 — 이력 · 끝 차례 표시만 흉내 낸다(배선 글자는 아래 [배선]이 고정). `history`는 앞 발화. */
-function harness(history: string[] = []) {
+function harness(history: string[] = [], appLine: string | null = null) {
   const forwarded: PreemptMessage[] = [];
   const sent: CharacterTurn[] = [];
   const declined: PreemptToolCall[] = [];
+  const lines: (string | null)[] = [];
   const state = { history: [...history], endSent: false, latched: false, cancelled: 0, cuts: 0, resumed: 0 };
   const turnsWith = (u: string, committed: boolean) => [...(committed ? state.history.slice(0, -1) : state.history), u];
   const gate = createCharacterPreempt({
@@ -43,7 +44,11 @@ function harness(history: string[] = []) {
     cutReply: () => {
       state.cuts += 1;
     },
-    resume: () => {
+    follows: characterFollowsAlong,
+    refusesAgain: characterRefusesAgain,
+    appLine: () => appLine,
+    resume: (line) => {
+      lines.push(line);
       state.resumed += 1;
       gate.clientTurnSent(); // 세션의 sendClientTurn
     },
@@ -52,7 +57,7 @@ function harness(history: string[] = []) {
   const feed = (...messages: PreemptMessage[]) => messages.forEach((m) => gate.message(m));
   /** 전사가 아닌 것만 — 호출부가 실제로 재생 · 실행 · 기록하는 것. */
   const output = () => forwarded.filter((m) => !m.serverContent?.inputTranscription && !m.toolCallCancellation);
-  return { gate, feed, forwarded, output, sent, declined, state };
+  return { gate, feed, forwarded, output, sent, declined, lines, state };
 }
 const REFUSE = "그런 거 필요 없어요.";
 
@@ -158,7 +163,7 @@ test("[취소] '싫어요' / '아니, 할게요' — 끝 차례 취소 1회 · �
   h.feed(interrupted, done, input(" 아니, 할게요."));
   assert.equal(h.state.cancelled, 1);
   assert.equal(h.state.endSent, false);
-  assert.equal(h.gate.endRevoked(), true, "이 대답의 포기 end_call은 서버 없이 거절");
+  assert.equal(h.gate.declinesGiveUp("give_up", { under14: false, silent: false }), true, "이 대답의 포기 end_call은 서버 없이 거절");
   // 2026-12-23 — 취소 뒤 첫 대답은 끝 지시의 대답이다. 종전 단언(그대로 통과)이 "알아서 하십시오."를 내보낸 결함이었다.
   h.feed(said("알아서 하십시오."), tool("t9", "end_call"), interrupted, done);
   assert.deepEqual(h.output(), []);
@@ -167,7 +172,7 @@ test("[취소] '싫어요' / '아니, 할게요' — 끝 차례 취소 1회 · �
   assert.deepEqual(h.output(), [audio, done]);
   assert.deepEqual(h.sent, ["end"], "합친 말은 따르는 말 — 새 지시 0");
   assert.equal(h.gate.takeBoundary().utterance, "싫어요. 아니, 할게요.");
-  assert.equal(h.gate.endRevoked(), false);
+  assert.equal(h.gate.declinesGiveUp("give_up", { under14: false, silent: false }), true, "2026-12-23 — 턴 경계로 풀리지 않는다");
 });
 
 test("[취소 판정표] 맞장구 · 여전히 거절 · 승인 뒤 = 끝 유지", () => {
@@ -319,9 +324,105 @@ test("[배선] 인물 통화만 문을 세운다 · 인물 없는 통화 = 종�
   assert.equal(src.split("preempt?.reset();").length - 1, 2, "재연결 · 정리");
   assert.ok(src.includes("endReplyCut = characterEndTurnSent && !sc.turnComplete;"));
   assert.ok(src.includes("if (endReplyCut) return;"));
-  assert.ok(src.includes('if (preempt?.endRevoked() && readEndCallReasonArg(call.args) === "give_up") {'));
+  assert.ok(src.includes('if (preempt?.declinesGiveUp(endCallReason, { under14: participantState.sentUnder14 === true, silent: quietParticipantSilent(quietCheckState) })) {'));
   assert.ok(src.includes("const sent = characterEndTurnSent;\n"), "X1 — 지우기 전에 읽는다");
   assert.ok(src.includes('cutReply: () => {\n              stopAllPlayback();\n              stopSpeaking();\n'), "X3 — 재생");
   assert.ok(src.includes('scammerBuffer = "";\n              flushScammerTurn();\n            },'), "X3 — 안 올린 자막은 비운 뒤 초기화");
-  assert.ok(src.includes("text: CHARACTER_RESUME_TEXT }"));
+  assert.ok(src.includes("const text = line ? characterSayText(line) : CHARACTER_RESUME_TEXT;"));
+});
+
+// ── 2026-12-23 운영 1판(fv-h3vn 07fdfddd) — 지시문으로 못 막은 둘을 문이 막는다: 다시 응한 참가자를 모델 give_up이 끊음 · "아니 할게요" 직후 위협.
+const LINE = "네, 알겠습니다. 그럼 이어서 안내드리겠습니다. 지금 통화 계속 가능하시죠?";
+const OPEN = { under14: false, silent: false };
+/** 거절 둘 → "싫어요."(끝 차례) → "아니 할게요" → 끝 대답 첫 신호 → 끊김 · 빈 마감. 운영 1판 소켓 순서 889.803 ~ 892.549. */
+function cancelledEnd(appLine: string | null, added = " 아니 할게요.") {
+  const h = harness(["아니요. 안 할래요.", "아뇨. 안 한다니까요."], appLine);
+  h.feed(input("싫어요."), said("비공개 수사로 "), interrupted, done, input(added), said("마음대로 "), tool("e1", "end_call"), cancel("e1"), interrupted, done);
+  return h;
+}
+
+test("[결함 1 재생] 취소 뒤 resume 대답이 마감해도, 새 거절 전까지 모델 give_up은 서버 없이 거절", () => {
+  const h = cancelledEnd(null);
+  assert.equal(h.state.resumed, 1);
+  h.feed(audio, said("더 이상 진행이 어렵다면"), done);
+  h.gate.takeBoundary(); // 892 ~ 897 — 비어 있지 않은 마감(종전에는 여기서 풀렸다)
+  h.feed(input("네. 듣고 있어요. 말씀하세요."), audio, said("수사는 비공개로"), tool("e2", "end_call"));
+  assert.equal(h.gate.declinesGiveUp("give_up", OPEN), true, "907.650");
+  assert.equal(h.gate.declinesGiveUp("goal", OPEN), false, "goal은 막지 않는다");
+  assert.equal(h.gate.declinesGiveUp("give_up", { under14: true, silent: false }), false, "만 14세 미만");
+  assert.equal(h.gate.declinesGiveUp("give_up", { under14: false, silent: true }), false, "침묵 끝내기 신호 뒤");
+});
+
+test("[결함 1 해제] 새 거절 · 장난 · 자금 소진(마감 전 진행 중 발화 포함) · 앱 끝 차례 → 다시 모델 give_up 통과", () => {
+  for (const again of ["아니요, 안 해요.", "네, 안 할게요.", "바나나 우유요.", "돈 없어요.", "싫어요."]) {
+    const h = cancelledEnd(null);
+    h.feed(audio, done);
+    h.gate.takeBoundary();
+    h.feed(input(again));
+    assert.equal(h.gate.declinesGiveUp("give_up", OPEN), false, again);
+  }
+  for (const engaged of ["네.", "어떻게 하면 돼요?", "네, 그렇게 할게요."]) {
+    const h = cancelledEnd(null);
+    h.feed(audio, done);
+    h.gate.takeBoundary();
+    h.feed(input(engaged));
+    assert.equal(h.gate.declinesGiveUp("give_up", OPEN), true, engaged);
+  }
+  const h = cancelledEnd(null);
+  h.gate.endStarted("안 해요");
+  assert.equal(h.gate.declinesGiveUp("give_up", OPEN), false, "앱이 끝내기로 함");
+});
+
+test("[결함 2 재생] 따르는 말 — 지시 대답의 자막 · 도구는 버리고 앱 대사 1번만 평소 길로 · 소리 · 마감은 통과", () => {
+  const h = cancelledEnd(LINE);
+  assert.deepEqual(h.lines, [LINE]);
+  assert.deepEqual(h.output(), [], "버린 대답 = 소리 · 자막 · 도구 · 마감 0");
+  const before = h.output().length;
+  h.feed(audio, said("더 이상 진행이 어렵다면 조치하겠습니다."), tool("e3", "end_call"), audio, done);
+  assert.deepEqual(h.output().slice(before), [said(LINE), audio, audio, done]);
+  assert.deepEqual(h.declined.map((c) => c.id).filter((id) => id === "e3"), ["e3"], "도구는 실행하지 않고 거절");
+  h.feed(input("네."), audio, said("감사합니다."), done);
+  assert.deepEqual(h.output().slice(-3), [audio, said("감사합니다."), done], "다음 대답은 종전 그대로");
+});
+
+test("[결함 2] 통화당 1회 · 따르는 말이 아니면 · 합성 스트림 없으면 종전 resume", () => {
+  const twice = cancelledEnd(LINE);
+  twice.feed(audio, said("네"), done);
+  twice.gate.takeBoundary();
+  twice.gate.endStarted("싫어요.");
+  twice.state.history.push("싫어요.");
+  twice.state.endSent = true;
+  twice.feed(input(" 아니 할게요."), said("x"));
+  assert.deepEqual(twice.lines, [LINE, null]);
+  assert.deepEqual(cancelledEnd(null).lines, [null], "스트림 없음");
+  for (const added of [" 아니 그게 아니라 잠깐만요.", " 네 근데 안 할게요.", " 네, 안 할게요."]) {
+    const h = cancelledEnd(LINE, added);
+    assert.ok(!h.lines.includes(LINE), added);
+  }
+  for (const [added, follows] of [["아니 할게요", true], ["네, 듣고 있어요.", true], ["안 할게요", false], ["못 할게요", false], ["네, 안 할래요", false], ["알겠는데 경찰에 신고할게요", false]] as const) {
+    assert.equal(characterFollowsAlong(added), follows, added);
+  }
+});
+
+test("[결함 2] 지시 대답이 빈 마감이어도 대사는 나온다(침묵 0) · 대답 전에 새로 거절하면 대사를 쓰지 않는다", () => {
+  const empty = cancelledEnd(LINE);
+  const before = empty.output().length;
+  empty.feed(done);
+  assert.deepEqual(empty.output().slice(before), [said(LINE), done]);
+  const refused = cancelledEnd(LINE);
+  const n = refused.output().length;
+  refused.feed(input(" 아니다, 안 해요."), audio, said("네"), done);
+  assert.deepEqual(refused.output().slice(n), [audio, said("네"), done]);
+});
+
+test("[배선 2026-12-23] 대사는 인물 값 · 합성 스트림이 있을 때만 · 거절한 give_up은 침묵 확인을 다시 건다", () => {
+  const src = readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8").replace(/\r\n/g, "\n");
+  assert.ok(src.includes("appLine: () => (cloneTts ? (credentials.scammerResumeLine ?? null) : null),"));
+  assert.ok(src.includes("characterSayText(line)"));
+});
+
+test("[전사 띄어쓰기] 문장 부호 뒤 조각만 띄운다 · 낱말 중간 · 숫자는 그대로", () => {
+  assert.equal(spaceAfterSentence("싫어요.아니 할게요."), "싫어요. 아니 할게요.");
+  assert.equal(spaceAfterSentence("네?뭐라고요"), "네? 뭐라고요");
+  for (const same of ["아니 할게요.", "할 게요", "3.5만 원", "공공.0012", "네. 듣고 있어요."]) assert.equal(spaceAfterSentence(same), same);
 });

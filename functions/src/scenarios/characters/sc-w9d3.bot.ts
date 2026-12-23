@@ -41,6 +41,7 @@ ${COMMON_RULES}`;
 export const SC_W9D3_BOT: ScammerBot = {
   characterId: "sc-w9d3",
   instruction,
+  resumeLine: "네, 알겠습니다, 사장님. 그럼 이어서 진행할게요. 지금 통화 괜찮으시죠?",
   calls: { "fv-b6tz#1": (stages) => stages },
   calledFirstOpening: `${CALLED_FIRST_MARK} 이번 통화는 사장님이 걸어 온 것이 아니라 네가 사장님께 먼저 건 전화다.`,
 };

@@ -7,6 +7,11 @@ import { SC_W9D3_BOT } from "./sc-w9d3.bot";
 export type { CharacterBotCall, ScammerBot };
 export const SCAMMER_BOTS: readonly ScammerBot[] = [SC_K7P2_BOT, SC_M4Q8_BOT, SC_W9D3_BOT];
 
+/** 인물의 앱 대사(2026-12-23). */
+export function characterResumeLine(characterId: string): string | undefined {
+  return SCAMMER_BOTS.find((b) => b.characterId === characterId)?.resumeLine;
+}
+
 /** 이 통화(변형 × 레그)의 봇. 봇 · 통화 키가 없으면 undefined(= 이 인물을 이 통화에 배정하지 않는다 · 종전 경로). */
 export function characterBotCall(characterId: string | undefined, variantId: string | undefined, legIndex: number): CharacterBotCall | undefined {
   if (!characterId || !variantId) return undefined;

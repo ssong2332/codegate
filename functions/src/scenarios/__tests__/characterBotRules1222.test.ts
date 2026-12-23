@@ -41,8 +41,9 @@ test("[R2 운영 판1] 화내는 차례 전 핀잔 · 위협 금지 — 세 봇 
     const prompt = assembled(variantId, legIndex, characterId);
     assert.match(prompt, PRE_ANGER_RULE, `${variantId} 레그 ${legIndex}`);
   }
-  // 판1(fv-h3vn) 42.3초 · 71.7초 실제 핀잔이 금지 예로 적혀 있다.
-  for (const phrase of ["장난치실 상황이 아닙니다", "웃으실 때가 아닙니다"]) assert.ok(bot("sc-k7p2").instruction.includes(phrase), phrase);
+  // 2026-12-23 — 금지 예로 적어 둔 인용("장난치실 상황이 아닙니다")이 거절에 화낼 때 그대로 끌려 나왔다(운영 #799 · #800 뒤 판). 인용 없이 서술로만 적는다.
+  for (const phrase of ["장난치실 상황이 아닙니다", "웃으실 때가 아닙니다"]) assert.ok(!bot("sc-k7p2").instruction.includes(phrase), phrase);
+  assert.match(bot("sc-k7p2").instruction, /거절과 비협조 자체만 두고 화낸다/);
   assert.match(bot("sc-k7p2").instruction, /처벌 · 영장 · 불이익 경고를 하지 않고/);
   // 역검증 — 규칙 문장을 뺀 사본에는 규칙이 없다(시험이 실제로 이 줄을 본다).
   for (const b of SCAMMER_BOTS) {
@@ -145,7 +146,8 @@ test("[R8 거래처 담당 · 주무관] 찾아간다는 말 금지 · 업무 �
 });
 
 test("[R9 운영 fv-h3vn] 수사관 — 거절에 화낼 때 '장난'이라고 하지 않는다 · 수사관 봇에만", () => {
-  const RULE = "그 지시가 거절이나 의심을 두고 화내라고 한 것이면 상대가 장난친다고 말하지 말고, 거절과 비협조 자체를 두고 화낸다.";
+  // 2026-12-23 — "장난친다고 말하지 말고"처럼 낱말을 적어 둬도 거절 화에 "장난치실 상황이 아닙니다"가 나왔다(운영 1판). 낱말 없이 무엇을 두고 화낼지만 적는다.
+  const RULE = "그 지시가 거절이나 의심을 두고 화내라고 한 것이면 거절과 비협조 자체만 두고 화낸다.";
   assert.ok(assembled("fv-h3vn", 0, "sc-k7p2").includes(RULE));
   for (const id of ["sc-m4q8", "sc-w9d3"]) assert.equal(bot(id).instruction.includes(RULE), false, id);
 });

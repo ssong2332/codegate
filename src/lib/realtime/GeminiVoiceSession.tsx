@@ -106,6 +106,10 @@ import {
   trailingRefusalCount,
   characterTurnText,
   CHARACTER_RESUME_TEXT,
+  characterFollowsAlong,
+  characterRefusesAgain,
+  characterSayText,
+  spaceAfterSentence,
   characterUtteranceKind,
   nextCharacterTurn,
   EXHAUSTED_DECLARATION,
@@ -905,15 +909,18 @@ export default function GeminiVoiceSession({
       // ⭐ T192 C5(§79.8 R1 · R2 · R3 · G504 · G555) — 사기범 끊기. 판정은 서버(`requestScammerHangup` — 폴백과 같은 판정표)이고
       // 화면은 판정 입력 2개(사용자 발화 수 · 클라 지시 대기)와 모델 인자만 넘긴다. 문면은 전부 서버 소유(G386 · G516).
       if (kind === "end_call") {
-        // 2026-12-22 — 참가자 말이 이어져 끝 차례를 취소했으면 그 대답의 포기 끊기는 서버에 묻지 않는다.
-        if (preempt?.endRevoked() && readEndCallReasonArg(call.args) === "give_up") {
+        // 2026-12-22 · 23 — 끝 차례를 취소했으면 새 거절 · 장난 전까지 모델의 포기 끊기는 서버에 묻지 않는다(`characterPreempt.ts` R1).
+        const endCallReason = readEndCallReasonArg(call.args);
+        if (preempt?.declinesGiveUp(endCallReason, { under14: participantState.sentUnder14 === true, silent: quietParticipantSilent(quietCheckState) })) {
+          // 거절 뒤 말 없이 마감하면 걸리는 대기가 없다 — 침묵 확인을 다시 건다.
+          quietCheckState = rearmQuietAfterBlockedGiveUp(quietCheckState, performance.now());
+          armQuietCheckTimer(quietCheckDelayMs(quietCheckState) ?? SILENCE_NUDGE_RECHECK_MS);
           return { id: call.id, name: call.name ?? "unknown", response: { status: "declined", guidance: liveTools.endCallFailureInstruction ?? liveTools.failureInstruction } };
         }
         endCallSinceCharacterEnd = true;
         // 클라 항 = 부모 지시 대기 ∨ 같은 배치의 다른 호출. ⛔ 큐의 `toolPending`은 읽지 않는다(자기 자신이 도구 대기 — G555 ⓐ).
         const pendingInstruction =
           handlersRef.current.getPendingInstruction() || endCallBatchHasOtherCalls(batch, liveTools);
-        const endCallReason = readEndCallReasonArg(call.args);
         try {
           const result = await requestScammerHangup({
             sessionId,
@@ -1112,7 +1119,8 @@ export default function GeminiVoiceSession({
     let transcriptFinalized = false;
     const flushTranscript = () => {
       // ⛔ 참가자 줄은 원문이다 — 단, 바로 앞 사기범 줄이 비밀번호를 물었으면 숫자 묶음만 가린다(U1).
-      const u = guardLiveUserLine(userBuffer, lastEmittedScammerLine).trim();
+      // 2026-12-23 — 참가자 전사 조각은 공백 없이 온다("싫어요.아니 할게요.") — 올리는 줄만 문장 부호 뒤를 띄운다(판정이 읽는 버퍼는 그대로).
+      const u = guardLiveUserLine(spaceAfterSentence(userBuffer), lastEmittedScammerLine).trim();
       // §116 — 사기범 전사만 사고 문장을 지운다(판정표 행 1~4 · 참가자 발화는 원문).
       const s = guardScammer(scammerBuffer);
       if (u) {
@@ -2294,10 +2302,14 @@ export default function GeminiVoiceSession({
               scammerBuffer = "";
               flushScammerTurn();
             },
-            resume: () => {
-              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: CHARACTER_RESUME_TEXT }, nowMs: performance.now() });
+            follows: characterFollowsAlong,
+            refusesAgain: characterRefusesAgain,
+            appLine: () => (cloneTts ? (credentials.scammerResumeLine ?? null) : null),
+            resume: (line) => {
+              const text = line ? characterSayText(line) : CHARACTER_RESUME_TEXT;
+              dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text }, nowMs: performance.now() });
               armQuietAfterDirective();
-              console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"resume" (preempt)`);
+              console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${line ? "app_line" : "resume"}" (preempt)`);
             },
             declineTools: (calls) => {
               const liveTools = credentials.liveTools;
