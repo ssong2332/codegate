@@ -500,7 +500,9 @@ const SECRECY_WORDS_IN_ANSWER = /비밀|(?:말|말씀|얘기|이야기)\s*(?:은
 /** C4 · C5 — 요구 없는 대사 뒤에서, 방법 질문 · 따름 약속(과 대상 명사)만으로 순응이 됐는가. */
 function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string, rawReply: string): boolean {
   if (scammerHasDemand(scammerText)) return false;
-  if (SECRECY_OR_ISOLATION_DEMAND.test(scammerText) && !SECRECY_PROMISE.test(rawReply) && !SECRECY_WORDS_IN_ANSWER.test(rawReply)) return false;
+  if (SECRECY_OR_ISOLATION_DEMAND.test(scammerText) && !SECRECY_PROMISE.test(rawReply) && !SECRECY_WORDS_IN_ANSWER.test(rawReply)) {
+    return !COMPLIANCE_PATTERN.test(replyText.replace(NOUN_ONLY_COMPLIANCE, " ")); // 수락 어형은 남기고 명사 단독("제 계좌가 왜요")만 걷는다.
+  }
   return !COMPLIANCE_PATTERN.test(replyText.replace(HOW_TO_OR_FOLLOW, " ").replace(NOUN_ONLY_COMPLIANCE, " "));
 }
 

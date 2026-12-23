@@ -98,6 +98,8 @@ test("[과잉 방지] 거절 · 되묻기 · 장난 · 비밀 약속은 속은 �
     "바나나요.",
     "네, 그렇게 할게요. 근데 경찰에 확인해 볼게요.",
     "하하, 연기 진짜 잘하시네요.",
+    "제 계좌가 왜요.",
+    "얼마나 걸리는데요.",
   ]) {
     assert.equal(judge(DEFECT, reply).deceivedMoments.length, 0, reply);
   }
