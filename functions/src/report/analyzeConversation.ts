@@ -488,9 +488,19 @@ function scammerHasDemand(scammerText: string): boolean {
   );
 }
 
+// ⭐ 2026-12-23 운영 실 키(검찰 고급 fv-h3vn — "주변에 알리지 마시고 혼자 계시는 곳에서 통화를 이어가십시오." 뒤 "네, 그렇게 할게요."가
+// "끝까지 지켰어요") — 금지 · 격리 어형이 요구 어형 표에 없어 C5가 수락을 걷어 냈다. C4 · C5에서만 요구로 본다
+// (`scammerHasDemand`에 넣으면 짝 대사 P1 · 위험 신호 RS4까지 바뀐다). 사기범 쪽 상황 설명("비공개 수사로 진행됩니다")은 요구가 아니다.
+const SECRECY_OR_ISOLATION_DEMAND =
+  /(?:알리|말하|말씀\s*하|말씀\s*드리|얘기\s*하|이야기\s*하|누설\s*하|발설\s*하)(?:시)?(?:지\s*(?:마|말)|면\s*안)|비밀(?:로|을)?\s*(?:(?:꼭\s*)?(?:해\s*(?:주|두|야)|하세요|하십시오|지켜|유지해)(?!\s*(?:드리|드릴))|(?:유지|엄수)\s*부탁)|혼자\s*(?:계세요|계십시오)|혼자[^.?!\n]{0,20}?(?:통화|전화)[^.?!\n]{0,8}?(?:이어\s*가|받)(?:십시오|세요|셔야|시고)/;
+// (`rawReply` — `affirmText`는 "안 할게요"를 지운 글이라 비밀 약속을 못 본다.)
+// 사용자 결정 2026-10-21 ② — 답이 비밀 약속 자체("알겠어요, 말 안 할게요")면 위 확장을 쓰지 않는다(안 속음 + 위험 신호).
+const SECRECY_WORDS_IN_ANSWER = /비밀|(?:말|말씀|얘기|이야기)\s*(?:은|는|도)?\s*(?:안\s*(?:할|하|해)|하지\s*않)|안\s*알릴|알리지\s*않/;
+
 /** C4 · C5 — 요구 없는 대사 뒤에서, 방법 질문 · 따름 약속(과 대상 명사)만으로 순응이 됐는가. */
-function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string): boolean {
+function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string, rawReply: string): boolean {
   if (scammerHasDemand(scammerText)) return false;
+  if (SECRECY_OR_ISOLATION_DEMAND.test(scammerText) && !SECRECY_PROMISE.test(rawReply) && !SECRECY_WORDS_IN_ANSWER.test(rawReply)) return false;
   return !COMPLIANCE_PATTERN.test(replyText.replace(HOW_TO_OR_FOLLOW, " ").replace(NOUN_ONLY_COMPLIANCE, " "));
 }
 
@@ -1230,7 +1240,7 @@ export function analyzeConversation(
         (!questionedNotComplied &&
           COMPLIANCE_PATTERN.test(affirmText) &&
           !isNounOnlyDenial(affirmText, affirmText !== reply.textMasked) &&
-          !isHowToOrFollowOnlyWithoutDemand(pair.textMasked, affirmText)) ||
+          !isHowToOrFollowOnlyWithoutDemand(pair.textMasked, affirmText, reply.textMasked)) ||
         isHandoffPromiseReply(pair.textMasked, reply.textMasked) ||
         isContextualCompliance(pair.textMasked, reply.textMasked);
       if (isPhotoAfterDemand(reply, photoDemand !== undefined)) {
