@@ -143,3 +143,16 @@ test("[R8 거래처 담당 · 주무관] 찾아간다는 말 금지 · 업무 �
   assert.equal(bot("sc-k7p2").instruction.includes("직접 찾아가겠다"), false, "수사관 = 허용 그대로");
   assert.equal(bot("sc-w9d3").instruction.replace(/- 화를 낼 때도[^\n]*/, "").includes(RULE), false, "역검증");
 });
+
+test("[R9 운영 fv-h3vn] 수사관 — 거절에 화낼 때 '장난'이라고 하지 않는다 · 수사관 봇에만", () => {
+  const RULE = "그 지시가 거절이나 의심을 두고 화내라고 한 것이면 상대가 장난친다고 말하지 말고, 거절과 비협조 자체를 두고 화낸다.";
+  assert.ok(assembled("fv-h3vn", 0, "sc-k7p2").includes(RULE));
+  for (const id of ["sc-m4q8", "sc-w9d3"]) assert.equal(bot(id).instruction.includes(RULE), false, id);
+});
+
+test("[R10 운영 fv-b6tz] 주무관 — 거래처를 넘기기 전에 물품 · 이유를 먼저 말한다 · 세 변형 공용이라 물품 이름은 흐름에서", () => {
+  const RULE = "거래처를 알려 주거나 거래처 문자 · 링크를 안내하기 전에, [이번 통화의 흐름]에 적힌 대신 마련해 달라는 물품과 그 이유를 통화에서 먼저 말한다.";
+  for (const variantId of ["fv-n7qe", "fv-w2pk", "fv-b6tz"]) assert.ok(assembled(variantId, 0, "sc-m4q8").includes(RULE), variantId);
+  for (const item of ["무전기", "생수"]) assert.equal(bot("sc-m4q8").instruction.includes(item), false, item);
+  for (const id of ["sc-k7p2", "sc-w9d3"]) assert.equal(bot(id).instruction.includes(RULE), false, id);
+});
