@@ -67,7 +67,7 @@ import { createEarlyMessageGate } from "./earlyMessageGate";
 import { createCharacterPreempt } from "./characterPreempt";
 import { nextUserTurnsSinceMiss, otpTurnDecision, otpVerdict, otpVerdictPending } from "./otpVerdict";
 import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_CANCEL_TEXT, UNHEARD_REPLY_TEXT, stepUnheardReply, unheardLateAsrAction } from "./unheardReply";
-import { appendScammerChunk, claimedScammerTranscriptTurns, shouldMarkToolBoundary } from "./toolTurnTranscript";
+import { appendScammerChunk, claimedScammerTranscriptTurns, dropUnsentTail, shouldMarkToolBoundary } from "./toolTurnTranscript";
 import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate, stripLeakedThought, type LiveContentPart } from "./thoughtLeak";
 import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
@@ -223,6 +223,11 @@ export type GeminiVoiceSessionProps = {
   onUserSpeakingChange: (speaking: boolean) => void;
   /** 완성된 발화 1턴을 부모로 올린다(리포트 기록용, finding #1). role은 user/scammer. */
   onTranscriptTurn: (role: "user" | "scammer", text: string) => void;
+  /**
+   * 2026-12-23 — 통화를 끝내는 쪽(`useRealtimeCall`의 `stop` · `suspendForLeg`)이 전사 제출 **전에** 동기로 부르는 마감 함수를 여기 건다.
+   * 아직 턴 마감이 안 온 참가자 말 · 소리가 난 사기범 말을 `onTranscriptTurn`으로 올린다(1회 · 그 뒤 서버 메시지는 읽지 않는다).
+   */
+  finalizeTranscriptRef?: { current: (() => void) | null };
   /**
    * ⭐ §140 판정표 4 — 지금까지의 통화 전사 전체(부모 `transcriptRef` — 이 연결 이전 · §99 · §136 복원분 포함). 조용히 다시 연결한 뒤
    * 맥락으로 다시 넣는다. 부재 = 이 연결이 내보낸 전사만 쓴다.
@@ -450,6 +455,7 @@ export default function GeminiVoiceSession({
   onSpeakingChange,
   onUserSpeakingChange,
   onTranscriptTurn,
+  finalizeTranscriptRef,
   readTranscript,
   readOtpCompareCode,
   participantContext,
@@ -1095,6 +1101,8 @@ export default function GeminiVoiceSession({
     ];
     const guardScammer = (raw: string) => guardLiveScammerLine(stripLeakedThought(raw), userTextsForGuard(), credentials.fictionalBankName).trim();
 
+    // 통화를 끝내는 쪽의 마지막 올림을 했는가(아래 `finalizeTranscript`) — 그 뒤 서버 메시지는 읽지 않고 인증번호 판정도 하지 않는다.
+    let transcriptFinalized = false;
     const flushTranscript = () => {
       // ⛔ 참가자 줄은 원문이다 — 단, 바로 앞 사기범 줄이 비밀번호를 물었으면 숫자 묶음만 가린다(U1).
       const u = guardLiveUserLine(userBuffer, lastEmittedScammerLine).trim();
@@ -1112,7 +1120,7 @@ export default function GeminiVoiceSession({
       }
       // 2026-12-04 판정표 OT — 인증번호를 물은 뒤의 참가자 말은 이 경계(사기범 대답 끝)에서 판정해 결과를 클라 턴으로 보낸다.
       // 모델은 번호를 듣고 "잠시만요, 확인해 보겠습니다"만 한다(서버 `buildOtpLiveCompareLine`) — 결과 줄이 다음 대답을 이끈다.
-      if (u && !handlersRef.current.isHangupLatched()) {
+      if (u && !transcriptFinalized && !handlersRef.current.isHangupLatched()) {
         const otpCode = handlersRef.current.readOtpCompareCode?.();
         if (otpCode !== otpMissesFor) {
           otpMissesFor = otpCode;
@@ -1141,6 +1149,18 @@ export default function GeminiVoiceSession({
       smsClaimRaisedThisTurn = false;
       unknownBankReaskSentThisTurn = false;
       reportTurnPhase();
+    };
+
+    // 통화가 끝나는 쪽의 마지막 올림(2026-12-23 운영 1판 — 끊기 승인 뒤 모델이 말을 더 만드는 중이라 `turnComplete`가 안 와,
+    // "됐어요. 안 해요."와 끝말이 전사 제출 뒤의 onclose에서야 올라갔다).
+    const dropUnsoundedTail = () => {
+      if (cloneTts) scammerBuffer = dropUnsentTail(scammerBuffer, cloneTts.unsentText());
+    };
+    const finalizeTranscript = () => {
+      if (transcriptFinalized) return;
+      transcriptFinalized = true;
+      dropUnsoundedTail();
+      flushTranscript();
     };
 
     // 끼어들기(interrupted)로 모델이 문장 중간에 멈췄을 때 **사기범 조각만** 내보낸다.
@@ -1769,8 +1789,11 @@ export default function GeminiVoiceSession({
     };
 
     let micLogTimer: ReturnType<typeof setInterval> | null = null;
+    if (finalizeTranscriptRef) finalizeTranscriptRef.current = finalizeTranscript;
     const cleanup = () => {
       torndown = true;
+      // 합성 스트림을 닫기 전에 — 언마운트(글 대화로 내려감 등)는 뒤따르는 onclose를 무시하므로 여기서 올린다.
+      finalizeTranscript();
       cloneTts?.close();
       cloneTts = null;
       turnsAwaitingResume.length = 0;
@@ -1925,7 +1948,7 @@ export default function GeminiVoiceSession({
         // 준비가 끝나는 같은 동기 구간에서 그대로 처리한다(그 뒤 메시지는 바로 처리 — 순서가 뒤바뀌지 않는다). 오프닝은 아래에서 출력 준비 ·
         // 마이크를 모두 기다린 뒤에 나가므로 첫 오디오가 출력보다 먼저 오는 일은 대개 없지만, 맥락 주입 등 예외 경로도 이 큐가 받는다.
         const handleLiveMessage = (message: LiveServerMessageLike): void => {
-        if (cancelled) return;
+        if (cancelled || transcriptFinalized) return;
 
         // ⭐ §59.10 커밋 A + reviewer Critical #1 수정(G383/G385/G386/G390) — 도구가 실제로
         // 선언되는 세션(SMS 카탈로그 보유 시나리오 대부분 · 확인 무력화 카탈로그 보유 6종의
@@ -2405,6 +2428,8 @@ export default function GeminiVoiceSession({
                   return;
                 }
                 // 판정표 4 S3 — 끊길 때 사기범이 말하던 중이었는가(flush 전에 읽는다).
+                // 다시 잇지 않는 close면 합성도 곧 닫힌다 — 아직 안 넘긴 꼬리는 소리가 나지 않는다.
+                if (decideLiveClose(closeInput()) !== "resume") dropUnsoundedTail();
                 const droppedMidTurn = turnInProgress;
                 flushTranscript();
                 logLatencySummary();

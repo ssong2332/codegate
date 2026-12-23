@@ -3749,6 +3749,7 @@ export default function SessionCallPage() {
             onSpeakingChange={realtime.handleSpeakingChange}
             onUserSpeakingChange={realtime.handleUserSpeakingChange}
             onTranscriptTurn={handleTranscriptTurn}
+            finalizeTranscriptRef={realtime.finalizeTranscriptRef}
             readTranscript={readTranscriptForResume}
             readOtpCompareCode={readOtpCompareCode}
             participantContext={participantContext}

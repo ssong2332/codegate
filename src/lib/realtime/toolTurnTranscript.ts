@@ -30,6 +30,23 @@ export function appendScammerChunk(
 }
 
 /**
+ * 2026-12-23 운영 1판 — 통화를 끝내며 올리는 마지막 전사에서, 화면 합성(TTS)에 **아직 넘기지 않은** 꼬리 글("더 이상 ")을 뗀다(소리가 나지 않은 말).
+ * 도구 경계의 줄바꿈 때문에 공백을 무시하고 끝에서부터 맞춘다. 끝이 맞지 않으면 그대로 둔다(말한 글을 지우지 않는 쪽).
+ * shortcut: 합성에 넘겼지만 끊겨 덜 난 문장은 남는다 — 문장 단위 재생 위치를 알게 되면 여기서 더 뗀다.
+ */
+export function dropUnsentTail(scammerBuffer: string, unsent: string): string {
+  const tail = unsent.replace(/\s+/g, "");
+  if (!tail) return scammerBuffer;
+  let end = scammerBuffer.length;
+  for (let i = tail.length - 1; i >= 0; i -= 1) {
+    while (end > 0 && /\s/.test(scammerBuffer[end - 1])) end -= 1;
+    if (scammerBuffer[end - 1] !== tail[i]) return scammerBuffer;
+    end -= 1;
+  }
+  return scammerBuffer.slice(0, end).trimEnd();
+}
+
+/**
  * ⭐ 2026-11-08(라이브 재시험 7 · 사용자 결정 "고치기" — 문자 위치) — 문자 · 확인 오퍼 앵커 입력(서버로 넘기는 사기범 전사 수).
  * 앵커 = "문자가 도착한 시점까지 사기범 문서 수"(`functions/src/inCallSms/buildDoc.ts` `realtimeAnchorScammerTurn`). 도구 호출 · 말하는 도중 "보냈다" 주장은
  * **사기범이 한 턴을 말하는 도중**에 오므로, 이미 말했지만 아직 flush되지 않은 그 턴도 곧 문서 1개가 된다(위 표 2행 — 도구 뒤 말은 같은 문서).
