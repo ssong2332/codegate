@@ -7,7 +7,7 @@ import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue } from "./clientTu
 import { characterAngerLine, characterFollowsAlong, characterRefusesAgain, characterSayAngerText, nextCharacterTurn, spaceAfterSentence, type CharacterTurn, type ScammerBehavior } from "./stallRecovery.ts";
 import { saidMinor } from "./participantContext.ts";
 import * as stall from "./stallRecovery.ts";
-import { INITIAL_QUIET_CHECK_STATE, quietParticipantSilent, rearmQuietAfterBlockedGiveUp, stepQuietCheck } from "./stallRecovery.ts";
+import { INITIAL_QUIET_CHECK_STATE, quietParticipantSilent, stepQuietCheck } from "./stallRecovery.ts";
 
 const ARMED: ScammerBehavior = { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" };
 
@@ -633,7 +633,8 @@ test("[거절 1번 뒤 장난] 둘째 비응함이 장난이면 h3vn 값에서�
 test("[거절 1번 뒤 침묵] 막힌 뒤 건 침묵 확인이 끝까지 가면 give_up 통과", () => {
   const h = h3vnCancelled();
   refuseOnceModelEnds(h);
-  let q = rearmQuietAfterBlockedGiveUp(INITIAL_QUIET_CHECK_STATE, 0);
+  // R4 뒤 세션이 거는 대기(armQuietAfterDirective = scammerTurn 1건).
+  let q = stepQuietCheck(INITIAL_QUIET_CHECK_STATE, { type: "scammerTurn", nowMs: 0, stallLike: false }).state;
   for (let now = 0; now < 600_000 && !quietParticipantSilent(q); now += 1000) {
     q = stepQuietCheck(q, { type: "tick", nowMs: now, modelIdle: true, userSpeakingLocally: false, otherNudgeArmed: false }).state;
     if (q.armedAt === null && !quietParticipantSilent(q)) q = stepQuietCheck(q, { type: "scammerTurn", nowMs: now, stallLike: false }).state;
@@ -654,7 +655,15 @@ test("[끝을 막지 않는다] goal · 자금 소진 · 판정표가 따르는 
   assert.equal(g.gate.declinesGiveUp("give_up", OPEN), false);
 });
 
-test("[화낸 뒤] 이미 화낸 통화는 판정표 C4 그대로 — 새 거절 1번에 앱이 끝 차례(기존 규칙 유지)", () => {
+test("[섞인 거절] 판정표가 세는 거절과 못 세는 거절이 번갈아 와도 둘째 못 세는 거절에서 열린다", () => {
+  const h = h3vnCancelled();
+  turn(h, "싫어요.");
+  assert.equal(h.gate.declinesGiveUp("give_up", OPEN), true, "한 번");
+  turn(h, "네, 안 할게요.");
+  assert.equal(h.gate.declinesGiveUp("give_up", OPEN), false);
+});
+
+test("[화낸 뒤] 이미 화낸 통화는 판정표 C4 — 새 거절 1번에 앱이 끝 차례(2026-12-23 미결: '새로 두 번'과 다름)", () => {
   const h = harness(["아니요. 안 할래요."], null, null, ARMED);
   h.feed(input(REFUSE), said("장난"), interrupted, done, said("화"), done);
   h.state.history.push(h.gate.takeBoundary().utterance);
@@ -669,5 +678,6 @@ test("[배선 R4] 서버에 안 보낼 give_up = 거절 조건과 같은 예외 
   assert.ok(src.includes("releases: characterReleasesGiveUp,"));
   assert.ok(src.includes('readEndCallReasonArg(c.args) === "give_up") &&\n              participantState.sentUnder14 !== true &&\n              !quietParticipantSilent(quietCheckState),'));
   assert.ok(src.includes("heard: () => scheduledSources.size > 0,"));
-  assert.ok(src.includes("keepReply: () => {\n              flushScammerTurn();\n              cloneTts?.endTurn();\n            },"));
+  // 소리 난 끝말은 여기서 flush하지 않는다 — 먼저 내보내면 저장에서 참가자 거절보다 앞에 찍힌다. 다음 마감에 참가자 줄 → 끝말 + 다음 대답.
+  assert.match(src, /keepReply: \(\) => \{\n(?:\s*\/\/[^\n]*\n)*\s*scammerToolBoundary = true;\n\s*cloneTts\?\.endTurn\(\);\n\s*\},/);
 });

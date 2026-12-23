@@ -578,11 +578,11 @@ export function characterRefusesAgain(text: string): boolean {
 }
 /**
  * 2026-12-23 — 끝 차례를 거둔 통화에서 앱 끝 차례 없이도 모델의 give_up을 다시 여는 말: 자금 소진 선언(판정표가 끝 차례를 내지 않는다) ·
- * 판정표가 따르는 말로 세는 거절("네, 안 할게요")이 잇달아 둘(없으면 앱도 모델도 못 끝낸다). 그 밖의 거절 · 장난은 판정표의 끝 차례가 연다.
+ * 판정표가 따르는 말로 세는 거절("네, 안 할게요")이 앞의 응하지 않는 말에 이어 왔을 때(판정표는 못 세어 앱도 모델도 못 끝낸다). 그 밖의 거절 · 장난은 판정표의 끝 차례가 연다.
  */
 export function characterReleasesGiveUp(words: string, previous: string): boolean {
   const uncounted = (text: string) => characterUtteranceKind(text) === "other" && HOSTILE_PARTICIPANT.test(text);
-  return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && uncounted(previous));
+  return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && characterRefusesAgain(previous));
 }
 /** 끝에서 이어진 응하지 않는 발화 수 · 그중 장난이 있는가. */
 function characterRun(said: readonly string[]): { run: number; prank: boolean } {
