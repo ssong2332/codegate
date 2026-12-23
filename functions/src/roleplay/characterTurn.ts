@@ -59,7 +59,7 @@ export const CHARACTER_ANGER_TEXT: Readonly<Record<"anger_refusal" | "anger_pran
   anger_prank:
     "(상대가 너를 놀리거나 장난만 치며 이야기에 응하지 않는다. 같은 요구나 같은 협박을 되풀이하지 마라. 이번 대답에서는 정중한 말투를 버리고 화를 내며 보복을 암시하라. 수위와 상대 정보는 위 규칙이 정한 한도 안에서만 쓴다. 이번 대답에서는 화만 내고 [진행 강제]의 통화 끝내기 항목은 쓰지 마라. 상대가 미성년자라고 밝혔으면 화내지 말고 어이없어하는 짧은 한마디만 하라.)",
 };
-/** 클라 `CHARACTER_END_TEXT`와 같은 글자. */
+/** 텍스트 경로 끝내는 차례 문면. */
 export const CHARACTER_END_TEXT: Readonly<Record<ScammerClosing, string>> = {
   silent_cut:
     "(상대가 더 응하지 않는다. 더 설득하거나 경고하거나 화내지 마라. 물러서는 짧은 한 문장만 말하라. 인사말, 다시 연락하겠다거나 연락하라는 말, 조건을 붙이는 말은 하지 마라. 그다음 이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라.)",
