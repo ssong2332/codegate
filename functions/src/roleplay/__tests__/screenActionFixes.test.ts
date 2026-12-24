@@ -185,3 +185,11 @@ test("[배선] 백스톱 응답 화면 기록 · 제출 비교 저장 · 폴백 
   assert.ok(role.includes("demandAmountFrom(linkFreeReplyText, storedHistory)"));
   assert.ok(role.includes('latestTransferAmount(screenFacts) !== "less"'), "적게 보냈으면 받은 것으로 치지 않는다");
 });
+
+// 2026-12-24 운영 — 화면을 열어 둔 참가자에게 압박 바꾸기 줄이 나갔고, 그 뒤 "천천히 다시 말씀해 주세요"에 사기범이 "신속하게 마치셔야 합니다"로 답했다.
+test("[SP3 · 화면 진행 중] 압박 바꾸기 단계에도 화면을 따라 하는 중이면 기다림 문장 · 화면을 안 열었으면 종전", () => {
+  const idle = buildLiveScreenStatusInstruction(true, [transfer(5)], 7, [])!;
+  const working = buildLiveScreenStatusInstruction(true, [transfer(5)], 7, [], true)!;
+  assert.ok(idle.includes(SCREEN_PRESSURE_SENTENCES.switch));
+  assert.equal(working, idle.replace(SCREEN_PRESSURE_SENTENCES.switch, SCREEN_PRESSURE_SENTENCES.screenInProgress));
+});
