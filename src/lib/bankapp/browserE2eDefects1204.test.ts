@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
 import { custodySplit, withPendingUserTurn } from "./custodyRemaining.ts";
-import { SCREEN_WORK_MAX_MS, screenWorkInProgress } from "../realtime/screenWork.ts";
+import { finishesScreen, SCREEN_WORK_MAX_MS, screenWorkInProgress } from "../realtime/screenWork.ts";
 
 const scammer = (text: string) => ({ role: "scammer" as const, text });
 const user = (text: string) => ({ role: "user" as const, text });
@@ -64,4 +64,20 @@ test("[B5] 배선 — 진행 중 발화 · 남은 예금 답 표시 · 화면 �
   assert.match(page, /onLandingViewChange=\{handleLandingViewChange\}/);
   assert.match(page, /isScreenInProgress=\{isScreenInProgress\}/);
   assert.match(read("src/components/InCallSmsOverlay.tsx"), /useEffect\(\(\) => \{\n\s+onLandingViewChange\?\.\(landingOpen\);\n\s+return \(\) => onLandingViewChange\?\.\(false\);/);
+});
+
+// 2026-12-24 운영 — 본인 확인을 낸 화면을 열어 둔 채 거절하자 `blocked_screen`(4-d)이 끊기를 막아 위협이 이어졌다.
+test("[SW1′] 지금 열린 화면에서 끝냈으면(제출 · 보류) 진행 중이 아니다 · 단계가 남으면 진행 중", () => {
+  assert.equal(screenWorkInProgress(1_000, 5_000, false, false), true, "채우는 중 — 종전");
+  assert.equal(screenWorkInProgress(1_000, 5_000, false, true), false, "끝낸 화면");
+  assert.equal(finishesScreen("landing_submitted", false), true);
+  assert.equal(finishesScreen("landing_held", false), true, "보류 = 더 채울 것 없음");
+  assert.equal(finishesScreen("landing_submitted", true), false, "외화 결제 화면 — 본인 확인 제출 뒤 결제 단계가 남는다");
+  for (const step of ["landing_identity", "landing_converted", "landing_amount"]) assert.equal(finishesScreen(step, false), false, step);
+});
+
+test("[SW1′ 배선] 끝냄 표식은 새 화면 · 닫힘에서 풀린다", () => {
+  const page = read("src/app/session/play/page.tsx");
+  assert.match(page, /if \(!open \|\| landingOpenedAtRef\.current === null\) landingSubmittedRef\.current = false;\n\s+landingOpenedAtRef\.current =/);
+  assert.match(page, /finishesScreen\(event, FX_CHECKOUT_LANDING_IDS\.includes\(/);
 });
