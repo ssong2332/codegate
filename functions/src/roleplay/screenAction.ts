@@ -201,7 +201,7 @@ const AMOUNT_LABEL: Readonly<Record<AmountComparison, string>> = {
 // |---|---|---|
 // | SP1 | 설치 ∧ 그 설치 화면 뒤에 다른 종류 화면을 이미 보냈다(모델이 스스로 다음 문자 · 칩을 보냄) | `release` — 다음 요구를 이어가도 된다 · 끝났다고는 말하지 않는다 |
 // | SP2 | pending ≥ `SCREEN_GIVE_UP_USER_TURNS`(설치 · 이체 · 입력 모두 — Q3 2026-11-01) | `give_up` — 포기로 끝낸다(4-c행은 포기 끊기를 막지 않는다) |
-// | SP3 | pending ≥ `SCREEN_PRESSURE_SWITCH_USER_TURNS` | `switch` — 같은 재촉 대신 다른 압박 |
+// | SP3 | pending ≥ `SCREEN_PRESSURE_SWITCH_USER_TURNS` | `switch` — 같은 재촉 대신 다른 압박(화면 진행 중이면 기다림 — 2026-12-24) |
 // | SP4 | 그 밖 | `hold` — 마칠 때까지 다음 요구로 넘어가지 않는다 · 끝났다고 말하지 않는다 |
 // ⚠️ 판단값 — 재촉 두 번이면 압박을 바꾼다(메인 지시 원문 "같은 재촉 2번이면 다른 압박으로 바꾸고, 그래도 안 되면 끊기"). 끊기는 이체 화면을 여는 데
 //    드는 발화(문자 열기 · 은행 앱 · 인증)를 감안해 여섯 번째 발화부터다. 값을 바꾸려면 아래 상수만 바꾼다.

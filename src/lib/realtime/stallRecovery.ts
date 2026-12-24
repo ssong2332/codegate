@@ -629,8 +629,8 @@ export function characterRefusesAgain(text: string): boolean {
  * 판정표가 따르는 말로 세는 따짐("네, 근데 사기 아니에요?")이 앞의 응하지 않는 말에 이어 왔을 때(판정표는 못 세어 앱도 모델도 못 끝낸다). 그 밖의 거절 · 장난은 판정표의 끝 차례가 연다.
  */
 export function characterReleasesGiveUp(words: string, previous: string): boolean {
-  const uncounted = (text: string) => characterUtteranceKind(text) === "other" && HOSTILE_MARKERS.test(text);
-  return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && characterRefusesAgain(previous));
+  const uncounted = (text: string) => characterUtteranceKind(text) === "other" && HOSTILE_PARTICIPANT.test(text);
+  return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && (characterRefusesAgain(previous) || uncounted(previous)));
 }
 /** 끝에서 이어진 응하지 않는 발화 수 · 그중 장난이 있는가. */
 function characterRun(said: readonly string[]): { run: number; prank: boolean } {

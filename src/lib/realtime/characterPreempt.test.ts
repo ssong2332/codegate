@@ -743,3 +743,14 @@ test("[자막] 버린 앞말 0 · 거둔 끝 대답은 자막에서 지움 · �
   assert.equal(shown.at(-1), "네, 이어서 안내드릴게요.");
   assert.equal(spoken.some((t) => t.includes("버릴") || t.includes("본인")), false);
 });
+
+// 2026-12-24 — 거절 뒤에 "네 · 알겠"이 붙은 말은 판정표가 못 센다. 둘째에는 `releases`가 모델 give_up을 연다.
+test("[못 세는 거절] 거절 뒤에 응하는 말이 붙은 말 둘이면 give_up이 열린다", () => {
+  for (const w of ["개인정보는 안 드려요, 알겠죠?", "안 해요. 네."]) {
+    const h = h3vnCancelled();
+    turn(h, w);
+    assert.equal(h.gate.declinesGiveUp("give_up", OPEN), true, w);
+    h.feed(input(w));
+    assert.equal(h.gate.declinesGiveUp("give_up", OPEN), false, w);
+  }
+});
