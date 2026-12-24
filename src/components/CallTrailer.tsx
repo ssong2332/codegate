@@ -15,6 +15,8 @@ import { LineIcon } from "./ui";
 const CALLER = "02-0678-2718";
 const CALLOUT = "전화로 신원(경찰·기관 등)을 주장해도 그 자리에서 믿지 말고, 공식 대표번호로 직접 걸어 확인하세요.";
 const BUBBLE = "ct-in mr-4 rounded-[16px] rounded-tl-[4px] bg-white/8 px-3.5 pt-2.5 pb-[11px]";
+// 장면 시각은 재생을 시작할 때의 화면 높이로 고정한다 — 보는 도중 주소창이 접혀 740px을 넘으면 이미 나온 대사가 다시 숨는다(motion.css `--ct-skip`).
+const freezeTiming = (phone: HTMLDivElement | null) => phone?.style.setProperty("--ct-skip", getComputedStyle(phone).getPropertyValue("--ct-skip"));
 const BUTTON_LABEL = { playing: "멈추기", paused: "이어 보기", done: "다시 보기" } as const;
 
 export default function CallTrailer({ className = "" }: { className?: string }) {
@@ -50,6 +52,7 @@ export default function CallTrailer({ className = "" }: { className?: string }) 
       </button>
       <div
         key={run}
+        ref={freezeTiming}
         aria-hidden="true"
         className={`ct-phone relative mx-3.5 -mb-[26px] flex shrink-0 grow flex-col overflow-hidden rounded-t-[36px] border-2 border-b-0 border-dusk-line bg-dusk-panel px-3 pt-[15px] pb-[30px] [font-family:var(--font-phone)] text-[16px] leading-[1.45] tracking-[-0.02em] text-white [word-break:keep-all] min-[380px]:mx-[30px] sm:mx-auto sm:w-[340px] md:mb-0 md:h-[clamp(380px,calc(100svh-300px),480px)] md:rounded-b-[36px] md:border-b-2 md:pb-5 ${state === "paused" ? "ct-paused" : ""}`}
       >
