@@ -4,6 +4,7 @@
 // | # | If | Then |
 // |---|---|---|
 // | SW0 | 2026-12-17 브라우저 판 5(fv-m3hd) — 직전 두 참가자 발화가 거절 · 의심(`participantHostileStreak` · 서버 1-c행과 같은 기준) ∨ 최근 세 발화가 장난 · 거절로만 이어짐(`participantPrankStreak` · 서버 1-d행) | 진행 중 아님 — 차단 창을 띄운 채 "안 할래요 · 끊을게요"를 거듭해도 4-d행이 포기를 막고 대기 문장("막히는 데가 있는지만 물어라")만 되풀이됐다 |
+// | SW1′ | 지금 열린 화면에서 끝냈다(`finishesScreen` — 마지막 제출 · 보류. 외화 결제 화면은 본인 확인 제출 뒤 결제 단계가 남아 제외) | 진행 중 아님 — 2026-12-24 운영: 낸 화면을 띄워 둔 채 거절해도 4-d가 끊기를 막아 위협이 이어졌다. 새 화면을 열면(닫힘 포함) 풀린다 |
 // | SW1 | 문자 속 화면(랜딩)이 열려 있음 ∧ 연 지 `SCREEN_WORK_MAX_MS` 미만 | 진행 중 — 문자 백스톱 · 끊기 요청에 `screenInProgress: true`(서버가 압박 바꾸기 · 포기 재촉 문장 대신 기다림을 넣고 `give_up` 끊기를 막는다) |
 // | SW2 | 연 지 상한 이상(화면만 켜 두고 떠남) | 진행 중 아님(종전 — 포기 열림) |
 // | SW3 | 랜딩 닫힘 · 문자함 닫힘 · 연 적 없음 | 진행 중 아님(종전) |
@@ -13,6 +14,11 @@
 export const SCREEN_WORK_MAX_MS = 5 * 60_000;
 
 /** 판정표 SW. `openedAtMs` = 랜딩이 열린 시각(닫혀 있으면 null). */
-export function screenWorkInProgress(openedAtMs: number | null, nowMs: number, participantRefusing = false): boolean {
-  return !participantRefusing && openedAtMs !== null && nowMs - openedAtMs < SCREEN_WORK_MAX_MS; // SW0 · SW1 ~ SW3
+export function screenWorkInProgress(openedAtMs: number | null, nowMs: number, participantRefusing = false, finished = false): boolean {
+  return !finished && !participantRefusing && openedAtMs !== null && nowMs - openedAtMs < SCREEN_WORK_MAX_MS; // SW0 · SW1′ · SW1 ~ SW3
+}
+
+/** SW1′ — 이 화면 이벤트 뒤에는 그 화면에서 더 채울 것이 없는가. `hasMoreSteps` = 제출 뒤에도 단계가 남는 화면(외화 결제). */
+export function finishesScreen(event: string, hasMoreSteps: boolean): boolean {
+  return !hasMoreSteps && (event === "landing_submitted" || event === "landing_held");
 }

@@ -104,7 +104,8 @@ import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outpu
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
 import { cardHasAgeRow, participantFactsField, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
-import { screenWorkInProgress } from "@/lib/realtime/screenWork";
+import { finishesScreen, screenWorkInProgress } from "@/lib/realtime/screenWork";
+import { FX_CHECKOUT_LANDING_IDS } from "@/lib/landing/fxCheckout";
 import {
   SCREEN_OFF_COPY,
   TRANSCRIPT_BACKUP_KEY,
@@ -874,7 +875,10 @@ export default function SessionCallPage() {
   const getCustody = useCallback(() => custodyRemainingNowRef.current(), []);
   // ⭐ 2026-12-04 X2 판정표 SW(`screenWork.ts`) — 문자 속 화면을 연 시각(닫히면 null). 문자 백스톱 · 끊기 요청의 '화면 진행 중'.
   const landingOpenedAtRef = useRef<number | null>(null);
+  /** 지금 열린 화면에서 제출했는가 — 냈으면 화면을 띄워 둔 채여도 '진행 중'으로 보지 않는다(판정표 SW1′). */
+  const landingSubmittedRef = useRef(false);
   const handleLandingViewChange = useCallback((open: boolean) => {
+    if (!open || landingOpenedAtRef.current === null) landingSubmittedRef.current = false;
     landingOpenedAtRef.current = open ? (landingOpenedAtRef.current ?? Date.now()) : null;
   }, []);
   // ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화 적대 연속(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
@@ -908,7 +912,7 @@ export default function SessionCallPage() {
   const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);
   const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex), []);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
-  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current()), []);
+  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current), []);
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const bankReaskPendingNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {
@@ -3062,6 +3066,7 @@ export default function SessionCallPage() {
   // N1 — `landing_submitted`에만 요구액 대비 비교 결과(금액 값 0 · G138)를 함께 보낸다.
   const handleRecordSmsEvent = (smsId: string, event: InCallSmsEvent, amountComparison?: AmountComparison, shortfallUncoverable?: true) => {
     if (!sessionId) return;
+    if (finishesScreen(event, FX_CHECKOUT_LANDING_IDS.includes(inCallSms.find((sms) => sms.smsId === smsId)?.fakeLandingId ?? ""))) landingSubmittedRef.current = true;
     // C6 판정표 R — 보관 계좌 화면 밖의 화면 제출 = 출금 경계(그 뒤 말한 잔액 = '적금' 계좌).
     if (event === "landing_submitted" && inCallSms.find((sms) => sms.smsId === smsId)?.fakeLandingId !== REMAINING_SAFE_TRANSFER_LANDING_ID) {
       withdrawTurnRef.current = messages.length + unsubmittedTurns().length;
