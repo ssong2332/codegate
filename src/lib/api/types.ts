@@ -205,6 +205,8 @@ export type CreateRealtimeCallResponse = {
   fictionalBankName?: string;
   /** 2026-12-22 사기범 인물 파일럿 — 이 통화 인물의 행동 값(값만). 있으면 화면이 화내는 차례 · 끝내는 차례를 정한다(`stallRecovery.ts` 판정표 C). functions/src/realtime/callTypes.ts와 1:1. */
   scammerBehavior?: { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: "silent_cut" | "thrown_line" | "retreat_line"; prankAngerFirst?: true };
+  /** 2026-12-24 시험 스위치 — Live 자체 음성 통화(합성 토큰 없음). "합성 실패 폴백"과 구분한다. 부재 = 종전. */
+  nativeVoice?: true;
   /** 2026-12-23 — 인물의 앱 대사(끝 차례를 거둘 때 합성 목소리로 말한다). */
   scammerResumeLine?: string;
   scammerAngerLine?: string;

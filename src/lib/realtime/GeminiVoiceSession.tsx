@@ -73,6 +73,8 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
+import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, createRepeatGate, nativePauseAt, NATIVE_AUDIO_IDLE_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
 import {
@@ -730,6 +732,13 @@ export default function GeminiVoiceSession({
       cloneFailedReported = true;
       handlersRef.current.onCloneTtsFailed?.();
     };
+    // 2026-12-24 — Live 자체 음성 통화(서버 시험 스위치 · 부재 = 아래 갈래 전부 0). `cloneTts === null`과 다르다(합성 실패 폴백도 null).
+    const nativeVoice = credentials.nativeVoice === true;
+    const nativeSpeech = createNativeSpeech();
+    const sourceSpan = new WeakMap<AudioBufferSourceNode, { at: number; end: number }>();
+    let nativeSlowSent = false;
+    /** 마지막 앱 대사 차례를 못 지켰을 때 대신 보낼 종전 지시. */
+    let sayFallback: string | null = null;
     // 받은 오디오를 이어붙일 다음 재생 시작 시각(출력 컨텍스트 시간축 기준).
     let nextPlayTime = 0;
     // 합성 목소리 자막 — 문장 소리가 예약된 시각에 보인다.
@@ -769,6 +778,26 @@ export default function GeminiVoiceSession({
           log("output sink:", sink);
         },
       });
+    };
+    /** 이 시각부터 예약된 소리와 자막을 멈춘다. */
+    const stopNativeFrom = (from: number) => {
+      scheduledSources.forEach((s) => {
+        if ((sourceSpan.get(s)?.at ?? 0) < from - 0.001) return;
+        try {
+          s.stop();
+        } catch {
+          // 이미 끝난 소스는 무시.
+        }
+        scheduledSources.delete(s);
+      });
+      nextPlayTime = Math.max(0, ...[...scheduledSources].map((s) => sourceSpan.get(s)?.end ?? 0));
+      captions.cancel();
+    };
+    /** 아직 안 난 구절부터 멈추고 버린다(지금 나는 구절은 끝까지). 돌려주는 값 = 남길 글. */
+    const cutUnsounded = (): string => {
+      const cut = nativeSpeech.harvest(outputContext?.currentTime ?? 0, scammerBuffer);
+      stopNativeFrom(cut.from);
+      return cut.kept;
     };
     let speakingTimer: ReturnType<typeof setTimeout> | null = null;
     // 반이중(half-duplex): AI가 말하는 동안엔 마이크 프레임을 보내지 않는다. 스피커→마이크 에코가
@@ -847,6 +876,7 @@ export default function GeminiVoiceSession({
       if (cloneTts?.busy()) return; // §143 UI3 — 합성 대기 조각이 남았다 → 다 오면(onIdle) 다시 부른다. 전체 상한(15초)은 그대로
 
       hangupDrain = "draining";
+      if (nativeVoice) finalLineSpoken = true; // 닫는 중 — 새 말의 소리 · 자막 0
       if (hangupFinalTurnTimer) clearTimeout(hangupFinalTurnTimer);
       hangupFinalTurnTimer = null;
       const remainingMs = outputContext ? (nextPlayTime - outputContext.currentTime) * 1000 : 0;
@@ -858,13 +888,36 @@ export default function GeminiVoiceSession({
     // 2026-12-23 — 승인된 끊기를 부른 대답에 대사가 이미 있었다(그 대사가 끝말 — `silentBeforeHangup`의 반대). 응답 전송 뒤 모델의 새 말을 버린다.
     let lineSpokenBeforeHangup = false;
     let finalLineSpoken = false;
+    // 자체 음성은 말 도중에 도구를 부른다 — 진행 중인 대답은 턴 끝까지 두고 그 뒤를 버린다(`turnsEnded` = 도구 응답보다 마감이 먼저 온 경우).
+    let finalAtTurnEnd = false;
+    let turnsEnded = 0;
     // PR-A2(audit-A R1) — 이번 배치의 `send_prepared_sms`가 받은 서버 결과 신호. 도구 응답 전송 뒤 1회 부모에 넘기고 비운다.
     let confirmResultAfterToolResponse: string | null = null;
+    // 자체 음성 — 끝말 상한(8초)에 닿아도 소리가 아직 오면 나는 중인 구절 뒤의 쉼에서 닫는다(전체 상한 15초는 그대로).
+    let nativePauses: { at: number; end: number; rms: number }[] = [];
+    let lastNativeAudioAt = 0;
+    const closeNativeAtPause = () => {
+      if (hangupDrain !== "awaitingTurnEnd") return;
+      const stopAt = outputContext ? nativePauseAt(nativePauses, outputContext.currentTime) : null;
+      if (stopAt === null && performance.now() - lastNativeAudioAt < NATIVE_AUDIO_IDLE_MS) {
+        hangupFinalTurnTimer = setTimeout(closeNativeAtPause, 200);
+        return;
+      }
+      if (stopAt !== null) {
+        if (nativeSpeech.isOpen()) scammerBuffer = nativeSpeech.spoken(stopAt) || scammerBuffer;
+        stopNativeFrom(stopAt);
+      }
+      beginHangupDrain();
+    };
     const armHangupDrain = () => {
       if (hangupDrain !== "idle") return;
       hangupDrain = "awaitingTurnEnd";
       hangupFinalTurnTimer = setTimeout(beginHangupDrain, HANGUP_FINAL_TURN_CAP_MS);
       hangupCapTimer = setTimeout(signalHangupReady, HANGUP_DRAIN_CAP_MS);
+      if (nativeVoice) {
+        clearTimeout(hangupFinalTurnTimer);
+        hangupFinalTurnTimer = setTimeout(closeNativeAtPause, HANGUP_FINAL_TURN_CAP_MS);
+      }
     };
     // ⭐ §82.3.4 N1(G539) — 직전 사기범 턴 경계 이후 모델 오디오 · 사기범 전사가 있었는가. 둘 다 없는
     // `turnComplete`(끼어들기 직후의 빈 마감 — S1 3/3)는 경계가 아니다. 끼어들기에서는 지우지 않는다 —
@@ -942,6 +995,8 @@ export default function GeminiVoiceSession({
         // 클라 항 = 부모 지시 대기 ∨ 같은 배치의 다른 호출. ⛔ 큐의 `toolPending`은 읽지 않는다(자기 자신이 도구 대기 — G555 ⓐ).
         const pendingInstruction =
           handlersRef.current.getPendingInstruction() || endCallBatchHasOtherCalls(batch, liveTools);
+        // 자체 음성은 도구가 끝말보다 먼저 올 수 있다 — 잠깐 기다려 "말 없는 끊기"(마무리 한 문장 요청)인지 정한다.
+        if (nativeVoice) await awaitReplySpeech(() => audioSinceBoundary || scammerTextSinceBoundary, (ms) => new Promise((r) => setTimeout(r, ms)));
         const spoke = audioSinceBoundary || scammerTextSinceBoundary;
         try {
           const result = await requestScammerHangup({
@@ -1155,7 +1210,10 @@ export default function GeminiVoiceSession({
         handlersRef.current.onTranscriptTurn("scammer", s);
         noteEmittedTurn("scammer", s);
         lastEmittedScammerLine = s;
-        if (!cloneTts) handlersRef.current.onCaption?.(s); // Live 음성은 문장 ↔ 소리 짝을 모른다 — 종전대로 턴 끝
+        // 자체 음성은 턴 끝이 아니라 재생 시각에 늘린다(아래 출력 전사 처리).
+        if (!nativeVoice) {
+          if (!cloneTts) handlersRef.current.onCaption?.(s); // Live 음성은 문장 ↔ 소리 짝을 모른다 — 종전대로 턴 끝
+        }
       }
       // 2026-12-04 판정표 OT — 인증번호를 물은 뒤의 참가자 말은 이 경계(사기범 대답 끝)에서 판정해 결과를 클라 턴으로 보낸다.
       // 모델은 번호를 듣고 "잠시만요, 확인해 보겠습니다"만 한다(서버 `buildOtpLiveCompareLine`) — 결과 줄이 다음 대답을 이끈다.
@@ -1188,6 +1246,7 @@ export default function GeminiVoiceSession({
       scammerToolBoundary = false;
       smsClaimRaisedThisTurn = false;
       unknownBankReaskSentThisTurn = false;
+      nativeSlowSent = false;
       reportTurnPhase();
     };
 
@@ -1195,6 +1254,7 @@ export default function GeminiVoiceSession({
     // "됐어요. 안 해요."와 끝말이 전사 제출 뒤의 onclose에서야 올라갔다).
     const dropUnsoundedTail = () => {
       if (cloneTts) scammerBuffer = dropUnsentTail(scammerBuffer, cloneTts.unsentText());
+      if (nativeSpeech.isOpen()) scammerBuffer = nativeSpeech.spoken(outputContext?.currentTime ?? 0);
     };
     const finalizeTranscript = () => {
       if (transcriptFinalized) return;
@@ -1221,7 +1281,9 @@ export default function GeminiVoiceSession({
         handlersRef.current.onTranscriptTurn("scammer", s);
         noteEmittedTurn("scammer", s);
         lastEmittedScammerLine = s;
-        if (!cloneTts) handlersRef.current.onCaption?.(s);
+        if (!nativeVoice) {
+          if (!cloneTts) handlersRef.current.onCaption?.(s);
+        }
       }
       scammerBuffer = "";
       angerReplyNext = false;
@@ -1600,9 +1662,10 @@ export default function GeminiVoiceSession({
     const characterTurnFor = (turn: CharacterTurn, utterance: string): string => {
       const now = new Date();
       const line = characterAngerLine(turn, credentials.scammerAngerLine, utterance, {
-        hasStream: cloneTts !== null && preempt !== null,
+        hasStream: (cloneTts !== null || nativeVoice) && preempt !== null,
         minor: participantState.sentUnder14 || saidMinor([...callParticipantTexts, utterance], now.getFullYear(), (now.getMonth() + 1) * 100 + now.getDate()),
       });
+      if (line) sayFallback = characterTurnText(turn, scammerBehavior!);
       return line ? characterSayAngerText(line) : characterTurnText(turn, scammerBehavior!);
     };
     const noteParticipantSpeechForRepeatBreak = () => {
@@ -2009,8 +2072,11 @@ export default function GeminiVoiceSession({
         // 출력 컨텍스트는 여전히 마이크가 열린 뒤에 만든다. 출력 준비 전에 온 서버 메시지는 버리지 않고 받은 순서대로 쌓았다가,
         // 준비가 끝나는 같은 동기 구간에서 그대로 처리한다(그 뒤 메시지는 바로 처리 — 순서가 뒤바뀌지 않는다). 오프닝은 아래에서 출력 준비 ·
         // 마이크를 모두 기다린 뒤에 나가므로 첫 오디오가 출력보다 먼저 오는 일은 대개 없지만, 맥락 주입 등 예외 경로도 이 큐가 받는다.
+        const repeatGate = createRepeatGate<LiveServerMessageLike>();
         const handleLiveMessage = (message: LiveServerMessageLike): void => {
         if (cancelled || transcriptFinalized) return;
+        // 자체 음성 — 되풀이 문을 먼저 지난다(붙든 조각은 판정이 난 때 순서대로 다시 들어온다). 버리기 단계보다 앞.
+        if (nativeVoice && repeatGate.enter(message, handleLiveMessage, markSpeaking)) return;
         message = dropAfterFinalLine(message, finalLineSpoken);
 
         // ⭐ §59.10 커밋 A + reviewer Critical #1 수정(G383/G385/G386/G390) — 도구가 실제로
@@ -2035,7 +2101,9 @@ export default function GeminiVoiceSession({
           const activeSession = session;
           if (calls.length > 0 && activeSession) {
             // §117 — 도구 앞에서 이미 말한 것이 있으면 도구 뒤 첫 전사 조각 앞에서 문단을 가른다.
+            // 자체 음성은 문장 중간에 도구를 부른다 — 그때는 가르지 않는다(줄 중간 줄바꿈).
             if (shouldMarkToolBoundary(scammerBuffer)) scammerToolBoundary = true;
+            if (nativeVoice && !/[.?!…]\s*$/.test(scammerBuffer)) scammerToolBoundary = false;
             // §71.6 — 도구 대기(콜러블 왕복)를 턴 지연과 따로 잰다.
             latencyState = noteToolCall(latencyState, {
               nowMs: performance.now(),
@@ -2046,6 +2114,7 @@ export default function GeminiVoiceSession({
             // §140 — 이 호출을 받은 연결 세대. 응답을 기다리는 사이 조용히 다시 연결됐으면 새 연결에 옛 호출 id를 보내지 않는다
             // (서버는 도구 실행 중 이어받기 핸들을 주지 않는다 — 되살아난 대화에는 이 호출이 없다 · SDK `resumable` 주석).
             const callGeneration = liveGeneration;
+            const turnsAtCall = turnsEnded;
             void (async () => {
               const responses = await collectToolResponses(calls, (call) => dispatchToolCall(call, calls));
               // §140 — 다시 연결하는 중이면 끝날 때까지 기다린다(뒤의 래치 · 결과 신호 · 큐 풀기를 건너뛰지 않게).
@@ -2055,6 +2124,7 @@ export default function GeminiVoiceSession({
               if (callGeneration === liveGeneration) {
                 try {
                   session.sendToolResponse({ functionResponses: responses });
+                  if (nativeVoice) repeatGate.arm(); // 응답 뒤 같은 문장을 글자 그대로 되풀이하면 버린다
                   latencyState = noteToolResponseSent(latencyState, performance.now());
                 } catch {
                   // G390 — 전송 실패도 통화를 막지 않는다(P-4 비차단). 무응답만은 피하는 것이
@@ -2069,10 +2139,14 @@ export default function GeminiVoiceSession({
                 armDrainAfterSend = false;
                 armHangupDrain();
                 if (lineSpokenBeforeHangup) {
-                  // 끝말은 이미 나갔다 — 남은 글을 합성에 넘기고 예약된 소리가 끝나는 대로 끊는다(2026-12-23 "mals").
-                  finalLineSpoken = true;
-                  cloneTts?.endTurn();
-                  beginHangupDrain();
+                  // 자체 음성은 마감 전이면 지금 대답을 마저 듣고 마감에서 닫는다(상한 = `armHangupDrain`).
+                  if (nativeVoice && nativeClosesAtTurnEnd(turnsAtCall, turnsEnded)) finalAtTurnEnd = true;
+                  else {
+                    // 끝말은 이미 나갔다 — 남은 글을 합성에 넘기고 예약된 소리가 끝나는 대로 끊는다(2026-12-23 "mals").
+                    finalLineSpoken = true;
+                    cloneTts?.endTurn();
+                    beginHangupDrain();
+                  }
                 }
               }
               // PR-A2(audit-A R1) — 도착 안내(도구 응답)가 나간 **뒤** 결과 신호를 부모에 넘긴다(세션당 1회 판정 · 래치는 부모).
@@ -2112,6 +2186,8 @@ export default function GeminiVoiceSession({
             unheardFiredAt = null;
           }
           appendUserBuffer(sc.inputTranscription.text);
+          // 자체 음성은 말 속도를 앱이 못 정한다 — 방금 한 부탁일 때만 대답 앞에 맥락 1줄.
+          if (nativeVoice && !nativeSlowSent && asksSlowerSpeech(userBuffer)) nativeSlowSent = injectContext(NATIVE_SLOW_TEXT, "participantContext");
           // 주거래 은행 답 판정표 UB(`bankApp.ts`) — 은행 질문 뒤 처음 듣는 "○○은행"이면 그 차례에 되묻기 맥락 1줄(참가자 턴당 1회 · UB7).
           if (!unknownBankReaskSentThisTurn && sc.inputTranscription.text.trim()) {
             const reask = shouldReaskUnknownBank({
@@ -2150,7 +2226,31 @@ export default function GeminiVoiceSession({
           // 2026-12-21 (가) — 장난 · 거절 연속을 말하는 중에 미리 판정해 그 발화에 대한 대답부터 지시가 닿게 한다.
           if (sc.inputTranscription.text.trim()) noteParticipantSpeechForRepeatBreak();
         }
-        if (sc?.outputTranscription?.text) {
+        let nativeRetry: string | null = null;
+        if (nativeVoice && !nativeSpeech.muted() && sc?.outputTranscription?.text) {
+          nativeSpeech.open(scammerBuffer);
+          const reply = appendScammerChunk(scammerBuffer, sc.outputTranscription.text, scammerToolBoundary).buffer;
+          const violation = nativeViolation(reply, {
+            strip: (t) => stripForeignScript(stripLeakedThought(t)),
+            realNames: (t) => replaceRealFinancialNames(t, credentials.fictionalBankName).replacedCount,
+            guard: guardScammer,
+          });
+          if (violation) {
+            // 그 말이 소리 나기 전에 남은 소리를 버리고 한 번만 다시 말하게 한다(저장 · 자막 = 소리가 난 데까지).
+            noteThoughtCut();
+            const cut = nativeSpeech.block(outputContext?.currentTime ?? 0, scammerBuffer, violation, !characterEndTurnSent && !handlersRef.current.isHangupLatched());
+            stopNativeFrom(cut.from);
+            scammerBuffer = cut.kept;
+            scammerTextSinceBoundary = scammerBuffer !== "";
+            if (!scammerBuffer) audioSinceBoundary = false;
+            if (cut.retry) {
+              nativeRetry = NATIVE_RETRY_TEXT;
+              flushTranscript();
+            }
+            console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_guard" reason:"${violation}" retry:${nativeRetry !== null}`);
+          }
+        }
+        if (sc?.outputTranscription?.text && !nativeSpeech.muted()) {
           // 이 대답의 첫 글 — 참가자 말이 flush되기 전이라 이 대답의 말 속도를 여기서 정한다(도구 경계 뒤 · 409 뒤에도 같은 값).
           if (!scammerBuffer) {
             captions.replyStarted();
@@ -2177,6 +2277,12 @@ export default function GeminiVoiceSession({
             stopAllPlayback();
             console.info("[gemini-thought-leak]", JSON.stringify({ suppressed: true }));
           }
+          if (nativeVoice) {
+            const at = nativeStartAt(outputContext.currentTime, nextPlayTime);
+            nativeSpeech.text(scammerBuffer, at);
+            const shown = guardScammer(scammerBuffer);
+            if (shown) captions.upTo(shown, at - outputContext.currentTime);
+          }
           // §143 UI2 — 사고 문장 구간이 아닌 대사만 복제 합성으로 보낸다(실존 기관명 가드는 보내기 직전 `guardScammer`).
           if (cloneTts && !thoughtGate.suppressing) {
             ttsTimer.noteCaption(performance.now()); // TL1
@@ -2192,8 +2298,14 @@ export default function GeminiVoiceSession({
           // 마감이 같은 메시지면 따로 오는 빈 마감이 없다(아래 return) — 표시를 남기지 않는다.
           endReplyCut = characterEndTurnSent && !sc.turnComplete;
           thoughtGate = stepThoughtLeakGate(thoughtGate, { type: "boundary" }).state;
-          stopAllPlayback();
+          if (nativeVoice) {
+            // 새 차례가 끊었다 — 안 난 앞말은 소리 · 자막 · 저장 0.
+            scammerBuffer = cutUnsounded();
+            nativeSpeech.end();
+          } else stopAllPlayback();
           stopSpeaking();
+          if (nativeVoice) scheduleGateClose();
+          if (finalAtTurnEnd) finalLineSpoken = true;
           // 잘린 사기범 발화를 여기서 내보낸다 — 안 하면 다음 말풍선 앞에 붙어 턴 경계가
           // 밀리고 리포트의 속은-순간 판정이 어긋난다(flushScammerTurn 주석 참고).
           flushScammerTurn();
@@ -2226,7 +2338,7 @@ export default function GeminiVoiceSession({
             GEMINI_OUTPUT_SAMPLE_RATE,
           );
           // §143 UI1 — 복제 목소리 통화는 Live 음성을 재생하지 않는다(소리는 `scheduleClonePcm`). 턴 진행 · 지연 판정은 그대로 이 청크를 따른다.
-          if (!cloneTts) {
+          if (!cloneTts && !nativeSpeech.muted()) {
             buffer.copyToChannel(normalized.out, 0);
             const source = outputContext.createBufferSource();
             source.buffer = buffer;
@@ -2234,10 +2346,21 @@ export default function GeminiVoiceSession({
             // §135 진단 — 턴 진행 중인데 앞 청크가 이미 다 재생됐으면 그 사이 소리가 비었다(`play.gaps`).
             notePlayGap(playGapMs({ turnInProgress, nextPlayTime, currentTime: outputContext.currentTime }));
             // 이전 청크가 끝나는 시점에 이어붙인다(겹침·끊김 방지).
+            if (nativeVoice) nextPlayTime = nativeStartAt(outputContext.currentTime, nextPlayTime); // 유휴 뒤 첫 조각은 늦춰 예약
             const startAt = Math.max(outputContext.currentTime, nextPlayTime);
             source.start(startAt);
+            if (nativeVoice) {
+              nativeSpeech.open(scammerBuffer);
+              nativeSpeech.audio(startAt);
+              sourceSpan.set(source, { at: startAt, end: startAt + buffer.duration });
+            }
             noteChunkScheduled(performance.now());
             nextPlayTime = startAt + buffer.duration;
+            if (nativeVoice) {
+              lastNativeAudioAt = performance.now();
+              const rms = Math.sqrt(normalized.out.reduce((sum, v) => sum + v * v, 0) / samples.length);
+              nativePauses = [...nativePauses.filter((c) => c.end > outputContext!.currentTime - 1), { at: startAt, end: nextPlayTime, rms }];
+            }
             scheduledSources.add(source);
             source.onended = () => scheduledSources.delete(source);
           }
@@ -2245,7 +2368,9 @@ export default function GeminiVoiceSession({
           // §71.6 — 첫 청크 도착 시각(앵커 → 첫 오디오). 반이중 억제 때문에 이 시점의 `lastLoudAt`은
           // 응답 직전 참가자 발화 끝이다.
           const nowMs = performance.now();
-          if (markOpeningFirstAudio(nowMs)) {
+          // 자체 음성은 늦춰 틀므로 첫 소리 = 도착 + 예약 지연(계측만).
+          const audibleMs = nowMs + (nativeVoice ? Math.max(0, nextPlayTime - buffer.duration - outputContext.currentTime) * 1000 : 0);
+          if (markOpeningFirstAudio(audibleMs)) {
             logLatency(
               formatLatencyLine(
                 credentials.geminiModel,
@@ -2257,7 +2382,7 @@ export default function GeminiVoiceSession({
             );
           }
           latencyState = noteModelAudio(latencyState, {
-            nowMs,
+            nowMs: audibleMs,
             audioMs: buffer.duration * 1000,
             lastLoudAt: userSpeechDebounceState.lastLoudAt,
           });
@@ -2313,6 +2438,9 @@ export default function GeminiVoiceSession({
           // 타이핑은 여기서야 userBuffer에 적립돼 다음 턴의 사용자 발화로 기록된다.
           closeLatencyTurn("turnComplete");
           dispatchClientTurn({ type: "turnComplete", nowMs: performance.now() });
+          turnsEnded += 1;
+          nativeSpeech.end();
+          if (finalAtTurnEnd) finalLineSpoken = true;
           // §143 C3 — 이 턴의 남은 글을 복제 합성으로 다 보낸다(끊기 대기는 합성이 끝날 때까지 미뤄진다 — beginHangupDrain).
           cloneTts?.endTurn();
           // T192 C5(§79.8 R4) — 승인 응답 뒤 첫 turnComplete = 마지막 대사가 다 왔다 → 잔여 재생을 기다린다(R5).
@@ -2321,6 +2449,8 @@ export default function GeminiVoiceSession({
           // §140 판정표 2 G2 — 말하는 중에 받은 goAway는 턴이 끝난 여기서 다시 본다.
           recheckGoAway();
         }
+        // 막은 대답이 아직 만드는 중이면 바로 끊고 보낸다 · 같은 메시지에서 끝났으면 다음 차례로.
+        if (nativeRetry) dispatchClientTurn({ type: hasTurnComplete ? "request" : "preempt", turn: { kind: "silence", text: nativeRetry }, nowMs: performance.now() });
         };
         // 표 G1~G4는 `earlyMessageGate.ts`.
         // 2026-12-22 인물 봇 — 자동 대답의 첫 신호에서 가로채는 문(`characterPreempt.ts` 판정표). 인물 없는 통화는 종전 그대로 바로 처리한다.
@@ -2381,6 +2511,7 @@ export default function GeminiVoiceSession({
             resume: (line) => {
               cloneTts?.setTone?.(undefined); // 남긴 대답(버퍼 유지) 뒤에는 속도를 새로 정하지 않는다 — 이어 가는 대답은 평소 속도
               const text = line ? characterSayText(line) : CHARACTER_RESUME_TEXT;
+              if (line) sayFallback = CHARACTER_RESUME_TEXT;
               dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text }, nowMs: performance.now() });
               armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${line ? "app_line" : "resume"}" (preempt)`);
@@ -2403,6 +2534,39 @@ export default function GeminiVoiceSession({
                 // 무시 — 통화는 계속된다.
               }
             },
+            // Live 자체 음성 — 앱 대사는 모델 소리를 그대로 틀며 대조하고, 끊을 때 난 구절은 남긴다(`nativeVoice.ts`).
+            ...(nativeVoice
+              ? {
+                  appLine: () => credentials.scammerResumeLine ?? null,
+                  // 예약만 된 것은 소리가 아니다(늦춰 튼다).
+                  heard: () => [...scheduledSources].some((s) => (sourceSpan.get(s)?.at ?? 0) <= (outputContext?.currentTime ?? 0)),
+                  cutReply: () => {
+                    const kept = cutUnsounded();
+                    turnInProgress = false;
+                    scheduleGateClose();
+                    if (kept) {
+                      // 먼저 올리면 참가자 말보다 앞서므로 버퍼에 둔다(`keepReply`와 같은 길).
+                      scammerBuffer = kept;
+                      scammerToolBoundary = true;
+                      return;
+                    }
+                    captions.retract();
+                    scammerBuffer = "";
+                    flushScammerTurn();
+                  },
+                  verbatim: createVerbatimCheck,
+                  unspoken: () => {
+                    scammerBuffer = cutUnsounded();
+                    turnInProgress = false;
+                    scheduleGateClose();
+                    const text = sayFallback;
+                    sayFallback = null;
+                    if (!text || handlersRef.current.isHangupLatched()) return;
+                    dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text }, nowMs: performance.now() });
+                    console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_guard" reason:"app_line" retry:true`);
+                  },
+                }
+              : {}),
           });
         }
         const liveMessageGate = createEarlyMessageGate<LiveServerMessageLike>(preempt ? preempt.message : handleLiveMessage);

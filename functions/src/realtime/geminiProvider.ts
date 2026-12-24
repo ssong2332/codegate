@@ -34,6 +34,7 @@ import {
   type EndCallScope,
 } from "./liveTools";
 import { SCENARIO_SPEAKER_GENDER, speakerGenderFor } from "./scenarioVoice";
+import { liveNativeVoiceTest } from "../shared/config";
 import { ELEVENLABS_VOICE_IDS, type ElevenLabsVoiceIds } from "../voice/elevenLabsVoices";
 import type { RealtimeCallCredentials, RealtimeCallInput, RealtimeVoiceProvider } from "./types";
 import { resolveFamilyAddressPrompt } from "../scenarios/familyAddress";
@@ -50,6 +51,8 @@ import { resolveFamilyAddressPrompt } from "../scenarios/familyAddress";
  * 롤백: 2026-11-17 전에는 이 값만 2.5로 되돌려도 된다(2.5가 `BLOCKING` 명시를 받는 것을 프로브로 확인).
  */
 export const GEMINI_LIVE_MODEL = "gemini-3.8-live";
+/** 시험 스위치 `LIVE_NATIVE_VOICE_TEST`가 켜졌을 때만 쓴다(한국인 목소리는 3.8에 없다). */
+const NATIVE_VOICE_TEST_MODEL = "gemini-4-live";
 
 /** §105.2.4 — Live 입력 전사 설정(언어 힌트 ko-KR). 토큰에 서버가 고정한다(클라는 바꿀 수 없다). */
 export const INPUT_TRANSCRIPTION_CONFIG = { languageHints: { languageCodes: ["ko-KR"] } };
@@ -318,9 +321,14 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     });
 
     // §142(D5) — 다통화 레그는 레그 목소리 자리(같은 인물 = 같은 목소리). 부재 = 종전. T-TTS2: 같은 이름이 Chirp 합성 목소리 이름이 된다.
+    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest();
+    const liveModel = nativeVoice ? NATIVE_VOICE_TEST_MODEL : GEMINI_LIVE_MODEL;
     const voiceName = input.callLeg && speakerGender
       ? (input.callLeg.voiceName ?? pickLegVoiceName(input.scenarioId, input.sessionId, speakerGender, input.callLeg.voiceSlot))
       : pickGeminiVoiceName(input.scenarioId, input.sessionId, speakerGender);
+    // 세션 해시로 시작 자리를 돌리고 같은 성별 인물은 slot만큼 옮긴다(재연결에도 같은 목소리). shortcut: 후보보다 인물이 많으면 목소리가 겹친다, 그때는 후보를 늘린다.
+    const nativePool = speakerGender && nativeVoice?.[speakerGender];
+    const liveVoiceName = nativePool ? nativePool[(hashOf(input.sessionId) + (input.callLeg?.voiceSlot ?? 0)) % nativePool.length] : voiceName;
     const client = new GoogleGenAI({ apiKey: this.apiKey });
     const now = Date.now();
     const token = await client.authTokens.create({
@@ -335,7 +343,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
         expireTime: new Date(now + TOKEN_EXPIRE_MINUTES * 60_000).toISOString(),
         newSessionExpireTime: new Date(now + NEW_SESSION_EXPIRE_MINUTES * 60_000).toISOString(),
         liveConnectConstraints: {
-          model: GEMINI_LIVE_MODEL,
+          model: liveModel,
           config: {
             responseModalities: [Modality.AUDIO],
             // ⭐ PR-B — 정당한 제3자 레그(대출 실행 확인 상담원)는 사기범 조립 대신 전용 프롬프트(`roleplay/genuineLegPrompt.ts`).
@@ -344,7 +352,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
               languageCode: "ko-KR",
               voiceConfig: {
                 prebuiltVoiceConfig: {
-                  voiceName,
+                  voiceName: liveVoiceName,
                 },
               },
             },
@@ -450,7 +458,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       provider: "gemini",
       signedUrl: "",
       geminiToken: tokenName,
-      geminiModel: GEMINI_LIVE_MODEL,
+      geminiModel: liveModel,
       // Gemini는 고정 프리셋 음성만 쓴다 — 클론 voiceId를 넘겨도 반영되지 않으므로 빈 값으로 둔다
       // (호출부가 "본인 목소리로 합성됐다"고 잘못 표기하지 않게 하려는 의도, 근거 없는 표기 금지).
       voiceId: "",

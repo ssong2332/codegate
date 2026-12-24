@@ -11,7 +11,7 @@ import { ensureFirebaseAdminApp } from "../firebaseAdmin";
 import { readDocId } from "../shared/requestValidation";
 import { realtimeIssueLegKey, realtimeSessionTimeExceeded, reserveRealtimeIssue } from "./issueBudget";
 import { assertAnonymousChallengeScope } from "../shared/anonymousGate";
-import { ELEVENLABS_API_KEY, GEMINI_KEY_SECRETS, GSV_TOKEN_KEY } from "../shared/config";
+import { ELEVENLABS_API_KEY, GEMINI_KEY_SECRETS, GSV_TOKEN_KEY, liveNativeVoiceTest } from "../shared/config";
 import { buildCloneTtsCredentials } from "../voice/gsvProvider";
 import { bannedTermsFor, gsvDeps, gsvEndpoint, speechTtsUrl } from "../voice/gsvRuntime";
 import { buildSpeechTtsCredentials } from "../voice/speechTts";
@@ -350,9 +350,13 @@ export const createRealtimeCall = onCall<
       ...(callLeg ? { callLeg: { legIndex: callLeg.legIndex, voiceSlot: callLeg.voiceSlot, ...(callLeg.voiceName ? { voiceName: callLeg.voiceName } : {}), ...(participantFacts ? { participantFacts } : {}) } } : {}),
       // 2026-12-22 사기범 인물 파일럿 — 세션 문서에 저장된 이 통화 인물(부재 = 종전 · 명단을 시나리오로 되찾지 않는다).
       ...(callCharacter ? { character: { characterId: callCharacter.characterId, angerArmed: session.angerArmed === true } } : {}),
+      // 복제 목소리 통화는 시험 스위치를 타지 않는다(모델 · 목소리 종전).
+      ...(cloneTts ? { cloneCall: true } : {}),
     }).then(async (c) => {
       const { speechVoiceName, speechElVoiceId, ...rest } = c; // 서버 내부 값은 응답에 싣지 않는다
       if (cloneTts && c.provider === "gemini") return { ...rest, cloneTts };
+      // 시험용 — Live 자체 음성(합성 토큰 없음 = 화면이 Live 소리를 그대로 튼다 · 표식으로 합성 실패 폴백과 구분한다).
+      if (liveNativeVoiceTest()) return c.provider === "gemini" && !c.isMock ? { ...rest, nativeVoice: true as const } : rest;
       // T-TTS2 — 일반 통화(복제 아님)는 Live 자막 → Chirp 3 HD. 중계 주소 · 키가 없으면 종전 Live 음성. 토큰 봉인 실패도 종전(통화를 막지 않는다).
       const url = speechTtsUrl();
       const key = gsvKey();
