@@ -4,6 +4,7 @@
   "src/lib/age/resolveAgeGateDecision.test.ts",
   "src/lib/realtime/pcm.test.ts",
   "src/lib/realtime/characterPreempt.test.ts",
+  "src/lib/realtime/nativeVoice.test.ts",
   "src/lib/realtime/browser1217Dialogue.test.ts",
   "src/lib/realtime/transferClaim.test.ts",
   "src/lib/report/personaAuditReplay.test.ts",

@@ -321,7 +321,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     });
 
     // §142(D5) — 다통화 레그는 레그 목소리 자리(같은 인물 = 같은 목소리). 부재 = 종전. T-TTS2: 같은 이름이 Chirp 합성 목소리 이름이 된다.
-    const nativeVoice = liveNativeVoiceTest();
+    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest();
     const liveModel = nativeVoice ? NATIVE_VOICE_TEST_MODEL : GEMINI_LIVE_MODEL;
     const voiceName = input.callLeg && speakerGender
       ? (input.callLeg.voiceName ?? pickLegVoiceName(input.scenarioId, input.sessionId, speakerGender, input.callLeg.voiceSlot))

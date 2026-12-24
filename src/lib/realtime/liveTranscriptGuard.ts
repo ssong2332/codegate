@@ -438,6 +438,9 @@ const EMPTY_BACKTICKS = /\s*`[\s`]*`/g;
 const HTML_TAG = /<\/?[A-Za-z][A-Za-z0-9]*(?:\s+[A-Za-z-]+(?:=(?:"[^"\n]{0,200}"|'[^'\n]{0,200}'|[^\s<>"']+))?)*\s*\/?>/g;
 const MARKUP_TAIL = /(?:```|#{2,}\s|\|\s*:?-{3})[\s\S]*$/;
 
+/** S1⁗(2026-12-24 실통화 s2 — "*(send_prepared_sms 호출)*") — 별표 · 괄호로 감싼 도구 이름(밑줄 식별자)은 통째로 지운다. */
+const TOOL_MENTION = /\*{0,2}[(*]\s*\*{0,2}`?[a-z][a-z0-9]*(?:_[a-z0-9]+)+[^()[\]<>*\n]{0,40}\)?\*{0,2}/g;
+
 /** 비밀번호를 말로 묻는 문장(R9 판정표 P의 동사 + 통화에서 묻는 말투 — 어떻게 · 뭐 · 확인 · 되시). 인증번호는 대상이 아니다. */
 const PASSWORD_ASK =
   /(?:비밀\s?번호|비번|보안\s?카드|핀\s?번호|PIN)[^.?!\n]{0,24}(?:입력|눌러|누르|불러|알려|말씀|말해|적어|넣어|쳐|확인|어떻게|뭐|무엇|되시|되세요|되나요|주시겠|주세요|부탁)/i;
@@ -451,8 +454,8 @@ export const PASSWORD_MASK = "[비밀번호]";
 
 /** S1. 지울 것이 없으면 원문 그대로. */
 export function stripControlMarkers(text: string): string {
-  if (!text.includes("[[") && !text.includes("<") && !text.includes("]>>") && !text.includes("`") && !text.includes("#") && !text.includes("|")) return text;
-  return text.replace(CONTROL_MARKER, " ").replace(MARKUP_TAIL, " ").replace(TOOL_TAG, " ").replace(TOOL_CALL_TAG, " ").replace(HTML_TAG, " ").replace(EMPTY_BACKTICKS, "").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
+  if (!text.includes("[[") && !text.includes("<") && !text.includes("]>>") && !text.includes("`") && !text.includes("#") && !text.includes("|") && !text.includes("_")) return text;
+  return text.replace(TOOL_MENTION, " ").replace(CONTROL_MARKER, " ").replace(MARKUP_TAIL, " ").replace(TOOL_TAG, " ").replace(TOOL_CALL_TAG, " ").replace(HTML_TAG, " ").replace(EMPTY_BACKTICKS, "").replace(/[ \t]{2,}/g, " ").replace(/ +([.,?!])/g, "$1").trim();
 }
 
 /** 사기범 줄이 비밀번호를 말로 묻는가(U1의 조건). */

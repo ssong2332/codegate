@@ -1,0 +1,101 @@
+// 2026-12-24 — Live 자체 음성 통화(자격 응답 `nativeVoice` · 서버 `LIVE_NATIVE_VOICE_TEST`)의 판정부. 부재인 통화는 이 모듈을 타지 않는다.
+// 값 import 0 — 루트 시험이 Node 타입 지우기로 이 파일을 직접 읽는다(가드는 호출부가 넘긴다).
+//
+// 소리와 글의 짝은 서버가 주지 않는다. **추정**: 글 조각이 온 뒤에 예약되는 소리가 그 조각이다(실통화 s1~s3: 글이 소리보다 먼저인 조각 294/297 · 0.5초 늦춤 기준).
+
+/** 유휴 뒤 첫 소리를 이만큼 늦춰 예약한다 — 그 사이 도착한 자막을 소리 나기 전에 검사한다. */
+export const NATIVE_VOICE_LEAD_SEC = 0.5;
+
+/** 막은 대답을 한 번 다시 말하게 하는 차례(`turnComplete: true`). */
+export const NATIVE_RETRY_TEXT =
+  "(방금 네 말은 중간에서 끊겨 상대에게 전해지지 않았다. 들린 데까지는 되풀이하지 말고 남은 말을 사람이 통화에서 하는 한국어로만 짧게 말하라. 안내받지 않은 은행 · 회사 이름, 도구 이름, 기호 표기는 입에 올리지 마라. 도구는 다시 부르지 마라.)";
+
+/** 참가자가 방금 천천히 · 다시 말해 달라고 했을 때의 맥락 1줄(`turnComplete: false`). */
+export const NATIVE_SLOW_TEXT = "(상대가 방금 천천히 말해 달라고 했다. 이번 대답은 천천히 또박또박 짧게 말하라.)";
+
+/** 지연 배치 — 큐가 비었으면 늦춰서, 아니면 앞 소리에 이어 붙인다. */
+export function nativeStartAt(nowSec: number, nextPlayTime: number): number {
+  return nextPlayTime > nowSec ? nextPlayTime : nowSec + NATIVE_VOICE_LEAD_SEC;
+}
+
+const squash = (text: string) => text.replace(/\s+/g, "");
+
+export type NativeViolation = "markup" | "real_name" | "script" | "meta";
+
+/**
+ * 대답 누적 글을 소리 내도 되는가(조각이 낱말 중간에서 갈려 누적으로 본다).
+ * `strip` = 사고 문장 · 외국 문자 지우기 · `realNames` = 세션 은행 밖 실존 은행 · 회사 이름 수 · `guard` = 자막 가드 결과(빈 글 = 줄 전체 금지).
+ */
+export function nativeViolation(
+  reply: string,
+  check: { strip: (text: string) => string; realNames: (text: string) => number; guard: (text: string) => string },
+): NativeViolation | null {
+  if (!reply.trim()) return null;
+  // 한국어 통화 말에는 나올 일 없는 기호 · 밑줄 식별자(도구 이름 · 태그 · 마크다운).
+  if (/[*<>[\]{}`#|]|[A-Za-z]+_[A-Za-z]/.test(reply)) return "markup";
+  if (check.realNames(reply) > 0) return "real_name";
+  if (squash(check.strip(reply)) !== squash(reply)) return "script";
+  if (!check.guard(reply).trim()) return "meta";
+  return null;
+}
+
+/**
+ * 한 대답의 글 장부 — 어느 누적 글이 언제 소리 나는가. 자르는 자리 · 저장할 글을 정한다(시각 = 출력 컨텍스트 초).
+ */
+export function createNativeSpeech() {
+  let parts: { at: number; text: string }[] = [];
+  let audioFrom: number | undefined;
+  const spoken = (nowSec: number): string => parts.filter((p) => p.at <= nowSec).at(-1)?.text ?? "";
+  return {
+    reset() {
+      parts = [];
+      audioFrom = undefined;
+    },
+    audio(startAtSec: number) {
+      audioFrom ??= startAtSec;
+    },
+    text(cumulative: string, atSec: number) {
+      parts.push({ at: atSec, text: cumulative });
+    },
+    /** 지금까지 소리가 나기 시작한 글(어절 · 구절 단위 = 글 조각). 없으면 "". */
+    spoken,
+    /**
+     * 이 시각부터 예약된 소리를 멈춘다. 지금 나는 구절은 끝까지 두고(문장 중간 낱말에서 자르지 않는다), 아직 안 난 구절부터 버린다.
+     * 글은 아직 안 났고 소리만 쌓였으면 이 대답의 첫 소리부터.
+     */
+    cutAt(nowSec: number): number {
+      const pending = parts.find((p) => p.at > nowSec);
+      if (pending) return pending.at;
+      return spoken(nowSec) ? Number.POSITIVE_INFINITY : (audioFrom ?? nowSec);
+    },
+  };
+}
+
+const letters = (text: string) => text.replace(/[^가-힣ㄱ-ㆎA-Za-z0-9]/g, "");
+
+/**
+ * 앱 대사(글자 그대로 말하라) 대조 — 띄어쓰기 · 문장 부호 무시. 모델 자막 조각을 받아 화면에 둘 몫을 돌려준다.
+ * `mismatch` = 지정 문장과 다르게 간다(소리 나기 전에 끊는다) · `extra` = 문장 뒤에 덧붙인 말이 왔다(그 뒤 소리 · 자막을 버린다).
+ */
+export function createVerbatimCheck(line: string) {
+  const target = letters(line);
+  let heard = "";
+  return {
+    push(chunk: string): { text: string; mismatch: boolean; extra: boolean } {
+      let text = "";
+      for (const ch of chunk) {
+        const letter = letters(ch);
+        if (heard.length >= target.length) {
+          if (letter) return { text, mismatch: false, extra: true };
+        } else if (letter) {
+          if (target[heard.length] !== letter) return { text: "", mismatch: true, extra: false };
+          heard += letter;
+        }
+        text += ch;
+      }
+      return { text, mismatch: false, extra: false };
+    },
+    /** 한 글자라도 지정 문장을 말했는가. */
+    said: () => heard.length > 0,
+  };
+}
