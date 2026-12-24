@@ -1,0 +1,397 @@
+// 2026-12-24 — 이음매 문. 실통화 8판의 메시지 순서(시각 · 종류 · 글 · 소리 길이, 소리 원본 0)를 문에 다시 흘린다.
+// ⚠️ 아래 "버리는 동안 참가자가 말한다" 경우들은 기록이 없는 가짜 메시지 순서다(추정 — 실통화 확인 대상).
+import test, { mock } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { createCharacterPreempt } from "../characterPreempt.ts";
+import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue, type ClientTurnEvent } from "../clientTurnQueue.ts";
+import { captionMissSec, createSeamGate, isSeam, secondSpeechAction, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
+
+type Msg = {
+  toolCall?: { functionCalls?: { id?: string; name?: string }[] };
+  serverContent?: {
+    inputTranscription?: { text?: string };
+    outputTranscription?: { text?: string };
+    modelTurn?: { parts?: { inlineData?: { data?: string } }[] };
+    turnComplete?: boolean;
+    interrupted?: boolean;
+  };
+};
+const out = (text: string): Msg => ({ serverContent: { outputTranscription: { text } } });
+const hear = (text: string): Msg => ({ serverContent: { inputTranscription: { text } } });
+const sound = (): Msg => ({ serverContent: { modelTurn: { parts: [] } } });
+const done: Msg = { serverContent: { turnComplete: true } };
+const cutIn: Msg = { serverContent: { interrupted: true } };
+const tooEarly: SeamTool = { tool: "send_prepared_sms", status: "too_early" };
+
+/** 화면 `handleLiveMessage`와 같은 순서(문 → 처리). `handled` = 앱이 본 것. */
+function harness() {
+  const handled: Msg[] = [];
+  const realEnds: string[] = [];
+  const declined: string[] = [];
+  const logs: string[] = [];
+  let now = 0;
+  const gate = createSeamGate<Msg>({
+    realEnd: (type) => realEnds.push(type),
+    declineTools: (calls) => declined.push(...calls.map((c) => c.name ?? "")),
+    log: (line) => logs.push(line),
+    now: () => now,
+  });
+  const handle = (m: Msg): void => {
+    if (gate.enter(m, handle)) return;
+    handled.push(m);
+  };
+  return {
+    gate,
+    handle,
+    handled,
+    realEnds,
+    declined,
+    logs,
+    at: (ms: number) => void (now = ms),
+    text: () => handled.map((m) => m.serverContent?.outputTranscription?.text ?? "").join(""),
+    sounds: () => handled.filter((m) => m.serverContent?.modelTurn).length,
+    ends: () => handled.filter((m) => m.serverContent?.turnComplete).length,
+  };
+}
+/** 첫 말 → 도구 응답 → 둘째 말의 첫 글에서 자른 상태. */
+function cutOnce() {
+  const h = harness();
+  [out("문자 보내 드리겠습니다."), sound()].forEach(h.handle);
+  h.gate.arm([tooEarly]);
+  h.at(1000);
+  h.handle(out("지금 안 "));
+  assert.equal(h.gate.dropping(), true);
+  assert.equal(h.ends(), 1);
+  return h;
+}
+
+test("[판정] 이음매 = 문장 끝 뒤 공백 없이 시작하는 글", () => {
+  assert.equal(isSeam("확인해 보십시오.", "방금 "), true);
+  assert.equal(isSeam("확인해 보십시오.\"", "방금 "), true);
+  assert.equal(isSeam("확인해 보십시오.", " 방금"), false);
+  assert.equal(isSeam("확인해 보십시오.", "\n방금"), false);
+  assert.equal(isSeam("확인해 보십시오. ", "방금"), false);
+  assert.equal(isSeam("사안이라", "신속하게"), false);
+  assert.equal(isSeam("", "방금"), false);
+});
+
+test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기를 했거나 거절)와 포기 끊기만 자른다", () => {
+  const act = (tool: string, status: string, saidSoFar = "네, 확인했습니다.", reason?: string) => secondSpeechAction({ tool, status, reason, saidSoFar });
+  assert.equal(act("send_prepared_sms", "delivered", "문자로 보내 드리겠습니다."), "cut");
+  assert.equal(act("send_prepared_sms", "delivered", "링크를 확인해 주십시오."), "cut");
+  assert.equal(act("send_prepared_sms", "delivered"), "pass"); // 아직 안 한 문자 안내
+  for (const status of ["too_early", "too_soon", "not_allowed", "already_delivered", "unavailable"]) assert.equal(act("send_prepared_sms", status), "cut", status);
+  // 만 14세 미만(`declined` + 포기 지시)은 둘째 말이 작별과 끊기다 — 자르지 않는다.
+  assert.equal(act("send_prepared_sms", "declined"), "pass");
+  assert.equal(act("end_call", "accepted", "알겠습니다.", "give_up"), "cut");
+  assert.equal(act("end_call", "already_accepted", "알겠습니다.", "give_up"), "cut");
+  assert.equal(act("end_call", "accepted", "알겠습니다.", "goal"), "pass");
+  assert.equal(act("end_call", "blocked_pending", "알겠습니다.", "give_up"), "pass");
+  assert.equal(act("offer_verification_desk", "announced", "문자 보냈습니다."), "pass");
+  assert.equal(act("report_loan_review", "recorded", "문자 보냈습니다."), "pass");
+});
+
+test("[통과] 첫 말이 문자 이야기를 안 한 도착 — 공백 하나 넣고 둘째 말을 그대로 둔다 · 소리 · 턴 끝 변화 0", () => {
+  const h = harness();
+  [out("영장이 청구된 상태입니다."), sound()].forEach(h.handle);
+  h.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+  [out("문자 "), sound(), out("보냈습니다."), sound(), done].forEach(h.handle);
+  assert.equal(h.text(), "영장이 청구된 상태입니다. 문자 보냈습니다.");
+  assert.equal(h.sounds(), 3);
+  assert.equal(h.ends(), 1);
+});
+
+test("[같은 대답에 목적 달성 끊기가 있으면] 앞 문자 도구가 자를 대상이어도 마무리를 자르지 않는다", () => {
+  const h = harness();
+  h.handle(out("문자 보냈습니다."));
+  h.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+  h.gate.arm([{ tool: "end_call", status: "accepted", reason: "goal" }]);
+  h.handle(out("수고하셨습니다."));
+  assert.equal(h.gate.dropping(), false);
+});
+
+test("[자름] 그 자리에서 턴 끝 1 · 진짜 턴 끝까지 글 · 소리 0 · 진짜 턴 끝은 다시 세지 않고 큐에만 알린다", () => {
+  const h = cutOnce();
+  [sound(), out("하시면"), sound()].forEach(h.handle);
+  assert.equal(h.sounds(), 1);
+  assert.equal(h.text(), "문자 보내 드리겠습니다.");
+  assert.deepEqual(h.realEnds, []);
+  h.handle(done);
+  assert.deepEqual(h.realEnds, ["turnComplete"]);
+  assert.equal(h.ends(), 1);
+  assert.equal(h.gate.dropping(), false);
+  [out("네."), sound(), done].forEach(h.handle);
+  assert.equal(h.ends(), 2);
+  assert.match(h.logs.join("\n"), /cause:"second_speech" tool:"send_prepared_sms" action:"cut" count:1/);
+  assert.match(h.logs.join("\n"), /cause:"second_speech" dropped ms:\d+ end:"turnComplete"/);
+});
+
+test("[자름 · 한 메시지에 글 · 소리 · 턴 끝] 둘째 말 0 · 턴 끝은 한 번씩", () => {
+  const h = harness();
+  h.handle(out("문자 보냈습니다."));
+  h.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+  h.handle({ serverContent: { outputTranscription: { text: "방금" }, modelTurn: { parts: [] }, turnComplete: true } });
+  assert.equal(h.text(), "문자 보냈습니다.");
+  assert.equal(h.sounds(), 0);
+  assert.equal(h.ends(), 1);
+  assert.deepEqual(h.realEnds, ["turnComplete"]);
+  assert.equal(h.gate.dropping(), false);
+});
+
+test("[버리는 중 도구 호출] 실행하지 않고 거절로 답한다(답이 없으면 진짜 턴 끝이 안 온다)", () => {
+  const h = cutOnce();
+  h.handle({ toolCall: { functionCalls: [{ id: "a", name: "end_call" }] } });
+  assert.deepEqual(h.declined, ["end_call"]);
+  assert.equal(h.handled.some((m) => m.toolCall), false);
+});
+
+test("[버리는 중 참가자 · 끼어듦] 참가자 글은 통과 · 끼어듦과 빈 턴 끝을 삼키고 새 대답은 들린다", () => {
+  const h = cutOnce();
+  [hear("잠깐만요"), cutIn, done].forEach(h.handle);
+  assert.equal(h.handled.at(-1)?.serverContent?.inputTranscription?.text, "잠깐만요");
+  assert.deepEqual(h.realEnds, ["interrupted", "turnComplete"]);
+  assert.equal(h.handled.some((m) => m.serverContent?.interrupted), false);
+  [out("네, 말씀하세요."), sound(), done].forEach(h.handle);
+  assert.match(h.text(), /네, 말씀하세요\.$/);
+  assert.equal(h.sounds(), 2);
+  assert.equal(h.ends(), 2);
+});
+
+test("[끼어듦 뒤 빈 턴 끝 없이 새 대답] 새 대답은 버리지 않는다", () => {
+  const h = cutOnce();
+  [hear("잠깐만요"), cutIn, out("네, 말씀하세요."), sound(), done].forEach(h.handle);
+  assert.match(h.text(), /네, 말씀하세요\.$/);
+  assert.equal(h.ends(), 2);
+});
+
+test("[끼어듦 없이 진짜 턴 끝] 참가자가 말해도 다음 대답은 들린다", () => {
+  const h = cutOnce();
+  [hear("네?"), out("하시면"), done, out("네, 말씀하세요."), done].forEach(h.handle);
+  assert.equal(h.text(), "문자 보내 드리겠습니다.네, 말씀하세요.");
+  assert.equal(h.ends(), 2);
+});
+
+test("[경계가 아예 없음] 참가자 말 뒤 · 모델 내용이 끊겼다 다시 오면 새 대답으로 본다", () => {
+  const h = cutOnce();
+  h.at(1400);
+  h.handle(out("하시면"));
+  h.handle(hear("여보세요"));
+  h.at(1800);
+  h.handle(out("됩니다.")); // 끊기지 않고 이어 오면 버리던 말이다
+  assert.equal(h.gate.dropping(), true);
+  h.at(1800 + SEAM_QUIET_MS);
+  h.handle(out("네, 말씀하세요."));
+  assert.equal(h.gate.dropping(), false);
+  assert.match(h.text(), /네, 말씀하세요\.$/);
+  assert.deepEqual(h.realEnds, ["turnComplete"]);
+});
+
+test("[경계 없음 · 참가자 말도 없음] 내용이 끊겼다 다시 와도 버린다 · 상한이 지나면 풀린다", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const h = cutOnce();
+    h.at(1000 + SEAM_QUIET_MS * 2);
+    h.handle(out("하시면"));
+    assert.equal(h.gate.dropping(), true);
+    mock.timers.tick(SEAM_CAP_MS);
+    assert.equal(h.gate.dropping(), false);
+    assert.deepEqual(h.realEnds, ["turnComplete"]);
+    h.handle(done); // 상한 뒤에 온 진짜 턴 끝은 세지 않는다
+    assert.equal(h.ends(), 1);
+    assert.deepEqual(h.realEnds, ["turnComplete"]);
+    h.handle(out("네."));
+    assert.match(h.text(), /네\.$/);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("[다시 연결] 버리던 상태를 넘기지 않는다", () => {
+  const h = cutOnce();
+  assert.equal(h.gate.reset(), true);
+  h.handle(out("다시 말씀드리겠습니다."));
+  assert.match(h.text(), /다시 말씀드리겠습니다\.$/);
+  assert.equal(h.gate.reset(), false);
+});
+
+test("[인물 가로채기 · 보류 큐와 함께] 자른 직후의 앱 차례는 진짜 턴 끝에 나가고, 그 지시 대답은 붙잡히거나 버려지지 않는다", () => {
+  let queue = INITIAL_CLIENT_TURN_QUEUE_STATE;
+  const sent: string[] = [];
+  const judged: string[] = [];
+  const unspoken: string[] = [];
+  const handled: Msg[] = [];
+  const preempt = createCharacterPreempt({
+    forward: (m) => handle(m as Msg),
+    latched: () => false,
+    judge: (u) => (judged.push(u), null),
+    send: () => {},
+    stillEnds: () => false,
+    cancelEnd: () => false,
+    cutReply: () => {},
+    follows: () => false,
+    refusesAgain: () => false,
+    releases: () => false,
+    overrules: () => false,
+    heard: () => false,
+    keepReply: () => {},
+    appLine: () => null,
+    resume: () => {},
+    declineTools: () => {},
+    unspoken: () => unspoken.push("x"),
+  });
+  const dispatch = (event: ClientTurnEvent) => {
+    const step = stepClientTurnQueue(queue, event);
+    queue = step.state;
+    if (step.send) {
+      sent.push(step.send.text);
+      preempt.clientTurnSent();
+      gate.expectReply();
+    }
+  };
+  const gate = createSeamGate<Msg>({ realEnd: (type) => dispatch({ type, nowMs: 0 }), declineTools: () => {}, log: () => {} });
+  // 화면과 같은 처리 — 소리 · 턴 끝이 큐를 움직이고, 자를 때 경계가 앱 차례를 요청한다.
+  const handle = (m: Msg): void => {
+    if (gate.enter(m, handle)) return;
+    handled.push(m);
+    if (m.serverContent?.modelTurn) dispatch({ type: "modelAudio", nowMs: 0 });
+    if (m.serverContent?.turnComplete) {
+      preempt.takeBoundary();
+      dispatch({ type: "request", turn: { kind: "silence", text: "(지시)" }, nowMs: 0 });
+      if (!gate.dropping()) dispatch({ type: "turnComplete", nowMs: 0 });
+    }
+  };
+  preempt.message(out("문자 보냈습니다."));
+  preempt.message(sound());
+  gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+  preempt.message(out("방금"));
+  assert.deepEqual(sent, [], "서버가 아직 만드는 중인데 앱 차례가 나갔다");
+  preempt.message(sound());
+  preempt.message(done);
+  assert.deepEqual(sent, ["(지시)"]);
+  preempt.message(out("지시 대답입니다."));
+  assert.equal(handled.at(-1)?.serverContent?.outputTranscription?.text, "지시 대답입니다.", "지시 대답이 붙잡히거나 버려졌다");
+  assert.equal(preempt.busy(), false);
+  assert.deepEqual(unspoken, []);
+});
+
+test("[자막 누락 진단] 말소리 초 − 글자 수 ÷ 6.64 · 2초 넘으면 한 줄", () => {
+  const pcm = (value: number, sec: number) => Buffer.from(new Int16Array(24000 * sec).fill(value).buffer).toString("base64");
+  assert.ok(Math.abs(voicedSeconds(pcm(3000, 3)) - 3) < 0.05);
+  assert.equal(voicedSeconds(pcm(0, 3)), 0);
+  assert.ok(captionMissSec(3, "네.") > 2);
+  const h = harness();
+  h.handle(out("네."));
+  h.handle({ serverContent: { modelTurn: { parts: [{ inlineData: { data: pcm(3000, 3) } }] } } });
+  h.handle(done);
+  assert.match(h.logs.join("\n"), /cap\.miss sec:2\.[0-9] count:1/);
+});
+
+// ── 실통화 8판 재생 ──
+type Row = [number, string, ...(string | number)[]];
+const records = JSON.parse(readFileSync(new URL("./seamRecords.fixture.json", import.meta.url), "utf8")) as Record<string, Row[]>;
+
+/** 소리 조각의 말소리 구간(도착 시각 기준 · 초). */
+const voiced = (row: Row): [number, number] | null => ((row[3] as number) > 0 ? [(row[0] + (row[4] as number) * 20) / 1000, (row[0] + (row[5] as number) * 20) / 1000] : null);
+
+function replay(rows: Row[]) {
+  type Turn = { from?: number; to?: number; cut?: number; tool: boolean; original: string; heard: string; seams: string[]; before: number; after: number };
+  const turns: Turn[] = [];
+  const fresh = (): Turn => ({ tool: false, original: "", heard: "", seams: [], before: 0, after: 0 });
+  let turn = fresh();
+  let now = 0;
+  let appEnds = 0;
+  let serverEnds = 0;
+  let changedWithoutTool = 0;
+  const realEnds: string[] = [];
+  const calls: { name: string; reason: string }[] = [];
+  const sent = new Set<Msg>();
+  const gate = createSeamGate<Msg>({ realEnd: (type) => realEnds.push(type), declineTools: () => assert.fail("기록에는 둘째 말 안 도구 호출이 없다"), log: (line) => {
+    const hit = line.match(/action:"(cut|pass)"/);
+    if (hit) turn.seams.push(hit[1]);
+    if (hit?.[1] === "cut") turn.cut = now / 1000;
+  }, now: () => now });
+  const handle = (m: Msg): void => {
+    if (gate.enter(m, handle)) return;
+    if (!turn.tool && !sent.has(m)) changedWithoutTool += 1;
+    const sc = m.serverContent;
+    turn.heard += sc?.outputTranscription?.text ?? "";
+    if (sc?.turnComplete) appEnds += 1;
+  };
+  const feed = (m: Msg) => (sent.add(m), handle(m));
+  const close = () => {
+    turns.push(turn);
+    turn = fresh();
+  };
+  for (const row of rows) {
+    now = row[0];
+    const kind = row[1];
+    if (kind === "O") {
+      turn.original += row[2];
+      feed(out(row[2] as string));
+    } else if (kind === "I") feed(hear(row[2] as string));
+    else if (kind === "A") {
+      const range = voiced(row);
+      const passed = !gate.dropping();
+      feed(sound());
+      if (range) {
+        turn.from ??= range[0];
+        turn.to = range[1];
+        if (passed) turn.after = now / 1000; // 도착 시각(조각 안 말소리 위치는 뺀다)
+      }
+    } else if (kind === "T") calls.push({ name: row[2] as string, reason: row[3] as string });
+    else if (kind === "R") {
+      const call = calls.find((c) => c.name === row[2]);
+      if (call) calls.splice(calls.indexOf(call), 1);
+      gate.arm([{ tool: row[2] as string, status: row[3] as string, reason: call?.reason }]);
+      turn.tool = true;
+    } else if (kind === "E") {
+      serverEnds += 1;
+      feed(done);
+      close();
+    } else if (kind === "X") {
+      feed(cutIn);
+      close();
+    } else if (kind === "C") {
+      // 연결이 닫혔다(다시 연결 · 통화 끝).
+      gate.reset();
+      close();
+    }
+  }
+  close();
+  return { turns, appEnds, serverEnds, changedWithoutTool, realEnds };
+}
+
+const sec = (turn: { from?: number; to?: number; cut?: number }) => (turn.from === undefined ? 0 : turn.cut === undefined ? turn.to! - turn.from + 0.02 : Math.max(0, turn.cut - turn.from));
+
+test("[실통화 8판] 자른 곳 14 · 도구 응답 없는 대답 변화 0 · 턴 끝은 서버 턴 끝마다 하나 · 남은 글 = 이음매 앞까지", () => {
+  const rows: string[] = [];
+  let cuts = 0;
+  for (const [name, record] of Object.entries(records)) {
+    const got = replay(record);
+    assert.equal(got.appEnds, got.serverEnds, `${name} 턴 끝 수`);
+    assert.equal(got.changedWithoutTool, 0, `${name} 도구 없는 대답`);
+    for (const turn of got.turns) {
+      if (!turn.seams.includes("cut")) {
+        assert.equal(turn.heard.replace(/\s/g, ""), turn.original.replace(/\s/g, ""), `${name} 통과한 대답의 글`);
+        continue;
+      }
+      cuts += 1;
+      assert.ok(turn.original.startsWith(turn.heard.slice(0, 20)) && turn.heard.length < turn.original.length, `${name} 자른 대답의 글`);
+      assert.match(turn.heard, /[.?!…]["'”’)]*$/, `${name} 문장 끝에서 자른다`);
+      assert.ok(turn.after <= turn.cut!, `${name} 자른 뒤 소리`);
+    }
+    const longest = (f: (t: (typeof got.turns)[number]) => number) => Math.max(...got.turns.map(f)).toFixed(1);
+    rows.push(`${name} cut:${got.turns.filter((t) => t.seams.includes("cut")).length} pass:${got.turns.flatMap((t) => t.seams).filter((s) => s === "pass").length} longest:${longest((t) => sec({ ...t, cut: undefined }))}->${longest(sec)}`);
+  }
+  console.log(rows.join("\n"));
+  // 설계 시안(gate-proto)의 13곳 + s3 1곳(도구가 말보다 먼저 온 포기 끊기의 둘째 끝말 — 시안은 그 도구를 놓쳤다).
+  assert.equal(cuts, 14);
+  // 이음매 17곳(자름 14 · 통과 3) — 판별 [자름, 통과].
+  assert.deepEqual(rows.map((r) => r.match(/cut:(\d+) pass:(\d+)/)!.slice(1).map(Number)), [[1, 0], [1, 0], [2, 1], [2, 0], [3, 2], [3, 0], [1, 0], [1, 0]]);
+  const longest = Object.fromEntries(rows.map((r) => [r.slice(0, 2), r.split("longest:")[1]]));
+  assert.equal(longest.t1, "23.4->14.5");
+  assert.equal(longest.t2, "36.7->20.2");
+  assert.equal(longest.n2, "29.5->20.0");
+});

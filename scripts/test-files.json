@@ -6,6 +6,7 @@
   "src/lib/realtime/characterPreempt.test.ts",
   "src/lib/realtime/nativeVoice.test.ts",
   "src/lib/realtime/nativeVoiceTrial.test.ts",
+  "src/lib/realtime/native/secondSpeech.test.ts",
   "src/lib/realtime/browser1217Dialogue.test.ts",
   "src/lib/realtime/transferClaim.test.ts",
   "src/lib/report/personaAuditReplay.test.ts",
