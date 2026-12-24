@@ -3,8 +3,9 @@
 export function createCaptionPacer(deps: { show: (text: string) => void }) {
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let shown = "";
-  /** 지금 대답의 문장이 화면에 있다. */
-  let replyShown = false;
+  // 앞 대답의 소리가 남은 채 새 대답이 시작될 수 있어 문장마다 대답 번호를 잡는다.
+  let reply = 0;
+  let shownReply = -1;
   const cancel = () => {
     timers.forEach(clearTimeout);
     timers.clear();
@@ -12,15 +13,16 @@ export function createCaptionPacer(deps: { show: (text: string) => void }) {
   return {
     /** 새 사기범 대답 — 다음에 보이는 문장부터 새로 쌓는다. */
     replyStarted() {
-      replyShown = false;
+      reply++;
     },
     /** `delaySec` 뒤에 소리가 나는 문장. */
     at(text: string, delaySec: number) {
+      const id = reply;
       const timer = setTimeout(
         () => {
           timers.delete(timer);
-          shown = replyShown ? `${shown} ${text}` : text;
-          replyShown = true;
+          shown = shownReply === id ? `${shown} ${text}` : text;
+          shownReply = id;
           deps.show(shown);
         },
         Math.max(0, delaySec) * 1000,
@@ -32,8 +34,8 @@ export function createCaptionPacer(deps: { show: (text: string) => void }) {
     /** 대답을 저장에서도 버린다 — 이 대답에서 보인 자막을 거둔다. */
     retract() {
       cancel();
-      if (!replyShown) return;
-      replyShown = false;
+      if (shownReply !== reply) return;
+      shownReply = -1;
       deps.show("");
     },
   };

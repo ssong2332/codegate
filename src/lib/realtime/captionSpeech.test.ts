@@ -140,6 +140,19 @@ test("[자막 표시] 예약 시각에 · 문장이 늘어난다 · 취소 · �
   assert.equal(out.length, 4, "아직 안 보인 대답을 버리면 앞 자막은 그대로");
 });
 
+test("[자막] 앞 대답의 소리가 남은 채 새 대답이 시작돼도 두 대답은 이어 붙지 않는다", (ctx) => {
+  ctx.mock.timers.enable({ apis: ["setTimeout"] });
+  const out: string[] = [];
+  const p = createCaptionPacer({ show: (t) => out.push(t) });
+  p.replyStarted();
+  p.at("앞 하나.", 0);
+  p.at("앞 둘.", 0.03);
+  p.replyStarted();
+  p.at("새 말.", 0.06);
+  ctx.mock.timers.tick(100);
+  assert.deepEqual(out, ["앞 하나.", "앞 하나. 앞 둘.", "새 말."]);
+});
+
 test("[속도] 대답의 종류 이름이 첫 요청에 · 천천히 대답은 이어 넣기 위치도 늦춘다 · 평소는 필드 0", async () => {
   const turn = openResponse(true);
   const { s, calls, shown } = make((b) => (b.append || b.end ? ok204() : turn.res));
