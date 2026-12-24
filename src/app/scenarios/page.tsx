@@ -32,6 +32,7 @@ import SelectScreenHeader from "@/components/SelectScreenHeader";
 import LogoutButton from "@/components/LogoutButton";
 import { scenarios } from "@/content/scenarios";
 import { withoutSurface } from "@/lib/design/e2Layout";
+import { partitionScenarioList } from "@/lib/difficulty";
 import { groupInOrder, voiceScenarioCategory } from "@/lib/pagetoc/pageToc";
 import {
   getSelectedTrainingType,
@@ -41,7 +42,8 @@ import {
 
 // 넓은 화면 카드에 보이는 수법 — 다음 목록 화면과 같은 카탈로그의 묶음 이름(전화) · 제목(메신저). 개수는 쓰지 않는다(체험 · 보내기마다 다르다).
 const VOICE_KINDS = groupInOrder(
-  Object.entries(scenarios).filter(([, scenario]) => scenario.voiceMode === "generic"),
+  // 목록 화면과 같은 정렬(우선순위 낮은 시나리오는 맨 뒤) — 묶음 순서가 다음 화면과 어긋나지 않게.
+  partitionScenarioList(Object.entries(scenarios).filter(([, scenario]) => scenario.voiceMode === "generic"), "self").regular,
   ([id]) => voiceScenarioCategory(id),
   "",
 ).map((group) => group.label);

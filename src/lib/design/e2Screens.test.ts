@@ -72,7 +72,9 @@ test("[G650] 보이스 판 문구 — 첫마디는 카탈로그 첫 줄 그대�
   assert.equal(withoutRepeat("택배 고객센터 사칭(해외 택배 통관)", "택배 통관 지연 사칭"), "택배 고객센터 사칭(해외 택배 통관)", "되풀이가 아니면 그대로");
   assert.equal(firstMessageExample("할머니, 나예요... 나 폰이 고장 나서 다른 번호로 전화했어요.", ["할머니", "할아버지"]), "나예요... 나 폰이 고장 나서 다른 번호로 전화했어요.");
   const list = codeOnly("src/app/scenarios/voice/ScenarioListView.tsx");
-  assert.match(list, /callOpening: showsCallOpening\(scenarioId, scenario\)\s*\? firstMessageExample\(scenario\.deepvoiceLines\[0\]\.text, familyAddressOptionsFor\(scenarioId\)\)\s*: undefined/);
+  assert.match(list, /callOpening: showsCallOpening\(scenarioId, scenario\)\s*\? firstMessageExample\(scenario\.deepvoiceLines\[0\]\.text\.replace\("○○은행", "은행"\), familyAddressOptionsFor\(scenarioId\)\)\s*: undefined/);
+  // 첫 화면 카드의 묶음 순서 = 목록 화면 순서(같은 정렬 함수).
+  assert.match(codeOnly("src/app/scenarios/page.tsx"), /VOICE_KINDS = groupInOrder\(\s*partitionScenarioList\(/);
   assert.ok(!list.includes("firstMessage:"), "전화 목록에 메신저 말풍선을 쓰지 않는다");
   assert.match(codeOnly("src/components/ScenarioPanelGroups.tsx"), /통화 첫마디 예시[\s\S]{0,120}line-clamp-2[^>]*>“\{callOpening\}”</);
 });
