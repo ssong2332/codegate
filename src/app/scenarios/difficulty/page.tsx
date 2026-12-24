@@ -455,7 +455,7 @@ export default function DifficultySelectPage() {
       </SelectScreenHeader>
 
       {/* T191 S5(UX-029 v1.34 (3)) — 고급 전용: 판 위 1줄 · 고급 1장만(초급 · 중급 판은 비활성 표시도 0). */}
-      {isAdvancedOnly && <p className="px-[22px] pb-3 text-lg font-semibold text-ink">{ADVANCED_ONLY_LINE}</p>}
+      {isAdvancedOnly && <p className="px-[22px] pb-3 text-lg font-semibold text-ink [word-break:keep-all]">{ADVANCED_ONLY_LINE}</p>}
       {/* T-EL2 판정표 VO — 유료 사용자만 · 음성 통화 · 복제 아님. 난이도 카드 위 켬/끔 토글(난이도를 고르기 전에도 보인다). */}
       {showVoiceEngine && (
         <div data-voice-engine className="px-[22px] pb-3">
@@ -493,7 +493,7 @@ export default function DifficultySelectPage() {
         }))}
       />
 
-      <div className="flex flex-col gap-4 px-[22px] py-5">
+      <div className="flex flex-col gap-4 px-[22px] py-5 [word-break:keep-all]">
         {/* 고급 고지(UX-029 States) — 확인 다이얼로그를 띄우지 않고(D-2/P-9) 선택 직후 인라인으로
             알린다. aria-live로 스크린리더에도 즉시 전달된다. 고지가 늘어날 뿐 안전 컨트롤은 그대로다. */}
         <p aria-live="polite" className="sr-only">
@@ -526,9 +526,13 @@ export default function DifficultySelectPage() {
         )}
 
         {/* §88(UX D-131 (1)) — 고급 고지 · 부담 고지 아래. 처음부터 펼침 · 세 칸 모두 비움(선택).
-            UX D-141 — 칸에 입력하는 동안은 시트 설명 문단을 숨겨 키보드 위 공간을 넓힌다. */}
+            UX D-141 — 칸에 입력하는 동안은 시트 설명 문단을 숨겨 키보드 위 공간을 넓힌다.
+            이 블록이 나타나면 블록으로 스크롤한다(D-133) — 바로 위 고지가 잘려 나가지 않게 그 높이만큼 위에 남긴다.
+            높이가 넉넉한 PC 화면은 고른 난이도 판까지 남긴다. */}
         {showPersonaInput && (
-          <div onFocusCapture={() => setTyping(true)} onBlurCapture={() => setTyping(false)}>
+          <div
+            className={`@container [@media(min-width:1024px)_and_(min-height:900px)]:[&>section]:scroll-mt-[560px] ${showBurdenNotice ? "[&>section]:scroll-mt-[min(400px,50dvh)]" : "[&>section]:scroll-mt-44"}`}
+            onFocusCapture={() => setTyping(true)} onBlurCapture={() => setTyping(false)}>
             <PersonaCardInputFields
               mode="self"
               kind={personaKind ?? undefined}

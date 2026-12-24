@@ -67,8 +67,8 @@ export default function ScenarioPanelGroups({
 }
 
 /**
- * 시나리오 판 하나 — 제목 · 표(고급 전용 · 다시 훈련) · (메신저) 첫 메시지 예시 말풍선 · 소요 시간 · 사기 유형 · 성향.
- * 먼저 보여야 하는 것(첫 메시지 · 소요 시간)을 위에 크게 둔다. AC-002 · AC-030의 네 항목(제목 · 유형 · 소요 시간 · 성향)은 모두 남는다.
+ * 시나리오 판 하나 — 제목 · 표(고급 전용 · 다시 훈련) · (메신저) 첫 메시지 말풍선 · (전화) 첫마디 따옴표 · 소요 시간 · 사기 유형 · 성향.
+ * 먼저 보여야 하는 것(첫 메시지 · 첫마디 · 소요 시간)을 위에 크게 둔다. 전화는 말풍선을 쓰지 않는다(메신저로 읽힌다). AC-002 · AC-030의 네 항목(제목 · 유형 · 소요 시간 · 성향)은 모두 남는다.
  */
 export function scenarioPanelItem({
   id,
@@ -76,6 +76,7 @@ export function scenarioPanelItem({
   title,
   tags,
   firstMessage,
+  callOpening,
   duration,
   fraudType,
   trait,
@@ -86,6 +87,8 @@ export function scenarioPanelItem({
   /** 제목 옆 표(글자 — 색 단독 표기 금지 P-22) */
   tags: readonly string[];
   firstMessage?: { label: string; text: string };
+  /** 통화 첫마디 예시(글자) */
+  callOpening?: string;
   duration: string;
   fraudType: string;
   /** "이 시나리오의 성향: …"(AC-067 라벨 포함) */
@@ -109,6 +112,15 @@ export function scenarioPanelItem({
           <span className="block rounded-[4px_16px_16px_16px] border border-panel-line bg-white px-4 py-3 text-ink">
             <span className="block text-[15px] font-semibold text-ink-sub">{firstMessage.label}</span>
             <span className="mt-0.5 line-clamp-3 text-[18px] font-medium leading-[1.5]">{firstMessage.text}</span>
+          </span>
+        )}
+        {callOpening && (
+          <span className="block text-ink">
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-ink-sub">
+              <LineIcon name="speaker" size={18} />
+              통화 첫마디 예시
+            </span>
+            <span className="mt-0.5 line-clamp-2 text-[18px] font-medium leading-[1.5]">“{callOpening}”</span>
           </span>
         )}
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

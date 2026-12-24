@@ -55,7 +55,7 @@ export default function CardAccountFields({
         />
       </label>
 
-      <p className="text-[15px] leading-relaxed text-ink-sub">{known ? CARD_ACCOUNT_COPY.hintKnown : CARD_ACCOUNT_COPY.hint}</p>
+      <p className="text-[15px] leading-relaxed text-ink-sub @3xl:self-center">{known ? CARD_ACCOUNT_COPY.hintKnown : CARD_ACCOUNT_COPY.hint}</p>
     </>
   );
 }

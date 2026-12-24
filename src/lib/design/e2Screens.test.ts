@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { firstMessageExample, withoutSurface } from "./e2Layout.ts";
+import { firstMessageExample, withoutRepeat, withoutSurface } from "./e2Layout.ts";
 
 const codeOnly = (file: string) =>
   readFileSync(file, "utf8")
@@ -62,6 +62,19 @@ test("[G650] 메신저 판 문구 — 표면 이름 괄호를 빼고(제목 · �
   // 표면 이름이 아닌 괄호 · 낱말은 그대로 둔다.
   const parcel = card("messengerParcelSmishingSms");
   assert.deepEqual([parcel.title, parcel.type], ["공공기관·택배 사칭 스미싱", "공공기관·택배 사칭 문자(과태료·재배송비 링크 누르기 유도)"]);
+});
+
+test("[G650] 보이스 판 문구 — 첫마디는 카탈로그 첫 줄 그대로(따옴표 · 말풍선 아님) · 제목과 유형이 되풀이하는 괄호만 뺀다", () => {
+  const title = withoutRepeat("기관 사칭(중대범죄수사청·금융감독원)", "중대범죄수사청·금융감독원 직원 사칭");
+  assert.equal(title, "기관 사칭");
+  assert.equal(withoutRepeat("중대범죄수사청·금융감독원 직원 사칭", title), "중대범죄수사청·금융감독원 직원 사칭", "유형은 남는다");
+  assert.equal(withoutRepeat("금융감독원 직원 사칭(자산 보호 안내)", "금융감독원 자산 보호 안내"), "금융감독원 직원 사칭");
+  assert.equal(withoutRepeat("택배 고객센터 사칭(해외 택배 통관)", "택배 통관 지연 사칭"), "택배 고객센터 사칭(해외 택배 통관)", "되풀이가 아니면 그대로");
+  assert.equal(firstMessageExample("할머니, 나예요... 나 폰이 고장 나서 다른 번호로 전화했어요.", ["할머니", "할아버지"]), "나예요... 나 폰이 고장 나서 다른 번호로 전화했어요.");
+  const list = codeOnly("src/app/scenarios/voice/ScenarioListView.tsx");
+  assert.match(list, /callOpening: showsCallOpening\(scenarioId, scenario\)\s*\? firstMessageExample\(scenario\.deepvoiceLines\[0\]\.text, familyAddressOptionsFor\(scenarioId\)\)\s*: undefined/);
+  assert.ok(!list.includes("firstMessage:"), "전화 목록에 메신저 말풍선을 쓰지 않는다");
+  assert.match(codeOnly("src/components/ScenarioPanelGroups.tsx"), /통화 첫마디 예시[\s\S]{0,120}line-clamp-2[^>]*>“\{callOpening\}”</);
 });
 
 test("[G651] 난이도 — choose 판 + sticky 설명 시트 + '이걸로 시작' · 고르기 전 시트(진행 버튼) 0 · 안전 고지 유지", () => {

@@ -56,7 +56,8 @@ export default function PanelList({ items, onSelect, mode = "navigate", selected
       style={{ counterReset: "e2panel" }}
     >
       {items.map((item, i) => (
-        <li key={item.key} className="flex flex-col">
+        // 난이도가 한 장뿐이면(고급 전용) 아래 고지와 같은 폭으로 — 3칸 중 한 칸만 차지하지 않게.
+        <li key={item.key} className={`flex flex-col ${mode === "choose" ? "lg:only:col-span-full" : ""}`}>
           <Panel
             item={item}
             index={startIndex + i}

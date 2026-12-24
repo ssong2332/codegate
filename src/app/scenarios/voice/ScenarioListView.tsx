@@ -38,7 +38,9 @@ import { scenarios, type ScenarioDoc, type VoiceMode } from "@/content/scenarios
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import ScenarioPanelGroups, { scenarioPanelItem, type ScenarioPanelGroup } from "@/components/ScenarioPanelGroups";
 import PageToc from "@/components/PageToc";
-import { groupInOrder, voiceScenarioCategory } from "@/lib/pagetoc/pageToc";
+import { firstMessageExample, withoutRepeat } from "@/lib/design/e2Layout";
+import { familyAddressOptionsFor } from "@/lib/familyAddress";
+import { groupInOrder, showsCallOpening, voiceScenarioCategory } from "@/lib/pagetoc/pageToc";
 
 const MODE_LABEL: Record<VoiceMode, string> = {
   clone: "내 목소리 복제",
@@ -107,23 +109,28 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
     router.push("/scenarios/difficulty");
   };
 
-  // 판 한 장 — 이름 · 표(고급 전용 · 다시 훈련) · 소요 시간 · 유형 · 성향.
+  // 판 한 장 — 이름 · 표(고급 전용 · 다시 훈련) · 통화 첫마디 예시 · 소요 시간 · 유형 · 성향.
   // T72/AC-067 — "난이도"라는 단어는 사용자가 고르는 3단계(UX-029)에만 쓰고, 여기서는 "이 시나리오의 성향"이다.
   // 발신 번호는 뺐다 — 흐름에 따라 실제로 걸려 오는 번호가 이 값과 다르다(카드사 사칭 고급 첫 통화 등).
-  const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]) =>
-    scenarioPanelItem({
+  const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]) => {
+    const title = withoutRepeat(scenario.title, scenario.fraudType);
+    return scenarioPanelItem({
       id: scenarioId,
       icon: "phone",
-      title: scenario.title,
+      title,
       tags: [
         // T191 S5(D-104 (1)) — 텍스트 태그(색 단독 금지, P-22).
         ...(scenario.advancedOnly === true ? [ADVANCED_ONLY_TAG] : []),
         ...(selectedScenarioId === scenarioId ? ["다시 훈련"] : []),
       ],
+      callOpening: showsCallOpening(scenarioId, scenario)
+        ? firstMessageExample(scenario.deepvoiceLines[0].text, familyAddressOptionsFor(scenarioId))
+        : undefined,
       duration: scenario.estimatedDuration,
-      fraudType: scenario.fraudType,
+      fraudType: withoutRepeat(scenario.fraudType, title),
       trait: `${SCENARIO_TRAIT_LABEL}: ${scenario.difficulty}`,
     });
+  };
 
   const panelGroups: ScenarioPanelGroup[] = [
     ...regularGroups.map((group) => ({ id: group.key, label: group.label, items: group.entries.map(toItem) })),

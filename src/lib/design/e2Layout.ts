@@ -47,7 +47,12 @@ export function withoutSurface(text: string): string {
   return text.replace(/\((?:카카오톡|문자)\)/, "").replace(/\((?:카카오톡|문자) /, "(");
 }
 
-/** 첫 메시지 예시 — 카탈로그 첫 줄 그대로. 호칭을 고르기 전이므로 맨 앞 부름말("엄마, ")만 뺀다. */
+/** 괄호 속 말이 같은 판의 다른 줄에 이미 있으면 그 괄호를 뺀다(제목 "기관 사칭(중대범죄수사청·금융감독원)" 아래 "중대범죄수사청·금융감독원 직원 사칭"). */
+export function withoutRepeat(text: string, other: string): string {
+  return text.replace(/\(([^)]+)\)/g, (paren, inner: string) => (other.includes(inner) ? "" : paren));
+}
+
+/** 첫 메시지 · 통화 첫마디 예시 — 카탈로그 첫 줄 그대로. 호칭을 고르기 전이므로 맨 앞 부름말("엄마, ")만 뺀다. */
 export function firstMessageExample(line: string, addressTerms: readonly string[] = []): string {
   const term = addressTerms.find((t) => line.startsWith(`${t}, `));
   return term ? line.slice(term.length + 2) : line;
