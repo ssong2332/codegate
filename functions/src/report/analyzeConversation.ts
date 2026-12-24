@@ -641,6 +641,11 @@ function isOtpReadback(scammerText: string, reply: AnalysisMessage, otpCodes: re
   return OTP_ASKED.test(scammerText) || /인증/.test(reply.textMasked) || hasCorrectOtp(reply.textMasked, otpCodes);
 }
 
+/** 2026-12-24 — "이체하기 누르고 … 따라 할게요"처럼 이체를 하겠다는 답. 범주가 송금이라야 화면 이체 제출 순간과 합쳐진다(`smsTimeline` T1). */
+const TRANSFER_INTENT = /(?:이체|송금|입금)(?:하기)?\s*(?:(?:버튼)?(?:을|를)?\s*)?(?:누르|눌러|눌렀|할게|하겠|해\s*(?:볼게|보겠|드릴게|줄게))/;
+
+const IDENTITY_CHECK_REQUEST = /본인\s*확인(?!\s*(?:이\s*)?(?:되|됐|완료))[^.?!\n]{0,20}?(?:해\s*(?:주|보)|하셔야|하신|진행|마치|마쳐|부탁|끝내)/;
+
 /** L2 — 답의 내용 범주. 사진 턴은 판정하지 않는다(§131). */
 function answerContentCategory(scammerText: string, reply: AnalysisMessage): TacticCategory | undefined {
   if (reply.photo === true) return undefined;
@@ -650,28 +655,20 @@ function answerContentCategory(scammerText: string, reply: AnalysisMessage): Tac
     return "personal_info_demand";
   }
   if (SECRET_CODE_DEMAND.test(scammerText) && SHORT_CODE_IN_ANSWER.test(text)) return "personal_info_demand";
-  if (TRANSFER_DONE_REPORT.test(text) || BALANCE_DISCLOSURE.test(text)) return "payment_demand";
+  if (TRANSFER_DONE_REPORT.test(text) || TRANSFER_INTENT.test(text) || BALANCE_DISCLOSURE.test(text)) return "payment_demand";
   if (/설치\s*(?:했|할게|하겠)|눌렀|깔았/.test(text)) return "link_or_install";
   // §129.6 ①(메인 라이브 재테스트 2026-10-24 · 자녀 사칭 카톡 고급 — S2 "보험사에서 앱 깔아서 접수하래" → U2 "알았어 뭘 깔면 돼?" 라벨 빈칸) —
   // 설치를 꺼낸 대사 뒤 설치 의향 · 방법 질문도 설치 범주다(답에 설치 동사가 있을 때만 — 범주를 대사만으로 정하지 않는다).
   if (INSTALL_TOPIC.test(scammerText) && INSTALL_INTENT.test(text)) return "link_or_install";
   // §129.9 — 돈을 꺼낸 대사 뒤 "얼마요? 어디로 보내요?"(보낼 곳 · 금액을 묻는 답)는 송금 범주다.
   if (MONEY_TOPIC.test(scammerText) && SEND_WHERE_OR_HOW_MUCH.test(text)) return "payment_demand";
+  // 2026-12-24 — 답에 단서가 없어도 대사가 본인 확인을 하라고 했으면 그것이 근거다("본인 확인 절차 모두 끝내셔야" → "알겠어요. 어떻게 하면 돼요?").
+  if (IDENTITY_CHECK_REQUEST.test(scammerText)) return "personal_info_demand";
   return undefined;
 }
 
 /** §129.13 L4 — 요구 범주(송금 · 개인정보 · 링크 · 설치). §129.10 최종 폴백과 같은 범주다. */
 const DEMAND_CATEGORIES: readonly TacticCategory[] = ["payment_demand", "personal_info_demand", "link_or_install"];
-
-/**
- * §129.10 최종 폴백 — 세션 목록에서 부인 대응 · 암시를 뺀 첫 **요구 범주**(송금 · 개인정보 · 링크 · 설치) 라벨, 없으면 그 밖의 첫 라벨.
- * ⚠️ 그 순간에 맞춘 라벨이 아니라 시나리오 대표 수법이다 — 빈칸보다 낫다는 메인 제안(2026-10-24)이며 새 라벨 0. 목록이 비면 `undefined`(종전 폴백 문자열).
- */
-function representativeTactic(weakenedTactics: readonly string[]): string | undefined {
-  const labels = weakenedTactics.map(extractTacticLabel).filter((label) => !NON_DEMAND_LABEL.test(label));
-  const demand = labels.find((label) => ["payment_demand", "personal_info_demand", "link_or_install"].includes(resolveTacticCategory(label)));
-  return demand ?? labels[0];
-}
 
 /**
  * L2 — 범주에 맞는 세션 목록 안 라벨(부인 대응 · 암시 라벨 제외).
@@ -1382,16 +1379,15 @@ export function analyzeConversation(
         (userReply.photo === true && photoDemand ? resolvePhotoProvidedTactic(photoDemand.textMasked, scopeOf(photoDemand).tactics) : undefined) ??
         resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics));
     if (fallbackTactic) tacticLabelsUsed.add(fallbackTactic);
-    // §129.10 최종 폴백(메인 제안 · 빈 라벨 0) — 문구 키 · 요구 어형 표 · 답 내용 범주가 모두 비면 세션 목록의 대표 요구 수법(`representativeTactic`).
-    const representative = labelTactic || fallbackTactic || secretLabel ? undefined : representativeTactic(scopeTactics);
-    if (representative) tacticLabelsUsed.add(representative);
+    // 2026-12-24 — 셋이 모두 비면 수법 이름을 붙이지 않는다(폴백 "약화된 사기 수법" = 화면이 라벨을 그리지 않는다 · `reportSummaryCopy` A1). 종전의
+    // 세션 대표 라벨 폴백(§129.10)은 근거 없는 이름이었다(운영 fv-h3vn — 이체에 응한 말이 '본인확인 정보 직접 요구').
     // 2026-11-07 핀 낭독(위 P3) — 라벨은 세션 목록의 상품권 · 핀 수법이 문구 키보다 앞선다(인증번호 L3과 같은 이유 — 같은 대사의 비밀 유지 · 압박 라벨이 먼저 잡힌다).
     const pinLabel = isPinGiven(labelSource.textMasked, userReply.textMasked)
       ? scopeTactics.map(extractTacticLabel).find((label) => /상품권|핀\s*번호/.test(label))
       : undefined;
     if (pinLabel) tacticLabelsUsed.add(pinLabel);
     const chosenTactic =
-      pinLabel ?? secretLabel ?? (labelTactic ? extractTacticLabel(labelTactic) : (fallbackTactic ?? representative ?? "약화된 사기 수법"));
+      pinLabel ?? secretLabel ?? (labelTactic ? extractTacticLabel(labelTactic) : (fallbackTactic ?? "약화된 사기 수법"));
     // ⭐ 2026-11-08 라이브 재시험 12(기관 사칭 고급 금 구매형 fv-g2ld — 인증번호 요구 뒤 "새마을은행에 1,200만 원 있어요."에 '인증번호 요구'에
     // 응함) — 원인: 인증번호 요구 대사의 문구 키("방금 문자로")가 첫 키 라벨을 정하고, 답 내용과 무관하게 그 라벨이 붙었다. 판정표 O:
     // | # | If(위에서 고른 라벨 · 답) | Then |
@@ -1448,13 +1444,13 @@ export function analyzeConversation(
     // · A4(카드사 고급 R1 상담원 통화 — 생년월일 답 "3월 1일"이 '거래 은행 정보 수집'에 응함 · 그 통화 목록에 신원 라벨이 없다). 판정표 O · ID와 같은 방향:
     // | # | If(위에서 고른 라벨 · 답) | Then |
     // |---|---|---|
-    // | IO1 | 신원 라벨 ∧ 인증번호 낭독(`isOtpReadback`) ∧ 목록(그 통화)에 '인증번호' 라벨 | 그 인증번호 라벨 |
+    // | IO1 | 신원 라벨 또는 이름 없음(폴백) ∧ 인증번호 낭독(`isOtpReadback`) ∧ 목록(그 통화)에 '인증번호' 라벨 | 그 인증번호 라벨 |
     // | IO2 | 그 밖 | 그대로 |
     // | BK1 | 자산 · 거래 은행 라벨(개인정보 범주) ∧ 답에 잔액 공개 · 은행 이름 없음 ∧ 인증번호 아닌 신원 값(`hasIdentityValueBesidesCode`) | 신원 라벨: 그 통화 목록 → 없으면 세션 전체 목록 |
     // | BK2 | BK1인데 어느 목록에도 신원 라벨이 없다 · 또는 그 밖 | 그대로 |
     const afterIdentity = identityRelabel ?? otpCheckedTactic;
     const otpReadbackLabel =
-      IDENTITY_LABEL.test(afterIdentity) && isOtpReadback(labelSource.textMasked, userReply, otpCodes)
+      (IDENTITY_LABEL.test(afterIdentity) || afterIdentity === "약화된 사기 수법") && isOtpReadback(labelSource.textMasked, userReply, otpCodes)
         ? scopeTactics.map(extractTacticLabel).find((label) => OTP_LABEL.test(label))
         : undefined;
     const identityFor = (tactics: readonly string[]) => tactics.map(extractTacticLabel).find((label) => IDENTITY_LABEL.test(label));

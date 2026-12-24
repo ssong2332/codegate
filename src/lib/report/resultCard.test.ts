@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveRewindEntry } from "../rewind/rewindEntry.ts";
-import { resolveResultCard, resultCounts, type ResultCardInput, type ResultCardView } from "./resultCard.ts";
+import { resolveResultCard, type ResultCardInput, type ResultCardView } from "./resultCard.ts";
 
 const BASE: ResultCardInput = {
   reportStatus: "ready",
@@ -37,17 +37,22 @@ test("C4 — 2인 챌린지 받는 분은 강제 해설 전에 숨김 · 지난 
   assert.equal(card(input({ deceivedMoments: moment })).kind, "result");
 });
 
-test("C5 — 속은 순간 ≥ 1: n / m · 속을 뻔한 순간 k번 · 다음 할 일 = 되감기", () => {
+// 2026-12-24 사용자 결정 — 완주해 돈을 보낸 사람에게 "막아낸 수법 5 / 7"이 나왔다(속은 순간에 이름이 붙지 않은 수법을 모두 "막음"으로 셌다).
+// 속은 순간이 1번이라도 있으면 막아낸 수는 보여 주지 않고 큰 글씨가 "속은 순간 N번"이다. 0번이면 종전 "막아낸 수법 n / n".
+test("C5 — 속은 순간 ≥ 1: 큰 글씨 · 읽는 글 = 속은 순간 N번 · 막아낸 수 0 · 다음 할 일 = 되감기", () => {
   const v = shown(card(input({ deceivedMoments: [{ tactic: "인증번호 요구" }, { tactic: "인증번호 요구" }] })));
-  assert.equal(v.headline, "막아낸 수법 2 / 3");
-  assert.equal(v.spokenHeadline, "막아낸 수법 3개 중 2개");
-  assert.equal(v.detail, "속을 뻔한 순간 2번 — 아래에서 짚어 드려요");
+  assert.equal(v.headline, "속은 순간 2번");
+  assert.equal(v.spokenHeadline, "속은 순간 2번");
+  assert.equal(v.detail, "어느 대목이었는지 아래에서 짚어 드려요");
+  assert.equal(v.moments, 2);
+  assert.doesNotMatch(JSON.stringify(v), /막아/);
   assert.deepEqual(v.next, { kind: "rewind", label: "그 순간 다시 답해 보기" });
 });
 
 test("C6 — 속은 순간 0: m / m · 모두 막아냄 · 다음 할 일 = 다른 수법 훈련", () => {
   const v = shown(card(input({})));
   assert.equal(v.headline, "막아낸 수법 3 / 3");
+  assert.equal(v.spokenHeadline, "막아낸 수법 3개 중 3개");
   assert.equal(v.detail, "시도된 수법을 모두 막아내셨어요");
   assert.deepEqual(v.next, { kind: "scenarios", label: "다른 수법도 훈련해 보기" });
 });
@@ -64,20 +69,20 @@ const SAMPLES: { name: string; tacticsUsed: string[]; deceivedMoments: { tactic?
   { name: "수법 0 · 속은 순간 있음(승격 전 옛 리포트)", tacticsUsed: [], deceivedMoments: [{ tactic: "인증번호 요구" }] },
 ];
 
-test("AC-083 — 표본 리포트 전부에서 서술 모순 0(0 ≤ n ≤ m · k=0이면 n=m · k≥1이면 n<m · 문장이 숫자와 맞음)", () => {
+test("AC-083 — 표본 리포트 전부에서 서술 모순 0(속은 순간 0 = n / n · 1 이상 = 순간 수만 · 막아냈다는 말 0)", () => {
   for (const s of SAMPLES) {
-    const { total, blocked, moments } = resultCounts(s.tacticsUsed, s.deceivedMoments);
-    assert.ok(blocked >= 0 && blocked <= total, `${s.name}: 0 ≤ n ≤ m`);
-    if (moments === 0) assert.equal(blocked, total, `${s.name}: 속은 순간 0인데 n < m`);
-    else if (total > 0) assert.ok(blocked < total, `${s.name}: 속은 순간이 있는데 n = m`);
     const view = card(input({ tacticsUsed: s.tacticsUsed, deceivedMoments: s.deceivedMoments }));
     if (view.kind !== "result") continue;
-    assert.equal(view.headline, `막아낸 수법 ${blocked} / ${total}`, s.name);
-    if (moments === 0) assert.ok(view.detail.includes("모두 막아내셨어요") && view.next?.kind === "scenarios", s.name);
-    else assert.ok(view.detail.includes(`속을 뻔한 순간 ${moments}번`) && !view.detail.includes("모두 막아") && view.next?.kind === "rewind", s.name);
+    const k = s.deceivedMoments.length;
+    if (k === 0) {
+      assert.equal(view.headline, `막아낸 수법 ${view.total} / ${view.total}`, s.name);
+      assert.ok(view.detail.includes("모두 막아내셨어요") && view.next?.kind === "scenarios", s.name);
+    } else {
+      assert.equal(view.headline, `속은 순간 ${k}번`, s.name);
+      assert.doesNotMatch(`${view.headline} ${view.spokenHeadline} ${view.detail}`, /막아/, s.name);
+      assert.equal(view.next?.kind, "rewind", s.name);
+    }
   }
-  assert.equal(resultCounts(SAMPLES[2]!.tacticsUsed, SAMPLES[2]!.deceivedMoments).blocked, 1);
-  assert.equal(resultCounts(SAMPLES[4]!.tacticsUsed, SAMPLES[4]!.deceivedMoments).blocked, 1); // 옛 꼴 = 최소 1개는 놓친 것으로 센다
 });
 
 test("문구 금지 — 점수 · 등급 · 백분율 · 완벽 · 이제 안전", () => {
@@ -100,6 +105,7 @@ test("화면 배선 — 이용 연령 안내 칸 아래 · 접근성 · 새 공�
   assert.match(comp, /aria-labelledby="report-result-title"/);
   assert.match(comp, /<h2 id="report-result-title"/);
   assert.match(comp, /aria-hidden="true"/); // 막대는 장식
+  assert.match(comp, /view\.moments === 0 && \(\s*<div aria-hidden="true"/); // 속은 순간이 있으면 막아낸 비율 막대도 없다
   assert.match(comp, /sr-only/);
   assert.match(page, /resolveResultCard\(\s*\{/);
   assert.match(page, /isUnansweredReport\(/);

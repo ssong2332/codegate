@@ -10,6 +10,7 @@ import { analyzeConversation } from "../../report/analyzeConversation";
 import { findFlowVariant, resolveSessionScenarioPrompt } from "../../scenarios/flowVariants";
 import { IN_CALL_SMS } from "../../scenarios/inCallSms";
 import { SC_M4Q8_BOT } from "../../scenarios/characters/sc-m4q8.bot";
+import { SCAMMER_BOTS } from "../../scenarios/characters";
 
 test("[AI-1] 다른 낱말 속 '사기'(수사기관 · 감사기간)는 거절 · 알아챔이 아니다", () => {
   const patterns = { 거절: (t: string) => HOSTILE_PARTICIPANT.test(t), 알아챔: (t: string) => NOTICED_SCAM.test(t), 기색: isParticipantPushback };
@@ -91,4 +92,25 @@ test("[AI-5] 주무관은 주문하는 쪽 — 날짜 · 개수를 자기가 말
   assert.ok(SC_M4Q8_BOT.instruction.includes("주문하는 쪽은 너다"));
   assert.equal(/날짜 · 인원 같은 주문 이야기|예약 접수/.test(SC_M4Q8_BOT.instruction), false);
   for (const id of ["fv-n7qe", "fv-w2pk", "fv-b6tz"]) assert.equal(findFlowVariant(id)!.stages.some((s) => s.summary.includes("예약을 잡는다")), false, id);
+});
+
+// 2026-12-24 AI 참가자 운영 3판(main 6cd8e437) 2차 결함.
+test("[AI2-3] 인물 봇 통화 조립에 '합성 음성' 설정 문장이 없다(묻는 말에 그대로 새어 나왔다) · 가족 사칭 금지는 남는다", () => {
+  for (const b of SCAMMER_BOTS) assert.ok(!b.instruction.includes("합성 음성"), b.characterId);
+  const prompt = buildSystemPrompt(resolveSessionScenarioPrompt(findFlowVariant("fv-h3vn")!.scenarioId, "fv-h3vn", 0, undefined, "sc-k7p2")!, {
+    difficultyLevel: "advanced",
+    liveSpeechStyle: true,
+    hangupMode: "tool",
+    characterBot: true,
+  });
+  assert.ok(!prompt.includes("합성 음성"));
+  assert.ok(prompt.includes("40대 남성이다. 가족을 사칭하지 않는다."));
+});
+
+test("[AI2-5] 재촉 바꾸기 지시(switch)가 불이익으로 올리라고 시키지 않는다 · 되풀이 금지는 남는다", () => {
+  const facts = [{ smsId: "x", landingId: "x", kind: "form" as const, done: false, offeredAtUserTurns: 0 }];
+  assert.equal(screenPressureFor("form", facts, 2), "switch");
+  const line = buildLiveScreenStatusInstruction(true, facts, 2, [], false) ?? "";
+  assert.ok(line.includes("같은 재촉을 되풀이하지 말고"), line);
+  assert.ok(!line.includes("불이익"), line);
 });
