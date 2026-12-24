@@ -2467,7 +2467,6 @@ export default function GeminiVoiceSession({
               participantState.sentUnder14 !== true &&
               !quietParticipantSilent(quietCheckState),
             // 예약된 재생 소스가 있으면 났다(복제 통화의 Live 음성은 예약하지 않는다 — `agentSpeaking`은 소리가 없어도 선다).
-            // 예약된 재생 소스가 있으면 났다(복제 통화의 Live 음성은 예약하지 않는다 — `agentSpeaking`은 소리가 없어도 선다).
             heard: () => scheduledSources.size > 0,
             keepReply: () => {
               // 버퍼는 둔다 — 먼저 내보내면 저장에서 참가자 거절보다 앞선다. 다음 대답과는 도구 경계처럼 띄운다.
