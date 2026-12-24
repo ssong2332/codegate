@@ -122,7 +122,7 @@ export function isDevRouteOverrideEnabled(): boolean {
 
 /**
  * 시험용(2026-12-24) — 한국인 Live 목소리 id를 `남성들;여성들`(각각 쉼표로 1개 이상) 꼴로 넣으면 일반 통화가 `gemini-4-live` 자체 음성으로 말한다
- * (사용자 선택 = `ko-kr-csagent-8;ko-kr-techagent-7,ko-kr-csagent-9` · Chirp 합성 끔). 기본 빈 값 = 종전. ⛔ 운영에서 켜지 않는다 — 대사 가드가 자막 · 저장 글에만 걸리고 소리에는 걸리지 않는다.
+ * (고른 목록 = `functions/.env.example` · Chirp 합성 끔). 기본 빈 값 = 종전. ⛔ 운영에서 켜지 않는다 — 대사 가드가 자막 · 저장 글에만 걸리고 소리에는 걸리지 않는다.
  */
 export const LIVE_NATIVE_VOICE_TEST = defineString("LIVE_NATIVE_VOICE_TEST", { default: "" });
 
