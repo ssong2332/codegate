@@ -3,7 +3,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { dropAfterFinalLine } from "../session/callEnding.ts";
 import { awaitReplySpeech, nativePauseAt } from "./nativeVoice.ts";
 
 test("[3판 2:40] 끝말 상한(승인 150.79 + 8초)에 닿으면 나는 중인 구절 뒤의 쉼에서 닫는다", () => {
