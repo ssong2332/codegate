@@ -6,6 +6,7 @@ import { promoteSmsLandingSubmits } from "../smsTimeline";
 import { CASE_RECORD_NAMES, CHAIN_IMPERSONATION_NAMES, FSS_CALLER_NAMES } from "../../scenarios/fictionalNames";
 import { FLOW_VARIANTS, findFlowVariant } from "../../scenarios/flowVariants";
 import { MOCK_SCREENS } from "../../scenarios/mockScreens";
+import { resolveTacticCategory } from "../tacticCategory";
 
 const msg = (turnIndex: number, role: "user" | "scammer", textMasked: string, sec = turnIndex * 10): AnalysisMessage => ({
   turnIndex,
@@ -28,7 +29,7 @@ test("소속 · 부서 · 팀 이름에 든 낱말은 수법의 근거가 아니
     const orgs = new Set([...constants, ...(JSON.stringify([variant.tactics, variant.stages]).match(/[가-힣]+(?:팀|센터)/g) ?? [])]);
     for (const org of orgs) {
       const used = analyzeConversation([msg(0, "scammer", `${org} 정하람입니다.`)], 0, [...variant.tactics]).tacticsUsed;
-      assert.ok(!used.some((t) => t.includes("명의 도용")), `${variant.variantId} ${org}: ${used.join(" | ")}`);
+      assert.ok(used.every((t) => resolveTacticCategory(t) === "authority"), `${variant.variantId} ${org}: ${used.join(" | ")}`);
     }
   }
 });
@@ -38,9 +39,18 @@ test("명의 도용을 실제로 말하면 그대로 오른다", () => {
     "명의가 도용된 것 같습니다.",
     "중대범죄수사청 명의도용수사팀인데, 선생님 명의가 도용됐습니다.",
     "명의 도용, 저희 팀이 확인 중입니다.",
+    "명의가 도용돼 수사팀으로 이관됩니다.",
   ]) {
     assert.ok(list("fv-h3vn", line).includes("부인 시 명의 도용 암시"), line);
   }
+});
+
+test("명의를 말해도 도용이 아니면 · 요구가 아니라 인사면 수법이 아니다", () => {
+  // 실통화 9건의 첫마디 — 아무도 도용을 말하지 않았다.
+  const opening = list("fv-h3vn", "본인 명의로 개설된 계좌가 범죄에 연루된 정황이 확인되어 연락드렸습니다.");
+  assert.ok(!opening.includes("부인 시 명의 도용 암시"), opening.join(" | "));
+  const thanks = list("fv-h3vn", "성함 말씀해 주셔서 감사합니다.");
+  assert.ok(!thanks.includes("본인확인 정보 직접 요구"), thanks.join(" | "));
 });
 
 test("n1 — 처벌 압박과 한 대사에 섞인 성함 · 생년월일 요구도 시도된 수법에 오른다", () => {
