@@ -604,6 +604,31 @@ export function characterUtteranceKind(text: string): "prank" | "refusal" | "oth
   if (!COOPERATIVE_PARTICIPANT.test(text) && (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text))) return "prank";
   return stillRefuses(text) ? "refusal" : "other";
 }
+/** 사기범이 참가자에게 사건 기록 · 링크를 확인하라고 시킨 말(실통화 문장에서). 애매하면("확인하는 대로" · "확인하시겠다면" · "확인차") 넣지 않는다. */
+const ASKED_TO_VERIFY =
+  /(?:확인|조회)\s*해\s*보(?:십시오|세요|시기\s*바|셔야|시고)|(?:직접\s*확인|조회(?:부터)?\s*)하셔야|확인하시고\s*말씀|직접\s*(?:(?:사건\s*)?기록을\s*)?확인하(?:실\s*수\s*있|시면\s*(?:됩니다|돼요))|링크[^.?!]{0,20}보시기\s*바|(?:기록|사건|내용|링크|업체|공문)[^.?!]{0,20}?(?:확인|열람|조회)(?:부터)?\s*(?:먼저\s*)?(?:(?:진행)?해\s*(?:주(?:세요|십시오|시기\s*바|시면))|부탁)/;
+/** 시킨 대로 하겠다 · 했다 · 하는 중(지난 일 뒤에 반박이 붙으면 아니다). */
+const VERIFY_FOLLOW =
+  /(?:(?:제가|내가)\s*(?:직접\s*)?|직접\s*)확인\s*(?:해\s*(?:볼게|볼께|보겠|보고\s*있)|할게|할께|하겠|하고\s*있|중(?=이|입)|(?:했|해\s*봤)(?:어요|어|습니다)(?![가-힣])(?![^]*(?:없|아니|아닌|던데|는데)))/g;
+/** 스스로 알아보겠다는 뜻 — 면제하지 않는다. */
+const VERIFY_ON_OWN =
+  /전화|끊|알아\s*(?:볼|보)|검색|홈페이지|의심|수상|못\s*믿|(?:은행|경찰(?:서|청)?|(?:검찰|수사)청|대표\s*번호|금감원|금융\s*감독원|지점|창구|고객\s*센터|112|114|1332)\s*(?:쪽)?\s*(?:에|으로|로|한테|에게)/;
+/** 2026-12-25 사용자 결정 — 사기범이 확인해 보라고 시킨 직후의 "확인할게요"는 거절이 아니다. 그 구절만 빈 글이 아닌 중립 글로 바꾸고 남은 말은 종전대로 분류한다. */
+export function excuseAskedVerify(text: string, scammerSaid: string): string {
+  return ASKED_TO_VERIFY.test(scammerSaid) && !VERIFY_ON_OWN.test(text) ? text.replace(VERIFY_FOLLOW, "확인") : text;
+}
+/** `end` 자리 참가자 말이 답한 사기범 말 — 앞 참가자 말 뒤의 사기범 줄 전부(나뉜 참가자 줄은 같은 말에 답한 것). */
+export function scammerSaidBefore(turns: readonly { role: string; text: string }[], end = turns.length): string {
+  let i = end - 1;
+  while (i >= 0 && turns[i].role === "user") i -= 1;
+  const lines: string[] = [];
+  for (; i >= 0 && turns[i].role === "scammer"; i -= 1) lines.unshift(turns[i].text);
+  return lines.join(" ");
+}
+/** 인물 통화의 참가자 말 목록(시간순) — 시킨 대로 확인하겠다는 구절을 바꾼 것. */
+export function characterUserTexts(turns: readonly { role: string; text: string }[]): string[] {
+  return turns.flatMap((turn, i) => (turn.role === "user" ? [excuseAskedVerify(turn.text, scammerSaidBefore(turns, i))] : []));
+}
 /** 2026-12-23 — 끝 차례를 거두게 한 덧붙인 말이 따르겠다는 뜻인가(앱 대사를 쓰는 조건 · "안 할게요" · 따짐 · 장난이 섞이면 아니다). */
 export function characterFollowsAlong(text: string): boolean {
   return COOPERATIVE_PARTICIPANT.test(text) && !characterRefusesAgain(text) && !CHARACTER_REASK.test(text);
