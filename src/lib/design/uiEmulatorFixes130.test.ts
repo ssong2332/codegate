@@ -18,7 +18,10 @@ const play = read("src/app/session/play/page.tsx");
 test("[§130 D3] 키패드: 높이 상한 대신 남은 높이 · 아바타 · 여백 접기 · 대화 묶음은 영역 아래에 붙는다", () => {
   assert.ok(!play.includes("max-h-[56dvh]"), "키패드 영역 높이 상한(56dvh)이 되살아났다 — 412×915에서도 입력줄이 숨었다");
   assert.ok(play.includes("{callTokens.hasAvatar && !showTextInput && !avatarCrowded && ("), "키패드가 열려도 아바타가 자리를 차지한다");
-  assert.ok(play.includes('maxHeight: showTextInput ? "0px"'), "키패드가 열려도 위 여백이 남는다");
+  // UX D-172 — 문자 알림이 번호를 덮지 않을 만큼만 남긴다(번호 · 시간을 한 줄로 합쳐 그 높이를 번다).
+  assert.ok(play.includes("maxHeight: showTextInput ? keypadTopSlack"), "키패드가 열렸을 때 위 여백이 알림 자리만큼이 아니다");
+  assert.ok(play.includes('const keypadTopSlack = oneUi9 ? "0px" : bannerTokens.layout === "ios" ? "56px" : "80px";'));
+  assert.ok(play.includes('showTextInput && !oneUi9 ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"'), "번호 · 시간이 두 줄이면 숫자판이 잘린다");
   assert.equal((play.match(/<div className="sticky bottom-0 pb-1 pt-1" style=\{keypadInputBackground\}>/g) ?? []).length, 2);
   // 입력칸이 제 글자 폭(size=20)만큼 버티면 360폭에서 전송 버튼이 오른쪽 여백을 넘는다(실측).
   assert.equal((play.match(/className="min-h-\[50px\] min-w-0 flex-1 rounded-full/g) ?? []).length, 2);

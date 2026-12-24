@@ -3504,7 +3504,10 @@ export default function SessionCallPage() {
   const ios26 = callTokens.controls === "ios26";
   const callExtras = oneUi9 || ios26;
   // 번호가 위에 있는 두 화면은 알림 본문을 한 줄로 — 두 줄이면 알림이 번호를 덮는다. 글자 사이를 조금 좁혀 폭 360px에서도 인증번호 끝까지 보인다.
-  const bannerBodyClass = callExtras ? "truncate tracking-tight" : "line-clamp-2";
+  // 키패드가 열리면 어느 스킨이든 번호가 위로 온다(UX D-172).
+  const bannerBodyClass = callExtras || showTextInput ? "truncate tracking-tight" : "line-clamp-2";
+  // 키패드가 열렸을 때 번호 위에 남기는 높이 — 문자 알림(iOS형 77px · 그 밖 103px까지)이 번호를 덮지 않는다. One UI 9는 번호가 이미 그 아래다.
+  const keypadTopSlack = oneUi9 ? "0px" : bannerTokens.layout === "ios" ? "56px" : "80px";
   // iOS 26 — 종료 원이 버튼 묶음 아래 줄 가운데로 끌어올려진 상태(키패드 · 시트가 닫혀 있을 때).
   const iosEndLifted = ios26 && !showTextInput && !callPanel;
   const oneUi9Subtitle = oneUi9 ? oneUi9CallerSubtitle(callerLabel) : null;
@@ -3847,12 +3850,16 @@ export default function SessionCallPage() {
       <div
         aria-hidden="true"
         className="call-top-slack"
-        // §130(UX D-161 (1)) — 키패드가 열리면 여백 · 아바타를 접어 그 높이를 키패드 영역에 준다(실제 통화 앱도 키패드에서는 이름 · 시간만 남는다).
-        style={{ maxHeight: showTextInput ? "0px" : oneUi9 ? "0px" : callTokens.hasAvatar ? "max(0px, calc(18dvh - 24px))" : "48px" }}
+        // §130(UX D-161 (1)) — 키패드가 열리면 여백(알림 자리만 남긴다) · 아바타를 접어 그 높이를 키패드 영역에 준다(실제 통화 앱도 키패드에서는 이름 · 시간만 남는다).
+        style={{ maxHeight: showTextInput ? keypadTopSlack : oneUi9 ? "0px" : callTokens.hasAvatar ? "max(0px, calc(18dvh - 24px))" : "48px" }}
       />
       <div className={`call-compact-gap flex ${showTextInput ? "flex-none gap-2" : "flex-1 gap-5"} flex-col items-center px-6`}>
         {/* §89.5 ⓑ — 벨 등장: 위에서 내려오며 커진다(`call-ring-enter` · reduced-motion이면 정지 — G457). */}
-        <div ref={callInfoRef} className={`flex w-full flex-col items-center text-center ${isRinging ? "call-ring-enter" : ""}`}>
+        {/* 키패드가 열리면 번호와 시간을 한 줄로 — 알림 아래로 내린 만큼의 높이를 여기서 번다(UX D-172). */}
+        <div
+          ref={callInfoRef}
+          className={`flex w-full ${showTextInput && !oneUi9 ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"} text-center ${isRinging ? "call-ring-enter" : ""}`}
+        >
           {callTokens.hasAvatar && !showTextInput && !avatarCrowded && (
             <div
               aria-hidden="true"
@@ -4184,7 +4191,7 @@ export default function SessionCallPage() {
                 <div
                   className={`call-enter grid justify-center ${
                     callTokens.layout === "ios"
-                      ? "grid-cols-[repeat(3,76px)] gap-x-5 gap-y-3"
+                      ? "keypad-grid grid-cols-[repeat(3,76px)] gap-x-5 gap-y-3"
                       : "grid-cols-[repeat(3,88px)] gap-x-2 gap-y-1"
                   }`}
                 >

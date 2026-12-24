@@ -65,6 +65,6 @@ test("[2026-12-24] 번호 자리 — 벨 · 통화 중 · 다시 걸려 온 전�
   assert.ok(legs.includes('<p className="mb-11 min-h-[30px] text-[17px]" role="status">'), "다시 걸려 온 전화 상태 줄");
   // 녹음 줄(위 4px · 글 22.5px)이 끼어도 번호가 0.5px 안에서 그대로다: 4 + 22.5 + 18 ≈ 44(mb-11).
   assert.ok(play.includes('oneUi9 ? "order-first mb-[18px]" : "mt-1"'), "녹음 줄");
-  assert.ok(play.includes('const bannerBodyClass = callExtras ? "truncate tracking-tight" : "line-clamp-2";'), "기본 · 보이스톡은 두 줄 그대로");
+  assert.ok(play.includes('const bannerBodyClass = callExtras || showTextInput ? "truncate tracking-tight" : "line-clamp-2";'), "기본 · 보이스톡은 키패드가 열렸을 때만 한 줄");
   assert.equal(play.split("${bannerBodyClass} text-[15px] leading-snug").length - 1, 2, "iOS형 · One UI형 알림 모두");
 });

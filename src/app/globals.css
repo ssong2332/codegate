@@ -192,6 +192,12 @@ html {
     height: 56px;
   }
 }
+/* 아이폰 사파리(664px 안팎) — 번호를 문자 알림 아래로 내려도 숫자판이 잘리지 않게 줄 사이를 좁힌다(UX D-172). */
+@media (max-height: 700px) {
+  .keypad-grid {
+    row-gap: 4px;
+  }
+}
 
 /* UX D-140 (4) — 목록에서 고른 구역의 제목이 위에 붙은 목록 막대(56px)에 가려지지 않게 한다(`TOC_SCROLL_MARGIN_PX`). */
 [data-toc-target] {

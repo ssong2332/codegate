@@ -89,7 +89,8 @@ export default function Home() {
   const body = "text-[18px] leading-[1.6] text-ink-sub [word-break:keep-all]";
   const row = "border-t border-panel-line py-3.5";
   return (
-    <main className="flex w-full flex-col bg-surface text-ink">
+    // `animate-none` — 공통 진입 상승(motion.css 6px)이 있으면 새로고침 때마다 스크롤이 6px씩 밀려 어두운 첫 장면 아래로 흰 띠가 보인다.
+    <main className="flex w-full flex-col bg-surface text-ink animate-none!">
       {/* 1 히어로 — 체험 예고편형(사용자 결정 2026-12-07 · 확정 시안 2026-12-25). 모바일: 제목 → 휴대폰 예고편 → 시작 버튼(360×640에서도 첫 화면 안).
           넓은 화면: 왼쪽 글 · 오른쪽 휴대폰. 소개 문장은 모바일에서 히어로 바로 아래 칸으로 내린다. */}
       <section aria-labelledby="landing-hero-title" className="bg-dusk text-white">
