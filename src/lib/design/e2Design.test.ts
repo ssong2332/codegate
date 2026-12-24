@@ -13,13 +13,16 @@ const E2_COMPONENTS = ["PanelList", "DisplayTitle", "CtaPanel", "BottomSheet", "
   (n) => `src/components/ui/${n}.tsx`,
 );
 
-test("[G645] 판 색은 어두운 판 ↔ 옅은 판이 번갈아 온다(5번째부터 다시 돈다)", () => {
-  assert.deepEqual(PANEL_TONES.map((t) => t.name), ["brand", "tint", "slate", "sand"]);
-  const dark = (i: number) => panelTone(i).surface.includes("text-white");
-  for (let i = 0; i < 9; i++) assert.equal(dark(i), i % 2 === 0, `판 ${i + 1}의 밝기가 교차하지 않는다`);
-  assert.equal(panelTone(4).name, "brand");
-  // 옅은 판은 경계선이 있다(색만으로 구분 안 함).
-  for (const t of PANEL_TONES) assert.equal(t.surface.includes("border-panel-line"), !t.surface.includes("text-white"));
+test("[G645] 판 색은 옅은 남색 ↔ 옅은 모래가 번갈아 온다 · 남색으로 채운 판은 '고른 것'만 뜻한다", () => {
+  assert.deepEqual(PANEL_TONES.map((t) => t.name), ["tint", "sand"]);
+  for (let i = 0; i < 9; i++) assert.notEqual(panelTone(i).name, panelTone(i + 1).name, `판 ${i + 1}과 다음 판의 색이 같다`);
+  assert.equal(panelTone(2).name, "tint");
+  // 목록 판에는 고른 난이도 판의 바탕(`bg-brand`)이 없고, 경계선이 있다(색만으로 구분 안 함).
+  for (const t of PANEL_TONES) {
+    assert.ok(!t.surface.split(" ").includes("bg-brand"), `${t.name}: 고른 판과 같은 바탕이다`);
+    assert.ok(t.surface.includes("border-panel-line"), t.name);
+  }
+  assert.match(readFileSync("src/components/ui/PanelList.tsx", "utf8"), /selected\s*\? \{ surface: "bg-brand text-white"/);
 });
 
 test("[G645] 판 높이 — 4개까지 화면을 나눠 채우고 5개부터 92px로 쌓여 스크롤된다(최소 터치 48px의 2배 이상)", () => {
@@ -28,6 +31,18 @@ test("[G645] 판 높이 — 4개까지 화면을 나눠 채우고 5개부터 92p
   assert.equal(panelsFillHeight(5), false);
   assert.ok(panelMinHeight(2) > panelMinHeight(4) && panelMinHeight(4) > panelMinHeight(9));
   assert.ok(panelMinHeight(12) >= 96 - 4 && panelMinHeight(12) >= 48 * 1.9);
+});
+
+test("[G645] 넓은 화면에서만 나란히 — 1024px부터 이동 판 2열 · 난이도 3열 · 그보다 좁으면 한 줄 쌓기", () => {
+  const panel = readFileSync("src/components/ui/PanelList.tsx", "utf8");
+  assert.match(panel, /`flex flex-col lg:grid [^`]*\$\{mode === "choose" \? "lg:grid-cols-3" : "lg:grid-cols-2"\}/);
+  assert.ok(!/(?<!lg:)grid-cols-/.test(panel), "휴대폰 폭에도 여러 열이 적용된다");
+  // 큰 판은 나란히 놓이면 내용 높이만(휴대폰의 채움 높이는 inline minHeight 그대로) · 유형 화면의 수법 줄도 넓은 화면에서만 보인다.
+  assert.match(panel, /big \? "[^"]*lg:min-h-0! /);
+  assert.match(readFileSync("src/app/scenarios/page.tsx", "utf8"), /className="mt-3 hidden [^"]*lg:block"/);
+  for (const page of ["page", "experience-select/page", "voice/page", "voice/ScenarioListView", "messenger/page", "messenger/voice-select/page", "difficulty/page"]) {
+    assert.ok(readFileSync(`src/app/scenarios/${page}.tsx`, "utf8").includes("w-full max-w-xl flex-col bg-page lg:max-w-5xl"), page);
+  }
 });
 
 test("[G645] 큰 시계 표기 · 곡선", () => {

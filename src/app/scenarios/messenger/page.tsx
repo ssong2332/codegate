@@ -37,7 +37,8 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getExperienceMode, setSelectedScenarioId as setPendingSelectedScenarioId } from "@/lib/recording";
 import { SCENARIO_TRAIT_LABEL } from "@/lib/difficulty";
-import { withJosa } from "@/lib/text/josa";
+import { firstMessageExample, withoutSurface } from "@/lib/design/e2Layout";
+import { familyAddressOptionsFor } from "@/lib/familyAddress";
 import { scenarios, type ScenarioDoc, type MessengerSurface } from "@/content/scenarios";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import ScenarioPanelGroups, { scenarioPanelItem, type ScenarioPanelGroup } from "@/components/ScenarioPanelGroups";
@@ -100,21 +101,22 @@ export default function MessengerScenarioSelectPage() {
     router.push("/scenarios/difficulty");
   };
 
-  // 판 한 장 — 이름 · 표(표면 · 다시 훈련 — 색 단독 표기 금지, AC-002/030) · 누가 보내는지 / 소요 시간 · 수법 / 성향.
-  // T72/AC-067 — 라벨은 "이 시나리오의 성향"(값은 무변경).
+  // 판 한 장 — 이름 · 첫 메시지 예시(표면 이름은 여기 한 번) · 소요 시간 · 유형 · 성향(AC-002/030/067 — 값은 무변경).
+  // 발신 번호는 뺐다 — 카카오톡 대화방에는 번호가 보이지 않고, 문자는 훈련 대화방 머리에서 직접 보게 된다.
   const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]) => {
     const surfaceLabel = scenario.surface ? SURFACE_LABEL[scenario.surface] : "메신저";
     return scenarioPanelItem({
       id: scenarioId,
       icon: "chat",
-      title: scenario.title,
-      tags: [surfaceLabel, ...(selectedScenarioId === scenarioId ? ["다시 훈련"] : [])],
-      lines: [
-        // §130.6(N5) — 번호 끝 숫자의 읽기에 맞춘 조사(`josa.ts` 표 — 2298 → "로" · 3390 → "으로").
-        `${withJosa(scenario.callerLabel, "으로/로")} ${surfaceLabel} 메시지가 옵니다`,
-        `${scenario.estimatedDuration} · ${scenario.fraudType}`,
-        `${SCENARIO_TRAIT_LABEL}: ${scenario.difficulty}`,
-      ],
+      title: withoutSurface(scenario.title),
+      tags: selectedScenarioId === scenarioId ? ["다시 훈련"] : [],
+      firstMessage: {
+        label: `${surfaceLabel} 첫 메시지 예시`,
+        text: firstMessageExample(scenario.deepvoiceLines[0].text, familyAddressOptionsFor(scenarioId)),
+      },
+      duration: scenario.estimatedDuration,
+      fraudType: withoutSurface(scenario.fraudType),
+      trait: `${SCENARIO_TRAIT_LABEL}: ${scenario.difficulty}`,
     });
   };
   const panelGroups: ScenarioPanelGroup[] = surfaceGroups.map((group) => ({
@@ -124,12 +126,15 @@ export default function MessengerScenarioSelectPage() {
   }));
 
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page pb-[env(safe-area-inset-bottom)]">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl pb-[env(safe-area-inset-bottom)]">
       <PageToc sections={tocSections} className="px-[22px]" />
       {/* 단계 표시(P-12 #2, T28 패턴 재사용) — 메신저는 방식 단계가 없어 유형→체험선택→시나리오
           3단계(v1.10 D-31로 체험 선택이 앞에 추가되며 ②→③으로 밀림). */}
       <SelectScreenHeader step="메신저피싱 › ③ 시나리오" title={<>어떤 메시지를<br />받아볼까요?</>}>
-        <p>실제 사기가 아니라 훈련용 시뮬레이션입니다. 판을 누르면 마지막으로 난이도를 정합니다.</p>
+        <p>
+          실제 사기가 아니라 훈련용 시뮬레이션입니다. 판을 누르면 난이도를 고르고,{" "}
+          {isSendMode ? "이어서 보낼 링크를 만듭니다." : "훈련에 따라 통화 목소리도 고릅니다."}
+        </p>
       </SelectScreenHeader>
 
       {filteredEntries.length === 0 ? (

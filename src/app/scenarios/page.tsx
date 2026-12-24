@@ -30,11 +30,39 @@ import { useRouter } from "next/navigation";
 import { Button, PanelBadge, PanelList } from "@/components/ui";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import LogoutButton from "@/components/LogoutButton";
+import { scenarios } from "@/content/scenarios";
+import { withoutSurface } from "@/lib/design/e2Layout";
+import { partitionScenarioList } from "@/lib/difficulty";
+import { groupInOrder, voiceScenarioCategory } from "@/lib/pagetoc/pageToc";
 import {
   getSelectedTrainingType,
   setSelectedTrainingType,
   type TrainingType,
 } from "@/lib/recording";
+
+// 넓은 화면 카드에 보이는 수법 — 다음 목록 화면과 같은 카탈로그의 묶음 이름(전화) · 제목(메신저). 개수는 쓰지 않는다(체험 · 보내기마다 다르다).
+const VOICE_KINDS = groupInOrder(
+  // 목록 화면과 같은 정렬(우선순위 낮은 시나리오는 맨 뒤) — 묶음 순서가 다음 화면과 어긋나지 않게.
+  partitionScenarioList(Object.entries(scenarios).filter(([, scenario]) => scenario.voiceMode === "generic"), "self").regular,
+  ([id]) => voiceScenarioCategory(id),
+  "",
+).map((group) => group.label);
+const MESSENGER_KINDS = Object.values(scenarios)
+  .filter((scenario) => scenario.channel === "messenger")
+  .map((scenario) => withoutSurface(scenario.title));
+
+const withKinds = (line: string, kinds: readonly string[]) => (
+  <>
+    {line}
+    <span className="mt-3 hidden text-ink lg:block">
+      {kinds.map((kind) => (
+        <span key={kind} className="block">
+          {kind}
+        </span>
+      ))}
+    </span>
+  </>
+);
 
 export default function ScenarioTypeSelectPage() {
   const router = useRouter();
@@ -58,24 +86,27 @@ export default function ScenarioTypeSelectPage() {
   // UX D-141(시안 E2) — 카드 2장 → 화면 가로 큰 판 2장. 판을 누르면 그 판이 화면 전체로 커지며 다음 단계로 간다.
   // 뒤로가기로 돌아왔을 때 직전 선택은 판 제목 옆 표("지난번 선택")로 알린다(색만으로 구분 안 함).
   const lastPick = (type: TrainingType) => (selected === type ? <PanelBadge>지난번 선택</PanelBadge> : undefined);
+  // 아래 줄(내 기록 · 로그아웃)은 넓은 화면에서 한 줄로 — 판 두 장의 왼쪽 끝 · 오른쪽 끝에 맞춘다.
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
       <SelectScreenHeader step="① 유형" title={<>어떤 사기를<br />훈련해 볼까요?</>}>
         <p>훈련하고 싶은 사기 유형을 먼저 골라주세요. 고르면 바로 다음 단계로 넘어갑니다.</p>
       </SelectScreenHeader>
       <PanelList
         onSelect={(key) => (key === "voice" ? handleSelectVoice() : handleSelectMessenger())}
         items={[
-          { key: "voice", icon: "phone", title: "보이스피싱", description: "전화로 걸려오는 사기", badge: lastPick("voice") },
-          { key: "messenger", icon: "chat", title: "메신저피싱", description: "카카오톡·문자로 오는 사기", badge: lastPick("messenger") },
+          { key: "voice", icon: "phone", title: "보이스피싱", description: withKinds("전화로 걸려오는 사기", VOICE_KINDS), badge: lastPick("voice") },
+          { key: "messenger", icon: "chat", title: "메신저피싱", description: withKinds("카카오톡·문자로 오는 사기", MESSENGER_KINDS), badge: lastPick("messenger") },
         ]}
       />
-      <div className="mt-auto px-5 pt-8">
-        <Button type="button" variant="secondary" onClick={() => router.push("/me")}>
-          내 기록 · 목소리
-        </Button>
+      <div className="lg:flex lg:items-center lg:justify-between lg:px-[22px] lg:pt-5">
+        <div className="px-5 pt-5 lg:w-[240px] lg:p-0">
+          <Button type="button" variant="secondary" onClick={() => router.push("/me")}>
+            내 기록 · 목소리
+          </Button>
+        </div>
+        <LogoutButton className="pb-6 pt-4 lg:p-0" />
       </div>
-      <LogoutButton className="pb-6 pt-4" />
     </main>
   );
 }

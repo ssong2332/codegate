@@ -63,15 +63,16 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
     <section
       ref={sectionRef}
       aria-labelledby={titleId}
-      className="flex scroll-mt-28 flex-col gap-3 rounded-[8px] border-[1.5px] border-line bg-white p-4"
+      /* 2열은 넓은 `@container` 안에서만(난이도 화면 PC) — 챌린지 만들기 화면은 종전 한 줄 그대로. */
+      className="flex scroll-mt-28 flex-col gap-3 rounded-[8px] border-[1.5px] border-line bg-white p-4 @3xl:grid @3xl:grid-cols-2 @3xl:gap-x-6 @3xl:p-5"
     >
       <p aria-live="polite" className="sr-only">
         {announced ? title : ""}
       </p>
-      <h2 id={titleId} className="text-[17px] font-bold leading-[1.4] text-ink">
+      <h2 id={titleId} className="text-[17px] font-bold leading-[1.4] text-ink @3xl:col-span-2">
         {title}
       </h2>
-      <p className="text-[17px] leading-relaxed text-ink-sub">{personaInputGuide(mode, kind)}</p>
+      <p className="text-[17px] leading-relaxed text-ink-sub @3xl:col-span-2">{personaInputGuide(mode, kind)}</p>
 
       {kind === "child-threat" ? (
         <>
@@ -122,7 +123,7 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               ))}
             </select>
           </label>
-          <p id={childHintId} className="text-[15px] leading-relaxed text-ink-sub">
+          <p id={childHintId} className="text-[15px] leading-relaxed text-ink-sub @3xl:self-center">
             {PERSONA_INPUT_COPY.childHint}
           </p>
         </>
@@ -235,7 +236,7 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
 
       {extra}
 
-      <p className="text-[16px] leading-relaxed text-ink-sub">{PERSONA_INPUT_COPY.privacy}</p>
+      <p className="text-[16px] leading-relaxed text-ink-sub @3xl:col-span-2">{PERSONA_INPUT_COPY.privacy}</p>
     </section>
   );
 }

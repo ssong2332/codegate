@@ -3,8 +3,8 @@
 // (`src/content/scenarios/escalation.test.ts`)가 전 시나리오 × 3난이도 × {자가 · 챌린지}에서 두 구현이 같은 값을 내는지 대조한다.
 //
 // ⛔ 화면이 `scenario.escalation` · `scenario.advancedEscalation`을 직접 읽지 않는다 — 이 파일만 읽는다(G580).
-//   쓰는 곳: 난이도 화면(UX-025로 갈지 — D-124 ①) · 목소리 선택 진입 가드(UX-025) · 메신저 셸의 시작 고지 열과
-//   "전화로 확인" 버튼(D-124 ② — 둘이 같은 값). 2인 발송 목록 필터(`scenarios/messenger/page.tsx`)는 시나리오 단위
+//   쓰는 곳: 난이도 화면(UX-025로 갈지 — D-124 ①) · 목소리 선택 진입 가드(UX-025) — 둘은 `needsVoiceSelect` · 메신저 셸의
+//   시작 고지 열과 "전화로 확인" 버튼(D-124 ② — 둘이 같은 값). 2인 발송 목록 필터(`scenarios/messenger/page.tsx`)는 시나리오 단위
 //   그대로다(§84.4.1 C-5 — 서버 챌린지 거부와 짝).
 // ⚠️ 이 값은 **(시나리오 × 난이도)** 값이다 — 같은 난이도 안에서 어느 흐름이 배정됐는지와 무관하다(PRD AC-096 읽기 고지 4 ·
 //   AC-106 (i)). 그 전제(같은 난이도의 허용 흐름은 통화 단계 유무가 같다)는 서버 테스트가 고정한다.
@@ -25,6 +25,15 @@ export function resolveScenarioEscalation(
 ): EscalationConfig | undefined {
   if (!meta) return undefined;
   return meta.escalation ?? (level === "advanced" ? meta.advancedEscalation : undefined);
+}
+
+/**
+ * 목소리 선택(UX-025)으로 가는가 — 통화로 이어지고 **거기서 고른 목소리가 그 통화에 쓰일 때만**.
+ * `escalationCloneOnly`는 목소리 복제가 아니면 통화가 없으므로(아래 판정표 C1), 복제 선택지가 없는 본인 체험에서는 고를 이유가 없다.
+ * `canClone` = 그 화면이 녹음 · 보관 목소리를 보여 주는가(`shouldShowCloneVoiceOptions`).
+ */
+export function needsVoiceSelect(meta: EscalationMetaView | null | undefined, level: unknown, canClone = false): boolean {
+  return resolveScenarioEscalation(meta, level) !== undefined && (canClone || !meta?.escalationCloneOnly);
 }
 
 /** 세션(또는 세션 전 선택) 문서에서 술어가 읽는 값. */

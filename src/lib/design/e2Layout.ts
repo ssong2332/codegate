@@ -1,12 +1,13 @@
 // 시안 E2 "큰 판 한 장씩"(UX D-141 · docs/Architecture.md §97) — 판 구조의 순수 규칙(렌더 · DOM 없음 → 단위 테스트 대상).
 //
-// ⭐ 판 구분은 색만으로 하지 않는다: 밝기 교차(어두운 판 ↔ 옅은 판) + 번호 원 + 42px 아이콘 + 옅은 판 경계 1px.
+// ⭐ 판 구분은 색만으로 하지 않는다: 옅은 남색 ↔ 옅은 모래 교차 + 번호 원 + 아이콘 + 판 경계 1px.
+// ⭐ 남색으로 채운 판은 "고른 것" 하나만 뜻한다(난이도 판) — 목록 판은 전부 옅은 바탕이다.
 // ⚠️ 색 값은 여기 두지 않는다 — 토큰 이름만 쓰고 값은 `siteTokens.ts`(G630)가 원천이다.
 
-/** 판 하나의 색 조합(토큰 유틸리티 클래스). 어두운 판은 흰 글자, 옅은 판은 진한 글자 + 위 경계선. */
+/** 판 하나의 색 조합(토큰 유틸리티 클래스). 진한 글자 + 위 경계선. */
 export type PanelTone = {
-  readonly name: "brand" | "tint" | "slate" | "sand";
-  /** 바탕 · 글자 · (옅은 판이면) 위 경계 */
+  readonly name: "tint" | "sand";
+  /** 바탕 · 글자 · 위 경계 */
   readonly surface: string;
   /** 설명 글자 */
   readonly sub: string;
@@ -14,11 +15,9 @@ export type PanelTone = {
   readonly accent: string;
 };
 
-/** 밝기 교차 순서 — 남색(L≈0.42) → 옅은 남색(0.95) → 회청(0.46) → 옅은 모래(0.94). 5번째부터 다시 돈다. */
+/** 색 교차 순서 — 옅은 남색 → 옅은 모래. 3번째부터 다시 돈다. */
 export const PANEL_TONES: readonly PanelTone[] = [
-  { name: "brand", surface: "bg-brand text-white", sub: "text-brand-tint", accent: "text-white" },
   { name: "tint", surface: "bg-brand-tint text-ink border-t border-panel-line", sub: "text-ink-sub", accent: "text-brand" },
-  { name: "slate", surface: "bg-panel-slate text-white", sub: "text-brand-tint", accent: "text-white" },
   { name: "sand", surface: "bg-panel-sand text-ink border-t border-panel-line", sub: "text-ink-sub", accent: "text-brand" },
 ] as const;
 
@@ -38,9 +37,25 @@ export function panelMinHeight(count: number): number {
   return 92;
 }
 
-/** 판 목록이 남는 높이를 나눠 채우는가(true) · 고정 높이로 쌓이고 스크롤되는가(false). */
+/** 판 목록이 화면 높이를 나눠 쓰는가(true — PanelList가 판 하나 240px에서 멈춘다) · 고정 높이로 쌓이고 스크롤되는가(false). */
 export function panelsFillHeight(count: number): boolean {
   return count <= 4;
+}
+
+/** 시나리오 판 표시 — 묶음 제목이 이미 말하는 표면 이름을 제목 · 유형의 괄호에서 뺀다(판 한 장에 "카카오톡"이 네 번 나왔다). 데이터는 그대로다. */
+export function withoutSurface(text: string): string {
+  return text.replace(/\((?:카카오톡|문자)\)/, "").replace(/\((?:카카오톡|문자) /, "(");
+}
+
+/** 괄호 속 말이 같은 판의 다른 줄에 이미 있으면 그 괄호를 뺀다(제목 "기관 사칭(중대범죄수사청·금융감독원)" 아래 "중대범죄수사청·금융감독원 직원 사칭"). */
+export function withoutRepeat(text: string, other: string): string {
+  return text.replace(/\(([^)]+)\)/g, (paren, inner: string) => (other.includes(inner) ? "" : paren));
+}
+
+/** 첫 메시지 · 통화 첫마디 예시 — 카탈로그 첫 줄 그대로. 호칭을 고르기 전이므로 맨 앞 부름말("엄마, ")만 뺀다. */
+export function firstMessageExample(line: string, addressTerms: readonly string[] = []): string {
+  const term = addressTerms.find((t) => line.startsWith(`${t}, `));
+  return term ? line.slice(term.length + 2) : line;
 }
 
 /** 리포트 큰 시계 표기 — 초 → `m:ss`(음수 · 소수는 0 · 내림). */

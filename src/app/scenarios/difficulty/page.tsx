@@ -54,8 +54,8 @@ import {
   selectableDifficultyLevels,
   type DifficultyLevel,
 } from "@/lib/difficulty";
-import { scenarios, GENERIC_VOICE_ID, resolveScenarioEscalation } from "@/content/scenarios";
-import { Badge, BottomSheet, BoundaryPanel, Button, CtaPanel, DisplayTitle, LoadingDots, PanelBadge, PanelList } from "@/components/ui";
+import { scenarios, GENERIC_VOICE_ID, needsVoiceSelect } from "@/content/scenarios";
+import { Badge, BottomSheet, BoundaryPanel, Button, CtaPanel, DisplayTitle, LineIcon, LoadingDots, PanelBadge, PanelList } from "@/components/ui";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import TrainingPrepScreen from "@/components/TrainingPrepScreen";
 import { ENTRY_BOARD_MS, PREP_ALL_DONE, advancePrepDone, entryBoardCopy } from "@/lib/design/e2Prep";
@@ -143,6 +143,9 @@ export default function DifficultySelectPage() {
 
   const scenario = scenarioId ? scenarios[scenarioId] : undefined;
   const isAdvancedOnly = scenario?.advancedOnly === true;
+  // T194-a(Architecture.md §84.4.1 C-1 · UX D-124 ① · PRD AC-046 읽기 고지) — **고른 난이도까지 본** 술어 하나를 버튼 말 · 낭독 ·
+  // 이동 · 준비 화면이 함께 본다. 택배 문자는 고급만, 자녀 사칭은 본인 체험에서 가지 않는다(고른 목소리가 쓰이지 않는다).
+  const goesToVoiceSelect = !isSendMode && needsVoiceSelect(scenario, selected);
   // T191 S5(UX 계약 C-9 · D-106) — 부담 고지는 고급 고지 **바로 아래**(고급이 선택돼 있을 때만).
   const showBurdenNotice = scenario?.preSessionBurdenNotice === true && selected === "advanced";
   // §88(UX D-131 (1)) — self 모드에서만(send의 받는 분 정보는 UX-019가 받는다).
@@ -183,15 +186,11 @@ export default function DifficultySelectPage() {
 
   // UX D-141 (3) — 시트가 올라와 방금 고른 판을 가리면, 그 판이 시트 위로 보이게 그만큼만 내린다(시안 한계
   // "390폭에서 시트가 3번째 판을 가림" 해소). 시트 등장(320ms)이 끝난 뒤 잰다. reduced-motion이면 즉시 이동.
-  // §113.1(UX D-151 (1) · 실기 신고 7 *"가족 호칭 정할 때도 자동으로 난이도를 선택하면 스크롤이 되도록 하자"*) — 호칭을 고르는 시나리오는
-  // 기준을 판이 아니라 **호칭 칸**으로 둔다: 난이도를 고르면 다음 선택(호칭 칸)이, 호칭을 고르면 그 칸이 시트("이걸로 시작") 위로 보이게
-  // 같은 규칙으로 내린다. 그 밖 시나리오는 종전(방금 고른 판).
+  // 호칭 칸(§113.1 · UX D-151 (1))은 이제 시트 안에 있어 가려질 수 없다 — 스크롤 기준은 모든 시나리오에서 방금 고른 판이다.
   useEffect(() => {
     if (!selected) return;
     const timer = window.setTimeout(() => {
-      const panel =
-        document.querySelector<HTMLElement>("[data-family-address]") ??
-        document.querySelector<HTMLElement>(`[data-panel-key="${selected}"]`);
+      const panel = document.querySelector<HTMLElement>(`[data-panel-key="${selected}"]`);
       const sheet = document.querySelector<HTMLElement>("[data-bottom-sheet]");
       if (!panel || !sheet) return;
       const overlap = panel.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
@@ -200,8 +199,8 @@ export default function DifficultySelectPage() {
       window.scrollBy({ top: overlap + 12, behavior: reduced ? "auto" : "smooth" });
     }, 340);
     return () => window.clearTimeout(timer);
-    // 오류 줄이 붙어 시트가 커질 때도 다시 잰다. §113.1 — 호칭을 골랐을 때도 다시 잰다.
-  }, [selected, startError, familyAddress]);
+    // 오류 줄이 붙어 시트가 커질 때도 다시 잰다.
+  }, [selected, startError]);
 
   const handleSelect = (level: DifficultyLevel) => {
     setSelected(level);
@@ -226,7 +225,7 @@ export default function DifficultySelectPage() {
     }
   }, [scenarioId, briefingOpen, briefingSignals]);
 
-  /** self·보이스 / self·메신저(비에스컬레이션)의 세션 생성 — 난이도만 추가된 기존 로직 그대로. */
+  /** self·보이스 / self·메신저(목소리 선택으로 가지 않는 것)의 세션 생성 — 난이도만 추가된 기존 로직 그대로. */
   const startSelfSession = async (
     level: DifficultyLevel,
     sid: string,
@@ -322,9 +321,7 @@ export default function DifficultySelectPage() {
         router.push(`/challenge/create?scenarioId=${encodeURIComponent(scenarioId)}`);
         return;
       }
-      // T194-a(Architecture.md §84.4.1 C-1 · UX D-124 ① · PRD AC-046 읽기 고지) — "에스컬레이션 가능"은 **고른 난이도까지 본**
-      // (시나리오 × 난이도) 술어다. 택배 문자는 고급을 고른 경우에만 UX-025로 간다(초급 · 중급은 오지 않을 통화의 목소리를 묻지 않는다).
-      if (resolveScenarioEscalation(scenario, selected)) {
+      if (goesToVoiceSelect) {
         // (self·메신저 에스컬레이션 가능) UX-025 목소리 선택이 세션 생성을 마무리한다(D-25).
         // 난이도는 목소리 선택보다 **앞**이다(UX-024 v1.11 갱신) — 여기서 확정해 힌트로 넘긴다.
         setSelectedScenarioId(scenarioId);
@@ -384,6 +381,7 @@ export default function DifficultySelectPage() {
 
   const description = (level: DifficultyLevel) =>
     isSendMode ? DIFFICULTY_SEND_DESCRIPTION[level] : DIFFICULTY_SELF_DESCRIPTION[level];
+  const nextGuide = goesToVoiceSelect ? "'다음: 목소리 고르기'를 누르면 목소리를 고르는 화면으로 갑니다." : "'이걸로 시작'을 누르면 시작합니다.";
 
   // UX D-141 (5) — 진입 경계 판. 판을 누르면 기다리지 않고 바로 간다.
   if (entryBoardTo) {
@@ -416,8 +414,8 @@ export default function DifficultySelectPage() {
   }
 
   // UX D-141 (5) · D-143(§100) — 셀프 세션을 만드는 동안 준비 화면을 화면 전체에 그린다. 서버가 실제로 끝낸 준비 단계만
-  // 체크한다(경과 초 · 예상 시간 · 진행률 0 — D-134). 보내기 · 통화로 이어지는 메신저는 곧바로 다음 화면으로 가므로 그리지 않는다.
-  if (state === "starting" && !isSendMode && selected && !resolveScenarioEscalation(scenario, selected)) {
+  // 체크한다(경과 초 · 예상 시간 · 진행률 0 — D-134). 보내기 · 목소리 선택으로 가는 메신저는 곧바로 다음 화면으로 가므로 그리지 않는다.
+  if (state === "starting" && !isSendMode && selected && !goesToVoiceSelect) {
     return (
       <TrainingPrepScreen
         meta={`${typeLabel} · ${scenario.title} · ${DIFFICULTY_LABEL[selected]}`}
@@ -436,7 +434,7 @@ export default function DifficultySelectPage() {
   return (
     // 실기 신고(2026-10-21) — `w-full`: body가 flex 열이라 `mx-auto`만 있으면 폭이 내용 길이를 따라간다. 난이도와
     // 펼침 블록(고급 고지 · 내 정보)에 상관없이 max-w 안에서 늘 같은 폭이 되게 고정한다(스크롤바 폭은 globals.css).
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
       {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 텍스트로 안내한다. */}
       <SelectScreenHeader
         step={<>{typeLabel} › {modeLabel} › {scenario.title} › 난이도</>}
@@ -457,7 +455,7 @@ export default function DifficultySelectPage() {
       </SelectScreenHeader>
 
       {/* T191 S5(UX-029 v1.34 (3)) — 고급 전용: 판 위 1줄 · 고급 1장만(초급 · 중급 판은 비활성 표시도 0). */}
-      {isAdvancedOnly && <p className="px-[22px] pb-3 text-lg font-semibold text-ink">{ADVANCED_ONLY_LINE}</p>}
+      {isAdvancedOnly && <p className="px-[22px] pb-3 text-lg font-semibold text-ink [word-break:keep-all]">{ADVANCED_ONLY_LINE}</p>}
       {/* T-EL2 판정표 VO — 유료 사용자만 · 음성 통화 · 복제 아님. 난이도 카드 위 켬/끔 토글(난이도를 고르기 전에도 보인다). */}
       {showVoiceEngine && (
         <div data-voice-engine className="px-[22px] pb-3">
@@ -495,13 +493,15 @@ export default function DifficultySelectPage() {
         }))}
       />
 
-      <div className="flex flex-col gap-4 px-[22px] py-5">
+      <div className="flex flex-col gap-4 px-[22px] py-5 [word-break:keep-all]">
         {/* 고급 고지(UX-029 States) — 확인 다이얼로그를 띄우지 않고(D-2/P-9) 선택 직후 인라인으로
             알린다. aria-live로 스크린리더에도 즉시 전달된다. 고지가 늘어날 뿐 안전 컨트롤은 그대로다. */}
         <p aria-live="polite" className="sr-only">
           {/* 리뷰 Major — 시트는 고를 때 처음 생기므로 시트 안 문단은 첫 선택을 낭독하지 못한다. 처음부터 있는 이 영역이
               고른 난이도 · 설명 · 시작 버튼 위치를 알린다. */}
-          {selected ? `${DIFFICULTY_LABEL[selected]}을 골랐습니다. ${description(selected)} 화면 아래 '이걸로 시작'을 누르면 시작합니다. ` : ""}
+          {selected
+            ? `${DIFFICULTY_LABEL[selected]}을 골랐습니다. ${description(selected)} 화면 아래${familyAddressOptions ? `에서 ${FAMILY_ADDRESS_LABEL}을 고른 뒤` : ""} ${nextGuide} `
+            : ""}
           {selected === "advanced" ? advancedNotice : ""}
           {showBurdenNotice ? ` ${PRE_SESSION_BURDEN_NOTICE}` : ""}
         </p>
@@ -526,9 +526,13 @@ export default function DifficultySelectPage() {
         )}
 
         {/* §88(UX D-131 (1)) — 고급 고지 · 부담 고지 아래. 처음부터 펼침 · 세 칸 모두 비움(선택).
-            UX D-141 — 칸에 입력하는 동안은 시트 설명 문단을 숨겨 키보드 위 공간을 넓힌다. */}
+            UX D-141 — 칸에 입력하는 동안은 시트 설명 문단을 숨겨 키보드 위 공간을 넓힌다.
+            이 블록이 나타나면 블록으로 스크롤한다(D-133) — 바로 위 고지가 잘려 나가지 않게 그 높이만큼 위에 남긴다.
+            높이가 넉넉한 PC 화면은 고른 난이도 판까지 남긴다. */}
         {showPersonaInput && (
-          <div onFocusCapture={() => setTyping(true)} onBlurCapture={() => setTyping(false)}>
+          <div
+            className={`@container [@media(min-width:1024px)_and_(min-height:900px)]:[&>section]:scroll-mt-[560px] ${showBurdenNotice ? "[&>section]:scroll-mt-[min(400px,50dvh)]" : "[&>section]:scroll-mt-44"}`}
+            onFocusCapture={() => setTyping(true)} onBlurCapture={() => setTyping(false)}>
             <PersonaCardInputFields
               mode="self"
               kind={personaKind ?? undefined}
@@ -538,33 +542,6 @@ export default function DifficultySelectPage() {
               extra={<CardAccountFields value={cardAccountForm} onChange={setCardAccountForm} disabled={state === "starting"} known={personaKind === "identity"} />}
             />
           </div>
-        )}
-
-        {/* §110.5(UX D-150 (5)) — 가족 사칭 시나리오의 호칭. 두 판 중 하나(기본 선택 0 — 성별을 짐작하지 않는다). */}
-        {familyAddressOptions && selected && (
-          <fieldset data-family-address className="rounded-[8px] border-[1.5px] border-line bg-white p-4">
-            <legend className="px-1 text-[17px] font-semibold text-ink">{FAMILY_ADDRESS_LABEL}</legend>
-            <div role="radiogroup" aria-label={FAMILY_ADDRESS_LABEL} className="mt-2 grid grid-cols-2 gap-2">
-              {familyAddressOptions.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  role="radio"
-                  aria-checked={familyAddress === term}
-                  disabled={state === "starting"}
-                  onClick={() => {
-                    setFamilyAddress(term);
-                    setStartError((current) => (current === FAMILY_ADDRESS_REQUIRED_LINE ? null : current));
-                  }}
-                  className={`min-h-[52px] rounded-[8px] border-2 text-[18px] font-bold ${
-                    familyAddress === term ? "border-brand bg-brand-tint text-brand" : "border-line bg-white text-ink"
-                  }`}
-                >
-                  {term}
-                </button>
-              ))}
-            </div>
-          </fieldset>
         )}
 
         {/* 초급 사전 브리핑(D-43/AC-066) — "이 대화에서 나올 수 있는 위험 신호 미리 보기". */}
@@ -641,18 +618,55 @@ export default function DifficultySelectPage() {
       <BottomSheet open={selected !== null} placement="sticky" label="고른 난이도" className="max-h-[40dvh]">
         {selected && (
           <div className="flex min-h-0 flex-col gap-1 overflow-y-auto px-[22px] pt-4">
-            <span className="text-[15px] font-semibold text-ink-sub">고른 난이도</span>
-            <DisplayTitle as="h2" size="lg" className="text-ink">
-              {DIFFICULTY_LABEL[selected]}
-            </DisplayTitle>
+            <div className="flex items-baseline gap-2.5">
+              <DisplayTitle as="h2" size="lg" className="text-ink">
+                {DIFFICULTY_LABEL[selected]}
+              </DisplayTitle>
+              <span className="text-[15px] font-semibold text-ink-sub">고른 난이도</span>
+            </div>
             {/* 입력 중에는 접어 둔다(언마운트하지 않는다 — 다시 펼칠 때 재낭독 · 레이아웃 튐 줄이기). */}
             <p hidden={typing} className="text-[19px] leading-[1.6] text-ink [word-break:keep-all]">
               {description(selected)}
             </p>
           </div>
         )}
+        {/* §110.5(UX D-150 (5)) — 가족 사칭 시나리오의 호칭. 둘 중 하나(기본 선택 0 — 성별을 짐작하지 않는다).
+            꼭 골라야 시작되므로 버튼 바로 위 · 스크롤되는 설명 밖에 둔다 — 화면을 어디로 올려도 가려지지 않는다. */}
+        {familyAddressOptions && selected && (
+          <div
+            data-family-address
+            role="radiogroup"
+            aria-label={FAMILY_ADDRESS_LABEL}
+            className="flex shrink-0 items-center justify-between gap-3 px-[22px] pt-2 lg:justify-start lg:gap-5"
+          >
+            <span aria-hidden="true" className="min-w-0 text-[17px] font-bold leading-[1.35] text-ink [word-break:keep-all]">
+              {FAMILY_ADDRESS_LABEL}
+            </span>
+            <div className="flex shrink-0 gap-2">
+              {familyAddressOptions.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  role="radio"
+                  aria-checked={familyAddress === term}
+                  disabled={state === "starting"}
+                  onClick={() => {
+                    setFamilyAddress(term);
+                    setStartError((current) => (current === FAMILY_ADDRESS_REQUIRED_LINE ? null : current));
+                  }}
+                  className={`flex min-h-[52px] min-w-[84px] items-center justify-center gap-1 rounded-[8px] border-2 px-2.5 text-[18px] font-bold ${
+                    familyAddress === term ? "border-brand bg-brand text-white" : "border-line-strong bg-white text-ink hover:bg-brand-tint"
+                  }`}
+                >
+                  {familyAddress === term && <LineIcon name="check" size={18} />}
+                  {term}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {startError && (
-          <p role="alert" className="flex items-center gap-2 px-[22px] pt-2 text-lg text-danger">
+          <p role="alert" className="flex shrink-0 items-center gap-2 px-[22px] pt-2 text-[17px] text-danger [word-break:keep-all]">
             <span aria-hidden="true">⚠</span>
             <span>{startError}</span>
           </p>
@@ -669,6 +683,8 @@ export default function DifficultySelectPage() {
               <LoadingDots />
               준비하는 중
             </span>
+          ) : goesToVoiceSelect ? (
+            "다음: 목소리 고르기"
           ) : (
             "이걸로 시작"
           )}

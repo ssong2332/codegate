@@ -13,6 +13,7 @@ import {
   resolveScenarioEscalation as resolveClient,
   resolveSessionEscalation as resolveClientSession,
   resolveTransitionNow as transitionClient,
+  needsVoiceSelect,
   MAX_VOICE_ESCALATIONS as maxVoiceClient,
   type EscalationMetaView,
 } from "./escalation.ts";
@@ -118,16 +119,48 @@ test("[T194-a G580] 클라 소스의 메타 전이 필드 직접 읽기는 허�
 
 test("[T194-a G580] 화면 판정 지점 — C-1 난이도 화면 · C-4 목소리 선택 가드가 고른 난이도로 술어를 부른다(UX D-124 ① · UX-025 v1.38)", () => {
   const read = (rel: string) => codeOnly(fs.readFileSync(path.join(REPO_ROOT, rel), "utf8"));
-  assert.match(read("src/app/scenarios/difficulty/page.tsx"), /if \(resolveScenarioEscalation\(scenario, selected\)\)/);
+  const difficulty = read("src/app/scenarios/difficulty/page.tsx");
+  assert.match(difficulty, /const goesToVoiceSelect = !isSendMode && needsVoiceSelect\(scenario, selected\);/);
+  // 이동 · 준비 화면 · 버튼 · 낭독이 그 값 하나를 본다(정의 1 + 쓰임 4 · 옛 술어 직접 호출 0).
+  assert.match(difficulty, /if \(goesToVoiceSelect\) \{[\s\S]{0,400}?router\.push\("\/scenarios\/messenger\/voice-select"\)/);
+  assert.match(difficulty, /state === "starting" && !isSendMode && selected && !goesToVoiceSelect/);
+  assert.equal((difficulty.match(/goesToVoiceSelect/g) ?? []).length, 5);
+  assert.ok(!difficulty.includes("resolveScenarioEscalation"));
   assert.match(
     read("src/app/scenarios/messenger/voice-select/page.tsx"),
-    /!resolveScenarioEscalation\(scenario, getSelectedDifficultyLevel\(\)\)\) return "no-scenario"/,
+    /!needsVoiceSelect\(scenario, getSelectedDifficultyLevel\(\), showCloneOptions\)\) return "no-scenario"/,
   );
   assert.match(
     read("src/components/MessengerChatRoom.tsx"),
     // A2 ㉢(2026-11-01) — 대화방은 실제 전환 판정(`resolveTransitionNow` = 세션 술어 + 목소리 복제 · 1회)을 부른다.
     /resolveTransitionNow\(\s*\{\s*scenarioId: scenarioId as string,\s*difficultyLevel: data\.difficultyLevel,\s*challengeId: data\.challengeId,[\s\S]*?voiceSelectionSource: data\.voiceSelectionSource,\s*channelHistory: data\.channelHistory,\s*\},\s*scenarios,\s*\) !== undefined/,
   );
+});
+
+// ── 2026-12-24(사용자 결정) — 목소리 단계는 고른 목소리가 실제로 쓰일 때만. 자녀 사칭(`escalationCloneOnly`) 본인 체험은 건너뛴다 ──
+test("[목소리 단계] 전 메신저 시나리오 × 3난이도 × 본인/보내기 — 본인 체험은 '기본 목소리로도 통화가 온다'와 정확히 같다", async () => {
+  const catalog = await loadClientCatalog();
+  const levels = ["beginner", "intermediate", "advanced"];
+  const self: string[] = [];
+  const cloneGuard: string[] = [];
+  for (const [id, meta] of Object.entries(catalog)) {
+    if ((meta as { channel?: string }).channel !== "messenger") continue;
+    for (const level of levels) {
+      const goes = needsVoiceSelect(meta, level);
+      assert.equal(
+        goes,
+        transitionClient({ scenarioId: id, difficultyLevel: level, voiceSelectionSource: "fallback_male" }, catalog) !== undefined,
+        `${id}/${level}: 목소리를 고르게 하는데 통화가 없거나, 통화가 오는데 고르지 않는다`,
+      );
+      if (goes) self.push(`${id}/${level}`);
+      if (needsVoiceSelect(meta, level, true)) cloneGuard.push(`${id}/${level}`);
+    }
+  }
+  const all = (id: string) => levels.map((level) => `${id}/${level}`);
+  const subsidyAndParcel = [...all("messenger-subsidy-smishing-sms"), "messenger-parcel-smishing-sms/advanced"];
+  assert.deepEqual(self.sort(), [...subsidyAndParcel].sort(), "본인 체험");
+  // 보내기는 난이도 화면에서 늘 챌린지 만들기로 간다(위 `!isSendMode &&`). 가드의 복제 갈래(녹음 복귀)는 종전 술어 값 그대로다.
+  assert.deepEqual(cloneGuard.sort(), [...all("messenger-child-impersonation-kakao"), ...subsidyAndParcel].sort(), "복제 선택지가 보이는 화면");
 });
 
 // ── A2 ㉢(2026-11-01) — 전환 판정 `resolveTransitionNow`: 서버 · 클라 같은 결과 · 대화방은 그 판정으로 버튼을 열고 보이스톡은 늘 응답 없음 ──
