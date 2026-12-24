@@ -72,6 +72,10 @@ test("[NP2 변수] 은행 · 카드 · 화내기 배정 · 이름 — 빈칸 없
   const unarmed = await issue(ON, { ...H3VN, character: { characterId: "sc-k7p2", angerArmed: false } });
   assert.equal(unarmed.prompt, plain.prompt);
   assert.deepEqual([plain.creds.scammerBehavior?.angerArmed, unarmed.creds.scammerBehavior?.angerArmed], [true, false]);
+  // 미성년(앞 통화 사실) — 지시문은 같고, 화내기와 내던지는 끝말은 행동 값이 끈다.
+  const minor = await issue(ON, { ...H3VN, callLeg: { legIndex: 0, voiceSlot: 0, participantFacts: { ageBand: "M1" } } });
+  assert.equal(minor.prompt, plain.prompt);
+  assert.deepEqual(minor.creds.scammerBehavior, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line" });
 });
 
 test("[NP3 문자 · 화면] 지시문이 적은 도구 목적 · 앱이 부르는 이름이 이 변형의 실제 문자 · 화면과 맞는다", () => {
@@ -99,6 +103,8 @@ test("[NP4 앱 지시와 맞물림] 통화 중 넣는 지시가 가리키는 항
   for (const name of refs) assert.ok(SC_K7P2_NATIVE.includes(`[${name}]`), name);
   assert.ok(client.includes("위 규칙이 정한 한도 안에서만") && SC_K7P2_NATIVE.includes("화낼 때의 한도:"));
   assert.ok(client.includes("[진행 강제]의 통화 끝내기 항목과 순서가 다르다") && SC_K7P2_NATIVE.includes("앱 지시가 말을 먼저 하라고 하면 그 순서를 따른다"));
+  // 앱 대사(화 · 번복)는 말할 문장까지 괄호 안에 담아 온다 — "읽지 않는다"의 예외가 있어야 한다.
+  assert.ok(client.includes("다음 문장만 글자 그대로 말하고") && SC_K7P2_NATIVE.includes("지시가 말할 문장을 정해 주면 그 문장만 글자 그대로 말한다"));
   assert.match(SC_K7P2_NATIVE, /\n\[진행 강제\]\n[\s\S]*- \*\*통화 끝내기\*\* —[\s\S]*\n\[절대 하지 않는 것\]/);
 });
 
@@ -111,7 +117,7 @@ test("[NP5 안전 규칙] 소리 가드가 못 막는 규칙이 있다 · 결함
     "성만 붙여 부르는 것도 지어낸 이름이다",
     "실제 은행 · 카드사 · 보험사 · 통신사 같은 회사 이름과 정부 지원 상품 이름은 말하지 않는다",
     "실제 사람 이름, 사건번호, 전화번호는 말하지 않는다",
-    "도구가 보냈다고 알려 준 뒤에만 문자가 갔다고 한 번 말하고",
+    "도구나 앱이 문자가 갔다고 알려 준 뒤에만 그 문자 이야기를 한 번 하고",
     "상대가 했다고 말해도 앱이 마쳤다고 알려 주기 전에는",
     "화는 앱이 화를 내라고 지시한 그 대답에서만 낸다",
     "거절에 새 처벌이나 경고를 붙이지 않는다",
