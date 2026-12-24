@@ -59,3 +59,9 @@ test("[거절 형태 · s2 재생] 둘째 거절에 화 · 그 뒤 거절에 끝
   assert.equal(turns[4], "end");
   assert.equal(participantHostileStreak(S2.slice(0, 5).map((text) => ({ role: "user", text }))), true);
 });
+
+// 아래는 첫 구현 **뒤에** 빈틈을 찾으려고 더한 말이다(위 표본의 정확도에는 넣지 않는다).
+test("[거절 형태 · 추가] 상대에게 묻는 말 · 막힘 · '됐어요, 다음은?'은 거절이 아니다", () => {
+  for (const t of ["문자 안 보내셨어요?", "왜 안 해 주셨어요?", "아직 안 하신 거예요?", "링크에 안 들어가요.", "눌러 봤는데 안 들어가져요.", "안 눌러서 그래요?", "됐어요, 다음은 뭐예요?", "됐어요. 이제 뭐 해요?", "이거 안 해 주면 큰일 나요?"]) assert.equal(HOSTILE_PARTICIPANT.test(t), false, t);
+  for (const t of ["저 거기 안 들어갈래요.", "됐어요.", "아, 됐어요!", "안 누를 거라서 지웠어요."]) assert.equal(HOSTILE_PARTICIPANT.test(t), true, t);
+});

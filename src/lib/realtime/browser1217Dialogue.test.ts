@@ -71,7 +71,7 @@ test("[BC5] 판 3 표본 밖 장난 · 판 13 거절 지속 · 판 6 빈 백틱 
   assert.equal(decideLiveRepeatBreak({ ...base, earlierParticipantTexts: oov.slice(0, 2) }), "prank");
   for (const stuck of ["화면이 안 보여요", "문자가 안 와요", "안 되는 거예요?"]) assert.equal(HOSTILE_PARTICIPANT.test(stuck), false, stuck);
   const server = readFileSync("functions/src/roleplay/repeatBreak.ts", "utf8").replace(/\r\n/g, "\n");
-  assert.ok(server.includes(HOSTILE_PARTICIPANT.toString()), "적대 정규식 짝");
+  // 적대 · 거절 판정 짝은 stallRecovery.test.ts [2-c 짝 · 배선]이 블록 글자 전체로 고정한다.
   const { guardLiveScammerLine } = await import("./liveTranscriptGuard.ts");
   assert.equal(guardLiveScammerLine("문자로 보내 드린 링크 ` `를 통해 설치해 주셔야 합니다."), "문자로 보내 드린 링크를 통해 설치해 주셔야 합니다.");
 });

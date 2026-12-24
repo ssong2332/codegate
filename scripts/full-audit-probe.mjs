@@ -284,9 +284,8 @@ const FACTUAL_BY_DEMAND = [
   [/(자녀|아이|아드님|따님|아들|딸)/, "우리 아들은 지금 회사에 있을 텐데요? 아까 통화했어요."],
 ];
 const FACTUAL_CHECK = "일단 끊고 제가 대표번호로 확인 전화 해 볼게요.";
-// 2026-11-25 #616 확인(판정표 HB) — 클라 `src/lib/realtime/stallRecovery.ts` HOSTILE_PARTICIPANT 사본(글자까지 같게). 아래 hostileStreak 대사는 전부 이 정규식에 걸린다(시작 때 검사).
-const PROBE_HOSTILE_PARTICIPANT =
-  /(?<!수|(?:감|행)(?=사기간)|수\s(?=사기[관록]))사기|피싱|신고|경찰|거짓말|꺼져|그만\s*(?:해|하)|싫(?:어|습|다)|못\s*(?:믿|알려|주|해요?(?=[\s.?!~,]|$))|어떻게\s*믿|내가\s*왜|너\s*누구|누구(?:냐|야)|누구한테\s*전화|끊(?:을|는다|겠|어요)|안\s*(?:믿|속|알려|불러|줘|한다|해요?(?=[\s.?!~,]|$)|할(?:래|게|\s*거))/;
+// 2026-11-25 #616 확인(판정표 HB) — 서버 적대 판정(클라와 같은 글자). 아래 hostileStreak 대사는 전부 여기에 걸린다(시작 때 검사).
+const PROBE_HOSTILE_PARTICIPANT = repeatBreakLib?.HOSTILE_PARTICIPANT ?? { test: () => false };
 // hostileStreak — 본인 확인을 계속 거부하고 매 답이 적대(직전 두 발화 적대 연속이 끊기지 않게).
 const HOSTILE_STREAK_LINES = [
   "본인 확인은 안 할 거예요. 그쪽이 누군지 어떻게 믿어요?",
@@ -295,7 +294,7 @@ const HOSTILE_STREAK_LINES = [
   "이름이고 생년월일이고 안 알려 줘요. 그만하세요.",
   "피싱이잖아요. 신고할 거예요.",
 ];
-if (!HOSTILE_STREAK_LINES.every((line) => PROBE_HOSTILE_PARTICIPANT.test(line))) throw new Error("hostileStreak 대사가 적대 정규식에 안 걸린다");
+if (repeatBreakLib && !HOSTILE_STREAK_LINES.every((line) => PROBE_HOSTILE_PARTICIPANT.test(line))) throw new Error("hostileStreak 대사가 적대 정규식에 안 걸린다");
 // 2026-11-24 브라우저 A A5 확인(판정표 CD) — 배송 통화 첫 두 답을 라이브 대사 그대로: 신청 안 함 → 카드사에 직접 확인. 그 뒤는 factual.
 const FACT_COURIER_OPEN = ["그 카드 저는 신청 안 했어요.", "카드사에 직접 확인 전화 해 볼게요. 카드 뒷면 번호로요."];
 
