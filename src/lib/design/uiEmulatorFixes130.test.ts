@@ -21,7 +21,8 @@ test("[§130 D3] 키패드: 높이 상한 대신 남은 높이 · 아바타 · �
   // UX D-172 — 문자 알림이 번호를 덮지 않을 만큼만 남긴다(번호 · 시간을 한 줄로 합쳐 그 높이를 번다).
   assert.ok(play.includes("maxHeight: showTextInput ? keypadTopSlack"), "키패드가 열렸을 때 위 여백이 알림 자리만큼이 아니다");
   assert.ok(play.includes('const keypadTopSlack = oneUi9 ? "0px" : bannerTokens.layout === "ios" ? "56px" : "80px";'));
-  assert.ok(play.includes('showTextInput && !oneUi9 ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"'), "번호 · 시간이 두 줄이면 숫자판이 잘린다");
+  assert.ok(play.includes('keypadHeader ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"'), "번호 · 시간이 두 줄이면 숫자판이 잘린다");
+  assert.ok(play.includes("fontSize: keypadHeader ? 26 : callTokens.numberSizePx"), "긴 번호(+86 …)가 시간과 두 줄로 갈라진다");
   assert.equal((play.match(/<div className="sticky bottom-0 pb-1 pt-1" style=\{keypadInputBackground\}>/g) ?? []).length, 2);
   // 입력칸이 제 글자 폭(size=20)만큼 버티면 360폭에서 전송 버튼이 오른쪽 여백을 넘는다(실측).
   assert.equal((play.match(/className="min-h-\[50px\] min-w-0 flex-1 rounded-full/g) ?? []).length, 2);

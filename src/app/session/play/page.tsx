@@ -3507,6 +3507,7 @@ export default function SessionCallPage() {
   // 키패드가 열리면 어느 스킨이든 번호가 위로 온다(UX D-172).
   const bannerBodyClass = callExtras || showTextInput ? "truncate tracking-tight" : "line-clamp-2";
   // 키패드가 열렸을 때 번호 위에 남기는 높이 — 문자 알림(iOS형 77px · 그 밖 103px까지)이 번호를 덮지 않는다. One UI 9는 번호가 이미 그 아래다.
+  const keypadHeader = showTextInput && !oneUi9;
   const keypadTopSlack = oneUi9 ? "0px" : bannerTokens.layout === "ios" ? "56px" : "80px";
   // iOS 26 — 종료 원이 버튼 묶음 아래 줄 가운데로 끌어올려진 상태(키패드 · 시트가 닫혀 있을 때).
   const iosEndLifted = ios26 && !showTextInput && !callPanel;
@@ -3858,7 +3859,7 @@ export default function SessionCallPage() {
         {/* 키패드가 열리면 번호와 시간을 한 줄로 — 알림 아래로 내린 만큼의 높이를 여기서 번다(UX D-172). */}
         <div
           ref={callInfoRef}
-          className={`flex w-full ${showTextInput && !oneUi9 ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"} text-center ${isRinging ? "call-ring-enter" : ""}`}
+          className={`flex w-full ${keypadHeader ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"} text-center ${isRinging ? "call-ring-enter" : ""}`}
         >
           {callTokens.hasAvatar && !showTextInput && !avatarCrowded && (
             <div
@@ -3885,7 +3886,8 @@ export default function SessionCallPage() {
             className={`max-w-full truncate leading-tight transition-[scale,opacity] duration-[var(--call-dur)] ease-[var(--call-ease)] ${oneUi9 ? "font-bold tracking-tight" : "font-semibold"}`}
             // §89.5 ⓑ — 벨에서는 번호가 화면 주인공(+4px — 받는 순간 튀지 않게 배율로 준다). One UI 9 — '더 보기' 시트가 열리면 이름 · 부제가 흐려진다(실기).
             style={{
-              fontSize: callTokens.numberSizePx,
+              // 26px — 가장 긴 번호(+86 10-0842-0067)도 폭 360px에서 시간과 한 줄에 들어간다.
+              fontSize: keypadHeader ? 26 : callTokens.numberSizePx,
               scale: isRinging ? (callTokens.numberSizePx + 4) / callTokens.numberSizePx : 1,
               color: callTokens.textPrimary,
               opacity: callExtras && callPanel ? 0.3 : undefined,
