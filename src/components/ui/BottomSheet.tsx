@@ -29,7 +29,7 @@ export default function BottomSheet({
     <section
       aria-label={label}
       data-bottom-sheet=""
-      className={`e2-sheet-in ${placement === "fixed" ? "fixed inset-x-0 bottom-0 mx-auto max-w-xl" : "sticky bottom-0 mt-auto"} z-40 flex w-full flex-col border-t-[3px] border-brand bg-surface text-ink shadow-[0_-14px_30px_color-mix(in_srgb,var(--deep)_22%,transparent)] ${className}`}
+      className={`e2-sheet-in ${placement === "fixed" ? "fixed inset-x-0 bottom-0 mx-auto max-w-xl" : "sticky bottom-0 mt-auto lg:mx-[22px] lg:mt-0 lg:w-auto lg:overflow-hidden lg:rounded-t-[12px]"} z-40 flex w-full flex-col border-t-[3px] border-brand bg-surface text-ink shadow-[0_-14px_30px_color-mix(in_srgb,var(--deep)_22%,transparent)] ${className}`}
     >
       {children}
     </section>

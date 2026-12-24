@@ -59,7 +59,7 @@ export default function ScenarioTypeSelectPage() {
   // 뒤로가기로 돌아왔을 때 직전 선택은 판 제목 옆 표("지난번 선택")로 알린다(색만으로 구분 안 함).
   const lastPick = (type: TrainingType) => (selected === type ? <PanelBadge>지난번 선택</PanelBadge> : undefined);
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
       <SelectScreenHeader step="① 유형" title={<>어떤 사기를<br />훈련해 볼까요?</>}>
         <p>훈련하고 싶은 사기 유형을 먼저 골라주세요. 고르면 바로 다음 단계로 넘어갑니다.</p>
       </SelectScreenHeader>
@@ -70,7 +70,7 @@ export default function ScenarioTypeSelectPage() {
           { key: "messenger", icon: "chat", title: "메신저피싱", description: "카카오톡·문자로 오는 사기", badge: lastPick("messenger") },
         ]}
       />
-      <div className="px-5 pt-5">
+      <div className="px-5 pt-5 lg:w-[calc(50%+14px)] lg:px-[22px]">
         <Button type="button" variant="secondary" onClick={() => router.push("/me")}>
           내 기록 · 목소리
         </Button>

@@ -72,7 +72,7 @@ export default function ExperienceSelectPage() {
 
   // UX D-141(시안 E2) — 카드 2장 → 큰 판 2장(누르면 판 확장 전환 + 즉시 이동).
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
       {/* 단계 표시(P-12 #2, 드릴다운 관례 계승) — 스크린리더가 현재 위치(유형)를 읽는다(UX-026
           Accessibility). 시나리오는 아직 미확정이라(v1.10) 유형만 맥락으로 표시한다. */}
       <SelectScreenHeader step={<>{typeLabel} › ② 체험 선택</>} title={<>이 유형,<br />어떻게 체험할까요?</>}>

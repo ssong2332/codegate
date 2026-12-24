@@ -134,7 +134,7 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
   ];
 
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page pb-[env(safe-area-inset-bottom)]">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl pb-[env(safe-area-inset-bottom)]">
       <PageToc sections={tocSections} className="px-[22px]" />
       {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 맥락으로 표시(스크린리더가 현재 위치로 읽음). */}
       <SelectScreenHeader

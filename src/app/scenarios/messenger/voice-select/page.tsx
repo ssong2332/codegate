@@ -240,7 +240,7 @@ export default function MessengerVoiceSelectPage() {
   }
 
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page pb-10">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl pb-10">
       {/* 앞 선택 화면(유형 · 시나리오 · 난이도)과 같은 머리. 뒤로는 종전 목적지(시나리오 목록) 그대로. */}
       <SelectScreenHeader
         step={<>메신저피싱 › {scenario?.title} › {pickedLevel ? `${DIFFICULTY_LABEL[pickedLevel]} › ` : ""}목소리</>}
@@ -251,7 +251,7 @@ export default function MessengerVoiceSelectPage() {
         <p>정해 두면 전화가 끊김 없이 이어집니다.</p>
       </SelectScreenHeader>
 
-      <div className="flex flex-col gap-4 px-[22px] [word-break:keep-all]">
+      <div className="flex flex-col gap-4 px-[22px] [word-break:keep-all] lg:grid lg:grid-cols-2 lg:items-start">
         {/* 전이 플로우.dc.html "이 대화는 통화로 이어질 수 있어요" 배너 재사용(Banner 공용
             컴포넌트, sticky·닫기 불가 — AC-047과 동일한 상시 고지 원칙). */}
         <Banner variant="caution" sticky>

@@ -33,6 +33,15 @@ test("[G645] 판 높이 — 4개까지 화면을 나눠 채우고 5개부터 92p
   assert.ok(panelMinHeight(12) >= 96 - 4 && panelMinHeight(12) >= 48 * 1.9);
 });
 
+test("[G645] 넓은 화면에서만 나란히 — 1024px부터 이동 판 2열 · 난이도 3열 · 그보다 좁으면 한 줄 쌓기", () => {
+  const panel = readFileSync("src/components/ui/PanelList.tsx", "utf8");
+  assert.match(panel, /`flex flex-col lg:grid [^`]*\$\{mode === "choose" \? "lg:grid-cols-3" : "lg:grid-cols-2"\}/);
+  assert.ok(!/(?<!lg:)grid-cols-/.test(panel), "휴대폰 폭에도 여러 열이 적용된다");
+  for (const page of ["page", "experience-select/page", "voice/page", "voice/ScenarioListView", "messenger/page", "messenger/voice-select/page", "difficulty/page"]) {
+    assert.ok(readFileSync(`src/app/scenarios/${page}.tsx`, "utf8").includes("w-full max-w-xl flex-col bg-page lg:max-w-5xl"), page);
+  }
+});
+
 test("[G645] 큰 시계 표기 · 곡선", () => {
   assert.equal(formatClock(101), "1:41");
   assert.equal(formatClock(0), "0:00");

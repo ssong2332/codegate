@@ -58,7 +58,7 @@ export default function ScenarioPanelGroups({
                 </span>
               </span>
             </h2>
-            <PanelList items={group.items} startIndex={startIndex} fill={false} onSelect={onSelect} />
+            <PanelList items={group.items} startIndex={startIndex} fill={false} onSelect={onSelect} className="lg:pt-4" />
           </section>
         );
       })}

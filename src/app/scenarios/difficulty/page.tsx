@@ -435,7 +435,7 @@ export default function DifficultySelectPage() {
   return (
     // 실기 신고(2026-10-21) — `w-full`: body가 flex 열이라 `mx-auto`만 있으면 폭이 내용 길이를 따라간다. 난이도와
     // 펼침 블록(고급 고지 · 내 정보)에 상관없이 max-w 안에서 늘 같은 폭이 되게 고정한다(스크롤바 폭은 globals.css).
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
       {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 텍스트로 안내한다. */}
       <SelectScreenHeader
         step={<>{typeLabel} › {modeLabel} › {scenario.title} › 난이도</>}
@@ -634,7 +634,7 @@ export default function DifficultySelectPage() {
             data-family-address
             role="radiogroup"
             aria-label={FAMILY_ADDRESS_LABEL}
-            className="flex shrink-0 items-center justify-between gap-3 px-[22px] pt-2"
+            className="flex shrink-0 items-center justify-between gap-3 px-[22px] pt-2 lg:justify-start lg:gap-5"
           >
             <span aria-hidden="true" className="min-w-0 text-[17px] font-bold leading-[1.35] text-ink [word-break:keep-all]">
               {FAMILY_ADDRESS_LABEL}

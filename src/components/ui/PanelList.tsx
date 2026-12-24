@@ -49,7 +49,11 @@ export default function PanelList({ items, onSelect, mode = "navigate", selected
   // 머리글 · 아래 버튼(약 360px)을 뺀 나머지를 둘이 나눠 쓰되, 긴 화면에서 판 안이 비지 않게 240px에서 멈춘다(종전 1920×1032에서 343px).
   const minHeight = mode === "choose" ? 96 : big ? `clamp(${min}px, calc(50dvh - 180px), 240px)` : min;
   return (
-    <ul className={`flex flex-col ${className}`} style={{ counterReset: "e2panel" }}>
+    // 넓은 화면(1024px~)에서는 나란히 놓는다 — 이동 판 2열 · 난이도 3열. 그보다 좁으면 종전 한 줄 쌓기 그대로.
+    <ul
+      className={`flex flex-col lg:grid lg:gap-4 lg:px-[22px] ${mode === "choose" ? "lg:grid-cols-3" : "lg:grid-cols-2"} ${className}`}
+      style={{ counterReset: "e2panel" }}
+    >
       {items.map((item, i) => (
         <li key={item.key} className="flex flex-col">
           <Panel
@@ -136,8 +140,8 @@ function Panel({
       data-panel-key={item.key}
       /* 등장 순서는 6번째에서 멈춘다(긴 목록 아래쪽 판이 늦게 나타나지 않게). */
       style={{ minHeight, ["--e2-i" as string]: Math.min(index, 6) }}
-      className={`e2-rise relative flex w-full flex-1 text-left transition-colors duration-150 focus-visible:outline-[3px] focus-visible:-outline-offset-[6px] focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-60 ${tone.surface} ${
-        mode === "choose" ? "items-center gap-4 py-4 pl-[22px] pr-[64px]" : big ? "items-center gap-4 px-[22px] py-5" : "flex-col justify-center gap-3 px-[22px] py-5"
+      className={`e2-rise relative flex w-full flex-1 text-left transition-colors duration-150 focus-visible:outline-[3px] focus-visible:-outline-offset-[6px] focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-60 lg:rounded-[12px] lg:border lg:border-panel-line lg:hover:border-brand ${tone.surface} ${
+        mode === "choose" ? "items-center gap-4 py-4 pl-[22px] pr-[64px]" : big ? "items-center gap-4 px-[22px] py-5" : "flex-col gap-3 px-[22px] py-5"
       }`}
     >
       {mode === "choose" || big ? (

@@ -126,7 +126,7 @@ export default function MessengerScenarioSelectPage() {
   }));
 
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page pb-[env(safe-area-inset-bottom)]">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl pb-[env(safe-area-inset-bottom)]">
       <PageToc sections={tocSections} className="px-[22px]" />
       {/* 단계 표시(P-12 #2, T28 패턴 재사용) — 메신저는 방식 단계가 없어 유형→체험선택→시나리오
           3단계(v1.10 D-31로 체험 선택이 앞에 추가되며 ②→③으로 밀림). */}
