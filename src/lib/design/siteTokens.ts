@@ -32,11 +32,18 @@ export const SITE_TOKENS = {
   "avatar-fg": "#C9D4DB",
   canvas: "#E9EDF2",
   // 시안 E2 판 구조(UX D-141 · §97) — 화면 가로 큰 판 · 경계 판 · 리포트 머리. 남색 계열(A)만 쓰고 채도는 낮게 둔다.
-  deep: "#0E2A50", // 짙은 남색 — 준비 화면 · 리포트 머리 · 랜딩 하단
+  deep: "#0E2A50", // 짙은 남색 — 준비 화면 · 리포트 머리
   "panel-slate": "#3D5A80", // 회청 판(흰 글자) — 밝기 교차의 세 번째 판
   "panel-sand": "#F3EAD2", // 옅은 모래 판(진한 글자) — 밝기 교차의 네 번째 판
   sand: "#E9D29A", // 모래 — 하단 CTA 판 · 종료 판 · 큰 시계 글자
   "panel-line": "#C9D3DF", // 옅은 판 경계 · 리포트 사건 행 경계(장식)
+  // 첫 화면 확정 시안(UX D-171) — 어두운 첫 화면 · 붉은 펜(수상한 말에만 — globals.css `.pen`).
+  dusk: "#101827", // 첫 화면 바탕(단색)
+  "dusk-panel": "#1B2536", // 예고편 휴대폰 안
+  "dusk-line": "#56657F", // 예고편 휴대폰 테두리 · 시작 칸 윗선(장식)
+  "dusk-sub": "#C3CCDA", // 어두운 바탕의 보조 글자
+  pen: "#C62F28", // 붉은 펜 — 밝은 바탕
+  "pen-on-dark": "#FF8D82", // 붉은 펜 — 어두운 바탕
 } as const;
 
 export type SiteToken = keyof typeof SITE_TOKENS;
@@ -50,6 +57,7 @@ const T = SITE_TOKENS;
 export function siteContrastPairs(): ContrastPair[] {
   const text = (name: string, fg: SiteToken, bg: SiteToken): ContrastPair => ({ name, fg: T[fg], bg: T[bg], kind: "text" });
   const nonText = (name: string, fg: SiteToken, bg: SiteToken): ContrastPair => ({ name, fg: T[fg], bg: T[bg], kind: "nonText" });
+  const BUBBLE = "rgba(255, 255, 255, 0.08)"; // CallTrailer 말풍선 `bg-white/8`
   return [
     text("ink/page", "ink", "page"),
     text("ink/surface", "ink", "surface"),
@@ -98,9 +106,17 @@ export function siteContrastPairs(): ContrastPair[] {
     text("surface/deep(준비 · 리포트 머리)", "surface", "deep"),
     text("brand-tint/deep(보조 글자)", "brand-tint", "deep"),
     text("sand/deep(큰 시계 · 큰 숫자)", "sand", "deep"),
-    text("sand/brand(랜딩 단계 번호)", "sand", "brand"),
+    text("sand/brand(로그인 체크)", "sand", "brand"),
     text("ink-sub/surface(시트)", "ink-sub", "surface"),
     nonText("sand(준비 막대)/deep", "sand", "deep"),
     nonText("line-strong(난이도 빈 원)/brand-tint", "line-strong", "brand-tint"),
+    // UX D-171(첫 화면) — 예고편 대사 · 붉은 펜은 실제 바탕(휴대폰 안 + 흰색 8% 말풍선)에서 잰다. `dusk-line`은 장식이라 뺀다.
+    text("surface/dusk(첫 화면 제목)", "surface", "dusk"),
+    text("dusk-sub/dusk(첫 화면 보조)", "dusk-sub", "dusk"),
+    { name: "surface/말풍선(예고편 대사)", fg: T.surface, bg: BUBBLE, base: T["dusk-panel"], kind: "text" },
+    text("dusk-sub/dusk-panel(예고편 보조)", "dusk-sub", "dusk-panel"),
+    nonText("pen/surface(붉은 펜)", "pen", "surface"),
+    nonText("pen/page(붉은 펜)", "pen", "page"),
+    { name: "pen-on-dark/말풍선(붉은 펜)", fg: T["pen-on-dark"], bg: BUBBLE, base: T["dusk-panel"], kind: "nonText" },
   ];
 }

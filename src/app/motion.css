@@ -160,33 +160,49 @@
   }
 }
 
-/* 첫 화면 긴 랜딩(상품 페이지형 시안 · 2026-12-07) — 스크롤해 들어오면 22px 아래에서 떠오른다(`Reveal.tsx`가 화면 아래 것만
-   `landing-reveal-pending`을 붙였다 뗀다). 전환(transition)만 쓰고 끝나면 transform: none이라 잔류 없음 · 순서는 `--reveal-i` × 80ms.
-   reduced-motion이면 전환 0 · 숨김 0(JS도 건너뛴다). */
-.landing-reveal {
-  transition:
-    opacity 0.56s cubic-bezier(0.32, 0.72, 0, 1),
-    transform 0.56s cubic-bezier(0.32, 0.72, 0, 1);
-  transition-delay: calc(min(var(--reveal-i, 0), 6) * 80ms);
+/* 붉은 펜 긋기(globals.css `.pen` · UX D-171) — 왼쪽에서 오른쪽으로 한 번. 바탕 상태 = 다 그어진 줄. */
+.pen-draw {
+  animation: pen-draw 0.46s cubic-bezier(0.77, 0, 0.175, 1) backwards;
 }
-
-.landing-reveal-pending {
-  opacity: 0;
-  transform: translateY(22px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-reveal {
-    transition: none;
-  }
-  .landing-reveal-pending {
-    opacity: 1;
-    transform: none;
+@keyframes pen-draw {
+  from {
+    background-size: 0% 0.4em;
   }
 }
 
-/* 첫 화면 히어로 휴대폰 예고편(`CallTrailer.tsx` · 시안 A 채택 2026-12-07). 바탕 상태 = 마지막 장면(수신 화면 숨김 · 대사 · 짚음 보임).
-   한 번만 돈다(무한 0) · transform/opacity만. 높이가 낮은 화면에서는 첫 대사를 빼 둘째 대사 · 짚음이 잘리지 않게 한다. */
+/* 첫 화면 히어로 휴대폰 예고편(`CallTrailer.tsx` · UX D-171). 바탕 상태 = 마지막 장면(수신 그림 숨김 · 대사 · 짚음 · 붉은 줄 보임).
+   한 번만 돈다(무한 0) · transform/opacity(펜 줄만 배경 크기). 짧게 두 번 흔들림 → 번호가 위로 올라가 통화 화면의 번호가 됨 → 대사 → 붉은 줄.
+   낮은 화면(≤ 740px)은 첫 대사를 빼 둘째 대사 · 짚음이 잘리지 않게 하고, 빠진 대사만큼(`--ct-skip`) 뒤 장면을 당긴다. */
+.ct-phone {
+  --ct-ry: min(18svh, 150px); /* 울릴 때 번호가 내려와 있는 거리 */
+  --ct-skip: 0s;
+  transform-origin: 50% 100%;
+  animation:
+    ct-shake 0.42s linear 0.7s,
+    ct-shake 0.42s linear 1.45s;
+}
+@keyframes ct-shake {
+  11%,
+  33% {
+    transform: rotate(-1deg);
+  }
+  22%,
+  44% {
+    transform: rotate(1deg);
+  }
+  56% {
+    transform: rotate(-0.8deg);
+  }
+  67% {
+    transform: rotate(0.8deg);
+  }
+  78% {
+    transform: rotate(-0.4deg);
+  }
+  89% {
+    transform: rotate(0.4deg);
+  }
+}
 .ct-ring {
   opacity: 0;
   visibility: hidden;
@@ -203,30 +219,34 @@
     visibility: hidden;
   }
 }
-.ct-pulse {
-  animation: ct-pulse 1.4s cubic-bezier(0.25, 0.6, 0.35, 1) 2;
+.ct-number {
+  animation: ct-number 0.56s cubic-bezier(0.32, 0.72, 0, 1) 2.55s backwards;
 }
-@keyframes ct-pulse {
+@keyframes ct-number {
   from {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  to {
-    transform: scale(1.6);
-    opacity: 0;
+    transform: translateY(var(--ct-ry)) scale(1.7);
   }
 }
 .ct-in {
   animation: ct-in 0.5s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 }
+.ct-time {
+  animation-delay: 2.9s;
+}
 .ct-line-1 {
   animation-delay: 3.1s;
 }
 .ct-line-2 {
-  animation-delay: 5.4s;
+  animation-delay: calc(5.4s - var(--ct-skip));
+}
+.ct-line-2 .pen-draw {
+  animation-delay: calc(6.6s - var(--ct-skip));
 }
 .ct-callout {
-  animation-delay: 7.6s;
+  animation-delay: calc(7.6s - var(--ct-skip));
+}
+.ct-callout .pen-draw {
+  animation-delay: calc(8.1s - var(--ct-skip));
 }
 @keyframes ct-in {
   from {
@@ -238,14 +258,19 @@
 .ct-paused * {
   animation-play-state: paused !important;
 }
-@media (max-height: 700px) {
+@media (max-height: 740px) {
+  .ct-phone {
+    --ct-skip: 2.1s;
+  }
   .ct-line-1 {
     display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .pen-draw,
+  .ct-phone,
   .ct-ring,
-  .ct-pulse,
+  .ct-number,
   .ct-in {
     animation: none;
   }

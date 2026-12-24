@@ -36,11 +36,18 @@
   --avatar-fg: #c9d4db;
   --canvas: #e9edf2; /* 데모 프레임 바깥(데스크톱 wrapper) */
   /* 시안 E2 판 구조(UX D-141 · §97) */
-  --deep: #0e2a50; /* 짙은 남색 — 준비 화면 · 리포트 머리 · 랜딩 하단 */
+  --deep: #0e2a50; /* 짙은 남색 — 준비 화면 · 리포트 머리 */
   --panel-slate: #3d5a80; /* 회청 판(흰 글자) */
   --panel-sand: #f3ead2; /* 옅은 모래 판(진한 글자) */
   --sand: #e9d29a; /* 하단 CTA 판 · 종료 판 · 큰 시계 */
   --panel-line: #c9d3df; /* 옅은 판 경계 · 리포트 행 경계(장식) */
+  /* 첫 화면 확정 시안(UX D-171) */
+  --dusk: #101827; /* 첫 화면 바탕(단색) */
+  --dusk-panel: #1b2536; /* 예고편 휴대폰 안 */
+  --dusk-line: #56657f; /* 예고편 휴대폰 테두리 · 시작 칸 윗선(장식) */
+  --dusk-sub: #c3ccda; /* 어두운 바탕의 보조 글자 */
+  --pen: #c62f28; /* 붉은 펜 — 밝은 바탕(아래 `.pen` 그림과 같은 값) */
+  --pen-on-dark: #ff8d82; /* 붉은 펜 — 어두운 바탕 */
   --background: var(--page);
   --foreground: var(--ink);
 }
@@ -77,6 +84,11 @@
   --color-panel-sand: var(--panel-sand);
   --color-sand: var(--sand);
   --color-panel-line: var(--panel-line);
+  --color-dusk: var(--dusk);
+  --color-dusk-panel: var(--dusk-panel);
+  --color-dusk-line: var(--dusk-line);
+  --color-dusk-sub: var(--dusk-sub);
+  --color-pen: var(--pen);
   /* 글꼴 — 제목 함렛 · 본문 IBM Plex Sans KR(사이트) / 훈련 화면은 Pretendard(실제 폰 서체에 가장 가까운 무료 대안). */
   --font-display: "Hahmlet", "Noto Serif KR", serif;
   --font-body: "IBM Plex Sans KR", "Pretendard Variable", Pretendard, system-ui, sans-serif;
@@ -210,6 +222,22 @@ body {
 
   .font-phone :is(h1, h2) {
     font-family: inherit;
+  }
+}
+
+/* 붉은 펜(UX D-171) — ⛔ 수상한 말에만 긋는다(장식 · 강조로 쓰지 않는다). 글자 바탕 그림이라 줄이 바뀌면 줄마다 따라 그어진다.
+   그림 안의 색은 `--pen` · `--pen-on-dark`와 같은 값이다(data URI는 변수를 못 읽는다 — landingProductPage.test.ts [LP8]이 대조).
+   그어지는 움직임은 motion.css `.pen-draw`. 글꼴마다 아래 여백이 달라 `pb-*`로 바꿀 수 있게 components 레이어에 둔다. */
+@layer components {
+  .pen {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M1 7.4C18 4.4 44 2.6 70 3.2 82 3.5 93 4.4 99 5.4 99.7 6.8 98 8 96 7.9 76 6.6 44 7.2 4 11 1.3 11.2.2 8.6 1 7.4z' fill='%23C62F28'/%3E%3C/svg%3E") 0 100% / 100% 0.4em no-repeat;
+    padding-bottom: 0.1em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .pen-on-dark {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M1 7.4C18 4.4 44 2.6 70 3.2 82 3.5 93 4.4 99 5.4 99.7 6.8 98 8 96 7.9 76 6.6 44 7.2 4 11 1.3 11.2.2 8.6 1 7.4z' fill='%23FF8D82'/%3E%3C/svg%3E");
   }
 }
 
