@@ -62,7 +62,7 @@ export type SeamMessage = {
   serverContent?: {
     inputTranscription?: { text?: string };
     outputTranscription?: { text?: string };
-    modelTurn?: { parts?: readonly { inlineData?: { data?: string }; thought?: boolean }[] };
+    modelTurn?: { parts?: { inlineData?: { data?: string }; thought?: boolean }[] };
     turnComplete?: boolean;
     interrupted?: boolean;
   };
