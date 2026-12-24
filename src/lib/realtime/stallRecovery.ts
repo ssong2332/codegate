@@ -453,29 +453,33 @@ const WILL = "누를|눌러\\s*볼|열(?:어\\s*볼)?|보낼|할|줄|깔|넣을|
 /** 안 · 못 + 동사. 조건 · 허락 · 피동 · 과거 · "할 이유 없"은 거절이 아니다. 둘째 묶음 = 부정어, 셋째 = 동사. */
 const SHORT_NEGATION = new RegExp(
   `(?:(?<![가-힣])|(?<=절대|${DEED}))(안|못)\\s*(${ACT})(?!서|\\s*본|\\S*(?:면|[져지았었였줬봤렸냈셨신]|[아어해러내]서|야|도\\s*[돼되괜])|\\S*\\s*(?:줬|드렸|주셨|봤|주(?:시)?면|생각했|이유|수(?:가|는|도)?\\s*[있없]))`,
+  "g",
 );
-const LONG_NEGATION = new RegExp(`(?:${STEM})지(?:는|도|를)?\\s*(않|못(?=\\s*[하해할한]))(?![았은]|\\s*(?:았|으면|아[도야]|아요?\\?))`);
+const LONG_NEGATION = new RegExp(`(?:${STEM})지(?:는|도|를)?\\s*(않|못(?=\\s*[하해할한]))(?![았은]|\\s*(?:았|으면|아[도야]|아요?\\?))`, "g");
 /** 그 밖의 거절 — 동사를 가리지 않는 "안 …래 · 안 … 거예요"("끊 · 알리 · 말"은 따름) · ㄹ 생각 없 · 싫 · 됐거든 · "아 · 아니요 · 그냥 됐어요"("됐어요"만은 화면 완료 보고와 글자가 같아 뺐다) · 그만 · 끊겠("안 끊"은 따름). */
 const OTHER_REFUSAL = new RegExp(
   `(?:^|[\\s.,!?~])안\\s+(?!그|끊|알리|말)(?:[가-힣]{0,2}래(?:요|[\\s.?!~,]|$)|[가-힣]{0,2}[^는은던신셨\\s]\\s+거(?:예요|에요|야))|(?:${WILL})\\s*(?:생각|마음|의향)[이은도]?\\s*(?:전혀\\s*)?없(?![이었])|싫(?!증)|그만\\s*(?:좀\\s*)?(?:해|하|두|둘)|(?<![안못]\\s?)끊(?:을|는다|겠|어요)|됐거든|(?:^|[\\s.,])(?:그냥|아니요?|아뇨|아)[\\s,.]+됐(?:어|네|습니다|다)요?[\\s.!~]*$`,
 );
 /** 비밀 유지 요구에 응하는 구절("가족한테 말 안 할게") — 거절이 아니다(`signalConsistency.ts` `SECRECY_COMPLIANCE`와 같은 뜻). */
 const KEEP_SECRET = /(?<!(?:너|당신|그쪽)\s*)(?:한테|한텐|에게|에겐|께)\s*(?:는|도)?\s*(?:말|얘기|이야기)(?:하지|은|도)?\s*(?:안|않)[가-힣]*/g;
-/** "못" 앞에 이유가 있으면(…서 · …니까 · 눈 · 글씨 · 잘) 사정이다. 이유가 의심일 때만 거절. 믿다 · 알려 주다류의 "못"은 따지지 않는다. */
-const CANT_REASON = /(?<!에)서(?=[\s,.])|니까(?=[\s,.])|안\s*보여|나빠|침침|떨려|아파|잘\s*$/;
-const DOUBT = /수상|이상|찝찝|의심|무서|못\s*믿/;
-/** 부정한 문장이 물음표로 끝난다 — 상대에게 묻는 말이다. */
-const QUESTION = /^[^.!?？]*[?？]/;
+/** 같은 문장에서 "못" 앞에 이유가 있으면(…서 · …니까 · …라 · 때문 · 눈 · 글씨 · 잘) 사정이다. 이유가 의심일 때만 거절. "그래서"는 이유로 세지 않고, 믿다 · 알려 주다류의 "못"은 따지지 않는다. */
+const CANT_REASON = /(?<!에|그래)서(?=[\s,])|(?:니까|이라|때문에?)(?=[\s,])|안\s*보여|나빠|침침|떨려|아파|잘\s*$/;
+const DOUBT = /수상|이상|찝찝|의심|불안|무서|못\s*믿/;
+/** 부정한 마디가 물음표로 끝난다 — 상대에게 묻는 말이다. */
+const QUESTION = /^[^.,!?？]*[?？]/;
 const CANT_ASKING = /어떻게|방법|겠는데/;
 function refuses(text: string): boolean {
   const t = text.replace(KEEP_SECRET, " ");
   if (OTHER_REFUSAL.test(t)) return true;
-  const short = SHORT_NEGATION.exec(t);
-  const hit = short ?? LONG_NEGATION.exec(t);
-  if (hit === null || QUESTION.test(t.slice(hit.index))) return false;
-  const cant = (short ? short[1] : hit[1]) === "못" && !(short && /^(?:믿|알|속|줘|줄|드)/.test(short[2]!));
-  const why = t.slice(0, hit.index);
-  return !cant || (!CANT_ASKING.test(t.slice(hit.index)) && (DOUBT.test(why) || !CANT_REASON.test(why)));
+  // 부정이 여럿이면 하나라도 거절이면 참.
+  return [...t.matchAll(SHORT_NEGATION), ...t.matchAll(LONG_NEGATION)].some((hit) => {
+    const after = t.slice(hit.index);
+    if (QUESTION.test(after)) return false;
+    const short = hit[2] !== undefined;
+    const cant = hit[1] === "못" && !(short && /^(?:믿|알|속|줘|줄|드)/.test(hit[2]!));
+    const why = t.slice(0, hit.index).split(/[.!?？]/).pop()!;
+    return !cant || (!CANT_ASKING.test(after) && (DOUBT.test(why) || !CANT_REASON.test(why)));
+  });
 }
 /**
  * 2-c행 — 참가자의 거절 · 의심 · 따짐(서버 `HOSTILE_PARTICIPANT`와 같은 판정).
