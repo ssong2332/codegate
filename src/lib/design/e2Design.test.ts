@@ -37,6 +37,9 @@ test("[G645] 넓은 화면에서만 나란히 — 1024px부터 이동 판 2열 �
   const panel = readFileSync("src/components/ui/PanelList.tsx", "utf8");
   assert.match(panel, /`flex flex-col lg:grid [^`]*\$\{mode === "choose" \? "lg:grid-cols-3" : "lg:grid-cols-2"\}/);
   assert.ok(!/(?<!lg:)grid-cols-/.test(panel), "휴대폰 폭에도 여러 열이 적용된다");
+  // 큰 판은 나란히 놓이면 내용 높이만(휴대폰의 채움 높이는 inline minHeight 그대로) · 유형 화면의 수법 줄도 넓은 화면에서만 보인다.
+  assert.match(panel, /big \? "[^"]*lg:min-h-0! /);
+  assert.match(readFileSync("src/app/scenarios/page.tsx", "utf8"), /className="mt-3 hidden [^"]*lg:block"/);
   for (const page of ["page", "experience-select/page", "voice/page", "voice/ScenarioListView", "messenger/page", "messenger/voice-select/page", "difficulty/page"]) {
     assert.ok(readFileSync(`src/app/scenarios/${page}.tsx`, "utf8").includes("w-full max-w-xl flex-col bg-page lg:max-w-5xl"), page);
   }
