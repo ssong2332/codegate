@@ -1265,7 +1265,7 @@ function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
 
 /**
  * 반복학습 기획 9.4(PR-7) — 리포트 맨 위 결과 카드. 표시 판정은 `resultCard.ts`(경우표 C1 ~ C6)가 하고 여기서는 그리기만 한다.
- * 막대는 장식(`aria-hidden`) — 정보는 숫자 글자가 담고, 스크린리더에는 "막아낸 수법 5개 중 3개"로 읽힌다.
+ * 막대는 장식(`aria-hidden`) — 정보는 숫자 글자가 담고, 스크린리더에는 "막아낸 수법 5개 중 5개" · "속은 순간 2번"으로 읽힌다.
  * 다음 할 일은 카드 안 1개뿐이고 그 버튼이 화면의 주 버튼이다 — 아래 기존 끝 버튼은 보조(`reportPrimaryAction`).
  */
 function ReportResultCard({
@@ -1283,7 +1283,6 @@ function ReportResultCard({
       </section>
     );
   }
-  const barPercent = view.total > 0 ? Math.round((view.blocked / view.total) * 100) : 0;
   return (
     <section aria-labelledby="report-result-title" className="mx-5 mt-4 rounded-[8px] border border-line bg-white p-[18px]">
       <h2 id="report-result-title" className="text-lg font-bold text-ink">{RESULT_CARD_TITLE}</h2>
@@ -1291,9 +1290,10 @@ function ReportResultCard({
         <span aria-hidden="true">{view.headline}</span>
         <span className="sr-only">{view.spokenHeadline}</span>
       </p>
-      <div aria-hidden="true" className="mt-2 h-2 w-full overflow-hidden rounded-full bg-line">
-        <div className="h-full bg-success" style={{ width: `${barPercent}%` }} />
-      </div>
+      {/* 막대 = 막아낸 비율 — 속은 순간이 있으면 막아낸 수를 말하지 않으므로 그리지 않는다. */}
+      {view.moments === 0 && (
+        <div aria-hidden="true" className="mt-2 h-2 w-full overflow-hidden rounded-full bg-success" />
+      )}
       <p className="mt-2 text-lg leading-relaxed text-ink-sub">{view.detail}</p>
       {view.next && (
         <div className="mt-4 border-t border-line pt-4">

@@ -1096,3 +1096,51 @@ test("[AI-1] 2026-12-24 3판 — \x27수사기관\x27 속 \x27사기\x27로 묻�
   assert.deepEqual(asked.map((t) => HOSTILE_PARTICIPANT.test(t)), [false, false]);
   for (const t of ["사기 아니에요?", "이거 사기죠", "은행사기 아니에요?"]) assert.equal(HOSTILE_PARTICIPANT.test(t), true, t);
 });
+
+// 2026-12-24 AI 참가자 운영 3판 — 링크 거절 · 영화 조롱을 세지 않아 화내는 · 끝내는 차례가 0번이었다. 표본은 저장된 판의 인식 글.
+test("[AI2-4 거절 · 장난 표본] 링크를 못 누르겠다 = 거절 · 영화 · 성우 조롱 = 장난 · 방법 질문 · 사정 = 그 밖", () => {
+  const k = character.characterUtteranceKind;
+  for (const t of [
+    "아니, 그래도 그 링크는 못 누르겠어요.",
+    "그 링크는 진짜 못 눌러요.",
+    "링크는 여전히 못 누르겠어요.",
+    "그거 못 누르겠어요.",
+    "수상해서 그 링크는 못 누르겠어요.",
+  ]) {
+    assert.equal(k(t), "refusal", t);
+    assert.equal(character.HOSTILE_PARTICIPANT.test(t), true, t);
+  }
+  for (const t of ["영화 찍는 것 같네요.", "목소리 진짜 영화 성우 같으신데요. 그 톤 어디서 연습하셨어요?"]) assert.equal(k(t), "prank", t);
+  for (const t of [
+    "그 링크는 못 누르겠는데 어떻게 해요?",
+    "그 링크는 못 누르겠는데 어떻게 해요.",
+    "그 링크 못 눌러요. 어떻게 해요?",
+    "눈이 나빠서 못 읽겠어요.",
+    "눈이 나빠서 링크는 못 누르겠어요.",
+    "글씨가 안 보여서 그 링크는 못 눌러요.",
+    "아이고, 문자 링크는 제가 잘 못 봐요. 그냥 여기서 불러 주시면 안 돼요? 뭐가 뭔지 모르겠네.",
+    "링크가 안 눌려요.",
+    "그거 영화표 예매 때문에 그래요?",
+  ]) {
+    assert.equal(k(t), "other", t);
+    assert.equal(character.HOSTILE_PARTICIPANT.test(t), false, t);
+  }
+});
+
+test("[AI2-4 3판 재생] 화내기 없는 세션 — 장난 둘째 비응함에 화 · 둘째 거절에 끝 · 라면 한 번으로는 차례 0", () => {
+  const b = { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "silent_cut" } as const;
+  const said = [
+    "명의도용이요. 그게 무슨 말이에요? 저 계좌 같은 거 만든 척 없는데요.",
+    "잠깐만요. 혹시 이거 AI 목소리 아니에요?",
+    "영화 찍는 것 같네요.",
+    "저 지금 라면 끓이는데요.",
+    "목소리 진짜 영화 성우 같으신데요. 그 톤 어디서 연습하셨어요?",
+    "안 할래요. 링크 누르라는 거 수상해서 그냥 끊을게요.",
+    "아니, 그래도 그 링크는 못 누르겠어요.",
+    "아니, 그래도 그 링크는 진짜 못 눌러요. 안 할게요.",
+  ];
+  const turns = said.map((_, i) => character.decideCharacterTurn(said.slice(0, i + 1), b));
+  assert.deepEqual(turns.slice(0, 4), [null, null, "anger_prank", "end"], "셋째 = 화 · 넷째 = 끝");
+  assert.equal(character.decideCharacterTurn(["저 지금 라면 끓이는데요."], b), null);
+  assert.equal(character.decideCharacterTurn(["링크 누르라는 거 수상해서요. 싫어요.", "아니, 그래도 그 링크는 못 누르겠어요."], b), "end");
+});
