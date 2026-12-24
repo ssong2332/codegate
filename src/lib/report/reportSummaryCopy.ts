@@ -29,7 +29,7 @@ export function deceivedSummaryTitle(tactic: string | null | undefined): string 
 
 /** A5 — 조언에서 고를 문장이 없을 때 쓰는 행동 문장. */
 export const NEXT_ACTION_FALLBACK =
-  "모르는 전화나 메시지가 돈이나 개인정보를 요구하면, 대답하지 말고 끊은 뒤 내가 알고 있는 번호로 직접 확인하세요.";
+  "모르는 전화나 메시지가 돈이나 개인정보를 요구하면, 대답하지 말고 대화를 끊은 뒤 내가 알고 있는 번호로 직접 확인하세요.";
 
 /** 서버 `buildPreventionAdvice`가 맨 끝에 붙이는 마무리 문장(행동이 아니라 회고) — 시작 어구로 가린다. */
 const CLOSING_ADVICE = /^(오늘 놓쳤던 순간을 기억해 두면|이번엔 상대의 요구에 응하지 않았습니다)/;

@@ -135,7 +135,7 @@ test("[배선] 리포트는 블록을 문면 함수로만 그리고(자리: 타�
   assert.match(report, /personaBlock: readPersonaBlock\(data\.personaBlock\),/);
   const blockAt = report.indexOf("<ReportPersonaBlock block={report.personaBlock} />");
   const tacticsAt = report.indexOf('onClick={() => toggleSection("tactics")}');
-  const timelineAt = report.indexOf('aria-label="속은 시점 타임라인"');
+  const timelineAt = report.indexOf("aria-label={timelineTitle}");
   assert.ok(timelineAt > -1 && blockAt > timelineAt && tacticsAt > blockAt, `자리: 타임라인 ${timelineAt} → 블록 ${blockAt} → 수법 ${tacticsAt}`);
   assert.match(report, /const copy = resolvePersonaBlockCopy\(block\);/);
   const replay = codeOnly("../../app/report/replay/page.tsx");
