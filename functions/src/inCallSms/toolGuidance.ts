@@ -35,9 +35,9 @@ export const NATIVE_SMS_DECLINES: ReadonlyMap<string, string> = new Map([
   [SMS_DECLINE_NOT_ALLOWED, "(그 문자는 보낼 수 없다. 보냈다고 말하지 않는다. 아직 문자 이야기를 안 했으면 지금 단계의 용건 하나만 한 번 말한다.)"],
 ]);
 
-/** `createRealtimeCall`이 화면에 `nativeVoice`를 싣는 조건과 같다 — 시험 스위치 켜짐 ∧ 복제 목소리(합성) 통화 아님. */
-export function isNativeVoiceCall(session: Pick<SessionDoc, "voiceSelectionSource" | "scenarioId">): boolean {
-  if (!liveNativeVoiceTest()) return false;
+/** `createRealtimeCall`이 화면에 `nativeVoice`를 싣는 조건과 같다 — 이 변형에 시험 스위치 켜짐 ∧ 복제 목소리(합성) 통화 아님. */
+export function isNativeVoiceCall(session: Pick<SessionDoc, "voiceSelectionSource" | "scenarioId" | "flowVariantId">): boolean {
+  if (!liveNativeVoiceTest(session.flowVariantId)) return false;
   const mode = resolveEffectiveVoiceMode(session.voiceSelectionSource) ?? PUBLIC_SCENARIOS[session.scenarioId]?.voiceMode;
   return !(mode === "clone" && gsvEndpoint());
 }

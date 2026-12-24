@@ -30,7 +30,7 @@ import type { ParticipantFacts } from "../callLegs/participantFacts";
 import type { ScammerBehaviorWire } from "../scenarios/scammerCharacters";
 
 export type RealtimeCallInput = {
-  /** 복제 목소리 통화 — 시험 스위치 `LIVE_NATIVE_VOICE_TEST`를 적용하지 않는다. */
+  /** 복제 목소리 통화 — 시험 스위치 `LIVE_NATIVE_VOICE_TEST`(변형별)를 적용하지 않는다. */
   cloneCall?: boolean;
   sessionId: string;
   scenarioId: string;

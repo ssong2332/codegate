@@ -356,7 +356,7 @@ export const createRealtimeCall = onCall<
       const { speechVoiceName, speechElVoiceId, ...rest } = c; // 서버 내부 값은 응답에 싣지 않는다
       if (cloneTts && c.provider === "gemini") return { ...rest, cloneTts };
       // 시험용 — Live 자체 음성(합성 토큰 없음 = 화면이 Live 소리를 그대로 튼다 · 표식으로 합성 실패 폴백과 구분한다).
-      if (liveNativeVoiceTest()) return c.provider === "gemini" && !c.isMock ? { ...rest, nativeVoice: true as const } : rest;
+      if (liveNativeVoiceTest(session.flowVariantId)) return c.provider === "gemini" && !c.isMock ? { ...rest, nativeVoice: true as const } : rest;
       // T-TTS2 — 일반 통화(복제 아님)는 Live 자막 → Chirp 3 HD. 중계 주소 · 키가 없으면 종전 Live 음성. 토큰 봉인 실패도 종전(통화를 막지 않는다).
       const url = speechTtsUrl();
       const key = gsvKey();

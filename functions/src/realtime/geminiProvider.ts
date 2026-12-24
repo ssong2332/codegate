@@ -256,7 +256,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       relay: input.hangupRelay,
       liveAvailable: this.endCallLiveAvailable,
     };
-    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest();
+    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest(input.flowVariantId);
     const nativeBot = nativeVoice ? characterBotCall(character?.characterId, input.flowVariantId, input.callLeg?.legIndex ?? 0)?.native : undefined;
     const liveToolDeclarations = genuineLeg
       ? buildGenuineLegToolDeclarations()

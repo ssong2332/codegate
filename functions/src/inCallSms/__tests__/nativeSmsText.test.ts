@@ -38,16 +38,18 @@ test("[3.8 불변] 새 음성이 아니면 문자 도구 글 · 끊기 글이 ma
 test("[가르기] 스위치 꺼짐 = 전부 아님 · 켜짐 = 복제(합성) 통화만 아님", () => {
   const saved = { sw: process.env.LIVE_NATIVE_VOICE_TEST, gsv: process.env.GSV_ENDPOINT_URL };
   const set = (name: string, value: string | undefined) => void (value === undefined ? delete process.env[name] : (process.env[name] = value));
-  const generic = { scenarioId: "institutional-impersonation", voiceSelectionSource: undefined };
-  const clone = { scenarioId: "institutional-impersonation", voiceSelectionSource: "recorded" as const };
+  const generic = { scenarioId: "institutional-impersonation", flowVariantId: "fv-c5fj", voiceSelectionSource: undefined };
+  const clone = { scenarioId: "institutional-impersonation", flowVariantId: "fv-c5fj", voiceSelectionSource: "recorded" as const };
   try {
     set("GSV_ENDPOINT_URL", "https://gsv.example");
-    for (const off of [undefined, "", "true"]) {
+    for (const off of [undefined, "", "true", "ko-kr-csagent-8;ko-kr-techagent-7"]) {
       set("LIVE_NATIVE_VOICE_TEST", off);
       assert.equal(isNativeVoiceCall(generic), false);
       assert.equal(isNativeVoiceCall(clone), false);
     }
-    set("LIVE_NATIVE_VOICE_TEST", "ko-kr-csagent-8;ko-kr-techagent-7");
+    set("LIVE_NATIVE_VOICE_TEST", "ko-kr-csagent-8;ko-kr-techagent-7;fv-c5fj");
+    assert.equal(isNativeVoiceCall({ ...generic, flowVariantId: "fv-q7cn" }), false);
+    assert.equal(isNativeVoiceCall({ ...generic, flowVariantId: undefined }), false);
     assert.equal(isNativeVoiceCall(generic), true);
     assert.equal(isNativeVoiceCall(clone), false);
     set("GSV_ENDPOINT_URL", ""); // 합성 서비스가 없으면 그 통화도 Live 목소리(`createRealtimeCall`과 같다)
