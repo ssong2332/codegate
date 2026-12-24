@@ -250,7 +250,7 @@ function collectAllSurfaces(): Surface[] {
   // 2026-12-22 사기범 인물 봇 — 봇 문서는 그 통화의 페르소나 자리를 대신한다(하위 폴더 `scenarios/characters/`라 아래 등록부 readdir에 안 잡힌다 → 여기서 직접 스캔).
   for (const bot of SCAMMER_BOTS) {
     surfaces.push({ domain: "scammerBot", itemId: bot.characterId, field: "instruction", text: bot.instruction, profile: "scenarioContent" });
-    if (bot.nativeInstruction) surfaces.push({ domain: "scammerBot", itemId: bot.characterId, field: "nativeInstruction", text: bot.nativeInstruction, profile: "scenarioContent" });
+    if (bot.native) surfaces.push({ domain: "scammerBot", itemId: bot.characterId, field: "native", text: `${bot.native.instruction}\n${bot.native.transferSms}`, profile: "scenarioContent" });
   }
   for (const [scenarioId, items] of Object.entries(MOCK_SCREENS)) {
     for (const item of items) {
@@ -518,7 +518,7 @@ test("[T86/(b)] 검사 대상 수 — 수집기가 카탈로그 항목을 하나
     1 +
     2;
   assert.equal(byDomain.get("personaCard"), expectedPersona, "T194-b 가상 신상 카드 표면");
-  const expectedBots = SCAMMER_BOTS.length + SCAMMER_BOTS.filter((b) => b.nativeInstruction).length;
+  const expectedBots = SCAMMER_BOTS.length + SCAMMER_BOTS.filter((b) => b.native).length;
   assert.equal(byDomain.get("scammerBot"), expectedBots, "인물 봇 문서 1개씩 + 자체 음성 지시문");
   t.diagnostic(`[AC-104 G565] 가상 신상 카드 표면 after=${expectedPersona} (before=0 — 도메인 신설) · 총 표면 after=${ALL_SURFACES.length} · before=${ALL_SURFACES.length - expectedPersona}`);
   assert.equal(

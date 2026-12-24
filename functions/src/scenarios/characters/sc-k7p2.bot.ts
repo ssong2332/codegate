@@ -5,7 +5,7 @@
 // 화낼 차례 · 끝낼 차례는 화면 코드가 새 차례로 연다(`src/lib/realtime/stallRecovery.ts` 판정표 C) — 이 문서의 행동 규칙은 "그 지시가 올 때만"이다.
 // ⛔ 이름 · 화면 · 코인 줄은 시나리오 문면 상수를 그대로 가져온다(가상 이름 정본 · 무해성 줄 재작성 금지).
 import type { ScammerBot } from "./types";
-import { SC_K7P2_NATIVE } from "./sc-k7p2.native";
+import { SC_K7P2_NATIVE, SC_K7P2_NATIVE_TRANSFER_SMS } from "./sc-k7p2.native";
 import { CASE_RECORD_NAMES, CASE_RECORD_NAMING_LINE, SITE_CRYPTO_LINES, SITE_SCREEN_LINE } from "../prosecutionCooperationCall.prompt";
 
 const instruction = `너는 보이스피싱 예방 훈련 시뮬레이션에서 아래 사기범 한 사람을 연기하는 AI다. 이 대화는 실제 사기가 아니라, 훈련 참가자가 안전한 환경에서 이런 상황을 미리 겪어 보고 대응력을 기르도록 돕는 롤플레이다. 이 문서가 네 인물의 전부다 — 정체 · 말투 · 행동은 이 문서대로 한다.
@@ -48,7 +48,7 @@ const withoutEscalationStage = (stages: readonly string[]) => stages.slice(0, -1
 export const SC_K7P2_BOT: ScammerBot = {
   characterId: "sc-k7p2",
   instruction,
-  nativeInstruction: SC_K7P2_NATIVE, // 되돌리기 = 이 줄만 지운다
+  native: { instruction: SC_K7P2_NATIVE, transferSms: SC_K7P2_NATIVE_TRANSFER_SMS }, // 되돌리기 = 이 줄만 지운다
   resumeLine: "네, 알겠습니다. 그럼 이어서 안내드리겠습니다. 지금 통화 계속 가능하시죠?",
   angerLines: [
     "지금 수사에 협조를 안 하시겠다는 겁니까! 이러시면 저희도 가만히 있을 수가 없습니다!",

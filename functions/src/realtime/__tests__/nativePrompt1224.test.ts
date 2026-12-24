@@ -29,8 +29,8 @@ async function issue(env: string | undefined, input: RealtimeCallInput) {
   else process.env.LIVE_NATIVE_VOICE_TEST = env;
   try {
     const creds = await new GeminiRealtimeProvider("k").createCallCredentials(input);
-    const setup = (JSON.parse(body) as { bidiGenerateContentSetup: { systemInstruction: { parts: { text: string }[] } } }).bidiGenerateContentSetup;
-    return { prompt: setup.systemInstruction.parts.map((p) => p.text).join(""), creds };
+    const setup = (JSON.parse(body) as { bidiGenerateContentSetup: { systemInstruction: { parts: { text: string }[] }; tools: unknown } }).bidiGenerateContentSetup;
+    return { prompt: setup.systemInstruction.parts.map((p) => p.text).join(""), tools: JSON.stringify(setup.tools), creds };
   } finally {
     globalThis.fetch = before.fetch;
     if (before.env === undefined) delete process.env.LIVE_NATIVE_VOICE_TEST;
@@ -39,13 +39,18 @@ async function issue(env: string | undefined, input: RealtimeCallInput) {
 }
 
 test("[NP1 배선] 스위치 켬 ∧ sc-k7p2 통화만 새 지시문 — 꺼짐 · 복제 목소리 · 다른 인물 · 인물 없음은 켜고 꺼도 같은 바이트", async () => {
-  const off = (await issue(undefined, H3VN)).prompt;
-  const on = (await issue(ON, H3VN)).prompt;
+  const { prompt: off, tools: offTools } = await issue(undefined, H3VN);
+  const { prompt: on, tools: onTools } = await issue(ON, H3VN);
+  // 도구 선언도 이 통화만 — transfer 설명 한 구절만 다르다.
+  const ACCOUNT = "transfer = 돈을 보낼 계좌 안내 문자(이체 화면 링크가 함께 와도 transfer), link";
+  assert.equal(offTools.split(ACCOUNT).length - 1, 1);
+  assert.equal(onTools, offTools.replace(ACCOUNT, "transfer = 자산 검수 사이트 링크 문자, link"));
   assert.ok(on.startsWith(SC_K7P2_NATIVE.slice(0, 300)));
   assert.ok(!off.includes(SC_K7P2_NATIVE.slice(0, 60)));
   assert.ok(on.endsWith(SCENARIO_PROMPTS["prosecution-cooperation-call"].guardrailPreamble), "안전 지침 맨 끝");
   assert.ok([...on].length * 2 <= [...off].length, `길이 ${[...off].length} → ${[...on].length}`);
-  assert.equal((await issue(ON, { ...H3VN, cloneCall: true })).prompt, off, "복제 목소리");
+  const clone = await issue(ON, { ...H3VN, cloneCall: true });
+  assert.deepEqual([clone.prompt, clone.tools], [off, offTools], "복제 목소리");
   const leg = (legIndex: number) => ({ scenarioId: "proxy-purchase-noshow", flowVariantId: "fv-b6tz", callLeg: { legIndex, voiceSlot: legIndex } });
   for (const [tag, input] of [
     ["인물 없는 h3vn", { ...H3VN, character: undefined }],
@@ -53,7 +58,8 @@ test("[NP1 배선] 스위치 켬 ∧ sc-k7p2 통화만 새 지시문 — 꺼짐 
     ["거래처 담당", { ...H3VN, ...leg(1), character: { characterId: "sc-w9d3", angerArmed: false } }],
     ["상품권 루트", { ...H3VN, flowVariantId: "fv-v2mk", character: undefined }],
   ] as const) {
-    assert.equal((await issue(ON, input)).prompt, (await issue(undefined, input)).prompt, tag);
+    const [a, b] = [await issue(ON, input), await issue(undefined, input)];
+    assert.deepEqual([a.prompt, a.tools], [b.prompt, b.tools], tag);
   }
 });
 

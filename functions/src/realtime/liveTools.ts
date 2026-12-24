@@ -141,6 +141,13 @@ export const SEND_PREPARED_SMS_PURPOSE_DESCRIPTION =
 export const SEND_PREPARED_SMS_PURPOSE_DESCRIPTION_BEFORE_P2D =
   "보낼 안내 문자의 목적. identity = 본인확인용 인증번호 문자, transfer = 이체할 계좌 안내 문자, link = 눌러서 진행하는 링크 문자.";
 
+/** 자체 음성 통화의 인물이 transfer로 보내는 문자가 계좌 안내가 아닐 때 그 이름으로 바꾼 선언(부재 = 위 정본 그대로). */
+function sendPreparedSmsDeclaration(transferSms: string | undefined): FunctionDeclaration {
+  if (!transferSms) return SEND_PREPARED_SMS_DECLARATION;
+  const description = SEND_PREPARED_SMS_PURPOSE_DESCRIPTION.replace(/transfer = [^,]*\([^)]*\)/, () => `transfer = ${transferSms}`);
+  return { ...SEND_PREPARED_SMS_DECLARATION, parameters: { ...SEND_PREPARED_SMS_PARAMETERS, properties: { purpose: { ...SEND_PREPARED_SMS_PARAMETERS.properties.purpose, description } } } };
+}
+
 const SEND_PREPARED_SMS_PARAMETERS = {
   type: Type.OBJECT,
   properties: {
@@ -224,9 +231,10 @@ export function buildLiveToolDeclarations(
   // ⭐ 리뷰 M2 — 세션 흐름 변형. 문자 선언 0 변형은 `send_prepared_sms`를 선언하지 않는다(부재 = 종전 판정).
   flowVariantId: string | undefined,
   endCallScope: EndCallScope,
+  transferSms?: string,
 ): Tool[] {
   const declarations: FunctionDeclaration[] = [];
-  if (sessionDeclaresInCallSms(scenarioId, flowVariantId)) declarations.push(SEND_PREPARED_SMS_DECLARATION);
+  if (sessionDeclaresInCallSms(scenarioId, flowVariantId)) declarations.push(sendPreparedSmsDeclaration(transferSms));
   if (declaresOfferVerificationDesk(scenarioId, difficultyLevel, flowVariantId)) {
     declarations.push(OFFER_VERIFICATION_DESK_DECLARATION);
   }

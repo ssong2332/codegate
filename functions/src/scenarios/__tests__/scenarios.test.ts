@@ -1510,12 +1510,12 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
         }),
       });
       // 2026-12-24 자체 음성 통화 지시문(있는 봇만) — 같은 게이트를 받는다.
-      if (bot.nativeInstruction) {
+      if (bot.native) {
         out.push({
           label: `${variant.scenarioId}[${variant.level}/자체 음성 ${bot.characterId} ${key}]`,
           text: buildSystemPrompt(resolveSessionScenarioPrompt(variant.scenarioId, variantId, Number(legText), undefined, bot.characterId)!, {
             characterBot: true,
-            nativeInstruction: bot.nativeInstruction,
+            nativeInstruction: bot.native.instruction,
           }),
         });
       }

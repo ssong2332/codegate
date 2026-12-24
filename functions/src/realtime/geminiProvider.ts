@@ -256,14 +256,14 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       relay: input.hangupRelay,
       liveAvailable: this.endCallLiveAvailable,
     };
+    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest();
+    const nativeBot = nativeVoice ? characterBotCall(character?.characterId, input.flowVariantId, input.callLeg?.legIndex ?? 0)?.native : undefined;
     const liveToolDeclarations = genuineLeg
       ? buildGenuineLegToolDeclarations()
-      : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope);
+      : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope, nativeBot?.transferSms);
     const familyAddressPrompt = resolveFamilyAddressPrompt(input.scenarioId, input.familyAddress);
-    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest();
-    const nativeInstruction = nativeVoice ? characterBotCall(character?.characterId, input.flowVariantId, input.callLeg?.legIndex ?? 0)?.nativeInstruction : undefined;
     const systemPrompt = buildSystemPrompt(scenarioPrompt, {
-      ...(nativeInstruction ? { nativeInstruction } : {}),
+      ...(nativeBot ? { nativeInstruction: nativeBot.instruction } : {}),
       difficultyLevel: input.difficultyLevel,
       // ⭐ 리뷰 M2 — 도구 선언과 같은 단일 술어(변형 기준 · 변형 부재 = 종전 `hasInCallSms`).
       inCallSmsEnabled: sessionDeclaresInCallSms(input.scenarioId, input.flowVariantId),
