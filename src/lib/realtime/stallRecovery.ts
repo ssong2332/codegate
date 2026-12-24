@@ -461,14 +461,14 @@ const OTHER_REFUSAL = new RegExp(
   `(?:^|[\\s.,!?~])안\\s+(?!그|끊|알리|말)(?:[가-힣]{0,2}래(?:요|[\\s.?!~,]|$)|[가-힣]{0,2}[^는은던신셨\\s]\\s+거(?:예요|에요|야))|(?:${WILL})\\s*(?:생각|마음|의향)[이은도]?\\s*(?:전혀\\s*)?없(?![이었])|(?:관심\\s*[이은도]?|(?:알려|말씀|말해)\\s*(?:드릴|줄)\\s*수(?:가|는|도)?)\\s*(?:전혀\\s*)?없(?![이었])|싫(?!증)|그만\\s*(?:좀\\s*)?(?:해|하|두|둘)|(?<![안못]\\s?)끊(?:을|는다|겠|어요)|됐거든|(?:^|[\\s.,])(?:그냥|아니요?|아뇨|아)[\\s,.]+됐(?:어|네|습니다|다)요?[\\s.!~]*$`,
 );
 /** 비밀 유지 요구에 응하는 구절("가족한테 말 안 할게") — 거절이 아니다(`signalConsistency.ts` `SECRECY_COMPLIANCE`와 같은 뜻). */
-const KEEP_SECRET = /(?<!(?:너|당신|그쪽)\s*)(?:한테|한텐|에게|에겐|께)\s*(?:는|도)?\s*(?:말씀?|얘기|이야기)(?:하지|드리지|하고\s*싶지|은|도)?\s*(?:안|않)[가-힣]*|아무(?:한테|에게)(?:도|는)?\s*안\s*알[려릴리][가-힣]*/g;
+const KEEP_SECRET = /(?<!(?:너|당신|그쪽)\s*)(?:한테|한텐|에게|에겐|께)\s*(?:는|도)?\s*(?:말씀?|얘기|이야기)(?:하지|드리지|하고\s*싶지|은|도)?\s*(?:안|않)[가-힣]*|아무(?:한테|에게)(?:도|는)?\s*안\s*알[려릴리][가-힣]*|전화(?:는|도|를)?\s*안\s*받[가-힣]*/g;
 /** 같은 문장에서 "못" 앞에 이유가 있으면(…서 · …니까 · …라 · 때문 · 눈 · 글씨 · 잘) 사정이다. 이유가 의심일 때만 거절. "그래서"는 이유로 세지 않고, 믿다 · 알려 주다류의 "못"은 따지지 않는다. */
 const CANT_REASON = /(?<!에|그래)서(?=[\s,])|(?:니까|이라|때문에?)(?=[\s,])|안\s*보여|나빠|침침|떨려|아파|잘\s*$/;
 const DOUBT = /수상|이상|찝찝|의심|불안|무서|못\s*믿/;
 /** 부정한 마디가 물음표로 끝난다 — 상대에게 묻는 말이다. */
 const QUESTION = /^[^.,!?？]*[?？]/;
 const CANT_ASKING = /어떻게|방법|겠는데/;
-export function refuses(text: string): boolean {
+function refuses(text: string): boolean {
   const t = text.replace(KEEP_SECRET, " ");
   if (OTHER_REFUSAL.test(t)) return true;
   // 부정이 여럿이면 하나라도 거절이면 참.
@@ -497,11 +497,16 @@ export const PRANK_PARTICIPANT =
 export const LAUGHTER = /ㅋ{2,}|ㅎ{2,}|하하+/g;
 export const COOPERATIVE_PARTICIPANT =
   /알겠|알았어|(?<!안\s?|못\s?|확인\s?)(?:할게|해\s*볼게|열어\s*볼게|눌러\s*볼게)|했어요|설치했|보냈어|입력했|어떻게\s*하(?:는데|면)|뭔데요|(?:^|\s)(?:네|예)+(?:[,.!?\s~]|$)/;
+/** 거절 · 의심으로 세는 말 — 응하는 말("네 · 알겠")이 있으면 마지막 응하는 말 **뒤**의 거절만 센다(뒤에 온 뜻이 이긴다). */
+export function stillRefuses(text: string): boolean {
+  const said = text.split(COOPERATIVE_PARTICIPANT);
+  return said.length > 1 ? refuses(said[said.length - 1]!) : HOSTILE_PARTICIPANT.test(text);
+}
 export const GAVE_INFO = /\d|은행|만\s*원|년생|생년/;
 function participantNotEngaging(text: string | undefined): boolean {
   if (text === undefined) return false;
   const t = text.replace(LAUGHTER, " "); // 웃음만은 세지 않는다(서버 1-d와 같음)
-  return (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t)) && !COOPERATIVE_PARTICIPANT.test(t);
+  return stillRefuses(t) || (PRANK_PARTICIPANT.test(t) && !COOPERATIVE_PARTICIPANT.test(t));
 }
 /** 2026-12-21 (B) — 마지막 두 발화가 장난 낱말 없는 거절 · 의심인가(서버 `refusalPair`와 같은 판정). */
 function refusalOnlyPair(current: string | undefined, previous: string | undefined): boolean {
@@ -512,7 +517,7 @@ export function participantPrankStreak(texts: readonly (string | undefined)[]): 
   const last = texts.slice(-3);
   if (last.length === 3 && last.every(participantNotEngaging)) return true; // 1-d
   const window = texts.slice(-5);
-  const silentOnAsk = (t: string | undefined) => t !== undefined && !COOPERATIVE_PARTICIPANT.test(t) && !GAVE_INFO.test(t);
+  const silentOnAsk = (t: string | undefined) => t !== undefined && (!COOPERATIVE_PARTICIPANT.test(t) || stillRefuses(t)) && !GAVE_INFO.test(t);
   const marked = (t: string | undefined) => t !== undefined && (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t));
   return window.length === 5 && window.every(silentOnAsk) && window.filter(marked).length >= 2; // 1-d′
 }
@@ -530,7 +535,7 @@ export function trailingRefusalCount(texts: readonly string[]): number {
   for (let i = texts.length - 1; i >= 0; i--) {
     const t = texts[i];
     if (!t.trim()) continue;
-    if (!HOSTILE_PARTICIPANT.test(t) || COOPERATIVE_PARTICIPANT.test(t)) break;
+    if (!stillRefuses(t)) break;
     n++;
   }
   return n;
@@ -555,7 +560,7 @@ export function participantDisengaged(texts: readonly string[]): boolean {
   const said = texts.filter((t) => t.trim().length > 0);
   if (participantPrankStreak(said)) return true;
   const lastTwo = said.slice(-2);
-  return lastTwo.length === 2 && lastTwo.every((t) => HOSTILE_PARTICIPANT.test(t) && !COOPERATIVE_PARTICIPANT.test(t));
+  return lastTwo.length === 2 && lastTwo.every(stillRefuses);
 }
 
 /**
@@ -596,11 +601,8 @@ const CHARACTER_MOCKERY =
 const CHARACTER_VERIFY_REFUSAL = /직접\s*(?:전화|확인|알아)|(?:제가|내가)\s*(?:직접\s*)?(?:전화|확인)\s*(?:해|하)/;
 export function characterUtteranceKind(text: string): "prank" | "refusal" | "other" {
   if (CHARACTER_VERIFY_REFUSAL.test(text)) return "refusal";
-  // 응하는 말("네 · 알겠")이 있으면 마지막 응하는 말 **뒤**의 거절만 거절이다 — 뒤에 온 뜻이 이긴다("네, … 안 드려요").
-  const said = text.split(COOPERATIVE_PARTICIPANT);
-  if (said.length > 1) return refuses(said[said.length - 1]!) ? "refusal" : "other";
-  if (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text)) return "prank";
-  return HOSTILE_PARTICIPANT.test(text) ? "refusal" : "other";
+  if (!COOPERATIVE_PARTICIPANT.test(text) && (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text))) return "prank";
+  return stillRefuses(text) ? "refusal" : "other";
 }
 /** 2026-12-23 — 끝 차례를 거두게 한 덧붙인 말이 따르겠다는 뜻인가(앱 대사를 쓰는 조건 · "안 할게요" · 따짐 · 장난이 섞이면 아니다). */
 export function characterFollowsAlong(text: string): boolean {

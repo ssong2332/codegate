@@ -367,6 +367,7 @@ export const SCREEN_PRESSURE_SENTENCES = {
   switch: "같은 재촉을 되풀이하지 말고 급함 같은 다른 압박으로 바꿔 말하라. 앞서 쓴 문장 뼈대도 되풀이하지 마라.",
   giveUp: "여러 번 재촉해도 하지 않으니 더 진행할 수 없다고 보고 포기로 끝내라. 원하던 것을 얻었다고 끝내지는 마라.",
   // ⭐ 2026-12-04 브라우저 E2E X2 — 포기 단계에 닿았지만 상대가 지금 그 화면을 진행 중이다(클라 판정표 SW). 포기 대신 기다림.
+  // 2026-12-24 — 압박 바꾸기(SP3) 단계도 같다: 화면을 따라 하는 사람은 재촉하지 않는다.
   screenInProgress: "상대가 지금 그 화면을 진행하고 있으니 포기로 끝내지 말고, 같은 재촉을 되풀이하지 말고 짧게 기다리며 막히는 데가 있는지만 물어라.",
   // Q1(#466 실측 — 메신저 포기 대사가 먼저 끊을게 · 끝내면서 이체 요구를 남김) — 대화방 포기 끝맺음.
   // R10(#468 실측 — 메신저 설치 칩 포기 단계에서 이체 요구로 넘어감) — 이번 대답에서 끝내고 새 요구를 꺼내지 않는다.
@@ -421,7 +422,7 @@ function pressureSentences(facts: readonly ScreenFact[], userTurns: number, notY
   }
   const others = (["transfer", "form"] as const).map((kind) => screenPressureFor(kind, facts, userTurns));
   if (install === "give_up" || others.includes("give_up")) out.push(screenInProgress ? SCREEN_PRESSURE_SENTENCES.screenInProgress : giveUp);
-  else if (install === "switch" || others.includes("switch")) out.push(SCREEN_PRESSURE_SENTENCES.switch);
+  else if (install === "switch" || others.includes("switch")) out.push(screenInProgress ? SCREEN_PRESSURE_SENTENCES.screenInProgress : SCREEN_PRESSURE_SENTENCES.switch);
   const amount = latestTransferAmount(facts);
   if (amount === "less") out.push(latestTransferUncoverable(facts) ? SCREEN_PRESSURE_SENTENCES.transferLessAccepted : SCREEN_PRESSURE_SENTENCES.transferLess);
   if (amount === "more") out.push(SCREEN_PRESSURE_SENTENCES.transferMore);
