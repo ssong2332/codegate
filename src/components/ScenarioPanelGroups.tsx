@@ -112,7 +112,7 @@ export function scenarioPanelItem({
           </span>
         )}
         <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[20px] font-bold leading-[1.4]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[20px] font-bold leading-[1.4] text-ink">
             <LineIcon name="clock" size={22} />
             <span className="sr-only">소요 시간 </span>
             {duration}

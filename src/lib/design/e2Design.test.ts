@@ -13,13 +13,16 @@ const E2_COMPONENTS = ["PanelList", "DisplayTitle", "CtaPanel", "BottomSheet", "
   (n) => `src/components/ui/${n}.tsx`,
 );
 
-test("[G645] 판 색은 어두운 판 ↔ 옅은 판이 번갈아 온다(5번째부터 다시 돈다)", () => {
-  assert.deepEqual(PANEL_TONES.map((t) => t.name), ["brand", "tint", "slate", "sand"]);
-  const dark = (i: number) => panelTone(i).surface.includes("text-white");
-  for (let i = 0; i < 9; i++) assert.equal(dark(i), i % 2 === 0, `판 ${i + 1}의 밝기가 교차하지 않는다`);
-  assert.equal(panelTone(4).name, "brand");
-  // 옅은 판은 경계선이 있다(색만으로 구분 안 함).
-  for (const t of PANEL_TONES) assert.equal(t.surface.includes("border-panel-line"), !t.surface.includes("text-white"));
+test("[G645] 판 색은 옅은 남색 ↔ 옅은 모래가 번갈아 온다 · 남색으로 채운 판은 '고른 것'만 뜻한다", () => {
+  assert.deepEqual(PANEL_TONES.map((t) => t.name), ["tint", "sand"]);
+  for (let i = 0; i < 9; i++) assert.notEqual(panelTone(i).name, panelTone(i + 1).name, `판 ${i + 1}과 다음 판의 색이 같다`);
+  assert.equal(panelTone(2).name, "tint");
+  // 목록 판에는 고른 난이도 판의 바탕(`bg-brand`)이 없고, 경계선이 있다(색만으로 구분 안 함).
+  for (const t of PANEL_TONES) {
+    assert.ok(!t.surface.split(" ").includes("bg-brand"), `${t.name}: 고른 판과 같은 바탕이다`);
+    assert.ok(t.surface.includes("border-panel-line"), t.name);
+  }
+  assert.match(readFileSync("src/components/ui/PanelList.tsx", "utf8"), /selected\s*\? \{ surface: "bg-brand text-white"/);
 });
 
 test("[G645] 판 높이 — 4개까지 화면을 나눠 채우고 5개부터 92px로 쌓여 스크롤된다(최소 터치 48px의 2배 이상)", () => {

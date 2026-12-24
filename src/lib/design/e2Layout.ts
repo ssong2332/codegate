@@ -1,12 +1,13 @@
 // 시안 E2 "큰 판 한 장씩"(UX D-141 · docs/Architecture.md §97) — 판 구조의 순수 규칙(렌더 · DOM 없음 → 단위 테스트 대상).
 //
-// ⭐ 판 구분은 색만으로 하지 않는다: 밝기 교차(어두운 판 ↔ 옅은 판) + 번호 원 + 42px 아이콘 + 옅은 판 경계 1px.
+// ⭐ 판 구분은 색만으로 하지 않는다: 옅은 남색 ↔ 옅은 모래 교차 + 번호 원 + 아이콘 + 판 경계 1px.
+// ⭐ 남색으로 채운 판은 "고른 것" 하나만 뜻한다(난이도 판) — 목록 판은 전부 옅은 바탕이다.
 // ⚠️ 색 값은 여기 두지 않는다 — 토큰 이름만 쓰고 값은 `siteTokens.ts`(G630)가 원천이다.
 
-/** 판 하나의 색 조합(토큰 유틸리티 클래스). 어두운 판은 흰 글자, 옅은 판은 진한 글자 + 위 경계선. */
+/** 판 하나의 색 조합(토큰 유틸리티 클래스). 진한 글자 + 위 경계선. */
 export type PanelTone = {
-  readonly name: "brand" | "tint" | "slate" | "sand";
-  /** 바탕 · 글자 · (옅은 판이면) 위 경계 */
+  readonly name: "tint" | "sand";
+  /** 바탕 · 글자 · 위 경계 */
   readonly surface: string;
   /** 설명 글자 */
   readonly sub: string;
@@ -14,11 +15,9 @@ export type PanelTone = {
   readonly accent: string;
 };
 
-/** 밝기 교차 순서 — 남색(L≈0.42) → 옅은 남색(0.95) → 회청(0.46) → 옅은 모래(0.94). 5번째부터 다시 돈다. */
+/** 색 교차 순서 — 옅은 남색 → 옅은 모래. 3번째부터 다시 돈다. */
 export const PANEL_TONES: readonly PanelTone[] = [
-  { name: "brand", surface: "bg-brand text-white", sub: "text-brand-tint", accent: "text-white" },
   { name: "tint", surface: "bg-brand-tint text-ink border-t border-panel-line", sub: "text-ink-sub", accent: "text-brand" },
-  { name: "slate", surface: "bg-panel-slate text-white", sub: "text-brand-tint", accent: "text-white" },
   { name: "sand", surface: "bg-panel-sand text-ink border-t border-panel-line", sub: "text-ink-sub", accent: "text-brand" },
 ] as const;
 

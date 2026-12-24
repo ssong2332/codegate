@@ -109,7 +109,7 @@ function Panel({
   const number = numbered && (
     <span
       aria-hidden="true"
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-current text-[17px] font-semibold tabular-nums ${tone.accent}`}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-[17px] font-semibold tabular-nums ${mode === "navigate" ? "border-brand bg-brand text-white" : `border-current ${tone.accent}`}`}
     >
       {index + 1}
     </span>
