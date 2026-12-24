@@ -38,9 +38,20 @@ export function panelMinHeight(count: number): number {
   return 92;
 }
 
-/** 판 목록이 남는 높이를 나눠 채우는가(true) · 고정 높이로 쌓이고 스크롤되는가(false). */
+/** 판 목록이 화면 높이를 나눠 쓰는가(true — PanelList가 판 하나 240px에서 멈춘다) · 고정 높이로 쌓이고 스크롤되는가(false). */
 export function panelsFillHeight(count: number): boolean {
   return count <= 4;
+}
+
+/** 시나리오 판 표시 — 묶음 제목이 이미 말하는 표면 이름을 제목 · 유형의 괄호에서 뺀다(판 한 장에 "카카오톡"이 네 번 나왔다). 데이터는 그대로다. */
+export function withoutSurface(text: string): string {
+  return text.replace(/\((?:카카오톡|문자)\)/, "").replace(/\((?:카카오톡|문자) /, "(");
+}
+
+/** 첫 메시지 예시 — 카탈로그 첫 줄 그대로. 호칭을 고르기 전이므로 맨 앞 부름말("엄마, ")만 뺀다. */
+export function firstMessageExample(line: string, addressTerms: readonly string[] = []): string {
+  const term = addressTerms.find((t) => line.startsWith(`${t}, `));
+  return term ? line.slice(term.length + 2) : line;
 }
 
 /** 리포트 큰 시계 표기 — 초 → `m:ss`(음수 · 소수는 0 · 내림). */

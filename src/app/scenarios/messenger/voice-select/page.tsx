@@ -42,7 +42,9 @@ import {
 } from "@/lib/recording";
 import { fetchStoredVoices, type StoredVoiceSummary } from "@/lib/voices/fetchStoredVoices";
 import { scenarios, GENERIC_VOICE_ID, resolveScenarioEscalation } from "@/content/scenarios";
-import { Badge, Banner, Button, LoadingDots, LoadingHintLine, LoadingStatus } from "@/components/ui";
+import { Badge, Banner, Button, LineIcon, LoadingDots, LoadingHintLine, LoadingStatus } from "@/components/ui";
+import SelectScreenHeader from "@/components/SelectScreenHeader";
+import { DIFFICULTY_LABEL } from "@/lib/difficulty";
 import { SESSION_PREP_HINTS } from "@/lib/motion/routeMotion";
 
 type PageState = "no-scenario" | "returning-error" | "ready";
@@ -69,6 +71,8 @@ export default function MessengerVoiceSelectPage() {
   const [storedVoices, setStoredVoices] = useState<StoredVoiceSummary[]>([]);
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  // 단계 표시 전용 — 앞 화면에서 고른 난이도(마운트 때 1회).
+  const [pickedLevel] = useState(() => getSelectedDifficultyLevel());
   const [startError, setStartError] = useState<string | null>(null);
 
   // 보관 목소리 조회(Empty면 ②를 숨긴다 — §13.6 "MVP는 ①+③로 성립"). 실패해도 ①·③은 그대로
@@ -236,29 +240,25 @@ export default function MessengerVoiceSelectPage() {
   }
 
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh max-w-xl flex-col gap-6 p-6 pb-10">
-      <header className="flex flex-col gap-2 pt-2">
-        <button
-          type="button"
-          onClick={() => router.push("/scenarios/messenger")}
-          className="flex min-h-[48px] w-fit items-center gap-1 rounded-lg px-2 -ml-2 text-lg font-medium text-ink-sub hover:bg-neutral-tint"
-        >
-          <span aria-hidden="true">←</span> 뒤로
-        </button>
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page pb-10">
+      {/* 앞 선택 화면(유형 · 시나리오 · 난이도)과 같은 머리. 뒤로는 종전 목적지(시나리오 목록) 그대로. */}
+      <SelectScreenHeader
+        step={<>메신저피싱 › {scenario?.title} › {pickedLevel ? `${DIFFICULTY_LABEL[pickedLevel]} › ` : ""}목소리</>}
+        title={<>통화용 목소리를<br />정해 주세요</>}
+        onBack={() => router.push("/scenarios/messenger")}
+      >
+        {/* "통화로 이어질 수 있다"는 안내는 바로 아래 고지가 맡는다 — 같은 말을 두 번 하지 않는다. */}
+        <p>정해 두면 전화가 끊김 없이 이어집니다.</p>
+      </SelectScreenHeader>
+
+      <div className="flex flex-col gap-4 px-[22px] [word-break:keep-all]">
         {/* 전이 플로우.dc.html "이 대화는 통화로 이어질 수 있어요" 배너 재사용(Banner 공용
             컴포넌트, sticky·닫기 불가 — AC-047과 동일한 상시 고지 원칙). */}
         <Banner variant="caution" sticky>
           <span className="font-semibold text-caution">이 대화는 통화로 이어질 수 있어요.</span>{" "}
-          상대가 메시지 도중 전화를 걸어올 수 있는 시나리오예요.
+          상대가 메시지 도중 전화를 걸어올 수 있어 목소리가 필요할 수 있어요.
         </Banner>
-        <h1 className="text-2xl font-bold text-ink">통화용 목소리를 정해 주세요</h1>
-        <p className="text-lg leading-relaxed text-ink-sub">
-          이 시나리오는 통화로 이어질 수 있어 목소리가 필요할 수 있습니다. 지금 미리 정해 두면
-          나중에 끊김 없이 전화로 넘어갑니다.
-        </p>
-      </header>
 
-      <div className="flex flex-col gap-3">
         {/* "지금 1분 녹음"은 선택 후 별도 확정이 아니라 클릭 즉시 녹음 화면으로 이동하는
             단일 액션이라(D-25 기존 로직 무변경) SelectableCard(선택→별도 확정 버튼)의 상시
             "미선택" 원 어포던스를 그대로 쓰지 않고, 디자인 시스템의 카드 톤(테두리/라운드/배지)만
@@ -334,16 +334,19 @@ export default function MessengerVoiceSelectPage() {
             <Badge variant="neutral">녹음 없이 시작</Badge>
           </span>
           <span className="text-base leading-relaxed text-ink-sub">
-            본인 목소리가 아닌 기본 합성 음성입니다.
+            본인 목소리가 아닌 기본 합성 음성입니다. 고르면 바로 시작합니다.
           </span>
-          <div className="flex gap-3">
+          <div className="flex gap-2.5">
             <Button
               variant="secondary"
               type="button"
               onClick={() => void startWithVoice(GENERIC_VOICE_ID, "fallback_male")}
               disabled={starting}
             >
-              남성 음성
+              <span className="flex items-center justify-center gap-2 py-4 text-[19px]">
+                <LineIcon name="speaker" />
+                남성 음성
+              </span>
             </Button>
             <Button
               variant="secondary"
@@ -351,29 +354,32 @@ export default function MessengerVoiceSelectPage() {
               onClick={() => void startWithVoice(GENERIC_VOICE_ID, "fallback_female")}
               disabled={starting}
             >
-              여성 음성
+              <span className="flex items-center justify-center gap-2 py-4 text-[19px]">
+                <LineIcon name="speaker" />
+                여성 음성
+              </span>
             </Button>
           </div>
         </div>
-      </div>
 
-      {startError && (
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{startError}</span>
-        </p>
-      )}
-
-      {/* UX D-134 — 세션 생성(createSession)은 길게는 15초쯤 걸린다. 경과 시간에 따라 안심 문구만 덧붙인다(진행률 없음). */}
-      {starting && (
-        <div className="flex flex-col gap-1">
-          <p className="flex items-center gap-2.5 text-lg text-ink-sub" role="status">
-            <LoadingDots className="text-brand" />
-            연결하는 중
+        {startError && (
+          <p role="alert" className="flex items-center gap-2 text-lg text-danger">
+            <span aria-hidden="true">⚠</span>
+            <span>{startError}</span>
           </p>
-          <LoadingHintLine hints={SESSION_PREP_HINTS} />
-        </div>
-      )}
+        )}
+
+        {/* UX D-134 — 세션 생성(createSession)은 길게는 15초쯤 걸린다. 경과 시간에 따라 안심 문구만 덧붙인다(진행률 없음). */}
+        {starting && (
+          <div className="flex flex-col gap-1">
+            <p className="flex items-center gap-2.5 text-lg text-ink-sub" role="status">
+              <LoadingDots className="text-brand" />
+              연결하는 중
+            </p>
+            <LoadingHintLine hints={SESSION_PREP_HINTS} />
+          </div>
+        )}
+      </div>
     </main>
   );
 }

@@ -70,7 +70,7 @@ export default function ScenarioTypeSelectPage() {
           { key: "messenger", icon: "chat", title: "메신저피싱", description: "카카오톡·문자로 오는 사기", badge: lastPick("messenger") },
         ]}
       />
-      <div className="mt-auto px-5 pt-8">
+      <div className="px-5 pt-5">
         <Button type="button" variant="secondary" onClick={() => router.push("/me")}>
           내 기록 · 목소리
         </Button>

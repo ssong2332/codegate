@@ -7,11 +7,18 @@ import { readFileSync } from "node:fs";
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 
-test("[§113.1] 난이도 화면 — 호칭 칸이 있으면 그 칸을 기준으로 시트 위로 내린다 · 호칭을 골라도 다시 잰다", () => {
+test("[§113.1] 난이도 화면 — 호칭 칸은 시트 안 · 스크롤되는 설명 밖 · 시작 버튼 바로 위라 어디로 올려도 가려지지 않는다", () => {
   const src = read("src/app/scenarios/difficulty/page.tsx");
-  assert.match(src, /document\.querySelector<HTMLElement>\("\[data-family-address\]"\) \?\?\s*document\.querySelector<HTMLElement>\(`\[data-panel-key="\$\{selected\}"\]`\)/);
-  assert.match(src, /\}, \[selected, startError, familyAddress\]\);/);
-  assert.match(src, /<fieldset data-family-address /);
+  const sheet = src.slice(src.indexOf("<BottomSheet open="), src.indexOf("</BottomSheet>"));
+  const scrollArea = sheet.indexOf("overflow-y-auto");
+  const field = sheet.indexOf("data-family-address");
+  assert.ok(scrollArea >= 0 && scrollArea < field && field < sheet.indexOf("<CtaPanel"), "호칭 칸이 시트의 설명과 시작 버튼 사이에 없다");
+  // 설명 영역이 닫힌 뒤에 온다(스크롤되는 영역 안이면 시트 안에서 다시 가려진다) · 줄어들지 않는다.
+  assert.ok(sheet.indexOf("{description(selected)}") < sheet.lastIndexOf("</div>", field), "호칭 칸이 스크롤되는 설명 영역 안에 있다");
+  assert.match(sheet.slice(field), /role="radiogroup"[\s\S]*?className="flex shrink-0 /);
+  // 페이지 스크롤은 방금 고른 판만 기준으로 삼는다(시트 안 칸을 기준으로 재면 고를 때마다 페이지가 밀린다).
+  assert.match(src, /const panel = document\.querySelector<HTMLElement>\(`\[data-panel-key="\$\{selected\}"\]`\);/);
+  assert.match(src, /\}, \[selected, startError\]\);/);
 });
 
 test("[§113.2] 대화방 사진 — 기기 사진(accept image/*) · objectURL만 · 서버엔 photo 사실만 · 화면을 떠나면 revoke · 안내 문구 0", () => {

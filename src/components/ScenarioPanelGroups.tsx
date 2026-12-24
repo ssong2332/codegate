@@ -6,7 +6,7 @@
 // 미리 지목된 시나리오(실패 아카이브의 "이 시나리오 다시 훈련" · T74)는 자동 시작하지 않고 "다시 훈련" 표를 달아
 // 처음 한 번 그 판이 보이게 스크롤만 한다 — 시작은 여전히 사용자가 누른다.
 import { useEffect, type ReactNode } from "react";
-import { PanelBadge, PanelList, type LineIconName, type PanelItem } from "@/components/ui";
+import { LineIcon, PanelBadge, PanelList, type LineIconName, type PanelItem } from "@/components/ui";
 
 export type ScenarioPanelGroup = {
   /** 묶음 제목 id(목록 이동 대상) */
@@ -58,7 +58,7 @@ export default function ScenarioPanelGroups({
                 </span>
               </span>
             </h2>
-            <PanelList items={group.items} startIndex={startIndex} onSelect={onSelect} />
+            <PanelList items={group.items} startIndex={startIndex} fill={false} onSelect={onSelect} />
           </section>
         );
       })}
@@ -66,20 +66,30 @@ export default function ScenarioPanelGroups({
   );
 }
 
-/** 시나리오 판 하나 — 제목 · 표(고급 전용 · 다시 훈련) · 설명 3줄(누가 연락하는지 / 소요 시간 · 수법 / 성향). */
+/**
+ * 시나리오 판 하나 — 제목 · 표(고급 전용 · 다시 훈련) · (메신저) 첫 메시지 예시 말풍선 · 소요 시간 · 사기 유형 · 성향.
+ * 먼저 보여야 하는 것(첫 메시지 · 소요 시간)을 위에 크게 둔다. AC-002 · AC-030의 네 항목(제목 · 유형 · 소요 시간 · 성향)은 모두 남는다.
+ */
 export function scenarioPanelItem({
   id,
   icon,
   title,
   tags,
-  lines,
+  firstMessage,
+  duration,
+  fraudType,
+  trait,
 }: {
   id: string;
   icon: LineIconName;
   title: string;
   /** 제목 옆 표(글자 — 색 단독 표기 금지 P-22) */
   tags: readonly string[];
-  lines: readonly ReactNode[];
+  firstMessage?: { label: string; text: string };
+  duration: string;
+  fraudType: string;
+  /** "이 시나리오의 성향: …"(AC-067 라벨 포함) */
+  trait: string;
 }): PanelItem {
   return {
     key: id,
@@ -94,10 +104,22 @@ export function scenarioPanelItem({
         </span>
       ) : undefined,
     description: (
-      <span className="flex flex-col">
-        {lines.map((line, i) => (
-          <span key={i}>{line}</span>
-        ))}
+      <span className="flex flex-col gap-3">
+        {firstMessage && (
+          <span className="block rounded-[4px_16px_16px_16px] border border-panel-line bg-white px-4 py-3 text-ink">
+            <span className="block text-[15px] font-semibold text-ink-sub">{firstMessage.label}</span>
+            <span className="mt-0.5 line-clamp-3 text-[18px] font-medium leading-[1.5]">{firstMessage.text}</span>
+          </span>
+        )}
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[20px] font-bold leading-[1.4]">
+            <LineIcon name="clock" size={22} />
+            <span className="sr-only">소요 시간 </span>
+            {duration}
+          </span>
+          <span className="min-w-0">{fraudType}</span>
+        </span>
+        <span>{trait}</span>
       </span>
     ),
   };

@@ -107,9 +107,9 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
     router.push("/scenarios/difficulty");
   };
 
-  // 판 한 장 — 이름 · 표(고급 전용 · 다시 훈련) · 전화 오는 번호 / 소요 시간 · 수법 / 이 시나리오의 성향.
+  // 판 한 장 — 이름 · 표(고급 전용 · 다시 훈련) · 소요 시간 · 유형 · 성향.
   // T72/AC-067 — "난이도"라는 단어는 사용자가 고르는 3단계(UX-029)에만 쓰고, 여기서는 "이 시나리오의 성향"이다.
-  // 2026-10-21 시나리오 목록 검증 — "(으)로" 조사가 어색해 조사 없는 꼴("전화 오는 번호: …")을 쓴다.
+  // 발신 번호는 뺐다 — 흐름에 따라 실제로 걸려 오는 번호가 이 값과 다르다(카드사 사칭 고급 첫 통화 등).
   const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]) =>
     scenarioPanelItem({
       id: scenarioId,
@@ -120,11 +120,9 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
         ...(scenario.advancedOnly === true ? [ADVANCED_ONLY_TAG] : []),
         ...(selectedScenarioId === scenarioId ? ["다시 훈련"] : []),
       ],
-      lines: [
-        `전화 오는 번호: ${scenario.callerLabel}`,
-        `${scenario.estimatedDuration} · ${scenario.fraudType}`,
-        `${SCENARIO_TRAIT_LABEL}: ${scenario.difficulty}`,
-      ],
+      duration: scenario.estimatedDuration,
+      fraudType: scenario.fraudType,
+      trait: `${SCENARIO_TRAIT_LABEL}: ${scenario.difficulty}`,
     });
 
   const panelGroups: ScenarioPanelGroup[] = [
@@ -143,7 +141,12 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
         step={<>보이스피싱 › {MODE_LABEL[mode]} › {experienceModeHint === "send" ? "④" : "③"} 시나리오</>}
         title={<>어떤 전화를<br />받아볼까요?</>}
       >
-        <p>실제 사기가 아니라 훈련용 시뮬레이션입니다. 판을 누르면 마지막으로 난이도를 정합니다.</p>
+        <p>
+          실제 사기가 아니라 훈련용 시뮬레이션입니다.{" "}
+          {experienceModeHint === "send"
+            ? "판을 누르면 난이도를 고르고, 이어서 보낼 링크를 만듭니다."
+            : "판을 누르면 마지막으로 난이도를 정합니다."}
+        </p>
       </SelectScreenHeader>
 
       {regularEntries.length + advancedOnlyEntries.length === 0 ? (

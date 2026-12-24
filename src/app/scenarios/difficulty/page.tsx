@@ -55,7 +55,7 @@ import {
   type DifficultyLevel,
 } from "@/lib/difficulty";
 import { scenarios, GENERIC_VOICE_ID, resolveScenarioEscalation } from "@/content/scenarios";
-import { Badge, BottomSheet, BoundaryPanel, Button, CtaPanel, DisplayTitle, LoadingDots, PanelBadge, PanelList } from "@/components/ui";
+import { Badge, BottomSheet, BoundaryPanel, Button, CtaPanel, DisplayTitle, LineIcon, LoadingDots, PanelBadge, PanelList } from "@/components/ui";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import TrainingPrepScreen from "@/components/TrainingPrepScreen";
 import { ENTRY_BOARD_MS, PREP_ALL_DONE, advancePrepDone, entryBoardCopy } from "@/lib/design/e2Prep";
@@ -183,15 +183,11 @@ export default function DifficultySelectPage() {
 
   // UX D-141 (3) — 시트가 올라와 방금 고른 판을 가리면, 그 판이 시트 위로 보이게 그만큼만 내린다(시안 한계
   // "390폭에서 시트가 3번째 판을 가림" 해소). 시트 등장(320ms)이 끝난 뒤 잰다. reduced-motion이면 즉시 이동.
-  // §113.1(UX D-151 (1) · 실기 신고 7 *"가족 호칭 정할 때도 자동으로 난이도를 선택하면 스크롤이 되도록 하자"*) — 호칭을 고르는 시나리오는
-  // 기준을 판이 아니라 **호칭 칸**으로 둔다: 난이도를 고르면 다음 선택(호칭 칸)이, 호칭을 고르면 그 칸이 시트("이걸로 시작") 위로 보이게
-  // 같은 규칙으로 내린다. 그 밖 시나리오는 종전(방금 고른 판).
+  // 호칭 칸(§113.1 · UX D-151 (1))은 이제 시트 안에 있어 가려질 수 없다 — 스크롤 기준은 모든 시나리오에서 방금 고른 판이다.
   useEffect(() => {
     if (!selected) return;
     const timer = window.setTimeout(() => {
-      const panel =
-        document.querySelector<HTMLElement>("[data-family-address]") ??
-        document.querySelector<HTMLElement>(`[data-panel-key="${selected}"]`);
+      const panel = document.querySelector<HTMLElement>(`[data-panel-key="${selected}"]`);
       const sheet = document.querySelector<HTMLElement>("[data-bottom-sheet]");
       if (!panel || !sheet) return;
       const overlap = panel.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
@@ -200,8 +196,8 @@ export default function DifficultySelectPage() {
       window.scrollBy({ top: overlap + 12, behavior: reduced ? "auto" : "smooth" });
     }, 340);
     return () => window.clearTimeout(timer);
-    // 오류 줄이 붙어 시트가 커질 때도 다시 잰다. §113.1 — 호칭을 골랐을 때도 다시 잰다.
-  }, [selected, startError, familyAddress]);
+    // 오류 줄이 붙어 시트가 커질 때도 다시 잰다.
+  }, [selected, startError]);
 
   const handleSelect = (level: DifficultyLevel) => {
     setSelected(level);
@@ -384,6 +380,9 @@ export default function DifficultySelectPage() {
 
   const description = (level: DifficultyLevel) =>
     isSendMode ? DIFFICULTY_SEND_DESCRIPTION[level] : DIFFICULTY_SELF_DESCRIPTION[level];
+  // 통화로 이어지는 메신저는 다음이 훈련이 아니라 목소리 선택(UX-025)이다 — 버튼이 실제로 가는 곳을 말한다(handleStart와 같은 술어).
+  const goesToVoiceSelect = !isSendMode && resolveScenarioEscalation(scenario, selected) !== undefined;
+  const nextGuide = goesToVoiceSelect ? "'다음: 목소리 고르기'를 누르면 목소리를 고르는 화면으로 갑니다." : "'이걸로 시작'을 누르면 시작합니다.";
 
   // UX D-141 (5) — 진입 경계 판. 판을 누르면 기다리지 않고 바로 간다.
   if (entryBoardTo) {
@@ -501,7 +500,9 @@ export default function DifficultySelectPage() {
         <p aria-live="polite" className="sr-only">
           {/* 리뷰 Major — 시트는 고를 때 처음 생기므로 시트 안 문단은 첫 선택을 낭독하지 못한다. 처음부터 있는 이 영역이
               고른 난이도 · 설명 · 시작 버튼 위치를 알린다. */}
-          {selected ? `${DIFFICULTY_LABEL[selected]}을 골랐습니다. ${description(selected)} 화면 아래 '이걸로 시작'을 누르면 시작합니다. ` : ""}
+          {selected
+            ? `${DIFFICULTY_LABEL[selected]}을 골랐습니다. ${description(selected)} 화면 아래${familyAddressOptions ? `에서 ${FAMILY_ADDRESS_LABEL}을 고른 뒤` : ""} ${nextGuide} `
+            : ""}
           {selected === "advanced" ? advancedNotice : ""}
           {showBurdenNotice ? ` ${PRE_SESSION_BURDEN_NOTICE}` : ""}
         </p>
@@ -538,33 +539,6 @@ export default function DifficultySelectPage() {
               extra={<CardAccountFields value={cardAccountForm} onChange={setCardAccountForm} disabled={state === "starting"} known={personaKind === "identity"} />}
             />
           </div>
-        )}
-
-        {/* §110.5(UX D-150 (5)) — 가족 사칭 시나리오의 호칭. 두 판 중 하나(기본 선택 0 — 성별을 짐작하지 않는다). */}
-        {familyAddressOptions && selected && (
-          <fieldset data-family-address className="rounded-[8px] border-[1.5px] border-line bg-white p-4">
-            <legend className="px-1 text-[17px] font-semibold text-ink">{FAMILY_ADDRESS_LABEL}</legend>
-            <div role="radiogroup" aria-label={FAMILY_ADDRESS_LABEL} className="mt-2 grid grid-cols-2 gap-2">
-              {familyAddressOptions.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  role="radio"
-                  aria-checked={familyAddress === term}
-                  disabled={state === "starting"}
-                  onClick={() => {
-                    setFamilyAddress(term);
-                    setStartError((current) => (current === FAMILY_ADDRESS_REQUIRED_LINE ? null : current));
-                  }}
-                  className={`min-h-[52px] rounded-[8px] border-2 text-[18px] font-bold ${
-                    familyAddress === term ? "border-brand bg-brand-tint text-brand" : "border-line bg-white text-ink"
-                  }`}
-                >
-                  {term}
-                </button>
-              ))}
-            </div>
-          </fieldset>
         )}
 
         {/* 초급 사전 브리핑(D-43/AC-066) — "이 대화에서 나올 수 있는 위험 신호 미리 보기". */}
@@ -641,18 +615,55 @@ export default function DifficultySelectPage() {
       <BottomSheet open={selected !== null} placement="sticky" label="고른 난이도" className="max-h-[40dvh]">
         {selected && (
           <div className="flex min-h-0 flex-col gap-1 overflow-y-auto px-[22px] pt-4">
-            <span className="text-[15px] font-semibold text-ink-sub">고른 난이도</span>
-            <DisplayTitle as="h2" size="lg" className="text-ink">
-              {DIFFICULTY_LABEL[selected]}
-            </DisplayTitle>
+            <div className="flex items-baseline gap-2.5">
+              <DisplayTitle as="h2" size="lg" className="text-ink">
+                {DIFFICULTY_LABEL[selected]}
+              </DisplayTitle>
+              <span className="text-[15px] font-semibold text-ink-sub">고른 난이도</span>
+            </div>
             {/* 입력 중에는 접어 둔다(언마운트하지 않는다 — 다시 펼칠 때 재낭독 · 레이아웃 튐 줄이기). */}
             <p hidden={typing} className="text-[19px] leading-[1.6] text-ink [word-break:keep-all]">
               {description(selected)}
             </p>
           </div>
         )}
+        {/* §110.5(UX D-150 (5)) — 가족 사칭 시나리오의 호칭. 둘 중 하나(기본 선택 0 — 성별을 짐작하지 않는다).
+            꼭 골라야 시작되므로 버튼 바로 위 · 스크롤되는 설명 밖에 둔다 — 화면을 어디로 올려도 가려지지 않는다. */}
+        {familyAddressOptions && selected && (
+          <div
+            data-family-address
+            role="radiogroup"
+            aria-label={FAMILY_ADDRESS_LABEL}
+            className="flex shrink-0 items-center justify-between gap-3 px-[22px] pt-2"
+          >
+            <span aria-hidden="true" className="min-w-0 text-[17px] font-bold leading-[1.35] text-ink [word-break:keep-all]">
+              {FAMILY_ADDRESS_LABEL}
+            </span>
+            <div className="flex shrink-0 gap-2">
+              {familyAddressOptions.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  role="radio"
+                  aria-checked={familyAddress === term}
+                  disabled={state === "starting"}
+                  onClick={() => {
+                    setFamilyAddress(term);
+                    setStartError((current) => (current === FAMILY_ADDRESS_REQUIRED_LINE ? null : current));
+                  }}
+                  className={`flex min-h-[52px] min-w-[84px] items-center justify-center gap-1 rounded-[8px] border-2 px-2.5 text-[18px] font-bold ${
+                    familyAddress === term ? "border-brand bg-brand text-white" : "border-line-strong bg-white text-ink hover:bg-brand-tint"
+                  }`}
+                >
+                  {familyAddress === term && <LineIcon name="check" size={18} />}
+                  {term}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {startError && (
-          <p role="alert" className="flex items-center gap-2 px-[22px] pt-2 text-lg text-danger">
+          <p role="alert" className="flex shrink-0 items-center gap-2 px-[22px] pt-2 text-[17px] text-danger [word-break:keep-all]">
             <span aria-hidden="true">⚠</span>
             <span>{startError}</span>
           </p>
@@ -669,6 +680,8 @@ export default function DifficultySelectPage() {
               <LoadingDots />
               준비하는 중
             </span>
+          ) : goesToVoiceSelect ? (
+            "다음: 목소리 고르기"
           ) : (
             "이걸로 시작"
           )}

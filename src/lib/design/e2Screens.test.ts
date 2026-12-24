@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { firstMessageExample, withoutSurface } from "./e2Layout.ts";
 
 const codeOnly = (file: string) =>
   readFileSync(file, "utf8")
@@ -46,11 +47,31 @@ test("[G650] 시나리오 목록 — 판을 누르면 시나리오를 확정하�
   assert.ok(groups.includes("scrollIntoView") && !groups.includes("router"), "지목된 판은 보이게만 한다");
 });
 
+test("[G650] 메신저 판 문구 — 표면 이름 괄호를 빼고(제목 · 유형) 첫 메시지는 카탈로그 첫 줄에서 맨 앞 부름말만 뺀다", () => {
+  const card = (name: string) => {
+    const src = readFileSync(`src/content/scenarios/${name}.ts`, "utf8");
+    const field = (key: string) => src.match(new RegExp(`\\b${key}:\\s*"([^"]+)"`))?.[1] ?? "";
+    return { title: withoutSurface(field("title")), type: withoutSurface(field("fraudType")), first: src.slice(src.indexOf("deepvoiceLines")).match(/text:\s*"([^"]+)"/)?.[1] ?? "" };
+  };
+  const child = card("messengerChildImpersonationKakao");
+  assert.deepEqual([child.title, child.type], ["자녀 사칭 급전 요청", "자녀 사칭"]);
+  assert.equal(firstMessageExample(child.first, ["엄마", "아빠"]), "나야. 폰 액정 깨져서 친구 폰으로 톡 보내.");
+  assert.equal(firstMessageExample(child.first), child.first, "호칭이 없는 시나리오는 한 글자도 바꾸지 않는다");
+  const friend = card("messengerFriendLoanKakao");
+  assert.deepEqual([friend.title, friend.type], ["지인 사칭 급전 요청", "지인 사칭(급전 부탁)"]);
+  // 표면 이름이 아닌 괄호 · 낱말은 그대로 둔다.
+  const parcel = card("messengerParcelSmishingSms");
+  assert.deepEqual([parcel.title, parcel.type], ["공공기관·택배 사칭 스미싱", "공공기관·택배 사칭 문자(과태료·재배송비 링크 누르기 유도)"]);
+});
+
 test("[G651] 난이도 — choose 판 + sticky 설명 시트 + '이걸로 시작' · 고르기 전 시트(진행 버튼) 0 · 안전 고지 유지", () => {
   const code = codeOnly("src/app/scenarios/difficulty/page.tsx");
   assert.ok(code.includes('mode="choose"'));
   assert.match(code, /<BottomSheet open=\{selected !== null\} placement="sticky"/);
   assert.ok(code.includes('"이걸로 시작"'));
+  // 통화로 이어지는 메신저는 다음이 목소리 선택이다 — 버튼 말과 이동이 같은 술어를 본다.
+  assert.match(code, /goesToVoiceSelect = !isSendMode && resolveScenarioEscalation\(scenario, selected\) !== undefined/);
+  assert.ok(code.includes('"다음: 목소리 고르기"'));
   assert.ok(!code.includes("이 난이도로 시작"), "옛 버튼 문구가 남았다");
   assert.match(code, /disabled=\{!selected \|\| state === "starting" \|\| state === "difficulty-fallback"\}/);
   // 안전 고지 · 내 정보 · 미리 보기 · 대기 문구(D-134)는 그대로 있다.
