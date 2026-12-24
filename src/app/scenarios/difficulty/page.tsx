@@ -54,7 +54,7 @@ import {
   selectableDifficultyLevels,
   type DifficultyLevel,
 } from "@/lib/difficulty";
-import { scenarios, GENERIC_VOICE_ID, resolveScenarioEscalation } from "@/content/scenarios";
+import { scenarios, GENERIC_VOICE_ID, needsVoiceSelect } from "@/content/scenarios";
 import { Badge, BottomSheet, BoundaryPanel, Button, CtaPanel, DisplayTitle, LineIcon, LoadingDots, PanelBadge, PanelList } from "@/components/ui";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import TrainingPrepScreen from "@/components/TrainingPrepScreen";
@@ -143,6 +143,9 @@ export default function DifficultySelectPage() {
 
   const scenario = scenarioId ? scenarios[scenarioId] : undefined;
   const isAdvancedOnly = scenario?.advancedOnly === true;
+  // T194-a(Architecture.md §84.4.1 C-1 · UX D-124 ① · PRD AC-046 읽기 고지) — **고른 난이도까지 본** 술어 하나를 버튼 말 · 낭독 ·
+  // 이동 · 준비 화면이 함께 본다. 택배 문자는 고급만, 자녀 사칭은 본인 체험에서 가지 않는다(고른 목소리가 쓰이지 않는다).
+  const goesToVoiceSelect = !isSendMode && needsVoiceSelect(scenario, selected);
   // T191 S5(UX 계약 C-9 · D-106) — 부담 고지는 고급 고지 **바로 아래**(고급이 선택돼 있을 때만).
   const showBurdenNotice = scenario?.preSessionBurdenNotice === true && selected === "advanced";
   // §88(UX D-131 (1)) — self 모드에서만(send의 받는 분 정보는 UX-019가 받는다).
@@ -222,7 +225,7 @@ export default function DifficultySelectPage() {
     }
   }, [scenarioId, briefingOpen, briefingSignals]);
 
-  /** self·보이스 / self·메신저(비에스컬레이션)의 세션 생성 — 난이도만 추가된 기존 로직 그대로. */
+  /** self·보이스 / self·메신저(목소리 선택으로 가지 않는 것)의 세션 생성 — 난이도만 추가된 기존 로직 그대로. */
   const startSelfSession = async (
     level: DifficultyLevel,
     sid: string,
@@ -318,9 +321,7 @@ export default function DifficultySelectPage() {
         router.push(`/challenge/create?scenarioId=${encodeURIComponent(scenarioId)}`);
         return;
       }
-      // T194-a(Architecture.md §84.4.1 C-1 · UX D-124 ① · PRD AC-046 읽기 고지) — "에스컬레이션 가능"은 **고른 난이도까지 본**
-      // (시나리오 × 난이도) 술어다. 택배 문자는 고급을 고른 경우에만 UX-025로 간다(초급 · 중급은 오지 않을 통화의 목소리를 묻지 않는다).
-      if (resolveScenarioEscalation(scenario, selected)) {
+      if (goesToVoiceSelect) {
         // (self·메신저 에스컬레이션 가능) UX-025 목소리 선택이 세션 생성을 마무리한다(D-25).
         // 난이도는 목소리 선택보다 **앞**이다(UX-024 v1.11 갱신) — 여기서 확정해 힌트로 넘긴다.
         setSelectedScenarioId(scenarioId);
@@ -380,8 +381,6 @@ export default function DifficultySelectPage() {
 
   const description = (level: DifficultyLevel) =>
     isSendMode ? DIFFICULTY_SEND_DESCRIPTION[level] : DIFFICULTY_SELF_DESCRIPTION[level];
-  // 통화로 이어지는 메신저는 다음이 훈련이 아니라 목소리 선택(UX-025)이다 — 버튼이 실제로 가는 곳을 말한다(handleStart와 같은 술어).
-  const goesToVoiceSelect = !isSendMode && resolveScenarioEscalation(scenario, selected) !== undefined;
   const nextGuide = goesToVoiceSelect ? "'다음: 목소리 고르기'를 누르면 목소리를 고르는 화면으로 갑니다." : "'이걸로 시작'을 누르면 시작합니다.";
 
   // UX D-141 (5) — 진입 경계 판. 판을 누르면 기다리지 않고 바로 간다.
@@ -415,8 +414,8 @@ export default function DifficultySelectPage() {
   }
 
   // UX D-141 (5) · D-143(§100) — 셀프 세션을 만드는 동안 준비 화면을 화면 전체에 그린다. 서버가 실제로 끝낸 준비 단계만
-  // 체크한다(경과 초 · 예상 시간 · 진행률 0 — D-134). 보내기 · 통화로 이어지는 메신저는 곧바로 다음 화면으로 가므로 그리지 않는다.
-  if (state === "starting" && !isSendMode && selected && !resolveScenarioEscalation(scenario, selected)) {
+  // 체크한다(경과 초 · 예상 시간 · 진행률 0 — D-134). 보내기 · 목소리 선택으로 가는 메신저는 곧바로 다음 화면으로 가므로 그리지 않는다.
+  if (state === "starting" && !isSendMode && selected && !goesToVoiceSelect) {
     return (
       <TrainingPrepScreen
         meta={`${typeLabel} · ${scenario.title} · ${DIFFICULTY_LABEL[selected]}`}

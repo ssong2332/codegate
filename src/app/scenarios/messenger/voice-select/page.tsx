@@ -41,7 +41,7 @@ import {
   shouldShowCloneVoiceOptions,
 } from "@/lib/recording";
 import { fetchStoredVoices, type StoredVoiceSummary } from "@/lib/voices/fetchStoredVoices";
-import { scenarios, GENERIC_VOICE_ID, resolveScenarioEscalation } from "@/content/scenarios";
+import { scenarios, GENERIC_VOICE_ID, needsVoiceSelect } from "@/content/scenarios";
 import { Badge, Banner, Button, LineIcon, LoadingDots, LoadingHintLine, LoadingStatus } from "@/components/ui";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import { DIFFICULTY_LABEL } from "@/lib/difficulty";
@@ -65,7 +65,8 @@ export default function MessengerVoiceSelectPage() {
   const [pageState, setPageState] = useState<PageState>(() => {
     // T194-a(Architecture.md §84.4.1 C-4 · UX-025 v1.38) — 진입 가드도 (시나리오 × 난이도) 술어다. 난이도는 이 화면보다 앞(UX-029)에서
     // 확정된 세션 전 힌트를 쓴다(부재 = 서버 기본값 중급과 같은 결과). 택배 초급 · 중급으로는 이 화면에 들어올 수 없다.
-    if (!scenarioId || !scenario || !resolveScenarioEscalation(scenario, getSelectedDifficultyLevel())) return "no-scenario";
+    // 자녀 사칭은 복제 선택지가 보일 때만(본인 체험이면 난이도 화면이 바로 시작한다 · 녹음 복귀 흐름은 send라 그대로).
+    if (!scenarioId || !scenario || !needsVoiceSelect(scenario, getSelectedDifficultyLevel(), showCloneOptions)) return "no-scenario";
     return "ready";
   });
   const [storedVoices, setStoredVoices] = useState<StoredVoiceSummary[]>([]);

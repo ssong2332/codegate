@@ -69,9 +69,8 @@ test("[G651] 난이도 — choose 판 + sticky 설명 시트 + '이걸로 시작
   assert.ok(code.includes('mode="choose"'));
   assert.match(code, /<BottomSheet open=\{selected !== null\} placement="sticky"/);
   assert.ok(code.includes('"이걸로 시작"'));
-  // 통화로 이어지는 메신저는 다음이 목소리 선택이다 — 버튼 말과 이동이 같은 술어를 본다.
-  assert.match(code, /goesToVoiceSelect = !isSendMode && resolveScenarioEscalation\(scenario, selected\) !== undefined/);
-  assert.ok(code.includes('"다음: 목소리 고르기"'));
+  // 다음이 목소리 선택이면 버튼이 그렇게 말한다 — 이동과 같은 값(배선 · 표는 escalation.test.ts).
+  assert.match(code, /goesToVoiceSelect \? \(\s*"다음: 목소리 고르기"/);
   assert.ok(!code.includes("이 난이도로 시작"), "옛 버튼 문구가 남았다");
   assert.match(code, /disabled=\{!selected \|\| state === "starting" \|\| state === "difficulty-fallback"\}/);
   // 안전 고지 · 내 정보 · 미리 보기 · 대기 문구(D-134)는 그대로 있다.
