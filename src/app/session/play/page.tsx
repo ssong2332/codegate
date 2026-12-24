@@ -3553,7 +3553,8 @@ export default function SessionCallPage() {
     // T190-3(UX-014 v1.33 (8) Responsive · W-D) — 최대폭 430px 가운데 정렬, 바깥은 `call.bg`보다 한 단계 어두운 단색.
     <main
       className="font-phone flex min-h-dvh flex-col text-[var(--call-fg)]"
-      data-call-motion={callTokens.layout}
+      // 보이스톡 통화에는 달지 않는다 — 전화 앱 움직임이 빠지고 종전처럼 바로 바뀐다(`globals.css`).
+      data-call-motion={voiceTalkCall ? undefined : callTokens.layout}
       style={{ backgroundColor: callTokens.outerBg, ...callShellVars }}
     >
       {/* 실시간 speech-to-speech 세션 — 서버가 자격증명을 준 경우에만 마운트된다(지연 로딩).
@@ -4387,7 +4388,7 @@ export default function SessionCallPage() {
                채널만) · 빈 칸. 동작 없는 버튼을 채워 넣지 않는다 — 빈 칸은 자리만 차지한다(초점 대상 0).
                스크린리더 순서 = 1행 왼→오 · 2행 왼→오 · 종료. */
             <div
-              className={`grid justify-center ${voiceTalkCall ? "" : "call-enter"} ${
+              className={`call-enter grid justify-center ${
                 callTokens.layout === "ios" ? "grid-cols-[repeat(3,76px)] gap-x-6 gap-y-5" : "grid-cols-[repeat(3,88px)] gap-x-3 gap-y-2"
               }`}
               // §89.5 ⓒ · 2026-10-21 — One UI형은 버튼 묶음을 판 위에 올린다(라이트 = 흰 판 · 어두운 = 한 단계 밝은 판).
@@ -4568,7 +4569,7 @@ export default function SessionCallPage() {
           {/* 2026-10-27 실기 신고(키패드 무반응) — 끌어올린 이 줄은 폭 전체라 아래 줄의 더 보기 · 키패드를 덮어 누름을 가로챘다.
               끌어올린 동안만 줄은 누름을 통과시키고(pointer-events-none) 종료 원만 받는다(`iosEndOverlay.test.ts`). */}
           <div
-            className={`call-compact-end ${voiceTalkCall ? "" : "call-enter"} relative flex flex-col items-center gap-1.5 ${
+            className={`call-compact-end call-enter relative flex flex-col items-center gap-1.5 ${
               iosEndLifted ? "pointer-events-none mt-[-102px]" : callTokens.layout === "ios" || oneUi9 ? "mt-5" : "mt-7"
             }`}
           >

@@ -287,7 +287,8 @@ body {
    곡선 · 길이 = 공식 기본값: iOS = 스프링 0.5초 · 튐 없음(developer.apple.com SwiftUI Spring — 아래 곡선은 그 식을 오차 1%로 맞춘 것) ·
    One UI = [0.22, 0.25, 0, 1] · 100~500ms(developer.samsung.com/one-ui/motion/basic). 어디서 나타나는지(from) = iOS는 유리 버튼이 제자리에서
    커짐(WWDC25 219) · One UI는 아래에서 올라옴(One UI 디자인 가이드 다이얼로그). 전화 앱만의 수치는 공개돼 있지 않아 거리 · 배율은 추정이다.
-   통화 중에는 transform · opacity만 움직인다(오디오와 같은 메인 스레드). */
+   등장 · 전환은 transform · opacity만 쓴다(오디오와 같은 메인 스레드). 누르는 동안의 밝아짐만 그림자 색이다.
+   이 속성이 없는 화면(보이스톡 통화)에서는 값이 비어 등장 움직임이 꺼지고 눌림은 종전 0.95배다. */
 [data-call-motion="ios"] {
   --call-dur: 0.55s;
   --call-ease: cubic-bezier(0.24, 0.2, 0.16, 1);
@@ -334,21 +335,20 @@ body {
   animation: call-sheet-enter var(--call-dur) var(--call-ease);
 }
 
-.call-fade-in {
+[data-call-motion] .call-fade-in {
   animation: call-fade-in 0.3s linear;
 }
 
 /* 버튼 눌림 — 누르는 순간은 짧게(즉각 반응), 놓으면 기기 곡선으로 돌아온다. iOS형 = 커지며 밝아짐 · One UI형 = 살짝 줄어듦. */
 .call-press {
   transition:
-    scale var(--call-dur) var(--call-ease),
+    scale var(--call-dur, 0.15s) var(--call-ease, ease-out),
     background-color 0.2s linear,
-    color 0.2s linear,
-    box-shadow 0.2s linear;
+    color 0.2s linear;
 }
 
 .call-press:active {
-  scale: var(--call-press-scale);
+  scale: var(--call-press-scale, 0.95);
   box-shadow: inset 0 0 0 60px rgba(255, 255, 255, 0.18);
   transition-duration: 0.1s;
 }
@@ -384,7 +384,7 @@ body {
   .call-ring-enter,
   .call-enter,
   .call-sheet-enter,
-  .call-fade-in,
+  [data-call-motion] .call-fade-in,
   .call-slide-text {
     animation: none;
   }
