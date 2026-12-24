@@ -653,8 +653,17 @@ test("[끝을 막지 않는다] goal · 자금 소진 · 판정표가 따르는 
   const g = h3vnCancelled();
   turn(g, "네, 안 할게요.");
   assert.equal(g.gate.declinesGiveUp("give_up", OPEN), true);
-  g.feed(input("네, 안 할래요."));
+  // 2026-12-24 — "네, 안 할게요"는 이제 판정표가 거절로 센다 → 둘째는 앱의 끝 차례가 연다.
+  const sent = g.sent.length;
+  g.feed(input("네, 안 할래요."), said("x"));
+  assert.deepEqual(g.sent.slice(sent), ["end"]);
   assert.equal(g.gate.declinesGiveUp("give_up", OPEN), false);
+  // 판정표가 여전히 못 세는 말(응하는 말 + 따짐 표지)은 둘째에 `releases`가 연다.
+  const k = h3vnCancelled();
+  turn(k, "네, 경찰에 신고할게요.");
+  assert.equal(k.gate.declinesGiveUp("give_up", OPEN), true);
+  k.feed(input("네, 사기 아니에요?"));
+  assert.equal(k.gate.declinesGiveUp("give_up", OPEN), false);
 });
 
 test("[섞인 거절] 판정표가 세는 거절과 못 세는 거절이 번갈아 와도 둘째 못 세는 거절에서 열린다", () => {

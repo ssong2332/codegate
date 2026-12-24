@@ -190,6 +190,7 @@ import {
   requestParticipantDisengaged,
   participantHostileStreak,
   participantPrankStreak,
+  asksSlowerSpeech,
   planConfirmResultInjection,
   planVerifyReconnectFailure,
   releaseConfirmResultOnDispatch,
@@ -1500,7 +1501,7 @@ export default function SessionCallPage() {
         setSmsError(null);
         // R1(#465) — 아직 마치지 않은 화면이 있으면 남은 문자가 없어도 다음 발화에 다시 묻는다(화면 기록 줄이 매 발화 온다).
         if (result.status === "none_pending" && !result.screenStatusInstruction) state.nonePending = true;
-        if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null) pushContextTurn(result.screenStatusInstruction, "screenStatus");
+        if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null && !asksSlowerSpeech(callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText).at(-1) ?? "")) pushContextTurn(result.screenStatusInstruction, "screenStatus");
         // 2026-12-04 판정표 CL5′ — 선언 밖 문자를 보냈다고 했다: 정정 1줄(주장 1건당 1회 · 상태 무관) 뒤 그 주장은 내린다(기다릴 문자가 없다).
         if (result.claimUndeclaredInstruction && smsClaimPendingRef.current && !smsClaimCorrectedRef.current) {
           enqueueTurnInstruction(result.claimUndeclaredInstruction, "sms", { smsNudge: true });

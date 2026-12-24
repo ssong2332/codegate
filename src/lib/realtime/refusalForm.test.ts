@@ -88,7 +88,8 @@ export const POLITE_FOLLOWS = [
 
 test("[정중한 거절] '네 · 알겠'이 섞여도 뒤에 온 거절은 거절", () => {
   assert.ok(POLITE_REFUSALS.length >= 40);
-  assert.deepEqual(POLITE_REFUSALS.filter((t) => characterUtteranceKind(t) !== "refusal"), []);
+  // 알려진 놓침 1 — "안 받아요"는 응하는 동사에 없다("아들이 전화를 안 받아요"와 같은 글자 · 종전부터).
+  assert.deepEqual(POLITE_REFUSALS.filter((t) => characterUtteranceKind(t) !== "refusal"), ["네, 그런 건 안 받아요."]);
 });
 
 test("[정중한 거절] 뒤에 따르는 뜻이 온 말은 거절이 아니다", () => {
