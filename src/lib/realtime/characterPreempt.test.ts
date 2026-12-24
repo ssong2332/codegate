@@ -7,6 +7,8 @@ import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue } from "./clientTu
 import { characterAngerLine, characterFollowsAlong, characterRefusesAgain, characterSayAngerText, nextCharacterTurn, spaceAfterSentence, type CharacterTurn, type ScammerBehavior } from "./stallRecovery.ts";
 import { saidMinor } from "./participantContext.ts";
 import * as stall from "./stallRecovery.ts";
+import { createCaptionPacer } from "./captionPacer.ts";
+import { SpeechTtsStream, takeSentenceChunk } from "./speechTts.ts";
 import { INITIAL_QUIET_CHECK_STATE, quietParticipantSilent, stepQuietCheck } from "./stallRecovery.ts";
 
 const ARMED: ScammerBehavior = { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" };
@@ -680,4 +682,55 @@ test("[배선 R4] 서버에 안 보낼 give_up = 거절 조건과 같은 예외 
   assert.ok(src.includes("heard: () => scheduledSources.size > 0,"));
   // 소리 난 끝말은 여기서 flush하지 않는다 — 먼저 내보내면 저장에서 참가자 거절보다 앞에 찍힌다. 다음 마감에 참가자 줄 → 끝말 + 다음 대답.
   assert.match(src, /keepReply: \(\) => \{\n(?:\s*\/\/[^\n]*\n)*\s*scammerToolBoundary = true;\n\s*cloneTts\?\.endTurn\(\);\n\s*\},/);
+});
+
+// 2026-12-24 자막 = 소리 — 문이 버린 글은 합성 · 자막에 닿지 않고, 전달 중 거둔 대답의 자막은 지운다(세션의 cutReply = 정지 + 거두기).
+test("[자막] 버린 앞말 0 · 거둔 끝 대답은 자막에서 지움 · 이어 간 대답만 남음", async () => {
+  const h = harness(["네, 여보세요.", "아니요. 안 할래요."], null, null, H3VN);
+  const spoken: string[] = [];
+  const shown: string[] = [];
+  const captions = createCaptionPacer({ show: (t) => shown.push(t) });
+  const stream = new SpeechTtsStream(
+    "u",
+    "t",
+    { onPcm: () => {}, onFatal: () => {}, onIdle: () => {}, guard: (t) => t, onCaption: (t) => captions.at(t, 0) },
+    takeSentenceChunk,
+    async (_u, init) => {
+      const b = JSON.parse(String(init.body)) as { text: string };
+      spoken.push(b.text);
+      return new Response(new Uint8Array(4800), { status: 200 });
+    },
+  );
+  let read = 0;
+  let cuts = 0;
+  const feed = async (...messages: PreemptMessage[]) => {
+    h.feed(...messages);
+    if (h.state.cuts > cuts) {
+      cuts = h.state.cuts;
+      stream.cancel();
+      captions.retract();
+    }
+    for (const m of h.output().slice(read)) {
+      read += 1;
+      const text = m.serverContent?.outputTranscription?.text;
+      if (text) {
+        captions.replyStarted();
+        stream.push(text);
+      }
+      if (m.serverContent?.turnComplete) stream.endTurn();
+    }
+    // 고정 대기는 부하에서 모자란다 — 합성이 비고 자막 타이머(0ms)가 돈 뒤까지.
+    while (stream.busy()) await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 10));
+  };
+  await feed(input("아뇨, 안 한다니까요."), said("본인 명의가 "), interrupted, done);
+  assert.deepEqual([spoken, shown], [[], []], "버린 앞말 = 합성 0 · 자막 0");
+  await feed(audio, said("더는 확인 안 하겠습니다."));
+  assert.deepEqual(shown, ["더는 확인 안 하겠습니다."]);
+  await feed(input(" 아니 할게요."));
+  assert.equal(shown.at(-1), "", "거둔 끝 대답");
+  await feed(said("버릴 말"), interrupted, done);
+  await feed(audio, said("네, 이어서 안내드릴게요."), done);
+  assert.equal(shown.at(-1), "네, 이어서 안내드릴게요.");
+  assert.equal(spoken.some((t) => t.includes("버릴") || t.includes("본인")), false);
 });
