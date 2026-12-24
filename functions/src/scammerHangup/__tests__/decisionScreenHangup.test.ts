@@ -320,6 +320,6 @@ test("[P1 M2 배선] deliverInCallSms — 이미 도착(P-2a)이면 거절 문�
   const src = read("inCallSms/index.ts");
   assert.ok(src.includes("alreadyDeliveredInstruction = corrected.alreadyDeliveredInstruction;"));
   assert.ok(src.includes('result.status === "already_delivered" && alreadyDeliveredInstruction !== undefined'));
-  assert.ok(src.includes("declineInstruction: withModelToolNoRepeat(decline, trigger)"));
+  assert.ok(src.includes("declineInstruction: withModelToolNoRepeat(decline, trigger, native)"));
   assert.ok(src.includes("...(alreadyDeliveredInstruction ? { alreadyDeliveredResumed: true } : {}),"));
 });

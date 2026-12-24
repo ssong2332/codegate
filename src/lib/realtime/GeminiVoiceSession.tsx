@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativePauseAt, NATIVE_AUDIO_IDLE_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_IDENTITY_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativePauseAt, NATIVE_AUDIO_IDLE_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { createSeamGate, type SeamMessage } from "./native/secondSpeech";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
@@ -1486,6 +1486,8 @@ export default function GeminiVoiceSession({
     const injectContext = (text: string, delivery: InstructionDelivery): boolean => {
       const activeSession = session;
       if (!activeSession) return false;
+      // 새 음성의 `identity` 반복 차단 문장만 바꾼다(`nativeVoice.ts`).
+      if (nativeVoice && text === LIVE_REPEAT_BREAK_TEXT.identity) text = NATIVE_IDENTITY_TEXT;
       try {
         if (agentSpeaking) noteContextWhileSpeaking(); // §135 진단
         activeSession.sendClientContent({ turns: text, turnComplete: false });

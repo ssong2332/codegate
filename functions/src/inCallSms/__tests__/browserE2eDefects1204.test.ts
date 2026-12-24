@@ -47,7 +47,7 @@ test("[E2 · D4 배선] 보류가 건너뜀 기록보다 먼저 · `custodyAnswe
   const record = index.indexOf("await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });");
   assert.ok(hold > 0 && record > hold, "보류 판정이 C6 R 건너뜀 기록보다 앞");
   assert.match(index, /legHangupAdjustments\(legVariant, session\.relay, userTurns\)\?\.turnsSinceLegStart/);
-  assert.match(index, /\? \{ status: "waiting" \}\n\s+: \{ status: "not_allowed", declineInstruction: withModelToolNoRepeat\(CUSTODY_ASK_FIRST_INSTRUCTION, trigger\) \}/);
+  assert.match(index, /\? \{ status: "waiting" \}\n\s+: \{ status: "not_allowed", declineInstruction: withModelToolNoRepeat\(CUSTODY_ASK_FIRST_INSTRUCTION, trigger, native\) \}/);
 });
 
 test("[E3 · D2 재현] B5 — 문자 금액은 요청에 실린 남은 예금 그대로: 앞 답 2천만 = 1,000만(1회 한도 · 관찰값) · 같은 초 답 500만 = 500만", () => {

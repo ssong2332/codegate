@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { createCharacterPreempt } from "../characterPreempt.ts";
+import { NATIVE_IDENTITY_TEXT } from "../nativeVoice.ts";
 import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue, type ClientTurnEvent } from "../clientTurnQueue.ts";
 import { captionMissSec, createSeamGate, isSeam, secondSpeechAction, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
 
@@ -286,6 +287,13 @@ test("[자막 누락 진단] 말소리 초 − 글자 수 ÷ 6.64 · 2초 넘으
   h.handle({ serverContent: { modelTurn: { parts: [{ inlineData: { data: pcm(3000, 3) } }] } } });
   h.handle(done);
   assert.match(h.logs.join("\n"), /cap\.miss sec:2\.[0-9] count:1/);
+});
+
+test("[설계 6-1] identity 반복 차단은 새 음성에서만 새 문장 — 맥락을 넣는 한 곳에서 바꾼다", () => {
+  const session = readFileSync(new URL("../GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.match(session, /if \(nativeVoice && text === LIVE_REPEAT_BREAK_TEXT\.identity\) text = NATIVE_IDENTITY_TEXT;/);
+  assert.match(NATIVE_IDENTITY_TEXT, /흐름의 다음 단계/);
+  assert.equal(/불이익/.test(NATIVE_IDENTITY_TEXT), false);
 });
 
 // ── 실통화 8판 재생 ──
