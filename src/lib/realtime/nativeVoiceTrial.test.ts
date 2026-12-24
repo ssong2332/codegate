@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { dropAfterFinalLine } from "../session/callEnding.ts";
 import { awaitReplySpeech, createRepeatGate, nativePauseAt } from "./nativeVoice.ts";
 
 type Msg = { toolCall?: unknown; serverContent?: { outputTranscription?: { text?: string }; modelTurn?: unknown; turnComplete?: boolean; interrupted?: boolean } };
@@ -85,9 +86,40 @@ test("[1판 1:31] 도구가 끝말보다 먼저 와도(글 +68ms) 말한 대답�
 
 test("[배선] 되풀이 문 · 말 기다리기 · 상한의 쉼 · 닫는 중 새 말 0 — 모두 nativeVoice에서만", () => {
   const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
-  assert.match(session, /if \(nativeVoice && !passedRepeatGate\.has\(message\)\)/);
+  // 문은 끝말 뒤 버리기(새 객체를 만든다)보다 앞이다.
+  assert.match(session, /if \(nativeVoice && repeatGate\.enter\(message, handleLiveMessage, markSpeaking\)\) return;\s*message = dropAfterFinalLine\(message, finalLineSpoken\);/);
+  assert.match(session, /normalized\.out\.reduce\(/);
   assert.match(session, /if \(nativeVoice\) repeatGate\.arm\(\);/);
   assert.match(session, /if \(nativeVoice\) await awaitReplySpeech\(/);
   assert.match(session, /if \(nativeVoice\) \{\s*clearTimeout\(hangupFinalTurnTimer\);\s*hangupFinalTurnTimer = setTimeout\(closeNativeAtPause, HANGUP_FINAL_TURN_CAP_MS\);/);
   assert.match(session, /hangupDrain = "draining";\s*if \(nativeVoice\) finalLineSpoken = true;/);
+});
+
+test("[상한 뒤 재진입] 끝말 뒤 버리기가 메시지를 새 객체로 바꿔도 문을 한 번만 지나고, 새 소리는 0", () => {
+  const gate = createRepeatGate<Msg>();
+  let finalLineSpoken = false;
+  const played: unknown[] = [];
+  let calls = 0;
+  // 화면 `handleLiveMessage`와 같은 순서 — 문 → 끝말 뒤 버리기 → 처리.
+  const handle = (message: Msg): void => {
+    assert.ok(++calls < 50, "재진입이 멈추지 않는다");
+    if (gate.enter(message, handle, () => {})) return;
+    const dropped = dropAfterFinalLine(message, finalLineSpoken);
+    if (dropped.serverContent?.modelTurn) played.push(dropped.serverContent.modelTurn);
+  };
+  handle(audio("before"));
+  finalLineSpoken = true; // 상한의 쉼에서 닫았다
+  handle(t(" 됩니다."));
+  handle(audio("after"));
+  handle(end);
+  assert.deepEqual(played, ["before"]);
+});
+
+test("[턴 끝 동봉] 되풀이를 버리는 중에 턴 끝과 같이 온 소리는 내보내지 않고 턴 끝만 넘긴다", () => {
+  const got = run([
+    t("사건 기록을 직접 확인해 보십시오."), 0, t("사건 기록을 직접 확인해 보십시오."),
+    { serverContent: { modelTurn: "tail", turnComplete: true } },
+  ]);
+  assert.deepEqual(got.audio, []);
+  assert.equal(run([{ serverContent: { modelTurn: "last", turnComplete: true } }]).audio.length, 1);
 });

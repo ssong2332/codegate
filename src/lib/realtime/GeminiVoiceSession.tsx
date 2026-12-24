@@ -2073,21 +2073,11 @@ export default function GeminiVoiceSession({
         // 준비가 끝나는 같은 동기 구간에서 그대로 처리한다(그 뒤 메시지는 바로 처리 — 순서가 뒤바뀌지 않는다). 오프닝은 아래에서 출력 준비 ·
         // 마이크를 모두 기다린 뒤에 나가므로 첫 오디오가 출력보다 먼저 오는 일은 대개 없지만, 맥락 주입 등 예외 경로도 이 큐가 받는다.
         const repeatGate = createRepeatGate<LiveServerMessageLike>();
-        const passedRepeatGate = new WeakSet<LiveServerMessageLike>();
         const handleLiveMessage = (message: LiveServerMessageLike): void => {
         if (cancelled || transcriptFinalized) return;
+        // 자체 음성 — 되풀이 문을 먼저 지난다(붙든 조각은 판정이 난 때 순서대로 다시 들어온다). 버리기 단계보다 앞.
+        if (nativeVoice && repeatGate.enter(message, handleLiveMessage, markSpeaking)) return;
         message = dropAfterFinalLine(message, finalLineSpoken);
-        // 자체 음성 — 되풀이 문을 먼저 지난다(붙든 조각은 판정이 난 때 순서대로 다시 들어온다).
-        if (nativeVoice && !passedRepeatGate.has(message)) {
-          const released = repeatGate.pass(message);
-          // 붙들거나 버리는 동안에도 상대는 말하는 중이다 — 마이크 게이트를 열지 않는다.
-          if (released.length === 0 && message.serverContent?.modelTurn) markSpeaking();
-          for (const passed of released) {
-            passedRepeatGate.add(passed);
-            handleLiveMessage(passed);
-          }
-          return;
-        }
 
         // ⭐ §59.10 커밋 A + reviewer Critical #1 수정(G383/G385/G386/G390) — 도구가 실제로
         // 선언되는 세션(SMS 카탈로그 보유 시나리오 대부분 · 확인 무력화 카탈로그 보유 6종의
@@ -2368,7 +2358,7 @@ export default function GeminiVoiceSession({
             nextPlayTime = startAt + buffer.duration;
             if (nativeVoice) {
               lastNativeAudioAt = performance.now();
-              const rms = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+              const rms = Math.sqrt(normalized.out.reduce((sum, v) => sum + v * v, 0) / samples.length);
               nativePauses = [...nativePauses.filter((c) => c.end > outputContext!.currentTime - 1), { at: startAt, end: nextPlayTime, rms }];
             }
             scheduledSources.add(source);

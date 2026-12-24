@@ -166,6 +166,7 @@ export function createRepeatGate<M extends GateMessage>() {
   let dropping = false;
   let held: M[] = [];
   let heldText = "";
+  const released = new WeakSet<M>();
   const said = () => (reply.match(SENTENCE) ?? []).map(letters).filter((s) => s.length >= REPEAT_MIN_LETTERS);
   const flush = (): M[] => {
     const out = held;
@@ -176,6 +177,11 @@ export function createRepeatGate<M extends GateMessage>() {
   };
   const pass = (message: M): M[] => {
     const sc = message.serverContent;
+    // 붙들거나 버리는 중에 턴 끝과 같이 온 글 · 소리는 먼저 따로 판정한다.
+    if (sc?.turnComplete && (sc.modelTurn || sc.outputTranscription) && (dropping || held.length > 0)) {
+      const { turnComplete, ...body } = sc;
+      return [...pass({ ...message, serverContent: body }), ...pass({ ...message, serverContent: { turnComplete } })];
+    }
     if (sc?.turnComplete || sc?.interrupted) {
       // 끝까지 안 온 되풀이는 내보낸다(마침표만 빠진 같은 문장은 버린다) · 끼어들면 버린다.
       const tail = sc.interrupted || said().includes(letters(heldText)) ? [] : flush();
@@ -218,6 +224,21 @@ export function createRepeatGate<M extends GateMessage>() {
       armed = true;
     },
     pass,
+    /**
+     * 화면의 메시지 입구 — 통과한 것만 `handle`로 다시 넣는다. `true` = 여기서 끝(호출부는 돌아간다).
+     * ⚠️ 호출부는 메시지를 새 객체로 바꾸는 단계(`dropAfterFinalLine`)보다 **먼저** 불러야 한다(아니면 재진입이 안 멈춘다).
+     */
+    enter(message: M, handle: (passed: M) => void, onHeld: () => void): boolean {
+      if (released.has(message)) return false;
+      const out = pass(message);
+      // 붙들거나 버리는 동안에도 상대는 말하는 중이다.
+      if (out.length === 0 && message.serverContent?.modelTurn) onHeld();
+      for (const passed of out) {
+        released.add(passed);
+        handle(passed);
+      }
+      return true;
+    },
   };
 }
 
