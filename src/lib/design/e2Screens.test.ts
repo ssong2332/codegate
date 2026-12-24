@@ -40,11 +40,14 @@ test("[G650] 시나리오 목록 — 판을 누르면 시나리오를 확정하�
     const handler = code.slice(code.indexOf("const handleSelectScenario"), code.indexOf("const toItem"));
     assert.match(handler, /router\.push\("\/scenarios\/difficulty"\)/, `${file}: 판 탭이 난이도로 가지 않는다`);
     assert.ok(!code.includes("다음 — 난이도 고르기"), `${file}: 옛 하단 버튼이 남았다`);
-    assert.ok(code.includes("SCENARIO_TRAIT_LABEL"), `${file}: AC-067 성향 표기가 빠졌다`);
+    assert.ok(code.includes("trait: scenario.difficulty"), `${file}: AC-067 성향 문장이 빠졌다`);
   }
   // 미리 지목(T74)은 자동 시작하지 않는다 — 스크롤만.
   const groups = codeOnly("src/components/ScenarioPanelGroups.tsx");
   assert.ok(groups.includes("scrollIntoView") && !groups.includes("router"), "지목된 판은 보이게만 한다");
+  // D-170 — 말머리는 목록에서 화면 낭독에만 있다. 난이도와 성향이 나란히 나오는 난이도 화면에는 눈에 보이게 둔다(AC-067).
+  assert.ok(groups.includes('<span className="sr-only">{SCENARIO_TRAIT_LABEL}: </span>'), "성향 말머리가 낭독에서 사라졌다");
+  assert.equal(codeOnly("src/app/scenarios/difficulty/page.tsx").split("{SCENARIO_TRAIT_LABEL}: {scenario.difficulty}").length - 1, 2);
 });
 
 test("[G650] 메신저 판 문구 — 표면 이름 괄호를 빼고(제목 · 유형) 첫 메시지는 카탈로그 첫 줄에서 맨 앞 부름말만 뺀다", () => {

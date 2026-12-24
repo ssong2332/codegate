@@ -7,6 +7,7 @@
 // 처음 한 번 그 판이 보이게 스크롤만 한다 — 시작은 여전히 사용자가 누른다.
 import { useEffect, type ReactNode } from "react";
 import { LineIcon, PanelBadge, PanelList, type LineIconName, type PanelItem } from "@/components/ui";
+import { SCENARIO_TRAIT_LABEL } from "@/lib/difficulty";
 
 export type ScenarioPanelGroup = {
   /** 묶음 제목 id(목록 이동 대상) */
@@ -91,7 +92,7 @@ export function scenarioPanelItem({
   callOpening?: string;
   duration: string;
   fraudType: string;
-  /** "이 시나리오의 성향: …"(AC-067 라벨 포함) */
+  /** 시나리오 성향 한 문장. 말머리는 낭독에만 붙인다(D-170 · AC-067) */
   trait: string;
 }): PanelItem {
   return {
@@ -131,7 +132,10 @@ export function scenarioPanelItem({
           </span>
           <span className="min-w-0">{fraudType}</span>
         </span>
-        <span>{trait}</span>
+        <span>
+          <span className="sr-only">{SCENARIO_TRAIT_LABEL}: </span>
+          {trait}
+        </span>
       </span>
     ),
   };

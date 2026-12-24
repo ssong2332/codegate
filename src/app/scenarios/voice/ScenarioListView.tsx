@@ -30,7 +30,6 @@ import { getExperienceMode, setSelectedScenarioId as persistSelectedScenarioId }
 import {
   ADVANCED_ONLY_GROUP_TITLE,
   ADVANCED_ONLY_TAG,
-  SCENARIO_TRAIT_LABEL,
   partitionScenarioList,
   resolveListedScenarioId,
 } from "@/lib/difficulty";
@@ -110,7 +109,7 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
   };
 
   // 판 한 장 — 이름 · 표(고급 전용 · 다시 훈련) · 통화 첫마디 예시 · 소요 시간 · 유형 · 성향.
-  // T72/AC-067 — "난이도"라는 단어는 사용자가 고르는 3단계(UX-029)에만 쓰고, 여기서는 "이 시나리오의 성향"이다.
+  // T72/AC-067 — "난이도"라는 단어는 사용자가 고르는 3단계(UX-029)에만 쓰고, 여기서는 "이 시나리오의 성향"이다(말머리는 낭독에만 — D-170).
   // 발신 번호는 뺐다 — 흐름에 따라 실제로 걸려 오는 번호가 이 값과 다르다(카드사 사칭 고급 첫 통화 등).
   // "○○은행"은 통화 때 서버가 은행 이름으로 바꾸는 자리다 — 목록에서는 "은행"으로만 읽힌다.
   const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]) => {
@@ -129,7 +128,7 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
         : undefined,
       duration: scenario.estimatedDuration,
       fraudType: withoutRepeat(scenario.fraudType, title),
-      trait: `${SCENARIO_TRAIT_LABEL}: ${scenario.difficulty}`,
+      trait: scenario.difficulty,
     });
   };
 

@@ -36,7 +36,6 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getExperienceMode, setSelectedScenarioId as setPendingSelectedScenarioId } from "@/lib/recording";
-import { SCENARIO_TRAIT_LABEL } from "@/lib/difficulty";
 import { firstMessageExample, withoutSurface } from "@/lib/design/e2Layout";
 import { familyAddressOptionsFor } from "@/lib/familyAddress";
 import { scenarios, type ScenarioDoc, type MessengerSurface } from "@/content/scenarios";
@@ -116,7 +115,7 @@ export default function MessengerScenarioSelectPage() {
       },
       duration: scenario.estimatedDuration,
       fraudType: withoutSurface(scenario.fraudType),
-      trait: `${SCENARIO_TRAIT_LABEL}: ${scenario.difficulty}`,
+      trait: scenario.difficulty,
     });
   };
   const panelGroups: ScenarioPanelGroup[] = surfaceGroups.map((group) => ({

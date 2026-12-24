@@ -101,6 +101,12 @@ test("[쉬운 말] 시나리오 성향은 390px 목록에서 라벨과 한 줄(1
   }
   assert.equal(shown, Object.keys(PUBLIC_SCENARIOS).length - 1);
   assert.doesNotMatch(DIFFICULTY_SUMMARY.intermediate, /지금까지/, "처음 온 사람에게는 비교할 기준이 없다");
+  // 사용자 결정 2026-12-24(D-170) — "수법 · 압박 · 정교"는 고를 때 뜻이 안 와닿는다. 상대가 어떻게 나오는지로 말한다.
+  assert.deepEqual(DIFFICULTY_SUMMARY, {
+    beginner: "사기라는 단서가 쉽게 보입니다",
+    intermediate: "의심해도 계속 설득합니다",
+    advanced: "실제처럼 자연스럽게 속이려 합니다",
+  });
 });
 
 // ── T191 S5 — 고급 전용 시나리오 화면 규칙(PRD AC-097 · UX D-104 · D-106 · D-107 · 계약 C-1/C-2/C-9) ──

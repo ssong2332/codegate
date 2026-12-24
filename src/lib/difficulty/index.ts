@@ -33,9 +33,9 @@ export const DIFFICULTY_LABEL: Record<DifficultyLevel, string> = {
 
 /** 라벨 옆에 붙는 한 줄 설명(UX-029 Primary Actions "한 줄 설명 + 무엇이 달라지는지"). */
 export const DIFFICULTY_SUMMARY: Record<DifficultyLevel, string> = {
-  beginner: "수법이 눈에 띄게 드러납니다",
-  intermediate: "압박이 보통 정도입니다",
-  advanced: "실제처럼 정교합니다",
+  beginner: "사기라는 단서가 쉽게 보입니다",
+  intermediate: "의심해도 계속 설득합니다",
+  advanced: "실제처럼 자연스럽게 속이려 합니다",
 };
 
 /** 본인 체험(self) 모드에서 "무엇이 달라지는지". */
@@ -82,7 +82,7 @@ export function normalizeDifficultyLevel(value: unknown): DifficultyLevel {
   return isDifficultyLevel(value) ? value : DEFAULT_DIFFICULTY_LEVEL;
 }
 
-/** 표기용 한 덩어리("고급 — 실제처럼 정교합니다"). 전 화면이 이 함수를 쓴다(P-22). */
+/** 표기용 한 덩어리("고급 — 실제처럼 자연스럽게 속이려 합니다"). 전 화면이 이 함수를 쓴다(P-22). */
 export function formatDifficultyLabel(level: DifficultyLevel): string {
   return `${DIFFICULTY_LABEL[level]} — ${DIFFICULTY_SUMMARY[level]}`;
 }
