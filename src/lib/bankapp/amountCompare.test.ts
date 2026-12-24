@@ -69,7 +69,7 @@ test("[B4] 비교 결과만 기록 경로로 · 메신저 칩 요구액은 비�
 test("[B5 R1] 실시간 화면 기록 줄 — 맥락 주입 · 침묵 넛지 0 · 슬롯 비었을 때만 · 화면이 남으면 계속 묻는다", () => {
   assert.equal(sendsAsContextInjection("screenStatus"), true, "turnComplete:false(X5)");
   assert.equal(stepSilenceNudge(INITIAL_SILENCE_NUDGE_STATE, { type: "injected", delivery: "screenStatus", nowMs: 1 }).state.armedAt, null);
-  assert.ok(page.includes('if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null) pushContextTurn(result.screenStatusInstruction, "screenStatus");'));
+  assert.ok(page.includes('if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null && !asksSlowerSpeech(callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText).at(-1) ?? "")) pushContextTurn(result.screenStatusInstruction, "screenStatus");'));
   assert.ok(page.includes('if (result.status === "none_pending" && !result.screenStatusInstruction) state.nonePending = true;'));
   assert.ok(page.includes("contextTurnPendingSeqRef.current = contextTurnSeqRef.current;"), "보낼 슬롯 표시");
   assert.ok(page.includes("if (contextTurnPendingSeqRef.current === seq) contextTurnPendingSeqRef.current = null;"), "보낸 뒤 비움");

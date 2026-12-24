@@ -185,3 +185,8 @@ test("[배선] 백스톱 응답 화면 기록 · 제출 비교 저장 · 폴백 
   assert.ok(role.includes("demandAmountFrom(linkFreeReplyText, storedHistory)"));
   assert.ok(role.includes('latestTransferAmount(screenFacts) !== "less"'), "적게 보냈으면 받은 것으로 치지 않는다");
 });
+
+// 2026-12-24 운영 — 재촉 바꾸기 줄이 "급함"을 예로 들었고, 5초 뒤 "천천히 다시 말씀해 주세요"에 사기범이 "신속하게 마치셔야 합니다"로 답했다(한 번 관측 · 원인 추정).
+test("[SP3 문면] 압박 바꾸기 줄은 급함을 예로 들지 않는다", () => {
+  assert.equal(SCREEN_PRESSURE_SENTENCES.switch, "같은 재촉을 되풀이하지 말고 다른 압박으로 바꿔 말하라. 앞서 쓴 문장 뼈대도 되풀이하지 마라.");
+});

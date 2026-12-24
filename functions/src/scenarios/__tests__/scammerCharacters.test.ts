@@ -284,7 +284,7 @@ test("[SC7 짝 · 사용자 결정 2026-12-22] 초급 · 미성년 행동 값 �
   }
 });
 
-const SAMPLES = ["아니, 그래도 그 링크는 못 누르겠어요.", "영화 찍는 것 같네요.", "그 링크는 못 누르겠는데 어떻게 해요?", "눈이 나빠서 링크는 못 누르겠어요.", "싫어요. 안 해요.", "바나나 좋아하세요?", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?", "제가 직접 확인할게요.", "네, 알겠어요.", "고등어요.", "ㅋㅋㅋ"];
+const SAMPLES = ["아니, 그래도 그 링크는 못 누르겠어요.", "영화 찍는 것 같네요.", "그 링크는 못 누르겠는데 어떻게 해요?", "눈이 나빠서 링크는 못 누르겠어요.", "싫어요. 안 해요.", "바나나 좋아하세요?", "하하, 연기 진짜 잘하시네요.", "근데 혹시 AI예요?", "제가 직접 확인할게요.", "네, 알겠어요.", "고등어요.", "ㅋㅋㅋ", "네, 말씀은 알겠는데 개인 정보는 전화로는 안 드려요.", "말씀드리지 않을게요.", "알려드릴 수 없어요.", "아니 잠깐만요, 할게요.", "안 누를게 아니라 누를게요.", "네, 가족한테 말씀드리지 않을게요."];
 const HISTORIES = [["싫어요. 안 해요.", "싫어요. 안 해요."], ["싫어요. 안 해요.", "싫어요. 안 해요.", "싫어요. 안 해요."], ["네, 알겠어요.", "바나나 좋아하세요?", "바나나 좋아하세요?"], ["싫어요. 안 해요.", "싫어요. 안 해요.", "네, 알겠어요.", "싫어요. 안 해요."], ["네, 알겠어요.", "바나나 좋아하세요?"], ["싫어요. 안 해요.", "바나나 좋아하세요?"]];
 const WIRES = [
   { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line", prankAngerFirst: true },
@@ -302,6 +302,8 @@ test("[SC8 짝] 텍스트 경로 서버 사본(`roleplay/characterTurn.ts`) = �
   for (const text of Object.values(serverTurn.CHARACTER_END_TEXT)) assert.ok(text.includes("이번 대답에서 [진행 강제]의 통화 끝내기 항목이 정한 대로 하라"));
   assert.deepEqual(client.kinds, SAMPLES.map((t) => serverTurn.characterUtteranceKind(t)));
   assert.deepEqual(client.turns, HISTORIES.flatMap((h) => WIRES.map((b) => [serverTurn.decideCharacterTurn(h, b), serverTurn.characterForcesEnd(h, b)])));
+  // 2026-12-24 — "네 · 알겠"이 섞여도 뒤에 온 거절은 거절(서버 사본도).
+  assert.deepEqual(SAMPLES.slice(-6).map((t) => serverTurn.characterUtteranceKind(t)), ["refusal", "refusal", "refusal", "other", "other", "other"]);
   // 텍스트 경로 이번 대답 지시 = C6 한도면 끝 · 그 밖 판정표 C 문면.
   // 2026-12-22 C2′ — 첫 장난에 화(서버 사본도 같은 결과 · 위 대조가 실제 클라와 맞춘다).
   assert.equal(serverTurn.decideCharacterTurn(["네, 알겠어요.", "바나나 좋아하세요?"], WIRES[0]), "anger_prank");
