@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GeminiRealtimeProvider } from "../geminiProvider";
 
-async function issue(env: string | undefined, speakerGender: "male" | "female", voiceSlot?: number) {
+async function issue(env: string | undefined, speakerGender: "male" | "female", voiceSlot?: number, cloneCall?: boolean) {
   const before = { fetch: globalThis.fetch, env: process.env.LIVE_NATIVE_VOICE_TEST };
   let body = "";
   globalThis.fetch = (async (_u: string, init?: { body?: string }) => {
@@ -16,6 +16,7 @@ async function issue(env: string | undefined, speakerGender: "male" | "female", 
     const creds = await new GeminiRealtimeProvider("k").createCallCredentials({
       sessionId: "s", scenarioId: "institutional-impersonation", voiceId: "", channel: undefined, hangupRelay: undefined, speakerGender,
       ...(voiceSlot === undefined ? {} : { callLeg: { legIndex: 0, voiceSlot } }),
+      ...(cloneCall ? { cloneCall } : {}),
     });
     return { model: creds.geminiModel, voice: creds.speechVoiceName ?? "", body };
   } finally {
@@ -46,4 +47,10 @@ test("[NV] 켜짐 = 토큰 · 응답 모델이 같고 성별 · 레그 자리로
   }
   assert.deepEqual([...new Set(voices)].sort(), ["ko-kr-csagent-9", "ko-kr-techagent-7"]);
   assert.ok(voices[0] === voices[1] && voices[1] !== voices[2] && voices[3] === voices[1]); // 첫 인물 = 같은 목소리 · 둘째 인물 = 다른 목소리
+});
+
+test("[NV] 복제 목소리 통화는 켜져 있어도 종전 모델 · 목소리", async () => {
+  const r = await issue("ko-kr-csagent-8;ko-kr-techagent-7", "male", undefined, true);
+  assert.equal(r.model, "gemini-3.8-live");
+  assert.ok(!r.voice.startsWith("ko-kr-") && !r.body.includes("gemini-4-live"));
 });

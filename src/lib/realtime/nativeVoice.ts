@@ -8,10 +8,18 @@ export const NATIVE_VOICE_LEAD_SEC = 0.5;
 
 /** 막은 대답을 한 번 다시 말하게 하는 차례(`turnComplete: true`). */
 export const NATIVE_RETRY_TEXT =
-  "(방금 네 말은 중간에서 끊겨 상대에게 전해지지 않았다. 들린 데까지는 되풀이하지 말고 남은 말을 사람이 통화에서 하는 한국어로만 짧게 말하라. 안내받지 않은 은행 · 회사 이름, 도구 이름, 기호 표기는 입에 올리지 마라. 도구는 다시 부르지 마라.)";
+  "(방금 네 말은 중간에서 끊겨 상대에게 전해지지 않았다. 들린 데까지는 되풀이하지 말고 남은 말을 사람이 통화에서 하는 한국어로만 짧게 말하라. 안내받지 않은 은행 · 회사 이름, 도구 이름, 기호 표기는 입에 올리지 마라.)";
 
 /** 참가자가 방금 천천히 · 다시 말해 달라고 했을 때의 맥락 1줄(`turnComplete: false`). */
 export const NATIVE_SLOW_TEXT = "(상대가 방금 천천히 말해 달라고 했다. 이번 대답은 천천히 또박또박 짧게 말하라.)";
+
+/**
+ * 승인 응답 뒤 끝말 마감을 지금 하는가, 지금 대답의 턴 끝에 하는가 — 자체 음성은 말 도중에 도구를 부른다.
+ * `true` = 도구를 부른 뒤 아직 마감이 없었다(그 대답을 마저 듣는다).
+ */
+export function nativeClosesAtTurnEnd(turnsAtCall: number, turnsEnded: number): boolean {
+  return turnsEnded === turnsAtCall;
+}
 
 /** 지연 배치 — 큐가 비었으면 늦춰서, 아니면 앞 소리에 이어 붙인다. */
 export function nativeStartAt(nowSec: number, nextPlayTime: number): number {

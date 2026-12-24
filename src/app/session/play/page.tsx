@@ -874,7 +874,10 @@ export default function SessionCallPage() {
   const getCustody = useCallback(() => custodyRemainingNowRef.current(), []);
   // ⭐ 2026-12-04 X2 판정표 SW(`screenWork.ts`) — 문자 속 화면을 연 시각(닫히면 null). 문자 백스톱 · 끊기 요청의 '화면 진행 중'.
   const landingOpenedAtRef = useRef<number | null>(null);
+  /** 지금 열린 화면에서 제출했는가 — 냈으면 화면을 띄워 둔 채여도 '진행 중'으로 보지 않는다(Live 자체 음성의 화면 기록 줄). */
+  const landingSubmittedRef = useRef(false);
   const handleLandingViewChange = useCallback((open: boolean) => {
+    if (!open || landingOpenedAtRef.current === null) landingSubmittedRef.current = false;
     landingOpenedAtRef.current = open ? (landingOpenedAtRef.current ?? Date.now()) : null;
   }, []);
   // ⭐ 2026-11-24 판정표 HB — 직전 두 참가자 발화 적대 연속(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
@@ -1501,7 +1504,7 @@ export default function SessionCallPage() {
         // R1(#465) — 아직 마치지 않은 화면이 있으면 남은 문자가 없어도 다음 발화에 다시 묻는다(화면 기록 줄이 매 발화 온다).
         if (result.status === "none_pending" && !result.screenStatusInstruction) state.nonePending = true;
         // 2026-12-24 — Live 자체 음성 통화는 화면을 진행 중이면 화면 기록 줄을 넣지 않는다("기다려 보라 하지 마라"가 매번 재촉을 부추겼다).
-        if (!(realtime.credentials?.nativeVoice === true && isScreenInProgress())) {
+        if (!(realtime.credentials?.nativeVoice === true && isScreenInProgress() && !landingSubmittedRef.current)) {
           if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null) pushContextTurn(result.screenStatusInstruction, "screenStatus");
         }
         // 2026-12-04 판정표 CL5′ — 선언 밖 문자를 보냈다고 했다: 정정 1줄(주장 1건당 1회 · 상태 무관) 뒤 그 주장은 내린다(기다릴 문자가 없다).
@@ -3066,6 +3069,7 @@ export default function SessionCallPage() {
   // N1 — `landing_submitted`에만 요구액 대비 비교 결과(금액 값 0 · G138)를 함께 보낸다.
   const handleRecordSmsEvent = (smsId: string, event: InCallSmsEvent, amountComparison?: AmountComparison, shortfallUncoverable?: true) => {
     if (!sessionId) return;
+    if (event === "landing_submitted") landingSubmittedRef.current = true;
     // C6 판정표 R — 보관 계좌 화면 밖의 화면 제출 = 출금 경계(그 뒤 말한 잔액 = '적금' 계좌).
     if (event === "landing_submitted" && inCallSms.find((sms) => sms.smsId === smsId)?.fakeLandingId !== REMAINING_SAFE_TRANSFER_LANDING_ID) {
       withdrawTurnRef.current = messages.length + unsubmittedTurns().length;

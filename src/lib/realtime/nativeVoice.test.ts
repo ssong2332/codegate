@@ -7,7 +7,7 @@ import { dropAfterFinalLine } from "../session/callEnding.ts";
 import { createCaptionPacer } from "./captionPacer.ts";
 import { createCharacterPreempt, type PreemptMessage } from "./characterPreempt.ts";
 import { guardLiveScammerLine, replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard.ts";
-import { NATIVE_VOICE_LEAD_SEC, createNativeSpeech, createVerbatimCheck, nativeStartAt, nativeViolation } from "./nativeVoice.ts";
+import { NATIVE_VOICE_LEAD_SEC, createNativeSpeech, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice.ts";
 import { stripLeakedThought } from "./thoughtLeak.ts";
 
 type Ev = ["T", number, string] | ["A", number, number];
@@ -147,22 +147,42 @@ test("[9] 자막 — 누적 글을 소리 시각에 바꿔 보인다(조각 사�
   assert.equal(shown.length, 2);
 });
 
-test("[2] s1 — 말 도중 end_call: 진행 중인 대답은 턴 끝까지, 그 뒤 새 말만 버린다", () => {
-  const after = [" 확인해 보니 다른", " 계좌와 적금도", " 같은 자금 흐름에", " 걸려 있어,", " 추가 검수가", " 필요합니다. 피해자로"].map(
-    (text) => ({ serverContent: { outputTranscription: { text }, modelTurn: { parts: [] } } }),
-  );
-  const run = (spokenBeforeTurnEnd: boolean) => {
-    let finalLineSpoken = spokenBeforeTurnEnd;
-    const out: string[] = [];
-    for (const m of [...after, { serverContent: { turnComplete: true } }, { serverContent: { outputTranscription: { text: "다음 말" } } }]) {
-      const kept = dropAfterFinalLine(m as { serverContent: { outputTranscription?: { text: string }; turnComplete?: boolean } }, finalLineSpoken);
+// s1 215초 ~ — 말 도중 end_call(goal) · 승인 5.1초 뒤 · 그 사이 턴 끝 0 · 그 통화는 턴 끝 없이 닫혔다(뒤의 turnComplete · "다음 말"은 덧붙인 가정).
+const S1_END = ["call", " 확인해 보니 다른", " 계좌와 적금도", " 같은 자금 흐름에", " 걸려 있어,", " 추가 검수가", "response", " 필요합니다. 피해자로", "turnEnd", " 다음 말"];
+// s2 끝 — 승인 0.14초 뒤(응답이 다음 조각보다 먼저).
+const S2_END = ["call", "response", " 남은 말", "turnEnd", " 다음 말"];
+
+function finalLine(events: string[], native: boolean) {
+  let turnsEnded = 0;
+  let turnsAtCall = 0;
+  let finalAtTurnEnd = false;
+  let finalLineSpoken = false;
+  const out: string[] = [];
+  for (const ev of events) {
+    if (ev === "call") turnsAtCall = turnsEnded;
+    else if (ev === "response") {
+      if (native && nativeClosesAtTurnEnd(turnsAtCall, turnsEnded)) finalAtTurnEnd = true;
+      else finalLineSpoken = true;
+    } else {
+      const message = { serverContent: ev === "turnEnd" ? { turnComplete: true } : { outputTranscription: { text: ev } } };
+      const kept = dropAfterFinalLine(message as { serverContent: { outputTranscription?: { text: string }; turnComplete?: boolean } }, finalLineSpoken);
       if (kept.serverContent?.outputTranscription) out.push(kept.serverContent.outputTranscription.text);
-      if (kept.serverContent?.turnComplete) finalLineSpoken = true;
+      if (kept.serverContent?.turnComplete) {
+        turnsEnded += 1;
+        if (finalAtTurnEnd) finalLineSpoken = true;
+      }
     }
-    return out.join("");
-  };
-  assert.equal(run(true), ""); // 종전(도구 응답 직후 버림) — "방금" 에서 끊긴다
-  assert.equal(run(false), " 확인해 보니 다른 계좌와 적금도 같은 자금 흐름에 걸려 있어, 추가 검수가 필요합니다. 피해자로");
+  }
+  return out.join("");
+}
+
+test("[2] 말 도중 end_call — 진행 중인 대답은 턴 끝까지 · 그 뒤 새 말만 버린다(s1 늦은 승인 · s2 빠른 승인)", () => {
+  assert.ok(!finalLine(S1_END, false).includes("필요합니다")); // 종전 — 승인에서 끊긴다
+  assert.ok(finalLine(S1_END, true).endsWith("추가 검수가 필요합니다. 피해자로"));
+  assert.equal(finalLine(S2_END, false), "");
+  assert.equal(finalLine(S2_END, true), " 남은 말");
+  // 마감이 승인보다 먼저 온 통화는 바로 닫는다.
+  assert.equal(finalLine(["call", " 끝말", "turnEnd", "response", " 다음 말"], true), " 끝말");
 });
 
 const LINE = "지금 수사에 협조를 안 하시겠다는 겁니까! 이러시면 저희도 가만히 있을 수가 없습니다!";
@@ -258,8 +278,8 @@ test("[배선] 자체 음성 갈래는 표식 하나로만 — 늦춤 · 검사 
   assert.match(session, /if \(nativeVoice\) nextPlayTime = nativeStartAt\(/);
   assert.match(session, /const violation = nativeViolation\(reply,/);
   assert.match(session, /if \(!nativeVoice\) \{\s*if \(!cloneTts\) handlersRef\.current\.onCaption/);
-  assert.match(session, /if \(nativeVoice && turnsEnded === turnsAtCall\) finalAtTurnEnd = true;/);
+  assert.match(session, /if \(nativeVoice && nativeClosesAtTurnEnd\(turnsAtCall, turnsEnded\)\) finalAtTurnEnd = true;/);
   assert.match(session, /verbatim: createVerbatimCheck,/);
-  assert.match(read("../../app/session/play/page.tsx"), /if \(!\(realtime\.credentials\?\.nativeVoice === true && isScreenInProgress\(\)\)\)/);
+  assert.match(read("../../app/session/play/page.tsx"), /if \(!\(realtime\.credentials\?\.nativeVoice === true && isScreenInProgress\(\) && !landingSubmittedRef\.current\)\)/);
   assert.match(read("../../../functions/src/realtime/index.ts"), /nativeVoice: true as const/);
 });

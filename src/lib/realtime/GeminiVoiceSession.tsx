@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, createNativeSpeech, createVerbatimCheck, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, createNativeSpeech, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
@@ -2111,7 +2111,7 @@ export default function GeminiVoiceSession({
                 armHangupDrain();
                 if (lineSpokenBeforeHangup) {
                   // 자체 음성은 마감 전이면 지금 대답을 마저 듣고 마감에서 닫는다(상한 = `armHangupDrain`).
-                  if (nativeVoice && turnsEnded === turnsAtCall) finalAtTurnEnd = true;
+                  if (nativeVoice && nativeClosesAtTurnEnd(turnsAtCall, turnsEnded)) finalAtTurnEnd = true;
                   else {
                     // 끝말은 이미 나갔다 — 남은 글을 합성에 넘기고 예약된 소리가 끝나는 대로 끊는다(2026-12-23 "mals").
                     finalLineSpoken = true;
