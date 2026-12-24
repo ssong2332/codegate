@@ -20,6 +20,9 @@
 //   --model M   2026-12-03 Gemini 4 Live A/B — 토큰 잠금 모델 · 연결 모델만 M으로 덮는다(운영 상수 무변경 · 나머지 설정 그대로).
 //   --participant-ctx  2026-12-06 P2 참가자 대사 파서 · 맥락 주입 흉내(participantCtxInjected 이벤트 · 주입 지연) — `node --experimental-strip-types`로 실행 · `--participant-ctx-card` = 카드에 출생 연도 있음(PA3) · `--participant-ctx-under14-only` = 판정표 PX7(대상 아닌 통화)
 //   --context-update  --bank-reask 주입을 맥락 주입 대신 Gemini 4 `contextUpdate`(시스템 지시 = 원래 지시 + 되묻기 문면)로 보낸다(SDK 2.13에 메서드가 없어 원시 메시지).
+//   --sms-tool blocking|nonblocking  2026-12-24 문자 도구 비교(측정 전용 · 제품 코드 무변경). 둘 다 앱과 같은 '도착' 응답을 돌려주고,
+//                 nonblocking은 `send_prepared_sms` 선언만 NON_BLOCKING으로 덮고 이번 차례에 이미 말했으면 SILENT, 말이 없었거나 거절이면 WHEN_IDLE.
+//                 `--sms-id <그 시나리오의 문자 smsId>` 필수 · `--sms-status too_early` = 거절 응답. 이벤트 smsToolTurn: 응답 전/후 글 · 응답 뒤 첫 소리까지 ms · 응답 전에 턴이 끝났는가 · 같은 문장 되풀이 수.
 //   --save-audio F  사기범 오디오(24kHz PCM)를 받은 순서대로 이어 WAV F로 저장한다(대답 사이 침묵은 넣지 않음 · 청취 비교용).
 //   --voice NAME  토큰의 Live 목소리 이름만 덮는다(측정용 · 모델 간 같은 목소리로 녹음 비교).
 //   --api-version V  토큰 발급 · 연결 API 버전(기본 = 운영 v1alpha). 측정용.
@@ -160,8 +163,11 @@ const modelOverride = argVal("--model", "");
 const contextUpdate = process.argv.includes("--context-update");
 const apiVersion = argVal("--api-version", "");
 const voiceOverride = argVal("--voice", "");
+const smsTool = argVal("--sms-tool", "");
+if (smsTool && !["blocking", "nonblocking"].includes(smsTool)) throw new Error("--sms-tool은 blocking | nonblocking");
+const smsStatus = argVal("--sms-status", "delivered");
 let lockedSystemInstruction = null;
-if (silenceOverride || prefixOverride || modelOverride || contextUpdate || apiVersion || voiceOverride) {
+if (smsTool === "nonblocking" || silenceOverride || prefixOverride || modelOverride || contextUpdate || apiVersion || voiceOverride) {
   const tokensProto = Object.getPrototypeOf(new GoogleGenAI({ apiKey: "x" }).authTokens);
   const originalCreate = tokensProto.create;
   tokensProto.create = function (params) {
@@ -171,6 +177,11 @@ if (silenceOverride || prefixOverride || modelOverride || contextUpdate || apiVe
     if (voiceOverride) params.config.liveConnectConstraints.config.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName = voiceOverride;
     if (apiVersion) params.config.httpOptions = { ...params.config.httpOptions, apiVersion };
     lockedSystemInstruction = params.config.liveConnectConstraints.config.systemInstruction;
+    if (smsTool === "nonblocking") {
+      const declaration = (params.config.liveConnectConstraints.config.tools ?? []).flatMap((t) => t.functionDeclarations ?? []).find((d) => d.name === "send_prepared_sms");
+      if (!declaration) throw new Error("send_prepared_sms 선언 없음 — 덮지 않고 멈춘다");
+      declaration.behavior = "NON_BLOCKING";
+    }
     if (silenceOverride) detection.silenceDurationMs = Number(silenceOverride);
     if (prefixOverride) detection.prefixPaddingMs = Number(prefixOverride);
     return originalCreate.call(this, params);
@@ -226,6 +237,20 @@ const toolCallNames = [];
 const saveAudio = argVal("--save-audio", "");
 const agentPcm = [];
 let toolWait = null;
+// --sms-tool — 문자 도구를 부른 대답의 기록(턴이 닫힐 때 smsToolTurn 이벤트).
+let smsTurn = null;
+const smsFakeResponse = () => {
+  if (smsStatus !== "delivered") return { status: smsStatus, guidance: "(아직 그 안내를 보낼 단계가 아니다. 문자를 보냈다고 말하지 말고, 지금 하던 이야기를 그대로 이어가라.)" };
+  const lib = (file) => require(path.join(repoRoot, "functions", "lib", ...file));
+  const item = lib(["scenarios", "inCallSms.js"]).findInCallSmsItem(scenarioId, argVal("--sms-id", ""));
+  const announce = item && lib(["inCallSms", "buildDoc.js"]).buildInCallSmsResponse(item, { placed: false }).announceInstruction;
+  if (!announce) throw new Error("도착 안내 문면 없음 — --sms-id로 그 시나리오의 문자 항목(smsId)을 준다");
+  return { status: "delivered", guidance: lib(["inCallSms", "toolGuidance.js"]).withModelToolNoRepeat(announce, "model_tool") };
+};
+const repeatedSentences = (text) => {
+  const all = (text.match(/[^.?!…\n]+[.?!…]+/g) ?? []).map((x) => x.replace(/[^가-힣A-Za-z0-9]/g, "")).filter((x) => x.length >= 8);
+  return all.length - new Set(all).size;
+};
 let afterToolResponse = false;
 let waiters = [];
 const notify = (kind) => {
@@ -265,6 +290,7 @@ const session = await ai.live.connect({
         const calls = m.toolCall.functionCalls ?? [];
         ev({ ev: "toolCall", calls: calls.map((c) => c.name), args: calls.map((c) => JSON.stringify(c.args ?? {}).slice(0, 120)) });
         toolCallNames.push(...calls.map((c) => c.name));
+        if (smsTool && calls.some((c) => c.name === "send_prepared_sms")) smsTurn = { preToolText: scammerText.trim(), respondedAt: null, firstAudioMs: null, turnEndedBeforeResponse: false };
         // 앱은 도구 결과를 돌려준다 — 여기서는 대화를 막지 않는 최소 응답. 700ms 늦춰 그 사이 오디오 · 턴 끝이 오는지 본다(BLOCKING이면 0).
         toolWait = { since: now(), audio: 0, turnComplete: false };
         setTimeout(() => {
@@ -292,7 +318,15 @@ const session = await ai.live.connect({
             return { status: c.name === "end_call" ? "blocked_min_turns" : "goal_pending" };
           };
           session.sendToolResponse({
-            functionResponses: calls.map((c) => ({ id: c.id, name: c.name, response: respond(c) })),
+            functionResponses: calls.map((c) => {
+              if (!smsTool || c.name !== "send_prepared_sms") return { id: c.id, name: c.name, response: respond(c) };
+              const response = smsFakeResponse();
+              // scheduling은 response 밖(FunctionResponse 최상위 · SDK 타입).
+              const scheduling = smsTool !== "nonblocking" ? undefined : response.status === "delivered" && smsTurn?.preToolText ? "SILENT" : "WHEN_IDLE";
+              ev({ ev: "smsToolResponse", status: response.status, scheduling: scheduling ?? "(BLOCKING)" });
+              if (smsTurn) smsTurn.respondedAt = now();
+              return { id: c.id, name: c.name, response, ...(scheduling ? { scheduling } : {}) };
+            }),
           });
         }, 700);
         return;
@@ -342,6 +376,7 @@ ${bankReask.UNKNOWN_BANK_REASK_TEXT}` }] } } }));
         if (saveAudio) agentPcm.push(Buffer.from(data, "base64"));
         if (toolWait) toolWait.audio++;
         if (afterToolResponse) { afterToolResponse = false; ev({ ev: "speechAfterToolResponse" }); }
+        if (smsTurn?.respondedAt != null && smsTurn.firstAudioMs === null) smsTurn.firstAudioMs = Math.round(now() - smsTurn.respondedAt);
         const ms = (Buffer.from(data, "base64").length / 2 / OUTPUT_RATE) * 1000;
         nextPlayAt = Math.max(nextPlayAt, now()) + ms;
         if (!agentSpeaking) {
@@ -361,6 +396,11 @@ ${bankReask.UNKNOWN_BANK_REASK_TEXT}` }] } } }));
       }
       if (sc.turnComplete) {
         if (toolWait) toolWait.turnComplete = true;
+        if (smsTurn && smsTurn.respondedAt === null) smsTurn.turnEndedBeforeResponse = true;
+        else if (smsTurn) {
+          ev({ ev: "smsToolTurn", ...smsTurn, text: scammerText.trim(), repeats: repeatedSentences(scammerText) });
+          smsTurn = null;
+        }
         scammerTurns += 1;
         ev({ ev: "turnComplete", n: scammerTurns, text: scammerText.trim() });
         lastTurnText = scammerText.trim();

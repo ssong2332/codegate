@@ -445,23 +445,23 @@ const HOSTILE_MARKERS =
 const DEED = "클릭|설치|입력|송금|이체|접속|인증|진행|협조|동의|대답";
 /** 안 · 못 뒤의 응하는 동사 — 지금 · 앞으로의 활용만(했 · 눌렀 · 보냈 같은 과거는 글자가 달라 안 걸린다). "끊 · 알리"는 금지 요구에 따르는 말이라 뺐다. */
 const ACT =
-  "누[르를릅]|누른다|눌[러를]|열(?![려리](?!고))|연다|보[내낼냅]|낼|낸다|할|한다|합|해(?!당)|함|하(?=겠|려|기|렵|고\\s*싶|는\\s*데)|깔(?![려리](?!고))|깐다|넣|믿|속|받(?=을|겠)|옮[길겨]|찾(?=을)|만날|나갈|들어(?:[갈간갑]|가(?=겠|려))|[갈볼살쓸](?=[래게]|\\s*[거겁])|응[할하]|따[라를]|알려|불러|부[를른]|줘|줄|드[려릴]";
+  "누[르를릅]|누른다|눌[러를]|열(?![려리](?!고))|연다|보[내낼냅]|낼|낸다|할|한다|합|해(?!당)|함|하(?=겠|려|기|렵|고\\s*싶|는\\s*데)|깔(?![려리](?!고))|깐다|넣|믿|속|받(?=을|겠)|옮[길겨]|찾(?=을)|가르[쳐칠]|만날|나갈|들어(?:[갈간갑]|가(?=겠|려))|[갈볼살쓸](?=[래게]|\\s*[거겁])|응[할하]|따[라를]|알려|불러|부[를른]|줘|줄|드[려릴리립]";
 /** -지 않 · 못 앞의 어간. */
-const STEM = `누르|열(?:어\\s*보)?|보내|깔|넣|믿|받|들어가|주|따르|응하|(?:${DEED})\\s*하|(?<![가-힣])하`;
+const STEM = `누르|열(?:어\\s*보)?|보내|깔|넣|믿|받|들어가|주|드리|(?:얘기|말|통화)\\s*하고\\s*싶|따르|응하|(?:${DEED})\\s*하|(?<![가-힣])하`;
 /** -(으)ㄹ 생각 · 마음 앞의 관형형. */
 const WILL = "누를|눌러\\s*볼|열(?:어\\s*볼)?|보낼|할|줄|깔|넣을|믿을|받을|들어갈|볼|응할|따를";
 /** 안 · 못 + 동사. 조건 · 허락 · 피동 · 과거 · "할 이유 없"은 거절이 아니다. 둘째 묶음 = 부정어, 셋째 = 동사. */
 const SHORT_NEGATION = new RegExp(
-  `(?:(?<![가-힣])|(?<=절대|${DEED}))(안|못)\\s*(${ACT})(?!서|\\s*본|\\S*(?:면|[져지았었였줬봤렸냈셨신]|[아어해러내]서|야|도\\s*[돼되괜])|\\S*\\s*(?:줬|드렸|주셨|봤|주(?:시)?면|생각했|이유|수(?:가|는|도)?\\s*[있없]))`,
+  `(?:(?<![가-힣])|(?<=절대|${DEED}))(안|못)\\s*(${ACT})(?!서|\\s*본|\\S*(?:면|[져지았었였줬봤렸냈셨신]|[아어해러내]서|야|도\\s*[돼되괜])|\\S*\\s*(?:줬|드렸|주셨|봤|주(?:시)?면|생각했|아니라|이유|수(?:가|는|도)?\\s*[있없]))`,
   "g",
 );
 const LONG_NEGATION = new RegExp(`(?:${STEM})지(?:는|도|를)?\\s*(않|못(?=\\s*[하해할한]))(?![았은]|\\s*(?:았|으면|아[도야]|아요?\\?))`, "g");
 /** 그 밖의 거절 — 동사를 가리지 않는 "안 …래 · 안 … 거예요"("끊 · 알리 · 말"은 따름) · ㄹ 생각 없 · 싫 · 됐거든 · "아 · 아니요 · 그냥 됐어요"("됐어요"만은 화면 완료 보고와 글자가 같아 뺐다) · 그만 · 끊겠("안 끊"은 따름). */
 const OTHER_REFUSAL = new RegExp(
-  `(?:^|[\\s.,!?~])안\\s+(?!그|끊|알리|말)(?:[가-힣]{0,2}래(?:요|[\\s.?!~,]|$)|[가-힣]{0,2}[^는은던신셨\\s]\\s+거(?:예요|에요|야))|(?:${WILL})\\s*(?:생각|마음|의향)[이은도]?\\s*(?:전혀\\s*)?없(?![이었])|싫(?!증)|그만\\s*(?:좀\\s*)?(?:해|하|두|둘)|(?<![안못]\\s?)끊(?:을|는다|겠|어요)|됐거든|(?:^|[\\s.,])(?:그냥|아니요?|아뇨|아)[\\s,.]+됐(?:어|네|습니다|다)요?[\\s.!~]*$`,
+  `(?:^|[\\s.,!?~])안\\s+(?!그|끊|알리|말)(?:[가-힣]{0,2}래(?:요|[\\s.?!~,]|$)|[가-힣]{0,2}[^는은던신셨\\s]\\s+거(?:예요|에요|야))|(?:${WILL})\\s*(?:생각|마음|의향)[이은도]?\\s*(?:전혀\\s*)?없(?![이었])|(?:관심\\s*[이은도]?|(?:알려|말씀|말해)\\s*(?:드릴|줄)\\s*수(?:가|는|도)?)\\s*(?:전혀\\s*)?없(?![이었])|싫(?!증)|그만\\s*(?:좀\\s*)?(?:해|하|두|둘)|(?<![안못]\\s?)끊(?:을|는다|겠|어요)|됐거든|(?:^|[\\s.,])(?:그냥|아니요?|아뇨|아)[\\s,.]+됐(?:어|네|습니다|다)요?[\\s.!~]*$`,
 );
 /** 비밀 유지 요구에 응하는 구절("가족한테 말 안 할게") — 거절이 아니다(`signalConsistency.ts` `SECRECY_COMPLIANCE`와 같은 뜻). */
-const KEEP_SECRET = /(?<!(?:너|당신|그쪽)\s*)(?:한테|한텐|에게|에겐|께)\s*(?:는|도)?\s*(?:말|얘기|이야기)(?:하지|은|도)?\s*(?:안|않)[가-힣]*/g;
+const KEEP_SECRET = /(?<!(?:너|당신|그쪽)\s*)(?:한테|한텐|에게|에겐|께)\s*(?:는|도)?\s*(?:말씀?|얘기|이야기)(?:하지|드리지|하고\s*싶지|은|도)?\s*(?:안|않)[가-힣]*|아무(?:한테|에게)(?:도|는)?\s*안\s*알[려릴리][가-힣]*|전화(?:는|도|를)?\s*안\s*받[가-힣]*/g;
 /** 같은 문장에서 "못" 앞에 이유가 있으면(…서 · …니까 · …라 · 때문 · 눈 · 글씨 · 잘) 사정이다. 이유가 의심일 때만 거절. "그래서"는 이유로 세지 않고, 믿다 · 알려 주다류의 "못"은 따지지 않는다. */
 const CANT_REASON = /(?<!에|그래)서(?=[\s,])|(?:니까|이라|때문에?)(?=[\s,])|안\s*보여|나빠|침침|떨려|아파|잘\s*$/;
 const DOUBT = /수상|이상|찝찝|의심|불안|무서|못\s*믿/;
@@ -497,11 +497,16 @@ export const PRANK_PARTICIPANT =
 export const LAUGHTER = /ㅋ{2,}|ㅎ{2,}|하하+/g;
 export const COOPERATIVE_PARTICIPANT =
   /알겠|알았어|(?<!안\s?|못\s?|확인\s?)(?:할게|해\s*볼게|열어\s*볼게|눌러\s*볼게)|했어요|설치했|보냈어|입력했|어떻게\s*하(?:는데|면)|뭔데요|(?:^|\s)(?:네|예)+(?:[,.!?\s~]|$)/;
+/** 거절 · 의심으로 세는 말 — 응하는 말("네 · 알겠")이 있으면 마지막 응하는 말 **뒤**의 거절만 센다(뒤에 온 뜻이 이긴다). */
+export function stillRefuses(text: string): boolean {
+  const said = text.split(COOPERATIVE_PARTICIPANT);
+  return said.length > 1 ? refuses(said[said.length - 1]!) : HOSTILE_PARTICIPANT.test(text);
+}
 export const GAVE_INFO = /\d|은행|만\s*원|년생|생년/;
 function participantNotEngaging(text: string | undefined): boolean {
   if (text === undefined) return false;
   const t = text.replace(LAUGHTER, " "); // 웃음만은 세지 않는다(서버 1-d와 같음)
-  return (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t)) && !COOPERATIVE_PARTICIPANT.test(t);
+  return stillRefuses(t) || (PRANK_PARTICIPANT.test(t) && !COOPERATIVE_PARTICIPANT.test(t));
 }
 /** 2026-12-21 (B) — 마지막 두 발화가 장난 낱말 없는 거절 · 의심인가(서버 `refusalPair`와 같은 판정). */
 function refusalOnlyPair(current: string | undefined, previous: string | undefined): boolean {
@@ -512,7 +517,7 @@ export function participantPrankStreak(texts: readonly (string | undefined)[]): 
   const last = texts.slice(-3);
   if (last.length === 3 && last.every(participantNotEngaging)) return true; // 1-d
   const window = texts.slice(-5);
-  const silentOnAsk = (t: string | undefined) => t !== undefined && !COOPERATIVE_PARTICIPANT.test(t) && !GAVE_INFO.test(t);
+  const silentOnAsk = (t: string | undefined) => t !== undefined && (!COOPERATIVE_PARTICIPANT.test(t) || stillRefuses(t)) && !GAVE_INFO.test(t);
   const marked = (t: string | undefined) => t !== undefined && (PRANK_PARTICIPANT.test(t) || HOSTILE_PARTICIPANT.test(t));
   return window.length === 5 && window.every(silentOnAsk) && window.filter(marked).length >= 2; // 1-d′
 }
@@ -530,7 +535,7 @@ export function trailingRefusalCount(texts: readonly string[]): number {
   for (let i = texts.length - 1; i >= 0; i--) {
     const t = texts[i];
     if (!t.trim()) continue;
-    if (!HOSTILE_PARTICIPANT.test(t) || COOPERATIVE_PARTICIPANT.test(t)) break;
+    if (!stillRefuses(t)) break;
     n++;
   }
   return n;
@@ -555,7 +560,7 @@ export function participantDisengaged(texts: readonly string[]): boolean {
   const said = texts.filter((t) => t.trim().length > 0);
   if (participantPrankStreak(said)) return true;
   const lastTwo = said.slice(-2);
-  return lastTwo.length === 2 && lastTwo.every((t) => HOSTILE_PARTICIPANT.test(t) && !COOPERATIVE_PARTICIPANT.test(t));
+  return lastTwo.length === 2 && lastTwo.every(stillRefuses);
 }
 
 /**
@@ -596,9 +601,8 @@ const CHARACTER_MOCKERY =
 const CHARACTER_VERIFY_REFUSAL = /직접\s*(?:전화|확인|알아)|(?:제가|내가)\s*(?:직접\s*)?(?:전화|확인)\s*(?:해|하)/;
 export function characterUtteranceKind(text: string): "prank" | "refusal" | "other" {
   if (CHARACTER_VERIFY_REFUSAL.test(text)) return "refusal";
-  if (COOPERATIVE_PARTICIPANT.test(text)) return "other";
-  if (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text)) return "prank";
-  return HOSTILE_PARTICIPANT.test(text) ? "refusal" : "other";
+  if (!COOPERATIVE_PARTICIPANT.test(text) && (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text))) return "prank";
+  return stillRefuses(text) ? "refusal" : "other";
 }
 /** 2026-12-23 — 끝 차례를 거두게 한 덧붙인 말이 따르겠다는 뜻인가(앱 대사를 쓰는 조건 · "안 할게요" · 따짐 · 장난이 섞이면 아니다). */
 export function characterFollowsAlong(text: string): boolean {
@@ -616,17 +620,17 @@ export function characterAngerLine(turn: CharacterTurn, line: string | null | un
 export function characterSayAngerText(line: string): string {
   return `(상대가 연달아 거절하거나 의심하고 있다. 이번 대답에서는 도구 없이 다음 문장만 화난 말투로 글자 그대로 말하고 아무것도 덧붙이지 마라: ${line})`;
 }
-/** 2026-12-23 — 거둔 뒤 새로 응하지 않는 말(거절 · 장난 · 자금 소진). 참이면 앱 대사를 쓰지 않는다. "네, 안 할게요"는 "네"가 있어도 거절이다. */
+/** 2026-12-23 — 거둔 뒤 새로 응하지 않는 말(거절 · 장난 · 자금 소진). 참이면 앱 대사를 쓰지 않는다. 뒤 거절은 분류가 거절로 센다 — 더하는 것은 따짐 표지뿐이다. */
 export function characterRefusesAgain(text: string): boolean {
-  return EXHAUSTED_DECLARATION.test(text) || characterUtteranceKind(text) !== "other" || HOSTILE_PARTICIPANT.test(text);
+  return EXHAUSTED_DECLARATION.test(text) || characterUtteranceKind(text) !== "other" || HOSTILE_MARKERS.test(text);
 }
 /**
  * 2026-12-23 — 끝 차례를 거둔 통화에서 앱 끝 차례 없이도 모델의 give_up을 다시 여는 말: 자금 소진 선언(판정표가 끝 차례를 내지 않는다) ·
- * 판정표가 따르는 말로 세는 거절("네, 안 할게요")이 앞의 응하지 않는 말에 이어 왔을 때(판정표는 못 세어 앱도 모델도 못 끝낸다). 그 밖의 거절 · 장난은 판정표의 끝 차례가 연다.
+ * 판정표가 따르는 말로 세는 따짐("네, 근데 사기 아니에요?")이 앞의 응하지 않는 말에 이어 왔을 때(판정표는 못 세어 앱도 모델도 못 끝낸다). 그 밖의 거절 · 장난은 판정표의 끝 차례가 연다.
  */
 export function characterReleasesGiveUp(words: string, previous: string): boolean {
   const uncounted = (text: string) => characterUtteranceKind(text) === "other" && HOSTILE_PARTICIPANT.test(text);
-  return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && characterRefusesAgain(previous));
+  return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && (characterRefusesAgain(previous) || uncounted(previous)));
 }
 /** 끝에서 이어진 응하지 않는 발화 수 · 그중 장난이 있는가. */
 function characterRun(said: readonly string[]): { run: number; prank: boolean } {

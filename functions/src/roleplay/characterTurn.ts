@@ -2,7 +2,7 @@
 // `scenarios/__tests__/scammerCharacters.test.ts` [SC8 짝]이 실제 클라 모듈을 돌려 대조한다).
 // 텍스트 경로에는 "새 차례"가 없다 — 이번 대답의 턴 지시로 싣는다(한 요청 = 한 대답이라 대답 중간 주입이 아니다).
 // 텍스트 경로는 거절 분노를 켜지 않는다(설계 문서 7절 D8 기본 = 끔) — 호출부가 `angerArmed: false`로 넘긴다.
-import { COOPERATIVE_PARTICIPANT, HOSTILE_PARTICIPANT, PRANK_PARTICIPANT } from "./repeatBreak";
+import { COOPERATIVE_PARTICIPANT, PRANK_PARTICIPANT, stillRefuses } from "./repeatBreak";
 import type { ScammerBehaviorWire as ScammerBehavior, ScammerClosing } from "../scenarios/scammerCharacters";
 
 export type CharacterTurn = "anger_refusal" | "anger_prank" | "end";
@@ -15,9 +15,8 @@ const CHARACTER_VERIFY_REFUSAL = /직접\s*(?:전화|확인|알아)|(?:제가|�
 
 export function characterUtteranceKind(text: string): "prank" | "refusal" | "other" {
   if (CHARACTER_VERIFY_REFUSAL.test(text)) return "refusal";
-  if (COOPERATIVE_PARTICIPANT.test(text)) return "other";
-  if (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text)) return "prank";
-  return HOSTILE_PARTICIPANT.test(text) ? "refusal" : "other";
+  if (!COOPERATIVE_PARTICIPANT.test(text) && (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text))) return "prank";
+  return stillRefuses(text) ? "refusal" : "other";
 }
 
 function characterRun(said: readonly string[]): { run: number; prank: boolean } {

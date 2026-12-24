@@ -88,7 +88,7 @@ test("[BC3] 판 5 차단 창 + 거절 연속 — SW0 진행 중 아님 · 배선
   // 장난이 이어져도 SW0(같은 원천 — page가 적대 연속 ∨ 장난 연속을 넘긴다).
   assert.equal(participantPrankStreak(RUN06_CALL.slice(3)), true);
   const page = readFileSync("src/app/session/play/page.tsx", "utf8").replace(/\r\n/g, "\n");
-  assert.ok(page.includes("screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current())"), "page 배선");
+  assert.ok(page.includes("screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current)"), "page 배선");
   assert.ok(page.indexOf("const participantRefusingNowRef") < page.indexOf("const isScreenInProgress"), "ref 선언 뒤");
   assert.ok(page.includes("participantHostileStreak(turns) || participantPrankStreak("), "적대 ∨ 장난");
 });
