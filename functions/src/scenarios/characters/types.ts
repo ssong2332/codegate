@@ -17,6 +17,8 @@ export type ScammerBot = {
   resumeLine: string;
   /** 2026-12-23 — 거절에 화낼 때 앱이 대신 말하는 대사 후보(거절에 화내는 인물만). 장난 · 방문 · 끊기 · 인사 · 단계 언급 0. */
   angerLines?: readonly string[];
+  /** 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 통화에서 봇 문서와 공용 블록 전부를 대신하는 지시문. 봇에서 이 값을 빼면 종전 조립 · 종전 도구 설명. */
+  native?: NativeBotCall;
   /** 정의는 참가자가 거는 통화(`entry: "dial"`)인데 실제로는 이 봇 쪽이 먼저 건 통화로 열렸을 때 싣는 방향 표식(행동은 `instruction`이 정한다 · 부재 = 싣지 않음). */
   calledFirstOpening?: string;
 };
@@ -26,4 +28,8 @@ export type CharacterBotCall = {
   instruction: string;
   stages: (variantStages: readonly string[]) => readonly string[];
   dropTactics: readonly string[];
+  native?: NativeBotCall;
 };
+
+/** 자체 음성 통화용 — 지시문 전문 · `send_prepared_sms`의 transfer가 이 통화에서 실제로 보내는 문자 이름. */
+export type NativeBotCall = { instruction: string; transferSms: string };
