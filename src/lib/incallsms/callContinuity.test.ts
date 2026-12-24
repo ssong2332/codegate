@@ -528,13 +528,11 @@ test("[사용자 결정 2026-10-18 역검증] 통화 표시줄에 자막을 되�
 test("[T103/G79·G93 · 사용자 결정 2026-10-18] 오버레이는 호출부가 넘긴 자막을 그리지 않고, 남은 캡션 상태는 사기범 턴만 받는다", () => {
   assert.deepEqual(callBarCaptionTraces(overlayCode), [], "오버레이가 자막을 그리고 있다(사용자 결정 2026-10-18)");
   if (page.includes("setLiveScammerCaption")) {
-    const turnStart = page.indexOf("const handleTranscriptTurn");
-    const turnBlock = page.slice(turnStart, page.indexOf("}, []);", turnStart));
-    assert.ok(turnStart > 0 && turnBlock.length > 0, "전사 턴 핸들러를 찾을 수 있어야 한다");
-    assert.ok(
-      /if\s*\(\s*role\s*===\s*"scammer"\s*\)\s*setLiveScammerCaption/.test(turnBlock),
-      "참가자 턴을 캡션 상태에 넣으면 참가자가 말한 계좌·생년월일이 마스킹 없이 남는다(§19.6 (4))",
-    );
+    // 2026-12-24 — 자막은 세션의 `onCaption`(사기범 말만)으로 받는다. 화면은 전사 턴에서 자막을 쓰지 않는다.
+    const session = readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8");
+    const passed = [...session.matchAll(/onCaption\?\.\(([^)]*)\)/g)].map((m) => m[1]);
+    assert.ok(passed.length > 0 && passed.every((arg) => arg === "s" || arg === "text"), `참가자 말을 자막에 넘긴다: ${passed}`);
+    assert.doesNotMatch(page, /setLiveScammerCaption\((?!null\))/, "참가자 턴을 캡션 상태에 넣으면 계좌·생년월일이 마스킹 없이 남는다(§19.6 (4))");
   }
 });
 
