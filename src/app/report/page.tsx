@@ -9,7 +9,7 @@
 // 시도할 수 있어야 UX-008의 "Error: 리포트 생성 실패 → 재시도" 상태가 실제로 의미를 가진다.
 // generateReportForSession은 멱등이라(reports/{sessionId} 존재 시 재계산 없이 그대로 반환) 여러 번
 // 호출해도 안전하다.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, doc, getDoc, getDocs, orderBy, query, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -584,6 +584,13 @@ export default function ReportPage() {
     );
   };
 
+  const next = resultCard.kind === "result" ? resultCard.next : null;
+  const nextButton = next && (
+    <Button type="button" variant="primary" onClick={() => (next.kind === "rewind" ? goToRewind(0) : router.push("/scenarios"))}>
+      {next.label}
+    </Button>
+  );
+
   // T89(§15.1.5 (5), AC-059) — 속은 순간(키 `turnIndex`)과 문자 이벤트(키 `anchorTurnIndex`)를
   // **같은 키로 정렬해 한 목록**으로 낸다. 값이 같으면 문자를 뒤에 둔다(리플레이 병합 규칙과 동일).
   //
@@ -685,10 +692,7 @@ export default function ReportPage() {
       )}
 
       {resultCard.kind !== "hidden" && (
-        <ReportResultCard
-          view={resultCard}
-          onNext={(kind) => (kind === "rewind" ? goToRewind(0) : router.push("/scenarios"))}
-        />
+        <ReportResultCard view={resultCard} action={primaryAction === "card" ? nextButton : null} />
       )}
 
       {/* AC-009: 한 번도 속지 않은 경우 이를 명시(요약 카드 상단, 색이 아닌 텍스트로). */}
@@ -769,6 +773,9 @@ export default function ReportPage() {
           </div>
         </div>
       </div>
+
+      {/* 경우표 P1b — 안 속은 판은 내 대응 근거를 먼저 보고 그 아래에서 다음 훈련으로 간다. */}
+      {primaryAction === "evidence" && <div className="mx-5 mt-3.5">{nextButton}</div>}
 
       {/* P-31 ⓖ(§48.2.1, AC-084) — 대사 축 강등 고지. 타임라인 위, 접히지 않는 과거형 1줄.
           `report.llmProvider === "mock"` 조건자 하나만 쓴다(48.2.1 "화면 판정도 같은 조건자를
@@ -1345,14 +1352,14 @@ function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
 /**
  * 반복학습 기획 9.4(PR-7) — 리포트 맨 위 결과 카드. 표시 판정은 `resultCard.ts`(경우표 C1 ~ C6)가 하고 여기서는 그리기만 한다.
  * 막대는 장식(`aria-hidden`) — 정보는 숫자 글자가 담고, 스크린리더에는 "막아낸 수법 5개 중 5개" · "속은 순간 2번"으로 읽힌다.
- * 다음 할 일은 카드 안 1개뿐이고 그 버튼이 화면의 주 버튼이다 — 아래 기존 끝 버튼은 보조(`reportPrimaryAction`).
+ * `action` = 카드 안에 둘 다음 할 일(속은 판만 — 안 속은 판은 요약 카드 아래). 어느 쪽이든 그 버튼이 화면의 유일한 주 버튼이다(`reportPrimaryAction`).
  */
 function ReportResultCard({
   view,
-  onNext,
+  action,
 }: {
   view: Exclude<ResultCardView, { kind: "hidden" }>;
-  onNext: (kind: "rewind" | "scenarios") => void;
+  action: ReactNode;
 }) {
   if (view.kind === "pending") {
     return (
@@ -1374,15 +1381,10 @@ function ReportResultCard({
         <div aria-hidden="true" className="mt-2 h-2 w-full overflow-hidden rounded-full bg-success" />
       )}
       <p className="mt-2 text-lg leading-relaxed text-ink-sub">{view.detail}</p>
-      {view.next && (
+      {action && (
         <div className="mt-4 border-t border-line pt-4">
           <p className="text-lg font-bold text-ink">다음 할 일</p>
-          <div className="mt-2">
-            {/* 디자인 평가 Q1 — 카드에 다음 할 일이 있으면 이 버튼이 화면의 유일한 주 버튼이다(경우표 `reportPrimaryAction`). */}
-            <Button type="button" variant="primary" onClick={() => onNext(view.next!.kind)}>
-              {view.next.label}
-            </Button>
-          </div>
+          <div className="mt-2">{action}</div>
         </div>
       )}
     </section>
