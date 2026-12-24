@@ -73,7 +73,8 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, createRepeatGate, nativePauseAt, NATIVE_AUDIO_IDLE_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_IDENTITY_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativePauseAt, NATIVE_AUDIO_IDLE_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { createSeamGate, type SeamMessage } from "./native/secondSpeech";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
@@ -735,6 +736,15 @@ export default function GeminiVoiceSession({
     // 2026-12-24 — Live 자체 음성 통화(서버 시험 스위치 · 부재 = 아래 갈래 전부 0). `cloneTts === null`과 다르다(합성 실패 폴백도 null).
     const nativeVoice = credentials.nativeVoice === true;
     const nativeSpeech = createNativeSpeech();
+    // 도구 응답 뒤의 둘째 말을 이음매에서 자른다(`native/secondSpeech.ts`). 버린 대답의 진짜 경계는 보류 큐에만 알린다.
+    const seamGate = createSeamGate<SeamMessage>({
+      realEnd: (type) => {
+        dispatchClientTurn({ type, nowMs: performance.now() });
+        if (type === "turnComplete") recheckGoAway();
+      },
+      declineTools: (calls) => declineToolCalls(calls),
+      log: (line) => console.info(LIVE_TURN_LOG_PREFIX, line),
+    });
     const sourceSpan = new WeakMap<AudioBufferSourceNode, { at: number; end: number }>();
     let nativeSlowSent = false;
     /** 마지막 앱 대사 차례를 못 지켰을 때 대신 보낼 종전 지시. */
@@ -954,6 +964,25 @@ export default function GeminiVoiceSession({
         console.info(LIVE_TURN_LOG_PREFIX, `[C 끝] 화면 포기 끊기 요청 status:${result.status}`);
       } catch {
         // 콜러블이 닿지 않으면 통화를 이어 간다(참가자가 끊거나 다음 판정이 다시 연다).
+      }
+    };
+    /** 버린 대답의 도구 호출 — 서버를 부르지 않고 거절로 답한다(G390). */
+    const declineToolCalls = (calls: { id?: string; name?: string; args?: unknown }[]) => {
+      const liveTools = credentials.liveTools;
+      if (cancelled || !session || !liveTools) return;
+      try {
+        session.sendToolResponse({
+          functionResponses: calls.map((c) => ({
+            id: c.id,
+            name: c.name ?? "unknown",
+            response: {
+              status: "declined",
+              guidance: resolveToolCallKind(c.name, liveTools) === "end_call" ? (liveTools.endCallFailureInstruction ?? liveTools.failureInstruction) : liveTools.failureInstruction,
+            },
+          })),
+        });
+      } catch {
+        // 무시 — 통화는 계속된다.
       }
     };
     /**
@@ -1364,6 +1393,7 @@ export default function GeminiVoiceSession({
         const nowMs = performance.now();
         // 2026-12-22 인물 봇 — 이 다음 대답은 우리 텍스트 턴의 대답이다(가로채지 않는다). 타이핑은 참가자 발화다.
         preempt?.clientTurnSent();
+        seamGate.expectReply();
         if (turn.kind === "text") preempt?.typed(turn.text.trim());
         latencyState = noteSentTurn(latencyState, turn.kind, nowMs);
         if (turn.kind === "opening") markCallSetup("openingSent", nowMs);
@@ -1456,6 +1486,8 @@ export default function GeminiVoiceSession({
     const injectContext = (text: string, delivery: InstructionDelivery): boolean => {
       const activeSession = session;
       if (!activeSession) return false;
+      // 새 음성의 `identity` 반복 차단 문장만 바꾼다(`nativeVoice.ts`).
+      if (nativeVoice && text === LIVE_REPEAT_BREAK_TEXT.identity) text = NATIVE_IDENTITY_TEXT;
       try {
         if (agentSpeaking) noteContextWhileSpeaking(); // §135 진단
         activeSession.sendClientContent({ turns: text, turnComplete: false });
@@ -1920,6 +1952,7 @@ export default function GeminiVoiceSession({
       cloneTts = null;
       turnsAwaitingResume.length = 0;
       preempt?.reset();
+      seamGate.reset();
       captions.cancel(); // 다음 통화의 자막 비움 뒤에 옛 문장이 뜨지 않게
       if (micLogTimer) clearInterval(micLogTimer);
       micLogTimer = null;
@@ -2072,11 +2105,10 @@ export default function GeminiVoiceSession({
         // 출력 컨텍스트는 여전히 마이크가 열린 뒤에 만든다. 출력 준비 전에 온 서버 메시지는 버리지 않고 받은 순서대로 쌓았다가,
         // 준비가 끝나는 같은 동기 구간에서 그대로 처리한다(그 뒤 메시지는 바로 처리 — 순서가 뒤바뀌지 않는다). 오프닝은 아래에서 출력 준비 ·
         // 마이크를 모두 기다린 뒤에 나가므로 첫 오디오가 출력보다 먼저 오는 일은 대개 없지만, 맥락 주입 등 예외 경로도 이 큐가 받는다.
-        const repeatGate = createRepeatGate<LiveServerMessageLike>();
         const handleLiveMessage = (message: LiveServerMessageLike): void => {
         if (cancelled || transcriptFinalized) return;
-        // 자체 음성 — 되풀이 문을 먼저 지난다(붙든 조각은 판정이 난 때 순서대로 다시 들어온다). 버리기 단계보다 앞.
-        if (nativeVoice && repeatGate.enter(message, handleLiveMessage, markSpeaking)) return;
+        // 자체 음성 — 이음매 문을 먼저 지난다(버리는 동안은 참가자 글만 다시 들어온다). 끝말 뒤 버리기보다 앞.
+        if (nativeVoice && seamGate.enter(message, handleLiveMessage)) return;
         message = dropAfterFinalLine(message, finalLineSpoken);
 
         // ⭐ §59.10 커밋 A + reviewer Critical #1 수정(G383/G385/G386/G390) — 도구가 실제로
@@ -2124,7 +2156,7 @@ export default function GeminiVoiceSession({
               if (callGeneration === liveGeneration) {
                 try {
                   session.sendToolResponse({ functionResponses: responses });
-                  if (nativeVoice) repeatGate.arm(); // 응답 뒤 같은 문장을 글자 그대로 되풀이하면 버린다
+                  if (nativeVoice) seamGate.arm(calls.map((c, i) => ({ tool: resolveToolCallKind(c.name, credentials.liveTools), reason: readEndCallReasonArg(c.args), status: responses[i]?.response.status })));
                   latencyState = noteToolResponseSent(latencyState, performance.now());
                 } catch {
                   // G390 — 전송 실패도 통화를 막지 않는다(P-4 비차단). 무응답만은 피하는 것이
@@ -2437,7 +2469,8 @@ export default function GeminiVoiceSession({
           // (2.5가 서버에서 하던 순서와 같다). 전사 flush · 부모 경계 콜백 **뒤**에 둔다 — 보류됐던
           // 타이핑은 여기서야 userBuffer에 적립돼 다음 턴의 사용자 발화로 기록된다.
           closeLatencyTurn("turnComplete");
-          dispatchClientTurn({ type: "turnComplete", nowMs: performance.now() });
+          // 둘째 말을 자른 마감이면 서버는 아직 만드는 중이다 — 큐는 진짜 턴 끝에 알린다(`seamGate`의 `realEnd`).
+          if (!seamGate.dropping()) dispatchClientTurn({ type: "turnComplete", nowMs: performance.now() });
           turnsEnded += 1;
           nativeSpeech.end();
           if (finalAtTurnEnd) finalLineSpoken = true;
@@ -2447,7 +2480,7 @@ export default function GeminiVoiceSession({
           // 오디오를 먼저 예약했으므로(위) `nextPlayTime`에 이 턴의 마지막 청크까지 들어 있다.
           beginHangupDrain();
           // §140 판정표 2 G2 — 말하는 중에 받은 goAway는 턴이 끝난 여기서 다시 본다.
-          recheckGoAway();
+          if (!seamGate.dropping()) recheckGoAway();
         }
         // 막은 대답이 아직 만드는 중이면 바로 끊고 보낸다 · 같은 메시지에서 끝났으면 다음 차례로.
         if (nativeRetry) dispatchClientTurn({ type: hasTurnComplete ? "request" : "preempt", turn: { kind: "silence", text: nativeRetry }, nowMs: performance.now() });
@@ -2516,24 +2549,7 @@ export default function GeminiVoiceSession({
               armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${line ? "app_line" : "resume"}" (preempt)`);
             },
-            declineTools: (calls) => {
-              const liveTools = credentials.liveTools;
-              if (cancelled || !session || !liveTools) return;
-              try {
-                session.sendToolResponse({
-                  functionResponses: calls.map((c) => ({
-                    id: c.id,
-                    name: c.name ?? "unknown",
-                    response: {
-                      status: "declined",
-                      guidance: resolveToolCallKind(c.name, liveTools) === "end_call" ? (liveTools.endCallFailureInstruction ?? liveTools.failureInstruction) : liveTools.failureInstruction,
-                    },
-                  })),
-                });
-              } catch {
-                // 무시 — 통화는 계속된다.
-              }
-            },
+            declineTools: declineToolCalls,
             // Live 자체 음성 — 앱 대사는 모델 소리를 그대로 틀며 대조하고, 끊을 때 난 구절은 남긴다(`nativeVoice.ts`).
             ...(nativeVoice
               ? {
@@ -2743,6 +2759,7 @@ export default function GeminiVoiceSession({
           liveGeneration += 1;
           // 가로채던 옛 대답(붙잡음 · 버림 상태)은 새 연결로 넘기지 않는다.
           preempt?.reset();
+          if (seamGate.reset()) clientTurnState = { ...clientTurnState, modelTurnActive: false, toolPending: false };
           endReplyCut = false;
           try {
             previous?.close();

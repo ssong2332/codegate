@@ -43,7 +43,7 @@ import {
 } from "../roleplay/screenAction";
 import { goalFollowUpFor, planGoalWrapUp } from "../scammerHangup/goalAction";
 import { GOAL_WRAP_UP_INSTRUCTION } from "../scammerHangup/guidance";
-import { withModelToolNoRepeat } from "./toolGuidance";
+import { isNativeVoiceCall, withModelToolDelivered, withModelToolNoRepeat } from "./toolGuidance";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import { LEG_LATER_SMS_DECLINE, LEG_TRANSFER_HANDOFF_INSTRUCTION, isLaterLegSmsPurpose, planLegHandoff } from "../callLegs/legHandoff";
 import { landingSubmittedInstructionFor, LOAN_APPLY_LANDING_ID, LOAN_APPLY_SUBMITTED_INSTRUCTION } from "./confirmResult";
@@ -205,6 +205,8 @@ export const deliverInCallSms = onCall<
     await getFirestore().collection("sessions").doc(sessionId).update({ "relay.participantFacts": session.relay?.participantFacts });
   }
 
+  // 2026-12-24 — 자체 음성 통화면 모델 도구 응답 글만 바뀐다(`toolGuidance.ts`).
+  const native = isNativeVoiceCall(session);
   // T191 — 이 계약 이전 클라(캐시된 화면 · `smsId`만 보낸다)는 문자를 보내지 않는다. 옛 화면은 `status`가
   // "delivered"가 아니면 아무것도 주입하지 않고 오류도 띄우지 않으므로, throw 대신 거부로 응답한다(배포 직후
   // HTML 캐시 1시간 동안의 관측 가능한 강등 — 로그 1줄).
@@ -243,7 +245,7 @@ export const deliverInCallSms = onCall<
     logger.info("[C6 CH2′] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: custodyPending, trigger: trigger ?? null, userTurns, turnsSinceLegStart: custodyTurns });
     return trigger === "backstop"
       ? { status: "waiting" }
-      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger, native) };
   }
   // 2026-12-04b 판정표 AK3(`lowBalanceSkip.ts`) — '내 계좌' 화면 문자는 말한 잔액이 올 때까지 잠깐 보류(#687 D 지시 줄만으로는 묻지 않았다).
   const accountAskHold = accountAskHoldTarget(
@@ -260,7 +262,7 @@ export const deliverInCallSms = onCall<
     logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, sessionUserTurns: userTurns });
     return trigger === "backstop"
       ? { status: "waiting" }
-      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(ACCOUNT_ASK_FIRST_INSTRUCTION, trigger) };
+      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(ACCOUNT_ASK_FIRST_INSTRUCTION, trigger, native) };
   }
   if (isLowSpokenBalance(custodyRemaining)) {
     const skip = custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId));
@@ -270,14 +272,14 @@ export const deliverInCallSms = onCall<
       logger.info("[C6 CH] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns, turnsSinceLegStart });
       return trigger === "backstop"
         ? { status: "waiting" }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger, native) };
     }
     if (skip !== undefined) {
       await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
       logger.info("[C6 R] 남은 예금 적음 — 보관 계좌 문자 건너뜀", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
       return trigger === "backstop"
         ? { status: "nudge", nudgeInstruction: LOW_BALANCE_GIVE_UP_INSTRUCTION }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_GIVE_UP_INSTRUCTION, trigger) };
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_GIVE_UP_INSTRUCTION, trigger, native) };
     }
   }
 
@@ -300,7 +302,7 @@ export const deliverInCallSms = onCall<
       logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀", { sessionId, smsId: skip, then: loanSkip !== undefined ? "loan" : "give_up", trigger: trigger ?? null, userTurns });
       return trigger === "backstop"
         ? { status: "nudge", nudgeInstruction: lowBalanceInstruction }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(lowBalanceInstruction, trigger) };
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(lowBalanceInstruction, trigger, native) };
     }
   }
 
@@ -430,7 +432,7 @@ export const deliverInCallSms = onCall<
     const otpDecline = alreadyDeliveredInstruction === undefined ? otpPendingModelToolDecline(request.data?.otpPending, trigger) : undefined;
     if (otpDecline !== undefined) {
       logger.info("[OP] 인증번호 판정 전 — 모델 도구 문자 보류", { sessionId, userTurns, purpose: typeof purpose === "string" ? purpose : null });
-      return { status: "not_allowed", declineInstruction: withModelToolNoRepeat(otpDecline, trigger) };
+      return { status: "not_allowed", declineInstruction: withModelToolNoRepeat(otpDecline, trigger, native) };
     }
   }
 
@@ -490,7 +492,7 @@ export const deliverInCallSms = onCall<
         : result.status === "not_allowed" && isLaterLegSmsPurpose(legVariant, session.relay, purpose)
           ? LEG_LATER_SMS_DECLINE
           : declineInstructionFor(result.status);
-    return { status: result.status, declineInstruction: withModelToolNoRepeat(decline, trigger) };
+    return { status: result.status, declineInstruction: withModelToolNoRepeat(decline, trigger, native) };
   }
   const placed = await isVerifyOfferPlaced(db, sessionId, session.scenarioId);
   const item = result.item;
@@ -501,7 +503,7 @@ export const deliverInCallSms = onCall<
   // ⭐ 2026-12-12 D4 (B) — 앞 화면 미제출 상태로 다음 문자가 나가면 "됐다고 말하지 말 것" 1줄(`buildDoc.ts` `withPriorScreenUndone`).
   const priorUndone = withPriorScreenUndone(built.announceInstruction, item.smsId, await readDeliveredSms(sessionRef));
   if (priorUndone !== undefined) built.announceInstruction = priorUndone;
-  const announceInstruction = withModelToolNoRepeat(built.announceInstruction, trigger);
+  const announceInstruction = withModelToolDelivered(built.announceInstruction, trigger, native);
   return {
     ...built,
     ...(announceInstruction !== undefined ? { announceInstruction } : {}),
