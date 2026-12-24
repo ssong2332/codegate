@@ -15,7 +15,8 @@ import { IN_CALL_SMS } from "../../scenarios/inCallSms";
 import * as guidance from "../../scammerHangup/guidance";
 import type { RealtimeCallInput } from "../types";
 
-const ON = "ko-kr-csagent-8;ko-kr-techagent-7";
+// 셋째 칸에 아래 비교 행의 변형까지 넣는다 — 켜졌는데 전용 지시문이 없는 통화가 같은 바이트인지 본다.
+const ON = "ko-kr-csagent-8;ko-kr-techagent-7;fv-h3vn,fv-b6tz,fv-v2mk";
 const H3VN = { sessionId: "sess", scenarioId: "prosecution-cooperation-call", flowVariantId: "fv-h3vn", voiceId: "", difficultyLevel: "advanced", channel: undefined, hangupRelay: undefined, character: { characterId: "sc-k7p2", angerArmed: true } } as const;
 
 async function issue(env: string | undefined, input: RealtimeCallInput) {
