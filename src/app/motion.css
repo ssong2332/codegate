@@ -262,8 +262,10 @@
   .ct-phone {
     --ct-skip: 2.1s;
   }
+  /* `display: none`이 아닌 이유 — 스크롤로 주소창이 접혀 740px을 넘으면 등장이 처음부터 다시 돌아 대사가 몇 초 사라진다. */
   .ct-line-1 {
-    display: none;
+    position: absolute;
+    visibility: hidden;
   }
 }
 @media (prefers-reduced-motion: reduce) {
