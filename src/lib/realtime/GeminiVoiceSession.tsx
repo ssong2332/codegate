@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, createNativeSpeech, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, createRepeatGate, nativePauseAt, NATIVE_AUDIO_IDLE_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
@@ -876,6 +876,7 @@ export default function GeminiVoiceSession({
       if (cloneTts?.busy()) return; // §143 UI3 — 합성 대기 조각이 남았다 → 다 오면(onIdle) 다시 부른다. 전체 상한(15초)은 그대로
 
       hangupDrain = "draining";
+      if (nativeVoice) finalLineSpoken = true; // 닫는 중 — 새 말의 소리 · 자막 0
       if (hangupFinalTurnTimer) clearTimeout(hangupFinalTurnTimer);
       hangupFinalTurnTimer = null;
       const remainingMs = outputContext ? (nextPlayTime - outputContext.currentTime) * 1000 : 0;
@@ -892,11 +893,31 @@ export default function GeminiVoiceSession({
     let turnsEnded = 0;
     // PR-A2(audit-A R1) — 이번 배치의 `send_prepared_sms`가 받은 서버 결과 신호. 도구 응답 전송 뒤 1회 부모에 넘기고 비운다.
     let confirmResultAfterToolResponse: string | null = null;
+    // 자체 음성 — 끝말 상한(8초)에 닿아도 소리가 아직 오면 나는 중인 구절 뒤의 쉼에서 닫는다(전체 상한 15초는 그대로).
+    let nativePauses: { at: number; end: number; rms: number }[] = [];
+    let lastNativeAudioAt = 0;
+    const closeNativeAtPause = () => {
+      if (hangupDrain !== "awaitingTurnEnd") return;
+      const stopAt = outputContext ? nativePauseAt(nativePauses, outputContext.currentTime) : null;
+      if (stopAt === null && performance.now() - lastNativeAudioAt < NATIVE_AUDIO_IDLE_MS) {
+        hangupFinalTurnTimer = setTimeout(closeNativeAtPause, 200);
+        return;
+      }
+      if (stopAt !== null) {
+        if (nativeSpeech.isOpen()) scammerBuffer = nativeSpeech.spoken(stopAt) || scammerBuffer;
+        stopNativeFrom(stopAt);
+      }
+      beginHangupDrain();
+    };
     const armHangupDrain = () => {
       if (hangupDrain !== "idle") return;
       hangupDrain = "awaitingTurnEnd";
       hangupFinalTurnTimer = setTimeout(beginHangupDrain, HANGUP_FINAL_TURN_CAP_MS);
       hangupCapTimer = setTimeout(signalHangupReady, HANGUP_DRAIN_CAP_MS);
+      if (nativeVoice) {
+        clearTimeout(hangupFinalTurnTimer);
+        hangupFinalTurnTimer = setTimeout(closeNativeAtPause, HANGUP_FINAL_TURN_CAP_MS);
+      }
     };
     // ⭐ §82.3.4 N1(G539) — 직전 사기범 턴 경계 이후 모델 오디오 · 사기범 전사가 있었는가. 둘 다 없는
     // `turnComplete`(끼어들기 직후의 빈 마감 — S1 3/3)는 경계가 아니다. 끼어들기에서는 지우지 않는다 —
@@ -974,6 +995,8 @@ export default function GeminiVoiceSession({
         // 클라 항 = 부모 지시 대기 ∨ 같은 배치의 다른 호출. ⛔ 큐의 `toolPending`은 읽지 않는다(자기 자신이 도구 대기 — G555 ⓐ).
         const pendingInstruction =
           handlersRef.current.getPendingInstruction() || endCallBatchHasOtherCalls(batch, liveTools);
+        // 자체 음성은 도구가 끝말보다 먼저 올 수 있다 — 잠깐 기다려 "말 없는 끊기"(마무리 한 문장 요청)인지 정한다.
+        if (nativeVoice) await awaitReplySpeech(() => audioSinceBoundary || scammerTextSinceBoundary, (ms) => new Promise((r) => setTimeout(r, ms)));
         const spoke = audioSinceBoundary || scammerTextSinceBoundary;
         try {
           const result = await requestScammerHangup({
@@ -2049,9 +2072,22 @@ export default function GeminiVoiceSession({
         // 출력 컨텍스트는 여전히 마이크가 열린 뒤에 만든다. 출력 준비 전에 온 서버 메시지는 버리지 않고 받은 순서대로 쌓았다가,
         // 준비가 끝나는 같은 동기 구간에서 그대로 처리한다(그 뒤 메시지는 바로 처리 — 순서가 뒤바뀌지 않는다). 오프닝은 아래에서 출력 준비 ·
         // 마이크를 모두 기다린 뒤에 나가므로 첫 오디오가 출력보다 먼저 오는 일은 대개 없지만, 맥락 주입 등 예외 경로도 이 큐가 받는다.
+        const repeatGate = createRepeatGate<LiveServerMessageLike>();
+        const passedRepeatGate = new WeakSet<LiveServerMessageLike>();
         const handleLiveMessage = (message: LiveServerMessageLike): void => {
         if (cancelled || transcriptFinalized) return;
         message = dropAfterFinalLine(message, finalLineSpoken);
+        // 자체 음성 — 되풀이 문을 먼저 지난다(붙든 조각은 판정이 난 때 순서대로 다시 들어온다).
+        if (nativeVoice && !passedRepeatGate.has(message)) {
+          const released = repeatGate.pass(message);
+          // 붙들거나 버리는 동안에도 상대는 말하는 중이다 — 마이크 게이트를 열지 않는다.
+          if (released.length === 0 && message.serverContent?.modelTurn) markSpeaking();
+          for (const passed of released) {
+            passedRepeatGate.add(passed);
+            handleLiveMessage(passed);
+          }
+          return;
+        }
 
         // ⭐ §59.10 커밋 A + reviewer Critical #1 수정(G383/G385/G386/G390) — 도구가 실제로
         // 선언되는 세션(SMS 카탈로그 보유 시나리오 대부분 · 확인 무력화 카탈로그 보유 6종의
@@ -2075,7 +2111,9 @@ export default function GeminiVoiceSession({
           const activeSession = session;
           if (calls.length > 0 && activeSession) {
             // §117 — 도구 앞에서 이미 말한 것이 있으면 도구 뒤 첫 전사 조각 앞에서 문단을 가른다.
+            // 자체 음성은 문장 중간에 도구를 부른다 — 그때는 가르지 않는다(줄 중간 줄바꿈).
             if (shouldMarkToolBoundary(scammerBuffer)) scammerToolBoundary = true;
+            if (nativeVoice && !/[.?!…]\s*$/.test(scammerBuffer)) scammerToolBoundary = false;
             // §71.6 — 도구 대기(콜러블 왕복)를 턴 지연과 따로 잰다.
             latencyState = noteToolCall(latencyState, {
               nowMs: performance.now(),
@@ -2096,6 +2134,7 @@ export default function GeminiVoiceSession({
               if (callGeneration === liveGeneration) {
                 try {
                   session.sendToolResponse({ functionResponses: responses });
+                  if (nativeVoice) repeatGate.arm(); // 응답 뒤 같은 문장을 글자 그대로 되풀이하면 버린다
                   latencyState = noteToolResponseSent(latencyState, performance.now());
                 } catch {
                   // G390 — 전송 실패도 통화를 막지 않는다(P-4 비차단). 무응답만은 피하는 것이
@@ -2327,6 +2366,11 @@ export default function GeminiVoiceSession({
             }
             noteChunkScheduled(performance.now());
             nextPlayTime = startAt + buffer.duration;
+            if (nativeVoice) {
+              lastNativeAudioAt = performance.now();
+              const rms = Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length);
+              nativePauses = [...nativePauses.filter((c) => c.end > outputContext!.currentTime - 1), { at: startAt, end: nextPlayTime, rms }];
+            }
             scheduledSources.add(source);
             source.onended = () => scheduledSources.delete(source);
           }

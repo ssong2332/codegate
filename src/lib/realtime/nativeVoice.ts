@@ -144,3 +144,110 @@ export function createVerbatimCheck(line: string) {
     said: () => heard.length > 0,
   };
 }
+
+type GateMessage = {
+  toolCall?: unknown;
+  serverContent?: { outputTranscription?: { text?: string }; modelTurn?: unknown; turnComplete?: boolean; interrupted?: boolean };
+};
+
+const SENTENCE = /[^.?!…\n]+[.?!…]+/g;
+/** 되풀이로 보는 문장의 가장 짧은 길이(글자) — "네." 같은 맞장구는 두 번 말해도 둔다. */
+const REPEAT_MIN_LETTERS = 8;
+
+/**
+ * 도구 응답 뒤 같은 대답 안에서 **이미 말한 문장을 글자 그대로**(띄어쓰기 · 부호 무시) 다시 말하는 것을 막는다.
+ * 새 문장의 앞부분이 앞 문장과 같으면 그동안 온 글 · 소리를 붙들고, 갈리면 순서대로 내보내고 문장이 끝까지 같으면 버린다
+ * (앞부분만 같은 새 문장은 잃지 않는다 — 판정이 날 때까지의 지연이 값).
+ * shortcut: 말을 바꿔 되풀이한 것 · 글 조각 중간에서 시작하는 되풀이는 못 잡는다(실통화에서 보이면 그때).
+ */
+export function createRepeatGate<M extends GateMessage>() {
+  let reply = "";
+  let armed = false;
+  let dropping = false;
+  let held: M[] = [];
+  let heldText = "";
+  const said = () => (reply.match(SENTENCE) ?? []).map(letters).filter((s) => s.length >= REPEAT_MIN_LETTERS);
+  const flush = (): M[] => {
+    const out = held;
+    reply += heldText;
+    held = [];
+    heldText = "";
+    return out;
+  };
+  const pass = (message: M): M[] => {
+    const sc = message.serverContent;
+    if (sc?.turnComplete || sc?.interrupted) {
+      // 끝까지 안 온 되풀이는 내보낸다(마침표만 빠진 같은 문장은 버린다) · 끼어들면 버린다.
+      const tail = sc.interrupted || said().includes(letters(heldText)) ? [] : flush();
+      reply = "";
+      armed = dropping = false;
+      held = [];
+      heldText = "";
+      return [...tail, message];
+    }
+    if (message.toolCall) return [...flush(), message];
+    const chunk = sc?.outputTranscription?.text;
+    if (!chunk) {
+      if (!sc?.modelTurn) return [message];
+      if (held.length === 0) return dropping ? [] : [message];
+      held.push(message);
+      return [];
+    }
+    dropping = false;
+    if (held.length === 0 && !(armed && /[.?!…]["'”’)]*\s*$/.test(reply))) {
+      reply += chunk;
+      return [message];
+    }
+    held.push(message);
+    heldText += chunk;
+    const prior = said();
+    const first = heldText.match(/^[^.?!…]*[.?!…]+/)?.[0];
+    if (first && prior.includes(letters(first))) {
+      const rest = heldText.slice(first.length);
+      held = [];
+      heldText = "";
+      dropping = true;
+      // 같은 조각 뒤에 붙어 온 새 말은 살린다.
+      return letters(rest) ? pass({ ...message, serverContent: { ...sc, outputTranscription: { text: rest } } }) : [];
+    }
+    return !first && prior.some((s) => s.startsWith(letters(heldText))) ? [] : flush();
+  };
+  return {
+    /** 도구 응답을 보냈다 — 이 대답의 끝까지 본다. */
+    arm() {
+      armed = true;
+    },
+    pass,
+  };
+}
+
+/** 이보다 작은 조각은 쉼(실측 3판 — 쉼 0.002 ~ 0.006 · 말 0.048 이상). */
+const PAUSE_RMS = 0.01;
+/** 이보다 긴 쉼이 구절 끝(낱말 사이 0.12초 틈은 아니다). */
+const PAUSE_MIN_SEC = 0.15;
+
+/** 예약된 소리 조각(시각 순)에서 `now` 뒤 첫 쉼이 시작하는 시각. 없으면 null(아직 안 왔다). */
+export function nativePauseAt(chunks: readonly { at: number; end: number; rms: number }[], now: number): number | null {
+  let start: number | null = null;
+  for (const chunk of chunks) {
+    if (chunk.rms >= PAUSE_RMS) {
+      start = null;
+      continue;
+    }
+    start ??= chunk.at;
+    if (chunk.end - start >= PAUSE_MIN_SEC && chunk.end > now) return Math.max(start, now);
+  }
+  return null;
+}
+
+/** 끝말 상한에 닿았을 때 소리가 이만큼 안 오면 다 온 것으로 본다(실측 3판 조각 도착 간격 최대 0.41초). */
+export const NATIVE_AUDIO_IDLE_MS = 700;
+
+/** 끊기 도구가 말보다 먼저 왔을 때 첫 글 · 소리를 기다리는 시간 — 지연 배치(0.5초)보다 짧다. */
+export const REPLY_SPEECH_GRACE_MS = 400;
+
+/** 자체 음성은 도구를 말 앞에 부르기도 한다 — 잠깐 기다려 이 대답이 말을 하는지 본다. */
+export async function awaitReplySpeech(spoke: () => boolean, sleep: (ms: number) => Promise<unknown>): Promise<boolean> {
+  for (let waited = 0; waited < REPLY_SPEECH_GRACE_MS && !spoke(); waited += 50) await sleep(50);
+  return spoke();
+}
