@@ -72,8 +72,8 @@ test("[34v5] 같은 꼴 응낙 · 거절이 섞인 말 — 응낙 구절만 빼�
   }
 });
 
-test("[34v5 기록] 같은 말이 HOSTILE_PARTICIPANT(적대 지속)에는 걸린다 — 두 발화 연속일 때만 쓰이는 판정이라 이번 범위 밖(보고 사항)", () => {
-  assert.equal(HOSTILE_PARTICIPANT.test(SECRECY_LINE), true);
+test("[34v5 기록] 같은 말은 HOSTILE_PARTICIPANT(적대 지속)에도 걸리지 않는다 — 2026-12-24 거절 형태 판정이 비밀 유지 응낙 구절을 뺀다", () => {
+  assert.equal(HOSTILE_PARTICIPANT.test(SECRECY_LINE), false);
 });
 
 test("[34v5 배선] 목표 화면 행동을 마친 메신저(G4m-goal 준비)는 초급 물러섬을 판정하지 않는다 — 준비 판정이 물러섬 판정보다 먼저", () => {

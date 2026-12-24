@@ -52,6 +52,7 @@
   "src/lib/realtime/contextInjection.test.ts",
   "src/lib/realtime/screenResultNudge.test.ts",
   "src/lib/realtime/stallRecovery.test.ts",
+  "src/lib/realtime/refusalForm.test.ts",
   "src/lib/realtime/liveLatency.test.ts",
   "src/lib/realtime/outputGain.test.ts",
   "src/lib/phone/deviceSkin.test.ts",
