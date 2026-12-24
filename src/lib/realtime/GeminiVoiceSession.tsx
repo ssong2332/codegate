@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, createNativeSpeech, createVerbatimCheck, nativeStartAt, nativeViolation, type NativeViolation } from "./nativeVoice";
+import { NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, createNativeSpeech, createVerbatimCheck, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
@@ -736,10 +736,6 @@ export default function GeminiVoiceSession({
     const nativeVoice = credentials.nativeVoice === true;
     const nativeSpeech = createNativeSpeech();
     const sourceSpan = new WeakMap<AudioBufferSourceNode, { at: number; end: number }>();
-    // 이 대답의 소리 · 글을 받기 시작했는가(장부를 대답 단위로 비운다) · 막은 대답의 남은 조각을 버리는 중 · 한 번 다시 말하게 한 이유.
-    let nativeReplyOpen = false;
-    let nativeMuted = false;
-    const nativeRetried = new Set<NativeViolation>();
     let nativeSlowSent = false;
     /** 마지막 앱 대사 차례를 못 지켰을 때 대신 보낼 종전 지시. */
     let sayFallback: string | null = null;
@@ -783,15 +779,8 @@ export default function GeminiVoiceSession({
         },
       });
     };
-    const openNativeReply = () => {
-      if (nativeReplyOpen) return;
-      nativeReplyOpen = true;
-      nativeSpeech.reset();
-    };
-    /** 아직 안 난 구절부터 멈추고 버린다(지금 나는 구절은 끝까지). 돌려주는 값 = 소리가 난 글. */
-    const cutUnsounded = (): string => {
-      const now = outputContext?.currentTime ?? 0;
-      const from = nativeSpeech.cutAt(now);
+    /** 이 시각부터 예약된 소리와 자막을 멈춘다. */
+    const stopNativeFrom = (from: number) => {
       scheduledSources.forEach((s) => {
         if ((sourceSpan.get(s)?.at ?? 0) < from - 0.001) return;
         try {
@@ -803,7 +792,12 @@ export default function GeminiVoiceSession({
       });
       nextPlayTime = Math.max(0, ...[...scheduledSources].map((s) => sourceSpan.get(s)?.end ?? 0));
       captions.cancel();
-      return nativeSpeech.spoken(now);
+    };
+    /** 아직 안 난 구절부터 멈추고 버린다(지금 나는 구절은 끝까지). 돌려주는 값 = 남길 글. */
+    const cutUnsounded = (): string => {
+      const cut = nativeSpeech.harvest(outputContext?.currentTime ?? 0, scammerBuffer);
+      stopNativeFrom(cut.from);
+      return cut.kept;
     };
     let speakingTimer: ReturnType<typeof setTimeout> | null = null;
     // 반이중(half-duplex): AI가 말하는 동안엔 마이크 프레임을 보내지 않는다. 스피커→마이크 에코가
@@ -1237,7 +1231,7 @@ export default function GeminiVoiceSession({
     // "됐어요. 안 해요."와 끝말이 전사 제출 뒤의 onclose에서야 올라갔다).
     const dropUnsoundedTail = () => {
       if (cloneTts) scammerBuffer = dropUnsentTail(scammerBuffer, cloneTts.unsentText());
-      if (nativeVoice && scammerBuffer) scammerBuffer = nativeSpeech.spoken(outputContext?.currentTime ?? 0);
+      if (nativeSpeech.isOpen()) scammerBuffer = nativeSpeech.spoken(outputContext?.currentTime ?? 0);
     };
     const finalizeTranscript = () => {
       if (transcriptFinalized) return;
@@ -1360,7 +1354,6 @@ export default function GeminiVoiceSession({
         }
         const angerLine = credentials.scammerAngerLine;
         if (angerLine && turn.text === characterSayAngerText(angerLine)) preempt?.sayNext(angerLine);
-        nativeReplyOpen = false;
         // 화내는 차례(앱 대사 · 모델 문면)가 실제로 나갔다 — 그 대답은 빠른 말.
         if (turn.text === CHARACTER_ANGER_TEXT.anger_refusal || turn.text === CHARACTER_ANGER_TEXT.anger_prank || (angerLine && turn.text === characterSayAngerText(angerLine))) angerReplyNext = true;
         // §57.4 D3 — 타이핑 전사는 **실제로 보낸 시점에** 적립한다. 보류 중에 적립하면 그 턴의 flush에서
@@ -2205,8 +2198,8 @@ export default function GeminiVoiceSession({
           if (sc.inputTranscription.text.trim()) noteParticipantSpeechForRepeatBreak();
         }
         let nativeRetry: string | null = null;
-        if (nativeVoice && !nativeMuted && sc?.outputTranscription?.text) {
-          openNativeReply();
+        if (nativeVoice && !nativeSpeech.muted() && sc?.outputTranscription?.text) {
+          nativeSpeech.open(scammerBuffer);
           const reply = appendScammerChunk(scammerBuffer, sc.outputTranscription.text, scammerToolBoundary).buffer;
           const violation = nativeViolation(reply, {
             strip: (t) => stripForeignScript(stripLeakedThought(t)),
@@ -2216,19 +2209,19 @@ export default function GeminiVoiceSession({
           if (violation) {
             // 그 말이 소리 나기 전에 남은 소리를 버리고 한 번만 다시 말하게 한다(저장 · 자막 = 소리가 난 데까지).
             noteThoughtCut();
-            scammerBuffer = cutUnsounded();
+            const cut = nativeSpeech.block(outputContext?.currentTime ?? 0, scammerBuffer, violation, !characterEndTurnSent && !handlersRef.current.isHangupLatched());
+            stopNativeFrom(cut.from);
+            scammerBuffer = cut.kept;
             scammerTextSinceBoundary = scammerBuffer !== "";
             if (!scammerBuffer) audioSinceBoundary = false;
-            nativeMuted = true;
-            if (!nativeRetried.has(violation) && !characterEndTurnSent && !handlersRef.current.isHangupLatched()) {
-              nativeRetried.add(violation);
+            if (cut.retry) {
               nativeRetry = NATIVE_RETRY_TEXT;
               flushTranscript();
             }
             console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_guard" reason:"${violation}" retry:${nativeRetry !== null}`);
           }
         }
-        if (sc?.outputTranscription?.text && !nativeMuted) {
+        if (sc?.outputTranscription?.text && !nativeSpeech.muted()) {
           // 이 대답의 첫 글 — 참가자 말이 flush되기 전이라 이 대답의 말 속도를 여기서 정한다(도구 경계 뒤 · 409 뒤에도 같은 값).
           if (!scammerBuffer) {
             captions.replyStarted();
@@ -2278,10 +2271,8 @@ export default function GeminiVoiceSession({
           thoughtGate = stepThoughtLeakGate(thoughtGate, { type: "boundary" }).state;
           if (nativeVoice) {
             // 새 차례가 끊었다 — 안 난 앞말은 소리 · 자막 · 저장 0.
-            const kept = cutUnsounded();
-            if (scammerBuffer) scammerBuffer = kept;
-            nativeReplyOpen = false;
-            nativeMuted = false;
+            scammerBuffer = cutUnsounded();
+            nativeSpeech.end();
           } else stopAllPlayback();
           stopSpeaking();
           if (nativeVoice) scheduleGateClose();
@@ -2318,7 +2309,7 @@ export default function GeminiVoiceSession({
             GEMINI_OUTPUT_SAMPLE_RATE,
           );
           // §143 UI1 — 복제 목소리 통화는 Live 음성을 재생하지 않는다(소리는 `scheduleClonePcm`). 턴 진행 · 지연 판정은 그대로 이 청크를 따른다.
-          if (!cloneTts && !(nativeVoice && nativeMuted)) {
+          if (!cloneTts && !nativeSpeech.muted()) {
             buffer.copyToChannel(normalized.out, 0);
             const source = outputContext.createBufferSource();
             source.buffer = buffer;
@@ -2330,7 +2321,7 @@ export default function GeminiVoiceSession({
             const startAt = Math.max(outputContext.currentTime, nextPlayTime);
             source.start(startAt);
             if (nativeVoice) {
-              openNativeReply();
+              nativeSpeech.open(scammerBuffer);
               nativeSpeech.audio(startAt);
               sourceSpan.set(source, { at: startAt, end: startAt + buffer.duration });
             }
@@ -2414,8 +2405,7 @@ export default function GeminiVoiceSession({
           closeLatencyTurn("turnComplete");
           dispatchClientTurn({ type: "turnComplete", nowMs: performance.now() });
           turnsEnded += 1;
-          nativeReplyOpen = false;
-          nativeMuted = false;
+          nativeSpeech.end();
           if (finalAtTurnEnd) finalLineSpoken = true;
           // §143 C3 — 이 턴의 남은 글을 복제 합성으로 다 보낸다(끊기 대기는 합성이 끝날 때까지 미뤄진다 — beginHangupDrain).
           cloneTts?.endTurn();
@@ -2515,13 +2505,12 @@ export default function GeminiVoiceSession({
             ...(nativeVoice
               ? {
                   appLine: () => credentials.scammerResumeLine ?? null,
-                  // 예약은 소리가 아니다(늦춰 튼다).
-                  heard: () => nativeSpeech.spoken(outputContext?.currentTime ?? 0) !== "",
+                  // 예약만 된 것은 소리가 아니다(늦춰 튼다).
+                  heard: () => [...scheduledSources].some((s) => (sourceSpan.get(s)?.at ?? 0) <= (outputContext?.currentTime ?? 0)),
                   cutReply: () => {
                     const kept = cutUnsounded();
                     turnInProgress = false;
                     scheduleGateClose();
-                    nativeReplyOpen = false;
                     if (kept) {
                       // 먼저 올리면 참가자 말보다 앞서므로 버퍼에 둔다(`keepReply`와 같은 길).
                       scammerBuffer = kept;
@@ -2534,11 +2523,9 @@ export default function GeminiVoiceSession({
                   },
                   verbatim: createVerbatimCheck,
                   unspoken: () => {
-                    const kept = cutUnsounded();
-                    if (scammerBuffer) scammerBuffer = kept;
+                    scammerBuffer = cutUnsounded();
                     turnInProgress = false;
                     scheduleGateClose();
-                    nativeReplyOpen = false;
                     const text = sayFallback;
                     sayFallback = null;
                     if (!text || handlersRef.current.isHangupLatched()) return;

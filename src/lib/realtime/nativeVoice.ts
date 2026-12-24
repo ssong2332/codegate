@@ -40,33 +40,70 @@ export function nativeViolation(
 }
 
 /**
- * 한 대답의 글 장부 — 어느 누적 글이 언제 소리 나는가. 자르는 자리 · 저장할 글을 정한다(시각 = 출력 컨텍스트 초).
+ * 대답 하나의 글 장부 — 어느 누적 글이 언제 소리 나는가. 자르는 자리 · 저장할 글 · 막음 · 다시 말하기 여부를 정한다(시각 = 출력 컨텍스트 초).
+ * 장부는 첫 조각에서 열고 **글을 거둔 곳에서 닫는다** — 닫힌 뒤에는 앞 대답의 글이 남지 않는다.
  */
 export function createNativeSpeech() {
   let parts: { at: number; text: string }[] = [];
   let audioFrom: number | undefined;
-  const spoken = (nowSec: number): string => parts.filter((p) => p.at <= nowSec).at(-1)?.text ?? "";
+  /** 앞 대답에서 남겨 둔 글(이미 소리가 났다 — `keepReply`). */
+  let base = "";
+  let open = false;
+  let muted = false;
+  const retried = new Set<string>();
+  const spoken = (nowSec: number): string => parts.filter((p) => p.at <= nowSec).at(-1)?.text ?? base;
+  /**
+   * 이 시각부터 예약된 소리를 멈춘다. 지금 나는 구절은 끝까지 두고(문장 중간 낱말에서 자르지 않는다), 아직 안 난 구절부터 버린다.
+   * 글은 아직 안 났고 소리만 쌓였으면 이 대답의 첫 소리부터.
+   */
+  const cutAt = (nowSec: number): number => {
+    const pending = parts.find((p) => p.at > nowSec);
+    if (pending) return pending.at;
+    return parts.length > 0 ? Number.POSITIVE_INFINITY : (audioFrom ?? nowSec);
+  };
+  const close = () => {
+    parts = [];
+    audioFrom = undefined;
+    base = "";
+    open = false;
+  };
+  /** `from`부터의 소리를 멈추고 `kept`를 남긴다. 닫혀 있으면 버퍼를 그대로 둔다. */
+  const harvest = (nowSec: number, buffer: string) => {
+    const cut = { from: cutAt(nowSec), kept: open ? spoken(nowSec) : buffer };
+    close();
+    return cut;
+  };
   return {
-    reset() {
-      parts = [];
-      audioFrom = undefined;
+    open(kept: string) {
+      if (open) return;
+      close();
+      base = kept;
+      open = true;
     },
+    isOpen: () => open,
+    muted: () => muted,
     audio(startAtSec: number) {
       audioFrom ??= startAtSec;
     },
     text(cumulative: string, atSec: number) {
       parts.push({ at: atSec, text: cumulative });
     },
-    /** 지금까지 소리가 나기 시작한 글(어절 · 구절 단위 = 글 조각). 없으면 "". */
+    /** 지금까지 소리가 나기 시작한 글(어절 · 구절 단위 = 글 조각). 없으면 남겨 둔 글. */
     spoken,
-    /**
-     * 이 시각부터 예약된 소리를 멈춘다. 지금 나는 구절은 끝까지 두고(문장 중간 낱말에서 자르지 않는다), 아직 안 난 구절부터 버린다.
-     * 글은 아직 안 났고 소리만 쌓였으면 이 대답의 첫 소리부터.
-     */
-    cutAt(nowSec: number): number {
-      const pending = parts.find((p) => p.at > nowSec);
-      if (pending) return pending.at;
-      return spoken(nowSec) ? Number.POSITIVE_INFINITY : (audioFrom ?? nowSec);
+    cutAt,
+    harvest,
+    /** 가드에 걸렸다 — 남은 조각을 버린다. `retry` = 연달아 같은 이유로는 한 번만. */
+    block(nowSec: number, buffer: string, reason: string, allowed: boolean) {
+      muted = true;
+      const retry = allowed && !retried.has(reason);
+      if (retry) retried.add(reason);
+      return { ...harvest(nowSec, buffer), retry };
+    },
+    /** 턴 끝 · 끼어들기. 막히지 않고 끝난 대답이 있으면 다시 말하기 기록을 비운다. */
+    end() {
+      if (open && !muted) retried.clear();
+      muted = false;
+      close();
     },
   };
 }

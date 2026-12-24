@@ -19,7 +19,7 @@ const violationOf = (reply: string) =>
     guard: (t) => guardLiveScammerLine(t, [], BANK),
   });
 
-/** 세션과 같은 순서 — 글: 검사 → (걸리면 자르고 끝) · 장부. 소리: 예약. `lead` 끔 = 종전 예약(도착 즉시). */
+/** 세션과 같은 호출 순서 — 글: 검사 → (걸리면 `block`) · 장부. 소리: 예약. `lead` 끔 = 종전 예약(도착 즉시). */
 function replay(events: Ev[], opts: { lead?: boolean } = {}) {
   const speech = createNativeSpeech();
   const sources: { at: number; end: number }[] = [];
@@ -27,18 +27,18 @@ function replay(events: Ev[], opts: { lead?: boolean } = {}) {
   let buffer = "";
   let muted: string | null = null;
   let kept = "";
-  let cutFrom = Number.POSITIVE_INFINITY;
   for (const ev of events) {
     const now = ev[1];
     const startAt = opts.lead === false ? Math.max(now, nextPlayTime) : nativeStartAt(now, nextPlayTime);
-    if (muted) continue;
+    if (speech.muted()) continue;
+    speech.open(buffer);
     if (ev[0] === "T") {
       const reply = buffer + ev[2];
       muted = violationOf(reply);
       if (muted) {
-        cutFrom = speech.cutAt(now);
-        for (let i = sources.length - 1; i >= 0; i--) if (sources[i]!.at >= cutFrom - 0.001) sources.splice(i, 1);
-        kept = speech.spoken(now);
+        const cut = speech.block(now, buffer, muted, true);
+        for (let i = sources.length - 1; i >= 0; i--) if (sources[i]!.at >= cut.from - 0.001) sources.splice(i, 1);
+        kept = cut.kept;
         continue;
       }
       buffer = reply;
@@ -49,7 +49,7 @@ function replay(events: Ev[], opts: { lead?: boolean } = {}) {
       nextPlayTime = startAt + ev[2];
     }
   }
-  return { muted, kept, buffer, sources, speech, playedUntil: Math.max(0, ...sources.map((s) => s.end)), cutFrom };
+  return { muted, kept, buffer, sources };
 }
 
 // s2 45초 — "…직접 확인해 보십시오." 뒤에 도구 호출을 글로 썼고 그 뒤에 소리 1.6초가 왔다.
@@ -101,6 +101,33 @@ test("[3] 새 차례 — 안 난 앞말은 0 · 나는 중인 구절은 끝까�
   assert.equal(speech.cutAt(2.0), 2.5);
   assert.equal(speech.spoken(2.0), "저희가 강제로");
   assert.equal(speech.cutAt(3), Number.POSITIVE_INFINITY); // 남은 것은 나는 중인 구절뿐
+});
+
+test("[장부] 대답을 거둔 뒤에는 앞 글이 남지 않는다 · 남겨 둔 글은 다음 대답에 이어진다 · 다시 말하기는 연달아 한 번", () => {
+  const speech = createNativeSpeech();
+  speech.open("");
+  speech.text("앞 대답", 1);
+  speech.end();
+  assert.equal(speech.spoken(9), ""); // 다음 대답의 첫 조각 전에 물어도 앞 대답이 나오지 않는다
+  assert.equal(speech.harvest(9, "").kept, "");
+  assert.equal(speech.harvest(9, "남긴 글").kept, "남긴 글"); // 닫혀 있으면 버퍼 그대로
+  speech.open("남긴 글");
+  speech.audio(10);
+  speech.text("남긴 글 새 말", 10);
+  const cut = speech.harvest(9.8, "남긴 글 새 말");
+  assert.deepEqual([cut.kept, cut.from], ["남긴 글", 10]);
+
+  speech.open("");
+  assert.equal(speech.block(1, "", "markup", true).retry, true);
+  assert.equal(speech.muted(), true);
+  speech.end(); // 막힌 대답의 마감 — 기록 유지
+  speech.open("");
+  assert.equal(speech.block(2, "", "markup", true).retry, false);
+  speech.end();
+  speech.open("");
+  speech.end(); // 깨끗이 끝난 대답
+  speech.open("");
+  assert.equal(speech.block(3, "", "markup", true).retry, true);
 });
 
 test("[9] 자막 — 누적 글을 소리 시각에 바꿔 보인다(조각 사이 공백을 더하지 않는다) · 멈추면 안 난 것 0", (t) => {
