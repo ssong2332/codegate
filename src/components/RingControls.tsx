@@ -9,7 +9,7 @@
 //
 // 되돌아가는 곡선은 두 회사 공식 기본값(`globals.css` `data-call-motion`). iOS형 거절 원은 실제 잠금 화면에 없지만 늘 끝낼 수 있어야 해서 둔다(AC-006).
 import { useRef, useState } from "react";
-import type { CallSkinTokens } from "@/lib/phone/skinTokens";
+import { lowerTextColor, type CallSkinTokens } from "@/lib/phone/skinTokens";
 import { createSwipeAnswer, type SwipeAnswerController } from "@/lib/phone/swipeAnswer";
 import PhoneIcon from "./PhoneIcon";
 
@@ -164,7 +164,7 @@ export default function RingControls({
     </button>
   );
   const caption = (text: string) => (
-    <span className="relative text-[15px]" style={{ color: tokens.textSecondary }}>
+    <span className="relative text-[15px]" style={{ color: lowerTextColor(tokens) }}>
       {text}
     </span>
   );
@@ -212,7 +212,7 @@ export default function RingControls({
           {caption("거절")}
         </div>
       </div>
-      <p aria-hidden="true" className="mt-4 text-center text-[14px]" style={{ color: tokens.textSecondary }}>
+      <p aria-hidden="true" className="mt-4 text-center text-[16px]" style={{ color: lowerTextColor(tokens) }}>
         밀거나 눌러서 받기
       </p>
     </div>

@@ -84,7 +84,7 @@ import {
   type DeviceSkin,
   type ResolvedDeviceSkin,
 } from "@/lib/phone/deviceSkin";
-import { bannerTokensFor, callTokensFor, ringBackground, voiceTalkCallBackground, voiceTalkCallTokens } from "@/lib/phone/skinTokens";
+import { bannerTokensFor, callTokensFor, lowerTextColor, ringBackground, voiceTalkCallBackground, voiceTalkCallTokens } from "@/lib/phone/skinTokens";
 import { shouldHideCallAvatar } from "@/lib/phone/callCrowding";
 import { useDeviceTheme } from "@/lib/phone/deviceTheme";
 import {
@@ -3489,7 +3489,7 @@ export default function SessionCallPage() {
   // 통화 셸 안 하드코딩 색(흰 글 · 옅은 회청 · 경고 분홍)을 토큰 CSS 변수로 — 라이트 화면에서도 대비가 유지된다(G456).
   const callShellVars = {
     "--call-fg": callTokens.textPrimary,
-    "--call-fg-sub": callTokens.textSecondary,
+    "--call-fg-sub": lowerTextColor(callTokens),
     "--call-alert": callTokens.alertText,
     "--call-chip": callTokens.chipBg,
     "--call-field-bg": callTokens.fieldBg,
@@ -3503,6 +3503,8 @@ export default function SessionCallPage() {
   // 2026-10-27(사용자 지시 — iOS 26 통화 화면) — `ios` 스킨 통화 중 화면(`IosCallControls`). 부가 기능은 One UI형과 같은 판정표(`callExtras`).
   const ios26 = callTokens.controls === "ios26";
   const callExtras = oneUi9 || ios26;
+  // 번호가 위에 있는 두 화면은 알림 본문을 한 줄로 — 두 줄이면 알림이 번호를 덮는다. 글자 사이를 조금 좁혀 폭 360px에서도 인증번호 끝까지 보인다.
+  const bannerBodyClass = callExtras ? "truncate tracking-tight" : "line-clamp-2";
   // iOS 26 — 종료 원이 버튼 묶음 아래 줄 가운데로 끌어올려진 상태(키패드 · 시트가 닫혀 있을 때).
   const iosEndLifted = ios26 && !showTextInput && !callPanel;
   const oneUi9Subtitle = oneUi9 ? oneUi9CallerSubtitle(callerLabel) : null;
@@ -3739,7 +3741,7 @@ export default function SessionCallPage() {
           시각 배너와 **aria-live 알림을 동시에** 제공한다(P-20 (6) — 시각에만 의존하지 않는다).
           탭하면 오버레이가 열릴 뿐 **라우팅이 일어나지 않는다**(D-35).
           ⭐ T190-3(UX D-91 · UX-014 v1.33 (6)) — **떠 있는 알림**이다(흐름 밖 `position: fixed` — 레이아웃을 밀지
-          않는다). 3줄 = 메시지 앱 아이콘 + "메시지" + "지금" / 발신 라벨 / 본문 첫 줄(최대 2줄). 고정 문구
+          않는다). 3줄 = 메시지 앱 아이콘 + "메시지" + "지금" / 발신 라벨 / 본문 첫 줄(최대 2줄 · 아래 `bannerBodyClass`). 고정 문구
           "문자 1건이 도착했습니다"는 지웠다(건수는 "메시지" 버튼 배지가 맡는다). 6초 뒤 사라지고 포커스·호버 중엔
           멈춘다. z = 통화 셸 위 · 오버레이(z-40) 아래.
           T103/P-27 (5) ① — 한 프레임에 튀어나오지 않도록 배너도 같은 규칙으로 부드럽게 내려온다
@@ -3788,7 +3790,7 @@ export default function SessionCallPage() {
                       지금
                     </span>
                   </span>
-                  <span className="line-clamp-2 text-[15px] leading-snug">{smsBannerLine(latestSms)}</span>
+                  <span className={`${bannerBodyClass} text-[15px] leading-snug`}>{smsBannerLine(latestSms)}</span>
                 </span>
               </>
             ) : (
@@ -3805,7 +3807,7 @@ export default function SessionCallPage() {
                   <span className="ml-auto">지금</span>
                 </span>
                 <span className="block truncate text-[15px] font-semibold">{latestSms.senderLabel}</span>
-                <span className="line-clamp-2 text-[15px] leading-snug">{smsBannerLine(latestSms)}</span>
+                <span className={`${bannerBodyClass} text-[15px] leading-snug`}>{smsBannerLine(latestSms)}</span>
               </>
             )}
             {/* T187(§72 · PRD v1.18 AC-086 · UX D-82) — 세션 중 표식 칩 삭제. 빈 자리를 채우지 않는다. */}
@@ -3903,7 +3905,7 @@ export default function SessionCallPage() {
               aria-label={spokenCallElapsed(callDisplaySec)}
               className={
                 oneUi9
-                  ? `call-fade-in order-first ${recordingStartedAt !== null ? "mb-1" : "mb-7"} inline-flex min-h-[30px] items-center gap-2 text-[20px] font-medium tabular-nums`
+                  ? `call-fade-in order-first ${recordingStartedAt !== null ? "mb-1" : "mb-11"} inline-flex min-h-[30px] items-center gap-2 text-[20px] font-medium tabular-nums`
                   : "call-fade-in mt-1.5 min-h-[24px] text-[17px] tabular-nums"
               }
               // One UI 9 — 경과 시간은 화면 맨 위 상태 줄(전화 아이콘 + 시간 · 실기). 그 밖은 번호 바로 아래(종전).
@@ -3915,7 +3917,7 @@ export default function SessionCallPage() {
           ) : (
             <p
               role="status"
-              className={oneUi9 ? "call-fade-in order-first mb-7 min-h-[30px] text-[17px]" : "call-fade-in mt-1.5 min-h-[24px] text-[17px]"}
+              className={oneUi9 ? "call-fade-in order-first mb-11 min-h-[30px] text-[17px]" : "call-fade-in mt-1.5 min-h-[24px] text-[17px]"}
               style={{ color: oneUi9 ? callTokens.textPrimary : callTokens.textSecondary }}
             >
               {phase === "incoming" ? (
@@ -3934,7 +3936,7 @@ export default function SessionCallPage() {
           {/* 2026-10-27 — 녹음 표시(실기 상태 줄 아래 보조 줄 자리). 표시만 — 파일 · 저장 · 전송 0. */}
           {callExtras && recordingStartedAt !== null && (phase === "opening" || phase === "live") && !localHangup && (
             <p
-              className={`${oneUi9 ? "order-first mb-6" : "mt-1"} inline-flex items-center gap-1.5 text-[15px]`}
+              className={`${oneUi9 ? "order-first mb-[18px]" : "mt-1"} inline-flex items-center gap-1.5 text-[15px]`}
               style={{ color: callTokens.textPrimary }}
             >
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#FF4D4D]" />
@@ -4203,7 +4205,7 @@ export default function SessionCallPage() {
                       <span
                         aria-hidden="true"
                         className="mt-0.5 min-h-[13px] text-[11px] font-semibold leading-none tracking-[0.12em]"
-                        style={{ color: callTokens.textSecondary }}
+                        style={{ color: lowerTextColor(callTokens) }}
                       >
                         {KEYPAD_LETTERS[key] ?? ""}
                       </span>
@@ -4568,8 +4570,9 @@ export default function SessionCallPage() {
           {/* iOS 26 — 종료 원은 버튼 묶음 아래 줄 가운데 칸(비워 둔 자리)로 끌어올린다. 키패드 · 시트가 열리면 종전 자리(아래). */}
           {/* 2026-10-27 실기 신고(키패드 무반응) — 끌어올린 이 줄은 폭 전체라 아래 줄의 더 보기 · 키패드를 덮어 누름을 가로챘다.
               끌어올린 동안만 줄은 누름을 통과시키고(pointer-events-none) 종료 원만 받는다(`iosEndOverlay.test.ts`). */}
+          {/* `call-end-enter` = 거절 단추 자리에서 이어지는 움직임 — 거절 단추가 없던 화면(새로고침 복원 · 문자 속 번호로 건 첫 통화)에는 달지 않는다. */}
           <div
-            className={`call-compact-end call-enter relative flex flex-col items-center gap-1.5 ${
+            className={`call-compact-end ${smsStart || restoredCall ? "" : "call-end-enter"} relative flex flex-col items-center gap-1.5 ${
               iosEndLifted ? "pointer-events-none mt-[-102px]" : callTokens.layout === "ios" || oneUi9 ? "mt-5" : "mt-7"
             }`}
           >

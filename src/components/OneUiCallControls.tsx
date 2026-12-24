@@ -63,7 +63,7 @@ export default function OneUiCallControls(props: Props) {
   return (
     <div className="relative mx-auto w-full max-w-[300px]">
       <div className={`call-enter transition-[opacity,visibility] duration-200 ${panel ? "invisible opacity-0" : ""}`}>
-        {/* 실기 — 버튼 묶음 오른쪽 위 작은 원형 반짝이(AI · 통화 어시스트). */}
+        {/* 실기 — 버튼 묶음 오른쪽 위 작은 원형 반짝이(AI · 통화 어시스트). 낮은 화면에서는 아래 간격을 줄인다 — 자막 상자가 묶음에 덜 가린다. */}
         <div className="grid grid-cols-[repeat(3,62px)] justify-between px-[22px]">
           <button
             ref={assistRef}
@@ -72,7 +72,7 @@ export default function OneUiCallControls(props: Props) {
             aria-haspopup="dialog"
             aria-expanded={panel === "assist"}
             aria-label={COPY.assistTitle}
-            className="col-start-3 mb-7 flex h-10 w-10 items-center justify-center justify-self-center rounded-full call-press"
+            className="col-start-3 mb-7 flex h-10 w-10 items-center justify-center justify-self-center rounded-full call-press [@media(max-height:740px)]:mb-3"
             style={{ backgroundColor: "rgba(40,28,40,0.40)", color: tokens.gridIcon }}
           >
             <PhoneIcon name="sparkle" size={22} />

@@ -293,6 +293,7 @@ body {
   --call-dur: 0.55s;
   --call-ease: cubic-bezier(0.24, 0.2, 0.16, 1);
   --call-enter-from: scale(0.86);
+  --call-end-from: translateY(-128px) scale(0.9);
   --call-sheet-from: scale(0.3);
   --call-press-scale: 1.08;
 }
@@ -301,14 +302,32 @@ body {
   --call-dur: 0.35s;
   --call-ease: cubic-bezier(0.22, 0.25, 0, 1);
   --call-enter-from: translateY(28px);
+  --call-end-from: translate(calc(50% - 86px), -60px);
   --call-sheet-from: translateY(72px);
   --call-press-scale: 0.92;
+}
+
+/* 낮은 화면은 거절 → 종료 거리가 더 멀다(360×640 실측 — iOS형 144px · One UI형 100px · 기본 68px). */
+@media (max-height: 700px) {
+  [data-call-motion="ios"] {
+    --call-end-from: translateY(-144px) scale(0.9);
+  }
+  [data-call-motion="oneui"] {
+    --call-end-from: translate(calc(50% - 86px), -84px);
+  }
 }
 
 @keyframes call-enter {
   from {
     opacity: 0;
     transform: var(--call-enter-from);
+  }
+}
+
+/* 받는 순간의 종료 줄 — 거절 단추가 있던 자리(위 `--call-end-from`)에서 옮겨 온다. 투명에서 시작하면 약 0.2초 동안 빨간 단추가 없었다. */
+@keyframes call-end-enter {
+  from {
+    transform: var(--call-end-from);
   }
 }
 
@@ -327,6 +346,10 @@ body {
 
 .call-enter {
   animation: call-enter var(--call-dur) var(--call-ease);
+}
+
+.call-end-enter {
+  animation: call-end-enter var(--call-dur) var(--call-ease);
 }
 
 /* iOS형 시트는 '더 보기' 버튼(왼쪽 아래 칸 — 시트 아래 끝에서 62px 아래)에서 커진다. */
@@ -383,6 +406,7 @@ body {
   .call-accept-pulse,
   .call-ring-enter,
   .call-enter,
+  .call-end-enter,
   .call-sheet-enter,
   [data-call-motion] .call-fade-in,
   .call-slide-text {

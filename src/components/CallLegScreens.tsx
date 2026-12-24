@@ -238,7 +238,7 @@ function CallHeader({ tokens, number, status }: { tokens: CallSkinTokens; number
   return (
     <div className="flex flex-col items-center px-6 text-center" style={{ marginTop: oneUi9 ? 0 : 48 }}>
       {oneUi9 && (
-        <p className="mb-7 min-h-[28px] text-[17px]" role="status">
+        <p className="mb-11 min-h-[30px] text-[17px]" role="status">
           {status}
         </p>
       )}
@@ -316,7 +316,7 @@ export default function CallLegScreens(props: CallLegScreensProps) {
     return (
       <CallShell tokens={tokens} background={ringBackground(tokens)} label="전화 수신">
         {/* 2026-11-08 라이브 재시험 12 — 다시 걸려 온 전화에도 훈련 종료(전화 앱과 같은 컨트롤 · 오른쪽 위). 거절은 그 전화만(훈련 계속). */}
-        <div className="-mt-4 flex justify-end px-3">
+        <div className="relative -mb-7 -mt-4 flex justify-end px-3">
           <LegEndTrainingPill onDark onClick={props.onEndTraining} />
         </div>
         <CallHeader tokens={tokens} number={screen.label} status="수신 전화" />

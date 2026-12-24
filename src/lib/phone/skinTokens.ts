@@ -282,6 +282,11 @@ export function callTokensFor(skin: MessengerSkin, theme: DeviceTheme = "dark"):
   return CALL_TOKENS[skin];
 }
 
+/** 화면 아래쪽(받기 · 거절 · 키패드)의 보조 글자 색 — 밝은 띠가 깔린 스킨은 `textSecondary`가 3.4:1이라 흰색(5.1:1)을 쓴다. */
+export function lowerTextColor(call: CallSkinTokens): string {
+  return call.gridBandStops ? call.textPrimary : call.textSecondary;
+}
+
 /** 수신 벨 바탕(CSS) — 위에서 아래로 흐려지는 그라데이션(§89.5 ⓑ). */
 export function ringBackground(call: CallSkinTokens): string {
   if (call.shellGradient) return call.shellGradient;
@@ -824,7 +829,9 @@ export function skinContrastPairs(skin: MessengerSkin): ContrastPair[] {
     { name: `${skin}.call.avatarIcon`, fg: call.avatarFg, bg: call.avatarBg, kind: "nonText" },
     { name: `${skin}.call.badge`, fg: call.badgeText, bg: call.badgeBg, kind: "text" },
     { name: `${skin}.call.keypadKey`, fg: call.textPrimary, ...onCall(call.keypadKeyBg), kind: "text" },
-    { name: `${skin}.call.keypadLetters`, fg: call.textSecondary, ...onCall(call.keypadKeyBg), kind: "text" },
+    // 밝은 띠가 있는 스킨(One UI 9)은 띠의 밝은 끝이 최악 바탕이다.
+    { name: `${skin}.call.keypadLetters`, fg: lowerTextColor(call), bg: call.keypadKeyBg, base: call.gridBandStops?.[1] ?? call.bg, kind: "text" },
+    { name: `${skin}.ring.caption`, fg: lowerTextColor(call), bg: call.gridBandStops?.[1] ?? call.ringBgStops[1], kind: "text" },
     { name: `${skin}.banner.text`, fg: banner.text, ...onCall(banner.bg), kind: "text" },
     { name: `${skin}.banner.textSecondary`, fg: banner.textSecondary, ...onCall(banner.bg), kind: "text" },
     { name: `${skin}.banner.appIcon`, fg: banner.appIconFg, bg: banner.appIconBg, kind: "nonText" },
