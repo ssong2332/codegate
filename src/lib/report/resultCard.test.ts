@@ -100,7 +100,12 @@ test("화면 배선 — 이용 연령 안내 칸 아래 · 접근성 · 새 공�
   const noticeAt = page.indexOf('aria-labelledby="under14-notice-title"');
   const cardAt = page.indexOf("<ReportResultCard");
   assert.ok(noticeAt > 0 && cardAt > noticeAt, "결과 카드는 만 14세 미만 안내 칸 뒤");
-  assert.ok(cardAt < page.indexOf('id="report-summary"'), "요약 카드보다 위");
+  const summaryAt = page.indexOf('id="report-summary"');
+  assert.ok(cardAt < summaryAt, "요약 카드보다 위");
+  // P1b — 안 속은 판의 다음 할 일 버튼은 대응 근거(요약 카드) 뒤 · 아코디언 앞. 카드 안에는 속은 판(P1)만.
+  const evidenceAt = page.indexOf('{primaryAction === "evidence" && ');
+  assert.ok(evidenceAt > summaryAt && evidenceAt < page.indexOf('id="report-timeline"'), "근거보다 버튼이 먼저다");
+  assert.ok(page.includes('action={primaryAction === "card" ? nextButton : null}'));
   const comp = page.slice(page.indexOf("function ReportResultCard"));
   assert.match(comp, /aria-labelledby="report-result-title"/);
   assert.match(comp, /<h2 id="report-result-title"/);

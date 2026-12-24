@@ -66,6 +66,8 @@ export function isUnansweredReport(wasDeceived: boolean, userTurnCount: number |
 export const UNANSWERED_HEADLINE = "답하기 전에 마쳤어요";
 export const UNANSWERED_SUMMARY_TITLE = "대화 전에 마침";
 export const UNANSWERED_SUMMARY_BODY = "상대의 말에 답하기 전에 훈련을 마쳤습니다. 수상한 연락은 이렇게 바로 끊어도 됩니다.";
+/** 메신저에만 머문 판(리포트 `channel`) — 끊을 전화가 없다. */
+export const UNANSWERED_SUMMARY_BODY_MESSENGER = "상대의 말에 답하기 전에 훈련을 마쳤습니다. 수상한 메시지에는 이렇게 답하지 않아도 됩니다.";
 /**
  * §129.8 · D-160 확장(에뮬 재점검 2026-10-24b N8) — 되짚어보기(UX-018)의 답 0 문면. 종전 일반 문구("오늘 시도된 수법을 다시 확인하고 … 어떻게 대응했는지" ·
  * "이번에 놓쳤을 수 있는 부분은 …")는 대화가 없는 세션에서 맞지 않는다. 판정은 리포트와 같은 `isUnansweredReport`.

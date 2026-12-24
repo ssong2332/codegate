@@ -107,13 +107,14 @@ export function resolveResultCard(input: ResultCardInput, resolveRewindEntry: Re
 // 디자인 평가 Q1 — 리포트에서 주(남색) 버튼은 **하나만**이다. 위에서 먼저 매치:
 // | 행 | 조건 | 주 버튼 | 나머지 |
 // |---|---|---|---|
-// | P1 | 결과 카드에 다음 할 일이 있다(C5 되감기 available · C6) | `card` — 카드 안 "다음 할 일" 버튼 | 아래 되감기 · 다른 시나리오 = 보조 |
+// | P1 | 카드에 다음 할 일이 있다 ∧ 속은 순간 ≥ 1(C5 되감기 available) | `card` — 카드 안 "다음 할 일" 버튼(무엇에 언제 속았는지는 머리의 큰 시계가 이미 버튼 위에 있다) | 아래 되감기 · 다른 시나리오 = 보조 |
+// | P1b | 카드에 다음 할 일이 있다 ∧ 속은 순간 0(C6) | `evidence` — 요약 카드("이렇게 막아냈어요") 바로 아래(2026-12-24 — 재훈련 버튼보다 내 대응 근거가 먼저) | 다른 시나리오 = 보조 |
 // | P2 | 카드 없음(C1 ~ C4) · 되감기 available | `rewind` — 아래 "그 순간 다시 해보기" | 다른 시나리오 = 보조 |
 // | P3 | 카드 없음 · 되감기 없음 | `scenarios` — 아래 "다른 시나리오 훈련하기" | — |
-export type ReportPrimaryAction = "card" | "rewind" | "scenarios";
+export type ReportPrimaryAction = "card" | "evidence" | "rewind" | "scenarios";
 
 export function reportPrimaryAction(card: ResultCardView, rewindAvailable: boolean): ReportPrimaryAction {
-  if (card.kind === "result" && card.next !== null) return "card"; // P1
+  if (card.kind === "result" && card.next !== null) return card.moments > 0 ? "card" : "evidence"; // P1 · P1b
   if (rewindAvailable) return "rewind"; // P2
   return "scenarios"; // P3
 }

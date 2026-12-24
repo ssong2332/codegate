@@ -99,9 +99,9 @@ test("[DC5] 리포트 주 버튼 경우표 P1 ~ P3 — 주 버튼은 언제나 �
   };
   const card = (patch: Partial<ResultCardInput>) => resolveResultCard({ ...base, ...patch }, resolveRewindEntry);
   const moment = [{ tactic: "인증번호 요구" }];
-  // P1 — 카드 + 다음 할 일(C5 되감기 · C6 모두 막아냄)
+  // P1 — 속은 순간 있음(C5 되감기) = 카드 안 · P1b — 모두 막아냄(C6) = 대응 근거(요약 카드) 아래(2026-12-24)
   assert.equal(reportPrimaryAction(card({ deceivedMoments: moment }), true), "card");
-  assert.equal(reportPrimaryAction(card({}), false), "card");
+  assert.equal(reportPrimaryAction(card({}), false), "evidence");
   // P2 — 카드 없음 + 되감기 available
   assert.equal(reportPrimaryAction(card({ reportStatus: "pending" }), true), "rewind");
   assert.equal(reportPrimaryAction(card({ tacticsUsed: [] }), true), "rewind");
@@ -114,7 +114,7 @@ test("[DC5] 리포트 주 버튼 경우표 P1 ~ P3 — 주 버튼은 언제나 �
       for (const rewind of [true, false]) {
         const view = card({ reportStatus: status, deceivedMoments: moments });
         const a = reportPrimaryAction(view, rewind);
-        const primaries = [a === "card", a === "rewind" && rewind, a === "scenarios"].filter(Boolean).length;
+        const primaries = [a === "card" || a === "evidence", a === "rewind" && rewind, a === "scenarios"].filter(Boolean).length;
         assert.equal(primaries, 1, `${status}/${moments.length}/${rewind}`);
       }
     }
@@ -126,7 +126,7 @@ test("[DC6] 리포트 화면 배선 — 하단 primary는 경우표로만 · 기
   assert.ok(code.includes("const primaryAction = reportPrimaryAction(resultCard, rewindEntry === \"available\");"));
   assert.ok(code.includes('variant={primaryAction === "rewind" ? "primary" : "secondary"}'));
   assert.ok(code.includes('variant={primaryAction === "scenarios" ? "primary" : "secondary"}'));
-  assert.equal((code.match(/variant="primary"/g) ?? []).length, 1, "고정 primary는 카드 버튼 하나뿐");
+  assert.equal((code.match(/variant="primary"/g) ?? []).length, 1, "고정 primary는 다음 할 일 버튼 하나뿐");
   for (const label of ["그 순간 다시 해보기", "대화 되짚어보기(리플레이 해설)", "내가 속았던 순간 모아보기", "다른 시나리오 훈련하기", "히스토리 보기", "처음으로"]) {
     assert.ok(code.includes(label), `지운 버튼: ${label}`);
   }
