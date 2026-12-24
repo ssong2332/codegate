@@ -89,6 +89,7 @@
   --color-dusk-line: var(--dusk-line);
   --color-dusk-sub: var(--dusk-sub);
   --color-pen: var(--pen);
+  --color-pen-on-dark: var(--pen-on-dark);
   /* 글꼴 — 제목 함렛 · 본문 IBM Plex Sans KR(사이트) / 훈련 화면은 Pretendard(실제 폰 서체에 가장 가까운 무료 대안). */
   --font-display: "Hahmlet", "Noto Serif KR", serif;
   --font-body: "IBM Plex Sans KR", "Pretendard Variable", Pretendard, system-ui, sans-serif;
