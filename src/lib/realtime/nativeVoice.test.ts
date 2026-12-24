@@ -280,6 +280,6 @@ test("[배선] 자체 음성 갈래는 표식 하나로만 — 늦춤 · 검사 
   assert.match(session, /if \(!nativeVoice\) \{\s*if \(!cloneTts\) handlersRef\.current\.onCaption/);
   assert.match(session, /if \(nativeVoice && nativeClosesAtTurnEnd\(turnsAtCall, turnsEnded\)\) finalAtTurnEnd = true;/);
   assert.match(session, /verbatim: createVerbatimCheck,/);
-  assert.match(read("../../app/session/play/page.tsx"), /if \(!\(realtime\.credentials\?\.nativeVoice === true && isScreenInProgress\(\) && !landingSubmittedRef\.current\)\)/);
+  assert.match(read("../../app/session/play/page.tsx"), /if \(!\(realtime\.credentials\?\.nativeVoice === true && isScreenInProgress\(\)\)\)/);
   assert.match(read("../../../functions/src/realtime/index.ts"), /nativeVoice: true as const/);
 });

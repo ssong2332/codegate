@@ -36,7 +36,7 @@ export type DeliverInCallSmsRequest = {
   bankReaskPending?: boolean;
   /** ⭐ 2026-12-06 판정표 OP(화면 `otpVerdict.ts` `otpVerdictPending`) — 인증번호 판정이 아직 나지 않았다(일치 · 넘어가기 전). `true`만 인정 · 자동 백스톱 · 주장 · 모델 도구 모두 보류. 부재 = 종전. */
   otpPending?: boolean;
-  /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(`true`만). 화면 기록 줄에서 포기 재촉 문장을 뺀다. 부재 = 종전. */
+  /** ⭐ 2026-12-04 X2 판정표 SW(클라 `screenWork.ts`) — 참가자가 문자 속 화면을 진행 중(`true`만). 화면 기록 줄의 압박 바꾸기 · 포기 재촉 문장을 기다림 문장으로 바꾼다. 부재 = 종전. */
   screenInProgress?: boolean;
   /**
    * ⭐ 2026-11-23 판정표 BL3′(`session/cardBalanceFit.ts`) — 참가자가 통화에서 말한 통장 잔액(원 · 화면 판정표 S4 ~ S9 · S14 — '돈 없다'는 싣지 않는다).
