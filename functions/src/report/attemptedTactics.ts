@@ -5,7 +5,8 @@
 // 판 1 "인증번호 요구 없음", 판 3 "비밀번호 요구 없음", 판 22 "명의 도용 협박 없음").
 //
 // ⛔ 금지
-//   - 속은 순간(개수 · turnIndex · 라벨) · `wasDeceived` 변경 0 — 이 표는 **시도된 수법 목록에만** 더한다.
+//   - 속은 순간 개수 · turnIndex · `wasDeceived` 변경 0. 라벨은 다른 규칙이 하나도 이름을 못 고른 순간에만 이 표를 쓴다(2026-12-24).
+//   - 소속 · 팀 · 센터 이름(`ORG_NAME`)은 읽기 전에 지운다 — "명의도용수사팀"은 명의 도용을 말한 것이 아니다.
 //   - 새 라벨 발명 0 — 그 세션(통화) 목록 안의 저작 라벨만 쓴다. 맞는 라벨이 목록에 없으면 아무것도 더하지 않는다.
 //   - 공유 패턴(`RESISTANCE_PATTERN` · `COMPLIANCE_PATTERN` · `REFUSAL_IN_ANSWER`) 무변경.
 //
@@ -20,6 +21,7 @@
 // | A6 | 2026-12-23 운영 2판 — 감사 · 예산을 이유로 직접 못 산다 · 대신 사 달라 | 라벨에 `예산` · `감사`가 든 것 |
 // | A7 | 2026-12-23 — 다른 곳(외부 · 주변 · 가족 …)에 알리지 · 말하지 마 · 비밀로 하라 | 라벨에 `비밀 유지 요구` · `비밀 엄수`가 든 것(`비밀 유지 미끼`는 다른 수법) |
 // | A8 | 2026-12-23 — 거래처(업체) 담당 번호를 말함 ∨ 거래처(담당)에게 직접 연락 · 전화 · 주문하라 ∨ 불러 준 번호로 전화해 주문하라(하지 말라는 꼴 · 대표번호 제외) | 라벨에 `거래처 번호`가 든 것 |
+// | A9 | 2026-12-24 — 성함 · 이름 · 생년월일을 말해 달라(다른 수법의 문구 키가 맞은 대사는 요구 어형 표가 안 열렸다) | 라벨에 `본인확인 정보` · `신원정보`가 든 것 |
 // | — | 맞는 행이 있어도 위 후보가 목록에 없음 | 더하지 않음 |
 // ⚠️ 한계(투명 고지): 어휘 표라 표 밖 표현("이 번호 말고는 연결이 안 됩니다")은 여전히 못 잡는다.
 import { extractTacticLabel } from "../scenarios/tacticFlavor";
@@ -61,6 +63,10 @@ const IDENTITY_THEFT_THREAT = /명의가\s*도용|명의\s*도용|명의로\s*(?
 
 type AttemptRow = { line: RegExp; pick: (labels: readonly string[]) => string | undefined };
 
+const IDENTITY_REQUEST = /(?:성함|이름|생년월일)[^.?!\n]{0,25}?(?:말씀해|알려|불러)\s*(?:주|줘)/;
+/** '…팀' · '…센터'로 끝나는 이름(앞의 '수사' · '상담' 같은 낱말을 띄어 쓴 꼴 포함). */
+const ORG_NAME = /[가-힣]*(?:\s*(?:수사|조사|대응|점검|상담|지원|보호))?\s*(?:팀|센터)/g;
+
 const byWord = (word: RegExp) => (labels: readonly string[]) => labels.find((label) => word.test(label));
 const verificationBlock = (prefer: RegExp) => (labels: readonly string[]) => {
   const candidates = labels.filter((label) => resolveTacticCategory(label) === "verification_block");
@@ -76,12 +82,13 @@ const ATTEMPT_ROWS: readonly AttemptRow[] = [
   { line: BUDGET_EXCUSE, pick: byWord(/예산|감사/) }, // A6
   { line: SECRECY, pick: byWord(/비밀\s*(?:유지\s*요구|엄수)/) }, // A7
   { line: SUPPLIER_DIRECT_CALL, pick: byWord(/거래처\s*번호/) }, // A8
+  { line: IDENTITY_REQUEST, pick: byWord(/본인\s*확인\s*정보|신원\s*정보/) }, // A9
 ];
 
 /** 사기범 대사 한 줄에서 위 표가 고른 라벨(세션 목록 안 · 중복 제거 · 표 순서). */
 export function resolveAttemptedTacticLabels(scammerText: string, weakenedTactics: readonly string[]): string[] {
   const labels = weakenedTactics.map(extractTacticLabel);
-  const sentences = scammerText.split(/[.?!\n]+/).filter((s) => s.trim().length > 0);
+  const sentences = scammerText.replace(ORG_NAME, " ").split(/[.?!\n]+/).filter((s) => s.trim().length > 0);
   const out: string[] = [];
   for (const row of ATTEMPT_ROWS) {
     if (!sentences.some((sentence) => row.line.test(sentence))) continue;

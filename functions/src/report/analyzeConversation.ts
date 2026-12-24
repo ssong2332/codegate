@@ -1377,7 +1377,9 @@ export function analyzeConversation(
         resolveDemandFallbackTactic(labelSource.textMasked, scopeTactics) ??
         resolveFragmentDemandTactic(labelSource, scopeTactics) ??
         (userReply.photo === true && photoDemand ? resolvePhotoProvidedTactic(photoDemand.textMasked, scopeOf(photoDemand).tactics) : undefined) ??
-        resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics));
+        resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics) ??
+        // 2026-12-24 — 위가 모두 비면 시도된 수법 표(그 대사에 실제로 있는 말)로 고른다.
+        resolveAttemptedTacticLabels(labelSource.textMasked, scopeTactics)[0]);
     if (fallbackTactic) tacticLabelsUsed.add(fallbackTactic);
     // 2026-12-24 — 셋이 모두 비면 수법 이름을 붙이지 않는다(폴백 "약화된 사기 수법" = 화면이 라벨을 그리지 않는다 · `reportSummaryCopy` A1). 종전의
     // 세션 대표 라벨 폴백(§129.10)은 근거 없는 이름이었다(운영 fv-h3vn — 이체에 응한 말이 '본인확인 정보 직접 요구').

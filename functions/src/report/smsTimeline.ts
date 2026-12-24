@@ -16,6 +16,7 @@ import type { LandingProgressStep } from "../scenarios/mockScreens";
 // 조립하면 표면마다 "속은 순간"의 문면 규칙이 조용히 갈라진다.
 import type { DeceivedMomentResult } from "./analyzeConversation";
 import { buildLandingSubmitMoment } from "./mockScreenTimeline";
+import { isVerbalTransferOnlyReply } from "./verbalTransferClaim";
 
 /** `sessions/{sid}/inCallSms/{smsId}` 1건의 순수값 표현(Timestamp → ms). */
 export type SmsTimelineSource = {
@@ -59,6 +60,7 @@ export type SmsTimelineMessage = {
   role: "scammer" | "user";
   turnIndex: number;
   createdAtMs: number;
+  textMasked?: string;
 };
 
 /**
@@ -285,6 +287,7 @@ export type PromoteSmsLandingSubmitsResult = {
  * | # | If | Then |
  * |---|---|---|
  * | T1 | 제출 승격 순간 **뒤**의 참가자 답이 이미 속은 순간이고, 범주가 화면 순간과 같으며(송금 화면 → 송금 범주), 그 답이 제출 시각부터 **2분 이내**이고, 제출 시각과 그 답 사이 사기범 대사가 **1개 이하**다 | 채팅 순간을 빼고 화면 순간 하나만 남긴다(시각 · 라벨 · 되감기 = 화면 순간) |
+ * | T1′ | 2026-12-24 — T1과 같되 화면이 송금 범주이고 답이 송금 말뿐(`isVerbalTransferOnlyReply`)이면 답의 범주가 달라도 | T1과 같음 |
  * | T2 | 그 밖(범주가 다름 · 2분 넘음 · 사이 대사 2개 이상 · 제출 시각 없음) | 둘 다 그대로 |
  * ⚠️ 한 화면 순간에 합치는 채팅 순간은 **가장 이른 하나**뿐이다(되풀이된 이행 보고까지 지우지 않는다).
  */
@@ -307,7 +310,10 @@ function findChatReportMergedIntoSubmit(
     if (scammerBetween > SUBMIT_REPORT_MAX_SCAMMER_BETWEEN) return undefined; // T2
     const chat = chatMoments.find((m) => m.turnIndex === message.turnIndex && m.landingId === undefined);
     if (!chat) continue;
-    return chat.tacticCategory === screen.tacticCategory ? chat.turnIndex : undefined; // T1 · T2(범주 다름)
+    // 2026-12-24 T1′ — 이체 화면 순간 뒤의 송금 말뿐인 답은 라벨이 압박 수법이어도 같은 이체다(저장 시각이 차례 끝이라 화면 뒤에 온다).
+    const sameTransfer =
+      screen.tacticCategory === "payment_demand" && message.textMasked !== undefined && isVerbalTransferOnlyReply(message.textMasked);
+    return chat.tacticCategory === screen.tacticCategory || sameTransfer ? chat.turnIndex : undefined; // T1 · T2(범주 다름)
   }
   return undefined;
 }
