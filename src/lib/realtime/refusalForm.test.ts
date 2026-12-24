@@ -1,7 +1,7 @@
 // 2026-12-24 — 거절을 낱말 목록이 아니라 한국어 부정 형태로 판정한다. 아래 표본은 **직접 만든 말**(실통화 기록 아님)이며 판정을 고치기 전에 적었다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HOSTILE_PARTICIPANT, characterFollowsAlong, characterUtteranceKind, nextCharacterTurn, participantHostileStreak, requestParticipantDisengaged, type ScammerBehavior } from "./stallRecovery.ts";
+import { HOSTILE_PARTICIPANT, characterFollowsAlong, characterUtteranceKind, nextCharacterTurn, participantHostileStreak, requestParticipantDisengaged, participantDisengaged, participantPrankStreak, trailingRefusalCount, type ScammerBehavior } from "./stallRecovery.ts";
 
 export const MADE_REFUSALS = [
   // 안 + 동사
@@ -108,4 +108,25 @@ test("[정중한 거절 · 1판 재생] 셋째 거절에 끝 차례 · participa
   const said = ["중대범죄수사청이요.", "아니요. 안 할게요.", "그래도 개인 정보는 전화로 못 드려요. 확인이 필요하시면 직접 찾아갈게요.", "네, 말씀은 알겠는데 개인 정보는 전화로는 안 드려요."];
   assert.equal(nextCharacterTurn(said, armed, false), "end");
   assert.equal(requestParticipantDisengaged(said, armed), true);
+});
+
+test("[정중한 거절] 다른 전화를 안 받겠다는 말은 비밀 유지 요구에 따르는 말이다", () => {
+  for (const t of ["네, 전화 안 받을게요.", "네, 다른 전화는 안 받을게요.", "알겠어요, 전화 안 받겠습니다."]) {
+    assert.equal(characterUtteranceKind(t), "other", t);
+    assert.equal(HOSTILE_PARTICIPANT.test(t), false, t);
+  }
+});
+
+// 인물 없는 통화의 공용 판정도 '마지막 응하는 말 뒤의 뜻'을 본다.
+test("[정중한 거절 · 공용] 이탈 · 연속 거절 · 장난 연속이 '네 · 알겠' 뒤의 거절을 센다", () => {
+  const polite = "네, 말씀은 알겠는데 개인 정보는 전화로는 안 드려요.";
+  assert.equal(participantDisengaged(["싫어요. 안 해요.", polite]), true);
+  assert.equal(trailingRefusalCount(["싫어요. 안 해요.", polite, "네, 안 할게요."]), 3);
+  assert.equal(participantPrankStreak(["네, 안 할게요.", polite, "알겠는데 안 누를래요."]), true);
+  // 번복 · 응낙은 그대로 거절이 아니다.
+  assert.equal(participantDisengaged(["싫어요. 안 해요.", "싫어요. 아니 할게요."]), false);
+  assert.equal(trailingRefusalCount(["싫어요. 안 해요.", "네, 전화 안 끊을게요."]), 0);
+  // 장난 낱말 판정은 종전 그대로 — 응하는 말이 있으면 세지 않는다.
+  assert.equal(participantPrankStreak(["바나나 좋아하세요?", "네, 알겠어요. 바나나요.", "바나나요."]), false);
+  assert.equal(participantPrankStreak(["바나나 좋아하세요?", "산타 할아버지?", "바나나요."]), true);
 });

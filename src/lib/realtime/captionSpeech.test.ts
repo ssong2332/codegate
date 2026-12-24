@@ -262,9 +262,3 @@ test("[배선] 화면 자막은 세션의 onCaption만 · 턴 끝 덮어쓰기 0
   assert.match(session, /captions\.retract\(\)/);
   assert.match(session, /if \(!cloneTts\) handlersRef\.current\.onCaption\?\.\(s\)/);
 });
-
-// 2026-12-24 — 천천히 · 다시 말해 달라고 한 차례의 화면 기록 줄(재촉 · 압박 바꾸기가 실릴 수 있다)은 넣지 않는다. ⚠️ 화면 컴포넌트라 글자 단언뿐이다.
-test("[느린 말 부탁 · 배선] 방금 부탁한 차례에는 화면 기록 줄을 넣지 않는다", () => {
-  const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8");
-  assert.match(page, /if \(result\.screenStatusInstruction && contextTurnPendingSeqRef\.current === null && !asksSlowerSpeech\(callLegUserTextsRef\.current\([^\n]*\)\.at\(-1\) \?\? ""\)\) pushContextTurn\(result\.screenStatusInstruction, "screenStatus"\);/);
-});

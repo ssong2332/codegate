@@ -65,8 +65,8 @@ test("[E4 · X2] 화면 기록 줄 — 포기 단계 ∧ 화면 진행 중 = 기
   const working = buildLiveScreenStatusInstruction(true, [transfer(5)], 11, [], true)!;
   assert.ok(!working.includes(SCREEN_PRESSURE_SENTENCES.giveUp), "진행 중이면 포기 문장 0");
   assert.ok(working.includes(SCREEN_PRESSURE_SENTENCES.screenInProgress));
-  // 포기 단계 전에는 진행 중이어도 종전과 같다(바이트 동일).
-  assert.equal(buildLiveScreenStatusInstruction(true, [transfer(5)], 7, [], true), buildLiveScreenStatusInstruction(true, [transfer(5)], 7, []));
+  // 압박 바꾸기 단계 전에는 진행 중이어도 종전과 같다(바이트 동일 · 2026-12-24부터 바꾸기 단계는 기다림 문장).
+  assert.equal(buildLiveScreenStatusInstruction(true, [transfer(5)], 6, [], true), buildLiveScreenStatusInstruction(true, [transfer(5)], 6, []));
   // 배선 — 백스톱 요청의 `screenInProgress === true`만.
   assert.match(read("inCallSms/index.ts"), /request\.data\?\.screenInProgress === true,\n\s+\)/);
 });
