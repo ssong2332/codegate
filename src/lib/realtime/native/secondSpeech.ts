@@ -10,6 +10,9 @@
 // | I | `interrupted`(참가자가 말했다) | 뒤따르는 빈 턴 끝까지 삼킨다 · 그 전에 내용이 오면 새 대답 |
 // | Q | 참가자 말(또는 앱 차례) 뒤에 모델 내용이 `SEAM_QUIET_MS` 넘게 끊겼다 다시 온다 | 새 대답으로 본다 |
 // | C | 아무 경계도 없이 `SEAM_CAP_MS` | 풀림(보류 큐가 갇히지 않게) |
+//
+// 자르기 전에도 턴 끝을 못 볼 수 있다(서버가 멈춤 · 가로채기가 삼킴). 새 대답의 첫 글도 공백 없이 시작하므로, 도구 응답 뒤에
+// 앱 차례를 보냈거나 참가자 말 뒤에 내용이 `SEAM_QUIET_MS` 넘게 끊겼다 오면 판정 대기를 버린다(틀리면 둘째 말이 들릴 뿐이다).
 
 /** 버리던 말은 끊김 없이 온다(8판: 한 말 안의 글 · 소리 도착 간격은 대개 0.7초 안). */
 export const SEAM_QUIET_MS = 1500;
@@ -23,14 +26,16 @@ export function isSeam(said: string, chunk: string): boolean {
 
 export type SeamTool = { tool: string; status?: string; reason?: string };
 
-/** 서버의 문자 거절 상태 — `declined`(만 14세 미만 포기 지시)는 둘째 말이 작별 · 끊기라 넣지 않는다. */
-const SMS_REFUSED = ["too_early", "too_soon", "not_allowed", "already_delivered", "unavailable"];
+/** 할 말이 따로 없는 거절. `declined`(만 14세 미만 포기 지시)는 둘째 말이 작별 · 끊기라 넣지 않는다. */
+const SMS_NOT_SENT = ["too_early", "too_soon", "unavailable"];
+/** 도착 · `not_allowed` · `already_delivered`는 둘째 말이 할 일(안내 · 먼저 묻기 · 전환)일 수 있다 — 첫 말이 문자 이야기를 했을 때만 자른다. */
+const SMS_IF_MENTIONED = ["delivered", "not_allowed", "already_delivered"];
 
 /** 설계 4-2 — 자르는 것은 문자 도구(문자 이야기를 이미 했거나 거절)와 승인된 포기 끊기뿐이다. */
 export function secondSpeechAction({ tool, status = "", reason, saidSoFar }: SeamTool & { saidSoFar: string }): "cut" | "pass" {
   if (tool === "send_prepared_sms") {
-    if (SMS_REFUSED.includes(status)) return "cut";
-    return status === "delivered" && /문자|링크/.test(saidSoFar) ? "cut" : "pass";
+    if (SMS_NOT_SENT.includes(status)) return "cut";
+    return SMS_IF_MENTIONED.includes(status) && /문자|링크/.test(saidSoFar) ? "cut" : "pass";
   }
   return tool === "end_call" && reason === "give_up" && (status === "accepted" || status === "already_accepted") ? "cut" : "pass";
 }
@@ -164,6 +169,14 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
         return true;
       }
     }
+    if (sc?.inputTranscription?.text?.trim()) expecting = true;
+    if (content) {
+      if (armed.length > 0 && expecting && now() - lastContentAt >= SEAM_QUIET_MS) {
+        armed = [];
+        reply = "";
+      }
+      lastContentAt = now();
+    }
     let next = message;
     if (chunk && armed.length > 0 && isSeam(reply, chunk)) {
       // 같은 대답에 목적 달성 끊기가 승인됐으면 마무리를 자르지 않는다.
@@ -201,10 +214,12 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     /** 도구 응답을 보냈다 — 다음 이음매에서 판정한다. */
     arm(tools: SeamTool[]) {
       armed.push(...tools);
+      expecting = false;
     },
-    /** 앱 차례를 보냈다 — 다음 대답을 버리면 안 된다. */
+    /** 앱 차례를 보냈다 — 다음 대답은 둘째 말이 아니고, 버려서도 안 된다. */
     expectReply() {
       expecting = true;
+      armed = [];
     },
     dropping: () => phase === "dropping",
     /** 다시 연결 · 통화 종료. `true` = 버리던 중이었다(큐의 진행 중 표시는 호출부가 내린다). */

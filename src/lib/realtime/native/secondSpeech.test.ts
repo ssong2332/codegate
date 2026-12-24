@@ -83,7 +83,12 @@ test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기�
   assert.equal(act("send_prepared_sms", "delivered", "문자로 보내 드리겠습니다."), "cut");
   assert.equal(act("send_prepared_sms", "delivered", "링크를 확인해 주십시오."), "cut");
   assert.equal(act("send_prepared_sms", "delivered"), "pass"); // 아직 안 한 문자 안내
-  for (const status of ["too_early", "too_soon", "not_allowed", "already_delivered", "unavailable"]) assert.equal(act("send_prepared_sms", status), "cut", status);
+  for (const status of ["too_early", "too_soon", "unavailable"]) assert.equal(act("send_prepared_sms", status), "cut", status);
+  // `not_allowed` · `already_delivered`는 "대신 이것을 하라"(은행 · 잔액 먼저 묻기 · 대출로 전환 · 앞 문자 가리키기)에도 쓴다 — 첫 말이 문자 이야기를 했을 때만 자른다.
+  for (const status of ["not_allowed", "already_delivered"]) {
+    assert.equal(act("send_prepared_sms", status), "pass", status);
+    assert.equal(act("send_prepared_sms", status, "문자로 보내 드리겠습니다."), "cut", status);
+  }
   // 만 14세 미만(`declined` + 포기 지시)은 둘째 말이 작별과 끊기다 — 자르지 않는다.
   assert.equal(act("send_prepared_sms", "declined"), "pass");
   assert.equal(act("end_call", "accepted", "알겠습니다.", "give_up"), "cut");
@@ -207,6 +212,34 @@ test("[경계 없음 · 참가자 말도 없음] 내용이 끊겼다 다시 와�
   } finally {
     mock.timers.reset();
   }
+});
+
+test("[턴 끝을 못 본 대답] 참가자 말 · 앱 차례 뒤의 새 대답은 둘째 말로 보지 않는다", () => {
+  // 서버가 턴 끝 없이 멈췄다 — 참가자가 말하고, 한참 뒤 새 대답.
+  const stalled = harness();
+  stalled.handle(out("문자 보내 드리겠습니다."));
+  stalled.gate.arm([tooEarly]);
+  stalled.handle(hear("네"));
+  stalled.at(SEAM_QUIET_MS);
+  stalled.handle(out("네, 말씀하세요."));
+  assert.equal(stalled.gate.dropping(), false);
+  assert.match(stalled.text(), /네, 말씀하세요\.$/);
+  // 인물 가로채기가 앞 대답의 끝을 삼키고 앱 차례를 보냈다 — 대답이 바로 와도 둘째 말이 아니다.
+  const preempted = harness();
+  preempted.handle(out("문자 보내 드리겠습니다."));
+  preempted.gate.arm([tooEarly]);
+  preempted.gate.expectReply();
+  preempted.handle(out("지시 대답입니다."));
+  assert.equal(preempted.gate.dropping(), false);
+  // 도구 응답 **전의** 참가자 말 · 앱 차례는 상관없다(종전대로 자른다) · 끊기지 않고 이어 온 둘째 말도 자른다.
+  const usual = harness();
+  usual.gate.expectReply();
+  usual.handle(out("문자 보내 드리겠습니다."));
+  usual.gate.arm([tooEarly]);
+  usual.handle(hear("네"));
+  usual.at(SEAM_QUIET_MS - 1);
+  usual.handle(out("지금 "));
+  assert.equal(usual.gate.dropping(), true);
 });
 
 test("[다시 연결] 버리던 상태를 넘기지 않는다", () => {
