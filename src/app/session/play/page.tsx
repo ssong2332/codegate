@@ -1048,10 +1048,6 @@ export default function SessionCallPage() {
       instructionSuppressedStreakRef.current = 0;
       instructionCapReachedAtSecRef.current = null;
     }
-    // T103 — 제출 경로(위 한 줄)는 손대지 않고, 통화 필 자막만 여기서 갈라 받는다.
-    // ⛔ **사기범 턴만 그린다**(G79/G93). 참가자 턴을 그리면 참가자가 말한 계좌·생년월일이
-    // 마스킹 없이 화면에 남는다 — 접근성 취향이 아니라 **안전 조건**이다(§19.6 (4)).
-    if (role === "scammer") setLiveScammerCaption(text);
   }, [sessionId]);
 
   // 실시간 음성 통화 전사를 서버에 제출한다(finding #1). 종료 직전에 1회 호출. 실패해도 통화
@@ -3763,6 +3759,8 @@ export default function SessionCallPage() {
             onSpeakingChange={realtime.handleSpeakingChange}
             onUserSpeakingChange={realtime.handleUserSpeakingChange}
             onTranscriptTurn={handleTranscriptTurn}
+            // 통화 자막 — ⛔ 세션은 사기범 말만 넘긴다(G79/G93 · 참가자가 말한 계좌 · 생년월일이 화면에 남지 않게).
+            onCaption={setLiveScammerCaption}
             finalizeTranscriptRef={realtime.finalizeTranscriptRef}
             onSmsDelivered={handleSmsDelivered}
             readTranscript={readTranscriptForResume}
@@ -4123,9 +4121,10 @@ export default function SessionCallPage() {
             style={{ backgroundColor: callTokens.sheetBg ?? callTokens.chipBg, color: callTokens.textPrimary }}
           >
             <p className="text-[12px] font-semibold opacity-80">{`${CALL_EXTRA_COPY.captionsTitle} · ${CALL_EXTRA_COPY.captionsSpeaker}`}</p>
-            <p className="mt-1 line-clamp-4 text-[16px] leading-snug">
-              {captionLine(pillCaption) ?? <span className="opacity-70">{CALL_EXTRA_COPY.captionsWaiting}</span>}
-            </p>
+            {/* 높이 고정(4줄) · 넘치면 아래 맞춤 — 문장이 늘어도 화면이 들썩이지 않고 지금 말하는 문장이 보인다. */}
+            <div className="mt-1 flex h-[5.5em] flex-col-reverse overflow-hidden text-[16px] leading-snug">
+              <p className="mb-auto">{captionLine(pillCaption) ?? <span className="opacity-70">{CALL_EXTRA_COPY.captionsWaiting}</span>}</p>
+            </div>
           </div>
         )}
         {showsCallWaveform({ phaseShowsWave: phase === "live" || phase === "opening", callMode, resumeTapNeeded }) && (

@@ -72,6 +72,16 @@ export function spellPhoneNumbersForTts(text: string): string {
     .replace(SPOKEN_PHONE, (_m, a: string, b: string, c: string) => spaced([a, b, c]));
 }
 
+// 자막 위치 — 이어 넣기(TC1)는 한 응답에 여러 문장이 경계 없이 온다. 둘째 문장부터는 앞 문장 글자 수 × 음절당 초로 첫 소리 위치를 추정하고,
+// 추정보다 소리가 짧게 끝나면 글자 비율로 나눈다. 첫 문장 · 조각마다 요청(TC2)은 정확하다.
+/** 음절당 초(1.0 속도 · 문장 사이 쉼 포함) — 2026-12-24 운영 2판 Chirp 소리 실측 0.155~0.24, 대부분 0.17~0.20. */
+export const SPEECH_SEC_PER_SYLLABLE = 0.18;
+const PCM_RATE = 24_000;
+/** 서버 속도와 같은 값(`functions/src/voice/speechTts.ts` `TONE_RATE`) — 여기서는 자막 위치 추정에만 쓴다. */
+const TONE_RATE: Record<string, number> = { angry: 1.12, slow: 0.86 };
+const syllables = (text: string) => (text.match(/[가-힣0-9A-Za-z]/g) ?? []).length;
+type Turn = { id: string; capable: boolean | null; ended: boolean; sent: number; syl: number; marks: { text: string; before: number; at: number }[] };
+
 export const SPEECH_TTS_OPEN_TIMEOUT_MS = 8_000; // F1(추정값 — P4 실통화 측정으로 재결정)
 export const SPEECH_TTS_MAX_FAILS = 3; // F2
 const CHUNK_TIMEOUT_MS = 12_000; // F3 — 한 조각이 이 안에 첫 소리를 못 내면 실패
@@ -90,10 +100,11 @@ export class SpeechTtsStream {
   private closed = false;
   private tailTimer: ReturnType<typeof setTimeout> | null = null;
   /** T-TTS5 — 열린 응답(턴). `capable` null = 머리글 대기 · true = 이어 넣기(TC1) · false = 종전(TC2 · TC3). */
-  private turn: { id: string; capable: boolean | null; ended: boolean } | null = null;
+  private turn: Turn | null = null;
+  private tone: string | undefined;
   private turnSeq = 0;
   /** TC3 — 이어 넣기가 거절돼 새 턴으로 다시 열 글(이미 guard 통과). */
-  private carry: string[] = [];
+  private carry: { text: string; caption: string }[] = [];
   private chain: Promise<void> = Promise.resolve();
   private readonly tailIdleMs: number;
   private handlers: CloneTtsHandlers;
@@ -146,6 +157,11 @@ export class SpeechTtsStream {
   private clearTail() {
     if (this.tailTimer) clearTimeout(this.tailTimer);
     this.tailTimer = null;
+  }
+
+  /** 대답 하나의 말 속도 종류 — 세션이 대답 첫 글에서 정한다(턴 스트림은 열 때 속도가 고정). */
+  setTone(tone: string | undefined) {
+    this.tone = tone;
   }
 
   endTurn() {
@@ -206,8 +222,8 @@ export class SpeechTtsStream {
     if (this.closed) return;
     for (;;) {
       if (this.inFlight && (this.turn?.capable !== true || this.turn.ended)) return;
-      let text = this.carry.shift();
-      if (text === undefined) {
+      let next = this.carry.shift();
+      if (next === undefined) {
         const t = this.take(this.buffer, this.flushTail, this.turnFirst);
         if (!t) {
           if (this.flushTail && !this.buffer.trim()) {
@@ -219,15 +235,16 @@ export class SpeechTtsStream {
         }
         this.buffer = t.rest;
         this.turnFirst = false;
-        text = spellPhoneNumbersForTts(this.handlers.guard(t.chunk)); // NR2 · NR3 — 소리로만(자막 · 저장은 guard 그대로)
-        if (!text) continue;
+        const caption = this.handlers.guard(t.chunk);
+        next = { caption, text: spellPhoneNumbersForTts(caption) }; // NR2 · NR3 — 소리로만(자막 · 저장은 guard 그대로)
+        if (!next.text) continue;
       }
       if (this.inFlight) {
-        this.append(text);
+        this.append(next);
         continue;
       }
       this.inFlight = true;
-      void this.say(text, this.gen);
+      void this.say(next, this.gen);
       return;
     }
   }
@@ -241,25 +258,44 @@ export class SpeechTtsStream {
     }
   }
 
-  private append(text: string) {
+  private mark(turn: Turn, item: { text: string; caption: string }) {
+    const at = (turn.syl * SPEECH_SEC_PER_SYLLABLE) / (TONE_RATE[this.tone ?? ""] ?? 1);
+    turn.marks.push({ text: item.caption, before: turn.syl, at });
+    turn.syl += syllables(item.text);
+  }
+
+  /** 첫 소리 위치까지 PCM이 온 문장을 알린다. */
+  private emitCaptions(turn: Turn) {
+    const sent = turn.sent / PCM_RATE;
+    while (turn.marks.length && turn.marks[0].at < sent) {
+      const m = turn.marks.shift()!;
+      this.handlers.onCaption?.(m.text, m.at - sent);
+    }
+  }
+
+  private append(item: { text: string; caption: string }) {
     const turn = this.turn;
     const gen = this.gen;
     if (!turn) return;
     this.chain = this.chain.then(async () => {
       if (gen !== this.gen) return;
       if (turn.capable === false || this.turn !== turn) {
-        this.carry.push(text); // TC3 — 앞 append가 409였거나 응답이 이미 끝남
+        this.carry.push(item); // TC3 — 앞 append가 409였거나 응답이 이미 끝남
         if (!this.inFlight) this.pump();
         return;
       }
       try {
-        const res = await this.doFetch(this.url, this.post({ token: this.token, turn: turn.id, append: true, text }, AbortSignal.timeout(CHUNK_TIMEOUT_MS)));
+        const res = await this.doFetch(this.url, this.post({ token: this.token, turn: turn.id, append: true, text: item.text }, AbortSignal.timeout(CHUNK_TIMEOUT_MS)));
         if (gen !== this.gen) return;
         if (res.status === 409) {
           turn.capable = false;
-          this.carry.push(text); // TC3
+          this.carry.push(item); // TC3
           if (!this.inFlight) this.pump();
         } else if (!res.ok) this.fail(); // TC4
+        else {
+          this.mark(turn, item);
+          this.emitCaptions(turn); // 그 위치의 소리가 응답보다 먼저 왔을 수 있다
+        }
       } catch {
         if (gen === this.gen) this.fail(); // TC4
       }
@@ -281,15 +317,16 @@ export class SpeechTtsStream {
     });
   }
 
-  private async say(text: string, gen: number) {
+  private async say(item: { text: string; caption: string }, gen: number) {
     const ac = new AbortController();
     this.abort = ac;
-    const turn = { id: `${++this.turnSeq}`, capable: null as boolean | null, ended: false };
+    const turn: Turn = { id: `${++this.turnSeq}`, capable: null, ended: false, sent: 0, syl: 0, marks: [] };
     this.turn = turn;
+    this.mark(turn, item);
     const timer = setTimeout(() => ac.abort(), CHUNK_TIMEOUT_MS);
     let ok = false;
     try {
-      const res = await this.doFetch(this.url, this.post({ token: this.token, text, turn: turn.id }, ac.signal));
+      const res = await this.doFetch(this.url, this.post({ token: this.token, text: item.text, turn: turn.id, tone: this.tone }, ac.signal));
       if (!res.ok || !res.body) throw new Error(`speech ${res.status}`);
       if (gen !== this.gen) return;
       turn.capable = res.headers?.get("x-tts-turn") === "1"; // TC1 · TC2
@@ -321,7 +358,12 @@ export class SpeechTtsStream {
         const out = new Float32Array(pcm.length);
         for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
         this.handlers.onPcm(out);
+        turn.sent += out.length;
+        this.emitCaptions(turn);
       }
+      // 추정 위치보다 소리가 짧았던 문장 = 글자 비율 위치.
+      const total = turn.sent / PCM_RATE;
+      if (ok && gen === this.gen) for (const m of turn.marks.splice(0)) this.handlers.onCaption?.(m.text, (total * m.before) / turn.syl - total);
     } catch {
       if (gen !== this.gen) return; // 끼어들기 · 닫힘 = 실패 아님
       ok = false;

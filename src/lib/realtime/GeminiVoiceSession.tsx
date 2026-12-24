@@ -72,6 +72,7 @@ import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate
 import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
+import { createCaptionPacer } from "./captionPacer";
 import { speechTtsHandoff } from "./speechTtsHandoff";
 import { participantSaidSent } from "./transferClaim";
 import {
@@ -105,6 +106,8 @@ import {
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
   characterTurnText,
+  CHARACTER_ANGER_TEXT,
+  asksSlowerSpeech,
   type CharacterTurn,
   CHARACTER_RESUME_TEXT,
   characterAngerLine,
@@ -231,6 +234,8 @@ export type GeminiVoiceSessionProps = {
   onUserSpeakingChange: (speaking: boolean) => void;
   /** 완성된 발화 1턴을 부모로 올린다(리포트 기록용, finding #1). role은 user/scammer. */
   onTranscriptTurn: (role: "user" | "scammer", text: string) => void;
+  /** 통화 자막(사기범 말만 — G79/G93). 합성 목소리는 문장 소리가 날 때, 그 밖(Live 음성)은 턴 끝에 부른다. */
+  onCaption?: (text: string) => void;
   /**
    * 2026-12-23 — 통화를 끝내는 쪽(`useRealtimeCall`의 `stop` · `suspendForLeg`)이 전사 제출 **전에** 동기로 부르는 마감 함수를 여기 건다.
    * 아직 턴 마감이 안 온 참가자 말 · 소리가 난 사기범 말을 `onTranscriptTurn`으로 올린다(1회 · 그 뒤 서버 메시지는 읽지 않는다).
@@ -465,6 +470,7 @@ export default function GeminiVoiceSession({
   onSpeakingChange,
   onUserSpeakingChange,
   onTranscriptTurn,
+  onCaption,
   finalizeTranscriptRef,
   readTranscript,
   readOtpCompareCode,
@@ -515,6 +521,7 @@ export default function GeminiVoiceSession({
     onSpeakingChange,
     onUserSpeakingChange,
     onTranscriptTurn,
+    onCaption,
     readTranscript,
     readOtpCompareCode,
     participantContext,
@@ -572,6 +579,7 @@ export default function GeminiVoiceSession({
       onSpeakingChange,
       onUserSpeakingChange,
       onTranscriptTurn,
+      onCaption,
       readTranscript,
       readOtpCompareCode,
       participantContext,
@@ -607,6 +615,7 @@ export default function GeminiVoiceSession({
     onSpeakingChange,
     onUserSpeakingChange,
     onTranscriptTurn,
+    onCaption,
     readTranscript,
     readOtpCompareCode,
     participantContext,
@@ -723,6 +732,10 @@ export default function GeminiVoiceSession({
     };
     // 받은 오디오를 이어붙일 다음 재생 시작 시각(출력 컨텍스트 시간축 기준).
     let nextPlayTime = 0;
+    // 합성 목소리 자막 — 문장 소리가 예약된 시각에 보인다.
+    const captions = createCaptionPacer({ show: (text) => handlersRef.current.onCaption?.(text) });
+    // 앱이 화내는 차례를 보냈다 — 그 대답 하나를 빠른 말로.
+    let angerReplyNext = false;
     // 현재 예약/재생 중인 오디오 소스들 — interrupted 시 이걸 전부 멈추지 않으면 이전 응답의
     // 남은 소리 위에 새 응답이 겹쳐 나와 "다른 AI가 말하는" 것처럼 들린다(2026-07-23 겹침 버그).
     const scheduledSources = new Set<AudioBufferSourceNode>();
@@ -736,6 +749,7 @@ export default function GeminiVoiceSession({
       });
       scheduledSources.clear();
       nextPlayTime = 0;
+      captions.cancel(); // 소리가 안 난 문장은 자막에도 안 낸다
       ttsTimer.cancel(); // TL3
       cloneTts?.cancel(); // §143 — 끼어들기 · 사고 문장 차단 · 정리 = 대기 · 진행 중 합성도 버린다
     };
@@ -1141,6 +1155,7 @@ export default function GeminiVoiceSession({
         handlersRef.current.onTranscriptTurn("scammer", s);
         noteEmittedTurn("scammer", s);
         lastEmittedScammerLine = s;
+        if (!cloneTts) handlersRef.current.onCaption?.(s); // Live 음성은 문장 ↔ 소리 짝을 모른다 — 종전대로 턴 끝
       }
       // 2026-12-04 판정표 OT — 인증번호를 물은 뒤의 참가자 말은 이 경계(사기범 대답 끝)에서 판정해 결과를 클라 턴으로 보낸다.
       // 모델은 번호를 듣고 "잠시만요, 확인해 보겠습니다"만 한다(서버 `buildOtpLiveCompareLine`) — 결과 줄이 다음 대답을 이끈다.
@@ -1169,6 +1184,7 @@ export default function GeminiVoiceSession({
       handlersRef.current.onOtpPending?.(otpPendingNow());
       userBuffer = "";
       scammerBuffer = "";
+      angerReplyNext = false; // 글 없이 끝난 화 대답의 속도가 다음 대답에 남지 않게
       scammerToolBoundary = false;
       smsClaimRaisedThisTurn = false;
       unknownBankReaskSentThisTurn = false;
@@ -1205,8 +1221,10 @@ export default function GeminiVoiceSession({
         handlersRef.current.onTranscriptTurn("scammer", s);
         noteEmittedTurn("scammer", s);
         lastEmittedScammerLine = s;
+        if (!cloneTts) handlersRef.current.onCaption?.(s);
       }
       scammerBuffer = "";
+      angerReplyNext = false;
       scammerToolBoundary = false;
       smsClaimRaisedThisTurn = false;
     };
@@ -1297,6 +1315,8 @@ export default function GeminiVoiceSession({
         }
         const angerLine = credentials.scammerAngerLine;
         if (angerLine && turn.text === characterSayAngerText(angerLine)) preempt?.sayNext(angerLine);
+        // 화내는 차례(앱 대사 · 모델 문면)가 실제로 나갔다 — 그 대답은 빠른 말.
+        if (turn.text === CHARACTER_ANGER_TEXT.anger_refusal || turn.text === CHARACTER_ANGER_TEXT.anger_prank || (angerLine && turn.text === characterSayAngerText(angerLine))) angerReplyNext = true;
         // §57.4 D3 — 타이핑 전사는 **실제로 보낸 시점에** 적립한다. 보류 중에 적립하면 그 턴의 flush에서
         // 사용자 문장이 아직 말하던 사기범 문장보다 먼저 기록된다(§71.5).
         if (turn.kind === "text") appendUserBuffer(turn.text.trim());
@@ -1722,6 +1742,10 @@ export default function GeminiVoiceSession({
       markSpeaking();
       scheduleGateClose();
     };
+    // `fromEndSec`(0 이하) = 예약 재생의 끝에서 그 문장 첫 소리까지.
+    const captionSentence = (text: string, fromEndSec: number) => {
+      if (outputContext && !cancelled) captions.at(text, nextPlayTime + fromEndSec - outputContext.currentTime);
+    };
 
     // ⭐ §99(화면 꺼짐 신고) — 화면이 가려졌다 돌아오면 오디오 컨텍스트를 다시 깨우고, 마이크 트랙이 끝났거나 음소거로 남았으면
     // 다시 연다. 소켓이 그 사이 닫혔으면 아래 onclose가 `decideSocketClose`로 "다시 연결"을 고른다. 판정은 `backgroundCall.ts`.
@@ -1833,6 +1857,7 @@ export default function GeminiVoiceSession({
       cloneTts = null;
       turnsAwaitingResume.length = 0;
       preempt?.reset();
+      captions.cancel(); // 다음 통화의 자막 비움 뒤에 옛 문장이 뜨지 않게
       if (micLogTimer) clearInterval(micLogTimer);
       micLogTimer = null;
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", handleVisibility);
@@ -1913,6 +1938,7 @@ export default function GeminiVoiceSession({
             onIdle: onTtsIdle,
             onFatal: reportCloneFailed,
             guard: guardScammer,
+            onCaption: captionSentence,
           };
           // §143.21 HO2 — 벨이 울리는 동안 미리 연 연결이 있으면 넘겨받는다(준비가 이미 끝났거나 진행 중). 없으면 종전대로 연다.
           const handed = cloneTtsHandoff.claim(credentials.cloneTts.token);
@@ -1944,6 +1970,7 @@ export default function GeminiVoiceSession({
             onIdle: onTtsIdle,
             onFatal: fallbackToLive,
             guard: guardScammer,
+            onCaption: captionSentence,
           };
           const handed = speechTtsHandoff.claim(sp.token);
           speech = handed?.stream ?? new SpeechTtsStream(sp.url, sp.token, speechHandlers, takeSentenceChunk);
@@ -2124,6 +2151,12 @@ export default function GeminiVoiceSession({
           if (sc.inputTranscription.text.trim()) noteParticipantSpeechForRepeatBreak();
         }
         if (sc?.outputTranscription?.text) {
+          // 이 대답의 첫 글 — 참가자 말이 flush되기 전이라 이 대답의 말 속도를 여기서 정한다(도구 경계 뒤 · 409 뒤에도 같은 값).
+          if (!scammerBuffer) {
+            captions.replyStarted();
+            cloneTts?.setTone?.(angerReplyNext ? "angry" : asksSlowerSpeech(userBuffer) ? "slow" : undefined);
+            angerReplyNext = false;
+          }
           ({ buffer: scammerBuffer, boundaryPending: scammerToolBoundary } = appendScammerChunk(
             scammerBuffer,
             sc.outputTranscription.text,
@@ -2326,6 +2359,7 @@ export default function GeminiVoiceSession({
               stopAllPlayback();
               stopSpeaking();
               // 먼저 비워 저장 전사에 안 올라간다 — 나머지 초기화는 종전 지점(`flushScammerTurn`)에 맡긴다.
+              captions.retract();
               scammerBuffer = "";
               flushScammerTurn();
             },
@@ -2345,6 +2379,7 @@ export default function GeminiVoiceSession({
             },
             appLine: () => (cloneTts ? (credentials.scammerResumeLine ?? null) : null),
             resume: (line) => {
+              cloneTts?.setTone?.(undefined); // 남긴 대답(버퍼 유지) 뒤에는 속도를 새로 정하지 않는다 — 이어 가는 대답은 평소 속도
               const text = line ? characterSayText(line) : CHARACTER_RESUME_TEXT;
               dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text }, nowMs: performance.now() });
               armQuietAfterDirective();

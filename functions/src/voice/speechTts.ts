@@ -1,6 +1,6 @@
 // T-TTS2(docs/research/gemini-tts-call-voice-design-2026-12-01.md) — 일반 통화 사기범 목소리를 Cloud TTS Chirp 3 HD로 합성하는 중계의 순수 로직.
 // 클라(`src/lib/realtime/speechTts.ts`)가 Live 출력 전사를 조각으로 잘라 조각마다 HTTP 요청 → 이 판정 → Chirp 스트림 PCM(24kHz · 16bit)을 응답 본문으로 흘린다.
-// 토큰(`createRealtimeCall`이 봉인 · 키는 GSV_TOKEN_KEY 재사용)만 믿는다 — 클라가 목소리 · 속도 · 예산을 바꿀 수 없다.
+// 토큰(`createRealtimeCall`이 봉인 · 키는 GSV_TOKEN_KEY 재사용)만 믿는다 — 클라가 목소리 · 예산을 바꿀 수 없다. 속도는 종류 이름(`tone`)만 받고 숫자는 `TONE_RATE`가 정한다.
 //
 // 요청 판정표 SP(조각 하나 = 요청 하나 · 판정 순서대로):
 // | 행  | 조건                                           | 결과 |
@@ -58,6 +58,8 @@ const VOICE_PREFIX = "ko-KR-Chirp3-HD-";
 /** Q4 — 시나리오별 말 속도(부재 = 1.0). 2026-12-01 사용자 승인: 전 시나리오 1.0이라 비워 둔다(예외가 생기면 여기에만 넣는다). */
 export const SPEECH_RATE_BY_SCENARIO: Readonly<Record<string, number>> = {};
 export const speechRate = (scenarioId: string): number => SPEECH_RATE_BY_SCENARIO[scenarioId] ?? 1.0;
+/** 상황별 말 속도(2026-12-24 사용자가 샘플을 듣고 정함) — 요청은 종류 이름만 싣고 숫자는 여기만 안다. 부재 · 모르는 값 = 토큰 값(1.0). */
+export const TONE_RATE = { angry: 1.12, slow: 0.86 } as const;
 export const chirpVoiceName = (liveVoiceName: string): string => `${VOICE_PREFIX}${liveVoiceName}`;
 
 /** `createRealtimeCall`이 클라에 내리는 자격. 이름 · 속도 · 예산 · 금지어는 암호문 안에만 있다. */
@@ -186,7 +188,7 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
     sink.end();
     return { status, chars: 0, firstByteMs: null };
   };
-  const b = (body && typeof body === "object" ? body : {}) as { token?: unknown; text?: unknown; warm?: unknown; turn?: unknown; append?: unknown; end?: unknown };
+  const b = (body && typeof body === "object" ? body : {}) as { token?: unknown; text?: unknown; warm?: unknown; turn?: unknown; append?: unknown; end?: unknown; tone?: unknown };
   const p = typeof b.token === "string" ? openGsvToken(b.token, deps.key) : null;
   const nowSec = Math.floor(deps.nowMs() / 1000);
   if (!p || p.kind !== "tts" || p.exp <= nowSec || typeof p.voice !== "string" || typeof p.rate !== "number") return fail(401, "token"); // SP1
@@ -217,6 +219,7 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
     }
     if (!chargeBudget(jti, p.exp, text.length, budget, nowSec)) return fail(429, "budget"); // SP5
   }
+  const rate = b.tone === "angry" || b.tone === "slow" ? TONE_RATE[b.tone] : p.rate;
   let first = true;
   let firstByteMs: number | null = null;
   let headSent = false;
@@ -290,7 +293,7 @@ export async function handleSpeechRequest(deps: SpeechDeps, body: unknown, signa
       turnMode = true;
     }
     try {
-      res = await pump(q ? deps.synthTurn!(p.voice, p.rate, q, signal) : deps.synth(p.voice, p.rate, text, signal));
+      res = await pump(q ? deps.synthTurn!(p.voice, rate, q, signal) : deps.synth(p.voice, rate, text, signal));
     } finally {
       if (q) {
         q.close(); // TT6

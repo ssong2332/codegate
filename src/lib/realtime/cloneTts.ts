@@ -63,6 +63,8 @@ export type CloneTtsHandlers = {
   onIdle: () => void;
   /** 보내기 직전 글 가드(실존 기관명 등 — 클라 Live 가드). 빈 문자열이면 보내지 않는다. */
   guard: (text: string) => string;
+  /** 자막 — 소리가 있는 문장 1개(보낸 글). `fromEndSec` = 지금까지 넘긴 PCM의 끝에서 그 문장 첫 소리까지(0 이하). */
+  onCaption?: (text: string, fromEndSec: number) => void;
 };
 
 type Sock = Pick<WebSocket, "send" | "close" | "readyState"> & {
@@ -84,6 +86,8 @@ export class CloneTtsStream {
   private nextId = 1;
   /** 보냈지만 `done`이 안 온 조각 id. */
   private inFlight = new Set<number>();
+  /** 첫 PCM을 아직 못 받은 조각의 글(자막). */
+  private captions = new Map<number, string>();
   /** 지금 받아 들이는 id(취소 뒤 늦게 온 PCM은 버린다). */
   private acceptFrom = 1;
   private reconnects = 0;
@@ -160,6 +164,11 @@ export class CloneTtsStream {
     const out = new Float32Array(pcm.length);
     for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
     this.handlers.onPcm(out);
+    const caption = this.captions.get(id);
+    if (caption) {
+      this.captions.delete(id);
+      this.handlers.onCaption?.(caption, -out.length / CLONE_TTS_SAMPLE_RATE);
+    }
   }
 
   private onClose() {
@@ -257,6 +266,7 @@ export class CloneTtsStream {
       if (!text) continue;
       const id = this.nextId++;
       this.inFlight.add(id);
+      this.captions.set(id, text);
       this.sock.send(JSON.stringify({ type: "say", id, text }));
     }
   }
@@ -276,6 +286,8 @@ export class CloneTtsStream {
 /** 세션이 같은 변수로 다루는 합성 스트림의 겉모양 — 복제(`CloneTtsStream`)와 일반 통화(`SpeechTtsStream` · T-TTS2)가 함께 맞춘다. */
 export type TtsStreamLike = Pick<CloneTtsStream, "push" | "endTurn" | "cancel" | "busy" | "unsentText" | "close" | "setHandlers" | "isClosed"> & {
   open(timeoutMs?: number): Promise<boolean>;
+  /** 이 대답의 말 속도 종류(일반 통화 Chirp만 · 복제는 없음). */
+  setTone?(tone: string | undefined): void;
 };
 
 type Slot<S extends TtsStreamLike> = { token: string; stream: S; ready: Promise<boolean> };

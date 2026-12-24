@@ -205,7 +205,7 @@ test("[NR2 · NR3] 합성으로 보내는 번호 = 한 자리씩 띄운 한글 �
 
 test("[NR 배선] 합성 직전에만 변환 — 자막 · 저장(guard)은 그대로", () => {
   const src = readFileSync(new URL("./speechTts.ts", import.meta.url), "utf8");
-  assert.match(src, /spellPhoneNumbersForTts\(this\.handlers\.guard\(t\.chunk\)\)/);
+  assert.match(src, /const caption = this\.handlers\.guard\(t\.chunk\);\s*next = \{ caption, text: spellPhoneNumbersForTts\(caption\) \}/);
   const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
   assert.ok(!session.includes("spellPhoneNumbersForTts"), "자막 경로에 번호 변환 0");
 });

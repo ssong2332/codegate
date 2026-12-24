@@ -773,3 +773,13 @@ export const LIVE_REPEAT_BREAK_TEXT: Readonly<Record<LiveRepeatBreakKind, string
 export function formatLiveRepeatBreakLog(kind: LiveRepeatBreakKind): string {
   return `cause:"repeat" kind:"${kind}"`;
 }
+
+/** 참가자가 방금 천천히 · 다시 말해 달라고 했는가(그 대답 하나를 느린 말로). */
+export function asksSlowerSpeech(text: string): boolean {
+  return SLOW_ASK.test(text) || (CHARACTER_REASK.test(text) && !SLOW_NOT_ASK.test(text));
+}
+/** "천천히 할게요"는 부탁이 아니다 — 부탁 꼴 · 문장 끝만. */
+const SLOW_ASK =
+  /천천히(?:\s*좀)?\s*(?:요(?![가-힣])|(?:다시\s*)?(?:말|얘기|이야기|설명)(?:씀)?(?:\s*좀)?\s*(?:해\s*(?:주|줘|줄|달)|부탁)|해\s*(?:주|줘|줄|달)|부탁|불러\s*(?:주|줘|줄|달)|[.?!~]|$)|뭐가\s*뭔지\s*(?:잘\s*)?모르|못\s*알아\s*(?:듣|들)|무슨\s*(?:말|뜻|소리)[^.?!]*모르/;
+/** 되묻기 판정식에 걸리지만 따지거나 자기가 말하겠다는 말. */
+const SLOW_NOT_ASK = /말도\s*안|무슨\s*소리|다시\s*(?:말|얘기)(?:씀)?\s*(?:드리지만|하지만|하는데|했|할게|드릴게)|그런\s*(?:말|얘기|이야기|연락)(?:은|는|을|를)?\s*(?:전혀\s*)?(?:못|안)\s*들/;
