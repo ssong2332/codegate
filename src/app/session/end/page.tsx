@@ -28,6 +28,7 @@ import {
 import { clearPendingCallDiag, peekPendingCallDiag } from "@/lib/realtime/callDiagSummary";
 import { Button, LoadingStatus } from "@/components/ui";
 import { EXIT_BOARD } from "@/lib/design/e2Prep";
+import { pickFirstDeceivedIndex } from "@/lib/report/reportAccuracy";
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
 import { awaitTranscriptFlush } from "@/lib/session/transcriptFlushHandoff";
 import { releaseSessionPhotos } from "@/lib/messenger/sessionPhotos";
@@ -87,6 +88,8 @@ export default function SessionEndPage() {
   // 시점에 아직 없을 수 있다. 준비될 때까지 폴링하고, 그동안 버튼은 비활성 + "리포트를 준비하고
   // 있어요"로 알린다(UF-009 Failure (a) — 침묵 실패 금지).
   const [reportStatus, setReportStatus] = useState<"pending" | "ready" | "error">("pending");
+  // 리포트의 같은 버튼과 같은 순간(시각이 가장 이른 순간)을 연다.
+  const [rewindMoment, setRewindMoment] = useState(0);
 
   // §128(6) — 훈련이 끝났다: 대화방에서 보낸 사진(기기 메모리 objectURL)을 정리한다(`sessionPhotos.ts` 표).
   useEffect(() => {
@@ -150,7 +153,9 @@ export default function SessionEndPage() {
         const data = snapshot.data();
         if (cancelled) return;
         if (data) {
-          setDeceivedMomentCount(Array.isArray(data.deceivedMoments) ? data.deceivedMoments.length : 0);
+          const moments = Array.isArray(data.deceivedMoments) ? data.deceivedMoments : [];
+          setDeceivedMomentCount(moments.length);
+          setRewindMoment(pickFirstDeceivedIndex(moments));
           // §129 · D-160 — 한마디도 하기 전에 끝난 훈련이면 안심 문단 · 폐기 줄을 0턴 문면으로(`zeroTurnEndCopy.ts` Z1).
           setZeroTurn(isZeroTurnEnd(data.userTurnCount));
           setReportStatus("ready");
@@ -230,7 +235,7 @@ export default function SessionEndPage() {
   const handleRewind = () => {
     if (!sessionId) return;
     // reportId = sessionId(generateReportCore.ts 멱등 키) — 이 화면이 방금 읽은 문서 그대로다.
-    router.push(`/report/rewind?reportId=${encodeURIComponent(sessionId)}&moment=0`);
+    router.push(`/report/rewind?reportId=${encodeURIComponent(sessionId)}&moment=${rewindMoment}`);
   };
 
   let body: React.ReactNode;

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolveRewindEntry } from "../rewind/rewindEntry.ts";
-import { resolveResultCard, type ResultCardInput, type ResultCardView } from "./resultCard.ts";
+import { reportPrimaryAction, resolveResultCard, type ResultCardInput, type ResultCardView } from "./resultCard.ts";
 
 const BASE: ResultCardInput = {
   reportStatus: "ready",
@@ -85,6 +85,13 @@ test("AC-083 — 표본 리포트 전부에서 서술 모순 0(속은 순간 0 =
   }
 });
 
+test("P1 — 다음 할 일은 속은 판도 안 속은 판도 근거 아래 · 카드가 없으면 종전(P2 · P3)", () => {
+  assert.equal(reportPrimaryAction(card(input({ deceivedMoments: [{ tactic: "인증번호 요구" }] })), true), "evidence");
+  assert.equal(reportPrimaryAction(card(input({})), false), "evidence");
+  assert.equal(reportPrimaryAction(card(input({ tacticsUsed: [], deceivedMoments: [{}] })), true), "rewind");
+  assert.equal(reportPrimaryAction(card(input({ isChallengeSession: true })), false), "scenarios");
+});
+
 test("문구 금지 — 점수 · 등급 · 백분율 · 완벽 · 이제 안전", () => {
   const texts: string[] = [];
   for (const s of SAMPLES) {
@@ -102,10 +109,10 @@ test("화면 배선 — 이용 연령 안내 칸 아래 · 접근성 · 새 공�
   assert.ok(noticeAt > 0 && cardAt > noticeAt, "결과 카드는 만 14세 미만 안내 칸 뒤");
   const summaryAt = page.indexOf('id="report-summary"');
   assert.ok(cardAt < summaryAt, "요약 카드보다 위");
-  // P1b — 안 속은 판의 다음 할 일 버튼은 대응 근거(요약 카드) 뒤 · 아코디언 앞. 카드 안에는 속은 판(P1)만.
+  // P1 — 다음 할 일 버튼은 속은 판도 안 속은 판도 근거(요약 카드) 뒤 · 아코디언 앞. 결과 카드 안에는 버튼 0.
   const evidenceAt = page.indexOf('{primaryAction === "evidence" && ');
   assert.ok(evidenceAt > summaryAt && evidenceAt < page.indexOf('id="report-timeline"'), "근거보다 버튼이 먼저다");
-  assert.ok(page.includes('action={primaryAction === "card" ? nextButton : null}'));
+  assert.equal(page.split("{nextButton}").length - 1, 1, "버튼 자리는 한 곳");
   const comp = page.slice(page.indexOf("function ReportResultCard"));
   assert.match(comp, /aria-labelledby="report-result-title"/);
   assert.match(comp, /<h2 id="report-result-title"/);

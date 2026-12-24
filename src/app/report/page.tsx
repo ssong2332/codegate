@@ -9,7 +9,7 @@
 // 시도할 수 있어야 UX-008의 "Error: 리포트 생성 실패 → 재시도" 상태가 실제로 의미를 가진다.
 // generateReportForSession은 멱등이라(reports/{sessionId} 존재 시 재계산 없이 그대로 반환) 여러 번
 // 호출해도 안전하다.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, doc, getDoc, getDocs, orderBy, query, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -34,6 +34,7 @@ import { cleanStoredLine } from "@/lib/realtime/thoughtLeak";
 import { compareTimelineEntries } from "@/lib/report/timelineOrder";
 import PageToc, { type PageTocEntry } from "@/components/PageToc";
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
+import { readReplayCallLegs, type ReplayCallLeg } from "@/lib/replay/replayCaller";
 import { RESULT_CARD_TITLE, reportPrimaryAction, resolveResultCard, type ResultCardView } from "@/lib/report/resultCard";
 import { buildStageNotice, type ReportStage } from "@/lib/report/stageNotice";
 import { buildRouteSummaryLine, readRouteSummary, readTitleOverride, type RouteSummaryView } from "@/lib/report/routeSummaryCopy";
@@ -65,7 +66,7 @@ import {
   type OfficialCheckView,
   answerAt,
   type AnswerExchange,
-  type AnswerLine,
+  deceivedExchange,
   VOICE_QUOTE_NOTE,
   REFUSED_TITLE,
   refusedText,
@@ -214,6 +215,8 @@ type ReportData = {
   premiseNoticed: NoticedScamView | null;
   /** 메신저에만 머문 판(리포트 `channel`). 통화 · 메신저에서 통화로 넘어간 판 · 필드 없는 옛 리포트 = false = 종전 문장. */
   messenger: boolean;
+  /** 통화별 발신 표시(부재 = null) — 진짜 금융회사 통화의 말은 속은 답으로 인용하지 않는다. */
+  callLegs: ReplayCallLeg[] | null;
 };
 
 /** 서버가 확인한 "잘 대처함" 한 건 — 제목 · 이유 문장은 `reportAccuracy.ts`, 답 인용은 시각이 맞을 때만(판정표 A1 · A2). */
@@ -234,8 +237,8 @@ export default function ReportPage() {
   const [isChallengeSession, setIsChallengeSession] = useState(false);
   // 리포트 검수(2026-10-22) — 구조 고지 1줄의 메신저 이름("메신저"/"문자"). 조회 실패 = undefined = 종전 표기.
   const [messengerSurface, setMessengerSurface] = useState<"kakao" | "sms" | undefined>(undefined);
-  // 서버가 준 "잘 대처한 시각"에 참가자가 실제로 한 답(`answerAt` 판정표 A1 · A2). 못 찾거나 읽기 실패 = 인용만 빠진다.
-  const [exchanges, setExchanges] = useState<{ noticed: AnswerExchange | null; premise: AnswerExchange | null } | null>(null);
+  // 잘 대처한 순간 · 처음 속은 순간에 참가자가 실제로 한 답(`reportAccuracy.ts` 판정표 A · D). 못 찾거나 읽기 실패 = 인용만 빠진다.
+  const [exchanges, setExchanges] = useState<Record<"noticed" | "premise" | "deceived", AnswerExchange | null> | null>(null);
   const [expandedSection, setExpandedSection] = useState<
     "timeline" | "tactics" | "advice" | null
   >(null);
@@ -284,6 +287,7 @@ export default function ReportPage() {
       noticedScam: readNoticedScam(data.noticedScam),
       premiseNoticed: readPremiseNoticed(data.premiseNoticed),
       messenger: data.channel === "messenger",
+      callLegs: readReplayCallLegs(data.callLegs),
     };
   }, []);
 
@@ -346,9 +350,9 @@ export default function ReportPage() {
     };
   }, [sessionId]);
 
-  // 되짚어보기(UX-018)와 같은 읽기(소유자만 · 규칙 무변경)로 대화를 가져와 그 시각의 답을 찾는다. 리포트 표시를 막지 않는다.
+  // 되짚어보기(UX-018)와 같은 읽기(소유자만 · 규칙 무변경)로 대화를 가져와 그 순간의 답을 찾는다. 리포트 표시를 막지 않는다.
   useEffect(() => {
-    if (!sessionId || !report || (!report.noticedScam && !report.premiseNoticed)) return;
+    if (!sessionId || !report || (!report.noticedScam && !report.premiseNoticed && !report.wasDeceived)) return;
     let cancelled = false;
     (async () => {
       try {
@@ -356,7 +360,7 @@ export default function ReportPage() {
           getDoc(doc(db, "sessions", sessionId)),
           getDocs(query(collection(db, "sessions", sessionId, "messages"), orderBy("turnIndex", "asc"))),
         ]);
-        const lines = messagesSnap.docs.flatMap((snap): AnswerLine[] => {
+        const lines = messagesSnap.docs.flatMap((snap) => {
           const m = snap.data();
           if (m.notSpoken === true) return [];
           return [
@@ -366,6 +370,8 @@ export default function ReportPage() {
               atMs: (m.createdAt as Timestamp).toMillis(),
               messenger: m.channel === "messenger",
               legIndex: m.legIndex ?? 0, // 부재 = 통화가 하나인 판이거나 첫 통화의 첫마디
+              turnIndex: m.turnIndex,
+              photo: m.photo === true,
             },
           ];
         });
@@ -374,6 +380,8 @@ export default function ReportPage() {
         setExchanges({
           noticed: answerAt(report.noticedScam?.timeLabel, lines, baseMs),
           premise: answerAt(report.premiseNoticed?.timeLabel, lines, baseMs),
+          // 지인에게 받은 판은 되짚어보기(강제 해설)가 이 짝을 먼저 보여 준다 — 앞지르지 않는다(AC-042 · 되감기 · 결과 카드와 같은 기준).
+          deceived: sessionSnap.data()?.challengeId ? null : deceivedExchange(report.deceivedMoments[pickFirstDeceivedIndex(report.deceivedMoments)], lines, report.callLegs),
         });
       } catch {
         // 인용은 덤이다 — 실패해도 나머지 화면은 그대로.
@@ -487,7 +495,8 @@ export default function ReportPage() {
   // 이상하다며 되물었다" 같은 문장)이 없어 그 자리에 wasDeceived===false라는 실제로 검증된 사실만
   // 쓴다. "다음에 할 것"은 preventionAdvice[0]을 그대로 쓴다(없는 조언을 창작하지 않음).
   // 2026-11-07 Edge 시험 판 9 · 26 — "처음 속은 시각" = 실제 시각이 가장 이른 순간(배열 순서는 앵커 대사 순이라 시각과 어긋날 수 있다 · `reportAccuracy.ts` F1~F3).
-  const firstDeceivedMoment = report.deceivedMoments[pickFirstDeceivedIndex(report.deceivedMoments)] ?? null;
+  const firstDeceivedIndex = pickFirstDeceivedIndex(report.deceivedMoments);
+  const firstDeceivedMoment = report.deceivedMoments[firstDeceivedIndex] ?? null;
   // UX D-141 (6) — 큰 시계 값(서버 표기 "N초 시점"을 읽은 초 · 다른 꼴이면 null = 시계 0).
   const firstDeceivedSeconds = parseMomentSeconds(firstDeceivedMoment?.timeLabel);
   // §129.6 · D-160 확장 — 속지 않았고 참가자 답이 0인 리포트(`reportTacticsCopy.ts` `isUnansweredReport`).
@@ -586,7 +595,7 @@ export default function ReportPage() {
 
   const next = resultCard.kind === "result" ? resultCard.next : null;
   const nextButton = next && (
-    <Button type="button" variant="primary" onClick={() => (next.kind === "rewind" ? goToRewind(0) : router.push("/scenarios"))}>
+    <Button type="button" variant="primary" onClick={() => (next.kind === "rewind" ? goToRewind(firstDeceivedIndex) : router.push("/scenarios"))}>
       {next.label}
     </Button>
   );
@@ -665,8 +674,7 @@ export default function ReportPage() {
           <>
             <BigClock seconds={firstDeceivedSeconds} label="처음 속은 시각" className="mt-3 text-[88px] text-sand" />
             <p className="mt-2 text-[22px] font-bold leading-[1.35] [word-break:keep-all]">
-              {/* 리포트 검수(2026-10-22) A1 — 서버 폴백 라벨("약화된 사기 수법")은 그리지 않는다. */}
-              이 순간 속았어요{displayTactic(firstDeceivedMoment.tactic) ? ` · ${displayTactic(firstDeceivedMoment.tactic)}` : ""}
+              이 순간 속았어요
             </p>
           </>
         ) : !report.wasDeceived ? (
@@ -691,9 +699,7 @@ export default function ReportPage() {
         </section>
       )}
 
-      {resultCard.kind !== "hidden" && (
-        <ReportResultCard view={resultCard} action={primaryAction === "card" ? nextButton : null} />
-      )}
+      {resultCard.kind !== "hidden" && <ReportResultCard view={resultCard} />}
 
       {/* AC-009: 한 번도 속지 않은 경우 이를 명시(요약 카드 상단, 색이 아닌 텍스트로). */}
       {!report.wasDeceived && (
@@ -711,21 +717,34 @@ export default function ReportPage() {
           report.wasDeceived ? "mt-4" : "mt-3"
         }`}
       >
-        {/* AC-008/AC-026: 속았다면 첫 순간을 요약에도 명시적으로("N초 시점" 텍스트) 반영. */}
+        {/* AC-008/AC-026: 속았다면 첫 순간을 요약에도 — 상대의 말 → 내가 한 답 → 대처법. 시각은 머리의 큰 시계가 말하고, 시계를 그릴 수 없을 때만 문장으로 쓴다. */}
         {report.wasDeceived && firstDeceivedMoment && (
           <>
             <div className="flex items-start gap-2.5">
               <svg width="20" height="20" viewBox="0 0 16 16" className="mx-0.5 mt-0.5 shrink-0" aria-hidden="true">
                 <path d="M8 1 L15 14 H1 Z" fill="var(--caution)" />
               </svg>
-              <div>
+              <div className="min-w-0 flex-1">
                 {/* 리포트 검수(2026-10-22) A2 · A3 — 상대 수법이 내 약점처럼 읽히지 않게 "에 응함"으로, 서버 폴백 라벨은 그리지 않는다. */}
                 <p className="text-lg font-bold text-ink">
                   {deceivedSummaryTitle(firstDeceivedMoment.tactic)}
                 </p>
-                <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">
-                  {formatMomentLabel(firstDeceivedMoment.timeLabel)}에 속았습니다. {firstDeceivedMoment.correctAction}
-                </p>
+                {exchanges?.deceived && (
+                  <>
+                    {exchanges.deceived.prompt && <div className="mt-2"><PromptQuote text={exchanges.deceived.prompt} /></div>}
+                    <AnswerQuote exchange={exchanges.deceived} deceived />
+                  </>
+                )}
+                {firstDeceivedSeconds === null ? (
+                  <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">
+                    {formatMomentLabel(firstDeceivedMoment.timeLabel)}에 속았습니다. {firstDeceivedMoment.correctAction}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-lg leading-relaxed text-ink">
+                    <span className="font-semibold">이렇게 했어야 해요: </span>
+                    {firstDeceivedMoment.correctAction}
+                  </p>
+                )}
               </div>
             </div>
           </>
@@ -774,7 +793,7 @@ export default function ReportPage() {
         </div>
       </div>
 
-      {/* 경우표 P1b — 안 속은 판은 내 대응 근거를 먼저 보고 그 아래에서 다음 훈련으로 간다. */}
+      {/* 경우표 P1 — 무엇에 어떻게 답했는지를 먼저 보고 그 아래에서 다음 할 일로 간다. */}
       {primaryAction === "evidence" && <div className="mx-5 mt-3.5">{nextButton}</div>}
 
       {/* P-31 ⓖ(§48.2.1, AC-084) — 대사 축 강등 고지. 타임라인 위, 접히지 않는 과거형 1줄.
@@ -978,7 +997,7 @@ export default function ReportPage() {
             띄우지 않고 리플레이 해설만 권한다). 2인 사용자2는 강제 해설 이후 화면에서만 보인다
             (AC-042, resolveRewindEntry). */}
         {rewindEntry === "available" && (
-          <Button type="button" variant={primaryAction === "rewind" ? "primary" : "secondary"} onClick={() => goToRewind(0)}>
+          <Button type="button" variant={primaryAction === "rewind" ? "primary" : "secondary"} onClick={() => goToRewind(firstDeceivedIndex)}>
             그 순간 다시 해보기
           </Button>
         )}
@@ -1063,15 +1082,29 @@ function GoodMomentRow({
           {timeLabel && <p className="text-[15px] font-medium text-ink-sub">{formatMomentLabel(timeLabel)}</p>}
         </div>
         {text && <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{text}</p>}
-        {exchange && (
-          <figure className="mt-2 rounded-[8px] bg-success-tint px-4 py-3">
-            <figcaption className="text-[15px] font-semibold text-success">내가 한 답</figcaption>
-            <blockquote className="mt-1 line-clamp-4 text-[20px] font-semibold leading-[1.5] text-ink">“{exchange.answer}”</blockquote>
-            {!exchange.messenger && <p className="mt-1.5 text-[15px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
-          </figure>
-        )}
+        {exchange && <AnswerQuote exchange={exchange} />}
       </div>
     </div>
+  );
+}
+
+/** 내가 한 답 인용 — 칭찬 초록은 잘 대처한 답에만, 속은 답은 주의색. */
+function AnswerQuote({ exchange, deceived = false }: { exchange: AnswerExchange; deceived?: boolean }) {
+  return (
+    <figure className={`mt-2 rounded-[8px] px-4 py-3 ${deceived ? "bg-caution-tint" : "bg-success-tint"}`}>
+      <figcaption className={`text-[15px] font-semibold ${deceived ? "text-caution" : "text-success"}`}>내가 한 답</figcaption>
+      <blockquote className="mt-1 line-clamp-4 text-[20px] font-semibold leading-[1.5] text-ink">“{exchange.answer}”</blockquote>
+      {!exchange.messenger && <p className="mt-1.5 text-[15px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
+    </figure>
+  );
+}
+
+function PromptQuote({ text }: { text: string }) {
+  return (
+    <figure className="rounded-[8px] bg-neutral-tint px-4 py-3">
+      <figcaption className="text-[15px] font-semibold text-ink-sub">바로 앞 상대의 말</figcaption>
+      <blockquote className="mt-1 text-lg leading-relaxed text-ink">“{text}”</blockquote>
+    </figure>
   );
 }
 
@@ -1083,12 +1116,7 @@ function GoodMomentCard({ moment }: { moment: GoodMoment }) {
         <GoodMark />
         <p className="text-lg font-bold text-ink">{moment.title}</p>
       </div>
-      {moment.exchange?.prompt && (
-        <figure className="rounded-[8px] bg-neutral-tint px-4 py-3">
-          <figcaption className="text-[15px] font-semibold text-ink-sub">바로 앞 상대의 말</figcaption>
-          <blockquote className="mt-1 text-lg leading-relaxed text-ink">“{moment.exchange.prompt}”</blockquote>
-        </figure>
-      )}
+      {moment.exchange?.prompt && <PromptQuote text={moment.exchange.prompt} />}
       <p className="text-lg leading-relaxed text-ink-sub">{moment.text}</p>
     </li>
   );
@@ -1352,15 +1380,9 @@ function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
 /**
  * 반복학습 기획 9.4(PR-7) — 리포트 맨 위 결과 카드. 표시 판정은 `resultCard.ts`(경우표 C1 ~ C6)가 하고 여기서는 그리기만 한다.
  * 막대는 장식(`aria-hidden`) — 정보는 숫자 글자가 담고, 스크린리더에는 "막아낸 수법 5개 중 5개" · "속은 순간 2번"으로 읽힌다.
- * `action` = 카드 안에 둘 다음 할 일(속은 판만 — 안 속은 판은 요약 카드 아래). 어느 쪽이든 그 버튼이 화면의 유일한 주 버튼이다(`reportPrimaryAction`).
+ * 다음 할 일 버튼은 이 카드가 아니라 요약 카드 아래에 있다(`reportPrimaryAction` P1).
  */
-function ReportResultCard({
-  view,
-  action,
-}: {
-  view: Exclude<ResultCardView, { kind: "hidden" }>;
-  action: ReactNode;
-}) {
+function ReportResultCard({ view }: { view: Exclude<ResultCardView, { kind: "hidden" }> }) {
   if (view.kind === "pending") {
     return (
       <section aria-labelledby="report-result-title" aria-busy="true" className="mx-5 mt-4 rounded-[8px] border border-line bg-white p-[18px]">
@@ -1381,12 +1403,6 @@ function ReportResultCard({
         <div aria-hidden="true" className="mt-2 h-2 w-full overflow-hidden rounded-full bg-success" />
       )}
       <p className="mt-2 text-lg leading-relaxed text-ink-sub">{view.detail}</p>
-      {action && (
-        <div className="mt-4 border-t border-line pt-4">
-          <p className="text-lg font-bold text-ink">다음 할 일</p>
-          <div className="mt-2">{action}</div>
-        </div>
-      )}
     </section>
   );
 }

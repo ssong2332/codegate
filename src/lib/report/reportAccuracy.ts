@@ -23,6 +23,8 @@
 // | Q2 | `screenHeld` 모양이 다름(시각 문자열이 "N초 시점"이 아님 · 객체 아님) | 칸 0 |
 // | A1 | 서버가 준 시각(`noticedScam` · `premiseNoticed`)과 같은 초에 있는 참가자 줄이 **정확히 하나** | 그 줄 = "내가 한 답"(+ 같은 통화 · 대화방 안에서 바로 앞 상대의 말) |
 // | A2 | 같은 초에 참가자 줄이 0개 · 2개 이상 · 빈 글 · 시각 꼴이 다름 · 대화 읽기 실패 | 인용 0 — 어떤 답이 잘한 답인지 화면이 고르지 않는다 |
+// | D1 | 속은 순간의 `turnIndex`가 참가자 글 줄 **하나**를 가리킨다(서버가 판정한 그 줄의 번호 — 시각은 초 단위라 같은 초의 두 줄을 못 가른다) | 그 줄 = "내가 한 답"(+ A1과 같은 바로 앞 상대의 말) · 가림 표지는 쉬운 말로 |
+// | D2 | 화면 제출 순간(`landingId` · 옛 리포트는 번호가 링크를 실은 상대 줄) · 사진 턴 · 진짜 금융회사 통화(서버가 그 통화 마지막 말에 걸어 둔 자리) · 빈 글 · 번호 0개 · 2개 | 인용 0 — 대처법 문장은 그대로 |
 
 function parseSeconds(timeLabel: string | null | undefined): number | null {
   const m = typeof timeLabel === "string" ? timeLabel.trim().match(/^(\d+)초 시점$/) : null;
@@ -218,12 +220,31 @@ export function answerAt(timeLabel: string | undefined, lines: readonly AnswerLi
   const hits = lines.flatMap((l, i) =>
     l.role === "user" && Math.max(0, Math.round((l.atMs - baseMs) / 1000)) === seconds ? [i] : [],
   );
-  if (hits.length !== 1 || lines[hits[0]].text.trim() === "") return null;
-  const { text: answer, messenger, legIndex } = lines[hits[0]];
+  return hits.length === 1 ? exchangeOf(lines, hits[0]) : null;
+}
+
+function exchangeOf(lines: readonly AnswerLine[], index: number): AnswerExchange | null {
+  const { text: answer, messenger, legIndex } = lines[index];
+  if (answer.trim() === "") return null;
   // 통화가 여러 개이거나 메신저에서 통화로 넘어온 판 — 앞 통화 · 대화방의 마지막 말은 이 답이 받은 말이 아니다.
   const prompt = lines
-    .slice(0, hits[0])
+    .slice(0, index)
     .filter((l) => l.role === "scammer" && l.text.trim() !== "" && l.messenger === messenger && l.legIndex === legIndex)
     .pop()?.text;
   return { answer, messenger, ...(prompt === undefined ? {} : { prompt }) };
+}
+
+/** D1 · D2 — 속은 순간에 참가자가 한 답. `callLegs` = 리포트의 통화별 발신 표시(`readReplayCallLegs`). */
+export function deceivedExchange(
+  moment: { turnIndex: number; landingId?: string } | undefined,
+  lines: readonly (AnswerLine & { turnIndex: number; photo: boolean })[],
+  callLegs: readonly { genuine?: true }[] | null,
+): AnswerExchange | null {
+  const hits = lines.flatMap((l, i) => (l.turnIndex === moment?.turnIndex ? [i] : []));
+  if (hits.length !== 1 || moment?.landingId) return null;
+  const line = lines[hits[0]];
+  if (line.role !== "user" || line.photo || callLegs?.[line.legIndex]?.genuine) return null;
+  const exchange = exchangeOf(lines, hits[0]);
+  // 서버는 8자리 생년월일도 "[계좌]"로 가린다(`maskPII`) — 무슨 번호였는지는 말하지 않는다.
+  return exchange && { ...exchange, answer: exchange.answer.replace(/\[이메일\]/g, "(가린 이메일)").replace(/\[(?:주민번호|전화|계좌|비밀번호)\]/g, "(가린 번호)") };
 }

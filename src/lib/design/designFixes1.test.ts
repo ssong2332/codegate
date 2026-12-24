@@ -99,8 +99,8 @@ test("[DC5] 리포트 주 버튼 경우표 P1 ~ P3 — 주 버튼은 언제나 �
   };
   const card = (patch: Partial<ResultCardInput>) => resolveResultCard({ ...base, ...patch }, resolveRewindEntry);
   const moment = [{ tactic: "인증번호 요구" }];
-  // P1 — 속은 순간 있음(C5 되감기) = 카드 안 · P1b — 모두 막아냄(C6) = 대응 근거(요약 카드) 아래(2026-12-24)
-  assert.equal(reportPrimaryAction(card({ deceivedMoments: moment }), true), "card");
+  // P1 — 속은 순간 있음(C5 되감기) · 모두 막아냄(C6) = 근거(요약 카드) 아래(2026-12-24)
+  assert.equal(reportPrimaryAction(card({ deceivedMoments: moment }), true), "evidence");
   assert.equal(reportPrimaryAction(card({}), false), "evidence");
   // P2 — 카드 없음 + 되감기 available
   assert.equal(reportPrimaryAction(card({ reportStatus: "pending" }), true), "rewind");
@@ -114,7 +114,7 @@ test("[DC5] 리포트 주 버튼 경우표 P1 ~ P3 — 주 버튼은 언제나 �
       for (const rewind of [true, false]) {
         const view = card({ reportStatus: status, deceivedMoments: moments });
         const a = reportPrimaryAction(view, rewind);
-        const primaries = [a === "card" || a === "evidence", a === "rewind" && rewind, a === "scenarios"].filter(Boolean).length;
+        const primaries = [a === "evidence", a === "rewind" && rewind, a === "scenarios"].filter(Boolean).length;
         assert.equal(primaries, 1, `${status}/${moments.length}/${rewind}`);
       }
     }

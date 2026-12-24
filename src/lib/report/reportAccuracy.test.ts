@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { compareTimelineEntries } from "./timelineOrder.ts";
 import {
   answerAt,
+  deceivedExchange,
   mockScreenDeclinedText,
   mockScreenSubmittedText,
   mockScreenWhat,
@@ -81,7 +82,8 @@ test("[판 27] O1 — 공식 번호 확인 기록 읽기 · 문장(모양이 다
 
 test("[배선] 리포트 화면이 판정 함수를 쓴다 — 첫 순간 · 문자 이벤트 펼침 · 이체 화면 문면 · 공식 번호 블록", () => {
   const page = read("src/app/report/page.tsx");
-  assert.match(page, /report\.deceivedMoments\[pickFirstDeceivedIndex\(report\.deceivedMoments\)\]/);
+  assert.ok(page.includes("const firstDeceivedIndex = pickFirstDeceivedIndex(report.deceivedMoments);"));
+  assert.ok(page.includes("report.deceivedMoments[firstDeceivedIndex]"));
   assert.doesNotMatch(page, /const firstDeceivedMoment = report\.deceivedMoments\[0\]/);
   assert.match(page, /splitSmsEvents\(sms\)/);
   assert.match(page, /mockScreenWhat\(mockScreen\)/);
@@ -232,4 +234,57 @@ test("[잘 대처한 순간] 안 속은 판만 이름이 바뀐다 · 답 0 판�
   assert.ok(page.includes("{!exchange.messenger && <p"), "통화 답을 인용할 때만 안내");
   // 대화 읽기는 리포트 불러오기(실패 = 오류 화면) 밖에 있다.
   assert.ok(page.indexOf('collection(db, "sessions", sessionId, "messages")') > page.indexOf("}, [sessionId, fetchReport]);"));
+});
+
+// ⭐ 2026-12-24 속은 판 — 요약 카드 첫 항목에 상대의 말 → 내가 한 답(판정표 D1 · D2).
+const said = (role: "scammer" | "user", text: string, turnIndex: number, patch: Partial<{ atMs: number; legIndex: number; messenger: boolean; photo: boolean }> = {}) => ({
+  role, text, turnIndex, atMs: turnIndex * 1000, legIndex: 0, messenger: false, photo: false, ...patch,
+});
+
+test("[D1] 속은 순간의 답 — 서버 `turnIndex`가 가리킨 참가자 줄 · 같은 초에 줄이 둘이어도 갈린다", () => {
+  const lines = [said("scammer", "인증번호 불러 주세요.", 0), said("user", "잠깐만요.", 1, { atMs: 100_800 }), said("user", "사팔이삼일공이요.", 2, { atMs: 101_300 }), said("scammer", "확인됐습니다.", 3)];
+  assert.equal(answerAt("101초 시점", lines, 0), null, "시각으로는 못 가른다");
+  assert.deepEqual(deceivedExchange({ turnIndex: 2 }, lines, null), { answer: "사팔이삼일공이요.", messenger: false, prompt: "인증번호 불러 주세요." });
+  const legs = [said("scammer", "카드 배송원입니다.", 0), said("user", "김영희예요.", 1, { legIndex: 1 })];
+  assert.deepEqual(deceivedExchange({ turnIndex: 1 }, legs, null), { answer: "김영희예요.", messenger: false }, "앞 통화의 말을 붙이지 않는다");
+  // 서버가 대화 순간에 싣는 번호 = 판정한 참가자 줄의 번호 · 화면 승격 순간은 상대 줄의 번호.
+  const server = read("functions/src/report/analyzeConversation.ts");
+  assert.match(server, /turnIndex: userReply\.turnIndex,\s+timeLabel: elapsedLabel\(userReply, sessionCreatedAtMs\),/);
+  const screen = read("functions/src/report/mockScreenTimeline.ts");
+  assert.ok(screen.includes("turnIndex: anchorTurnIndex,") && screen.includes('(m) => m.role === "scammer" && (m.landingIds ?? []).includes(landingId)'));
+  assert.ok(read("functions/src/report/smsTimeline.ts").includes('const scammers = sortedMessages.filter((m) => m.role === "scammer");'));
+});
+
+test("[D2] 말로 한 답이 아니거나 하나로 정해지지 않으면 인용 0", () => {
+  const lines = [said("scammer", "문자 링크에서 옮기세요.", 0), said("user", "글씨가 안 보이네.", 1, { atMs: 214_100 })];
+  assert.equal(deceivedExchange({ turnIndex: 0 }, lines, null), null, "화면 제출 순간 = 상대 줄 번호 — 같은 초의 내 말을 답이라고 하지 않는다");
+  assert.equal(deceivedExchange({ turnIndex: 1, landingId: "safe-account-transfer" }, lines, null), null, "화면 표식이 있으면 번호가 내 말을 가리켜도 인용 0");
+  assert.equal(deceivedExchange({ turnIndex: 9 }, lines, null), null);
+  assert.equal(deceivedExchange(undefined, lines, null), null);
+  assert.equal(deceivedExchange({ turnIndex: 1 }, [...lines, said("user", "네", 1)], null), null, "같은 번호 두 줄");
+  assert.equal(deceivedExchange({ turnIndex: 1 }, [said("user", "  ", 1)], null), null);
+  assert.equal(deceivedExchange({ turnIndex: 1 }, [said("user", "(사진 1장을 보냈다)", 1, { photo: true })], null), null, "사진 턴은 말이 아니다");
+  // 진짜 금융회사 확인 전화의 순간은 서버가 그 통화 마지막 말에 걸어 둔 자리일 뿐이다(G2).
+  const checkCall = [said("scammer", "대출이 실행됐습니다.", 0, { legIndex: 1 }), said("user", "네, 감사합니다.", 1, { legIndex: 1 })];
+  assert.equal(deceivedExchange({ turnIndex: 1 }, checkCall, [{}, { genuine: true }]), null);
+  assert.equal(deceivedExchange({ turnIndex: 1 }, checkCall, [{}, {}])?.answer, "네, 감사합니다.");
+});
+
+test("[D1 가림] 저장된 가림 표지를 모두 쉬운 말로 · 번호 종류는 단정하지 않는다(8자리 생년월일도 서버는 [계좌])", () => {
+  const answer = (text: string) => deceivedExchange({ turnIndex: 0 }, [said("user", text, 0)], null)?.answer;
+  assert.equal(answer("김영희고요. 주민번호는 [주민번호]이에요."), "김영희고요. 주민번호는 (가린 번호)이에요.");
+  const tokens = [...read("functions/src/guardrails/index.ts").matchAll(/"\[([가-힣]+)\]"/g)].map((m) => m[1]);
+  tokens.push(read("functions/src/realtime/liveTranscriptGuard.ts").match(/PASSWORD_MASK = "\[([가-힣]+)\]"/)![1]);
+  assert.deepEqual(tokens, ["이메일", "주민번호", "전화", "계좌", "비밀번호"]);
+  for (const token of tokens) assert.match(answer(`[${token}]요`)!, /^\(가린 (?:번호|이메일)\)요$/, token);
+});
+
+test("[D 배선] 속은 판 요약 카드 — 인용 · 되감기가 여는 순간 = 요약이 보여 준 순간 · 받는 분은 해설 전이라 인용 0", () => {
+  const page = read("src/app/report/page.tsx");
+  assert.ok(page.includes("deceivedExchange(report.deceivedMoments[pickFirstDeceivedIndex(report.deceivedMoments)], lines, report.callLegs)"));
+  assert.ok(page.includes("sessionSnap.data()?.challengeId ? null : deceivedExchange("), "늦게 오는 화면 상태가 아니라 같은 읽기로 가른다(AC-042)");
+  assert.ok(!page.includes("goToRewind(0)"));
+  assert.equal(page.split("goToRewind(firstDeceivedIndex)").length - 1, 2, "근거 아래 버튼 · 맨 아래 버튼");
+  const end = readFileSync(new URL("../../app/session/end/page.tsx", import.meta.url), "utf8");
+  assert.ok(end.includes("setRewindMoment(pickFirstDeceivedIndex(moments))") && end.includes("&moment=${rewindMoment}`"), "종료 화면 버튼도 리포트와 같은 순간");
 });
