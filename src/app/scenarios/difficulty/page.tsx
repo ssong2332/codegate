@@ -55,7 +55,7 @@ import {
   type DifficultyLevel,
 } from "@/lib/difficulty";
 import { scenarios, GENERIC_VOICE_ID, needsVoiceSelect } from "@/content/scenarios";
-import { Badge, BottomSheet, BoundaryPanel, Button, CtaPanel, DisplayTitle, LineIcon, LoadingDots, PanelBadge, PanelList } from "@/components/ui";
+import { Badge, BottomSheet, BoundaryPanel, Button, CtaPanel, LineIcon, LoadingDots, PanelBadge, PanelList } from "@/components/ui";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import TrainingPrepScreen from "@/components/TrainingPrepScreen";
 import { ENTRY_BOARD_MS, PREP_ALL_DONE, advancePrepDone, entryBoardCopy } from "@/lib/design/e2Prep";
@@ -86,6 +86,7 @@ import {
   FAMILY_ADDRESS_LABEL,
   FAMILY_ADDRESS_REQUIRED_LINE,
   familyAddressOptionsFor,
+  familyAddressPickLine,
   setSelectedFamilyAddress,
   type FamilyAddressTerm,
 } from "@/lib/familyAddress";
@@ -111,8 +112,6 @@ export default function DifficultySelectPage() {
   const [personaForm, setPersonaForm] = useState<PersonaCardForm>(EMPTY_PERSONA_CARD_FORM);
   // ⭐ 2026-11-08(사용자 결정 D1 ①) — 같은 카드 블록의 거래 은행 · 잔액(서버로 보내지 않는다 — 이 탭에만 · 판정표 K).
   const [cardAccountForm, setCardAccountForm] = useState<CardAccountForm>(EMPTY_CARD_ACCOUNT_FORM);
-  // UX D-141 — 내 정보 칸에 입력 중이면 시트 설명을 숨긴다(키보드 위 공간).
-  const [typing, setTyping] = useState(false);
   // UX D-141 (5) — 세션이 만들어지면 훈련 화면으로 가기 전에 진입 경계 판("지금부터 훈련")을 잠깐(1.2초) 보인다.
   // ⛔ 받기 탭의 동기 오디오 잠금 해제(primeCallAudio)는 통화 화면 안의 "준비됐어요" · 받기 탭에서 일어나므로 이 판과 무관하다
   //    (이 판은 그 전 화면에서 끝난다 — 훈련 화면 코드 무변경).
@@ -155,6 +154,7 @@ export default function DifficultySelectPage() {
   // §110.5(실기 신고 14 · UX D-150 (5)) — 가족 사칭 시나리오의 호칭(self만 · 고르기 전에는 시작 불가 — 성별을 짐작하지 않는다).
   const familyAddressOptions = isSendMode ? undefined : familyAddressOptionsFor(scenarioId);
   const [familyAddress, setFamilyAddress] = useState<FamilyAddressTerm | null>(null);
+  const familyAddressPending = Boolean(familyAddressOptions) && !familyAddress;
   // T-EL2 판정표 VO — 유료(`users/{uid}.voicePremium` · 서버 전용 필드 · 읽기만) 사용자에게만 "사기범 목소리" 선택지. 기본 = 기본 목소리.
   const { user } = useCurrentUser();
   const [voicePremium, setVoicePremium] = useState(false);
@@ -184,19 +184,20 @@ export default function DifficultySelectPage() {
     if (showBurdenNotice) console.info(JSON.stringify({ event: "burden_notice_shown" }));
   }, [showBurdenNotice]);
 
-  // UX D-141 (3) — 시트가 올라와 방금 고른 판을 가리면, 그 판이 시트 위로 보이게 그만큼만 내린다(시안 한계
-  // "390폭에서 시트가 3번째 판을 가림" 해소). 시트 등장(320ms)이 끝난 뒤 잰다. reduced-motion이면 즉시 이동.
-  // 호칭 칸(§113.1 · UX D-151 (1))은 이제 시트 안에 있어 가려질 수 없다 — 스크롤 기준은 모든 시나리오에서 방금 고른 판이다.
+  // UX D-141 (3) — 시트가 판 아래 설명을 가리면 설명이 보이는 만큼 내린다(그 위의 세 판도 함께 보인다). 고른 판이 화면
+  // 위로 밀려날 만큼은 내리지 않는다. 시트 등장(320ms)이 끝난 뒤 잰다. reduced-motion이면 즉시 이동.
+  // 호칭 칸(§113.1 · UX D-151 (1))은 시트 안에 있어 가려질 수 없다.
   useEffect(() => {
     if (!selected) return;
     const timer = window.setTimeout(() => {
       const panel = document.querySelector<HTMLElement>(`[data-panel-key="${selected}"]`);
+      const detail = document.querySelector<HTMLElement>("[data-difficulty-detail]");
       const sheet = document.querySelector<HTMLElement>("[data-bottom-sheet]");
-      if (!panel || !sheet) return;
-      const overlap = panel.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
+      if (!panel || !detail || !sheet) return;
+      const overlap = detail.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
       if (overlap <= 0) return;
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      window.scrollBy({ top: overlap + 12, behavior: reduced ? "auto" : "smooth" });
+      window.scrollBy({ top: Math.min(overlap + 12, panel.getBoundingClientRect().top), behavior: reduced ? "auto" : "smooth" });
     }, 340);
     return () => window.clearTimeout(timer);
     // 오류 줄이 붙어 시트가 커질 때도 다시 잰다.
@@ -505,6 +506,12 @@ export default function DifficultySelectPage() {
           {selected === "advanced" ? advancedNotice : ""}
           {showBurdenNotice ? ` ${PRE_SESSION_BURDEN_NOTICE}` : ""}
         </p>
+        {/* 긴 설명은 시트가 아니라 판 바로 아래에 둔다 — 시트에 두면 390×844에서 고급 판이 가려진다. */}
+        {selected && (
+          <p data-difficulty-detail="" className="text-[19px] leading-[1.6] text-ink">
+            <strong>{DIFFICULTY_LABEL[selected]}</strong> — {description(selected)}
+          </p>
+        )}
         {selected === "advanced" && (
           <div className="rounded-[8px] border-[1.5px] border-caution/40 bg-caution-tint p-4">
             <p className="text-[17px] font-semibold leading-relaxed text-caution">
@@ -526,13 +533,11 @@ export default function DifficultySelectPage() {
         )}
 
         {/* §88(UX D-131 (1)) — 고급 고지 · 부담 고지 아래. 처음부터 펼침 · 세 칸 모두 비움(선택).
-            UX D-141 — 칸에 입력하는 동안은 시트 설명 문단을 숨겨 키보드 위 공간을 넓힌다.
-            이 블록이 나타나면 블록으로 스크롤한다(D-133) — 바로 위 고지가 잘려 나가지 않게 그 높이만큼 위에 남긴다.
+            이 블록이 나타나면 블록으로 스크롤한다(D-133) — 바로 위 설명 · 고지가 잘려 나가지 않게 그 높이만큼 위에 남긴다.
             높이가 넉넉한 PC 화면은 고른 난이도 판까지 남긴다. */}
         {showPersonaInput && (
           <div
-            className={`@container [@media(min-width:1024px)_and_(min-height:900px)]:[&>section]:scroll-mt-[560px] ${showBurdenNotice ? "[&>section]:scroll-mt-[min(400px,50dvh)]" : "[&>section]:scroll-mt-44"}`}
-            onFocusCapture={() => setTyping(true)} onBlurCapture={() => setTyping(false)}>
+            className={`@container [@media(min-width:1024px)_and_(min-height:900px)]:[&>section]:scroll-mt-[560px] ${showBurdenNotice ? "[&>section]:scroll-mt-[min(400px,50dvh)]" : "[&>section]:scroll-mt-[260px]"}`}>
             <PersonaCardInputFields
               mode="self"
               kind={personaKind ?? undefined}
@@ -613,31 +618,23 @@ export default function DifficultySelectPage() {
         )}
       </div>
 
-      {/* §130(UX D-161 (8)) — 시트 높이 상한 = 화면의 40%. 넘치면 설명 칸만 시트 안에서 스크롤되고 '이걸로 시작'은 늘 보인다
-          (360×640 시트 284px = 44% · 글자 200%에서 680px = 87% — 2026-10-24 실측). */}
+      {/* §130(UX D-161 (8)) — 시트 높이 상한 = 화면의 40%. 글자를 크게 키워 넘치면 이름 줄만 줄고 시작 버튼은 늘 보인다.
+          시트에는 고른 이름 · 호칭 · 시작 버튼만 둔다(390×844에서 세 판이 모두 시트 위에 보이는 높이). */}
       <BottomSheet open={selected !== null} placement="sticky" label="고른 난이도" className="max-h-[40dvh]">
         {selected && (
-          <div className="flex min-h-0 flex-col gap-1 overflow-y-auto px-[22px] pt-4">
-            <div className="flex items-baseline gap-2.5">
-              <DisplayTitle as="h2" size="lg" className="text-ink">
-                {DIFFICULTY_LABEL[selected]}
-              </DisplayTitle>
-              <span className="text-[15px] font-semibold text-ink-sub">고른 난이도</span>
-            </div>
-            {/* 입력 중에는 접어 둔다(언마운트하지 않는다 — 다시 펼칠 때 재낭독 · 레이아웃 튐 줄이기). */}
-            <p hidden={typing} className="text-[19px] leading-[1.6] text-ink [word-break:keep-all]">
-              {description(selected)}
-            </p>
+          <div className="flex min-h-0 items-baseline gap-2 overflow-y-auto px-[22px] pt-2">
+            <h2 className="text-[20px] font-bold leading-[1.3] text-ink">{DIFFICULTY_LABEL[selected]}</h2>
+            <span className="text-[15px] font-semibold text-ink-sub">고른 난이도</span>
           </div>
         )}
         {/* §110.5(UX D-150 (5)) — 가족 사칭 시나리오의 호칭. 둘 중 하나(기본 선택 0 — 성별을 짐작하지 않는다).
-            꼭 골라야 시작되므로 버튼 바로 위 · 스크롤되는 설명 밖에 둔다 — 화면을 어디로 올려도 가려지지 않는다. */}
+            꼭 골라야 시작되므로 버튼 바로 위 · 줄어드는 이름 줄 밖에 둔다 — 화면을 어디로 올려도 가려지지 않는다. */}
         {familyAddressOptions && selected && (
           <div
             data-family-address
             role="radiogroup"
             aria-label={FAMILY_ADDRESS_LABEL}
-            className="flex shrink-0 items-center justify-between gap-3 px-[22px] pt-2 lg:justify-start lg:gap-5"
+            className="flex shrink-0 items-center justify-between gap-3 px-[22px] pt-1 lg:justify-start lg:gap-5"
           >
             <span aria-hidden="true" className="min-w-0 text-[17px] font-bold leading-[1.35] text-ink [word-break:keep-all]">
               {FAMILY_ADDRESS_LABEL}
@@ -673,7 +670,7 @@ export default function DifficultySelectPage() {
         )}
         {/* AC-064 — 난이도를 고르지 않으면 진행 버튼이 없다(시트가 닫혀 있다 — 사전 차단, P-5). */}
         <CtaPanel
-          className="mt-3 shrink-0"
+          className={`mt-2 shrink-0 ${familyAddressPending ? "[&>button]:bg-neutral-tint [&>div]:bg-neutral-tint [&_svg]:hidden" : ""}`}
           onClick={() => void handleStart()}
           disabled={!selected || state === "starting" || state === "difficulty-fallback"}
           /* UX D-134 대기 문구(SESSION_PREP_HINTS)는 셀프 세션이면 준비 화면(TrainingPrepScreen)이 그린다(§97.7). */
@@ -683,6 +680,8 @@ export default function DifficultySelectPage() {
               <LoadingDots />
               준비하는 중
             </span>
+          ) : familyAddressPending ? (
+            <span className="text-[19px]">{familyAddressPickLine(familyAddressOptions!)}</span>
           ) : goesToVoiceSelect ? (
             "다음: 목소리 고르기"
           ) : (

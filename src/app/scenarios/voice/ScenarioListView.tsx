@@ -152,8 +152,8 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
         <p>
           실제 사기가 아니라 훈련용 시뮬레이션입니다.{" "}
           {experienceModeHint === "send"
-            ? "판을 누르면 난이도를 고르고, 이어서 보낼 링크를 만듭니다."
-            : "판을 누르면 마지막으로 난이도를 정합니다."}
+            ? "하나를 누르면 난이도를 고르고, 이어서 보낼 링크를 만듭니다."
+            : "하나를 누르면 다음 화면에서 난이도를 고릅니다."}
         </p>
       </SelectScreenHeader>
 

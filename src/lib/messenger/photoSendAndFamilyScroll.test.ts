@@ -13,11 +13,13 @@ test("[§113.1] 난이도 화면 — 호칭 칸은 시트 안 · 스크롤되는
   const scrollArea = sheet.indexOf("overflow-y-auto");
   const field = sheet.indexOf("data-family-address");
   assert.ok(scrollArea >= 0 && scrollArea < field && field < sheet.indexOf("<CtaPanel"), "호칭 칸이 시트의 설명과 시작 버튼 사이에 없다");
-  // 설명 영역이 닫힌 뒤에 온다(스크롤되는 영역 안이면 시트 안에서 다시 가려진다) · 줄어들지 않는다.
-  assert.ok(sheet.indexOf("{description(selected)}") < sheet.lastIndexOf("</div>", field), "호칭 칸이 스크롤되는 설명 영역 안에 있다");
+  // 이름 줄이 닫힌 뒤에 온다(스크롤되는 영역 안이면 시트 안에서 다시 가려진다) · 줄어들지 않는다.
+  assert.ok(sheet.indexOf("{DIFFICULTY_LABEL[selected]}") < sheet.lastIndexOf("</div>", field), "호칭 칸이 스크롤되는 이름 줄 안에 있다");
   assert.match(sheet.slice(field), /role="radiogroup"[\s\S]*?className="flex shrink-0 /);
-  // 페이지 스크롤은 방금 고른 판만 기준으로 삼는다(시트 안 칸을 기준으로 재면 고를 때마다 페이지가 밀린다).
+  // 페이지 스크롤은 판 아래 설명까지 보이는 만큼 · 방금 고른 판이 위로 밀려나지 않는 만큼만(시트 안 칸은 기준이 아니다).
   assert.match(src, /const panel = document\.querySelector<HTMLElement>\(`\[data-panel-key="\$\{selected\}"\]`\);/);
+  assert.match(src, /const detail = document\.querySelector<HTMLElement>\("\[data-difficulty-detail\]"\);/);
+  assert.match(src, /top: Math\.min\(overlap \+ 12, panel\.getBoundingClientRect\(\)\.top\)/);
   assert.match(src, /\}, \[selected, startError\]\);/);
 });
 

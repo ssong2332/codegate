@@ -14,7 +14,7 @@ export const messengerFriendLoanKakaoScenario: ScenarioDoc = {
   title: "지인 사칭 급전 요청(카카오톡)",
   fraudType: "지인 사칭(카카오톡 급전 부탁)",
   estimatedDuration: "약 5~8분",
-  difficulty: "친한 사이의 부탁처럼 다가와 의심하기 어려운 편입니다",
+  difficulty: "친한 사이라 속기 쉽습니다",
   deepvoiceLines,
   callerLabel: "010-0320-7714",
   channel: "messenger",

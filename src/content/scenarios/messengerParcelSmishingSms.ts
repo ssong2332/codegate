@@ -15,7 +15,7 @@ export const messengerParcelSmishingSmsScenario: ScenarioDoc = {
   title: "공공기관·택배 사칭 스미싱(문자)",
   fraudType: "공공기관·택배 사칭 문자(과태료·재배송비 링크 누르기 유도)",
   estimatedDuration: "약 3~5분",
-  difficulty: "기관이나 택배 이름으로 온 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
+  difficulty: "흔한 문자라 속기 쉽습니다",
   deepvoiceLines,
   callerLabel: "070-0731-4408",
   channel: "messenger",

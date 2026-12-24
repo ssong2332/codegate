@@ -132,7 +132,7 @@ export default function MessengerScenarioSelectPage() {
           3단계(v1.10 D-31로 체험 선택이 앞에 추가되며 ②→③으로 밀림). */}
       <SelectScreenHeader step="메신저피싱 › ③ 시나리오" title={<>어떤 메시지를<br />받아볼까요?</>}>
         <p>
-          실제 사기가 아니라 훈련용 시뮬레이션입니다. 판을 누르면 난이도를 고르고,{" "}
+          실제 사기가 아니라 훈련용 시뮬레이션입니다. 하나를 누르면 난이도를 고르고,{" "}
           {isSendMode ? "이어서 보낼 링크를 만듭니다." : "훈련에 따라 통화 목소리도 고릅니다."}
         </p>
       </SelectScreenHeader>
