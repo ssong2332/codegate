@@ -17,7 +17,7 @@ export function characterBotCall(characterId: string | undefined, variantId: str
   if (!characterId || !variantId) return undefined;
   const bot = SCAMMER_BOTS.find((b) => b.characterId === characterId);
   const stages = bot?.calls[`${variantId}#${legIndex}`];
-  return bot && stages ? { instruction: bot.instruction, stages, dropTactics: bot.dropTactics ?? [] } : undefined;
+  return bot && stages ? { instruction: bot.instruction, stages, dropTactics: bot.dropTactics ?? [], ...(bot.nativeInstruction ? { nativeInstruction: bot.nativeInstruction } : {}) } : undefined;
 }
 
 /**

@@ -1200,6 +1200,11 @@ export function buildPersonaCardBlock(items: readonly PersonaCardItem[], identit
  */
 export type BuildSystemPromptOptions = {
   /**
+   * 2026-12-24 — 자체 음성 통화의 인물 지시문(`characters/*.native.ts`). 있으면 페르소나 · 수법 · 공용 블록 전부를 이 글이 대신하고, 카드 · 맞춤 설정 ·
+   * 앞 대화 · 가드레일과 아래 꼬리 처리(은행 이름 등)만 종전대로 잇는다. 부재 = 종전 바이트.
+   */
+  nativeInstruction?: string;
+  /**
    * 2026-10-18(Architecture §81) — 이 세션의 가상 은행명(`shared/fictionalBank.ts` `resolveFictionalBankName`).
    * 주어지면 조립 결과의 자리표시자 "OO은행"·"○○은행"(공통 규칙·시나리오 수법·턴 지시)을 전부 이 이름으로 바꾼다 —
    * 문자 본문(`inCallSms/buildDoc.ts`)과 같은 이름이라 대사와 문자가 일치한다. 부재면 종전과 같은 문자열("OO은행")이다.
@@ -1413,7 +1418,14 @@ export function buildSystemPrompt(
       })
     : null;
   const personaCardBlock = opts.personaCard ? buildPersonaCardBlock(opts.personaCard, identityCheckAllowed) : null;
-  const assembled = [
+  const assembled = (opts.nativeInstruction ? [
+    opts.nativeInstruction,
+    "",
+    ...customBlocks(opts.challengeCustom),
+    ...(personaCardBlock ? [personaCardBlock, ""] : []),
+    ...(opts.turnInstruction ? [opts.turnInstruction, ""] : []),
+    prompt.guardrailPreamble,
+  ] : [
     // §86.1(리뷰 M1) — 화자 성별이 정해진 세션은 "성별이 정해져 있지 않다" 줄(child-kakao)을 성별 확정 문면으로 바꾼다. 성별 없음 = 원문 그대로.
     applyFamilyAddressText(
       opts.speakerGender ? resolveChildGenderRule(prompt.personaPrompt, opts.speakerGender) : prompt.personaPrompt,
@@ -1485,7 +1497,7 @@ export function buildSystemPrompt(
     ...(difficultyBlock ? [difficultyBlock, ""] : []),
     ...(opts.turnInstruction ? [opts.turnInstruction, ""] : []),
     prompt.guardrailPreamble,
-  ].join("\n");
+  ]).join("\n");
   // 2026-12-22 — 봇 세션이면 `CHARACTER_BOT_REWRITES`를 적용한다(그 밖 = 입력 그대로).
   const forBot = opts.characterBot === true ? CHARACTER_BOT_REWRITES.reduce((out, [from, to]) => out.split(from).join(to), assembled) : assembled;
   // 2026-10-21 — 카드가 있으면 신원 요구 예시를 카드 값 확인형으로(`personaCardIdentity.ts` 판정표 · 블록 0 = 입력 그대로).

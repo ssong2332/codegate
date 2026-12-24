@@ -17,7 +17,7 @@ import { asksIdentityCheck } from "../roleplay/personaAuthority";
 import { isL3Procedural } from "../roleplay/l3Depth";
 import { buildSystemPrompt, liveAngerLinesAllowed, refusalAngerSelected, refusalStaysCalm, scammerStaysCalm } from "../roleplay/promptAssembly";
 import { characterAngerLine, findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
-import { characterResumeLine } from "../scenarios/characters";
+import { characterBotCall, characterResumeLine } from "../scenarios/characters";
 import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
 import { genuineLegOf, legStaysCalm, resolveSessionScenarioPrompt, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
@@ -260,7 +260,10 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       ? buildGenuineLegToolDeclarations()
       : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope);
     const familyAddressPrompt = resolveFamilyAddressPrompt(input.scenarioId, input.familyAddress);
+    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest();
+    const nativeInstruction = nativeVoice ? characterBotCall(character?.characterId, input.flowVariantId, input.callLeg?.legIndex ?? 0)?.nativeInstruction : undefined;
     const systemPrompt = buildSystemPrompt(scenarioPrompt, {
+      ...(nativeInstruction ? { nativeInstruction } : {}),
       difficultyLevel: input.difficultyLevel,
       // ⭐ 리뷰 M2 — 도구 선언과 같은 단일 술어(변형 기준 · 변형 부재 = 종전 `hasInCallSms`).
       inCallSmsEnabled: sessionDeclaresInCallSms(input.scenarioId, input.flowVariantId),
@@ -321,7 +324,6 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     });
 
     // §142(D5) — 다통화 레그는 레그 목소리 자리(같은 인물 = 같은 목소리). 부재 = 종전. T-TTS2: 같은 이름이 Chirp 합성 목소리 이름이 된다.
-    const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest();
     const liveModel = nativeVoice ? NATIVE_VOICE_TEST_MODEL : GEMINI_LIVE_MODEL;
     const voiceName = input.callLeg && speakerGender
       ? (input.callLeg.voiceName ?? pickLegVoiceName(input.scenarioId, input.sessionId, speakerGender, input.callLeg.voiceSlot))
