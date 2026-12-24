@@ -659,7 +659,8 @@ test("[2-c 적대 재현] 사기범 대사가 서로 달라도(유사도 < 0.6) 
 
 test("[2-c 짝 · 배선] 클라 2-c행 = 서버 1-c행(정규식 · 문면 글자 단위) · 프로브 미러 · 세션 컴포넌트가 그 앞 참가자 발화를 넘긴다", () => {
   const server = readFileSync("functions/src/roleplay/repeatBreak.ts", "utf8").replace(/\r\n/g, "\n");
-  assert.ok(server.includes(`export const HOSTILE_PARTICIPANT =\n  ${HOSTILE_PARTICIPANT.toString()};`), "정규식 짝");
+  const [client, mirror] = ["src/lib/realtime/stallRecovery.ts", "functions/src/roleplay/repeatBreak.ts"].map((p) => /\/\/ \[거절 형태\] 시작[^\n]*\n([\s\S]*?)\n\/\*\*\n \* [12]-c행/.exec(readFileSync(p, "utf8").replace(/\r\n/g, "\n"))?.[1]);
+  assert.ok(client && client === mirror, "거절 판정 짝");
   assert.ok(server.includes(JSON.stringify(LIVE_REPEAT_BREAK_TEXT.hostile)), "hostile 문면");
   const probe = readFileSync("scripts/full-audit-probe.mjs", "utf8");
   assert.ok(probe.includes("repeatBreakLib.HOSTILE_PARTICIPANT?.test(lastParticipantText)"), "프로브 Live 미러");
