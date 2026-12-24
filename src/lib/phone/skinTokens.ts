@@ -171,6 +171,8 @@ const ONE_UI_9_CALL: CallSkinTokens = {
   outerBg: "#07060A",
   hasAvatar: false,
   numberSizePx: 36,
+  // 밝은 띠 위에서 종전 분홍은 2.62:1. 옅은 분홍(#FFE8E4)도 4.38이라 흰색(5.13)을 쓴다(UX D-172).
+  alertText: "#FFFFFF",
   // 실기 = 바탕보다 한 단계 어두운 반투명 둥근 사각.
   gridButtonBg: "rgba(20,20,36,0.30)",
   // 실기 = 켜진 버튼은 어두운 채움(블루투스 연결 칸). 띠 어두운 끝 대비 3:1(`oneUi9Pairs`).
@@ -854,6 +856,8 @@ function ringPairs(skin: string, call: CallSkinTokens): ContrastPair[] {
     { name: `${skin}.ring.textSecondary@top`, fg: call.textSecondary, bg: top, kind: "text" },
     { name: `${skin}.ring.textSecondary@bottom`, fg: call.textSecondary, bg: bottom, kind: "text" },
     { name: `${skin}.call.alertText`, fg: call.alertText, bg: call.bg, kind: "text" },
+    // 경고 문장은 화면 아래쪽(입력칸 · 버튼 근처)에 뜬다 — 밝은 띠가 깔린 스킨은 띠 위에서도 잰다(UX D-172).
+    { name: `${skin}.call.alertText@band`, fg: call.alertText, bg: call.gridBandStops?.[1] ?? call.bg, kind: "text" },
     { name: `${skin}.call.chipText`, fg: call.textPrimary, bg: call.chipBg, base: call.bg, kind: "text" },
     { name: `${skin}.call.fieldText`, fg: call.textPrimary, ...fieldBgPair(call), kind: "text" },
     { name: `${skin}.call.fieldBorder`, fg: compositeHex(call.fieldBorder, call.bg), bg: call.bg, kind: "nonText" },
