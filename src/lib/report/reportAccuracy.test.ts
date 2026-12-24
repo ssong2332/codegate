@@ -2,7 +2,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolveReportTimeBaseMs } from "../../../functions/src/session/answeredAt.ts";
 import { compareTimelineEntries } from "./timelineOrder.ts";
 import {
   answerAt,
@@ -203,13 +202,16 @@ test("[A1 통화] 통화 전사 — 참가자 줄이 상대 대답과 같은 순
   assert.deepEqual(answerAt("60초 시점", escalated, 0), { answer: "피싱이지?", messenger: false }, "대화방의 말을 붙이지 않는다");
 });
 
-test("[A1 서버 대조] 0초 기준 · 반올림이 서버와 같다", () => {
+test("[A1 서버 대조] 0초 기준 · 반올림이 서버와 같다", async () => {
+  // 경로를 계산해 부른다 — 정적 import면 화면 빌드의 타입 검사가 서버 타입(FirebaseFirestore)까지 읽어 실패한다.
+  const server = new URL("../../../functions/src/session/answeredAt.ts", import.meta.url).href;
+  const { resolveReportTimeBaseMs } = (await import(server)) as { resolveReportTimeBaseMs: typeof reportTimeBaseMs };
   const at = (ms: number) => ({ toMillis: () => ms });
   for (const channel of [undefined, "voice", "messenger"] as const) {
     for (const answeredAt of [undefined, at(500)]) {
       for (const channelHistory of [undefined, [{ from: "messenger", to: "voice" }]]) {
         const session = { channel, channelHistory, createdAt: at(100), ...(answeredAt ? { answeredAt } : {}) };
-        assert.equal(reportTimeBaseMs(session), resolveReportTimeBaseMs(session as Parameters<typeof resolveReportTimeBaseMs>[0]));
+        assert.equal(reportTimeBaseMs(session), resolveReportTimeBaseMs(session));
       }
     }
   }
