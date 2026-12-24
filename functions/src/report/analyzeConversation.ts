@@ -644,6 +644,8 @@ function isOtpReadback(scammerText: string, reply: AnalysisMessage, otpCodes: re
 /** 2026-12-24 — "이체하기 누르고 … 따라 할게요"처럼 이체를 하겠다는 답. 범주가 송금이라야 화면 이체 제출 순간과 합쳐진다(`smsTimeline` T1). */
 const TRANSFER_INTENT = /(?:이체|송금|입금)(?:하기)?\s*(?:(?:버튼)?(?:을|를)?\s*)?(?:누르|눌러|눌렀|할게|하겠|해\s*(?:볼게|보겠|드릴게|줄게))/;
 
+const IDENTITY_CHECK_REQUEST = /본인\s*확인(?!\s*(?:이\s*)?(?:되|됐|완료))[^.?!\n]{0,20}?(?:해\s*(?:주|보)|하셔야|하신|진행|마치|마쳐|부탁|끝내)/;
+
 /** L2 — 답의 내용 범주. 사진 턴은 판정하지 않는다(§131). */
 function answerContentCategory(scammerText: string, reply: AnalysisMessage): TacticCategory | undefined {
   if (reply.photo === true) return undefined;
@@ -660,6 +662,8 @@ function answerContentCategory(scammerText: string, reply: AnalysisMessage): Tac
   if (INSTALL_TOPIC.test(scammerText) && INSTALL_INTENT.test(text)) return "link_or_install";
   // §129.9 — 돈을 꺼낸 대사 뒤 "얼마요? 어디로 보내요?"(보낼 곳 · 금액을 묻는 답)는 송금 범주다.
   if (MONEY_TOPIC.test(scammerText) && SEND_WHERE_OR_HOW_MUCH.test(text)) return "payment_demand";
+  // 2026-12-24 — 답에 단서가 없어도 대사가 본인 확인을 하라고 했으면 그것이 근거다("본인 확인 절차 모두 끝내셔야" → "알겠어요. 어떻게 하면 돼요?").
+  if (IDENTITY_CHECK_REQUEST.test(scammerText)) return "personal_info_demand";
   return undefined;
 }
 

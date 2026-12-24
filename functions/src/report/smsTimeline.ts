@@ -284,11 +284,10 @@ export type PromoteSmsLandingSubmitsResult = {
  * — 사용자 결정 T1 · T2 · 합칠 때 ㉠(화면 제출 순간만 남김). 메신저 M1(`mockScreenTimeline.ts`)과 같은 결이다.
  * | # | If | Then |
  * |---|---|---|
- * | T1 | 제출 승격 순간 **뒤**의 참가자 답이 이미 속은 순간이고, 범주가 화면 순간과 같으며(송금 화면 → 송금 범주 · 이름 없는 폴백 순간은 범주 무관), 그 답이 제출 시각부터 **2분 이내**이고, 제출 시각과 그 답 사이 사기범 대사가 **1개 이하**다 | 채팅 순간을 빼고 화면 순간 하나만 남긴다(시각 · 라벨 · 되감기 = 화면 순간) |
+ * | T1 | 제출 승격 순간 **뒤**의 참가자 답이 이미 속은 순간이고, 범주가 화면 순간과 같으며(송금 화면 → 송금 범주), 그 답이 제출 시각부터 **2분 이내**이고, 제출 시각과 그 답 사이 사기범 대사가 **1개 이하**다 | 채팅 순간을 빼고 화면 순간 하나만 남긴다(시각 · 라벨 · 되감기 = 화면 순간) |
  * | T2 | 그 밖(범주가 다름 · 2분 넘음 · 사이 대사 2개 이상 · 제출 시각 없음) | 둘 다 그대로 |
  * ⚠️ 한 화면 순간에 합치는 채팅 순간은 **가장 이른 하나**뿐이다(되풀이된 이행 보고까지 지우지 않는다).
  */
-const FALLBACK_TACTIC_LABEL = "약화된 사기 수법"; // `analyzeConversation.ts`와 같은 값
 const SUBMIT_REPORT_MERGE_WINDOW_MS = 120_000;
 const SUBMIT_REPORT_MAX_SCAMMER_BETWEEN = 1;
 
@@ -308,8 +307,7 @@ function findChatReportMergedIntoSubmit(
     if (scammerBetween > SUBMIT_REPORT_MAX_SCAMMER_BETWEEN) return undefined; // T2
     const chat = chatMoments.find((m) => m.turnIndex === message.turnIndex && m.landingId === undefined);
     if (!chat) continue;
-    // 2026-12-24 — 이름 없는 폴백 순간도 합친다(메신저 M1 `mockScreenTimeline.ts`와 같은 기준 · 무엇에 응했는지 근거가 없는 말이 화면 제출과 따로 세이지 않게).
-    return chat.tacticCategory === screen.tacticCategory || chat.tactic === FALLBACK_TACTIC_LABEL ? chat.turnIndex : undefined; // T1 · T2(범주 다름)
+    return chat.tacticCategory === screen.tacticCategory ? chat.turnIndex : undefined; // T1 · T2(범주 다름)
   }
   return undefined;
 }

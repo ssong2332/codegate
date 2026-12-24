@@ -29,18 +29,15 @@ test("[AI2-2a] 이체에 응한 말은 송금 범주 라벨 — 화면 이체 �
   assert.deepEqual(merged.deceivedMoments.map((m) => m.landingId), ["asset-check-wallet"]);
 });
 
-test("[AI2-2b] 무엇에 응했는지 근거가 없으면 수법 이름을 붙이지 않는다(대표 라벨 폴백 없음) · 화면 제출 직후면 화면 순간에 합친다", () => {
-  const messages = rows([["scammer", "지금 바로 신청해 주시겠어요?", 168], ["user", "네, 말씀하신 대로 바로 처리하겠습니다.", 180]]);
-  const r = analyzeConversation(messages, 0, [...v.tactics]);
+test("[AI2-2b] 무엇에 응했는지 근거가 없으면 수법 이름을 붙이지 않는다(대표 라벨 폴백 없음 · 시도된 수법에도 안 올림)", () => {
+  const r = analyzeConversation(rows([["scammer", "지금 바로 신청해 주시겠어요?", 168], ["user", "네, 말씀하신 대로 바로 처리하겠습니다.", 180]]), 0, [...v.tactics]);
   assert.deepEqual(r.deceivedMoments.map((m) => [m.tactic, m.tacticCategory]), [["약화된 사기 수법", "other"]]);
   assert.deepEqual(r.tacticsUsed, []);
-  const catalog = MOCK_SCREENS[v.scenarioId]!;
-  const merged = promoteSmsLandingSubmits(
-    [{ smsId: "s", kind: "link", senderLabel: "l", body: "b", arrivedAtMs: 100_000, anchorScammerTurn: 1, fakeLandingId: "asset-check-wallet", landingSubmittedAtMs: 173_000 }],
-    r.deceivedMoments,
-    messages,
-    0,
-    catalog,
-  );
-  assert.deepEqual(merged.deceivedMoments.map((m) => m.landingId), ["asset-check-wallet"]);
+});
+
+test("[AI2-2c] 대사가 본인 확인을 하라고 했으면 방법을 묻는 답도 본인확인 라벨 그대로(저장된 판의 옳은 순간)", () => {
+  for (const demand of ["지금 바로 링크 열어서 본인 확인 절차 모두 끝내셔야 합니다.", "링크에 접속하셔서 화면 안내에 따라 본인 확인을 먼저 진행해 주시면 됩니다."]) {
+    const r = analyzeConversation(rows([["scammer", demand, 75], ["user", "네, 알겠어요. 어떻게 하면 돼요?", 90]]), 0, [...v.tactics]);
+    assert.deepEqual(r.deceivedMoments.map((m) => m.tactic), ["본인확인 정보 직접 요구"], demand);
+  }
 });
