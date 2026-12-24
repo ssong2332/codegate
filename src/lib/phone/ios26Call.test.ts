@@ -40,3 +40,14 @@ test("[iOS 26] 상표 0 — FaceTime · Apple · iPhone 낱말을 그리지 않�
   const code = ios.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   for (const word of ["FaceTime", "Apple", "iPhone"]) assert.ok(!code.includes(word), word);
 });
+
+test("[2026-12-24] 작은 화면(높이 700px 이하) — 간격 줄이기가 끌어올린 종료 줄을 덮지 않고, 시트가 열릴 때 묶음은 제자리에서 흐려진다", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const page = readFileSync("src/app/session/play/page.tsx", "utf8");
+  const lifted = /iosEndLifted \? "pointer-events-none (mt-\[-(\d+)px\])" : callTokens\.layout === "ios" \|\| oneUi9 \? "mt-(\d+)"/.exec(page);
+  assert.ok(lifted, "끌어올린 종료 줄 클래스");
+  assert.ok(css.includes(`.call-compact-end:not([class*="${lifted[1]}"])`), "끌어올린 줄은 간격 줄이기에서 뺀다");
+  // 시트가 열리면 종료 줄 여백이 -102px → 20px(mt-5)로 바뀐다 — 묶음을 그만큼 내려 붙잡는다.
+  const shift = Number(lifted[2]) + Number(lifted[3]) * 4;
+  assert.ok(readFileSync("src/components/IosCallControls.tsx", "utf8").includes(`translate-y-[${shift}px]`));
+});

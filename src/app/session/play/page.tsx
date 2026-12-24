@@ -87,7 +87,6 @@ import {
 import { bannerTokensFor, callTokensFor, ringBackground, voiceTalkCallBackground, voiceTalkCallTokens } from "@/lib/phone/skinTokens";
 import { shouldHideCallAvatar } from "@/lib/phone/callCrowding";
 import { useDeviceTheme } from "@/lib/phone/deviceTheme";
-import { createSwipeAnswer, type SwipeAnswerController } from "@/lib/phone/swipeAnswer";
 import {
   BANNER_VISIBLE_MS,
   ackOnOverlayClose,
@@ -146,6 +145,7 @@ import AudioDebugPanel from "@/components/AudioDebugPanel";
 import PhoneIcon from "@/components/PhoneIcon";
 import OneUiCallControls from "@/components/OneUiCallControls";
 import IosCallControls from "@/components/IosCallControls";
+import RingControls from "@/components/RingControls";
 import { oneUi9CallerSubtitle } from "@/lib/phone/oneUi9Call";
 import { CALL_EXTRA_COPY, CALL_EXTRA_TOAST_MS, captionLine, latestScammerLineFrom, legConnectClearsCaption, recordingElapsedSec, type CallExtraPanel } from "@/lib/phone/callExtras";
 import EndTrainingButton from "@/components/EndTrainingButton";
@@ -292,7 +292,7 @@ function ScreenOffNotice({
         ? SCREEN_OFF_COPY.keepAwakeUnavailable
         : null;
   return (
-    <div role="status" aria-live="polite" className="px-4 pt-2">
+    <div role="status" aria-live="polite" className="px-4 pt-2 empty:pt-0">
       {text && (
         <div className="mx-auto flex max-w-[400px] items-center gap-3 rounded-xl bg-[var(--call-fg)]/10 px-4 py-3 text-[16px] leading-[1.5]">
           <p className="flex-1">{text}</p>
@@ -346,11 +346,6 @@ const VERIFY_DIALING_MS = 2500;
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// 2026-10-21(실기 신고 — 두 스킨 통화 화면이 같아 보임) — 밀기 표시 상한(근사). iOS형 슬라이더 = 트랙(최대 340px · 안쪽
-// 여백 4px)에서 받기 원(76px)이 375px 화면 기준 끝까지 가는 거리. One UI형 = 원이 제자리에서 벗어나는 최대 거리.
-const IOS_SLIDE_MAX_PX = 243;
-const ONE_UI_RING_DRAG_MAX_PX = 56;
-
 // 키패드 숫자 아래 영문자(표준 전화 키패드 배열 — 특정 제조사 고유 디자인 아님). 장식이라 읽지 않는다.
 const KEYPAD_LETTERS: Record<string, string> = {
   "2": "ABC",
@@ -363,19 +358,6 @@ const KEYPAD_LETTERS: Record<string, string> = {
   "9": "WXYZ",
   "0": "+",
 };
-
-/** One UI형 수신 벨 — 원 바깥쪽 밀 방향 힌트(자체 도형 · 장식). */
-function SwipeHintChevrons({ direction, color }: { direction: "left" | "right"; color: string }) {
-  return (
-    <svg aria-hidden="true" width="18" height="16" viewBox="0 0 18 16" fill="none" stroke={color} strokeWidth="2">
-      {direction === "right" ? (
-        <path d="M3 3l5 5-5 5M10 3l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
-      ) : (
-        <path d="M15 3l-5 5 5 5M8 3L3 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
-      )}
-    </svg>
-  );
-}
 
 // T190-3(§74.6 (3)) — 경과 시간 표기는 `@/lib/phone/callClock`(`mm:ss` · 1시간 이상 `h:mm:ss`)로 옮겼다.
 // 예전 지역 함수는 60분을 넘어도 `m:ss`였다.
@@ -502,15 +484,8 @@ export default function SessionCallPage() {
   // T190-3(§74.5 (2) · 표 K · AC-092 (b)) — 이 통화의 화면 모양. 세션 문서 1회 읽기에서 **한 번** 정하고 세션
   // 끝까지 바꾸지 않는다(D-100 (4)). 서버 쓰기 0(같은 기기에서 표 K가 결정론적이라 새로고침에도 같다).
   const [deviceSkin, setDeviceSkin] = useState<ResolvedDeviceSkin>({ skin: "default", source: "fallback" });
-  // §89.5 ⓒ — 기기 테마(OS 설정) · §89.5 ⓑ — 받기 버튼 밀기 시작점.
+  // §89.5 ⓒ — 기기 테마(OS 설정).
   const deviceTheme = useDeviceTheme();
-  // 독립 QA Major — move는 기록만, 받기는 pointerup(활성화 이벤트) 안에서 동기로 · 뒤따르는 click 1회 무시(`swipeAnswer.ts`).
-  const swipeAnswerRef = useRef(createSwipeAnswer());
-  // 2026-10-21(실기 신고 — 두 스킨 화면이 같아 보임) — 거절도 같은 상태 기계로 밀기·누르기 둘 다(One UI형 배치).
-  const swipeDeclineRef = useRef(createSwipeAnswer());
-  // 밀기 중 원(받기 · 거절)이 손가락을 따라오는 표시 전용 오프셋. 받기 판정은 위 상태 기계만 한다(표시 ≠ 판정).
-  const ringDragOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const [ringDrag, setRingDrag] = useState<{ target: "accept" | "decline"; dx: number; dy: number } | null>(null);
   // T190-3(§74.3 표 S · UX D-98 · AC-093 (c)) — 스피커 버튼 = 통화 모드(0.6) ↔ 스피커 모드(1.0) **음량 전환**.
   // 웹은 Android에서 수화부↔스피커 실제 출력 전환을 할 수 없다(§74.2 ①-A) — iOS도 실기 프로브 전까지 같다.
   const [audioRoute, setAudioRoute] = useState<AudioRoute>("call");
@@ -3559,115 +3534,6 @@ export default function SessionCallPage() {
           ? "보내는 중"
           : "말씀하세요";
 
-  // 2026-10-21(실기 신고) — 밀기 중 원이 손가락을 따라오는 표시. iOS형 = 받기 원이 트랙 안에서 오른쪽으로만 ·
-  // One UI형 = 두 원이 어느 방향이든 최대 56px. 판정(48px · pointerup에서 받기)은 `swipeAnswer.ts` 상태 기계만 한다.
-  const followRingDrag = (target: "accept" | "decline", x: number, y: number) => {
-    const origin = ringDragOriginRef.current;
-    if (!origin) return;
-    setRingDrag({ target, dx: x - origin.x, dy: y - origin.y });
-  };
-  // ⭐ 2026-10-21 실측(로컬 375×812 · 마우스 밀기) — 밀기로 받으면 pointerup 안에서 화면이 통화 중으로 바뀌어 받기 버튼이
-  // 사라지고, 브라우저가 뒤이어 보내는 click이 **새로 그려진 음소거 버튼**에 떨어졌다(로그: pointerdown·pointerup = 전화 받기 →
-  // click = 음소거). 상태 기계의 "다음 click 무시"는 받기 버튼에만 걸려 있어 못 막는다 ⇒ 밀기로 판정된 놓기 직후 click 1회를
-  // 문서 단위로 삼킨다. 터치 기기는 밀기 뒤 click을 보내지 않으므로 600ms 뒤 스스로 풀린다(다음 진짜 탭을 먹지 않게).
-  // 판정은 상태 기계의 것(`isArmed` — 이동 중 한 번이라도 48px)을 그대로 쓴다(리뷰 Major 2 — 놓은 위치만 보면 어긋난다).
-  // 삼킨 click · 시한 만료 어느 쪽이든 상태 기계의 "다음 click 무시" 플래그를 비운다(리뷰 Major 1 — 낡은 플래그가 다음 받기 탭을 먹지 않게).
-  const swallowClickAfterSwipe = (controller: SwipeAnswerController) => {
-    if (!controller.isArmed()) return;
-    let settled = false;
-    const settle = () => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer); // click이 이벤트 루프 뒤에 와서 아래 const는 이미 초기화돼 있다.
-      controller.click(() => {}); // 밀기 뒤 남은 무시 플래그만 소비한다(받기 · 거절을 다시 부르지 않는다).
-      endRingDrag();
-    };
-    const block = (event: MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-      settle();
-    };
-    document.addEventListener("click", block, { capture: true, once: true });
-    const timer = window.setTimeout(() => {
-      document.removeEventListener("click", block, { capture: true });
-      settle();
-    }, 600);
-  };
-  const endRingDrag = () => {
-    ringDragOriginRef.current = null;
-    setRingDrag(null);
-  };
-  const ringDragStyle = (target: "accept" | "decline"): React.CSSProperties | undefined => {
-    if (!ringDrag || ringDrag.target !== target) return undefined;
-    if (callTokens.layout === "ios") {
-      if (target !== "accept") return undefined;
-      // 좁은 화면(예: 320px)에선 트랙이 짧다 — 트랙 폭(최대 340 · 좌우 여백 48) − 안쪽 여백 8 − 원 76(리뷰 Minor 5).
-      const trackMax = typeof window === "undefined" ? IOS_SLIDE_MAX_PX : Math.min(340, window.innerWidth - 48) - 8 - 76;
-      const dx = Math.min(Math.max(ringDrag.dx, 0), Math.max(0, Math.min(IOS_SLIDE_MAX_PX, trackMax)));
-      return { transform: `translateX(${dx}px)`, transition: "none" };
-    }
-    const length = Math.hypot(ringDrag.dx, ringDrag.dy);
-    const k = length > ONE_UI_RING_DRAG_MAX_PX ? ONE_UI_RING_DRAG_MAX_PX / length : 1;
-    return { transform: `translate(${ringDrag.dx * k}px, ${ringDrag.dy * k}px)`, transition: "none" };
-  };
-  // 받기 · 거절 원 — 두 스킨이 **같은 버튼 하나씩**을 배치만 달리해 쓴다(배선 1벌 · G632가 받기 배선을 고정한다).
-  const declineButton = (
-    <button
-      type="button"
-      onClick={() => swipeDeclineRef.current.click(handleDecline)}
-      aria-label="전화 거절 — 훈련 종료"
-      onPointerDown={(event) => {
-        swipeDeclineRef.current.down(event.clientX, event.clientY);
-        ringDragOriginRef.current = { x: event.clientX, y: event.clientY };
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        swipeDeclineRef.current.move(event.clientX, event.clientY);
-        if (callTokens.layout === "oneui") followRingDrag("decline", event.clientX, event.clientY);
-      }}
-      onPointerUp={() => swipeDeclineRef.current.up(handleDecline)}
-      onPointerUpCapture={() => swallowClickAfterSwipe(swipeDeclineRef.current)}
-      onPointerCancel={() => swipeDeclineRef.current.cancel()}
-      onLostPointerCapture={endRingDrag}
-      className={`flex touch-none items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
-        callTokens.layout === "ios" ? "h-[68px] w-[68px]" : "h-[76px] w-[76px]"
-      }`}
-      style={{ backgroundColor: callTokens.end, color: callTokens.roundIcon, ...ringDragStyle("decline") }}
-    >
-      <PhoneIcon name="end-call" size={callTokens.layout === "ios" ? 30 : 32} />
-    </button>
-  );
-  const acceptButton = (
-    <button
-      type="button"
-      // 누르기 · 키보드(Enter/Space → click)는 종전대로 click에서 받는다. 바로 앞에서 밀기로 받았으면 그 click 1회만 무시.
-      onClick={() => swipeAnswerRef.current.click(handleAnswer)}
-      aria-label="전화 받기"
-      // §89.5 ⓑ(UX D-132 (5) ⓑ) — **밀기**도 받는다. 밀기 = 누른 채 48px 이상 이동.
-      // ⭐ 독립 QA Major — pointermove는 사용자 활성화가 아니다. move에서는 판정만 하고, 받기(= 동기 오디오 prime ·
-      // resume)는 활성화 이벤트인 pointerup 안에서 한다. `touch-none` — 밀기 중 스크롤이 가져가지 않게.
-      onPointerDown={(event) => {
-        swipeAnswerRef.current.down(event.clientX, event.clientY);
-        ringDragOriginRef.current = { x: event.clientX, y: event.clientY };
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        swipeAnswerRef.current.move(event.clientX, event.clientY);
-        followRingDrag("accept", event.clientX, event.clientY);
-      }}
-      onPointerUp={() => swipeAnswerRef.current.up(handleAnswer)}
-      onPointerUpCapture={() => swallowClickAfterSwipe(swipeAnswerRef.current)}
-      onPointerCancel={() => swipeAnswerRef.current.cancel()}
-      onLostPointerCapture={endRingDrag}
-      className={`relative flex h-[76px] w-[76px] shrink-0 touch-none items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
-        callTokens.ringStyle === "accept-pulse" ? "call-accept-pulse" : ""
-      }`}
-      style={{ backgroundColor: callTokens.accept, color: callTokens.roundIcon, ...ringDragStyle("accept") }}
-    >
-      <PhoneIcon name="accept-call" size={32} />
-    </button>
-  );
-
   // 통화 셸 바탕(단색 또는 그라데이션). §130(UX D-161 (2)) — 아래에 붙는 하단 판도 같은 바탕을 칠한다: 그라데이션은 화면 높이(100dvh)
   // 크기로 아래에 맞춰 셸 바탕과 이음매 없이 겹친다(그냥 이어받으면 판 안에서 그라데이션이 처음부터 다시 그려져 경계가 보였다).
   const shellBackground = voiceTalkCall
@@ -3687,6 +3553,7 @@ export default function SessionCallPage() {
     // T190-3(UX-014 v1.33 (8) Responsive · W-D) — 최대폭 430px 가운데 정렬, 바깥은 `call.bg`보다 한 단계 어두운 단색.
     <main
       className="font-phone flex min-h-dvh flex-col text-[var(--call-fg)]"
+      data-call-motion={callTokens.layout}
       style={{ backgroundColor: callTokens.outerBg, ...callShellVars }}
     >
       {/* 실시간 speech-to-speech 세션 — 서버가 자격증명을 준 경우에만 마운트된다(지연 로딩).
@@ -3862,7 +3729,7 @@ export default function SessionCallPage() {
       {/* 2026-10-27 — 통화 화면 토스트(영상통화 · 통화 대기 · 실시간 통역 — 쓸 수 없는 기능 안내). 흐름 밖 · 탭을 가로채지 않는다. */}
       {callToast && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+410px)] z-30 flex justify-center px-6">
-          <p role="status" className="rounded-full bg-black/75 px-4 py-2.5 text-center text-[14px] text-white shadow-lg">
+          <p role="status" className="sms-surface-enter rounded-full bg-black/75 px-4 py-2.5 text-center text-[14px] text-white shadow-lg">
             {callToast}
           </p>
         </div>
@@ -4005,10 +3872,11 @@ export default function SessionCallPage() {
           )}
           {/* T75 — 발신자는 번호만 보여 준다(사칭 표기 없음 · 정답을 미리 알려 주지 않는다). */}
           <p
-            className={`max-w-full truncate leading-tight ${oneUi9 ? "font-bold tracking-tight transition-opacity" : "font-semibold"}`}
-            // §89.5 ⓑ — 벨에서는 번호가 화면 주인공(+4px). One UI 9 — '더 보기' 시트가 열리면 이름 · 부제가 흐려진다(실기).
+            className={`max-w-full truncate leading-tight transition-[scale,opacity] duration-[var(--call-dur)] ease-[var(--call-ease)] ${oneUi9 ? "font-bold tracking-tight" : "font-semibold"}`}
+            // §89.5 ⓑ — 벨에서는 번호가 화면 주인공(+4px — 받는 순간 튀지 않게 배율로 준다). One UI 9 — '더 보기' 시트가 열리면 이름 · 부제가 흐려진다(실기).
             style={{
-              fontSize: callTokens.numberSizePx + (isRinging ? 4 : 0),
+              fontSize: callTokens.numberSizePx,
+              scale: isRinging ? (callTokens.numberSizePx + 4) / callTokens.numberSizePx : 1,
               color: callTokens.textPrimary,
               opacity: callExtras && callPanel ? 0.3 : undefined,
             }}
@@ -4034,8 +3902,8 @@ export default function SessionCallPage() {
               aria-label={spokenCallElapsed(callDisplaySec)}
               className={
                 oneUi9
-                  ? `order-first ${recordingStartedAt !== null ? "mb-1" : "mb-7"} inline-flex min-h-[28px] items-center gap-2 text-[20px] font-medium tabular-nums`
-                  : "mt-1.5 min-h-[24px] text-[17px] tabular-nums"
+                  ? `call-fade-in order-first ${recordingStartedAt !== null ? "mb-1" : "mb-7"} inline-flex min-h-[30px] items-center gap-2 text-[20px] font-medium tabular-nums`
+                  : "call-fade-in mt-1.5 min-h-[24px] text-[17px] tabular-nums"
               }
               // One UI 9 — 경과 시간은 화면 맨 위 상태 줄(전화 아이콘 + 시간 · 실기). 그 밖은 번호 바로 아래(종전).
               style={{ color: oneUi9 ? callTokens.textPrimary : callTokens.textSecondary }}
@@ -4046,11 +3914,12 @@ export default function SessionCallPage() {
           ) : (
             <p
               role="status"
-              className={oneUi9 ? "order-first mb-7 min-h-[28px] text-[17px]" : "mt-1.5 min-h-[24px] text-[17px]"}
+              className={oneUi9 ? "call-fade-in order-first mb-7 min-h-[30px] text-[17px]" : "call-fade-in mt-1.5 min-h-[24px] text-[17px]"}
               style={{ color: oneUi9 ? callTokens.textPrimary : callTokens.textSecondary }}
             >
               {phase === "incoming" ? (
-                <span className="sr-only">전화가 오고 있습니다</span>
+                // 갤럭시 수신 화면은 맨 위에 "수신 전화" 줄이 있다(S26 그림) · iOS형 · 기본은 종전처럼 숨김 글.
+                oneUi9 ? "수신 전화" : <span className="sr-only">전화가 오고 있습니다</span>
               ) : phase === "connecting" && !localHangup ? (
                 "연결 중…"
               ) : remoteHangup || legRemoteHangup ? (
@@ -4228,59 +4097,7 @@ export default function SessionCallPage() {
           §89.5 ⓑ(UX D-132 (5) ⓑ) — 누르기는 그대로 두고 **밀기도** 받는다(어르신 · 키보드 도달 유지). iOS형 울림 = 받기 버튼 맥동. */}
       {phase === "incoming" ? (
         <div className="flex flex-col pb-[calc(env(safe-area-inset-bottom)+40px)]">
-          {callTokens.layout === "ios" ? (
-            // 2026-10-21(실기 신고) iOS형 — 위 거절 원 하나 · 아래 **밀어서 받기 슬라이더**(받기 원이 트랙 왼쪽 끝에서 오른쪽으로).
-            // 대조표 수신 벨 · iOS 행(잠금 상태 "밀어서 응답" 슬라이더). 받기 원을 눌러도 받는다(어르신 접근성 · §89.5 ⓑ).
-            <div className="flex flex-col items-center gap-9 px-6">
-              <div className="flex flex-col items-center gap-2">
-                {declineButton}
-                <span className="text-[15px]" style={{ color: callTokens.textSecondary }}>
-                  거절
-                </span>
-              </div>
-              <div
-                className="relative flex h-[84px] w-full max-w-[340px] items-center rounded-full p-1"
-                style={{ backgroundColor: callTokens.chipBg }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center pl-16 text-[19px]"
-                  style={{ color: callTokens.textPrimary }}
-                >
-                  밀어서 받기
-                </span>
-                {acceptButton}
-              </div>
-            </div>
-          ) : (
-            // 2026-10-21(실기 신고) One UI형 · 기본 — **왼쪽 초록 받기 · 오른쪽 빨강 거절** 원(대조표 수신 벨 · One UI 행).
-            // 두 원 모두 밀어서(48px) 또는 눌러서 동작한다. 원 바깥쪽 화살표 = 밀 방향 힌트(장식).
-            <>
-              <div className="flex justify-between px-12">
-                <div className="flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    {acceptButton}
-                    <SwipeHintChevrons direction="right" color={callTokens.textSecondary} />
-                  </div>
-                  <span className="text-[15px]" style={{ color: callTokens.textSecondary }}>
-                    받기
-                  </span>
-                </div>
-                <div className="flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    <SwipeHintChevrons direction="left" color={callTokens.textSecondary} />
-                    {declineButton}
-                  </div>
-                  <span className="text-[15px]" style={{ color: callTokens.textSecondary }}>
-                    거절
-                  </span>
-                </div>
-              </div>
-              <p aria-hidden="true" className="mt-4 text-center text-[14px]" style={{ color: callTokens.textSecondary }}>
-                밀거나 눌러서 받기
-              </p>
-            </>
-          )}
+          <RingControls tokens={callTokens} onAnswer={handleAnswer} onDecline={handleDecline} declineEndsTraining />
         </div>
       ) : phase === "ended" && !remoteHangup ? (
         <div className="flex flex-col gap-3 p-6 text-center">
@@ -4362,7 +4179,7 @@ export default function SessionCallPage() {
                 {/* 2026-10-21(실기 신고) — iOS형 = 큰 원 키(76px) · One UI형 = 원 없는 숫자(눌림만 옅은 판) · 둘 다 숫자 아래
                     영문자(대조표 키패드 행). 키 이름(`${key} 누르기`)은 무변경 — 영문자는 장식이라 읽지 않는다. */}
                 <div
-                  className={`grid justify-center ${
+                  className={`call-enter grid justify-center ${
                     callTokens.layout === "ios"
                       ? "grid-cols-[repeat(3,76px)] gap-x-5 gap-y-3"
                       : "grid-cols-[repeat(3,88px)] gap-x-2 gap-y-1"
@@ -4374,10 +4191,10 @@ export default function SessionCallPage() {
                       type="button"
                       onClick={() => setDialpadValue((v) => (v.length >= 32 ? v : v + key))}
                       aria-label={`${key} 누르기`}
-                      className={`keypad-key flex flex-col items-center justify-center text-[var(--call-fg)] transition active:scale-95 ${
+                      className={`keypad-key call-press flex flex-col items-center justify-center text-[var(--call-fg)] ${
                         callTokens.layout === "ios"
                           ? "h-[76px] w-[76px] rounded-full text-[32px]"
-                          : "h-16 w-[88px] rounded-2xl text-[30px] active:bg-[var(--call-chip)]"
+                          : "h-16 w-[88px] rounded-2xl text-[30px]"
                       }`}
                       style={{ backgroundColor: callTokens.keypadKeyBg }}
                     >
@@ -4570,7 +4387,7 @@ export default function SessionCallPage() {
                채널만) · 빈 칸. 동작 없는 버튼을 채워 넣지 않는다 — 빈 칸은 자리만 차지한다(초점 대상 0).
                스크린리더 순서 = 1행 왼→오 · 2행 왼→오 · 종료. */
             <div
-              className={`grid justify-center ${
+              className={`grid justify-center ${voiceTalkCall ? "" : "call-enter"} ${
                 callTokens.layout === "ios" ? "grid-cols-[repeat(3,76px)] gap-x-6 gap-y-5" : "grid-cols-[repeat(3,88px)] gap-x-3 gap-y-2"
               }`}
               // §89.5 ⓒ · 2026-10-21 — One UI형은 버튼 묶음을 판 위에 올린다(라이트 = 흰 판 · 어두운 = 한 단계 밝은 판).
@@ -4751,7 +4568,7 @@ export default function SessionCallPage() {
           {/* 2026-10-27 실기 신고(키패드 무반응) — 끌어올린 이 줄은 폭 전체라 아래 줄의 더 보기 · 키패드를 덮어 누름을 가로챘다.
               끌어올린 동안만 줄은 누름을 통과시키고(pointer-events-none) 종료 원만 받는다(`iosEndOverlay.test.ts`). */}
           <div
-            className={`call-compact-end relative flex flex-col items-center gap-1.5 ${
+            className={`call-compact-end ${voiceTalkCall ? "" : "call-enter"} relative flex flex-col items-center gap-1.5 ${
               iosEndLifted ? "pointer-events-none mt-[-102px]" : callTokens.layout === "ios" || oneUi9 ? "mt-5" : "mt-7"
             }`}
           >

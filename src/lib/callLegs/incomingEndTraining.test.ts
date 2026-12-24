@@ -84,10 +84,11 @@ function incomingViolations(code: string): string[] {
     if (pill.attrs.get("onClick") !== "{props.onEndTraining}") out.push(`I1 · 훈련 종료 onClick = ${pill.attrs.get("onClick")}`);
     if (underSkinCondition(sf, pill.node, block)) out.push("I2 · 훈련 종료가 스킨 조건 아래 — 한쪽 스킨에서 빠진다");
   }
-  const decline = els.filter((e) => e.tag === "RoundButton" && e.attrs.get("onClick") === "{props.onDecline}");
+  const decline = els.filter((e) => e.tag === "RingControls" && e.attrs.get("onDecline") === "{props.onDecline}");
   if (decline.length !== 1) out.push(`I5 · 거절 단추 ${decline.length}개`);
-  for (const d of decline) if (d.attrs.get("label") !== '"전화 거절"') out.push(`I5 · 거절 이름 = ${d.attrs.get("label")}`);
-  if (els.some((e) => e.tag === "RoundButton" && e.attrs.get("onClick") === "{props.onEndTraining}")) {
+  // 거절 이름은 `RingControls`가 정한다 — `declineEndsTraining`이 있으면 "전화 거절 — 훈련 종료", 없으면 "전화 거절".
+  for (const d of decline) if (d.attrs.has("declineEndsTraining")) out.push("I5 · 거절 이름에 훈련 종료가 붙는다");
+  if (els.some((e) => ["RoundButton", "RingControls"].includes(e.tag) && [...e.attrs.values()].includes("{props.onEndTraining}"))) {
     out.push("I5 · 받기 · 거절 원에 훈련 종료가 물렸다");
   }
   return out;
@@ -110,7 +111,7 @@ test("[표 I1 · I2 역검증] 같은 판정 함수가 컨트롤 누락 · 스�
   assert.ok(poison(`{ios && ${anchor}}`).some((v) => v.startsWith("I2")), "iOS형에만");
   assert.ok(poison(`{tokens.layout === "oneui" ? ${anchor} : null}`).some((v) => v.startsWith("I2")), "One UI형에만");
   assert.ok(poison("<LegEndTrainingPill onDark onClick={props.onDecline} />").some((v) => v.startsWith("I1")), "거절 처리기에 물림");
-  const renamed = code.replace('<RoundButton label="전화 거절" color', '<RoundButton label="전화 거절 — 훈련 종료" color');
+  const renamed = code.replace("onDecline={props.onDecline} />", "onDecline={props.onDecline} declineEndsTraining />");
   assert.notEqual(renamed, code);
   assert.ok(incomingViolations(renamed).some((v) => v.startsWith("I5")), "거절 이름");
 });
@@ -131,7 +132,9 @@ test("[표 I3] 전화 앱 키패드 · 수신 화면이 같은 컨트롤 — 접
 
 test("[표 I4] 첫 수신 화면(page.tsx 벨)은 무변경 — '전화 거절 — 훈련 종료' 그대로 · 통화 사이 컨트롤 0", () => {
   const page = read("src/app/session/play/page.tsx");
-  assert.equal(page.split('aria-label="전화 거절 — 훈련 종료"').length - 1, 1);
+  assert.equal(page.split("<RingControls ").length - 1, 1);
+  assert.ok(page.includes("onDecline={handleDecline} declineEndsTraining />"));
+  assert.equal(read("src/components/RingControls.tsx").split('aria-label={declineEndsTraining ? "전화 거절 — 훈련 종료" : "전화 거절"}').length - 1, 1);
   assert.ok(!page.includes("LegEndTrainingPill"));
   // 통화 사이 화면 배선 그대로 — 거절 = 그 전화만 · 훈련 종료 = endTrainingFromLeg.
   assert.ok(page.includes('onDecline={() => void hangupCurrentLeg("decline")}'));

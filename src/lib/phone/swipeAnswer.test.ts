@@ -52,16 +52,24 @@ test("[G632] 취소(pointercancel)되면 받지 않는다 · 다음 누르기는
   assert.deepEqual(calls, ["click"]);
 });
 
-test("[G632] 받기 버튼 배선 — move는 판정만 · up과 click이 handleAnswer · touch-none", () => {
-  const page = readFileSync("src/app/session/play/page.tsx", "utf8");
+test("[G632] 받기 버튼 배선 — move는 판정만 · up과 click이 받기 · touch-none · 두 수신 화면이 같은 조작", () => {
+  const page = readFileSync("src/components/RingControls.tsx", "utf8");
   const start = page.indexOf('aria-label="전화 받기"');
   assert.ok(start > 0, "받기 버튼을 못 찾았다");
   const button = page.slice(page.lastIndexOf("<button", start), page.indexOf("</button>", start));
-  assert.match(button, /onClick=\{\(\) => swipeAnswerRef\.current\.click\(handleAnswer\)\}/, "누르기 · 키보드 경로가 사라졌다");
-  assert.match(button, /onPointerUp=\{\(\) => swipeAnswerRef\.current\.up\(handleAnswer\)\}/, "밀기 받기는 pointerup에서");
+  assert.match(button, /onClick=\{\(\) => swipeAnswerRef\.current\.click\(onAnswer\)\}/, "누르기 · 키보드 경로가 사라졌다");
+  assert.match(button, /onPointerUp=\{\(\) => swipeAnswerRef\.current\.up\(onAnswer\)\}/, "밀기 받기는 pointerup에서");
   const move = button.slice(button.indexOf("onPointerMove="), button.indexOf("onPointerUp="));
-  assert.ok(move.length > 0 && !move.includes("handleAnswer"), "pointermove가 handleAnswer를 부른다(활성화 아님)");
-  assert.match(button, /\btouch-none\b/, "밀기 중 스크롤이 가져가지 않게 touch-none이 있어야 한다");
+  assert.ok(move.length > 0 && !move.includes("onAnswer"), "pointermove가 받기를 부른다(활성화 아님)");
+  assert.match(page.slice(page.indexOf("const circle ="), page.indexOf("const declineButton")), /\btouch-none\b/, "밀기 중 스크롤이 가져가지 않게 touch-none이 있어야 한다");
+  assert.match(
+    readFileSync("src/app/session/play/page.tsx", "utf8"),
+    /<RingControls tokens=\{callTokens\} onAnswer=\{handleAnswer\} onDecline=\{handleDecline\} declineEndsTraining \/>/,
+  );
+  assert.match(
+    readFileSync("src/components/CallLegScreens.tsx", "utf8"),
+    /<RingControls tokens=\{tokens\} onAnswer=\{props\.onAnswer\} onDecline=\{props\.onDecline\} \/>/,
+  );
 });
 
 test("[G632] 기기 테마 — 라이트 일치일 때만 light, 모르면 dark(종전 화면)", () => {
@@ -72,8 +80,8 @@ test("[G632] 기기 테마 — 라이트 일치일 때만 light, 모르면 dark(
 
 // 2026-10-21 실측 — 밀기로 받은 뒤 브라우저의 click이 새로 그려진 음소거 버튼에 떨어졌다(받기 버튼은 이미 사라짐).
 test("[실기 신고 2026-10-21] 받기 · 거절 원 — 밀기 판정 뒤 click 1회를 문서 단위로 삼킨다(pointerup 캡처 단계) · 시한 해제", () => {
-  const page = readFileSync("src/app/session/play/page.tsx", "utf8");
-  for (const label of ['aria-label="전화 받기"', 'aria-label="전화 거절 — 훈련 종료"']) {
+  const page = readFileSync("src/components/RingControls.tsx", "utf8");
+  for (const label of ['aria-label="전화 받기"', '"전화 거절 — 훈련 종료" : "전화 거절"']) {
     const start = page.indexOf(label);
     assert.ok(start > 0, `${label} 버튼을 못 찾았다`);
     const button = page.slice(page.lastIndexOf("<button", start), page.indexOf("</button>", start));
