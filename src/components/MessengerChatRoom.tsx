@@ -473,10 +473,11 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
   }, [messages, replyView.showOptimistic, replyView.showTyping, replyView.hideReply]);
 
   // §95 — 키보드가 열리고 닫혀 목록 높이가 바뀌면, 맨 아래에 붙어 있던 경우 마지막 메시지를 입력줄 바로 위에 다시 둔다(애니메이션 없이).
+  // 2026-12-25 — 대화가 끝나 입력줄이 더 높은 결과 칸으로 바뀔 때도 같다(답장 문서보다 서버 응답이 늦으면 마지막 말이 44px 가려졌다).
   useEffect(() => {
     const box = scrollBoxRef.current;
     if (box && stickToBottomRef.current) box.scrollTop = box.scrollHeight;
-  }, [keyboardBox?.heightPx]);
+  }, [keyboardBox?.heightPx, chatEnded]);
 
   // §94(UX D-137) — 전송 즉시 내 말풍선을 올린다(낙관적 표시 · "1"). 서버 응답을 기다리지 않는다.
   // ⚠️ 서버는 한 번에 한 턴만 처리한다(턴 확보 트랜잭션 — functions/src/roleplay/index.ts) ⇒ 서버 호출 중에는 전송 버튼만

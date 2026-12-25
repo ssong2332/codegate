@@ -102,3 +102,7 @@ test("[D14 2026-12-14 5차] 문자형 발신자(아바타 + 번호)는 버튼 �
   const line = code.slice(code.lastIndexOf("<span", caller), caller);
   assert.ok(!/\btruncate\b/.test(line) && line.includes("break-all"), `번호를 자르는 클래스가 남았다: ${line}`);
 });
+
+test("[2026-12-25] 대화가 끝나 결과 칸이 뜰 때도 맨 아래에 붙어 있던 목록을 다시 내린다(마지막 말 44px 가려짐)", () => {
+  assert.match(codeOnly(readFileSync(PAGE, "utf8")), /box\.scrollTop = box\.scrollHeight;\s*\}, \[keyboardBox\?\.heightPx, chatEnded\]\);/);
+});
