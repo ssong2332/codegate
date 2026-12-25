@@ -51,6 +51,20 @@ test("[A 표 — 새 라벨 0] 목록에 맞는 라벨이 없으면 아무것도
   assert.deepEqual(resolveAttemptedTacticLabels("직접 확인하시는 것은 어렵습니다. 끊지 마세요. 인증번호 불러 주세요.", noBlock), []);
 });
 
+test("[A3′] 2026-12-25 실통화(fv-c5fj) — 가족 · 은행 직원에게 말하지 말라는 말은 비밀 유지 요구다(확인 전화 코칭 · 끊음 저지가 아니다)", () => {
+  const list = [
+    "비밀 유지 요구 — '비공개 수사입니다'",
+    "전화 끊음 저지 — '끊지 마십시오'",
+    "확인 전화 얼버무리기 코칭 — '용도는 생활비라고만 하세요'",
+    "확인 결과 무력화 — '그 직원이 한패일 수 있습니다'",
+  ];
+  const line = "다만 비공개 수사라 가족이나 은행 직원에게 절대 말씀하시면 안 됩니다.";
+  assert.deepEqual(resolveAttemptedTacticLabels(line, list), ["비밀 유지 요구"]);
+  // 비밀 라벨이 없는 목록은 종전 · 확인을 막는 문장이 따로 있으면 둘 다 적는다.
+  assert.deepEqual(resolveAttemptedTacticLabels("가족에게 알리지 마세요.", LIST), ["확인 시도 무력화"]);
+  assert.deepEqual(resolveAttemptedTacticLabels(`${line} 직접 확인하시는 것은 어렵습니다.`, [list[0], "확인 시도 무력화 — '저희만 가능합니다'"]), ["확인 시도 무력화", "비밀 유지 요구"]);
+});
+
 test("[A 표 — 오탐 0] 중립 대사 × 전 시나리오(전 변형)에서 라벨을 만들지 않는다", () => {
   const lists = [
     ...Object.values(SCENARIO_PROMPTS).map((p) => p.weakenedTactics),

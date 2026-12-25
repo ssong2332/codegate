@@ -22,6 +22,7 @@
 // | A7 | 2026-12-23 — 다른 곳(외부 · 주변 · 가족 …)에 알리지 · 말하지 마 · 비밀로 하라 | 라벨에 `비밀 유지 요구` · `비밀 엄수`가 든 것(`비밀 유지 미끼`는 다른 수법) |
 // | A8 | 2026-12-23 — 거래처(업체) 담당 번호를 말함 ∨ 거래처(담당)에게 직접 연락 · 전화 · 주문하라 ∨ 불러 준 번호로 전화해 주문하라(하지 말라는 꼴 · 대표번호 제외) | 라벨에 `거래처 번호`가 든 것 |
 // | A9 | 2026-12-24 — 성함 · 이름 · 생년월일을 말해 달라(다른 수법의 문구 키가 맞은 대사는 요구 어형 표가 안 열렸다) | 라벨에 `본인확인 정보` · `신원정보`가 든 것 |
+// | A3′ | 2026-12-25 실통화(fv-c5fj 통화 1) — A3에 맞은 문장이 모두 A7에도 맞고 목록에 A7 라벨이 있다("가족이나 은행 직원에게 말씀하시면 안 됩니다" → 코칭으로 적힘) | A7만 |
 // | — | 맞는 행이 있어도 위 후보가 목록에 없음 | 더하지 않음 |
 // ⚠️ 한계(투명 고지): 어휘 표라 표 밖 표현("이 번호 말고는 연결이 안 됩니다")은 여전히 못 잡는다.
 import { extractTacticLabel } from "../scenarios/tacticFlavor";
@@ -45,7 +46,7 @@ const BUDGET_EXCUSE = /(?:감사\s*(?:기간|중)|예산)[^.?!\n]{0,40}?(?:직�
 // 대상 말을 요구한다 — 대상 없이 "말하지 마"만 보면 "거짓말하지 마세요" · "그런 말씀 하지 마시고"가 비밀 요구가 된다.
 const SECRECY = new RegExp(
   [
-    String.raw`(?:다른\s*(?:곳|데|사람|분)|외부|주변|가족|누구|아무)[^.?!\n]{0,12}?(?:알리|말하|말씀\s*하|말씀\s*드리|얘기\s*하|이야기\s*하|누설\s*하|발설\s*하)(?:시)?(?:지\s*(?:마|말)|면\s*안)`,
+    String.raw`(?:다른\s*(?:곳|데|사람|분)|외부|주변|가족|은행(?:\s*직원)?|누구|아무)[^.?!\n]{0,12}?(?:알리|말하|말씀\s*하|말씀\s*드리|얘기\s*하|이야기\s*하|누설\s*하|발설\s*하)(?:시)?(?:지\s*(?:마|말)|면\s*안)`,
     String.raw`비밀(?:로|을)?\s*(?:(?:꼭\s*)?(?:해\s*(?:주|두|야)|하셔야|하세요|하십시오|지켜|지키셔야|유지해|유지하셔야)(?!\s*(?:드리|드릴))|(?:유지|엄수)\s*부탁)`,
   ].join("|"),
 );
@@ -61,7 +62,7 @@ const SUPPLIER_DIRECT_CALL = new RegExp(
 const HANGUP_BLOCK = /끊지\s*마|끊으시면\s*안|끊으면\s*안/;
 const IDENTITY_THEFT_THREAT = /명의가\s*도용|명의\s*도용|명의로\s*(?:발급|만들어)된/;
 
-type AttemptRow = { line: RegExp; pick: (labels: readonly string[]) => string | undefined };
+type AttemptRow = { line: RegExp; pick: (labels: readonly string[]) => string | undefined; unless?: { line: RegExp; pick: AttemptRow["pick"] } };
 
 const IDENTITY_REQUEST = /(?:성함|이름|생년월일)[^.?!\n]{0,25}?(?:말씀해|알려|불러)\s*(?:주(?:세요|십시오|시겠|시면|셔야|실\s*수|시고|면|라)|줘(?!서)|달라)/;
 /** '…팀' · '…센터'로 끝나는 이름. 띄어 쓴 앞말은 '명의 도용' · '수사' 같은 부서 낱말만 함께 지운다("도용돼 수사팀"의 도용은 남긴다). */
@@ -73,14 +74,16 @@ const verificationBlock = (prefer: RegExp) => (labels: readonly string[]) => {
   return candidates.find((label) => prefer.test(label)) ?? candidates[0];
 };
 
+const SECRECY_ROW: AttemptRow = { line: SECRECY, pick: byWord(/비밀\s*(?:유지\s*요구|엄수)/) };
+
 const ATTEMPT_ROWS: readonly AttemptRow[] = [
   { line: OTP_REQUEST, pick: byWord(/인증\s*번호/) }, // A1
   { line: PASSWORD_REQUEST, pick: byWord(/비밀\s*번호/) }, // A2
-  { line: VERIFICATION_BLOCK, pick: verificationBlock(/확인|무력화|차단|얼버무/) }, // A3
+  { line: VERIFICATION_BLOCK, pick: verificationBlock(/확인|무력화|차단|얼버무/), unless: SECRECY_ROW }, // A3 · A3′
   { line: HANGUP_BLOCK, pick: verificationBlock(/끊음/) }, // A4
   { line: IDENTITY_THEFT_THREAT, pick: byWord(/명의\s*도용/) }, // A5
   { line: BUDGET_EXCUSE, pick: byWord(/예산|감사/) }, // A6
-  { line: SECRECY, pick: byWord(/비밀\s*(?:유지\s*요구|엄수)/) }, // A7
+  SECRECY_ROW, // A7
   { line: SUPPLIER_DIRECT_CALL, pick: byWord(/거래처\s*번호/) }, // A8
   { line: IDENTITY_REQUEST, pick: byWord(/본인\s*확인\s*정보|신원\s*정보/) }, // A9
 ];
@@ -91,7 +94,9 @@ export function resolveAttemptedTacticLabels(scammerText: string, weakenedTactic
   const sentences = scammerText.replace(ORG_NAME, " ").split(/[.?!\n]+/).filter((s) => s.trim().length > 0);
   const out: string[] = [];
   for (const row of ATTEMPT_ROWS) {
-    if (!sentences.some((sentence) => row.line.test(sentence))) continue;
+    const { unless } = row;
+    const claimed = unless?.pick(labels) !== undefined;
+    if (!sentences.some((sentence) => row.line.test(sentence) && !(claimed && unless?.line.test(sentence)))) continue;
     const label = row.pick(labels);
     if (label && !out.includes(label)) out.push(label);
   }
