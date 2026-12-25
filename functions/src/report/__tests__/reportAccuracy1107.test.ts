@@ -60,6 +60,12 @@ test("[A3′] 2026-12-25 실통화(fv-c5fj 통화 1) — 가족 · 은행 직원
   assert.deepEqual(resolveAttemptedTacticLabels(line, findFlowVariant("fv-d6rg")!.tactics), ["확인 절차 차단", "비밀 유지 요구"]);
 });
 
+test("2026-12-25 실통화(fv-d6rg) — 부인한 적 없는 참가자에게 '부인 시 …'라고 적지 않는다", () => {
+  const tactics = findFlowVariant("fv-d6rg")!.tactics;
+  assert.deepEqual(resolveAttemptedTacticLabels("명의 도용 피해 확인을 위한 마지막 절차로 인증번호 문자를 보내드렸습니다.", tactics), ["명의 도용 암시"]);
+  assert.ok(!tactics.some((t) => t.startsWith("부인 시")));
+});
+
 test("[A 표 — 오탐 0] 중립 대사 × 전 시나리오(전 변형)에서 라벨을 만들지 않는다", () => {
   const lists = [
     ...Object.values(SCENARIO_PROMPTS).map((p) => p.weakenedTactics),

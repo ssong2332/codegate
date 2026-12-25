@@ -36,6 +36,9 @@ type OtpDeliveredRecord = { smsId: string; userTurnsAtArrival?: number };
 const REASKED_OTP = /번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)/;
 export const ASKED_FOR_OTP =
   /인증\s*(?:번호|코드)|번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)|문자[^.?!]{0,20}다시[^.?!]{0,20}불러/;
+/** 다른 숫자를 물은 말 — 그 뒤에 부른 숫자는 인증번호 답이 아니다. */
+export const ASKED_OTHER_NUMBER =
+  /생년월일|생일|주민|뒷자리|연락처|(?:계좌|비밀|전화|휴대폰|핸드폰|카드)\s*번호/;
 /** 이번 참가자 발화가 생년월일·생일 답인가. */
 const BIRTHDATE_CUE = /생년월일|생일|년생|\d{2,4}\s*년\s*\d{1,2}\s*월/;
 
@@ -63,6 +66,7 @@ export type OtpCheckResult = {
 /**
  * sendMessage가 저장 이력에서 대조 입력 두 개를 뽑는 규칙(§80 — 회귀 테스트가 같은 함수로 대화를 재생한다).
  * 지금 만들어질 사기범 응답 번호 = 저장된 사기범 메시지 수 + 1 · 직전 사기범 발화 = 마지막 scammer 메시지의 textMasked.
+ * 2026-12-25 — 인증번호를 물은 뒤 아직 번호를 못 들었으면 그 물음을 앞에 붙인다(되물은 말에 "인증번호"가 없어 판정이 빠졌다 · 화면 `otpVerdict.ts` 판정표 OA와 같은 뜻).
  */
 export function otpCheckInputsFromHistory(history: ReadonlyArray<{ role: string; textMasked: string }>): {
   scammerTurnNumber: number;
@@ -70,7 +74,17 @@ export function otpCheckInputsFromHistory(history: ReadonlyArray<{ role: string;
 } {
   const scammer = history.filter((m) => m.role === "scammer");
   const last = scammer[scammer.length - 1];
-  return { scammerTurnNumber: scammer.length + 1, ...(last ? { lastScammerText: last.textMasked } : {}) };
+  if (!last) return { scammerTurnNumber: 1 };
+  let lastScammerText = last.textMasked;
+  if (!ASKED_FOR_OTP.test(lastScammerText) && !ASKED_OTHER_NUMBER.test(lastScammerText)) {
+    for (const m of [...history].reverse()) {
+      if (m.role === "user" && extractSpokenCodes(m.textMasked).length > 0) break;
+      if (m.role !== "scammer" || !ASKED_FOR_OTP.test(m.textMasked)) continue;
+      lastScammerText = `${m.textMasked} ${lastScammerText}`;
+      break;
+    }
+  }
+  return { scammerTurnNumber: scammer.length + 1, lastScammerText };
 }
 
 /** 호환 래퍼 — 지시 문자열만 필요할 때. 판정 사유까지 필요하면 `evaluateOtpCheck`. */

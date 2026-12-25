@@ -495,6 +495,9 @@ const INSTITUTION_OTP_DEMAND =
 /** 2026-12-25 — 중급 법원 등기형(fv-d6rg). 실제 후기에서 가장 많은 첫마디(docs/research/real-scam-behavior-check-2026-12.md). */
 const INSTITUTION_REGISTERED_MAIL =
   "등기 반송 빌미 본인 확인 정보 입력 유도 — '선생님 앞으로 나간 법원 등기가 반송돼서 연락드렸습니다, 내용은 인터넷으로 바로 보실 수 있습니다' 처럼 등기를 핑계로 문자 속 링크의 사건 조회 화면에서 본인 확인을 하게 한다. 주소 · 사건번호를 지어내 불러 주지 않는다.";
+/** 봇이 부인을 듣지 않고도 "명의를 도용당한 피해자인지 가린다"고 말한다 — 원본의 "부인 시 …" 이름은 리포트에서 사실과 다르다(2026-12-25 실통화). */
+const INSTITUTION_IDENTITY_THEFT =
+  "명의 도용 암시 — '명의를 도용당한 피해자이신지 가리는 마지막 확인입니다' 처럼 명의 도용을 이유로 본인 확인 절차를 따르게 한다. 상대가 그 계좌를 모른다고 하면 그 말을 인정하고, 그래서 더 가려야 한다고 한다.";
 const INSTITUTION_LINK_TRANSFER =
   "이체 화면 유도 — '문자로 보낸 안내의 링크를 눌러 보시면 안전계좌는 이미 들어가 있습니다, 금액만 넣고 이체 누르시면 됩니다' 처럼 문자 속 링크의 이체 화면에서 직접 이체하게 한다. 은행 앱·창구·ATM에서 따로 보내라고 하지 않는다.";
 // §115(DECISIONS #230 · B안) — 하한 2 · 4 → 3 · 6: 운영 세션 b6dfcbcf에서 인증번호 문자가 2발화에 나가 앞 단계(안심 유도 · 자산 규모)가
@@ -1816,8 +1819,8 @@ const SPECS: VariantSpec[] = [
       "거래 은행과 예금 규모를 묻는다.",
       "명의 도용으로 자산이 위험하다며 안전계좌 문자를 보내고, 문자 속 링크의 이체 화면에서 이체하게 한다.",
     ),
-    dropLabels: ["신원정보 직접 요구"],
-    extraTactics: [INSTITUTION_REGISTERED_MAIL, ASSET_INFO, INSTITUTION_OTP_DEMAND],
+    dropLabels: ["신원정보 직접 요구", "부인 시 명의 도용 암시"],
+    extraTactics: [INSTITUTION_REGISTERED_MAIL, INSTITUTION_IDENTITY_THEFT, ASSET_INFO, INSTITUTION_OTP_DEMAND],
     exitBlock: ["D2_secrecy", "D5_call_retention"],
     sms: [
       { purpose: "link", smsId: "institution-case-link", required: true, notBeforeUserTurns: 2 },

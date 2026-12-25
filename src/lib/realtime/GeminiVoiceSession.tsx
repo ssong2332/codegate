@@ -65,7 +65,7 @@ import {
 import { INITIAL_LOUDNESS_STATE, normalizeChunk, type LoudnessState } from "./loudnessNormalizer";
 import { createEarlyMessageGate } from "./earlyMessageGate";
 import { createCharacterPreempt } from "./characterPreempt";
-import { nextUserTurnsSinceMiss, otpTurnDecision, otpVerdict, otpVerdictPending } from "./otpVerdict";
+import { ASKED_FOR_OTP, nextUserTurnsSinceMiss, otpAskedText, otpTurnDecision, otpVerdict, otpVerdictPending } from "./otpVerdict";
 import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_CANCEL_TEXT, UNHEARD_REPLY_TEXT, stepUnheardReply, unheardLateAsrAction } from "./unheardReply";
 import { appendScammerChunk, claimedScammerTranscriptTurns, dropUnsentTail, shouldMarkToolBoundary } from "./toolTurnTranscript";
 import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate, stripLeakedThought, type LiveContentPart } from "./thoughtLeak";
@@ -837,11 +837,13 @@ export default function GeminiVoiceSession({
     let otpMisses = 0;
     let otpMissesFor: string | undefined;
     let scammerSinceUser = "";
+    // 판정표 OA — 인증번호를 물었고 아직 확인이 안 끝난 물음(확인 · 넘어가기에서 비운다).
+    let otpOpenAsk = "";
     // 판정표 OP — 이 번호의 마지막 불일치 · 못 알아들음 뒤 참가자 발화 수(부재 = 불일치 없음 · 번호가 바뀌면 내린다).
     let otpTurnsSinceMiss: number | undefined;
     const otpPendingNow = (userText?: string): boolean => {
       const otpCode = handlersRef.current.readOtpCompareCode?.();
-      return otpVerdictPending({ otpCode, matchedCode: otpMatchedCode, userTurnsSinceMiss: otpMissesFor === otpCode ? otpTurnsSinceMiss : undefined, askedText: scammerSinceUser, userText });
+      return otpVerdictPending({ otpCode, matchedCode: otpMatchedCode, userTurnsSinceMiss: otpMissesFor === otpCode ? otpTurnsSinceMiss : undefined, askedText: otpAskedText(otpOpenAsk, scammerSinceUser, userText), userText });
     };
     let scammerBuffer = "";
     // ⭐ §117 — 같은 턴 안 도구 호출 앞뒤 두 발화를 문단으로 가른다(판정 = `toolTurnTranscript.ts`). flush마다 초기화.
@@ -1263,7 +1265,8 @@ export default function GeminiVoiceSession({
           otpMisses = 0;
           otpTurnsSinceMiss = undefined;
         }
-        const decision = otpTurnDecision({ otpCode, askedText: scammerSinceUser, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses });
+        const askedText = otpAskedText(otpOpenAsk, scammerSinceUser, u);
+        const decision = otpTurnDecision({ otpCode, askedText, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses });
         if (decision) {
           if (decision.result === "match") otpMatchedCode = otpCode;
           if (decision.result === "mismatch") otpMisses += 1;
@@ -1274,7 +1277,9 @@ export default function GeminiVoiceSession({
         // 판정표 OP1′ — 불일치 뒤 참가자 발화 수(2회째에 보류 해제 · 사용자 결정 B).
         otpTurnsSinceMiss = nextUserTurnsSinceMiss(otpTurnsSinceMiss, decision?.result);
         // OT1(대답이 이미 "확인됐다"고 함 — 결과 줄 없음)도 일치면 래치한다(보류 OP가 풀리게).
-        if (!decision && otpCode && otpVerdict({ otpCode, lastScammerText: scammerSinceUser, userText: u, final: true })?.result === "match") otpMatchedCode = otpCode;
+        if (!decision && otpCode && otpVerdict({ otpCode, lastScammerText: askedText, userText: u, final: true })?.result === "match") otpMatchedCode = otpCode;
+        if (otpCode && otpMatchedCode === otpCode) otpOpenAsk = "";
+        else if (ASKED_FOR_OTP.test(scammerSinceUser)) otpOpenAsk = scammerSinceUser;
         scammerSinceUser = "";
       }
       if (s) scammerSinceUser = scammerSinceUser ? `${scammerSinceUser} ${s}` : s;

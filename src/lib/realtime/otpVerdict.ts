@@ -66,6 +66,9 @@ export function otpCandidatesForLength(codes: readonly string[], length: number)
 /** 서버 `otpCheck.ts` 사본. */
 export const ASKED_FOR_OTP =
   /인증\s*(?:번호|코드)|번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)|문자[^.?!]{0,20}다시[^.?!]{0,20}불러/;
+/** 서버 `otpCheck.ts` 사본 — 다른 숫자를 물은 말. 그 뒤에 부른 숫자는 인증번호 답이 아니다. */
+export const ASKED_OTHER_NUMBER =
+  /생년월일|생일|주민|뒷자리|연락처|(?:계좌|비밀|전화|휴대폰|핸드폰|카드)\s*번호/;
 const REASKED_OTP = /번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)/;
 const BIRTHDATE_CUE = /생년월일|생일|년생|\d{2,4}\s*년\s*\d{1,2}\s*월/;
 /** OV6 — 발화가 숫자(아라비아 · 한글 숫자 음절)로 끝나면 아직 부르는 중일 수 있다. */
@@ -183,6 +186,20 @@ export function otpVerdictPending(input: {
     return input.userTurnsSinceMiss + inFlight < OTP_HOLD_RELEASE_USER_TURNS; // OP1′ · OP1
   }
   return !!input.askedText && ASKED_FOR_OTP.test(input.askedText); // OP2 · OP3
+}
+
+/**
+ * ⭐ 2026-12-25 실통화(fv-d6rg) — "도착한 번호를 불러 주십시오" → "해 볼게요" → "도착한 번호를 말씀해 주시면…" → 번호. 되물은 말에 "인증번호"가 없어
+ * 판정이 빠졌다(OT0). 인증번호를 물은 뒤 아직 확인이 안 끝났으면 그 물음이 이어진 것으로 본다. 번호를 부른 말에만 쓴다 — 번호 없는 말에 쓰면 보류(OP2)가 풀리지 않는다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | OA1 | 앞서 물은 적 없음(`openAsk` 빈 글) · 이번 말이 숫자열 아님 | 이번 사기범 말 그대로 |
+ * | OA2 | 이번 사기범 말이 인증번호를 물음 · 다른 번호를 물음(`ASKED_OTHER_NUMBER`) | 이번 사기범 말 그대로 |
+ * | OA3 | 그 밖 | 앞 물음 + 이번 말 |
+ */
+export function otpAskedText(openAsk: string, askedText: string, userText: string | undefined): string {
+  if (!openAsk || !userText || extractSpokenCodes(userText).length === 0) return askedText;
+  return ASKED_FOR_OTP.test(askedText) || ASKED_OTHER_NUMBER.test(askedText) ? askedText : `${openAsk} ${askedText}`;
 }
 
 export type OtpTurnDecision = { result: "match" | "mismatch" | "giveUp" | "unclear"; text: string };

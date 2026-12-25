@@ -80,6 +80,11 @@ test("[1] 늦춤 — 첫 조각의 금지어는 0.5초 늦춰야 소리 전에 �
   assert.equal(replay(split).sources.length, 0);
 });
 
+test("[1] 2026-12-25 실통화 — 괄호 지문은 첫 조각에서 막아 소리 0", () => {
+  const out = replay([["T", 113.4, "(앱 지시를 "], ["A", 113.43, 0.5], ["T", 113.5, "기다리며"], ["A", 113.6, 0.5], ["T", 114.2, " 침묵을"], ["A", 114.25, 0.9]]);
+  assert.deepEqual([out.muted, out.sources.length, out.kept], ["markup", 0, ""]);
+});
+
 test("[1] 판정 — 세션 은행 · 보통 대사는 통과 · 실통화 대사 전부 통과(도구 표기 조각만)", () => {
   assert.equal(violationOf("문자로 안내된 KB국민은행 계좌로 해당 금액 이체해 주십시오."), null);
   assert.equal(violationOf("중대범죄수사청 명의도용수사팀 정하람 수사관입니다."), null);
