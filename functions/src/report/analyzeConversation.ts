@@ -589,17 +589,17 @@ const OTP_DIGIT_RUN = /(?<![\d-])\d{4,8}(?![\d-])/;
 // | # | If | Then |
 // |---|---|---|
 // | OA1 | 그 대사 한 문장 안에서 인증번호를 불러 · 말해 · 알려 달라고 한다("알려 주지 마세요"는 아니다) | 묻는다 |
-// | OA2 | 무엇을 부르라는지 말하지 않고 "불러 주세요"만 한다 | 같은 통화의 앞 사기범 대사로 거슬러 가 같은 표로 본다 |
-// | OA3 | 다른 것(카드 번호 · 이름 · 계좌 …)을 부르라고 한다 · 처음까지 가도 없다 | 묻지 않는다 |
+// | OA2 | 무엇을 부르라는지 말하지 않고 "불러 주세요"만 한다 | 같은 통화의 앞 사기범 대사 `OTP_LOOK_BACK`개까지 거슬러 가 같은 표로 본다 |
+// | OA3 | 다른 것(카드 번호 · 뒷면 숫자 · 유효기간 · 이름 · 계좌 …)이 나온다 · 거슬러 가도 없다 | 묻지 않는다 |
 // 아래 `OTP_ASKED`(번호를 꺼내기만 해도 참)보다 좁다.
 const OTP_READ_REQUEST = /인증\s*(?:번호|코드)[^.?!\n]*?(?:불러|말씀해|알려|입력해|읽어)/;
 const OTP_KEEP_SECRET = /인증\s*(?:번호|코드)[^,.?!\n]*?(?:불러|말씀하?|알려)\s*(?:주|드리)?(?:지|시지)\s*(?:마|말|않)[^,.?!\n]*/g;
-const NAMES_OTHER_VALUE = /(?<!인증\s*)번호|성함|이름|생년|주소|계좌|은행|금액|잔액/;
+const NAMES_OTHER_VALUE = /(?<!인증\s*)번호|뒷\s*(?:면|자리)|(?:세|네|3|4|16)\s*자리|유효\s*기간|CVC|보안\s*코드|성함|이름|생년|주소|계좌|은행|금액|잔액/i;
+// shortcut: 실통화에서 "불러 주세요"만 되풀이한 것은 네 대사까지였다 — 더 길게 되풀이한 실제 전사가 나오면 늘린다.
+const OTP_LOOK_BACK = 5;
 function asksForOtp(sorted: readonly AnalysisMessage[], source: AnalysisMessage): boolean {
-  for (let i = sorted.indexOf(source); i >= 0; i -= 1) {
-    const line = sorted[i]!;
-    if (line.role !== "scammer") continue;
-    if (line.legIndex !== source.legIndex) return false;
+  const lines = sorted.slice(0, sorted.indexOf(source) + 1).filter((m) => m.role === "scammer" && m.legIndex === source.legIndex);
+  for (const line of lines.slice(-1 - OTP_LOOK_BACK).reverse()) {
     if (OTP_READ_REQUEST.test(line.textMasked.replace(OTP_KEEP_SECRET, " "))) return true; // OA1
     if (NAMES_OTHER_VALUE.test(line.textMasked)) return false; // OA3
     if (line === source && !/불러/.test(line.textMasked)) return false; // OA2는 "불러 주세요"에서만 시작한다

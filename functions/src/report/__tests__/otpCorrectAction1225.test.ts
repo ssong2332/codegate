@@ -45,12 +45,18 @@ test("인증번호를 묻지 않은 자리는 종전 문장 그대로", () => {
   const cases: [AnalysisMessage["role"], string][][] = [
     // 앞에서 인증번호를 물었어도 이번 대사가 다른 것을 부르라고 하면 그 대사 기준.
     [...LIVE.slice(0, 2), ["scammer", "그럼 카드 번호를 불러 주세요."], ["user", "네, 불러 드릴게요."]],
+    // 인증번호를 부른 뒤 카드 뒷면 숫자 · 유효기간을 물은 자리.
+    [LIVE[0]!, ["user", "네. 공이이육이삼이요."], ["scammer", "네, 확인됐습니다. 카드 뒷면 세 자리도 불러 주세요."], ["user", "네, 불러 드릴게요."]],
+    [LIVE[0]!, ["user", "네. 공이이육이삼이요."], ["scammer", "이어서 유효기간도 불러 주세요."], ["user", "네, 불러 드릴게요."]],
+    // 인증번호 요구가 한참 앞이면 "불러 주세요"만으로 인증번호라고 보지 않는다.
+    [LIVE[0]!, ...Array.from({ length: 6 }, (): [AnalysisMessage["role"], string][] => [["scammer", "네, 잠시만 기다려 주세요."], ["user", "네."]]).flat(), ["scammer", "그럼 이제 불러 주세요."], ["user", "네, 불러 드릴게요."]],
     [["scammer", "인증번호는 절대 다른 사람에게 알려주지 마시고, 카드 뒷면 숫자를 말씀해 주세요."], ["user", "네, 알겠어요."]],
-    [["scammer", "성함을 천천히 불러 주세요."], ["user", "네, 김영희예요."]],
+    [["scammer", "성함을 천천히 불러 주세요."], ["user", "네, 알겠어요."]],
   ];
   for (const lines of cases) {
     const last = analyzeConversation(talk(lines), 0, CARD).deceivedMoments.at(-1);
-    if (last) assert.notEqual(last.correctAction, OTP_CORRECT_ACTION.voice, JSON.stringify(lines.at(-2)));
+    assert.equal(last?.turnIndex, lines.length - 1, `마지막 답이 속은 순간이어야 견줄 수 있다: ${JSON.stringify(lines.slice(-2))}`);
+    assert.notEqual(last!.correctAction, OTP_CORRECT_ACTION.voice, JSON.stringify(lines.at(-2)));
   }
 });
 
