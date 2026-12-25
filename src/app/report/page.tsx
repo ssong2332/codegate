@@ -1156,9 +1156,21 @@ function MomentPicker({
           </p>
           <div className="relative h-1 bg-ink">
             {track.marks.map((left, i) => (
-              <span key={moments[i].index} className="absolute -top-[11px] -ml-0.5 h-[26px] w-[5px] rotate-[9deg] rounded-[3px] bg-pen" style={{ left: `${left}%` }} />
+              <span
+                key={moments[i].index}
+                className={`absolute -ml-0.5 rotate-[9deg] rounded-[3px] bg-pen ${moments[i].index === current ? "-top-[15px] h-[34px] w-[7px]" : "-top-[11px] h-[26px] w-[5px]"}`}
+                style={{ left: `${left}%` }}
+              />
             ))}
           </div>
+          {/* 옆으로 밀린 시각은 줄로 제 표시와 잇는다(T2). */}
+          {track.tabs?.some((tab, i) => Math.abs(tab - track.marks[i]) > 1) && (
+            <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="mt-[13px] -mb-3 h-[18px] w-full overflow-visible">
+              {track.tabs.map((tab, i) => (
+                <path key={moments[i].index} d={`M${track.marks[i]} 0L${tab} 10`} vectorEffect="non-scaling-stroke" strokeWidth="1.5" className="stroke-pen" />
+              ))}
+            </svg>
+          )}
         </div>
       )}
       <div role="group" aria-label="속은 순간 고르기" className={track?.tabs ? "relative mt-3 h-12" : "mt-2 -ml-2 flex flex-wrap gap-x-1"}>
@@ -1168,12 +1180,12 @@ function MomentPicker({
             type="button"
             aria-pressed={moment.index === current}
             onClick={() => onPick(moment.index)}
-            className={`grid h-12 min-w-[76px] place-items-center text-[21px] font-bold tabular-nums text-ink ${track?.tabs ? "absolute top-0 -ml-[38px] w-[76px]" : "relative px-4"}`}
-            style={track?.tabs ? { left: `${track.tabs[i]}%` } : undefined}
+            className={`grid h-12 place-items-center text-[21px] font-bold tabular-nums text-ink ${track?.tabs ? "absolute top-0 -translate-x-1/2" : "relative min-w-[76px] px-4"}`}
+            style={track?.tabs ? { left: `${track.tabs[i]}%`, width: `${track.tabWidth}%` } : undefined}
           >
             <span aria-hidden="true">{moment.seconds === null ? moment.label : formatClock(moment.seconds)}</span>
             <span className="sr-only">{moment.label}</span>
-            <svg viewBox="0 0 90 48" preserveAspectRatio="none" aria-hidden="true" className="pen-ring pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+            <svg viewBox="0 0 90 48" preserveAspectRatio="none" aria-hidden="true" className={`pen-ring pointer-events-none absolute top-0 h-full overflow-visible ${track?.tabs ? "left-1/2 w-[68px] -translate-x-1/2" : "left-0 w-full"}`}>
               <path pathLength="1" d="M24 42C6 38 1 24 12 13 27 1 62 1 77 10c13 9 11 26-6 32C52 48 27 47 13 37 7 32 6 26 8 20" />
             </svg>
           </button>
