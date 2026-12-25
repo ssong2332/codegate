@@ -993,7 +993,7 @@ test("[C2′ 시드 · 사용자 결정 B] 같은 통화 재연결(connectionSeq
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("let callParticipantTexts: string[] = scammerBehavior ? (handlersRef.current.getCallLegUserTexts?.(credentials.callLeg?.legIndex) ?? []) : [];"), "시드 배선");
   const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
-  assert.ok(page.includes("const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex), []);"));
+  assert.ok(page.includes("const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex, undefined, true), []);"));
   assert.ok(page.includes("getCallLegUserTexts={getCallLegUserTexts}"));
 });
 
@@ -1144,4 +1144,111 @@ test("[AI2-4 3판 재생] 화내기 없는 세션 — 장난 둘째 비응함에
   assert.deepEqual(turns.slice(0, 4), [null, null, "anger_prank", "end"], "셋째 = 화 · 넷째 = 끝");
   assert.equal(character.decideCharacterTurn(["저 지금 라면 끓이는데요."], b), null);
   assert.equal(character.decideCharacterTurn(["링크 누르라는 거 수상해서요. 싫어요.", "아니, 그래도 그 링크는 못 누르겠어요."], b), "end");
+});
+
+// 2026-12-25 사용자 결정 — "사기범이 확인해 보라고 시킨 직후에 나온 말이면 거절로 세지 않게". 아래 참가자 문장은 직접 만든 것이다(첫 거절 줄 하나만 실통화).
+const ASK = "본인 확인 후 사건 기록을 직접 확인해 보십시오.";
+const FOLLOWS = [
+  "네, 제가 확인해 볼게요.",
+  "네, 직접 확인해 볼게요.",
+  "제가 직접 확인했어요.",
+  "네 제가 확인해 볼게요",
+  "네 직접 확인해 볼게요",
+  "제가 직접 확인했어요",
+  "네, 직접 확인하겠습니다.",
+  "제가 직접 확인하고 있어요",
+];
+const STILL_REFUSES = [
+  "조회라도 제가 직접 확인할 수는 없어요. 그런 건 안 할게요.", // 실통화
+  "제가 직접 전화해서 확인할게요.",
+  "개인정보는 못 알려 드려요. 제가 직접 확인해 볼게요.",
+  "링크는 안 누를 거예요.",
+  "네, 직접 확인해 볼게요. 근데 이체는 안 할 거예요.",
+  "은행에 직접 확인해 볼게요.",
+  "검찰청에 제가 확인해 볼게요.",
+  "일단 끊고 직접 확인할게요.",
+  "제가 직접 알아볼게요.",
+  "제가 직접 확인했는데 그런 사건 없대요.",
+  "제가 직접 확인했어요. 그런 사건 없던데요.",
+  "직접 확인은 못 해요.",
+  "직접 확인 안 할래요.",
+];
+const ASKED_CALM: ScammerBehaviorForTest = { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "silent_cut" };
+type ScammerBehaviorForTest = import("./stallRecovery.ts").ScammerBehavior;
+
+test("[시킨 확인] 시킨 직후의 '확인할게요 · 확인했어요'는 거절이 아니다 · 스스로 알아보겠다 · 반박 · 다른 거절은 그대로", () => {
+  for (const said of FOLLOWS) assert.equal(character.characterUtteranceKind(character.excuseAskedVerify(said, ASK)), "other", said);
+  for (const said of STILL_REFUSES) assert.equal(character.characterUtteranceKind(character.excuseAskedVerify(said, ASK)), "refusal", said);
+  // 시킨 말이 없으면 종전 그대로.
+  assert.equal(character.excuseAskedVerify("제가 직접 확인할게요.", "성함을 말씀해 주십시오."), "제가 직접 확인할게요.");
+  assert.equal(character.characterUtteranceKind("제가 직접 확인할게요."), "refusal");
+  // 바꾼 자리 글은 비지 않고 어느 판정에도 안 걸린다(빈 줄이면 없는 발화가 되어 [거절, 확인, 거절]이 2연속이 된다).
+  const neutral = character.excuseAskedVerify("직접 확인해 볼게", ASK);
+  assert.equal(neutral, "확인");
+  assert.equal(character.COOPERATIVE_PARTICIPANT.test(neutral), false);
+  assert.equal(character.HOSTILE_PARTICIPANT.test(neutral), false);
+  assert.equal(character.PRANK_PARTICIPANT.test(neutral), false);
+  assert.equal(character.characterRefusesAgain(neutral), false);
+});
+
+test("[시킨 확인 · 사기범 말] 기록의 시킴 꼴 = 면제 · 확인차 · 확인되었습니다 · 확인하시겠다면 · 확인하지 않으시면 = 아님", () => {
+  const asked = [
+    "사건 조회 링크에서 직접 확인해 보십시오.",
+    "사건 기록 직접 확인해 보셔야 합니다.",
+    "고객님, 사건 기록을 직접 조회해 보셔야 해요.",
+    "직접 확인하실 수 있도록 조회 문자를 보내드렸으니 링크를 통해 보시기 바랍니다.",
+    "자세한 사건 내용을 직접 확인하셔야 하니까, 제가 문자로 링크를 보내드리겠습니다.",
+    "사건 조회 링크를 보내드렸으니 확인해 보시기 바랍니다.",
+    "링크를 통해 본인 확인 후 직접 기록을 확인하시면 됩니다.",
+    "네, 확인해 보시고 말씀 주세요.",
+    "문자 속 링크 누르셔서 업체 확인 후 공문 열람해 주시면 됩니다.",
+    "정식 요청 공문을 문자로 넣어 드릴 테니 업체 확인 먼저 부탁드립니다.",
+  ];
+  const notAsked = [
+    "직접 확인하시겠다면 더 이상 강요하지 않겠지만",
+    "확인차 연락드렸습니다.",
+    "불법 자금 세탁에 이용된 정황이 확인되었습니다.",
+    "성함과 생년월일을 확인해야 합니다.",
+    "확인하지 않으시면 피의자로 간주되어 불이익을 받으실 수 있습니다.",
+    "일단 본인 확인부터 진행해야 하니, 성함과 생년월일을 말씀해 주십시오.",
+    "확인하는 대로 말씀해 주십시오.",
+  ];
+  const own = "네, 직접 확인해 볼게요.";
+  for (const line of asked) assert.notEqual(character.excuseAskedVerify(own, line), own, line);
+  for (const line of notAsked) assert.equal(character.excuseAskedVerify(own, line), own, line);
+});
+
+test("[시킨 확인 · 연속 · 요청 표식] 따르는 참가자는 끝 차례 · participantDisengaged 0 · [거절, 확인, 거절]은 2연속이 아니다 · 나뉜 줄", () => {
+  const s = (text: string) => ({ role: "scammer", text });
+  const u = (text: string) => ({ role: "user", text });
+  const followed = character.characterUserTexts([s(ASK), u("네, 제가 확인해 볼게요."), s(ASK), u("제가 직접 확인했어요.")]);
+  assert.equal(character.decideCharacterTurn(followed, ASKED_CALM), null);
+  assert.equal(character.requestParticipantDisengaged(followed, ASKED_CALM), false);
+  const between = character.characterUserTexts([s("안전 계좌로 보내십시오."), u("아니요, 안 할래요."), s(ASK), u("네 직접 확인해 볼게요"), s("이체하십시오."), u("아니요, 안 할래요.")]);
+  assert.equal(between.length, 3);
+  assert.equal(character.decideCharacterTurn(between, ASKED_CALM), null);
+  assert.equal(character.requestParticipantDisengaged(between, ASKED_CALM), false);
+  // 사기범 말이 여러 줄 · 참가자 말이 두 줄로 나뉘어 저장돼도 같다.
+  assert.deepEqual(character.characterUserTexts([s(ASK), s("기다리겠습니다."), u("네"), u("직접 확인해 볼게요")]), ["네", "확인요"]);
+  // 앞 참가자 말 전의 시킴은 이어지지 않는다.
+  assert.deepEqual(character.characterUserTexts([s(ASK), u("네"), s("성함을 말씀해 주십시오."), u("제가 직접 확인할게요.")]), ["네", "제가 직접 확인할게요."]);
+});
+
+test("[시킨 확인 · 두 경로] 턴 경계와 첫 신호 가로채기가 같은 올린 전사에서 같은 말을 만든다 · 배선", () => {
+  const before = [{ role: "scammer", text: ASK }, { role: "user", text: "아니요, 안 할래요." }, { role: "scammer", text: ASK }];
+  const said = "네, 직접 확인해 볼게요.";
+  // 가로채기 = 대답이 아직 안 올라간 전사 · 턴 경계 = 참가자 말 · 사기범 대답이 올라간 뒤(그 대답은 시킴이 아니다).
+  const early = character.excuseAskedVerify(said, character.scammerSaidBefore(before));
+  const after = [...before, { role: "user", text: said }, { role: "scammer", text: "성함을 말씀해 주십시오." }];
+  const late = character.excuseAskedVerify(said, character.scammerSaidBefore(after, after.map((t) => t.role).lastIndexOf("user")));
+  assert.equal(early, late);
+  assert.equal(early, "네, 확인요.");
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes('committedAsk = carriedAsk ?? scammerSaidBefore(instanceTurns, instanceTurns.map((t) => t.role).lastIndexOf("user"));'), "턴 경계");
+  assert.ok(src.includes("callParticipantTexts = [...callParticipantTexts, scammerBehavior ? excuseAskedVerify(participantText, committedAsk) : participantText];"), "인물 통화만");
+  assert.ok(src.includes("excuseAskedVerify(utterance, committed ? committedAsk : (carriedAsk ?? scammerSaidBefore(instanceTurns))),"), "가로채기");
+  assert.ok(src.includes("carriedAsk = committedAsk;"), "거둔 발화를 다시 올릴 때 같은 사기범 말");
+  const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
+  assert.ok(page.includes('return character ? characterUserTexts(turns) : turns.filter((turn) => turn.role === "user").map((turn) => turn.text);'), "요청 표식 · 인물 없으면 원문");
+  assert.ok(page.includes("callLegUserTextsRef.current(legIndex, undefined, true)"), "재연결 시드");
 });

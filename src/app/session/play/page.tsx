@@ -189,6 +189,7 @@ import {
   VERIFY_RECONNECT_MAX_ATTEMPTS,
   callLegTurns,
   requestParticipantDisengaged,
+  characterUserTexts,
   participantHostileStreak,
   participantPrankStreak,
   planConfirmResultInjection,
@@ -870,14 +871,15 @@ export default function SessionCallPage() {
   // ⭐ 2026-12-22 — 요청의 `participantDisengaged`(공용 2-b′ · 2-c ∨ 인물 판정의 끝내는 차례). 문자 백스톱 · Live 모델 도구 · 끊기 요청이 모두 이 하나를 읽는다
   // (세션 대사 + 아직 턴 끝 전인 발화 · 중복 0). 운영 fv-h3vn 26bf8238: 모델 도구가 전사를 두 번 세어 보류 · 0.5초 뒤 백스톱은 발송.
   // 2026-12-22 사용자 결정 A — 판정 범위 = 이 통화(레그) 대사(`callLegTurns` · 통화마다 다른 인물). 인물 판정표 C의 재연결 시드도 같은 원천을 읽는다.
-  const callLegUserTextsRef = useRef<(legIndex: number | undefined, pending?: string) => string[]>(() => []);
+  const callLegUserTextsRef = useRef<(legIndex: number | undefined, pending?: string, character?: boolean) => string[]>(() => []);
   const participantDisengagedNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {
     // shortcut: 미제출 턴에는 통화 번호가 없어 지금 통화로 본다 — 레그 끝 제출이 실패해 큐에 남은 앞 통화 턴은 섞인다(드묾) · 섞임이 보이면 큐 턴에 통화 번호를 싣는다.
-    callLegUserTextsRef.current = (legIndex, pending) =>
-      withPendingUserTurn([...callLegTurns(messages, legIndex), ...unsubmittedTurns()], pending)
-        .filter((turn) => turn.role === "user")
-        .map((turn) => turn.text);
+    callLegUserTextsRef.current = (legIndex, pending, character = realtime.credentials?.scammerBehavior !== undefined) => {
+      const turns = withPendingUserTurn([...callLegTurns(messages, legIndex), ...unsubmittedTurns()], pending);
+      // 인물 통화만 — 시킨 대로 확인하겠다는 말은 거절로 세지 않는다(`excuseAskedVerify`).
+      return character ? characterUserTexts(turns) : turns.filter((turn) => turn.role === "user").map((turn) => turn.text);
+    };
     participantDisengagedNowRef.current = () =>
       requestParticipantDisengaged(
         callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText),
@@ -885,7 +887,7 @@ export default function SessionCallPage() {
       );
   });
   const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);
-  const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex), []);
+  const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex, undefined, true), []);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
   const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current), []);
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
