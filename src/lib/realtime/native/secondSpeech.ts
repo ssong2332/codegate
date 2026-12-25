@@ -31,13 +31,17 @@ const SMS_NOT_SENT = ["too_early", "too_soon", "unavailable"];
 /** 도착 · `not_allowed` · `already_delivered`는 둘째 말이 할 일(안내 · 먼저 묻기 · 전환)일 수 있다 — 첫 말이 문자 이야기를 했을 때만 자른다. */
 const SMS_IF_MENTIONED = ["delivered", "not_allowed", "already_delivered"];
 
-/** 설계 4-2 — 자르는 것은 문자 도구(문자 이야기를 이미 했거나 거절)와 승인된 포기 끊기뿐이다. */
+/** 통화를 끝내는 말 — 비밀 당부 · 안심 · 끝낸다는 말(끊기 승인 문면이 드는 마무리). 짧은 대답("기록했습니다.")은 아니다. */
+const CLOSING = /비밀|안심|통화[^.?!]{0,6}(종료하|마치|끝내)|끊(겠|을게)|수고/;
+
+/** 설계 4-2 — 자르는 것은 문자 도구(문자 이야기를 이미 했거나 거절)와 승인된 끊기(포기 · 첫 말의 마지막 문장이 마무리인 목적 달성)뿐이다. */
 export function secondSpeechAction({ tool, status = "", reason, saidSoFar }: SeamTool & { saidSoFar: string }): "cut" | "pass" {
   if (tool === "send_prepared_sms") {
     if (SMS_NOT_SENT.includes(status)) return "cut";
     return SMS_IF_MENTIONED.includes(status) && /문자|링크/.test(saidSoFar) ? "cut" : "pass";
   }
-  return tool === "end_call" && reason === "give_up" && (status === "accepted" || status === "already_accepted") ? "cut" : "pass";
+  if (tool !== "end_call" || (status !== "accepted" && status !== "already_accepted")) return "pass";
+  return reason === "give_up" || (reason === "goal" && CLOSING.test(saidSoFar.match(/[^.?!…]+[.?!…]*\s*$/)?.[0] ?? "")) ? "cut" : "pass";
 }
 
 const VOICED_RMS = 250;
@@ -179,9 +183,9 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     }
     let next = message;
     if (chunk && armed.length > 0 && isSeam(reply, chunk)) {
-      // 같은 대답에 목적 달성 끊기가 승인됐으면 마무리를 자르지 않는다.
-      const goal = armed.some((t) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? ""));
-      const cut = goal ? undefined : armed.find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
+      // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
+      const goal = armed.filter((t) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? ""));
+      const cut = (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
       log(`cause:"second_speech" tool:"${(cut ?? armed[armed.length - 1]).tool}" action:"${cut ? "cut" : "pass"}"${cut ? ` count:${++cuts}` : ""}`);
       armed = [];
       if (cut) {
