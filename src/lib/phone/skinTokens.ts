@@ -49,8 +49,8 @@ export type CallSkinTokens = {
   badgeText: string;
   /** 키패드 숫자 키 원 배경. 근사. */
   keypadKeyBg: string;
-  /** 울림 연출 — iOS형 = 받기 버튼 맥동 · One UI형 = 아바타 둘레 파동(현행 `call-ring-pulse` 재사용). */
-  ringStyle: "accept-pulse" | "avatar-ripple";
+  /** 울림 연출 — iOS형 = 밀어서 받기 글자 반짝임(`call-slide-text`) · One UI 9 = 받기 버튼 맥동 · 기본 = 아바타 둘레 파동(현행 `call-ring-pulse` 재사용). */
+  ringStyle: "accept-pulse" | "avatar-ripple" | "slide-text";
   /** §89.5(UX D-132 (5) ⓑ) 수신 벨 바탕 그라데이션의 위 · 아래 끝. 글자 대비는 두 끝 모두에서 잰다(G456). 근사. */
   ringBgStops: readonly [string, string];
   /** 통화 셸 안 오류 · 경고 문장(종전 `#F0A79E` 하드코딩을 토큰으로). */
@@ -171,6 +171,8 @@ const ONE_UI_9_CALL: CallSkinTokens = {
   outerBg: "#07060A",
   hasAvatar: false,
   numberSizePx: 36,
+  // 밝은 띠 위에서 종전 분홍은 2.62:1. 옅은 분홍(#FFE8E4)도 4.38이라 흰색(5.13)을 쓴다(UX D-172).
+  alertText: "#FFFFFF",
   // 실기 = 바탕보다 한 단계 어두운 반투명 둥근 사각.
   gridButtonBg: "rgba(20,20,36,0.30)",
   // 실기 = 켜진 버튼은 어두운 채움(블루투스 연결 칸). 띠 어두운 끝 대비 3:1(`oneUi9Pairs`).
@@ -188,7 +190,8 @@ const ONE_UI_9_CALL: CallSkinTokens = {
     "radial-gradient(70% 22% at 0% 47%, rgba(64,78,150,0.70) 0%, rgba(64,78,150,0) 100%)",
     "radial-gradient(75% 26% at 100% 36%, rgba(112,36,58,0.75) 0%, rgba(112,36,58,0) 100%)",
     "radial-gradient(38% 22% at 100% 60%, rgba(150,104,78,0.55) 0%, rgba(150,104,78,0) 100%)",
-    `linear-gradient(0deg, ${ONE_UI_9_BAND_STOPS[1]} 0px, ${ONE_UI_9_BAND_STOPS[0]} 430px, #2C2840 62%, #17141F 80%, #0E0D15 100%)`,
+    // `max(…)` — 높이 700px 아래(주소창이 보이는 브라우저)에서 62%가 430px보다 낮아져 가로 줄이 생기던 것을 막는다(2026-12-24).
+    `linear-gradient(0deg, ${ONE_UI_9_BAND_STOPS[1]} 0px, ${ONE_UI_9_BAND_STOPS[0]} 430px, #2C2840 max(62%, 500px), #17141F max(80%, 580px), #0E0D15 100%)`,
   ].join(", "),
   gridBandStops: ONE_UI_9_BAND_STOPS,
   sheetBg: "rgba(40,40,52,0.74)",
@@ -215,7 +218,7 @@ const CALL_TOKENS: Record<MessengerSkin, CallSkinTokens> = {
     badgeBg: "#C6392F",
     badgeText: "#FFFFFF",
     keypadKeyBg: "rgba(255,255,255,0.16)",
-    ringStyle: "accept-pulse",
+    ringStyle: "slide-text",
     ringBgStops: ["#3C4552", "#1C1C1E"],
     ...DARK_CALL_EXTRAS,
   },
@@ -279,6 +282,11 @@ export function callTokensFor(skin: MessengerSkin, theme: DeviceTheme = "dark"):
   if (skin === "samsung") return ONE_UI_9_CALL;
   if (skin === "ios") return IOS_26_CALL;
   return CALL_TOKENS[skin];
+}
+
+/** 화면 아래쪽(받기 · 거절 · 키패드)의 보조 글자 색 — 밝은 띠가 깔린 스킨은 `textSecondary`가 3.4:1이라 흰색(5.1:1)을 쓴다. */
+export function lowerTextColor(call: CallSkinTokens): string {
+  return call.gridBandStops ? call.textPrimary : call.textSecondary;
 }
 
 /** 수신 벨 바탕(CSS) — 위에서 아래로 흐려지는 그라데이션(§89.5 ⓑ). */
@@ -823,7 +831,9 @@ export function skinContrastPairs(skin: MessengerSkin): ContrastPair[] {
     { name: `${skin}.call.avatarIcon`, fg: call.avatarFg, bg: call.avatarBg, kind: "nonText" },
     { name: `${skin}.call.badge`, fg: call.badgeText, bg: call.badgeBg, kind: "text" },
     { name: `${skin}.call.keypadKey`, fg: call.textPrimary, ...onCall(call.keypadKeyBg), kind: "text" },
-    { name: `${skin}.call.keypadLetters`, fg: call.textSecondary, ...onCall(call.keypadKeyBg), kind: "text" },
+    // 밝은 띠가 있는 스킨(One UI 9)은 띠의 밝은 끝이 최악 바탕이다.
+    { name: `${skin}.call.keypadLetters`, fg: lowerTextColor(call), bg: call.keypadKeyBg, base: call.gridBandStops?.[1] ?? call.bg, kind: "text" },
+    { name: `${skin}.ring.caption`, fg: lowerTextColor(call), bg: call.gridBandStops?.[1] ?? call.ringBgStops[1], kind: "text" },
     { name: `${skin}.banner.text`, fg: banner.text, ...onCall(banner.bg), kind: "text" },
     { name: `${skin}.banner.textSecondary`, fg: banner.textSecondary, ...onCall(banner.bg), kind: "text" },
     { name: `${skin}.banner.appIcon`, fg: banner.appIconFg, bg: banner.appIconBg, kind: "nonText" },
@@ -846,6 +856,8 @@ function ringPairs(skin: string, call: CallSkinTokens): ContrastPair[] {
     { name: `${skin}.ring.textSecondary@top`, fg: call.textSecondary, bg: top, kind: "text" },
     { name: `${skin}.ring.textSecondary@bottom`, fg: call.textSecondary, bg: bottom, kind: "text" },
     { name: `${skin}.call.alertText`, fg: call.alertText, bg: call.bg, kind: "text" },
+    // 경고 문장은 화면 아래쪽(입력칸 · 버튼 근처)에 뜬다 — 밝은 띠가 깔린 스킨은 띠 위에서도 잰다(UX D-172).
+    { name: `${skin}.call.alertText@band`, fg: call.alertText, bg: call.gridBandStops?.[1] ?? call.bg, kind: "text" },
     { name: `${skin}.call.chipText`, fg: call.textPrimary, bg: call.chipBg, base: call.bg, kind: "text" },
     { name: `${skin}.call.fieldText`, fg: call.textPrimary, ...fieldBgPair(call), kind: "text" },
     { name: `${skin}.call.fieldBorder`, fg: compositeHex(call.fieldBorder, call.bg), bg: call.bg, kind: "nonText" },

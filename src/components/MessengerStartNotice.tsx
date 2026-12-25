@@ -8,7 +8,7 @@
 // 충돌하지 않는다. 문면 정본은 `src/lib/sessionboundary/preSessionCopy.ts` 한 곳이다.
 //
 // ⛔ 형태 규칙(UX-022 v1.29 (2) 형태 · (5) 접근성):
-//   - 앱 기본 톤(시안 A page 토큰)으로 그린다 — 카카오/문자 스킨을 입히지 않는다(상대가 보낸 말처럼 읽히면 안 된다).
+//   - 준비 화면에서 이어지는 짙은 남색(D-176)으로 그린다 — 카카오/문자 스킨을 입히지 않는다(상대가 보낸 말처럼 읽히면 안 된다).
 //   - 경고 표현 0(⚠·경고색·role="alert") · 자동 진행·타이머 0 · 노출 = 탭할 때까지.
 //   - props에 난이도·채널(자가/수신자) 입력이 **없다**(AC-065 · D-80 구조 보장) — 갈리는 것은 표면에
 //     따른 카카오 면책 1줄뿐이다(D-81).
@@ -18,7 +18,7 @@ import EndTrainingButton from "./EndTrainingButton";
 import DeviceSkinPicker from "./DeviceSkinPicker";
 // §95.6(UX D-139) — 브라우저 다크 모드 안내(웨일 · 기기 다크일 때만 · 세션 전 화면에만).
 import WebDarkModeNotice from "./WebDarkModeNotice";
-import { Button } from "./ui";
+import { CtaPanel } from "./ui";
 import { MESSENGER_START_NOTICE, MESSENGER_START_NOTICE_WITH_CALL } from "@/lib/sessionboundary/preSessionCopy";
 import type { DeviceSkin, DeviceSkinSource } from "@/lib/phone/deviceSkin";
 
@@ -58,37 +58,34 @@ export default function MessengerStartNotice({
   }, []);
 
   return (
-    <main className="flex min-h-dvh flex-col bg-page">
+    <main className="flex min-h-dvh flex-col bg-deep text-white">
       {/* 상단 바 — "훈련 종료"만(그 밖의 요소 0). G449: 오른쪽 끝 고정. */}
       <div className="flex justify-end px-4 py-2.5">
-        <EndTrainingButton onClick={onEndTraining} />
+        <EndTrainingButton onClick={onEndTraining} variant="plain" />
       </div>
 
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-        <span aria-hidden="true" className="text-5xl">
-          💬
-        </span>
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-3 px-[22px] pb-3 [word-break:keep-all]">
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-[26px] font-bold leading-[1.35] text-ink outline-none"
+          className="mb-2 font-body text-[40px] leading-[1.26] font-bold tracking-[-0.05em] text-balance outline-none [@media(max-height:740px)]:text-[33px]"
         >
           {includesCall ? MESSENGER_START_NOTICE_WITH_CALL.title : MESSENGER_START_NOTICE.title}
         </h1>
-        <p className="text-lg leading-[1.7] text-ink-sub">
+        <p className="text-[17px] leading-[1.55] text-dusk-sub">
           {includesCall ? MESSENGER_START_NOTICE_WITH_CALL.notice : MESSENGER_START_NOTICE.notice}
         </p>
         {includesCall && (
-          <p className="text-lg leading-[1.7] text-ink-sub">
+          <p className="text-[17px] leading-[1.55] text-dusk-sub">
             {MESSENGER_START_NOTICE_WITH_CALL.callVoiceNotice}
           </p>
         )}
         {surface === "kakao" && (
-          <p className="text-lg leading-[1.7] text-ink-sub">
+          <p className="text-[17px] leading-[1.55] text-dusk-sub">
             {MESSENGER_START_NOTICE.kakaoDisclaimer}
           </p>
         )}
-        <p className="text-lg leading-[1.7] text-ink-sub">{MESSENGER_START_NOTICE.stopHint}</p>
+        <p className="text-[17px] leading-[1.55] text-dusk-sub">{MESSENGER_START_NOTICE.stopHint}</p>
         <WebDarkModeNotice />
         {surface === "sms" && skinPicker && (
           <DeviceSkinPicker value={skinPicker.value} source={skinPicker.source} onChange={skinPicker.onChange} />
@@ -96,10 +93,10 @@ export default function MessengerStartNotice({
       </div>
 
       {/* 주 버튼 — 화면 하단(엄지 도달 · P-30). */}
-      <div className="mx-auto w-full max-w-md px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
-        <Button type="button" onClick={onConfirm}>
+      <div className="sticky bottom-0 mx-auto w-full max-w-md">
+        <CtaPanel variant="deep" onClick={onConfirm}>
           {MESSENGER_START_NOTICE.confirmLabel}
-        </Button>
+        </CtaPanel>
       </div>
     </main>
   );

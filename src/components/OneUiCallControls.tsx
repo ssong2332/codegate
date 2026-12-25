@@ -62,8 +62,8 @@ export default function OneUiCallControls(props: Props) {
   });
   return (
     <div className="relative mx-auto w-full max-w-[300px]">
-      <div className={panel ? "invisible" : undefined}>
-        {/* 실기 — 버튼 묶음 오른쪽 위 작은 원형 반짝이(AI · 통화 어시스트). */}
+      <div className={`call-enter transition-[opacity,visibility] duration-200 ${panel ? "invisible opacity-0" : ""}`}>
+        {/* 실기 — 버튼 묶음 오른쪽 위 작은 원형 반짝이(AI · 통화 어시스트). 낮은 화면에서는 아래 간격을 줄인다 — 자막 상자가 묶음에 덜 가린다. */}
         <div className="grid grid-cols-[repeat(3,62px)] justify-between px-[22px]">
           <button
             ref={assistRef}
@@ -72,7 +72,7 @@ export default function OneUiCallControls(props: Props) {
             aria-haspopup="dialog"
             aria-expanded={panel === "assist"}
             aria-label={COPY.assistTitle}
-            className="col-start-3 mb-7 flex h-10 w-10 items-center justify-center justify-self-center rounded-full transition active:scale-95"
+            className="col-start-3 mb-7 flex h-10 w-10 items-center justify-center justify-self-center rounded-full call-press [@media(max-height:740px)]:mb-3"
             style={{ backgroundColor: "rgba(40,28,40,0.40)", color: tokens.gridIcon }}
           >
             <PhoneIcon name="sparkle" size={22} />
@@ -86,7 +86,7 @@ export default function OneUiCallControls(props: Props) {
               onClick={props.onToggleRecording}
               aria-pressed={props.recording}
               aria-label={props.recording ? "녹음 중지" : "녹음"}
-              className={`${BUTTON} transition active:scale-95`}
+              className={`${BUTTON} call-press`}
               style={fill(props.recording)}
             >
               <PhoneIcon name="record" />
@@ -100,7 +100,7 @@ export default function OneUiCallControls(props: Props) {
               onClick={props.onToggleMute}
               aria-pressed={props.muted}
               aria-label={props.muted ? "음소거 해제" : "음소거"}
-              className={`${BUTTON} transition active:scale-95`}
+              className={`${BUTTON} call-press`}
               style={fill(props.muted)}
             >
               <PhoneIcon name="mute" />
@@ -116,7 +116,7 @@ export default function OneUiCallControls(props: Props) {
               aria-haspopup="dialog"
               aria-expanded={panel === "audio"}
               aria-label={COPY.audioTitle}
-              className={`${BUTTON} transition active:scale-95`}
+              className={`${BUTTON} call-press`}
               style={fill(false)}
             >
               <PhoneIcon name="bluetooth" />
@@ -135,7 +135,7 @@ export default function OneUiCallControls(props: Props) {
               aria-pressed={!props.speaker.disabled && props.speaker.on}
               aria-disabled={props.speaker.disabled ? true : undefined}
               aria-label="스피커"
-              className={`${BUTTON} transition ${props.speaker.disabled ? "opacity-40" : "active:scale-95"}`}
+              className={`${BUTTON} ${props.speaker.disabled ? "opacity-40" : "call-press"}`}
               style={fill(!props.speaker.disabled && props.speaker.on)}
             >
               <PhoneIcon name="speaker" />
@@ -149,7 +149,7 @@ export default function OneUiCallControls(props: Props) {
               onClick={props.onOpenKeypad}
               aria-pressed={false}
               aria-label="키패드 — 텍스트로 입력"
-              className={`${BUTTON} transition active:scale-95`}
+              className={`${BUTTON} call-press`}
               style={fill(false)}
             >
               <PhoneIcon name="keypad" />
@@ -165,7 +165,7 @@ export default function OneUiCallControls(props: Props) {
               aria-haspopup="menu"
               aria-expanded={panel === "more"}
               aria-label={props.smsUnread > 0 ? `더 보기 — 미확인 문자 ${props.smsUnread}건` : "더 보기"}
-              className={`relative ${BUTTON} transition active:scale-95`}
+              className={`relative ${BUTTON} call-press`}
               style={fill(false)}
             >
               <PhoneIcon name="more" />

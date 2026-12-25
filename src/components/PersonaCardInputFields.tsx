@@ -2,7 +2,7 @@
 
 // §88(UX D-131 (1)~(3) · DECISIONS #199) — "이번 훈련 속 내 정보" / "받는 분 정보" 선택 입력 블록.
 // self = UX-029 난이도 화면 · send = UX-019 챌린지 만들기 화면에서 같은 블록을 쓰고 제목 · 안내만 모드로 가른다.
-// ⭐ 처음부터 펼쳐져 있고 모든 칸이 비어 있다(접기 토글 0 — OQ-U98). 경고 표현 · 필수 표시 0(전부 선택).
+// ⭐ 처음부터 펼쳐져 있고 모든 칸이 비어 있다(접기 토글 0 — OQ-U98). 필수 표시 0(전부 선택) · 가상 값 안내(`privacy`)는 첫 칸보다 앞.
 // ⭐ UX D-133 (1) — 블록이 나타나는 순간(고급 × 대상 시나리오 선택 · send 화면 진입) 블록으로 스크롤한다(reduced-motion = 즉시).
 //    포커스는 옮기지 않고(키보드 팝업 0) 제목만 스크린리더에 읽힌다. "끝까지 스크롤해야 버튼 활성화" 방식은 쓰지 않는다.
 // ⭐ §93(UX D-136) — 카드 종류(`kind`)가 칸을 정한다: 기관형 = 이름 · 출생 연도 · 생일 · 사는 곳 · 하는 일(P6) / 본인 협박형 = 같은 칸 /
@@ -30,12 +30,15 @@ type PersonaCardInputFieldsProps = {
   value: PersonaCardForm;
   onChange: (next: PersonaCardForm) => void;
   disabled?: boolean;
-  /** ⭐ 2026-11-08 — 같은 블록 안 고지(`privacy`) 위에 덧붙일 칸(거래 은행 · 잔액 — `CardAccountFields`). 부재 = 종전 그대로. */
+  /** ⭐ 2026-11-08 — 같은 블록 맨 아래에 덧붙일 칸(거래 은행 · 잔액 — `CardAccountFields`). 부재 = 종전 그대로. */
   extra?: ReactNode;
 };
 
 const FIELD_CLASS =
   "min-h-[52px] rounded-[8px] border-[1.5px] border-line-strong bg-white px-4 py-3 text-[18px] text-ink focus:border-brand focus-visible:outline-[3px] focus-visible:outline-offset-1 focus-visible:outline-brand disabled:opacity-50";
+
+/** 첫 문장("…가상의 값을 넣어 주세요.")의 끝 — 여기까지만 굵게 그린다. */
+const PRIVACY_LEAD_END = PERSONA_INPUT_COPY.privacy.indexOf(".") + 1;
 
 export default function PersonaCardInputFields({ mode, kind = "identity", value, onChange, disabled, extra }: PersonaCardInputFieldsProps) {
   const id = useId();
@@ -63,15 +66,23 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
     <section
       ref={sectionRef}
       aria-labelledby={titleId}
-      className="flex scroll-mt-28 flex-col gap-3 rounded-[8px] border-[1.5px] border-line bg-white p-4"
+      /* 2열은 넓은 `@container` 안에서만(난이도 화면 PC) — 챌린지 만들기 화면은 종전 한 줄 그대로. */
+      className="flex scroll-mt-28 flex-col gap-3 rounded-[8px] border-[1.5px] border-line bg-white p-4 @3xl:grid @3xl:grid-cols-2 @3xl:gap-x-6 @3xl:p-5"
     >
       <p aria-live="polite" className="sr-only">
         {announced ? title : ""}
       </p>
-      <h2 id={titleId} className="text-[17px] font-bold leading-[1.4] text-ink">
+      <h2 id={titleId} className="text-[17px] font-bold leading-[1.4] text-ink @3xl:col-span-2">
         {title}
       </h2>
-      <p className="text-[17px] leading-relaxed text-ink-sub">{personaInputGuide(mode, kind)}</p>
+      {/* 어르신이 진짜 생년월일 · 잔액을 넣기 전에 읽도록 첫 칸보다 앞에 둔다. */}
+      <div className="rounded-[8px] border-[1.5px] border-caution/40 bg-caution-tint p-3 @3xl:col-span-2">
+        <p className="text-[16px] leading-relaxed text-ink-sub [word-break:keep-all]">
+          <strong className="block text-[17px] font-bold text-ink">{PERSONA_INPUT_COPY.privacy.slice(0, PRIVACY_LEAD_END)}</strong>
+          {PERSONA_INPUT_COPY.privacy.slice(PRIVACY_LEAD_END)}
+        </p>
+      </div>
+      <p className="text-[17px] leading-relaxed text-ink-sub @3xl:col-span-2">{personaInputGuide(mode, kind)}</p>
 
       {kind === "child-threat" ? (
         <>
@@ -122,7 +133,7 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               ))}
             </select>
           </label>
-          <p id={childHintId} className="text-[15px] leading-relaxed text-ink-sub">
+          <p id={childHintId} className="text-[15px] leading-relaxed text-ink-sub @3xl:self-center">
             {PERSONA_INPUT_COPY.childHint}
           </p>
         </>
@@ -234,8 +245,6 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
       )}
 
       {extra}
-
-      <p className="text-[16px] leading-relaxed text-ink-sub">{PERSONA_INPUT_COPY.privacy}</p>
     </section>
   );
 }

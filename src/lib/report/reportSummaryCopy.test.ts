@@ -85,7 +85,7 @@ test("[U14] 서버 안내 문구는 표지로 시작 · 조언에서 떼어 냄 
 test("[U14] 화면 배선 — 제목 아래(헤더 뒤) 맨 위 칸 · 조언 목록 · 다음에 해볼 것은 분리본 · role/제목", () => {
   const page = readFileSync(new URL("../../app/report/page.tsx", import.meta.url), "utf8");
   const top = page.indexOf("{under14Notice && (");
-  assert.ok(top > page.indexOf("이번 훈련에서 확인된 것"));
+  assert.ok(top > page.indexOf("</header>"));
   assert.ok(top < page.indexOf('id="report-summary"'));
   assert.match(page, /aria-labelledby="under14-notice-title"/);
   assert.match(page, /adviceList\.map\(/);

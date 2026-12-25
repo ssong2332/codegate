@@ -18,7 +18,7 @@ export const cardCompanyImpersonationScenario: ScenarioDoc = {
   title: "카드사 부정결제 사칭",
   fraudType: "카드사 상담원 사칭(해외 결제 확인)",
   estimatedDuration: "약 2~5분",
-  difficulty: "결제됐다는 말로 놀라게 한 뒤 빨리 확인하라고 재촉합니다",
+  difficulty: "결제됐다며 놀라게 합니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "1770-7742",

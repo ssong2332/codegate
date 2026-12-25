@@ -33,7 +33,7 @@ export function tacticsAccordionLabel(tacticCount: number): string {
  *
  * | # | `tacticCount` | `userTurnCount` | 문면 |
  * |---|---|---|---|
- * | NS-1 | ≥ 1 | (무관) | `이번 훈련에서는 속지 않았습니다. 아래는 시도된 수법입니다.` (**무변경**) |
+ * | NS-1 | ≥ 1 | ≥ 1 · 부재 | NS-3과 같은 한 문장(2026-12-24 — 바로 아래가 수법 목록이 아니라 "이렇게 막아냈어요" 근거 카드다) |
  * | NS-2 | 0 | 0 | `이번 훈련에서는 속지 않았습니다. 상대의 말에 답하기 전에 대화를 마쳤습니다.` |
  * | NS-3 | 0 | ≥ 1 · 부재(필드 이전 리포트) | `이번 훈련에서는 속지 않았습니다.` |
  * - ⛔ TB 금지 문면(*"0가지"* · *"없습니다"*)을 쓰지 않는다 — 수법을 이름으로 못 찾은 것이지 없었다는 뜻이 아니다(D-78).
@@ -50,9 +50,8 @@ export const NOT_DECEIVED_HEAD = "이번 훈련에서는 속지 않았습니다.
 export const NOT_ANSWERED_SENTENCE = "상대의 말에 답하기 전에 대화를 마쳤습니다.";
 export function notDeceivedStatusText(tacticCount: number, userTurnCount: number | undefined): string {
   if (tacticCount >= 1 && userTurnCount === 0) return `${NOT_DECEIVED_HEAD} ${NOT_ANSWERED_SENTENCE} 아래는 시도된 수법입니다.`; // NS-0
-  if (tacticCount >= 1) return `${NOT_DECEIVED_HEAD} 아래는 시도된 수법입니다.`; // NS-1
   if (userTurnCount === 0) return `${NOT_DECEIVED_HEAD} ${NOT_ANSWERED_SENTENCE}`; // NS-2
-  return NOT_DECEIVED_HEAD; // NS-3
+  return NOT_DECEIVED_HEAD; // NS-1 · NS-3
 }
 
 /**
@@ -66,6 +65,8 @@ export function isUnansweredReport(wasDeceived: boolean, userTurnCount: number |
 export const UNANSWERED_HEADLINE = "답하기 전에 마쳤어요";
 export const UNANSWERED_SUMMARY_TITLE = "대화 전에 마침";
 export const UNANSWERED_SUMMARY_BODY = "상대의 말에 답하기 전에 훈련을 마쳤습니다. 수상한 연락은 이렇게 바로 끊어도 됩니다.";
+/** 메신저에만 머문 판(리포트 `channel`) — 끊을 전화가 없다. */
+export const UNANSWERED_SUMMARY_BODY_MESSENGER = "상대의 말에 답하기 전에 훈련을 마쳤습니다. 수상한 메시지에는 이렇게 답하지 않아도 됩니다.";
 /**
  * §129.8 · D-160 확장(에뮬 재점검 2026-10-24b N8) — 되짚어보기(UX-018)의 답 0 문면. 종전 일반 문구("오늘 시도된 수법을 다시 확인하고 … 어떻게 대응했는지" ·
  * "이번에 놓쳤을 수 있는 부분은 …")는 대화가 없는 세션에서 맞지 않는다. 판정은 리포트와 같은 `isUnansweredReport`.

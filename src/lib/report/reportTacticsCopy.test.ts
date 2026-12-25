@@ -12,6 +12,7 @@ import {
   isUnansweredReport,
   UNANSWERED_HEADLINE,
   UNANSWERED_SUMMARY_BODY,
+  UNANSWERED_SUMMARY_BODY_MESSENGER,
   UNANSWERED_SUMMARY_TITLE,
 } from "./reportTacticsCopy.ts";
 import { resolveMockScreenCopy } from "./mockScreenTimelineCopy.ts";
@@ -204,8 +205,8 @@ test("[소스] 페이지가 판정 함수를 호출한다(배선)", () => {
 });
 
 // ── §104 · UX D-145 — "속지 않음" 상태 줄 NS-1~NS-3(2026-10-22 라이브: 0턴 · 수법 0개에서 "아래는 시도된 수법입니다" ↔ TB-3 모순) ──
-test("[§104/NS] 속지 않음 상태 줄 — 수법이 있을 때만 '아래는 시도된 수법입니다'", () => {
-  const NS1 = "이번 훈련에서는 속지 않았습니다. 아래는 시도된 수법입니다.";
+test("[§104/NS] 속지 않음 상태 줄 — '아래는 시도된 수법입니다'는 답 0 ∧ 수법 있음(NS-0)에만", () => {
+  const NS1 = "이번 훈련에서는 속지 않았습니다."; // 2026-12-24 — 바로 아래가 근거 카드라 수법 문장을 뺐다
   const NS2 = "이번 훈련에서는 속지 않았습니다. 상대의 말에 답하기 전에 대화를 마쳤습니다.";
   const NS3 = "이번 훈련에서는 속지 않았습니다.";
   // NS-1 — 수법이 있고 답이 있었거나 필드 이전 리포트.
@@ -233,11 +234,15 @@ test("[§129.6 D-160] 속지 않음 ∧ 답 0일 때만 '답하기 전에 마쳤
   assert.equal(isUnansweredReport(true, 0), false, "답 없이 링크 화면에서 응낙한 메신저 세션은 속음 그대로");
   assert.equal(isUnansweredReport(false, 3), false);
   assert.equal(isUnansweredReport(false, undefined), false);
-  for (const text of [UNANSWERED_HEADLINE, UNANSWERED_SUMMARY_TITLE, UNANSWERED_SUMMARY_BODY]) {
+  for (const text of [UNANSWERED_HEADLINE, UNANSWERED_SUMMARY_TITLE, UNANSWERED_SUMMARY_BODY, UNANSWERED_SUMMARY_BODY_MESSENGER]) {
     assert.equal(/지켰|잘 대처|응하지 않/.test(text), false, text);
   }
+  assert.equal(/끊|전화/.test(UNANSWERED_SUMMARY_BODY_MESSENGER), false, "메신저 판에 통화 문구");
   const page = readFileSync("src/app/report/page.tsx", "utf8").replace(/\r\n/g, "\n");
   assert.match(page, /const unanswered = isUnansweredReport\(report\.wasDeceived, report\.userTurnCount\);/);
   assert.match(page, /\{unanswered \? UNANSWERED_HEADLINE : "끝까지 지켰어요"\}/);
-  assert.match(page, /\{unanswered \? UNANSWERED_SUMMARY_TITLE : "잘 대처함 · 요구에 응하지 않음"\}/);
+  // 2026-12-24 — 답 0이면 "대화 전에 마침" 줄, 아니면 "요구에 응하지 않음"을 첫 줄로 한 잘 대처함 목록(둘 중 하나만).
+  assert.match(page, /\{unanswered && \(\s*<GoodMomentRow\s*neutral\s*title=\{UNANSWERED_SUMMARY_TITLE\}/);
+  assert.match(page, /const defended = !report\.wasDeceived && !unanswered;/);
+  assert.match(page, /\.\.\.\(defended \? \[\{ title: REFUSED_TITLE,/);
 });

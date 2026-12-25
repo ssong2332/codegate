@@ -74,7 +74,7 @@ export default function CallExtraSheets(props: CallExtraSheetsProps) {
       ref={sheetRef}
       role={panel === "more" ? "menu" : "dialog"}
       aria-label={title ?? "더 보기"}
-      className={`absolute inset-x-0 bottom-0 px-5 pb-3 pt-4 shadow-xl backdrop-blur-xl ${
+      className={`call-sheet-enter absolute inset-x-0 bottom-0 px-5 pb-3 pt-4 shadow-xl backdrop-blur-xl ${
         props.variant === "ios" ? "rounded-[32px] border border-white/15" : "rounded-[28px]"
       }`}
       style={{ backgroundColor: tokens.sheetBg ?? tokens.bg, color: tokens.textPrimary }}

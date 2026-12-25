@@ -18,7 +18,11 @@ const play = read("src/app/session/play/page.tsx");
 test("[§130 D3] 키패드: 높이 상한 대신 남은 높이 · 아바타 · 여백 접기 · 대화 묶음은 영역 아래에 붙는다", () => {
   assert.ok(!play.includes("max-h-[56dvh]"), "키패드 영역 높이 상한(56dvh)이 되살아났다 — 412×915에서도 입력줄이 숨었다");
   assert.ok(play.includes("{callTokens.hasAvatar && !showTextInput && !avatarCrowded && ("), "키패드가 열려도 아바타가 자리를 차지한다");
-  assert.ok(play.includes('maxHeight: showTextInput ? "0px"'), "키패드가 열려도 위 여백이 남는다");
+  // UX D-172 — 문자 알림이 번호를 덮지 않을 만큼만 남긴다(번호 · 시간을 한 줄로 합쳐 그 높이를 번다).
+  assert.ok(play.includes("maxHeight: showTextInput ? keypadTopSlack"), "키패드가 열렸을 때 위 여백이 알림 자리만큼이 아니다");
+  assert.ok(play.includes('const keypadTopSlack = oneUi9 ? "0px" : bannerTokens.layout === "ios" ? "56px" : "80px";'));
+  assert.ok(play.includes('keypadHeader ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"'), "번호 · 시간이 두 줄이면 숫자판이 잘린다");
+  assert.ok(play.includes("fontSize: keypadHeader ? 26 : callTokens.numberSizePx"), "긴 번호(+86 …)가 시간과 두 줄로 갈라진다");
   assert.equal((play.match(/<div className="sticky bottom-0 pb-1 pt-1" style=\{keypadInputBackground\}>/g) ?? []).length, 2);
   // 입력칸이 제 글자 폭(size=20)만큼 버티면 360폭에서 전송 버튼이 오른쪽 여백을 넘는다(실측).
   assert.equal((play.match(/className="min-h-\[50px\] min-w-0 flex-1 rounded-full/g) ?? []).length, 2);
@@ -51,11 +55,19 @@ test("[§130 D5] 종료 화면 축소 기준 980px(펼친 모양 967px)", () => 
   assert.ok(!css.includes("@media (max-height: 860px)"));
 });
 
-test("[§130 D7 · D8] 난이도 시트 높이 상한 40dvh · 설명만 시트 안에서 스크롤 · 시작 버튼은 줄지 않는다", () => {
+test("[난이도 2026-12-24 · D-175] 긴 설명은 시작 칸 밖(세 칸 바로 아래) · 호칭을 고르기 전 시작 버튼은 무엇을 고를지 말하고 모양도 다르다", () => {
   const page = read("src/app/scenarios/difficulty/page.tsx");
-  assert.ok(page.includes('label="고른 난이도" className="max-h-[40dvh]"'));
-  assert.ok(page.includes('className="flex min-h-0 flex-col gap-1 overflow-y-auto px-[22px] pt-4"'));
-  assert.ok(page.includes('className="mt-3 shrink-0"'));
+  const bar = page.slice(page.indexOf("data-start-bar\n"), page.indexOf("</CtaPanel>"));
+  assert.ok(bar.length > 0 && !bar.includes("{description(selected)}"), "긴 설명이 시작 칸에 있으면 390×844에서 고급 칸을 가린다");
+  const detail = page.indexOf('data-difficulty-detail=""');
+  assert.ok(detail > page.indexOf("<fieldset data-difficulty-options") && detail < page.indexOf("{advancedNotice}\n"), "설명이 세 칸과 고급 고지 사이에 없다");
+  // 낭독 영역은 설명과 시작 버튼 글자를 읽는다.
+  assert.match(page, /`\$\{description\(selected\)\} 화면 아래.*\$\{startLabel\}/);
+  // 호칭 전: 글자가 바뀌고(색만으로 구분하지 않는다) 화살표가 사라진다 · 눌러서 안내를 볼 수 있게 disabled로 막지 않는다.
+  assert.match(page, /const familyAddressPending = Boolean\(familyAddressOptions\) && !familyAddress;/);
+  assert.match(bar, /familyAddressPending \? \(\s*<span className="text-\[19px\]">\{familyAddressPickLine\(familyAddressOptions!\)\}<\/span>/);
+  assert.match(bar, /familyAddressPending \? "[^"]*\[&_svg\]:hidden[^"]*" : ""/);
+  assert.ok(bar.includes('disabled={state === "starting" || state === "difficulty-fallback"}'));
 });
 
 test("[§130 D16] 동의 화면: 빈 칸 div 대신 mt-auto · 간격 24px · 글자 크기 무변경", () => {

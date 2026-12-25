@@ -7,11 +7,19 @@ import { readFileSync } from "node:fs";
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 
-test("[§113.1] 난이도 화면 — 호칭 칸이 있으면 그 칸을 기준으로 시트 위로 내린다 · 호칭을 골라도 다시 잰다", () => {
+test("[§113.1] 난이도 화면 — 호칭 칸은 아래에 붙은 시작 칸 안 · 시작 버튼 바로 위라 어디로 올려도 가려지지 않는다", () => {
   const src = read("src/app/scenarios/difficulty/page.tsx");
-  assert.match(src, /document\.querySelector<HTMLElement>\("\[data-family-address\]"\) \?\?\s*document\.querySelector<HTMLElement>\(`\[data-panel-key="\$\{selected\}"\]`\)/);
-  assert.match(src, /\}, \[selected, startError, familyAddress\]\);/);
-  assert.match(src, /<fieldset data-family-address /);
+  const bar = src.slice(src.indexOf("data-start-bar\n"), src.indexOf("</CtaPanel>"));
+  assert.match(bar, /^data-start-bar\s+className="sticky bottom-0 /);
+  const field = bar.indexOf("data-family-address");
+  assert.ok(field > 0 && field < bar.indexOf("<CtaPanel"), "호칭 칸이 시작 버튼 위에 없다");
+  assert.ok(!bar.includes("overflow-y-auto"), "시작 칸 안에서 스크롤되면 다시 가려진다");
+  // 페이지 스크롤은 설명까지 보이는 만큼 · 방금 고른 칸이 위로 밀려나지 않는 만큼만 · 누르기 전에는 움직이지 않는다.
+  assert.match(src, /if \(!pickedRef\.current\) return;/);
+  assert.match(src, /const panel = document\.querySelector<HTMLElement>\(`\[data-panel-key="\$\{selected\}"\]`\);/);
+  assert.match(src, /const detail = document\.querySelector<HTMLElement>\("\[data-difficulty-detail\]"\);/);
+  assert.match(src, /top: Math\.min\(overlap \+ 12, panel\.getBoundingClientRect\(\)\.top\)/);
+  assert.match(src, /\}, \[selected, startError\]\);/);
 });
 
 test("[§113.2] 대화방 사진 — 기기 사진(accept image/*) · objectURL만 · 서버엔 photo 사실만 · 화면을 떠나면 revoke · 안내 문구 0", () => {

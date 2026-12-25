@@ -25,6 +25,10 @@ export function familyAddressOptionsFor(scenarioId: string | null | undefined): 
 
 export const FAMILY_ADDRESS_LABEL = "사기범이 나를 부를 호칭";
 export const FAMILY_ADDRESS_REQUIRED_LINE = "사기범이 나를 부를 호칭을 골라 주세요.";
+/** 고르기 전 시작 버튼 글자 — 360px 한 줄(할머니 쪽이 가장 길다). 네 호칭 모두 받침이 없어 "를"로 끝난다. */
+export function familyAddressPickLine(options: readonly FamilyAddressTerm[]): string {
+  return `${options.join(" 또는 ")}를 골라 주세요`;
+}
 /** 서버 거부 사유(`details.reason`). */
 export const FAMILY_ADDRESS_INVALID_REASON = "family-address-invalid";
 export const FAMILY_ADDRESS_INVALID_LINE = "호칭을 다시 골라 주세요.";

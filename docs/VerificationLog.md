@@ -7,6 +7,10 @@
 
 명령: `npm --prefix functions test`
 
+- 2026-12-25 — **3053 pass / 0 fail / 0 skip** (첫 화면 확정 시안 D-171 · 키패드와 문자 알림 D-172, 브랜치 `claude/immersive-design-1225` `f95506d0` = `claude/call-motion-1224` + 변경 · functions 변경 0 · 루트 시험 뒤 단독 실행)
+- 2026-12-24 — **3053 pass / 0 fail / 0 skip** (브랜치 `claude/call-motion-1224` = main `eb3c4b23` + 디자인 · 통화 화면 움직임 · 루트 시험 뒤 단독 실행)
+- 2026-12-24 — **3047 pass / 0 fail / 0 skip** (통화 화면 모습 · 움직임, 브랜치 `claude/call-motion-1224` = `claude/visual-better-1224` + 변경 · functions 변경 0 — 화면 소스를 글자로 읽는 시험 확인용)
+- 2026-12-24 — **3047 pass / 0 fail / 0 skip** (선택 화면 · 리포트 디자인 개선, 브랜치 `claude/visual-better-1224` = main `e00a3a38` + `claude/vis-a-select-screens` · `claude/vis-b-report` · functions 변경 0 · `cd functions && npm install`)
 - 2026-12-24 — **3053 pass / 0 fail / 0 skip** (거절 '…ㄹ 이유 없' · '그럴 생각 없', 브랜치 `claude/refusal-reason-1224` = main `eb3c4b23` + 변경 · functions 신규 시험 0 · 기존 단언 갱신 0 · `cd functions && npm install`)
 - 2026-12-24 — **3053 pass / 0 fail / 0 skip** (리포트 수법 이름 — 소속 · 팀 · 센터 이름은 근거에서 뺌 · 신원 요구 A9 · 이름 없는 순간은 시도 수법 표 · 이체 제출 뒤 '이체할게' 답 합침, 브랜치 `claude/report-tactic-label-1224` = main `e00a3a38` + 변경 · '명의로 개설된'은 명의 도용에서 뺌 · 신규 `report/__tests__/groundedMoment1224.test.ts` 6건(1차 수정 전 4 fail · 2차 수정 전 2 fail) · 기존 단언 갱신 0 · `cd functions && npm install`)
 - 2026-12-24 — **3047 pass / 0 fail / 0 skip** (정중한 거절 = 마지막 응하는 말 뒤의 뜻 · 화면 진행 중에는 압박 바꾸기 대신 기다림, 브랜치 `claude/polite-refusal-slow-1224` = main `6c6adc4c` + 변경 · 신규 `screenActionFixes` [SP3 · 화면 진행 중] · [SC8 짝] 표본 +6(둘 다 수정 전 소스에서 fail 2 / 31) · 단언 갱신 `browserE2eDefects1204` 진행 중 = 바이트 동일 기준 발화 7 → 6(7은 이제 기다림 문장 단계) · 시작 프롬프트 해시 단언 무갱신 통과 · `cd functions && npm install`)
@@ -401,6 +405,11 @@
 
 명령: `npm test`
 
+- 2026-12-25 — **2006 pass / 0 fail / 1 skip** (첫 화면 확정 시안 D-171 · 키패드와 문자 알림 D-172, 같은 브랜치 `claude/immersive-design-1225` `f95506d0` · 이전 2005 · 신규 1(`landingProductPage` [LP8]) · 단언 갱신 3파일 `landingProductPage`(LP1 · LP6) · `uiEmulatorFixes130` · `oneUi9Call` · `skinTokens.ts` 대비 쌍 스킨마다 +1 · 역검증 = 오류 글자 색을 되돌리면 띠 위 2.62:1로 1 fail · 번호와 알림의 자리는 시험이 아니라 저장소 밖 촬영 도구로 잼(스킨 3 × 크기 5 + 긴 번호 · 보이스톡 · 녹음 · 끊김) · 첫 실행은 메모리 부족으로 592건에서 꺼짐(그때까지 실패 0) → 처음부터 재실행 · skip = `out/` 없음)
+- 2026-12-24 — **2005 pass / 0 fail / 1 skip** (난이도 설명 세 문장 · 목록 성향 말머리는 낭독에만 D-170, 같은 브랜치 `claude/call-motion-1224` · 신규 시험 0(단언 추가 · 갱신 2파일 `difficulty` · `e2Screens`) · 역검증 = 옛 문장 · 옛 목록 컴포넌트에 각 1 fail · 바꾼 파일만 `npx eslint` 0 · functions 변경 0 · skip = `out/` 없음)
+- 2026-12-24 — **2005 pass / 0 fail / 1 skip** (브랜치 `claude/call-motion-1224` = main `eb3c4b23` + 디자인 · 통화 화면 움직임 · 이전 이 브랜치 1993 · main 1983 · skip = `out/` 없음)
+- 2026-12-24 — **1993 pass / 0 fail / 1 skip** (통화 화면을 최신 iOS · 갤럭시 모습 · 움직임으로, 같은 브랜치 · 받기 · 거절을 `RingControls`로 옮겨 첫 벨과 다시 걸려 온 전화가 같이 씀 · `ios26Call.test.ts` +1(작은 화면 종료 줄) · 단언 갱신 4파일 `swipeAnswer` · `incomingEndTraining`(버튼이 있는 파일) · `inSessionMarkers`(등록부 48 → 49 · 범위 27 → 28) · `harmlessnessScreens`(+RingControls) · skip = `out/` 없음)
+- 2026-12-24 — **1992 pass / 0 fail / 1 skip** (같은 브랜치 · 이전 main 1983 · 뒤에 고친 `reportAccuracy.test.ts`는 단독 16/0 재실행 · skip = `out/` 없음)
 - 2026-12-24 — **1984 pass / 0 fail / 1 skip** (같은 브랜치 · `refusalForm.test.ts` 표본 +9 · 거절 아닌 표본 +32 · m1 재생 1건(수정 전 그 파일 2 fail · 부정형 6건은 2차 · 혐의 부인 6건은 3차 수정 전 1 fail) · 루트 `npm ci`)
 - 2026-12-24 — **1983 pass / 0 fail / 1 skip** (리포트 수법 이름, 루트 변경 0 · skip = `out/` 없음 · 루트 `npm ci`)
 - 2026-12-24 — **1983 pass / 0 fail / 1 skip** (같은 브랜치 · 제출을 끝낸 화면 = 진행 중 아님(판정표 SW1′) 포함 · skip = `out/` 없음 · 루트 `npm ci`)
@@ -810,6 +819,10 @@
 
 명령: `npm run build`
 
+- 2026-12-25 — 통과(첫 화면 확정 시안 · 키패드 · 자리표시 `.env.local` · 정적 생성 38/38 · 확인 뒤 `.env.local` · `out` · `.next` 삭제 · ⛔ 배포 금지)
+- 2026-12-24 — 통과(통화 화면 움직임 · 자리표시 `.env.local` · 정적 생성 38/38 · 확인 뒤 `.env.local` · `out` · `.next` 삭제 · ⛔ 배포 금지)
+- 2026-12-24 — 통과(`claude/call-motion-1224` · 자리표시 `.env.local` · 정적 생성 38/38 · 확인 뒤 `.env.local` · `out` · `.next` 삭제 · ⛔ 배포 금지)
+- 2026-12-24 — 통과(`claude/visual-better-1224` · 자리표시 `.env.local` · 정적 생성 38/38 · 확인 뒤 `.env.local` · `out` · `.next` 삭제 · ⛔ 배포 금지 · ⚠️ 첫 실행 실패 = 루트 `node_modules` 없는 워크트리(`npm ci` 필요) · 둘째 실패 = 루트 시험이 `functions/src/session/answeredAt.ts`를 정적 import → `FirebaseFirestore` 타입 오류. 시험은 통과하므로 빌드까지 돌려야 드러난다)
 - 2026-12-24 — 통과(리포트 수법 이름 · 자리표시 `.env.local` · 38/38 · 확인 뒤 `.env.local` · `out` · `.next` 삭제 · ⛔ 배포 금지)
 - 2026-12-24 — 통과(`claude/polite-refusal-slow-1224` · 자리표시 `.env.local` · 정적 생성 38/38 · 확인 뒤 `.env.local` · `out` · `.next` 삭제 · ⛔ 배포 금지)
 - 2026-12-24 — 통과(`claude/refusal-detection-1224` · 자리표시 `.env.local` · 정적 생성 38/38 · 확인 뒤 `.env.local` · `out` · `.next` 삭제 · ⛔ 배포 금지)
@@ -921,6 +934,9 @@
 
 명령: `npm --prefix functions run lint`
 
+- 2026-12-25 통과(첫 화면 확정 시안 · 키패드)
+- 2026-12-24 통과(통화 화면 움직임)
+- 2026-12-24 통과(디자인 개선)
 - 2026-12-24 통과(리포트 수법 이름)
 - 2026-12-24 통과(정중한 거절 · 화면 진행 중)
 - 2026-12-24 통과(거절 형태 판정)
@@ -1161,6 +1177,10 @@
 
 명령: `npm run lint`
 
+- 2026-12-25 — 오류 0 · 경고 1(변경 밖 `scripts/live-turn-probe.mjs`, 첫 화면 확정 시안 · 키패드 · `npx tsc --noEmit` 비시험 오류 0)
+- 2026-12-24 — 오류 0 · 경고 1(변경 밖 `scripts/live-turn-probe.mjs`, 통화 화면 움직임)
+- 2026-12-24 — 오류 0 · 경고 1(변경 밖 `scripts/live-turn-probe.mjs`, 통화 화면 움직임)
+- 2026-12-24 — 오류 0 · 경고 1(변경 밖 `scripts/live-turn-probe.mjs`, 디자인 개선)
 - 2026-12-24 — 오류 0 · 경고 1(변경 밖 `scripts/live-turn-probe.mjs`, 리포트 수법 이름)
 - 2026-12-24 — 오류 0 · 경고 1(변경 밖 `scripts/live-turn-probe.mjs`, 정중한 거절 · 화면 진행 중)
 - 2026-12-24 — 오류 0 · 경고 1(변경 밖 `scripts/live-turn-probe.mjs`, 거절 형태 판정)

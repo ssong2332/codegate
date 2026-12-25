@@ -55,3 +55,16 @@ test("[One UI 9] 배선 — 통화 셸이 oneui9일 때만 새 버튼 묶음 · 
   // 2026-10-27 — 장식이던 버튼에 대략적인 기능이 붙었다(`callExtras.test.ts`가 판정표를 고정한다).
   assert.ok(!/samsung|galaxy|갤럭시|삼성/i.test(controls.replace(/\/\/.*$/gm, "")), "상표 표기 0");
 });
+
+// 2026-12-24 — 통화 중 문자 알림(위에서 103px까지)이 번호를 덮었다. 번호를 갤럭시 S26 수신 화면 자리(폰 상태 줄을 뺀 14.3%)로 내렸다.
+test("[2026-12-24] 번호 자리 — 벨 · 통화 중 · 다시 걸려 온 전화의 상태 줄이 같은 높이 · 같은 간격, 알림 본문은 번호가 위에 있는 화면에서만 한 줄", () => {
+  const play = readFileSync("src/app/session/play/page.tsx", "utf8");
+  const legs = readFileSync("src/components/CallLegScreens.tsx", "utf8");
+  assert.ok(play.includes('oneUi9 ? "call-fade-in order-first mb-11 min-h-[30px] text-[17px]"'), "벨 · 연결 중 상태 줄");
+  assert.ok(play.includes('order-first ${recordingStartedAt !== null ? "mb-1" : "mb-11"} inline-flex min-h-[30px]'), "통화 중 시간 줄");
+  assert.ok(legs.includes('<p className="mb-11 min-h-[30px] text-[17px]" role="status">'), "다시 걸려 온 전화 상태 줄");
+  // 녹음 줄(위 4px · 글 22.5px)이 끼어도 번호가 0.5px 안에서 그대로다: 4 + 22.5 + 18 ≈ 44(mb-11).
+  assert.ok(play.includes('oneUi9 ? "order-first mb-[18px]" : "mt-1"'), "녹음 줄");
+  assert.ok(play.includes('const bannerBodyClass = callExtras || showTextInput ? "truncate tracking-tight" : "line-clamp-2";'), "기본 · 보이스톡은 키패드가 열렸을 때만 한 줄");
+  assert.equal(play.split("${bannerBodyClass} text-[15px] leading-snug").length - 1, 2, "iOS형 · One UI형 알림 모두");
+});

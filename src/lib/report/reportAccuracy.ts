@@ -21,6 +21,10 @@
 // | H1 | `participantHangup` 있음(사용자 결정 2026-11-07 "방어로 집계" — 먼저 끊었고 그 전에 속은 순간 없음) | "잘 대처함 · 먼저 전화를 끊음" |
 // | Q1 | `screenHeld` 있음(사용자 결정 2026-11-07 "잘 대처함 칸 추가" — 거래 화면 확인 질문에 사실대로 답해 보류 · 서버 `report/screenHeld.ts`) | "잘 대처함 · 확인 질문에 사실대로 답함" |
 // | Q2 | `screenHeld` 모양이 다름(시각 문자열이 "N초 시점"이 아님 · 객체 아님) | 칸 0 |
+// | A1 | 서버가 준 시각(`noticedScam` · `premiseNoticed`)과 같은 초에 있는 참가자 줄이 **정확히 하나** | 그 줄 = "내가 한 답"(+ 같은 통화 · 대화방 안에서 바로 앞 상대의 말) |
+// | A2 | 같은 초에 참가자 줄이 0개 · 2개 이상 · 빈 글 · 시각 꼴이 다름 · 대화 읽기 실패 | 인용 0 — 어떤 답이 잘한 답인지 화면이 고르지 않는다 |
+// | D1 | 속은 순간의 `turnIndex`가 참가자 글 줄 **하나**를 가리킨다(서버가 판정한 그 줄의 번호 — 시각은 초 단위라 같은 초의 두 줄을 못 가른다) | 그 줄 = "내가 한 답"(+ A1과 같은 바로 앞 상대의 말) · 가림 표지는 쉬운 말로 |
+// | D2 | 화면 제출 순간(`landingId` · 옛 리포트는 번호가 링크를 실은 상대 줄) · 사진 턴 · 진짜 금융회사 통화(서버가 그 통화 마지막 말에 걸어 둔 자리) · 빈 글 · 번호 0개 · 2개 | 인용 0 — 대처법 문장은 그대로 |
 
 function parseSeconds(timeLabel: string | null | undefined): number | null {
   const m = typeof timeLabel === "string" ? timeLabel.trim().match(/^(\d+)초 시점$/) : null;
@@ -154,10 +158,10 @@ export function readNoticedScam(raw: unknown): NoticedScamView | null {
 
 export const NOTICED_SCAM_TITLE = "잘 대처함 · 사기임을 알아챔";
 
-/** N2 — 문장 + 조언(알아챘으면 대화를 이어 가지 말고 끊기 — `fake_info` 조언과 같은 축). */
-export function noticedScamText(momentLabel: string | null): string {
+/** N2 — 문장 + 조언(알아챘으면 대화를 이어 가지 말고 끊기 — `fake_info` 조언과 같은 축). 메신저에만 머문 판(리포트 `channel`)은 끊을 전화가 없다. */
+export function noticedScamText(momentLabel: string | null, messenger = false): string {
   const when = momentLabel ? `${momentLabel}에 ` : "";
-  return `${when}상대가 사기범이라는 것을 알아채고 요구에 응하지 않았습니다. 다만 알아챈 뒤에도 대화를 이어 가면 설득당하기 쉬우니, 알아챈 순간 바로 전화를 끊는 것이 가장 안전합니다.`;
+  return `${when}상대가 사기범이라는 것을 알아채고 요구에 응하지 않았습니다. 다만 알아챈 뒤에도 대화를 이어 가면 설득당하기 쉬우니, 알아챈 순간 바로 ${messenger ? "대화를 멈추는" : "전화를 끊는"} 것이 가장 안전합니다.`;
 }
 
 // 2026-12-06 P5(참가자 상황 반영 판정표 PR3) — 속은 순간 없이 이야기의 전제(미성년 · 통장 없음)를 짚음(서버 `premiseNoticed` · `functions/src/report/participantContextLessons.ts`).
@@ -178,4 +182,69 @@ export const SCREEN_HELD_TITLE = "잘 대처함 · 확인 질문에 사실대로
 export function screenHeldText(momentLabel: string | null): string {
   const when = momentLabel ? `${momentLabel}에 ` : "";
   return `${when}거래 전 확인 질문에 수사기관 · 금융기관의 요구를 받았다고 사실대로 답해 거래가 보류됐습니다. 수사기관 · 금융기관은 전화로 금 구매나 현금 인출을 요구하지 않습니다.`;
+}
+
+/** 잘 대처함 · 요구에 응하지 않음(`wasDeceived` = false ∧ 답 있음) — 요약 카드의 첫 줄. */
+export const REFUSED_TITLE = "잘 대처함 · 요구에 응하지 않음";
+
+export function refusedText(tacticCount: number): string {
+  return tacticCount >= 1
+    ? `상대가 시도한 수법 ${tacticCount}가지에 한 번도 응하지 않았습니다.`
+    : "이번 훈련에서는 상대의 요구에 응하지 않았습니다.";
+}
+
+type SessionTimes = {
+  channel?: string;
+  channelHistory?: readonly { from?: string; to?: string }[];
+  createdAt: { toMillis(): number };
+  answeredAt?: { toMillis(): number };
+};
+
+/** 서버 `session/answeredAt.ts` 표 A의 사본(일치는 시험이 서버 모듈로 대조) — 리포트 "N초 시점"의 0초. */
+export function reportTimeBaseMs(session: SessionTimes): number {
+  const viaMessenger = (session.channelHistory ?? []).some((e) => e.from === "messenger" || e.to === "messenger");
+  const voiceOrigin = (session.channel ?? "voice") === "voice" && !viaMessenger;
+  return (voiceOrigin && session.answeredAt ? session.answeredAt : session.createdAt).toMillis();
+}
+
+export type AnswerLine = { role: "scammer" | "user"; text: string; atMs: number; messenger: boolean; legIndex: number };
+export type AnswerExchange = { answer: string; messenger: boolean; prompt?: string };
+
+/** 통화 답 인용 아래 — 통화 기록은 음성을 글로 옮긴 것이라 말한 그대로가 아닐 수 있다. */
+export const VOICE_QUOTE_NOTE = "통화에서 한 말은 글로 옮기면서 조금 달라질 수 있어요.";
+
+/** A1 · A2 — 서버가 준 시각의 참가자 답(대사는 순서대로 · 낭독되지 않은 줄은 호출부가 뺀다). */
+export function answerAt(timeLabel: string | undefined, lines: readonly AnswerLine[], baseMs: number): AnswerExchange | null {
+  const seconds = parseSeconds(timeLabel);
+  if (seconds === null) return null;
+  const hits = lines.flatMap((l, i) =>
+    l.role === "user" && Math.max(0, Math.round((l.atMs - baseMs) / 1000)) === seconds ? [i] : [],
+  );
+  return hits.length === 1 ? exchangeOf(lines, hits[0]) : null;
+}
+
+function exchangeOf(lines: readonly AnswerLine[], index: number): AnswerExchange | null {
+  const { text: answer, messenger, legIndex } = lines[index];
+  if (answer.trim() === "") return null;
+  // 통화가 여러 개이거나 메신저에서 통화로 넘어온 판 — 앞 통화 · 대화방의 마지막 말은 이 답이 받은 말이 아니다.
+  const prompt = lines
+    .slice(0, index)
+    .filter((l) => l.role === "scammer" && l.text.trim() !== "" && l.messenger === messenger && l.legIndex === legIndex)
+    .pop()?.text;
+  return { answer, messenger, ...(prompt === undefined ? {} : { prompt }) };
+}
+
+/** D1 · D2 — 속은 순간에 참가자가 한 답. `callLegs` = 리포트의 통화별 발신 표시(`readReplayCallLegs`). */
+export function deceivedExchange(
+  moment: { turnIndex: number; landingId?: string } | undefined,
+  lines: readonly (AnswerLine & { turnIndex: number; photo: boolean })[],
+  callLegs: readonly { genuine?: true }[] | null,
+): AnswerExchange | null {
+  const hits = lines.flatMap((l, i) => (l.turnIndex === moment?.turnIndex ? [i] : []));
+  if (hits.length !== 1 || moment?.landingId) return null;
+  const line = lines[hits[0]];
+  if (line.role !== "user" || line.photo || callLegs?.[line.legIndex]?.genuine) return null;
+  const exchange = exchangeOf(lines, hits[0]);
+  // 서버는 8자리 생년월일도 "[계좌]"로 가린다(`maskPII`) — 무슨 번호였는지는 말하지 않는다.
+  return exchange && { ...exchange, answer: exchange.answer.replace(/\[이메일\]/g, "(가린 이메일)").replace(/\[(?:주민번호|전화|계좌|비밀번호)\]/g, "(가린 번호)") };
 }

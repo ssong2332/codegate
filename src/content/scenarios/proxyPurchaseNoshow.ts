@@ -16,7 +16,7 @@ export const proxyPurchaseNoshowScenario: ScenarioDoc = {
   title: "공무원 단체 주문 전화",
   fraudType: "시청 공무원 사칭(단체 주문 · 납품 문의)",
   estimatedDuration: "약 3~5분",
-  difficulty: "큰 주문 기회처럼 다가와 의심이 풀리기 쉽습니다",
+  difficulty: "큰 주문이라 속기 쉽습니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "010-0526-3817",

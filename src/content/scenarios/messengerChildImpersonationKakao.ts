@@ -16,7 +16,7 @@ export const messengerChildImpersonationKakaoScenario: ScenarioDoc = {
   title: "자녀 사칭 급전 요청(카카오톡)",
   fraudType: "자녀 사칭(카카오톡)",
   estimatedDuration: "약 5~8분",
-  difficulty: "가족 걱정을 건드리고, 폰이 고장 났다며 채팅으로 송금을 재촉합니다",
+  difficulty: "자녀인 척 송금을 재촉합니다",
   deepvoiceLines,
   callerLabel: "010-0471-2298",
   channel: "messenger",
