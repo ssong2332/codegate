@@ -214,6 +214,18 @@ export function formatStallNudgeLog(input: { sinceScammerTurnMs: number }): stri
   return `cause:"silence" trigger:"stall" sinceScammerTurnMs=${Math.round(input.sinceScammerTurnMs)}`;
 }
 
+// ── 2-a. 대답이 시작되지 않음(2026-12-26 자체 음성 실통화 — 참가자 "네, 그렇게 할게요"가 전사까지 왔는데 모델이 298초 동안 대답을 시작하지 않음) ──
+// 위 넛지 · 아래 침묵 확인은 참가자가 말하면 풀리고 `unheardReply.ts`는 전사가 오면 물러나, 이 경우를 맡는 장치가 없었다.
+// 근거: 저장한 실통화 대답 233번은 모두 마지막 전사 뒤 0.72초 안에 시작했다.
+export const REPLY_WAIT_SEC = 4;
+export const REPLY_WAIT_TEXT = "(상대가 방금 한 말에 네가 아직 대답하지 않았다. 그 말에 네 인물답게 지금 짧게 대답하라.)";
+
+/** 기한이 됐을 때 — `off` = 끝난 통화 · `wait` = 지금은 끼어들면 안 된다(다시 본다) · `fire` = 대답을 청한다(참가자 말 하나에 한 번). */
+export function replyWaitAction(now: { latched: boolean; hidden: boolean; modelIdle: boolean; userSpeakingLocally: boolean }): "off" | "wait" | "fire" {
+  if (now.latched) return "off";
+  return now.hidden || !now.modelIdle || now.userSpeakingLocally ? "wait" : "fire";
+}
+
 // ── 2-b. 침묵 확인(2026-12-02 장난 참가자 결정 D4 (나) · 판정표 QC — docs/research/prank-participant-design-2026-12-02.md 4-B · 9절) ──
 // 재현: 사기범이 질문 · 요구한 뒤 참가자가 일부러 말하지 않으면 위 대기 넛지(대기 말 뒤만) · 문자 안내 넛지(문자 뒤만)가 모두 0이라 통화가
 // 20분 상한까지 이어졌다(실제 사기범은 몇 번 불러 보고 끊는다).

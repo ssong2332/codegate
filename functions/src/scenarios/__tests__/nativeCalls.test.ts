@@ -48,10 +48,10 @@ test("[NC3 앱이 부르는 이름] 통화 중 앱 지시가 쓰는 문자 · �
   }
 });
 
-test("[NC4 글] 따옴표 예문 · 긴 숫자 · 빈칸 0 · 길이 상한", () => {
+test("[NC4 글] 따옴표 예문 · 긴 숫자 · 빈칸 · 앱 알림(모델이 입 밖에 냈다 — 2026-12-26 실통화 5곳) 0 · 길이 상한", () => {
   for (const { key, call } of CALLS) {
-    assert.ok(!/["“”‘’']/.test(call.instruction), `${key} 따옴표`);
-    assert.ok(!/\d{3,}|undefined|\$\{|○/.test(call.instruction.replace("980만 원", "")), `${key} 숫자 · 빈칸`);
+    assert.ok(!/["“”‘’']|앱 알림/.test(call.instruction), `${key} 따옴표 · 앱 알림`);
+    assert.ok(!/\d{3,}|undefined|\$\{|○/.test(call.instruction), `${key} 숫자 · 빈칸`);
     assert.ok([...call.instruction].length <= 6500, `${key} ${[...call.instruction].length}자`);
   }
 });

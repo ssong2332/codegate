@@ -142,6 +142,21 @@ test("[실통화 2026-12-25] 비밀 당부로 마무리한 목적 달성 끊기 
   assert.equal(h.ends(), 1);
 });
 
+test("[실통화 2026-12-26] 첫 이음매를 통과시켜도 끊기로 한 대답의 뒤 이음매를 계속 본다 — 같은 당부 두 번 0", () => {
+  const goal: SeamTool = { tool: "end_call", status: "accepted", reason: "goal" };
+  const cash = harness();
+  cash.handle(out("예약이 확인되었습니다."));
+  cash.gate.arm([goal]);
+  for (const t of ["이후 절차는", " 담당 직원이 따로 연락해 안내해 드릴 겁니다.", " 보안이 중요하니 절대 외부에 알리지 마십시오.", "보안이 ", "중요하니 절대 외부에 알리지 마십시오."]) cash.handle(out(t));
+  assert.equal(cash.text(), "예약이 확인되었습니다. 이후 절차는 담당 직원이 따로 연락해 안내해 드릴 겁니다. 보안이 중요하니 절대 외부에 알리지 마십시오.");
+
+  const loan = harness();
+  loan.handle(out("이체 완료 알림 확인했습니다."));
+  loan.gate.arm([goal]);
+  for (const t of ["확인이", " 끝나는 대로 대출도 정상 정리될 겁니다.", " 이 모든 과정은 철저히 비밀로 유지하셔야 합니다.\n", "다른 ", "사람에게 절대 알리지 마십시오."]) loan.handle(out(t));
+  assert.equal(loan.text().trimEnd(), "이체 완료 알림 확인했습니다. 확인이 끝나는 대로 대출도 정상 정리될 겁니다. 이 모든 과정은 철저히 비밀로 유지하셔야 합니다.");
+});
+
 test("[줄바꿈] 문자가 가지 않은 응답 뒤면 줄바꿈 뒤 둘째 말도 자른다(2026-12-25 환급 실통화) · 도착 뒤에는 그 말이 유일한 안내일 수 있어 둔다(t2 74초)", () => {
   const say = (status: string, ...rest: Msg[]) => {
     const h = harness();

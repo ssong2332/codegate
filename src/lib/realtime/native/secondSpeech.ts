@@ -201,12 +201,13 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     // 줄바꿈은 문자가 가지 않은 응답 뒤에서만 둘째 말로 본다 — 도착 뒤에는 그 말이 유일한 문자 안내일 수 있다(t2 74초 · 같은 모양의 2026-12-25 환급 실통화는 too_early).
     const goalAccepted = (t: SeamTool) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? "");
     const brokeUnsent = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && SMS_NOT_SENT.includes(t.status ?? "")) : undefined;
-    if (chunk && armed.length > 0 && (brokeUnsent || isSeam(reply, chunk))) {
-      // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
-      const goal = armed.filter(goalAccepted);
+    // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
+    const goal = armed.filter(goalAccepted);
+    if (chunk && armed.length > 0 && (brokeUnsent || isSeam(reply, chunk) || (goal.length > 0 && isLineBreak(reply, chunk)))) {
       const cut = brokeUnsent ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
       log(`cause:"second_speech" tool:"${(cut ?? armed[armed.length - 1]).tool}" action:"${cut ? "cut" : "pass"}"${cut ? ` count:${++cuts}` : ""}`);
-      armed = [];
+      // 통과시켜도 끊기로 한 대답은 끝까지 본다 — 두 번째 이음매에서 같은 당부를 되풀이했다(2026-12-26 실통화 2판).
+      armed = cut ? [] : goal;
       if (cut) {
         phase = "dropping";
         expecting = false;

@@ -127,6 +127,8 @@ import {
   excuseAskedVerify,
   scammerSaidBefore,
   EXHAUSTED_DECLARATION,
+  REPLY_WAIT_SEC,
+  REPLY_WAIT_TEXT,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
   decideLiveRepeatBreak,
@@ -138,6 +140,7 @@ import {
   quietParticipantSilent,
   rearmQuietAfterBlockedGiveUp,
   rearmsQuietAfterGiveUpBlock,
+  replyWaitAction,
   stepQuietCheck,
   stepStallNudge,
 } from "./stallRecovery";
@@ -1564,6 +1567,29 @@ export default function GeminiVoiceSession({
       }
       if (quietCheckState.armedAt !== null) armQuietCheckTimer(SILENCE_NUDGE_RECHECK_MS);
     };
+    // 2026-12-26 — 참가자 말이 전사까지 왔는데 모델이 대답을 시작하지 않으면 한 번 청한다(자체 음성만 · `stallRecovery.ts` 2-a).
+    let replyWaitTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearReplyWaitTimer = () => {
+      if (replyWaitTimer) clearTimeout(replyWaitTimer);
+      replyWaitTimer = null;
+    };
+    const armReplyWaitTimer = (delayMs: number) => {
+      clearReplyWaitTimer();
+      replyWaitTimer = setTimeout(() => {
+        replyWaitTimer = null;
+        if (cancelled) return;
+        const action = replyWaitAction({
+          latched: handlersRef.current.isHangupLatched(),
+          hidden: typeof document !== "undefined" && document.visibilityState === "hidden",
+          modelIdle: !clientTurnState.modelTurnActive && clientTurnState.awaitingSince === null && !clientTurnState.toolPending && !agentSpeaking,
+          userSpeakingLocally: userSpeechDebounceState.speaking,
+        });
+        if (action === "wait") armReplyWaitTimer(SILENCE_NUDGE_RECHECK_MS);
+        if (action !== "fire") return;
+        console.info(LIVE_TURN_LOG_PREFIX, 'cause:"silence" trigger:"no_reply"');
+        dispatchClientTurn({ type: "request", turn: { kind: "silence", text: REPLY_WAIT_TEXT }, nowMs: performance.now() });
+      }, delayMs);
+    };
     let stallNudgeState = INITIAL_STALL_NUDGE_STATE;
     let stallNudgeTimer: ReturnType<typeof setTimeout> | null = null;
     const clearStallNudgeTimer = () => {
@@ -1986,6 +2012,7 @@ export default function GeminiVoiceSession({
       clearHangupTimers();
       if (speakingTimer) clearTimeout(speakingTimer);
       if (clientTurnTick) clearTimeout(clientTurnTick);
+      clearReplyWaitTimer();
       clearStallNudgeTimer();
       clearQuietCheckTimer();
       clearSilenceNudgeTimer();
@@ -2165,6 +2192,7 @@ export default function GeminiVoiceSession({
               lastLoudAt: userSpeechDebounceState.lastLoudAt,
             });
             // reviewer M2 — 도구 결과를 기다리는 동안 보류 큐가 텍스트 턴을 내보내지 않게 한다.
+            clearReplyWaitTimer();
             dispatchClientTurn({ type: "toolCall", nowMs: performance.now() });
             // §140 — 이 호출을 받은 연결 세대. 응답을 기다리는 사이 조용히 다시 연결됐으면 새 연결에 옛 호출 id를 보내지 않는다
             // (서버는 도구 실행 중 이어받기 핸들을 주지 않는다 — 되살아난 대화에는 이 호출이 없다 · SDK `resumable` 주석).
@@ -2278,6 +2306,7 @@ export default function GeminiVoiceSession({
           }
           // §82.4.2(G543) — 참가자가 말하기 시작했다 = 침묵 넛지 취소.
           if (sc.inputTranscription.text.trim()) noteUserSpeechForNudge();
+          if (nativeVoice && sc.inputTranscription.text.trim() && !clientTurnState.modelTurnActive) armReplyWaitTimer(REPLY_WAIT_SEC * 1000);
           // 2026-12-21 (가) — 장난 · 거절 연속을 말하는 중에 미리 판정해 그 발화에 대한 대답부터 지시가 닿게 한다.
           if (sc.inputTranscription.text.trim()) noteParticipantSpeechForRepeatBreak();
         }
@@ -2441,6 +2470,7 @@ export default function GeminiVoiceSession({
             audioMs: buffer.duration * 1000,
             lastLoudAt: userSpeechDebounceState.lastLoudAt,
           });
+          clearReplyWaitTimer();
           dispatchClientTurn({ type: "modelAudio", nowMs });
           if (unheardFiredAt !== null) unheardReplyStarted = true; // 판정표 UL4
         }

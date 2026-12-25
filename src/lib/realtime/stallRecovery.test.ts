@@ -7,6 +7,9 @@ import { readFileSync } from "node:fs";
 import {
   INITIAL_CONFIRM_RESULT_INJECTION_STATE,
   INITIAL_STALL_NUDGE_STATE,
+  REPLY_WAIT_SEC,
+  REPLY_WAIT_TEXT,
+  replyWaitAction,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
   VERIFY_RECONNECT_FAILED_TEXT,
@@ -1302,4 +1305,17 @@ test("[시킨 확인 · 두 경로] 턴 경계와 첫 신호 가로채기가 같
   const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
   assert.ok(page.includes('return character ? characterUserTexts(turns) : turns.filter((turn) => turn.role === "user").map((turn) => turn.text);'), "요청 표식 · 인물 없으면 원문");
   assert.ok(page.includes("callLegUserTextsRef.current(legIndex, undefined, true)"), "재연결 시드");
+});
+
+test("[대답이 시작되지 않음 · 2026-12-26] 유휴면 청하고 · 바쁘면 다시 보고 · 끝난 통화면 0 · 자체 음성만 · 모델 내용이 오면 푼다", () => {
+  const idle = { latched: false, hidden: false, modelIdle: true, userSpeakingLocally: false };
+  assert.equal(replyWaitAction(idle), "fire");
+  for (const busy of [{ hidden: true }, { modelIdle: false }, { userSpeakingLocally: true }]) assert.equal(replyWaitAction({ ...idle, ...busy }), "wait");
+  assert.equal(replyWaitAction({ ...idle, latched: true, modelIdle: false }), "off");
+  assert.ok(REPLY_WAIT_SEC >= 2, "실통화에서 가장 늦은 시작 0.72초보다 넉넉히");
+  assert.ok(!/[0-9"'“”]|끊|종료/.test(REPLY_WAIT_TEXT));
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("if (nativeVoice && sc.inputTranscription.text.trim() && !clientTurnState.modelTurnActive) armReplyWaitTimer(REPLY_WAIT_SEC * 1000);"));
+  assert.match(src, /clearReplyWaitTimer\(\);\s*dispatchClientTurn\(\{ type: "modelAudio"/);
+  assert.match(src, /clearReplyWaitTimer\(\);\s*dispatchClientTurn\(\{ type: "toolCall"/);
 });

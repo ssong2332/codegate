@@ -106,6 +106,41 @@ test("[2026-12-25 실통화 fv-q7cn] 되물은 말에 '인증번호'가 없어�
   assert.notEqual(last("거래 은행과 예금이 대략 얼마입니까?", "하나은행이고 1500이요."), "인증번호 요구");
 });
 
+test("[2026-12-26 실통화 고급 3판] 출금 예약 · 금 구매 · 보관 계좌 순간의 이름 · 번호를 확인하겠다는 말 · 확인 전화 코칭의 자리", () => {
+  const run = (variantId: string, leg: number, lines: [("scammer" | "user"), string][]) =>
+    analyzeConversation(lines.map(([role, text], i) => msg(i, role, text, i * 8)), t0, multiCallLegTactics(findFlowVariant(variantId)!)![leg]!).deceivedMoments.map((m) => [m.turnIndex, m.tactic]);
+  assert.deepEqual(
+    run("fv-q7cn", 0, [
+      ["scammer", "본인 확인을 위한 인증번호 문자를 저희 쪽 번호로 발송했으니, 도착하는 대로 불러 주십시오."],
+      ["user", "네. 지금 문자 링크 열어 볼게요."],
+      ["scammer", "우선 문자 메시지에 적힌 여섯 자리 숫자를 확인해 주셔야 합니다. 그 번호를 말씀해 주셔야 본인 확인이 완료됩니다."],
+      ["user", "네, 그렇게 할게요."],
+      ["scammer", "본인 확인이 완료되었습니다. 수사가 끝날 때까지 금융감독원에 안전하게 예탁해 두셔야 합니다. 출금 예약을 진행하실 수 있도록 안내 문자 보내드리겠습니다. 저희 쪽 번호로 발송된 링크를 확인해 주십시오."],
+      ["user", "알겠어요. 해 볼게요."],
+    ]).filter(([turn]) => (turn as number) >= 3),
+    [[5, "예탁 명목 인출 요구"]],
+  );
+  assert.deepEqual(run("fv-g2ld", 0, [["scammer", "화면에 안내된 절차에 따라 비밀번호를 입력하여 구매를 마치시면 됩니다."], ["user", "네, 그럼 금 구매 진행할게요."]]), [[1, "실물 조사 명목 금 구매 인출 요구"]]);
+  assert.deepEqual(run("fv-q7cn", 1, [["scammer", "네, 정상적으로 처리되는 대로 화면에서 이체 완료까지 마치셔야 합니다."], ["user", "네, 이체 완료 화면 보니까 벌써 됐네요."]]), [[1, "보관 계좌 이체 요구"]]);
+
+  const leg = (m: AnalysisMessage) => ({ ...m, legIndex: 1 });
+  const loan = analyzeConversation(
+    [
+      leg(msg(0, "scammer", "혹시 누군가 대출을 권유했거나, 지금 다른 분과 통화하면서 안내를 받아 신청하신 건가요?", 0)),
+      leg(msg(1, "user", "네. 대출 용도는 생활비로 하면 돼요. 직접 신청한 거 맞아요.", 8)),
+      leg(msg(2, "scammer", "이미 대출 실행 및 입금 처리가 완료되었습니다.", 16)),
+      leg(msg(3, "user", "네, 그렇게 할게요.", 24)),
+    ],
+    t0,
+    [...findFlowVariant("fv-c5fj")!.tactics],
+    [],
+    multiCallLegTactics(findFlowVariant("fv-c5fj")!),
+    undefined,
+    { legIndexes: [1], loanReview: "approved" },
+  );
+  assert.deepEqual(loan.deceivedMoments.map((m) => [m.turnIndex, m.tactic]), [[1, "확인 전화 얼버무리기 코칭"]]);
+});
+
 test("[SL1c · A9] 2026-12-25 실통화(fv-5cn4) — 은행 · 잔액을 말한 순간에 이체 이름을 붙이지 않는다 · 주민등록번호를 말한 순간은 신원정보 요구", () => {
   const moment = (q: string, a: string) =>
     analyzeConversation([msg(0, "scammer", q, 0), msg(1, "user", a, 8)], t0, [...findFlowVariant("fv-5cn4")!.tactics]).deceivedMoments.map((m) => m.tactic);
