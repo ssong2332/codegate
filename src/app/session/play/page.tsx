@@ -103,7 +103,7 @@ import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outpu
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
 import { cardHasAgeRow, participantFactsField, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
-import { finishesScreen, screenWorkInProgress, screenWorkResuming } from "@/lib/realtime/screenWork";
+import { finishesScreen, saysScreenDone, screenWorkInProgress, screenWorkResuming } from "@/lib/realtime/screenWork";
 import { FX_CHECKOUT_LANDING_IDS } from "@/lib/landing/fxCheckout";
 import {
   SCREEN_OFF_COPY,
@@ -907,7 +907,7 @@ export default function SessionCallPage() {
   const isScreenInProgress = useCallback(
     () =>
       screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current) ||
-      screenWorkResuming(landingLeftOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), characterFollowsAlong(lastUserTextNowRef.current())), // SW4
+      screenWorkResuming(landingLeftOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), characterFollowsAlong(lastUserTextNowRef.current()) && !saysScreenDone(lastUserTextNowRef.current())), // SW4
     [],
   );
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).

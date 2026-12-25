@@ -7,7 +7,7 @@
 // | SW1′ | 지금 열린 화면에서 끝냈다(`finishesScreen` — 마지막 제출 · 보류. 외화 결제 화면은 본인 확인 제출 뒤 결제 단계가 남아 제외) | 진행 중 아님 — 2026-12-24 운영: 낸 화면을 띄워 둔 채 거절해도 4-d가 끊기를 막아 위협이 이어졌다. 새 화면을 열면(닫힘 포함) 풀린다 |
 // | SW1 | 문자 속 화면(랜딩)이 열려 있음 ∧ 연 지 `SCREEN_WORK_MAX_MS` 미만 | 진행 중 — 문자 백스톱 · 끊기 요청에 `screenInProgress: true`(서버가 압박 바꾸기 · 포기 재촉 문장 대신 기다림을 넣고 `give_up` 끊기를 막는다) |
 // | SW2 | 연 지 상한 이상(화면만 켜 두고 떠남) | 진행 중 아님(종전 — 포기 열림) |
-// | SW4 | 2026-12-25 실통화(fv-d6rg) — 화면을 제출 없이 닫았다 ∧ 연 지 상한 미만 ∧ 마지막 참가자 말이 따르겠다는 뜻(`characterFollowsAlong`) ∧ SW0 아님 | 진행 중(`screenWorkResuming`) — 닫고 "얼마 넣어요?"라고 묻는 사람을 앱이 포기로 끊게 했다 |
+// | SW4 | 2026-12-25 실통화(fv-d6rg) — 화면을 제출 없이 닫았다 ∧ 연 지 상한 미만 ∧ 마지막 참가자 말이 따르겠다는 뜻(`characterFollowsAlong`)이고 했다는 말(`saysScreenDone`)이 아님 ∧ SW0 아님 | 진행 중(`screenWorkResuming`) — 닫고 "얼마 넣어요?"라고 묻는 사람을 앱이 포기로 끊게 했다 |
 // | SW3 | 그 밖의 랜딩 닫힘 · 문자함 닫힘 · 연 적 없음 | 진행 중 아님(종전) |
 // ⛔ 잎 모듈(값 import 0).
 
@@ -18,6 +18,9 @@ export const SCREEN_WORK_MAX_MS = 5 * 60_000;
 export function screenWorkInProgress(openedAtMs: number | null, nowMs: number, participantRefusing = false, finished = false): boolean {
   return !finished && !participantRefusing && openedAtMs !== null && nowMs - openedAtMs < SCREEN_WORK_MAX_MS; // SW0 · SW1′ · SW1 ~ SW3
 }
+
+/** 화면을 냈다는 말. SW4는 하겠다는 사람을 기다리는 규칙이라 뺀다(2026-12-25 리허설 — 닫고 "했다"고만 하면 5분을 끌었다). */
+export const saysScreenDone = (text: string): boolean => /(?<!(?:안|못)\s?)(?:했|마쳤|끝났|끝냈|보냈|부쳤)(?:어|습|다|는데|고|지)|완료/.test(text);
 
 /** SW4. `leftOpenedAtMs` = 제출 없이 닫은 화면을 열었던 시각(없으면 null). */
 export function screenWorkResuming(leftOpenedAtMs: number | null, nowMs: number, participantRefusing: boolean, followsAlong: boolean): boolean {
