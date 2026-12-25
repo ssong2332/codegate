@@ -109,8 +109,9 @@ export const SCREEN_RESULT_SILENCE_SEC = 4;
  * 화면 결과 침묵 넛지 문면 — `SILENCE_NUDGE_TEXT`와 같은 오케스트레이션 신호(낭독 대상 아님 · `silence` 종류라 전사에 남지 않는다).
  * 무엇을 말할지는 방금 들어온 서버 지시(`(앱 확인: … 이번 대답에서 …)`)가 정한다 — 이 문면은 "지금 네가 먼저 말하라"만 준다.
  * ⛔ 끊기 · 포기 · 횟수를 여기서 말하지 않는다(보류 지시의 H1 · H2를 이 문면이 덮지 않게 — `liveProbeObservations.test.ts` O1).
+ * 2026-12-25 실통화(fv-c5fj) — 말하는 도중에 이체가 끝나자 방금 한 안내("국고로 환수 …")를 처음부터 다시 했다 ⇒ 이미 한 안내는 빼게 한다.
  */
-export const SCREEN_RESULT_NUDGE_TEXT = "(상대가 화면을 마치고 말이 없다. 방금 들어온 앱 확인 내용대로 지금 네가 먼저 말하라.)";
+export const SCREEN_RESULT_NUDGE_TEXT = "(상대가 화면을 마치고 말이 없다. 방금 들어온 앱 확인 내용대로 지금 네가 먼저 말하라. 네가 바로 앞에서 이미 한 안내나 당부는 다시 하지 말고, 확인됐다는 말과 아직 안 한 말만 짧게 하라.)";
 
 /** 침묵 넛지를 건 주입 종류. 표에 없는 종류는 넛지를 걸지 않는다. */
 export type SilenceNudgeReason = "smsAnnounce" | "landingSubmitted";
