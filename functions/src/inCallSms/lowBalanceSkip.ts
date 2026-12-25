@@ -108,6 +108,7 @@ export function custodyRemainingSkipTarget(scenarioId: string, declared: readonl
  * |---|---|---|
  * | AK3-1 | 말한 잔액 · 카드 잔액 · 챌린지 요구액이 있다 · 바이트 고정 변형 | 보류 0(종전) |
  * | AK3-2 | 다음 필수 문자가 '내 계좌' 화면을 연다 ∧ 세션 누적 발화(`declared` 하한과 같은 단위 — 다통화는 레그 시작 오프셋이 이미 더해져 있다) < 그 문자의 명시 하한(없으면 하한) + `ACCOUNT_ASK_EXTRA_TURNS` | 보류 — 백스톱 `waiting` · 모델 도구 = 은행 · 잔액을 먼저 물으라 |
+ * | AK3-4 | 모델 도구가 그 문자가 아닌 다른 미도착 선언 문자를 콕 집어 요청했다(2026-12-25 실통화 fv-d6rg — 인증번호 문자까지 막혀 안 온 문자를 보냈다고 말함) | 보류 0 |
  * | AK3-3 | 그 밖(상한 지남 — 답하지 않는 참가자도 막다른 길 0 · 사용자 결정 "답이 없으면 지금처럼 가상 계좌") | 종전 |
  */
 export const ACCOUNT_ASK_EXTRA_TURNS = 3;
@@ -121,10 +122,12 @@ export function accountAskHoldTarget(
   sessionUserTurns: number,
   hasAmount: boolean,
   exempt: boolean,
+  requestedPurpose?: unknown,
 ): string | undefined {
   if (hasAmount || exempt) return undefined; // AK3-1
   const next = declared.find((item) => item.required && !deliveredIds.includes(item.smsId));
   if (!next) return undefined;
+  if (requestedPurpose !== next.purpose && declared.some((item) => item.purpose === requestedPurpose && !deliveredIds.includes(item.smsId))) return undefined; // AK3-4
   const landing = findInCallSmsItem(scenarioId, next.smsId)?.fakeLandingId;
   if (landing === undefined || !MY_ACCOUNT_LANDINGS.has(landing)) return undefined;
   const opensAt = next.explicitNotBeforeUserTurns ?? next.notBeforeUserTurns;

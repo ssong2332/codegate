@@ -257,6 +257,7 @@ export const deliverInCallSms = onCall<
       cardBalanceWonFrom(session.personaCard?.items) !== undefined ||
       sessionChallengeCustom(session)?.demandWon !== undefined,
     AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || (noAccount && minorSession), // PB3 — 통장 없는 참가자에겐 은행 · 잔액을 묻지 않는다(이체 문자를 건너뛴다)
+    trigger === "backstop" ? undefined : request.data?.purpose, // AK3-4
   );
   if (accountAskHold !== undefined) {
     logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, sessionUserTurns: userTurns });

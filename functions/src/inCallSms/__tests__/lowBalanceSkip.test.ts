@@ -146,6 +146,16 @@ test("[AK3 레그 오프셋] 후속 레그 — 세션 누적 발화가 오프셋
   assert.equal(accountAskHoldTarget(SCENARIO, declared, [], limit, false, false), undefined, "도달 = 풀림");
 });
 
+test("[AK3-4] 잔액 답 전이라도 모델이 다른 미도착 문자(인증번호)를 요청하면 막지 않는다 · 안전계좌와 이미 온 문자는 그대로 보류", () => {
+  const { declared } = resolveDeclaredSms("institutional-impersonation", "fv-d6rg");
+  const hold = (delivered: string[], purpose?: unknown) => accountAskHoldTarget("institutional-impersonation", declared, delivered, 6, false, false, purpose);
+  const link = ["institution-case-link"];
+  assert.equal(hold(link, "identity"), undefined);
+  for (const purpose of ["transfer", "link", "nope", undefined]) assert.equal(hold(link, purpose), "institution-safe-account", String(purpose));
+  assert.equal(hold([...link, "institution-otp"], "identity"), "institution-safe-account", "이미 온 인증번호");
+  assert.match(readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8"), /trigger === "backstop" \? undefined : request\.data\?\.purpose, \/\/ AK3-4/);
+});
+
 test("[AK3 배선] index.ts는 세션 누적 userTurns를 넘긴다(이 통화 안 발화 custodyTurns 아님)", () => {
   const index = readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8").replace(/\r\n/g, "\n");
   const call = index.slice(index.indexOf("accountAskHoldTarget(\n"), index.indexOf("if (accountAskHold !== undefined)"));
