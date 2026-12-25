@@ -699,6 +699,11 @@ export function nextCharacterTurn(texts: readonly string[], behavior: ScammerBeh
  * 끝내는 차례 = 턴 경계와 같은 식(C6 `characterForcesEnd` ∨ 판정표 `end`). C6도 봐야 한다: 화내지 않는 인물의 [확인 거절, 확인 거절, 장난]은 둘째에 끝인데 셋째만 보면 `anger_prank`다.
  */
 export function requestParticipantDisengaged(texts: readonly string[], behavior: ScammerBehavior | undefined): boolean {
+  // 판정표 L — 한도까지는 다시 권하는 통화다. 공용 판정(거절 둘)을 쓰면 서버가 다음 문자를 보류해 늘린 횟수가 소용없다. 장난이 섞인 연속은 종전대로.
+  if (behavior?.refusalLimit !== undefined) {
+    const said = texts.filter((t) => t.trim().length > 0);
+    return decideCharacterTurn(said, behavior) === "end" || (characterRun(said, behavior).prank && participantPrankStreak(said));
+  }
   if (participantDisengaged(texts)) return true;
   return behavior !== undefined && (characterForcesEnd(texts, behavior) || decideCharacterTurn(texts, behavior) === "end");
 }

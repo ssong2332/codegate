@@ -839,7 +839,7 @@ const INSTITUTIONAL_IMPERSONATION: MockScreenItem[] = [
         { label: "담당 수사팀장", value: "윤서진", half: true },
         { label: "담당 수사관", value: "정하람", half: true },
       ],
-      subjectHeading: "피의자 인적 사항",
+      subjectHeading: "등기 수령인 인적 사항",
       subjectHalfLabels: ["수령인 성명", "생년월일"],
       subjectRows: [
         { label: "구분", value: "피의자(명의 도용 피해 여부 조사 중)" },

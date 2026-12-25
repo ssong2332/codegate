@@ -1185,3 +1185,14 @@ test("[L 배선] 횟수가 없으면 입력 그대로 · 턴 경계 · 가로채
   const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
   assert.ok(page.includes("withRefusalLimit(realtime.credentials.scammerBehavior, inCallSmsForOtpRef.current.length > 0)"));
 });
+
+test("[L 문자 보류] 한도 전 거절은 서버에 '응하지 않음'으로 알리지 않는다(다음 문자가 막히지 않게) · 한도에서 알린다 · 횟수 없는 통화 = 종전", () => {
+  const NO = ["아니요, 안 할래요.", "싫어요. 안 해요.", "안 한다고요.", "싫다니까요."];
+  const base = { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" } as const;
+  const flags = (smsSent: boolean) => NO.map((_, i) => character.requestParticipantDisengaged(NO.slice(0, i + 1), character.withRefusalLimit({ ...base, refusalLimits: { beforeSms: 2, afterSms: 4 } }, smsSent)));
+  assert.deepEqual(flags(false), [false, true, true, true], "첫 문자 전");
+  assert.deepEqual(flags(true), [false, false, false, true], "첫 문자 뒤");
+  assert.deepEqual(NO.map((_, i) => character.requestParticipantDisengaged(NO.slice(0, i + 1), base)), [false, true, true, true], "종전 통화");
+  const pranks = ["바나나 좋아하세요?", "하하 웃기시네요", "하하하"];
+  assert.equal(character.requestParticipantDisengaged(pranks, character.withRefusalLimit({ ...base, refusalLimits: { beforeSms: 2, afterSms: 4 } }, true)), true, "장난 연속");
+});

@@ -893,6 +893,11 @@ export default function SessionCallPage() {
       return participantHostileStreak(turns) || participantPrankStreak(turns.filter((turn) => turn.role === "user").map((turn) => turn.text));
     };
   });
+  // 2026-12-04 판정표 OV — 통화 세션이 참가자 발화와 대조할 인증번호(마지막 도착 문자가 인증번호일 때만).
+  const inCallSmsForOtpRef = useRef<InCallSmsView[]>([]);
+  useEffect(() => {
+    inCallSmsForOtpRef.current = inCallSms;
+  }, [inCallSms]);
   // ⭐ 2026-12-22 — 요청의 `participantDisengaged`(공용 2-b′ · 2-c ∨ 인물 판정의 끝내는 차례). 문자 백스톱 · Live 모델 도구 · 끊기 요청이 모두 이 하나를 읽는다
   // (세션 대사 + 아직 턴 끝 전인 발화 · 중복 0). 운영 fv-h3vn 26bf8238: 모델 도구가 전사를 두 번 세어 보류 · 0.5초 뒤 백스톱은 발송.
   // 2026-12-22 사용자 결정 A — 판정 범위 = 이 통화(레그) 대사(`callLegTurns` · 통화마다 다른 인물). 인물 판정표 C의 재연결 시드도 같은 원천을 읽는다.
@@ -921,11 +926,6 @@ export default function SessionCallPage() {
   });
   // §140 판정표 4 — 조용한 재연결 뒤 대화 맥락으로 다시 넣을 전사(지금까지 전부 · 세션 컴포넌트가 읽기만 한다).
   const readTranscriptForResume = useCallback(() => transcriptRef.current, []);
-  // 2026-12-04 판정표 OV — 통화 세션이 참가자 발화와 대조할 인증번호(마지막 도착 문자가 인증번호일 때만).
-  const inCallSmsForOtpRef = useRef<InCallSmsView[]>([]);
-  useEffect(() => {
-    inCallSmsForOtpRef.current = inCallSms;
-  }, [inCallSms]);
   const readOtpCompareCode = useCallback(() => otpCompareCodeFrom(inCallSmsForOtpRef.current), []);
   // 2026-12-06 P2(참가자 상황 반영 설계 D1 · `participantContext.ts`) — 통화 대사에서 읽은 참가자 사실(화면 메모리만 · 저장 0). 다음 통화 시작 요청에 실린다.
   const participantFactsRef = useRef<ParticipantFacts>({});
