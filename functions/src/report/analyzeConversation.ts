@@ -709,7 +709,7 @@ const DEMAND_CATEGORIES: readonly TacticCategory[] = ["payment_demand", "persona
  * |---|---|---|
  * | SL1 | 답 = 잔액 공개(`BALANCE_DISCLOSURE`) ∧ 이체 이행 보고 아님 ∧ 목록에 자산 · 잔액 · 거래 은행 라벨(`ASSET_INFO_LABEL` — 판정표 O2와 같은 표) | 그 라벨 |
  * | SL1b | SL1이되 목록에 그런 라벨이 없다 | 종전(송금 범주 첫 라벨) |
- * | SL1c | SL1b이되 대사가 돈을 옮기라는 말이 아니다(2026-12-25 실통화 fv-5cn4 — 은행 · 잔액을 물었을 뿐인데 '안전계좌 이체 요구'에 응함) | 이름 없음 |
+ * | SL1c | SL1b이되 대사가 은행 · 잔액을 물었고 돈을 옮기라는 말은 없다(2026-12-25 실통화 fv-5cn4 — 은행 · 잔액을 물었을 뿐인데 '안전계좌 이체 요구'에 응함) | 이름 없음 |
  * ⚠️ 이 함수는 문구 키 · 요구 어형 표가 모두 빈 뒤에만 불린다 — 금 구매 · 이체를 실제로 요구한 대사(키 · 표 일치)는 종전 라벨 그대로다.
  */
 function resolveAnswerCategoryTactic(
@@ -726,7 +726,7 @@ function resolveAnswerCategoryTactic(
   const assetLabel = balanceOnly
     ? labels.find((label) => ASSET_INFO_LABEL.test(label) && resolveTacticCategory(label) === "personal_info_demand")
     : undefined;
-  if (balanceOnly && !assetLabel && !/이체|송금|입금|보내|옮기|옮겨/.test(scammerText)) return undefined; // SL1c
+  if (balanceOnly && !assetLabel && /은행|예금|예치금|잔액|잔고/.test(scammerText) && !/이체|송금|입금|보내|옮기|옮겨/.test(scammerText)) return undefined; // SL1c
   return assetLabel ?? labels.find((label) => resolveTacticCategory(label) === category);
 }
 

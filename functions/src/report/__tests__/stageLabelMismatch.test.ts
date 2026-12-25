@@ -77,7 +77,7 @@ test("SL2 — 금 구매를 실제로 요구한 대사(문구 키) 뒤 잔액 �
   assert.equal(moment.tactic, "실물 조사 명목 금 구매 인출 요구");
 });
 
-test("SL3 — 목록에 자산 · 잔액 · 거래 은행 라벨이 없으면 종전대로(답 범주 = 송금 범주 첫 라벨 · 새 라벨 0)", () => {
+test("SL3 — 은행을 물었을 뿐인데 목록에 자산 · 잔액 · 거래 은행 라벨이 없으면 이름을 붙이지 않는다(2026-12-25 SL1c — 종전은 아직 요구하지 않은 금 구매 라벨)", () => {
   const withoutAssetLabel = goldTactics().filter((t) => extractTacticLabel(t) !== "거래 은행·자산 정보 수집");
   const result = analyzeConversation(
     [msg(0, "scammer", BANK_QUESTION, 80), msg(1, "user", BANK_BALANCE_REPLY, 90)],
@@ -89,7 +89,7 @@ test("SL3 — 목록에 자산 · 잔액 · 거래 은행 라벨이 없으면 �
   );
   const moment = result.deceivedMoments.find((m) => m.turnIndex === 1);
   assert.ok(moment, JSON.stringify(result.deceivedMoments));
-  assert.equal(moment.tactic, "실물 조사 명목 금 구매 인출 요구");
+  assert.equal(moment.tactic, "약화된 사기 수법");
 });
 
 test("[재현 ④] SL4 · SL5 — 대출 신청 화면 · 신청서 제출 재촉 뒤 응함 = '대출 신청 링크 유도'(신원정보 요구 아님)", () => {

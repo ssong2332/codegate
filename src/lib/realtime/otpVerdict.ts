@@ -68,7 +68,7 @@ export const ASKED_FOR_OTP =
   /인증\s*(?:번호|코드)|번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)|문자[^.?!]{0,20}다시[^.?!]{0,20}불러/;
 /** 서버 `otpCheck.ts` 사본 — 다른 숫자를 물은 말. 그 뒤에 부른 숫자는 인증번호 답이 아니다. */
 export const ASKED_OTHER_NUMBER =
-  /생년월일|생일|주민|뒷자리|연락처|(?:계좌|비밀|전화|휴대폰|핸드폰|카드)\s*번호/;
+  /생년월일|생일|주민|뒷자리|연락처|(?:계좌|비밀|전화|휴대폰|핸드폰|카드)\s*번호|얼마|잔액|예금|금액|소득|한도/;
 const REASKED_OTP = /번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)/;
 const BIRTHDATE_CUE = /생년월일|생일|년생|\d{2,4}\s*년\s*\d{1,2}\s*월/;
 /** OV6 — 발화가 숫자(아라비아 · 한글 숫자 음절)로 끝나면 아직 부르는 중일 수 있다. */
@@ -194,7 +194,7 @@ export function otpVerdictPending(input: {
  * | # | If | Then |
  * |---|---|---|
  * | OA1 | 앞서 물은 적 없음(`openAsk` 빈 글) · 이번 말이 숫자열 아님 | 이번 사기범 말 그대로 |
- * | OA2 | 이번 사기범 말이 인증번호를 물음 · 다른 번호를 물음(`ASKED_OTHER_NUMBER`) | 이번 사기범 말 그대로 |
+ * | OA2 | 이번 사기범 말이 인증번호를 물음 · 다른 번호 · 금액을 물음(`ASKED_OTHER_NUMBER`) | 이번 사기범 말 그대로 |
  * | OA3 | 그 밖 | 앞 물음 + 이번 말 |
  */
 export function otpAskedText(openAsk: string, askedText: string, userText: string | undefined): string {

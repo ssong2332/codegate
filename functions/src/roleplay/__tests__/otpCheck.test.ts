@@ -483,6 +483,8 @@ test("[OA] 2026-12-25 실통화 — 인증번호를 물은 뒤 되물은 말에 
   assert.equal(last(reask), `${ask.textMasked} ${reask.textMasked}`);
   const birth = { role: "scammer", textMasked: "생년월일을 다시 말씀해 주십시오." };
   assert.equal(last(birth), birth.textMasked);
+  const money = { role: "scammer", textMasked: "거래 은행과 예금이 대략 얼마입니까?" };
+  assert.equal(last(money), money.textMasked);
   const next = { role: "scammer", textMasked: "네, 확인되셨습니다. 다음 안내드리겠습니다." };
   assert.equal(last(reask, { role: "user", textMasked: "122514요." }, next), next.textMasked);
 });

@@ -173,6 +173,8 @@ test("[OA] 2026-12-25 실통화(fv-d6rg) — 되물은 말에 '인증번호'가 
   assert.equal(run("네, 알겠어요."), undefined, "번호를 안 불렀는데 '못 알아들었다'가 나가지 않는다");
   assert.equal(run("900305예요.", "생년월일을 다시 말씀해 주십시오."), undefined);
   assert.equal(run("1234567이요.", "주민등록번호 뒤 일곱 자리를 말씀해 주십시오."), undefined);
+  assert.equal(run("1500이요.", "거래 은행과 예금이 대략 얼마입니까?"), undefined, "금액을 물은 뒤의 숫자는 인증번호가 아니다");
+  assert.equal(run("9800000이요.", "이체하신 금액을 말씀해 주십시오."), undefined);
   // 보류(OP2) — 틀린 번호를 부르는 중이면 다음 문자를 보류하고, 번호 없는 거절은 보류하지 않는다.
   const pending = (userText?: string) => otpVerdictPending({ otpCode, matchedCode: undefined, userTurnsSinceMiss: undefined, askedText: otpAskedText(ask, reask, userText), userText });
   assert.deepEqual([pending("122515요."), pending("122514요."), pending("그건 못 불러 드려요."), pending()], [true, false, false, false]);
