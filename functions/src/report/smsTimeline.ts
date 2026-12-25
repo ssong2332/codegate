@@ -14,7 +14,7 @@ import type { InCallSmsKind, SmsTimelineEntry, SmsTimelineEvent } from "../share
 import type { LandingProgressStep } from "../scenarios/mockScreens";
 // T123 — 승격 객체 조립은 **두 표면이 공유하는 단일 지점**이 소유한다(§31.6 G137). 여기서 다시
 // 조립하면 표면마다 "속은 순간"의 문면 규칙이 조용히 갈라진다.
-import type { DeceivedMomentResult } from "./analyzeConversation";
+import { OTP_CORRECT_ACTION, type DeceivedMomentResult } from "./analyzeConversation";
 import { buildLandingSubmitMoment } from "./mockScreenTimeline";
 import { isVerbalTransferOnlyReply } from "./verbalTransferClaim";
 
@@ -95,8 +95,7 @@ export function deriveSmsEvents(doc: SmsTimelineSource, baseMs?: number): SmsTim
         event: "sms_otp_shown",
         what: "인증번호 문자를 열어 화면에 인증번호가 표시됐습니다.",
         ...at(doc.openedAtMs),
-        correctAction:
-          "인증번호는 어떤 기관·상담원도 요구하지 않습니다. 요구받는 것 자체가 사기 신호이니 불러 주지 말고 전화를 끊으세요.",
+        correctAction: OTP_CORRECT_ACTION.voice,
       });
     } else {
       events.push({ event: "sms_opened", what: "문자를 열어 확인했습니다.", ...at(doc.openedAtMs) });
