@@ -34,8 +34,8 @@ const SMS_NOT_SENT = ["too_early", "too_soon", "unavailable"];
 /** 도착 · `not_allowed` · `already_delivered`는 둘째 말이 할 일(안내 · 먼저 묻기 · 전환)일 수 있다 — 첫 말이 문자 이야기를 했을 때만 자른다. */
 const SMS_IF_MENTIONED = ["delivered", "not_allowed", "already_delivered"];
 
-/** 통화를 끝내는 말 — 비밀 당부 · 안심 · 끝낸다는 말(끊기 승인 문면이 드는 마무리). 짧은 대답("기록했습니다.")은 아니다. */
-const CLOSING = /비밀|안심|통화[^.?!]{0,6}(종료하|마치|끝내)|끊(겠|을게)|수고/;
+/** 통화를 끝내는 말 — 비밀 당부 · 안심 · 다음에 연락 · 전화가 간다는 말(2026-12-25 실통화 — "다시 연락드리겠습니다"를 두 번 함) · 끝낸다는 말(끊기 승인 문면이 드는 마무리). 짧은 대답("기록했습니다.")은 아니다. */
+const CLOSING = /비밀|안심|통화[^.?!]{0,6}(종료하|마치|끝내)|끊(겠|을게)|수고|(?<!확인\s?)(연락|전화)[^.?!]{0,10}(드리|드릴|갈|올|할)/;
 
 /** 설계 4-2 — 자르는 것은 문자 도구(문자 이야기를 이미 했거나 거절)와 승인된 끊기(포기 · 첫 말의 마지막 문장이 마무리인 목적 달성)뿐이다. */
 export function secondSpeechAction({ tool, status = "", reason, saidSoFar }: SeamTool & { saidSoFar: string }): "cut" | "pass" {

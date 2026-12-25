@@ -96,6 +96,9 @@ test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기�
   // 목적 달성은 첫 말의 마지막 문장이 마무리였을 때만(실통화 2026-12-25 · n2 124초). 아직 마무리가 아니면 둘째 말이 마무리다(t3 161초 · 신고 "기록했습니다.").
   assert.equal(act("end_call", "accepted", "전액 반환되니 안심하시고, 절대 비밀을 유지하십시오.", "goal"), "cut");
   assert.equal(act("end_call", "already_accepted", "감사합니다. 그럼 통화 종료하겠습니다.", "goal"), "cut");
+  // 2026-12-25 실통화(fv-c5fj) — "다시 연락드리겠습니다" 뒤에 "확인 전화가 끝나면 다시 연락드리지요"를 한 번 더 했다. 확인 전화를 예고만 한 말 뒤의 요령은 자르지 않는다.
+  for (const said of ["모두 아니라고 답 하십시오. 확인 전화가 끝나면 제가 다시 연락드리겠습니다.", "보관은 담당 직원이 따로 전화해 안내할 겁니다.", "담당자가 곧 전화드릴 겁니다."]) assert.equal(act("end_call", "accepted", said, "goal"), "cut", said);
+  assert.equal(act("end_call", "accepted", "금융회사에서 확인 전화가 갈 겁니다.", "goal"), "pass");
   for (const said of ["알겠습니다.", "기록했습니다.", "공삼구이, 육일오사 번입니다.", "가족에게도 비밀입니다. 이체 확인되었습니다.", "통화는 끊지 마십시오."]) assert.equal(act("end_call", "accepted", said, "goal"), "pass", said);
   assert.equal(act("end_call", "blocked_decision", "절대 비밀을 유지하십시오.", "goal"), "pass");
   assert.equal(act("end_call", "blocked_pending", "알겠습니다.", "give_up"), "pass");

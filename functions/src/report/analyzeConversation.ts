@@ -483,9 +483,13 @@ const REPORT_BACK = new RegExp(
 );
 const NEW_ACTION_CUE = /송금|이체|입금|결제|납부|인출|출금|설치|링크|앱|어플|번호|성함|이름|생년|주민|계좌|비밀|인증|카드|잔액|예금|은행|현금|상품권|사진|신분증|입력|제출|신청|가입|해지|전송/;
 
+/** 끝인사의 "보내세요 · 되세요"는 요구가 아니다(2026-12-25 실통화 — "편안한 하루 보내세요" 뒤의 답을 속은 순간으로 셌다). */
+const FAREWELL_WISH = /(?:하루|시간|주말|명절|저녁|밤|오후|연휴|휴일)\s*(?:보내|되)(?:세요|십시오|시기|시길)/g;
+
 /** C4 · C5 — 바로 앞 사기범 대사가 무언가를 요구하는가(요구 어형 표 · 인출 · 코인 · 인증번호 · 비밀 코드 · 생년월일 · 사진 요구). */
 function scammerHasDemand(spoken: string): boolean {
   const scammerText = spoken
+    .replace(FAREWELL_WISH, " ")
     .split(/(?<=[.?!\n])/)
     .map((s) => (NEW_ACTION_CUE.test(s) ? s : s.replace(REPORT_BACK, " ")))
     .join("");
@@ -680,7 +684,7 @@ function isOtpReadback(scammerText: string, reply: AnalysisMessage, otpCodes: re
 }
 
 /** 2026-12-24 — "이체하기 누르고 … 따라 할게요"처럼 이체를 하겠다는 답. 범주가 송금이라야 화면 이체 제출 순간과 합쳐진다(`smsTimeline` T1). */
-const TRANSFER_INTENT = /(?:이체|송금|입금)(?:하기)?\s*(?:(?:버튼)?(?:을|를)?\s*)?(?:누르|눌러|눌렀|할게|하겠|해\s*(?:볼게|보겠|드릴게|줄게))/;
+const TRANSFER_INTENT = /(?:이체|송금|입금)(?:하기)?\s*(?:(?:버튼)?(?:을|를)?\s*)?(?:누르|누를|눌러|눌렀|할게|하겠|해\s*(?:볼게|보겠|드릴게|줄게))|(?:이체|송금|입금)할\s*계좌[^.?!\n]{0,14}할게/;
 
 const IDENTITY_CHECK_REQUEST = /본인\s*확인(?!\s*(?:이\s*)?(?:되|됐|완료))[^.?!\n]{0,20}?(?:해\s*(?:주|보)|하셔야|하신|진행|마치|마쳐|부탁|끝내)/;
 

@@ -6,7 +6,7 @@ import { analyzeConversation, pickCorrectAction, type AnalysisMessage } from "..
 import { resolveAttemptedTacticLabels, resolveSecretCodeLabel } from "../attemptedTactics";
 import { applyMockScreens } from "../mockScreenTimeline";
 import { resolveOfficialCheck } from "../generateReportCore";
-import { findFlowVariant, FLOW_VARIANTS, resolveSessionScenarioPrompt } from "../../scenarios/flowVariants";
+import { findFlowVariant, FLOW_VARIANTS, multiCallLegTactics, resolveSessionScenarioPrompt } from "../../scenarios/flowVariants";
 import { SCENARIO_PROMPTS } from "../../scenarios";
 import { MOCK_SCREENS } from "../../scenarios/mockScreens";
 import { CARD_GENUINE_CENTER_NUMBER_ID, CARD_FAKE_CALLBACK_NUMBER_ID } from "../../scenarios/dialDirectory";
@@ -75,6 +75,16 @@ test("[이체 뒤] 2026-12-25 실통화(fv-d6rg) — 입금을 확인해 준 뒤
   assert.equal(last("입금이 아직 확인되지 않았습니다.", "네, 지금 보낼게요."), 1);
   assert.equal(last("입금 확인되었습니다. 남은 예금도 안전계좌로 이체해 주십시오.", "네, 보낼게요."), 1);
   assert.equal(last(done, "네, 방금 이체했어요."), 1);
+});
+
+test("[2026-12-25 실통화 fv-c5fj] 이름이 비던 순간 · 상담원 끝인사 뒤의 답", () => {
+  const tactics = multiCallLegTactics(findFlowVariant("fv-c5fj")!)!;
+  const last = (leg: number, q: string, a: string) =>
+    analyzeConversation([msg(0, "scammer", q, 0), msg(1, "user", a, 8)], t0, tactics[leg]!).deceivedMoments.map((m) => m.tactic);
+  assert.deepEqual(last(2, "링크 화면에서 안내된 금액을 정확히 입력하고 이체를 완료해 주십시오.", "네. 지금 이체하기 누를게요."), ["대출금 이체 요구"]);
+  assert.deepEqual(last(2, "사용하시는 은행과 대략적인 잔액을 먼저 말씀해 주셔야 합니다.", "네. 지금 이체할 계좌 알려주시면 바로 할게요."), ["대출금 이체 요구"]);
+  assert.deepEqual(last(1, "저는 마노캐피탈 비대면 대출센터입니다. 편안한 하루 보내세요.", "네, 말씀하신 대로 할게요. 그런데 마노캐피탈 대출센터 맞으시죠?"), []);
+  assert.equal(last(2, "보관 계좌로 대출금을 보내세요.", "네, 보낼게요.").length, 1, "돈을 보내라는 말은 그대로 요구");
 });
 
 test("[SL1c · A9] 2026-12-25 실통화(fv-5cn4) — 은행 · 잔액을 말한 순간에 이체 이름을 붙이지 않는다 · 주민등록번호를 말한 순간은 신원정보 요구", () => {

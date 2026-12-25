@@ -156,6 +156,14 @@ test("[AK3-4] 잔액 답 전이라도 모델이 다른 미도착 문자(인증�
   assert.match(readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8"), /trigger === "backstop" \? undefined : request\.data\?\.purpose, \/\/ AK3-4/);
 });
 
+test("[AK3-5] 2026-12-25 실통화(fv-c5fj) — 안전계좌 문자가 이미 왔으면 뒤 통화의 대출금 문자를 다시 막지 않는다", () => {
+  const { declared } = resolveDeclaredSms("institutional-impersonation", "fv-c5fj", { relay: { legIndex: 2, legStartUserTurns: [0, 15, 23] }, loanReview: "approved" });
+  assert.ok(declared.some((d) => d.smsId === "institution-loan-safe-account" && d.required));
+  const hold = (delivered: string[]) => accountAskHoldTarget("institutional-impersonation", declared, delivered, 23, false, false);
+  assert.equal(hold([]), "institution-loan-safe-account", "종전 재현");
+  assert.equal(hold(["institution-otp", "institution-asset-safe-account"]), undefined);
+});
+
 test("[AK3 배선] index.ts는 세션 누적 userTurns를 넘긴다(이 통화 안 발화 custodyTurns 아님)", () => {
   const index = readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8").replace(/\r\n/g, "\n");
   const call = index.slice(index.indexOf("accountAskHoldTarget(\n"), index.indexOf("if (accountAskHold !== undefined)"));
