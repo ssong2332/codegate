@@ -99,6 +99,13 @@ test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기�
   // 2026-12-25 실통화(fv-c5fj) — "다시 연락드리겠습니다" 뒤에 "확인 전화가 끝나면 다시 연락드리지요"를 한 번 더 했다. 확인 전화를 예고만 한 말 뒤의 요령은 자르지 않는다.
   for (const said of ["모두 아니라고 답 하십시오. 확인 전화가 끝나면 제가 다시 연락드리겠습니다.", "보관은 담당 직원이 따로 전화해 안내할 겁니다.", "담당자가 곧 전화드릴 겁니다."]) assert.equal(act("end_call", "accepted", said, "goal"), "cut", said);
   assert.equal(act("end_call", "accepted", "금융회사에서 확인 전화가 갈 겁니다.", "goal"), "pass");
+  assert.equal(act("end_call", "accepted", "신청이 접수되었습니다. 금융회사에서 확인 전화가 갈 겁니다.", "goal"), "pass");
+  // 2026-12-25 실통화 — 낱말 목록이 놓친 끝말(현금 · 초급 · 대출 · 환급). 두 문장 이상 말했으면 둘째 말은 군말이다.
+  for (const said of [
+    "예약이 확인되었습니다. 보관 절차는 담당 직원이 따로 연락드려 안내할 것입니다. 외부에는 절대 알리지 마십시오.",
+    "네, 안전계좌로 예금 전액이 정상적으로 이체되었습니다. 협조해 주셔서 감사합니다.",
+    "네, 입금 확인되셨고요. 이제 환급금 지급 절차 진행해 드리겠습니다.",
+  ]) assert.equal(act("end_call", "accepted", said, "goal"), "cut", said);
   for (const said of ["알겠습니다.", "기록했습니다.", "공삼구이, 육일오사 번입니다.", "가족에게도 비밀입니다. 이체 확인되었습니다.", "통화는 끊지 마십시오."]) assert.equal(act("end_call", "accepted", said, "goal"), "pass", said);
   assert.equal(act("end_call", "blocked_decision", "절대 비밀을 유지하십시오.", "goal"), "pass");
   assert.equal(act("end_call", "blocked_pending", "알겠습니다.", "give_up"), "pass");
@@ -442,12 +449,13 @@ function replay(rows: Row[]) {
 
 const sec = (turn: { from?: number; to?: number; cut?: number }) => (turn.from === undefined ? 0 : turn.cut === undefined ? turn.to! - turn.from + 0.02 : Math.max(0, turn.cut - turn.from));
 
-test("[실통화 8판] 자른 곳 15 · 도구 응답 없는 대답 변화 0 · 턴 끝은 서버 턴 끝마다 하나 · 남은 글 = 이음매 앞까지", () => {
+test("[실통화 8판] 자른 곳 16 · 도구 응답 없는 대답 변화 0 · 턴 끝은 서버 턴 끝마다 하나 · 남은 글 = 이음매 앞까지", () => {
   const rows: string[] = [];
   let cuts = 0;
   for (const [name, record] of Object.entries(records)) {
     const got = replay(record);
-    assert.equal(got.appEnds, got.serverEnds, `${name} 턴 끝 수`);
+    // n2 마지막 끝말은 자른 뒤 서버 턴 끝이 오기 전에 전화가 끊겼다 — 문이 넣은 턴 끝만 남는다.
+    assert.equal(got.appEnds, got.serverEnds + (name === "n2" ? 1 : 0), `${name} 턴 끝 수`);
     assert.equal(got.changedWithoutTool, 0, `${name} 도구 없는 대답`);
     for (const turn of got.turns) {
       if (!turn.seams.includes("cut")) {
@@ -465,9 +473,10 @@ test("[실통화 8판] 자른 곳 15 · 도구 응답 없는 대답 변화 0 · 
   console.log(rows.join("\n"));
   // 설계 시안(gate-proto)의 13곳 + s3 1곳(도구가 말보다 먼저 온 포기 끊기의 둘째 끝말 — 시안은 그 도구를 놓쳤다).
   // 2026-12-25 — n2 124초("그럼 통화 종료하겠습니다." 뒤 비밀 당부)도 자른다.
-  assert.equal(cuts, 15);
-  // 이음매 17곳(자름 15 · 통과 2) — 판별 [자름, 통과].
-  assert.deepEqual(rows.map((r) => r.match(/cut:(\d+) pass:(\d+)/)!.slice(1).map(Number)), [[1, 0], [1, 0], [2, 1], [2, 0], [4, 1], [3, 0], [1, 0], [1, 0]]);
+  // 2026-12-25 `saidEnough` — n2 끝말("… 배송 도와드릴게요." 뒤 "송장 번호 안내해 드릴게요.")도 자른다.
+  assert.equal(cuts, 16);
+  // 이음매 17곳(자름 16 · 통과 1) — 판별 [자름, 통과].
+  assert.deepEqual(rows.map((r) => r.match(/cut:(\d+) pass:(\d+)/)!.slice(1).map(Number)), [[1, 0], [1, 0], [2, 1], [2, 0], [5, 0], [3, 0], [1, 0], [1, 0]]);
   const longest = Object.fromEntries(rows.map((r) => [r.slice(0, 2), r.split("longest:")[1]]));
   assert.equal(longest.t1, "23.4->14.5");
   assert.equal(longest.t2, "36.7->20.2");

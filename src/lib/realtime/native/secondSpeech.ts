@@ -37,14 +37,27 @@ const SMS_IF_MENTIONED = ["delivered", "not_allowed", "already_delivered"];
 /** 통화를 끝내는 말 — 비밀 당부 · 안심 · 다음에 연락 · 전화가 간다는 말(2026-12-25 실통화 — "다시 연락드리겠습니다"를 두 번 함) · 끝낸다는 말(끊기 승인 문면이 드는 마무리). 짧은 대답("기록했습니다.")은 아니다. */
 const CLOSING = /비밀|안심|통화[^.?!]{0,6}(종료하|마치|끝내)|끊(겠|을게)|수고|(?<!확인\s?)(연락|전화)[^.?!]{0,10}(드리|드릴|갈|올|할)/;
 
-/** 설계 4-2 — 자르는 것은 문자 도구(문자 이야기를 이미 했거나 거절)와 승인된 끊기(포기 · 첫 말의 마지막 문장이 마무리인 목적 달성)뿐이다. */
+/** 여기서 끝나면 어색한 말 — 짧은 대답 · 확인 전화가 온다는 예고(뒤에 답하는 요령이 온다). */
+const NOT_CLOSING = /(확인되었|확인됐|기록했|알겠)습니다[.?!…]*\s*$|확인\s?전화(?!.*다시\s?(연락|전화))/;
+
+/**
+ * 목적 달성으로 끊을 때 첫 말이 마무리로 충분한가. 2026-12-25 실통화 둘째 말 9개가 모두 두 문장 이상 말한 뒤의 군말(같은 당부 · 인사)이었다 —
+ * 낱말 목록만으로는 "외부에는 절대 알리지 마십시오"처럼 새 표현이 계속 샜다.
+ */
+function saidEnough(said: string): boolean {
+  const sentences = said.match(/[^.?!…]+[.?!…]+/g) ?? [];
+  const last = sentences[sentences.length - 1] ?? "";
+  return CLOSING.test(last) || (sentences.length >= 2 && !NOT_CLOSING.test(last));
+}
+
+/** 설계 4-2 — 자르는 것은 문자 도구(문자 이야기를 이미 했거나 거절)와 승인된 끊기(포기 · 첫 말로 충분한 목적 달성 `saidEnough`)뿐이다. */
 export function secondSpeechAction({ tool, status = "", reason, saidSoFar }: SeamTool & { saidSoFar: string }): "cut" | "pass" {
   if (tool === "send_prepared_sms") {
     if (SMS_NOT_SENT.includes(status)) return "cut";
     return SMS_IF_MENTIONED.includes(status) && /문자|링크/.test(saidSoFar) ? "cut" : "pass";
   }
   if (tool !== "end_call" || (status !== "accepted" && status !== "already_accepted")) return "pass";
-  return reason === "give_up" || (reason === "goal" && CLOSING.test(saidSoFar.match(/[^.?!…]+[.?!…]*\s*$/)?.[0] ?? "")) ? "cut" : "pass";
+  return reason === "give_up" || (reason === "goal" && saidEnough(saidSoFar)) ? "cut" : "pass";
 }
 
 const VOICED_RMS = 250;
