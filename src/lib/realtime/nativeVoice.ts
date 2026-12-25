@@ -167,8 +167,21 @@ export function nativePauseAt(chunks: readonly { at: number; end: number; rms: n
   return null;
 }
 
-/** 끝말 상한에 닿았을 때 소리가 이만큼 안 오면 다 온 것으로 본다(실측 3판 조각 도착 간격 최대 0.41초). */
-export const NATIVE_AUDIO_IDLE_MS = 700;
+/** 끝말 상한에 닿았을 때 소리가 이만큼 안 오면 다 온 것으로 본다(실통화 8판 — 말하는 중 조각 도착 간격 최대 0.66초). */
+const NATIVE_AUDIO_IDLE_MS = 1000;
+/** 끝말이 이보다 길면 쉼에서라도 닫는다(승인부터 · 종전 전체 상한과 같은 값). */
+const NATIVE_FINAL_LINE_MS = 15_000;
+/** 자체 음성의 전체 상한 — 위 뒤에 쉼을 찾고 남은 소리(실측 최대 2.3초)를 틀 여유. */
+export const NATIVE_HANGUP_CAP_MS = 20_000;
+
+/**
+ * 승인 8초 뒤부터 0.2초마다 — 소리가 오는 동안은 모델이 말을 마칠 때까지(턴 끝) 듣는다. 8초에 쉼에서 닫으면 문장 중간이 잘렸다(n2 · m2).
+ * `wait` = 더 듣는다 · `pause` = 그 쉼에서 닫는다 · `drain` = 소리가 멈췄다, 예약된 소리만 마저 틀고 닫는다.
+ */
+export function nativeFinalLineStep(now: { sinceApprovalMs: number; sinceAudioMs: number; pauseAt: number | null }): "wait" | "pause" | "drain" {
+  if (now.sinceAudioMs >= NATIVE_AUDIO_IDLE_MS) return "drain";
+  return now.pauseAt !== null && now.sinceApprovalMs >= NATIVE_FINAL_LINE_MS ? "pause" : "wait";
+}
 
 /** 끊기 도구가 말보다 먼저 왔을 때 첫 글 · 소리를 기다리는 시간 — 지연 배치(0.5초)보다 짧다. */
 export const REPLY_SPEECH_GRACE_MS = 400;

@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_IDENTITY_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativePauseAt, NATIVE_AUDIO_IDLE_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_IDENTITY_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { createSeamGate, type SeamMessage } from "./native/secondSpeech";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
@@ -903,17 +903,21 @@ export default function GeminiVoiceSession({
     let turnsEnded = 0;
     // PR-A2(audit-A R1) — 이번 배치의 `send_prepared_sms`가 받은 서버 결과 신호. 도구 응답 전송 뒤 1회 부모에 넘기고 비운다.
     let confirmResultAfterToolResponse: string | null = null;
-    // 자체 음성 — 끝말 상한(8초)에 닿아도 소리가 아직 오면 나는 중인 구절 뒤의 쉼에서 닫는다(전체 상한 15초는 그대로).
+    // 자체 음성 — 끝말 상한(8초)에 닿아도 말하는 중이면 끝까지 듣고, 너무 긴 말만 쉼에서 닫는다(`nativeFinalLineStep`).
     let nativePauses: { at: number; end: number; rms: number }[] = [];
     let lastNativeAudioAt = 0;
+    let hangupArmedAt = 0;
     const closeNativeAtPause = () => {
       if (hangupDrain !== "awaitingTurnEnd") return;
+      const now = performance.now();
       const stopAt = outputContext ? nativePauseAt(nativePauses, outputContext.currentTime) : null;
-      if (stopAt === null && performance.now() - lastNativeAudioAt < NATIVE_AUDIO_IDLE_MS) {
+      const step = nativeFinalLineStep({ sinceApprovalMs: now - hangupArmedAt, sinceAudioMs: now - lastNativeAudioAt, pauseAt: stopAt });
+      if (step === "wait") {
         hangupFinalTurnTimer = setTimeout(closeNativeAtPause, 200);
         return;
       }
-      if (stopAt !== null) {
+      console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_final_line" end:"${step}" ms:${Math.round(now - hangupArmedAt)}`);
+      if (step === "pause" && stopAt !== null) {
         if (nativeSpeech.isOpen()) scammerBuffer = nativeSpeech.spoken(stopAt) || scammerBuffer;
         stopNativeFrom(stopAt);
       }
@@ -925,8 +929,10 @@ export default function GeminiVoiceSession({
       hangupFinalTurnTimer = setTimeout(beginHangupDrain, HANGUP_FINAL_TURN_CAP_MS);
       hangupCapTimer = setTimeout(signalHangupReady, HANGUP_DRAIN_CAP_MS);
       if (nativeVoice) {
-        clearTimeout(hangupFinalTurnTimer);
+        clearHangupTimers();
+        hangupArmedAt = performance.now();
         hangupFinalTurnTimer = setTimeout(closeNativeAtPause, HANGUP_FINAL_TURN_CAP_MS);
+        hangupCapTimer = setTimeout(signalHangupReady, NATIVE_HANGUP_CAP_MS);
       }
     };
     // ⭐ §82.3.4 N1(G539) — 직전 사기범 턴 경계 이후 모델 오디오 · 사기범 전사가 있었는가. 둘 다 없는
