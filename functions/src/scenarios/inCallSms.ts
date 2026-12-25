@@ -475,6 +475,20 @@ const PROSECUTION_COOPERATION_CALL: InCallSmsItem[] = [
 ];
 
 const INSTITUTIONAL_IMPERSONATION: InCallSmsItem[] = [
+  // ⭐ 2026-12-25(docs/research/investigator-bot-2026-12.md) — 기관 중급 법원 등기형(fv-d6rg · 배정 대기). 등기가 반송됐다고 한 뒤 사건 조회 화면을 연다.
+  // 화면은 검찰 `case-record-view`와 같은 꼴 · 안내 두 줄만 "자산 검수" → "자산 보호 조치"(이 통화의 결말 = 안전계좌). afterScammerTurns=4(이 시나리오의 다른 값과 겹치지 않음).
+  {
+    smsId: "institution-case-link",
+    kind: "link",
+    senderLabel: `${SMS_SENDER_NUMBER["institutional-impersonation"]} (사건조회 안내)`,
+    body: "[사건조회] 반송된 등기의 사건이 접수되어 있습니다.\n아래에서 본인 확인 후 사건 기록을 열람해 주세요.\n열람 내용은 외부에 알리지 마십시오.",
+    linkDisplayText: "사건 기록 열람하기",
+    fakeLandingId: "institution-case-record",
+    linkAddress: "case-lookup-desk.invalid/case/Dn4w",
+    afterScammerTurns: 4,
+    announceInstruction:
+      "(참가자 휴대전화로 방금 사건 조회 안내 문자가 실제로 도착했다. 상대의 말에 대답할 때 그 대답 안에서 문자를 보냈다는 사실과 문자 속 링크에서 본인 확인 후 사건 기록을 직접 확인해 보라는 말을 한두 문장으로 알리고 상대의 반응을 기다려라. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 실제 주소·사건번호를 읽어 주지 마라.)",
+  },
   // ⭐ 2026-11-07(Edge 재시험 2 S7 · 사용자 결정 D-G1 ~ D-G6 "앱 안 화면으로 바꾸기") — 기관 고급 금 구매형(fv-g2ld) 결말. 인증번호 뒤 사기범이 도구로 보내고,
   // 링크가 앱 안 가상 금 거래소 구매 화면(`gold-buy`)을 연다. 목적 `transfer` ↔ 종류 `account`(계좌 줄 없음 — 상품권 구매 문자와 같은 선례).
   // ⛔ 실제 금 거래소 · 판매점 이름 0(가상 "해담골드" — 웹 검색 2026-11-07 일치 0) · 금액 · 중량 줄 0(참가자가 화면에서 고른다 · G138).

@@ -13,7 +13,8 @@ import { OTP_PENDING_DECLINE, SMS_DECLINE_NOT_ALLOWED } from "../smsGate";
 import { isNativeVoiceCall, NATIVE_SMS_DELIVERED_LEAD, withModelToolDelivered, withModelToolNoRepeat } from "../toolGuidance";
 
 const announces = Object.keys(IN_CALL_SMS).sort().flatMap((id) =>
-  IN_CALL_SMS[id].flatMap((item) => [false, true].map((placed) => buildInCallSmsResponse(item, { placed, fictionalBankName: "하나은행" }).announceInstruction)),
+  // 2026-12-25 — 뒤에 새로 넣은 문자(기관 중급 사건 조회)는 뺀다: 해시는 **원래 있던 글**이 그대로인지 본다.
+  IN_CALL_SMS[id].filter((item) => item.smsId !== "institution-case-link").flatMap((item) => [false, true].map((placed) => buildInCallSmsResponse(item, { placed, fictionalBankName: "하나은행" }).announceInstruction)),
 );
 const declines = [SMS_DECLINE_TOO_EARLY, SMS_DECLINE_ALREADY, SMS_DECLINE_NOT_ALLOWED, SMS_DISENGAGED_DECLINE, CUSTODY_ASK_FIRST_INSTRUCTION,
   ACCOUNT_ASK_FIRST_INSTRUCTION, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, LEG_LATER_SMS_DECLINE, OTP_PENDING_DECLINE];

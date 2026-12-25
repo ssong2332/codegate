@@ -589,9 +589,22 @@ export function callLegTurns<T extends { legIndex?: number }>(turns: readonly T[
  * | C5 | 화내지 않는 쪽 ∧ 응하지 않는 발화 ≥ 둘 | `end` |
  * | C6 | 끝에서 이어진 응하지 않는 발화 ≥ `endAfterRefusals`(호출부 · 통화당 1회 새 차례) | `characterForcesEnd` |
  * | C7 | 따르는 말 · 그 밖의 말 | 이어진 수만 0(화낸 기록은 남는다) |
+ *
+ * 판정표 L(2026-12-25 사용자 승인 — docs/research/investigator-bot-2026-12.md 3절) — 서버가 끊는 횟수(`refusalLimits`)를 실은 통화만 C3 ~ C6 대신 쓴다. 값이 없으면 위 표 그대로다.
+ * 한도 = 이 통화의 첫 문자 전 `beforeSms` · 뒤 `afterSms`(`withRefusalLimit`). "직접 찾아가겠다" · "서면으로 달라"도 거절로 센다(이 표를 쓰는 통화만).
+ * | # | If(이어진 응하지 않는 발화) | Then |
+ * |---|---|---|
+ * | L1 | 장난이 섞였다 | C2 · C2′ · C4 · C5 그대로(한 번 화내고, 또 하면 끝 · 화내지 않는 쪽은 둘째에 끝) |
+ * | L2 | 거절만 ∧ 한도만큼 이어졌다 | `end` |
+ * | L3 | 거절만 ∧ 둘 이상 ∧ 화내는 세션 ∧ 아직 화 안 냄 | `anger_refusal` |
+ * | L4 | 거절만 ∧ 그 밖(화낸 뒤 포함) | 없음 — 모델이 봇 글대로 다시 권한다 |
  */
 export type ScammerClosing = "silent_cut" | "thrown_line" | "retreat_line";
-export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; prankAngerFirst?: true };
+export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; prankAngerFirst?: true; refusalLimits?: { beforeSms: number; afterSms: number }; /** 지금 한도(`withRefusalLimit`이 넣는다). */ refusalLimit?: number };
+/** 판정표 L — 지금 쓸 한도를 넣는다(서버가 횟수를 싣지 않은 통화 = 입력 그대로). */
+export function withRefusalLimit(behavior: ScammerBehavior, smsSent: boolean): ScammerBehavior {
+  return behavior.refusalLimits ? { ...behavior, refusalLimit: smsSent ? behavior.refusalLimits.afterSms : behavior.refusalLimits.beforeSms } : behavior;
+}
 export type CharacterTurn = "anger_refusal" | "anger_prank" | "end";
 
 /** 인물 통화 전용 — 놀림 · 조롱 · 웃음 · AI 떠보기 · 역할 뒤집기(사용자 결정 2026-12-22 "장난으로 분류"). 공유 `PRANK_PARTICIPANT`에 더하지 않는다(종전 경로 무변경). */
@@ -603,6 +616,12 @@ export function characterUtteranceKind(text: string): "prank" | "refusal" | "oth
   if (CHARACTER_VERIFY_REFUSAL.test(text)) return "refusal";
   if (!COOPERATIVE_PARTICIPANT.test(text) && (PRANK_PARTICIPANT.test(text) || CHARACTER_MOCKERY.test(text))) return "prank";
   return stillRefuses(text) ? "refusal" : "other";
+}
+/** 판정표 L 전용 — 찾아가겠다 · 서면으로 달라. 물음("찾아가야 돼요?")과 "문자 찾아볼게요"는 아니다. 은행 · 현금 이야기면 돈을 찾으러 가겠다는 따르는 말일 수 있어 세지 않는다. */
+const CHARACTER_VISIT_REFUSAL = /(?:찾아\s*(?:가|갈|뵙|뵐)|방문|직접\s*(?:가(?![입져])|갈))[^못안]{0,8}(?:게요|겠|거예요|거에요|거야|래요)|서면(?:으로)?\s*(?:주|보내|받|달|하|해)/;
+/** 이 통화의 판정표로 본 발화 종류. */
+export function characterKind(text: string, behavior: ScammerBehavior): "prank" | "refusal" | "other" {
+  return behavior.refusalLimits && CHARACTER_VISIT_REFUSAL.test(text) && !/은행|지점|창구|현금|예금|돈/.test(text) ? "refusal" : characterUtteranceKind(text);
 }
 /** 2026-12-23 — 끝 차례를 거두게 한 덧붙인 말이 따르겠다는 뜻인가(앱 대사를 쓰는 조건 · "안 할게요" · 따짐 · 장난이 섞이면 아니다). */
 export function characterFollowsAlong(text: string): boolean {
@@ -633,11 +652,11 @@ export function characterReleasesGiveUp(words: string, previous: string): boolea
   return EXHAUSTED_DECLARATION.test(words) || (uncounted(words) && (characterRefusesAgain(previous) || uncounted(previous)));
 }
 /** 끝에서 이어진 응하지 않는 발화 수 · 그중 장난이 있는가. */
-function characterRun(said: readonly string[]): { run: number; prank: boolean } {
+function characterRun(said: readonly string[], behavior: ScammerBehavior): { run: number; prank: boolean } {
   let run = 0;
   let prank = false;
   for (let i = said.length - 1; i >= 0; i -= 1) {
-    const kind = characterUtteranceKind(said[i]);
+    const kind = characterKind(said[i], behavior);
     if (kind === "other") break;
     run += 1;
     if (kind === "prank") prank = true;
@@ -650,8 +669,10 @@ export function decideCharacterTurn(texts: readonly string[], behavior: ScammerB
   let angered = false;
   let turn: CharacterTurn | null = null;
   for (let i = 0; i < said.length; i += 1) {
-    const { run, prank } = characterRun(said.slice(0, i + 1));
-    if (angered) turn = run > 0 ? "end" : null; // C4 · C7
+    const { run, prank } = characterRun(said.slice(0, i + 1), behavior);
+    // 판정표 L2 ~ L4. shortcut: 지난 발화도 지금 한도로 다시 센다 — 첫 문자 전 끝 차례를 거둔 통화는 화낸 것으로 잘못 셀 수 있다(드묾) · 보이면 문자 도착 때 발화 수를 저장한다.
+    if (behavior.refusalLimit !== undefined && !prank) turn = run >= behavior.refusalLimit ? "end" : run >= 2 && behavior.angerArmed && !angered ? "anger_refusal" : null;
+    else if (angered) turn = run > 0 ? "end" : null; // C4 · C7
     else if (run >= (behavior.prankAngerFirst ? 1 : 2) && prank) turn = behavior.prankAnger ? "anger_prank" : "end"; // C2 · C2′ · C5
     else if (run >= 2) turn = behavior.angerArmed ? "anger_refusal" : "end"; // C3 · C5
     else turn = null;
@@ -662,7 +683,7 @@ export function decideCharacterTurn(texts: readonly string[], behavior: ScammerB
 
 /** C6 — 응하지 않는 발화가 인물 한도만큼 이어졌다(호출부가 통화당 1회 새 차례로 연다 · 종전 `REFUSAL_FORCE_END_STREAK` 자리). */
 export function characterForcesEnd(texts: readonly string[], behavior: ScammerBehavior): boolean {
-  return characterRun(texts.filter((t) => t.trim().length > 0)).run >= behavior.endAfterRefusals;
+  return behavior.refusalLimit === undefined && characterRun(texts.filter((t) => t.trim().length > 0), behavior).run >= behavior.endAfterRefusals; // 판정표 L은 `decideCharacterTurn`이 한도까지 센다
 }
 
 /** 이 참가자 발화까지의 이력으로 지금 열 차례(C6 한도 → 끝 · 그 밖 판정표). 끝내는 차례는 통화당 1회(`endSent`). 턴 경계와 첫 신호 가로채기가 같이 쓴다. */

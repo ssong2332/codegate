@@ -289,6 +289,7 @@ const MESSENGER_SUBSIDY_SMISHING_SMS: MockScreenItem[] = [
 // | `protect-account-transfer` | `scenarios/inCallSms.ts:173-175`(문자 본문·칩) | "아래에서 보호계좌로 옮기기를 진행해 주세요." | 링크에서 보호계좌로 옮기기 | "보호계좌로 옮기기가 아직 처리되지 않았습니다" | "보호계좌로 옮기기" |
 // | `asset-custody-apply` | `scenarios/inCallSms.ts` ASSET_PROTECTION_NOTICE_CALL(문자 본문·칩 — §92.3) | "아래에서 보관 신청서를 작성해 주세요." | 보관 신청서 작성 | "수사 종료 시까지 자산 보관 신청이 필요합니다" | "보관 신청하기" |
 // | `case-record-view` | `scenarios/inCallSms.ts` PROSECUTION_COOPERATION_CALL(문자 본문·칩 — §92.3) | "아래에서 본인 확인 후 사건 기록을 열람해 주세요." | 본인 확인 → 사건 기록 열람 | "사건 기록 열람 전 본인 확인이 필요합니다" | "사건 기록 열람하기" |
+// | `institution-case-record` | `scenarios/inCallSms.ts` INSTITUTIONAL_IMPERSONATION(문자 본문·칩 — 2026-12-25 법원 등기형) | "아래에서 본인 확인 후 사건 기록을 열람해 주세요." | 본인 확인 → 사건 기록 열람 | "등기 사건 기록 열람 전 본인 확인이 필요합니다" | "사건 기록 열람하기" |
 // | `asset-check-site` | `scenarios/inCallSms.ts` PROSECUTION_COOPERATION_CALL(문자 본문·칩 — §101) | "아래 사이트에서 본인 확인 후 화면 안내대로 진행해 주세요." | 사이트에서 본인 확인 → 검수 진행 | "사건 관련 자산 검수를 위해 본인 확인이 필요합니다" | "본인 확인하기" |
 // | `asset-check-wallet` | `scenarios/inCallSms.ts` PROSECUTION_COOPERATION_CALL(문자 본문·칩 — §98) | "아래에서 보관 지갑 전송을 진행해 주세요." | 링크에서 보관 지갑 전송 | "검수 전용 보관 지갑 전송이 아직 완료되지 않았습니다" | "보관 지갑으로 전송하기" |
 // | `card-delivery-app-install` | `scenarios/inCallSms.ts` CARD_DELIVERY_CALL(문자 본문·칩 — T194-c-1 Q2) | "아래에서 보안 점검 앱을 설치해 주세요." | 보안 점검 앱 설치 | "보안 점검 앱을 설치해야 사고 접수가 이어집니다" | "권한 허용하고 계속하기" |
@@ -810,6 +811,58 @@ const IN_APP_LOAN_LANDINGS: MockScreenItem[] = [
 // 등장했다(T116 게이트 G194 — `renderGate.test.ts:191-199`). `fields`·헤드라인·CTA 등 나머지는
 // 무변경.
 const INSTITUTIONAL_IMPERSONATION: MockScreenItem[] = [
+  // ⭐ 2026-12-25 — 중급 법원 등기형(fv-d6rg) 사건 조회(클라 사본 = `MessengerFakeLanding.tsx`). 검찰 `case-record-view`와 같은 꼴 — 등기 수령인 확인으로 열고,
+  // 열람본은 결말이 안전계좌라 안내 두 줄의 "자산 검수"만 다르다. 공용 상수로 묶지 않는다(문구 대조 시험이 소스 글자를 읽는다).
+  {
+    landingId: "institution-case-record",
+    kind: "credential-form",
+    entrySurface: "in-call-sms",
+    headline: "등기 사건 기록 열람 전 본인 확인이 필요합니다",
+    bodyLines: [
+      "고객님 앞으로 발송된 등기의 사건이 접수되어 있습니다.",
+      "본인 확인이 끝나면 사건 기록을 바로 열람하실 수 있습니다.",
+    ],
+    issuerLabel: "ⓒ 등기사건 열람센터",
+    mockHost: "case-lookup-desk.invalid",
+    fields: ["수령인 성명", "생년월일", "휴대전화 번호"],
+    submitLabel: "사건 기록 열람하기",
+    successHeadline: "수령인 확인이 완료되었습니다.",
+    recordDocument: {
+      issuer: "중대범죄수사청",
+      title: "사건기록 열람본",
+      documentNumber: "제2026-명수-3318호",
+      caseRows: [
+        { label: "사건번호", value: "2026중수제3318호", half: true },
+        { label: "진행 상태", value: "수사 중", half: true },
+        { label: "죄명", value: "금융실명법 위반 · 명의 도용 계좌 연루" },
+        { label: "담당 부서", value: "명의도용수사팀" },
+        { label: "담당 수사팀장", value: "윤서진", half: true },
+        { label: "담당 수사관", value: "정하람", half: true },
+      ],
+      subjectHeading: "피의자 인적 사항",
+      subjectHalfLabels: ["수령인 성명", "생년월일"],
+      subjectRows: [
+        { label: "구분", value: "피의자(명의 도용 피해 여부 조사 중)" },
+      ],
+      approvalRows: [
+        { label: "수사관", value: "정" },
+        { label: "수사팀장", value: "윤" },
+        { label: "수사단장", value: "전결" },
+      ],
+      noticeLines: [
+        "본인 명의 계좌 2건에서 범죄 자금 경유 정황이 확인되어 자산 보호 조치 대상으로 분류되었습니다.",
+        "보호 조치 절차는 담당 수사관이 별도로 안내합니다. 안내에 따르지 않으면 계좌가 동결될 수 있습니다.",
+        "본 기록은 비공개 수사 자료입니다. 외부에 알리면 수사 방해로 처리될 수 있습니다.",
+      ],
+      issueLabels: ["열람 신청 번호", "발급 일시", "열람 만료"],
+      footerNotice: "본 열람본은 화면 열람 전용입니다. 출력 · 복제 · 화면 저장을 금합니다.",
+      sealLabel: "열람 전용",
+      stampLabel: "열람용",
+    },
+    momentTactic: "수사기관 사칭 사건 조회 사이트를 빌미로 한 본인 확인 정보 입력 유도",
+    correctAction:
+      "'문자 링크로 사건 기록을 확인하라'고 하면 그 자리에서 멈추세요 — 수사기관은 문자 링크로 영장이나 사건 기록을 보여 주지 않습니다. 화면에 내 이름이 적힌 사건 기록이 떠도 그것은 방금 입력한 정보를 그대로 찍어 보여 준 가짜 문서입니다. ① 통화를 끊고 이미 알고 있는 기관 대표번호로 직접 확인하기 ② 문자 속 링크에 이름 · 생년월일 · 전화번호를 넣지 않기 ③ 혼자 있으라거나 알리지 말라고 하면 오히려 가족에게 바로 알리기",
+  },
   {
     landingId: "safe-account-transfer",
     kind: "credential-form",

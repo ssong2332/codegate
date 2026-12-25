@@ -270,7 +270,7 @@ test("[GS2 역검증] 입력 화면의 계열 판정을 끊은 사본은 종전 
 // 2026-12-15 8차 판정표 AI — 종전 짙은 띠 · 명조 · 3px 남색 밑줄 → KRDS형 흰 머리 · 경로 줄 · 페이지 제목(의도된 갱신 · 띠 문구 = 페이지 제목 · 작은 줄 = 이름 아래).
 test("[GS3] 기관(G1) — 흰 머리(사이트별 엠블럼 · 강조색) · 경로 줄 · 페이지 제목 + 2px 선 · 작은 줄 · 숫자 동그라미 단계 · 본문 꼴(공지 상자 또는 ※ 줄)", () => {
   // 10차 2차 — 사건 기록 열람은 전용 포털 화면(경로 막대 · 가운데 제목 · 단계 표시 0)이라 [CR1]이 따로 고정한다(의도된 갱신).
-  for (const [id, copy] of Object.entries(AGENCY_SITE_COPY).filter(([key]) => key !== "case-record-view")) {
+  for (const [id, copy] of Object.entries(AGENCY_SITE_COPY).filter(([key]) => key !== "case-record-view" && key !== "institution-case-record")) {
     const { text, markup } = renderLandingScreen(base(id));
     const lines = text.split("\n");
     const identity = AGENCY_SITE_IDENTITY[id]!;
@@ -297,7 +297,7 @@ test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배�
     .map(([id]) => id)
     .sort();
   assert.deepEqual([...ids].sort(), expected, "표 키 = 과태료 포털 · 택배 재배송비 포털을 뺀 기관형 · 기관형 이체 전부");
-  const same = new Set(["asset-check-site|asset-check-wallet"]);
+  const same = new Set(["asset-check-site|asset-check-wallet", "case-record-view|institution-case-record"]); // 2026-12-25 — 같은 사건조회 포털(기관 중급 법원 등기형)
   const axes = (a: AgencySiteIdentity, b: AgencySiteIdentity) =>
     [a.emblem !== b.emblem, a.accent !== b.accent, a.header !== b.header, a.body !== b.body].filter(Boolean).length;
   for (let i = 0; i < ids.length; i += 1)
@@ -309,7 +309,7 @@ test("[AI2] 같은 계열 사이트끼리 엠블럼 · 강조색 · 머리 배�
   // 역검증 — 강조색만 다른 두 사이트는 걸린다.
   assert.equal(axes({ emblem: "book", accent: "#111111", header: "icons", body: "note", section: "" }, { emblem: "book", accent: "#222222", header: "icons", body: "note", section: "" }), 1);
   // 9차 — 엠블럼 돌려쓰기 0: 같은 기관 두 화면을 하나로 치면 사이트마다 엠블럼이 다르다.
-  const emblems = ids.filter((id) => id !== "asset-check-wallet").map((id) => AGENCY_SITE_IDENTITY[id]!.emblem);
+  const emblems = ids.filter((id) => id !== "asset-check-wallet" && id !== "institution-case-record").map((id) => AGENCY_SITE_IDENTITY[id]!.emblem);
   assert.equal(new Set(emblems).size, emblems.length, `엠블럼 중복: ${emblems.join(",")}`);
   // 표 밖 = 계열 기본
   assert.equal(agencyIdentityFor("no-such", "agency").accent, SITE_SKINS.agency.accent);
@@ -847,7 +847,7 @@ test("[CR1] 사건 기록 열람 첫 화면 = 실제 포털 꼴: 경로 두 칸 
   assert.ok(lines.includes("ⓒ 사건조회 안내센터"), "ⓒ 줄");
   // 다른 사이트는 이 꼴을 쓰지 않는다(기관형 11곳 + 과태료 포털 + 이체 첫 화면).
   const others: [string, Record<string, unknown>][] = [
-    ...Object.keys(AGENCY_SITE_IDENTITY).filter((id) => id !== "case-record-view").map((id) => [id, base(id)] as [string, Record<string, unknown>]),
+    ...Object.keys(AGENCY_SITE_IDENTITY).filter((id) => id !== "case-record-view" && id !== "institution-case-record").map((id) => [id, base(id)] as [string, Record<string, unknown>]),
     [FINE_PORTAL_LANDING_ID, base(FINE_PORTAL_LANDING_ID)],
     ["safe-account-transfer(이체)", transferProps("safe-account-transfer")],
   ];
@@ -893,7 +893,7 @@ test("[CR2] 전용 화면은 값을 저장 · 전송하지 않는다(콜백 · �
   assert.match(part, /<form onSubmit=\{onSubmit\}/, "제출 = 부모 handleSubmit");
   assert.match(part, /onPickAuth\(item\.title\);\n\s+setPicked\(index\);/, "카드 알약 = 고른 글자 + 단계 state");
   assert.match(file, /onSubmit=\{handleSubmit\}\n\s+copyright=\{issuerMark\}/, "부모가 handleSubmit을 넘긴다");
-  assert.match(file, /landingId === CASE_RECORD_LANDING_ID && agencyIdentity && agencyCopy \? \(\n(?:.*\n)?\s+<CaseRecordHeader /, "제출 뒤 열람본 머리 = CaseRecordHeader");
+  assert.match(file, /isCaseRecordLanding\(landingId\) && agencyIdentity && agencyCopy \? \(\n(?:.*\n)?\s+<CaseRecordHeader /, "제출 뒤 열람본 머리 = CaseRecordHeader");
 });
 
 test("[CR4] 사건 기록 열람 포털 색 쌍 대비(글자 4.5:1) — 실측 파랑 #0F86C9(흰 글자 4.0:1)는 기준 미달이라 한 단계 짙게", () => {

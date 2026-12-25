@@ -317,7 +317,7 @@ export const createRealtimeCall = onCall<
     callLeg ? { ...credentials, callLeg: { legIndex: callLeg.legIndex, callerLabel: callLeg.callerLabel, entry: callLeg.entry, ...(usesParticipantContext(session.flowVariantId) ? { participantContext: true as const } : {}), ...(legSwapsToVoucher(findFlowVariant(session.flowVariantId), callLeg.legIndex) ? { minorVoucherLeg: true as const } : {}) } } : credentials;
   // 2026-12-06 P3a — 레그 프롬프트의 참가자 사실 = 카드 나이대(PA3) + 앞 통화 대사 사실. 계산만 하고 저장하지 않는다(X7).
   const participantFacts = effectiveParticipantFacts(session);
-  const callCharacter = sessionCharacterAt(session, callLeg?.legIndex);
+  const callCharacter = sessionCharacterAt(session, callLeg?.legIndex, liveNativeVoiceTest(session.flowVariantId) !== null);
   try {
     const credentials = await provider.createCallCredentials({
       sessionId,

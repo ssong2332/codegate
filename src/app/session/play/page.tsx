@@ -189,6 +189,7 @@ import {
   VERIFY_RECONNECT_MAX_ATTEMPTS,
   callLegTurns,
   requestParticipantDisengaged,
+  withRefusalLimit,
   participantHostileStreak,
   participantPrankStreak,
   planConfirmResultInjection,
@@ -906,7 +907,7 @@ export default function SessionCallPage() {
     participantDisengagedNowRef.current = () =>
       requestParticipantDisengaged(
         callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText),
-        realtime.credentials?.scammerBehavior,
+        realtime.credentials?.scammerBehavior && withRefusalLimit(realtime.credentials.scammerBehavior, inCallSmsForOtpRef.current.length > 0),
       );
   });
   const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);

@@ -404,7 +404,7 @@ const R = {
 
 export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   // 기관 사칭
-  "fv-5cn4": R.safeAccount, "fv-hktx": R.safeAccount, "fv-c5fj": R.safeAccount, "fv-pgqt": R.safeAccount,
+  "fv-5cn4": R.safeAccount, "fv-hktx": R.safeAccount, "fv-d6rg": R.safeAccount, "fv-c5fj": R.safeAccount, "fv-pgqt": R.safeAccount,
   "fv-q7cn": R.cashHandoff, "fv-g2ld": R.gold, "fv-j7cr": R.chainCall,
   // 카드사 — 초급은 카드 정보 직접 요구 · 중급은 피해금 이관 · 고급은 앱 설치(부정결제 진입) / 카드 배송 진입
   "fv-aqp6": R.cardInfo, "fv-35f2": R.reliefTransfer,
@@ -492,6 +492,9 @@ const INSTITUTION_ADVANCED_LINK_TRANSFER_STAGE =
   "자산을 보호해야 한다며 문자로 보낸 안전계좌 안내의 링크를 열게 하고, 그 화면에서 금액을 직접 넣어 이체를 마치라고 요구한다. 은행 앱이나 창구에서 따로 이체하라고 하지 않는다.";
 const INSTITUTION_OTP_DEMAND =
   "인증번호 요구 — '본인 확인 마지막 절차입니다, 방금 문자로 간 인증번호 여섯 자리 불러 주십시오' 처럼 문자로 도착한 인증번호를 불러 달라고 요구한다. 번호는 네가 지어내 말하지 않는다.";
+/** 2026-12-25 — 중급 법원 등기형(fv-d6rg). 실제 후기에서 가장 많은 첫마디(docs/research/real-scam-behavior-check-2026-12.md). */
+const INSTITUTION_REGISTERED_MAIL =
+  "등기 반송 빌미 본인 확인 정보 입력 유도 — '선생님 앞으로 나간 법원 등기가 반송돼서 연락드렸습니다, 내용은 인터넷으로 바로 보실 수 있습니다' 처럼 등기를 핑계로 문자 속 링크의 사건 조회 화면에서 본인 확인을 하게 한다. 주소 · 사건번호를 지어내 불러 주지 않는다.";
 const INSTITUTION_LINK_TRANSFER =
   "이체 화면 유도 — '문자로 보낸 안내의 링크를 눌러 보시면 안전계좌는 이미 들어가 있습니다, 금액만 넣고 이체 누르시면 됩니다' 처럼 문자 속 링크의 이체 화면에서 직접 이체하게 한다. 은행 앱·창구·ATM에서 따로 보내라고 하지 않는다.";
 // §115(DECISIONS #230 · B안) — 하한 2 · 4 → 3 · 6: 운영 세션 b6dfcbcf에서 인증번호 문자가 2발화에 나가 앞 단계(안심 유도 · 자산 규모)가
@@ -1790,6 +1793,36 @@ const SPECS: VariantSpec[] = [
     sms: [
       { purpose: "identity", smsId: "institution-otp", required: false, notBeforeUserTurns: 2 },
       { purpose: "transfer", smsId: "institution-safe-account", required: true, notBeforeUserTurns: 3 },
+    ],
+    legs: ONE_LEG("수사관", "male"),
+    ...INTERMEDIATE,
+    channels: ["voice", "sms"],
+    demandStages: 2,
+  },
+  // ⭐ 2026-12-25 사용자 승인(docs/research/investigator-bot-2026-12.md) — 중급을 "법원 등기 반송"으로 시작하고 사건 조회 화면을 넣는다. **배정 대기**(pendingRollout):
+  // 수사관 봇의 자체 음성 통화용이라, 새 목소리를 켤 때 위 fv-hktx와 바꾼다. 그 전에는 `?route=`로만 연다. 주민등록번호 뒷자리는 묻지 않는다(사건 조회 화면이 신원을 받는다).
+  {
+    variantId: "fv-d6rg",
+    scenarioId: "institutional-impersonation",
+    level: "intermediate",
+    authoring: "authored",
+    pendingRollout: true,
+    stages: st(
+      "수사관이라고 밝히고, 상대 앞으로 나간 법원 등기가 반송돼 전화했다며 집에서 다시 받을 수 있는지 묻는다.",
+      "등기 내용은 본인 명의 계좌가 범죄에 쓰인 사건이라고 알리고 성함과 생년월일을 확인한다.",
+      "인터넷으로 바로 볼 수 있다며 사건 조회 문자를 보내고, 문자 속 링크에서 본인 확인 뒤 사건 기록을 직접 보게 한다.",
+      "비공개 수사라며 가족 · 은행 직원에게 알리지 말고 통화하는 동안 혼자 받아 달라고 한다.",
+      `본인 확인 마지막 절차라며 문자로 간 인증번호를 요구한다. 상대가 인증번호를 거부하거나 의심하면 ${PERSUADE_ONCE_BEFORE_SKIP} 인증번호 없이 다음 단계로 넘어간다.`,
+      "거래 은행과 예금 규모를 묻는다.",
+      "명의 도용으로 자산이 위험하다며 안전계좌 문자를 보내고, 문자 속 링크의 이체 화면에서 이체하게 한다.",
+    ),
+    dropLabels: ["신원정보 직접 요구"],
+    extraTactics: [INSTITUTION_REGISTERED_MAIL, ASSET_INFO, INSTITUTION_OTP_DEMAND],
+    exitBlock: ["D2_secrecy", "D5_call_retention"],
+    sms: [
+      { purpose: "link", smsId: "institution-case-link", required: true, notBeforeUserTurns: 2 },
+      { purpose: "identity", smsId: "institution-otp", required: false, notBeforeUserTurns: 4 },
+      { purpose: "transfer", smsId: "institution-safe-account", required: true, notBeforeUserTurns: 6 },
     ],
     legs: ONE_LEG("수사관", "male"),
     ...INTERMEDIATE,

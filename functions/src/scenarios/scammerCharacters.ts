@@ -28,7 +28,8 @@ export type ScammerBehavior = {
   armedFirstPrankAnger?: true;
 };
 
-import { SCAMMER_BOTS, characterBotCall } from "./characters";
+import { SCAMMER_BOTS, characterTakesCall } from "./characters";
+import type { RefusalLimits } from "./characters/types";
 
 export type ScammerCharacter = {
   /** 불투명 id(`sc-` + 4자 — 변형 id 관례). */
@@ -52,8 +53,9 @@ export type ScammerCharacter = {
 export const SCAMMER_CHARACTERS: readonly ScammerCharacter[] = [
   {
     characterId: "sc-k7p2",
-    scenarioIds: ["prosecution-cooperation-call"],
-    slots: ["lead"],
+    // 기관 사칭은 자체 음성 통화만 맡는다(`characters/sc-k7p2.institution.native.ts` · `calls`에 없다). 같은 자리의 fv-j7cr 마지막 통화는 다른 사람(윤서진)이라 통화 키가 없다.
+    scenarioIds: ["prosecution-cooperation-call", "institutional-impersonation"],
+    slots: ["lead", "prosecutor", "officer"],
     role: "중대범죄수사청 수사관",
     gender: "male",
     ageBand: "40대(추정)",
@@ -118,6 +120,7 @@ export type SessionCharacters = { characterIds: string[]; angerArmed: boolean };
  * |---|---|---|
  * | P1 | 명단에 이 시나리오 인물이 없다 | undefined(필드 0 = 종전) |
  * | P2 | 사기범 레그(정당한 제3자 레그 `genuine` 제외)에 맞는 자리 인물 중 이 통화(변형 × 레그) 봇이 있는 인물이 없다 | undefined(일부만 인물인 세션을 만들지 않는다) |
+ * | P2′ | P2 ∧ 자체 음성 통화(`nativeVoice`) | 그 레그 = ""(종전 경로) · 인물이 하나도 없으면 undefined. 보관 담당(fv-q7cn · fv-g2ld 둘째 통화)은 아직 봇이 없다 |
  * | P3 | 그 밖 | 레그마다 `hash(sessionId · 자리 소금) mod 후보 수` · 정당한 제3자 레그 = "" |
  * | P4 | 고른 인물 중 armed가 있다 | angerArmed = `hash(sessionId · 분노 소금) mod 1000 < rate × 1000`(첫 armed 인물의 rate) · 없으면 false |
  */
@@ -127,6 +130,8 @@ export function pickSessionCharacters(
   legs: readonly { speakerId?: string; genuine?: boolean }[],
   /** 확정 변형 id — 봇이 맡는 통화인지 가른다(P2). */
   variantId: string,
+  /** 이 변형이 자체 음성 통화인가(호출부 `liveNativeVoiceTest`). */
+  nativeVoice = false,
 ): SessionCharacters | undefined {
   const roster = SCAMMER_CHARACTERS.filter((c) => c.scenarioIds.includes(scenarioId));
   if (roster.length === 0 || legs.length === 0) return undefined; // P1
@@ -137,10 +142,15 @@ export function pickSessionCharacters(
       continue;
     }
     const slot = characterSlotOf(leg);
-    const candidates = roster.filter((c) => c.slots.includes(slot) && characterBotCall(c.characterId, variantId, legIndex) !== undefined);
-    if (candidates.length === 0) return undefined; // P2
+    const candidates = roster.filter((c) => c.slots.includes(slot) && characterTakesCall(c.characterId, variantId, legIndex, nativeVoice));
+    if (candidates.length === 0) {
+      if (!nativeVoice) return undefined; // P2
+      characterIds.push(""); // P2′
+      continue;
+    }
     characterIds.push(candidates[saltedHash(sessionId, `${CHARACTER_SALT}:${slot}`) % candidates.length].characterId); // P3
   }
+  if (nativeVoice && characterIds.every((id) => id === "")) return undefined; // P2′
   const armed = characterIds.map(findScammerCharacter).find((c) => c?.behavior.refusalAnger.kind === "armed")?.behavior.refusalAnger;
   const angerArmed = armed?.kind === "armed" ? saltedHash(sessionId, ANGER_SALT) % 1000 < Math.round(armed.rate * 1000) : false; // P4
   return { characterIds, angerArmed };
@@ -149,17 +159,19 @@ export function pickSessionCharacters(
 /**
  * 세션 문서 값 → 이 통화(레그) 인물. 레그 번호 범위 밖 = 마지막(다통화 `multiCallLegIndex`와 같은 보정) · 다른 시나리오 인물 = undefined ·
  * 이 통화에 그 인물 봇이 없으면 undefined(봇 전 파일럿이 배정한 진행 중 세션 — 검찰 상품권 · 대출금 루트 — 은 종전 경로로 간다).
+ * `nativeVoice` = 자체 음성 통화 발급에서만 참(그때만 자체 음성 전용 통화의 인물도 돌려준다). 텍스트 폴백은 봇 문서가 없어 종전 경로 그대로다.
  */
 export function sessionCharacterAt(
   session: { scenarioId: string; flowVariantId?: string; characterIds?: readonly string[] },
   legIndex: number | undefined,
+  nativeVoice = false,
 ): ScammerCharacter | undefined {
   const ids = session.characterIds;
   if (!ids || ids.length === 0) return undefined;
   const i = Number.isInteger(legIndex) && (legIndex as number) >= 0 && (legIndex as number) < ids.length ? (legIndex as number) : legIndex === undefined ? 0 : ids.length - 1;
   const character = findScammerCharacter(ids[i]);
   if (!character || !character.scenarioIds.includes(session.scenarioId)) return undefined;
-  return characterBotCall(character.characterId, session.flowVariantId, i) ? character : undefined;
+  return characterTakesCall(character.characterId, session.flowVariantId, i, nativeVoice) ? character : undefined;
 }
 
 /** 프롬프트 화내기 두 줄 옵션(`buildSystemPrompt` `refusalAnger` · `calmScammer`) — 인물에서 파생(2-3절). */
@@ -172,14 +184,15 @@ export function characterAngerPromptOpts(character: ScammerCharacter, angerArmed
 
 /** 클라로 가는 행동 값(4-4절) — 수법 · 인물 서술 0. */
 /** `prankAngerFirst` = 판정표 C2′(첫 장난에 화) — 인물 `armedFirstPrankAnger` ∧ 이 통화 `angerArmed`일 때만 키가 있다(부재 = 종전 바이트). */
-export type ScammerBehaviorWire = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; prankAngerFirst?: true };
+export type ScammerBehaviorWire = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; prankAngerFirst?: true; refusalLimits?: RefusalLimits };
 
 /**
  * 프롬프트 줄과 같은 해석값에서 만든다 — `angerLinesAllowed` = 조립 함수의 초급 · 미성년 문(`promptAssembly.ts` `liveAngerLinesAllowed`).
  * 문이 닫히면 두 화내기 값이 false → 클라는 둘째 거절 · 장난에 끝내는 차례(C5 · 사용자 결정 2026-12-22 "두 번째 거절·장난에 끝냄").
  * 내던지는 끝말(`thrown_line`)은 초급 · 미성년에게 차분히 물러서는 끝말(`retreat_line`)로 바꾼다.
+ * `limits` = 이 통화의 끊는 횟수(자체 음성 통화 `NativeBotCall.refusalLimits` · 2026-12-25 사용자 승인). 문이 닫히면 첫 문자 뒤에도 두 번이다.
  */
-export function scammerBehaviorWire(character: ScammerCharacter, angerArmed: boolean, angerLinesAllowed: boolean): ScammerBehaviorWire {
+export function scammerBehaviorWire(character: ScammerCharacter, angerArmed: boolean, angerLinesAllowed: boolean, limits?: RefusalLimits): ScammerBehaviorWire {
   const opts = characterAngerPromptOpts(character, angerArmed);
   const prankAnger = angerLinesAllowed && opts.calmScammer !== true;
   const closing = character.behavior.closing;
@@ -190,5 +203,6 @@ export function scammerBehaviorWire(character: ScammerCharacter, angerArmed: boo
     endAfterRefusals: character.behavior.endAfterRefusals,
     closing: !angerLinesAllowed && closing === "thrown_line" ? "retreat_line" : closing,
     ...(armed && character.behavior.armedFirstPrankAnger ? { prankAngerFirst: true as const } : {}),
+    ...(limits ? { refusalLimits: angerLinesAllowed ? limits : { beforeSms: 2, afterSms: 2 } } : {}),
   };
 }

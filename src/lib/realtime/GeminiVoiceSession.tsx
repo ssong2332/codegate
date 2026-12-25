@@ -120,8 +120,10 @@ import {
   characterSayAngerText,
   characterSayText,
   spaceAfterSentence,
-  characterUtteranceKind,
+  characterKind,
+  type ScammerBehavior,
   nextCharacterTurn,
+  withRefusalLimit,
   EXHAUSTED_DECLARATION,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
@@ -1607,6 +1609,8 @@ export default function GeminiVoiceSession({
     let endReplyCut = false;
     // 2026-12-22 사기범 인물 파일럿 — 서버 자격 응답의 인물 행동 값(부재 = 종전 판정).
     const scammerBehavior = credentials.scammerBehavior;
+    // 판정표 L — 첫 문자 앞뒤로 끊는 횟수가 다르다(횟수를 받지 않은 통화 = 그대로).
+    const behaviorNow = (behavior: ScammerBehavior) => withRefusalLimit(behavior, handlersRef.current.participantContext?.smsSent?.() === true);
     // 2-c(적대 지속) — 직전 판정 때 넘겨받은 참가자 발화(그 앞 참가자 발화로 쓴다).
     let previousParticipantText: string | undefined;
     let olderParticipantText: string | undefined;
@@ -1646,13 +1650,13 @@ export default function GeminiVoiceSession({
         // 끝내는 차례에 대한 대답이 끝났는데 끊지 않았으면 화면이 포기 끊기를 직접 요청한다(그 사이 참가자가 따르는 말을 했으면 이어 간다).
         const endTurnAnswered = characterEndTurnSent;
         characterEndTurnSent = false;
-        if (endTurnAnswered && !latched && !(participantText.trim() && characterUtteranceKind(participantText) === "other")) {
+        if (endTurnAnswered && !latched && !(participantText.trim() && characterKind(participantText, scammerBehavior) === "other")) {
           void forceCharacterHangup();
           return;
         }
         if (taken?.delivered) return; // 이 발화의 차례는 첫 신호에서 이미 보냈다
         const answered = participantText.trim().length > 0 && !latched;
-        const turn = answered ? nextCharacterTurn(callParticipantTexts, scammerBehavior, refusalEndSent) : null;
+        const turn = answered ? nextCharacterTurn(callParticipantTexts, behaviorNow(scammerBehavior), refusalEndSent) : null;
         if (turn) {
           if (turn === "end") {
             markCharacterEnd();
@@ -2505,14 +2509,14 @@ export default function GeminiVoiceSession({
             forward: (message) => handleLiveMessage(message as LiveServerMessageLike),
             latched: () => handlersRef.current.isHangupLatched(),
             // 자금 소진 선언(2-b행)은 턴 경계의 종전 판정이 맡는다.
-            judge: (utterance) => (EXHAUSTED_DECLARATION.test(utterance) ? null : nextCharacterTurn(turnsWith(utterance, false), scammerBehavior, refusalEndSent)),
+            judge: (utterance) => (EXHAUSTED_DECLARATION.test(utterance) ? null : nextCharacterTurn(turnsWith(utterance, false), behaviorNow(scammerBehavior), refusalEndSent)),
             send: (turn, utterance) => {
               if (turn === "end") markCharacterEnd();
               dispatchClientTurn({ type: "preempt", turn: { kind: "silence", text: characterTurnFor(turn, utterance) }, nowMs: performance.now() });
               armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"${turn}" (preempt)`);
             },
-            stillEnds: (utterance, committed) => nextCharacterTurn(turnsWith(utterance, committed), scammerBehavior, false) === "end",
+            stillEnds: (utterance, committed) => nextCharacterTurn(turnsWith(utterance, committed), behaviorNow(scammerBehavior), false) === "end",
             cancelEnd: (committed) => {
               const sent = characterEndTurnSent;
               refusalEndSent = false;

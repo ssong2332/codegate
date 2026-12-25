@@ -17,7 +17,7 @@ import { asksIdentityCheck } from "../roleplay/personaAuthority";
 import { isL3Procedural } from "../roleplay/l3Depth";
 import { buildSystemPrompt, liveAngerLinesAllowed, refusalAngerSelected, refusalStaysCalm, scammerStaysCalm } from "../roleplay/promptAssembly";
 import { characterAngerLine, findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
-import { characterBotCall, characterResumeLine } from "../scenarios/characters";
+import { characterNativeCall, characterResumeLine } from "../scenarios/characters";
 import { NATIVE_CALLS } from "../scenarios/native";
 import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
@@ -259,7 +259,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     };
     const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest(input.flowVariantId);
     const legIndex = input.callLeg?.legIndex ?? 0;
-    const nativeCall = nativeVoice ? (characterBotCall(character?.characterId, input.flowVariantId, legIndex)?.native ?? NATIVE_CALLS[`${input.flowVariantId}#${legIndex}`]) : undefined;
+    const nativeCall = nativeVoice ? (characterNativeCall(character?.characterId, input.flowVariantId, legIndex) ?? NATIVE_CALLS[`${input.flowVariantId}#${legIndex}`]) : undefined;
     const liveToolDeclarations = genuineLeg
       ? buildGenuineLegToolDeclarations()
       : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope, nativeCall);
@@ -485,6 +485,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
               character,
               input.character?.angerArmed === true,
               liveAngerLinesAllowed({ difficultyLevel: input.difficultyLevel, participantMinor: isMinorAgeBand(input.callLeg?.participantFacts?.ageBand), personaCard: input.personaCard }),
+              nativeCall?.refusalLimits,
             ),
           }
         : {}),

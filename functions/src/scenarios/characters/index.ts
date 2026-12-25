@@ -1,5 +1,5 @@
 // 사기범 인물 봇 등록부 — 인물 id → 봇 문서. 인물 명단(`../scammerCharacters.ts`)과 1:1(`scammerCharacters.test.ts` [BOT1]이 고정).
-import type { CharacterBotCall, ScammerBot } from "./types";
+import type { CharacterBotCall, NativeBotCall, ScammerBot } from "./types";
 import { SC_K7P2_BOT } from "./sc-k7p2.bot";
 import { SC_M4Q8_BOT } from "./sc-m4q8.bot";
 import { SC_W9D3_BOT } from "./sc-w9d3.bot";
@@ -17,7 +17,17 @@ export function characterBotCall(characterId: string | undefined, variantId: str
   if (!characterId || !variantId) return undefined;
   const bot = SCAMMER_BOTS.find((b) => b.characterId === characterId);
   const stages = bot?.calls[`${variantId}#${legIndex}`];
-  return bot && stages ? { instruction: bot.instruction, stages, dropTactics: bot.dropTactics ?? [], ...(bot.native ? { native: bot.native } : {}) } : undefined;
+  return bot && stages ? { instruction: bot.instruction, stages, dropTactics: bot.dropTactics ?? [] } : undefined;
+}
+
+/** 이 통화의 자체 음성 지시문(스위치는 보지 않는다 — 부르는 쪽이 `liveNativeVoiceTest`로 가른다). */
+export function characterNativeCall(characterId: string | undefined, variantId: string | undefined, legIndex: number): NativeBotCall | undefined {
+  return SCAMMER_BOTS.find((b) => b.characterId === characterId)?.native?.[`${variantId}#${legIndex}`];
+}
+
+/** 이 인물이 이 통화를 맡는가 — 봇 문서가 있거나, 자체 음성 통화(`nativeVoice`)이고 그 지시문이 있다. */
+export function characterTakesCall(characterId: string, variantId: string | undefined, legIndex: number, nativeVoice: boolean): boolean {
+  return characterBotCall(characterId, variantId, legIndex) !== undefined || (nativeVoice && characterNativeCall(characterId, variantId, legIndex) !== undefined);
 }
 
 /**

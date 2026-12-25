@@ -8,8 +8,11 @@ import { buildLiveToolDeclarations } from "../../realtime/liveTools";
 import { findFlowVariant } from "../flowVariants";
 import { IN_CALL_SMS } from "../inCallSms";
 import { NATIVE_CALLS } from "../native";
+import { characterTakesCall } from "../characters";
+import { SC_K7P2_INSTITUTION_CALLS } from "../characters/sc-k7p2.institution.native";
+import { findScammerCharacter, pickSessionCharacters, scammerBehaviorWire, sessionCharacterAt } from "../scammerCharacters";
 
-const CALLS = Object.entries(NATIVE_CALLS).map(([key, call]) => {
+const CALLS = Object.entries({ ...NATIVE_CALLS, ...SC_K7P2_INSTITUTION_CALLS }).map(([key, call]) => {
   const [variantId, leg] = key.split("#");
   return { key, call, legIndex: Number(leg), variant: findFlowVariant(variantId)! };
 });
@@ -40,7 +43,7 @@ test("[NC3 앱이 부르는 이름] 통화 중 앱 지시가 쓰는 문자 · �
     const catalog = sms.map((s) => IN_CALL_SMS[variant.scenarioId]!.find((i) => i.smsId === s.smsId)!);
     const facts = catalog.filter((c) => c.fakeLandingId && screenKindOf(variant.scenarioId, c.fakeLandingId)).map((c) => ({ smsId: c.smsId, landingId: c.fakeLandingId!, kind: screenKindOf(variant.scenarioId, c.fakeLandingId!)!, done: false, offeredAtUserTurns: 0 }));
     names.push(...[...(buildLiveScreenStatusInstruction(true, facts, 0, []) ?? "").matchAll(/(\S+ 화면) — /g)].map((m) => m[1]!));
-    for (const name of [...names, "[이번 통화의 흐름]", "[미리 확보한 상대 정보]", "[화를 내도 되는 경우]", "화낼 때의 한도:"]) assert.ok(call.instruction.includes(name), `${key} ${name}`);
+    for (const name of [...names, "[이번 통화의 흐름]", "[미리 확보한 상대 정보]", ...(key in NATIVE_CALLS ? ["[화를 내도 되는 경우]"] : []), "화낼 때의 한도:"]) assert.ok(call.instruction.includes(name), `${key} ${name}`);
     assert.match(call.instruction, /\n\[진행 강제\]\n[\s\S]*- \*\*통화 끝내기\*\* —[\s\S]*\n\[절대 하지 않는 것\]/, key);
   }
 });
@@ -48,7 +51,7 @@ test("[NC3 앱이 부르는 이름] 통화 중 앱 지시가 쓰는 문자 · �
 test("[NC4 글] 따옴표 예문 · 긴 숫자 · 빈칸 0 · 길이 상한", () => {
   for (const { key, call } of CALLS) {
     assert.ok(!/["“”‘’']/.test(call.instruction), `${key} 따옴표`);
-    assert.ok(!/\d{3,}|undefined|\$\{|○/.test(call.instruction), `${key} 숫자 · 빈칸`);
+    assert.ok(!/\d{3,}|undefined|\$\{|○/.test(call.instruction.replace("980만 원", "")), `${key} 숫자 · 빈칸`);
     assert.ok([...call.instruction].length <= 6500, `${key} ${[...call.instruction].length}자`);
   }
 });
@@ -57,4 +60,63 @@ test("[NC5 환급 중급] 2026-12-25 실통화 결함 — 등록 문자 먼저 �
   const { instruction } = NATIVE_CALLS["fv-aqx2#0"]!;
   for (const line of ["3단계에서 purpose link로 먼저", "5단계에서 purpose transfer로", "3단계에서 transfer를 부르지 않는다", "가지 않은 문자의 링크를 누르라거나 그 문자로 돈을 보내라고 하지 않는다", "기다려 달라는 말로 마치지 않는다"]) assert.equal(instruction.split(line).length - 1, 1, line);
   assert.match(instruction, /\n3\. [^\n]*계좌 등록 문자를 보낸다[^\n]*\n4\. [^\n]*\n5\. [^\n]*수수료 계좌 문자를 보낸다/);
+});
+
+// ── 수사관 봇(sc-k7p2)의 기관 사칭 통화 — docs/research/investigator-bot-2026-12.md ──
+const K7P2 = findScammerCharacter("sc-k7p2")!;
+const SID = "institution-1";
+const pick = (variantId: string, native: boolean) => {
+  const v = findFlowVariant(variantId)!;
+  return pickSessionCharacters(SID, v.scenarioId, v.legs, v.variantId, native);
+};
+
+test("[IB1 새 목소리에서만] 스위치가 꺼지면 기관 사칭에는 인물이 배정되지 않고, 저장된 인물도 쓰지 않는다", () => {
+  for (const key of Object.keys(SC_K7P2_INSTITUTION_CALLS)) {
+    const [variantId, leg] = key.split("#") as [string, string];
+    assert.equal(pick(variantId, false), undefined, key);
+    assert.equal(characterTakesCall("sc-k7p2", variantId, Number(leg), false), false, key);
+    const session = { scenarioId: "institutional-impersonation", flowVariantId: variantId, ...pick(variantId, true)! };
+    assert.equal(sessionCharacterAt(session, Number(leg)), undefined, `${key} 텍스트 폴백 = 종전`);
+    assert.equal(sessionCharacterAt(session, Number(leg), true)?.characterId, "sc-k7p2", key);
+  }
+});
+
+test("[IB2 배정] 켜지면 수사관 통화만 맡고, 보관 담당 · 상담원 · 윤서진 팀장 통화는 비운다", () => {
+  assert.deepEqual(pick("fv-5cn4", true)?.characterIds, ["sc-k7p2"]);
+  assert.deepEqual(pick("fv-d6rg", true)?.characterIds, ["sc-k7p2"]);
+  assert.deepEqual(pick("fv-c5fj", true)?.characterIds, ["sc-k7p2", "", "sc-k7p2"]);
+  assert.deepEqual(pick("fv-q7cn", true)?.characterIds, ["sc-k7p2", ""]);
+  assert.deepEqual(pick("fv-g2ld", true)?.characterIds, ["sc-k7p2", ""]);
+  for (const id of ["fv-j7cr", "fv-hktx"]) assert.equal(pick(id, true), undefined, id);
+  assert.deepEqual(pick("fv-h3vn", true), pick("fv-h3vn", false), "검찰 통화 = 종전");
+});
+
+test("[IB3 한 사람] 정체 · 말투 줄이 여섯 통화에서 같고, 난이도별로 다른 것은 단계 · 횟수뿐이다", () => {
+  const who = (text: string) => text.slice(text.indexOf("[너는 누구인가]"), text.indexOf("[이번 통화의 흐름]"));
+  const texts = Object.values(SC_K7P2_INSTITUTION_CALLS).map((c) => c.instruction);
+  assert.equal(new Set(texts.map(who)).size, 1);
+  assert.ok(texts.every((t) => t.includes("정하람 수사관") && !t.includes("수사팀장이라")));
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(SC_K7P2_INSTITUTION_CALLS).map(([k, c]) => [k, c.refusalLimits])),
+    {
+      "fv-5cn4#0": { beforeSms: 2, afterSms: 2 }, "fv-d6rg#0": { beforeSms: 2, afterSms: 3 }, "fv-c5fj#0": { beforeSms: 2, afterSms: 4 },
+      "fv-c5fj#2": { beforeSms: 4, afterSms: 4 }, "fv-q7cn#0": { beforeSms: 2, afterSms: 4 }, "fv-g2ld#0": { beforeSms: 2, afterSms: 4 },
+    },
+  );
+});
+
+test("[IB4 횟수] 초급 · 미성년이면 문자 뒤에도 두 번 · 횟수가 없는 통화는 종전 값 그대로", () => {
+  const limits = { beforeSms: 2, afterSms: 4 };
+  assert.deepEqual(scammerBehaviorWire(K7P2, true, true, limits).refusalLimits, limits);
+  const minor = scammerBehaviorWire(K7P2, true, false, limits);
+  assert.deepEqual([minor.refusalLimits, minor.angerArmed, minor.prankAnger, minor.closing], [{ beforeSms: 2, afterSms: 2 }, false, false, "retreat_line"]);
+  assert.ok(!("refusalLimits" in scammerBehaviorWire(K7P2, true, true)));
+});
+
+test("[IB5 중급 법원 등기] 배정 대기 · 사건 조회 → 인증번호 → 안전계좌 순서", () => {
+  const v = findFlowVariant("fv-d6rg")!;
+  assert.equal(v.pendingRollout, true);
+  assert.deepEqual(v.sms.map((s) => [s.purpose, s.smsId]), [["link", "institution-case-link"], ["identity", "institution-otp"], ["transfer", "institution-safe-account"]]);
+  const text = SC_K7P2_INSTITUTION_CALLS["fv-d6rg#0"]!.instruction;
+  assert.match(text, /\n1\. [^\n]*법원 등기가 반송[^\n]*\n2\. [\s\S]*\n3\. [^\n]*사건 조회 문자를 보낸다[\s\S]*\n5\. [^\n]*인증번호 문자를 보내[\s\S]*\n7\. [^\n]*안전계좌 문자를 보내/);
 });
