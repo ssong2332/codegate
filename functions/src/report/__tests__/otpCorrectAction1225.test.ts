@@ -34,6 +34,24 @@ test("실통화 네 순간 — 인증번호를 물은 자리에서는 인증번�
   for (const m of moments) assert.equal(m.correctAction, OTP_CORRECT_ACTION.voice, `${m.turnIndex} ${m.tactic}`);
 });
 
+// 같은 날 저녁 운영 실통화 — 요구가 두 문장으로 나뉘어 위 규칙이 놓쳤다.
+const SPLIT = "네, 김영희 고객님. 본인 확인을 위해 지금 인증번호 문자를 보내드렸습니다. 받으시면 바로 말씀해 주세요. 저희 쪽 공식 번호로 문자 나갔으니 확인해 보시고 번호 불러주시면 됩니다.";
+const last = (lines: [AnalysisMessage["role"], string][], otpCodes: string[] = []) => {
+  const moment = analyzeConversation(talk(lines), 0, CARD, otpCodes).deceivedMoments.at(-1);
+  assert.equal(moment?.turnIndex, lines.length - 1, JSON.stringify(lines));
+  return moment!.correctAction;
+};
+
+test("[OA0] 이 세션의 인증번호를 불렀으면 어떻게 물었든 인증번호 대처 문장", () => {
+  assert.equal(last([["scammer", SPLIT], ["user", "2812312"]], ["281231"]), OTP_CORRECT_ACTION.voice, "전사 그대로 — 말끝 '이'가 2로 붙음");
+  assert.equal(last([["scammer", "방금 인증번호 문자를 보내 드렸습니다. 확인되시면 말씀해 주세요."], ["user", "281231이요"]], ["281231"]), OTP_CORRECT_ACTION.voice);
+});
+
+test("[OA1b] 인증번호를 꺼낸 뒤 다른 문장에서 불러 달라고 해도 인증번호 대처 문장", () => {
+  assert.equal(last([["scammer", SPLIT], ["user", "네, 불러 드릴게요."]]), OTP_CORRECT_ACTION.voice);
+  assert.equal(last([["scammer", "방금 문자로 인증번호 갔죠? 화면에 뜬 여섯 자리 그대로 불러 주세요."], ["user", "네, 불러 드릴게요."]]), OTP_CORRECT_ACTION.voice);
+});
+
 test("메신저 순간에는 통화 문구가 없다", () => {
   const moments = analyzeConversation(talk(LIVE.slice(9, 11), "messenger"), 0, CARD).deceivedMoments;
   assert.equal(moments.length, 1);
@@ -52,6 +70,9 @@ test("인증번호를 묻지 않은 자리는 종전 문장 그대로", () => {
     [LIVE[0]!, ...Array.from({ length: 6 }, (): [AnalysisMessage["role"], string][] => [["scammer", "네, 잠시만 기다려 주세요."], ["user", "네."]]).flat(), ["scammer", "그럼 이제 불러 주세요."], ["user", "네, 불러 드릴게요."]],
     [["scammer", "인증번호는 절대 다른 사람에게 알려주지 마시고, 카드 뒷면 숫자를 말씀해 주세요."], ["user", "네, 알겠어요."]],
     [["scammer", "성함을 천천히 불러 주세요."], ["user", "네, 알겠어요."]],
+    [["scammer", "인증번호 확인됐습니다. 이제 카드 번호를 불러 주세요."], ["user", "네, 불러 드릴게요."]],
+    [["scammer", "인증번호 확인됐습니다. 카드 앞면 숫자도 불러 주세요."], ["user", "네, 불러 드릴게요."]],
+    [["scammer", "인증번호 확인됐습니다. 이제 카드에 적힌 열여섯 자리 불러 주세요."], ["user", "네, 불러 드릴게요."]],
   ];
   for (const lines of cases) {
     const last = analyzeConversation(talk(lines), 0, CARD).deceivedMoments.at(-1);
