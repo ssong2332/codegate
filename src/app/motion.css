@@ -214,7 +214,7 @@
 
 /* 첫 화면 히어로 휴대폰 예고편(`CallTrailer.tsx` · UX D-171). 바탕 상태 = 마지막 장면(수신 그림 숨김 · 대사 · 짚음 · 붉은 줄 보임).
    한 번만 돈다(무한 0) · transform/opacity(펜 줄만 배경 크기). 짧게 두 번 흔들림 → 번호가 위로 올라가 통화 화면의 번호가 됨 → 대사 → 붉은 줄.
-   낮은 화면(≤ 740px)은 첫 대사를 빼 둘째 대사 · 짚음이 잘리지 않게 하고, 빠진 대사만큼(`--ct-skip`) 뒤 장면을 당긴다. */
+   아주 낮은 화면(≤ 620px)은 첫 대사를 빼 시작 버튼이 첫 화면에 남게 하고, 빠진 대사만큼(`--ct-skip`) 뒤 장면을 당긴다. */
 .ct-phone {
   --ct-ry: min(18svh, 150px); /* 울릴 때 번호가 내려와 있는 거리 */
   --ct-skip: 0s;
@@ -300,11 +300,11 @@
 .ct-paused * {
   animation-play-state: paused !important;
 }
-@media (max-height: 740px) {
+@media (max-height: 620px) {
   .ct-phone {
     --ct-skip: 2.1s;
   }
-  /* `display: none`이 아닌 이유 — 스크롤로 주소창이 접혀 740px을 넘으면 등장이 처음부터 다시 돌아 대사가 몇 초 사라진다. */
+  /* `display: none`이 아닌 이유 — 스크롤로 주소창이 접혀 620px을 넘으면 등장이 처음부터 다시 돌아 대사가 몇 초 사라진다. */
   .ct-line-1 {
     position: absolute;
     visibility: hidden;
