@@ -7,6 +7,8 @@ import test from "node:test";
 import { GeminiRealtimeProvider } from "../geminiProvider";
 import { LANDING_FORM_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION } from "../../inCallSms/confirmResult";
 import { buildLiveScreenStatusInstruction, notYetSentSmsLabels, screenKindOf } from "../../roleplay/screenAction";
+import { PRANK_RETALIATION_TEXT, REFUSAL_ANGER_TEXT } from "../../roleplay/promptAssembly";
+import { NATIVE_CALLS } from "../../scenarios/native";
 import { SC_K7P2_NATIVE } from "../../scenarios/characters/sc-k7p2.native";
 import { CASE_RECORD_NAMES } from "../../scenarios/fictionalNames";
 import { findFlowVariant } from "../../scenarios/flowVariants";
@@ -16,7 +18,8 @@ import * as guidance from "../../scammerHangup/guidance";
 import type { RealtimeCallInput } from "../types";
 
 // 셋째 칸에 아래 비교 행의 변형까지 넣는다 — 켜졌는데 전용 지시문이 없는 통화가 같은 바이트인지 본다.
-const ON = "ko-kr-csagent-8;ko-kr-techagent-7;fv-h3vn,fv-b6tz,fv-v2mk";
+const ON = "ko-kr-csagent-8;ko-kr-techagent-7;fv-h3vn,fv-b6tz,fv-v2mk,fv-aqx2,fv-uk7m";
+const AQX2 = { sessionId: "sess", scenarioId: "tax-refund-scam", flowVariantId: "fv-aqx2", voiceId: "", difficultyLevel: "intermediate", channel: undefined, hangupRelay: undefined } as const;
 const H3VN = { sessionId: "sess", scenarioId: "prosecution-cooperation-call", flowVariantId: "fv-h3vn", voiceId: "", difficultyLevel: "advanced", channel: undefined, hangupRelay: undefined, character: { characterId: "sc-k7p2", angerArmed: true } } as const;
 
 async function issue(env: string | undefined, input: RealtimeCallInput) {
@@ -58,10 +61,33 @@ test("[NP1 배선] 스위치 켬 ∧ sc-k7p2 통화만 새 지시문 — 꺼짐 
     ["주무관", { ...H3VN, ...leg(0), character: { characterId: "sc-m4q8", angerArmed: false } }],
     ["거래처 담당", { ...H3VN, ...leg(1), character: { characterId: "sc-w9d3", angerArmed: false } }],
     ["상품권 루트", { ...H3VN, flowVariantId: "fv-v2mk", character: undefined }],
+    ["환급 고급(확인 창구 도구)", { ...AQX2, flowVariantId: "fv-uk7m", difficultyLevel: "advanced" }],
+    ["환급 복제 목소리", { ...AQX2, cloneCall: true }],
   ] as const) {
     const [a, b] = [await issue(ON, input), await issue(undefined, input)];
     assert.deepEqual([a.prompt, a.tools], [b.prompt, b.tools], tag);
   }
+});
+
+test("[NP6 배선 · 봇 없는 통화] 환급 중급 — 새 지시문 · 문자 이름 둘 · 화내기 줄은 종전과 같은 조건 · 안전 지침 맨 끝", async () => {
+  const native = NATIVE_CALLS["fv-aqx2#0"]!;
+  const off = await issue(undefined, AQX2);
+  const on = await issue(ON, AQX2);
+  assert.ok(on.prompt.startsWith(native.instruction.slice(0, 400)) && !off.prompt.includes(native.instruction.slice(0, 80)));
+  assert.ok(on.prompt.endsWith(SCENARIO_PROMPTS["tax-refund-scam"].guardrailPreamble));
+  assert.ok(on.tools.includes(`transfer = ${native.transferSms}, link = ${native.linkSms}.`) && !on.tools.includes("계좌 없이 신청"));
+  assert.ok(off.tools.includes("link = 계좌 없이 신청"));
+  // 화내기 줄(장난 보복 · 40% 세션의 거절 분노)은 끈 통화에 있을 때만, 같은 글로 있다. 미성년이면 둘 다 없다.
+  const lines = [PRANK_RETALIATION_TEXT, REFUSAL_ANGER_TEXT];
+  let armed = 0;
+  for (const sessionId of ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"]) {
+    const [a, b] = [await issue(ON, { ...AQX2, sessionId }), await issue(undefined, { ...AQX2, sessionId })];
+    assert.deepEqual(lines.map((l) => a.prompt.includes(l)), lines.map((l) => b.prompt.includes(l)), sessionId);
+    if (a.prompt.includes(REFUSAL_ANGER_TEXT)) armed += 1;
+  }
+  assert.ok(armed > 0 && armed < 8, `거절 분노 ${armed}/8`);
+  const minor = await issue(ON, { ...AQX2, callLeg: { legIndex: 0, voiceSlot: 0, participantFacts: { ageBand: "M1" } } });
+  assert.ok(!minor.prompt.includes("\n[화를 내도 되는 경우]\n"));
 });
 
 test("[NP2 변수] 은행 · 카드 · 화내기 배정 · 이름 — 빈칸 없이 채워지고, 화내기 배정은 지시문이 아니라 행동 값만 바꾼다", async () => {

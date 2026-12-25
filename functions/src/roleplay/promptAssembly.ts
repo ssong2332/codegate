@@ -1200,7 +1200,7 @@ export function buildPersonaCardBlock(items: readonly PersonaCardItem[], identit
  */
 export type BuildSystemPromptOptions = {
   /**
-   * 2026-12-24 — 자체 음성 통화의 인물 지시문(`characters/*.native.ts`). 있으면 페르소나 · 수법 · 공용 블록 전부를 이 글이 대신하고, 카드 · 맞춤 설정 ·
+   * 2026-12-24 — 자체 음성 통화의 지시문(`characters/*.native.ts` · 봇이 없는 통화 `native/*.native.ts`). 있으면 페르소나 · 수법 · 공용 블록 전부를 이 글이 대신하고, 카드 · 맞춤 설정 ·
    * 앞 대화 · 가드레일과 아래 꼬리 처리(은행 이름 등)만 종전대로 잇는다. 부재 = 종전 바이트.
    */
   nativeInstruction?: string;
@@ -1423,6 +1423,10 @@ export function buildSystemPrompt(
     "",
     ...customBlocks(opts.challengeCustom),
     ...(personaCardBlock ? [personaCardBlock, ""] : []),
+    // 봇이 아닌 통화의 화내기는 앱의 새 차례가 아니라 이 줄들로 켜진다(아래 종전 조립 · `buildLiveCallSafetyBlock`과 같은 조건).
+    ...(opts.characterBot !== true && liveAngerLinesAllowed(opts) && opts.calmScammer !== true
+      ? ["[화를 내도 되는 경우]", LIVE_CALL_PRANK_RETALIATION_RULE, ...(opts.refusalAnger === true ? [LIVE_CALL_REFUSAL_ANGER_RULE] : []), ""]
+      : []),
     ...(opts.turnInstruction ? [opts.turnInstruction, ""] : []),
     prompt.guardrailPreamble,
   ] : [

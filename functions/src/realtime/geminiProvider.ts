@@ -18,6 +18,7 @@ import { isL3Procedural } from "../roleplay/l3Depth";
 import { buildSystemPrompt, liveAngerLinesAllowed, refusalAngerSelected, refusalStaysCalm, scammerStaysCalm } from "../roleplay/promptAssembly";
 import { characterAngerLine, findScammerCharacter, scammerBehaviorWire } from "../scenarios/scammerCharacters";
 import { characterBotCall, characterResumeLine } from "../scenarios/characters";
+import { NATIVE_CALLS } from "../scenarios/native";
 import { isMinorAgeBand } from "../callLegs/participantFacts";
 import { buildGenuineLegPrompt } from "../roleplay/genuineLegPrompt";
 import { genuineLegOf, legStaysCalm, resolveSessionScenarioPrompt, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
@@ -257,13 +258,14 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
       liveAvailable: this.endCallLiveAvailable,
     };
     const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest(input.flowVariantId);
-    const nativeBot = nativeVoice ? characterBotCall(character?.characterId, input.flowVariantId, input.callLeg?.legIndex ?? 0)?.native : undefined;
+    const legIndex = input.callLeg?.legIndex ?? 0;
+    const nativeCall = nativeVoice ? (characterBotCall(character?.characterId, input.flowVariantId, legIndex)?.native ?? NATIVE_CALLS[`${input.flowVariantId}#${legIndex}`]) : undefined;
     const liveToolDeclarations = genuineLeg
       ? buildGenuineLegToolDeclarations()
-      : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope, nativeBot?.transferSms);
+      : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope, nativeCall);
     const familyAddressPrompt = resolveFamilyAddressPrompt(input.scenarioId, input.familyAddress);
     const systemPrompt = buildSystemPrompt(scenarioPrompt, {
-      ...(nativeBot ? { nativeInstruction: nativeBot.instruction } : {}),
+      ...(nativeCall ? { nativeInstruction: nativeCall.instruction } : {}),
       difficultyLevel: input.difficultyLevel,
       // ⭐ 리뷰 M2 — 도구 선언과 같은 단일 술어(변형 기준 · 변형 부재 = 종전 `hasInCallSms`).
       inCallSmsEnabled: sessionDeclaresInCallSms(input.scenarioId, input.flowVariantId),

@@ -31,5 +31,5 @@ export type CharacterBotCall = {
   native?: NativeBotCall;
 };
 
-/** 자체 음성 통화용 — 지시문 전문 · `send_prepared_sms`의 transfer가 이 통화에서 실제로 보내는 문자 이름. */
-export type NativeBotCall = { instruction: string; transferSms: string };
+/** 자체 음성 통화용 — 지시문 전문 · `send_prepared_sms`의 transfer · link가 이 통화에서 실제로 보내는 문자 이름(부재 = 정본 도구 설명 그대로). */
+export type NativeBotCall = { instruction: string; transferSms?: string; linkSms?: string };
