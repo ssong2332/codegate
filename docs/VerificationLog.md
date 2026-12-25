@@ -7,6 +7,7 @@
 
 명령: `npm --prefix functions test`
 
+- 2026-12-24 — **3053 pass / 0 fail / 0 skip** (거절 '…ㄹ 이유 없' · '그럴 생각 없', 브랜치 `claude/refusal-reason-1224` = main `eb3c4b23` + 변경 · functions 신규 시험 0 · 기존 단언 갱신 0 · `cd functions && npm install`)
 - 2026-12-24 — **3053 pass / 0 fail / 0 skip** (리포트 수법 이름 — 소속 · 팀 · 센터 이름은 근거에서 뺌 · 신원 요구 A9 · 이름 없는 순간은 시도 수법 표 · 이체 제출 뒤 '이체할게' 답 합침, 브랜치 `claude/report-tactic-label-1224` = main `e00a3a38` + 변경 · '명의로 개설된'은 명의 도용에서 뺌 · 신규 `report/__tests__/groundedMoment1224.test.ts` 6건(1차 수정 전 4 fail · 2차 수정 전 2 fail) · 기존 단언 갱신 0 · `cd functions && npm install`)
 - 2026-12-24 — **3047 pass / 0 fail / 0 skip** (정중한 거절 = 마지막 응하는 말 뒤의 뜻 · 화면 진행 중에는 압박 바꾸기 대신 기다림, 브랜치 `claude/polite-refusal-slow-1224` = main `6c6adc4c` + 변경 · 신규 `screenActionFixes` [SP3 · 화면 진행 중] · [SC8 짝] 표본 +6(둘 다 수정 전 소스에서 fail 2 / 31) · 단언 갱신 `browserE2eDefects1204` 진행 중 = 바이트 동일 기준 발화 7 → 6(7은 이제 기다림 문장 단계) · 시작 프롬프트 해시 단언 무갱신 통과 · `cd functions && npm install`)
 - 2026-12-24 — **3046 pass / 0 fail / 0 skip** (거절을 낱말 목록이 아니라 한국어 부정 형태로 판정, 브랜치 `claude/refusal-detection-1224` = main `38924cf1` + 변경 · 단언 갱신 1(`e2eRecheck1211` 비밀 유지 응낙은 거절 아님) · `cd functions && npm install`)
@@ -400,6 +401,7 @@
 
 명령: `npm test`
 
+- 2026-12-24 — **1984 pass / 0 fail / 1 skip** (같은 브랜치 · `refusalForm.test.ts` 표본 +9 · 거절 아닌 표본 +32 · m1 재생 1건(수정 전 그 파일 2 fail · 부정형 6건은 2차 · 혐의 부인 6건은 3차 수정 전 1 fail) · 루트 `npm ci`)
 - 2026-12-24 — **1983 pass / 0 fail / 1 skip** (리포트 수법 이름, 루트 변경 0 · skip = `out/` 없음 · 루트 `npm ci`)
 - 2026-12-24 — **1983 pass / 0 fail / 1 skip** (같은 브랜치 · 제출을 끝낸 화면 = 진행 중 아님(판정표 SW1′) 포함 · skip = `out/` 없음 · 루트 `npm ci`)
 - 2026-12-24 — **1974 pass / 0 fail / 1 skip** (거절 형태 판정, 같은 브랜치 · 신규 `refusalForm.test.ts`(직접 만든 거절 47 · 거절 아닌 말 46 + s2 재생 + 빈틈 표본) · 짝 단언 갱신 2(정규식 글자 → 블록 글자) · skip = `out/` 없음 · 루트 `npm ci`)
