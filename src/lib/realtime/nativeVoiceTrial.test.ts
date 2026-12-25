@@ -43,11 +43,11 @@ test("[n2 4:20] 승인 8초 뒤에도 말하는 중이면 끝까지 듣는다 �
   assert.match(text, /바로 송장 번호 안내해 드릴게요\.$/);
 });
 
-test("[끝말] 전체 상한(15초)을 넘긴 말만 쉼에서 닫는다 · 소리가 멈췄으면 언제든 마저 틀고 닫는다", () => {
+test("[끝말] 20초를 넘긴 말만 쉼에서 닫는다(2026-12-25 실통화 끝말 16.7초) · 소리가 멈췄으면 언제든 마저 틀고 닫는다", () => {
   const step = (sinceApprovalMs: number, sinceAudioMs: number, pauseAt: number | null) => nativeFinalLineStep({ sinceApprovalMs, sinceAudioMs, pauseAt });
-  assert.equal(step(14_900, 100, 3), "wait");
-  assert.equal(step(15_000, 100, 3), "pause");
-  assert.equal(step(16_000, 100, null), "wait"); // 쉼이 아직 안 왔다
+  assert.equal(step(16_700, 100, 3), "wait");
+  assert.equal(step(20_000, 100, 3), "pause");
+  assert.equal(step(21_000, 100, null), "wait"); // 쉼이 아직 안 왔다
   assert.equal(step(8_000, 660, 3), "wait"); // 말하는 중에도 조각이 이만큼 늦게 온다(실통화 8판 최대)
   assert.equal(step(8_000, 1_000, 3), "drain");
   assert.equal(step(16_000, 1_000, null), "drain");
