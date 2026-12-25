@@ -24,6 +24,9 @@ export function isSeam(said: string, chunk: string): boolean {
   return /[.?!…]["'”’)]*$/.test(said) && /^\S/.test(chunk);
 }
 
+/** 문장 끝 뒤에 줄을 바꿔 시작하는 글. */
+const isLineBreak = (said: string, chunk: string): boolean => (/\n\s*$/.test(said) || /^\s*\n/.test(chunk)) && isSeam(said.trimEnd(), chunk.trimStart());
+
 export type SeamTool = { tool: string; status?: string; reason?: string };
 
 /** 할 말이 따로 없는 거절. `declined`(만 14세 미만 포기 지시)는 둘째 말이 작별 · 끊기라 넣지 않는다. */
@@ -182,10 +185,13 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       lastContentAt = now();
     }
     let next = message;
-    if (chunk && armed.length > 0 && isSeam(reply, chunk)) {
+    // 줄바꿈은 문자가 가지 않은 응답 뒤에서만 둘째 말로 본다 — 도착 뒤에는 그 말이 유일한 문자 안내일 수 있다(t2 74초 · 같은 모양의 2026-12-25 환급 실통화는 too_early).
+    const goalAccepted = (t: SeamTool) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? "");
+    const brokeUnsent = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && SMS_NOT_SENT.includes(t.status ?? "")) : undefined;
+    if (chunk && armed.length > 0 && (brokeUnsent || isSeam(reply, chunk))) {
       // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
-      const goal = armed.filter((t) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? ""));
-      const cut = (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
+      const goal = armed.filter(goalAccepted);
+      const cut = brokeUnsent ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
       log(`cause:"second_speech" tool:"${(cut ?? armed[armed.length - 1]).tool}" action:"${cut ? "cut" : "pass"}"${cut ? ` count:${++cuts}` : ""}`);
       armed = [];
       if (cut) {

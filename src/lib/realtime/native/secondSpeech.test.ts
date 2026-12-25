@@ -132,6 +132,25 @@ test("[실통화 2026-12-25] 비밀 당부로 마무리한 목적 달성 끊기 
   assert.equal(h.ends(), 1);
 });
 
+test("[줄바꿈] 문자가 가지 않은 응답 뒤면 줄바꿈 뒤 둘째 말도 자른다(2026-12-25 환급 실통화) · 도착 뒤에는 그 말이 유일한 안내일 수 있어 둔다(t2 74초)", () => {
+  const say = (status: string, ...rest: Msg[]) => {
+    const h = harness();
+    h.handle(out("네, 김하늘 고객님"));
+    h.gate.arm([{ tool: "send_prepared_sms", status }]);
+    [out(" 확인되셨고요. 링크 안내문자 보내드리겠습니다."), sound(), ...rest, sound(), done].forEach(h.handle);
+    assert.equal(h.ends(), 1);
+    return h;
+  };
+  for (const rest of [[out("\n\n"), out("네, 김하늘 고객님")], [out("\n\n네, 김하늘 고객님")]]) {
+    const cut = say("too_early", ...rest);
+    assert.equal(cut.text().trim(), "네, 김하늘 고객님 확인되셨고요. 링크 안내문자 보내드리겠습니다.");
+    assert.equal(cut.sounds(), 1);
+    const kept = say("delivered", ...rest);
+    assert.match(kept.text(), /보내드리겠습니다\.\n\n네, 김하늘 고객님$/);
+    assert.equal(kept.sounds(), 2);
+  }
+});
+
 test("[자름] 그 자리에서 턴 끝 1 · 진짜 턴 끝까지 글 · 소리 0 · 진짜 턴 끝은 다시 세지 않고 큐에만 알린다", () => {
   const h = cutOnce();
   [sound(), out("하시면"), sound()].forEach(h.handle);
