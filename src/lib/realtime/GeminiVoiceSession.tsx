@@ -119,6 +119,8 @@ import {
   spaceAfterSentence,
   characterUtteranceKind,
   nextCharacterTurn,
+  excuseAskedVerify,
+  scammerSaidBefore,
   EXHAUSTED_DECLARATION,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
@@ -1534,7 +1536,10 @@ export default function GeminiVoiceSession({
       });
       previousScammerTurnText = scammerText;
       if (participantText.trim()) {
-        callParticipantTexts = [...callParticipantTexts, participantText];
+        // 이 발화가 답한 사기범 말 = 올린 전사(`instanceTurns` · 끊긴 조각 포함)에서 앞 참가자 말 뒤의 사기범 줄.
+        committedAsk = carriedAsk ?? scammerSaidBefore(instanceTurns, instanceTurns.map((t) => t.role).lastIndexOf("user"));
+        carriedAsk = null;
+        callParticipantTexts = [...callParticipantTexts, scammerBehavior ? excuseAskedVerify(participantText, committedAsk) : participantText];
         if (olderParticipantText) earlierParticipantTexts = [...earlierParticipantTexts, olderParticipantText].slice(-2);
         olderParticipantText = previousParticipantText;
         previousParticipantText = participantText;
@@ -1592,6 +1597,9 @@ export default function GeminiVoiceSession({
     // 2026-12-22 사기범 인물 봇 — 이 통화 참가자 발화 전체(시간순 · 화낸 기록을 다시 계산하는 입력).
     // 2026-12-22 사용자 결정 B — 같은 통화 재연결(`connectionSeq`로 새로 마운트)이면 그 통화 앞 대사로 시작한다(화낸 기록이 남아 화는 한 번).
     let callParticipantTexts: string[] = scammerBehavior ? (handlersRef.current.getCallLegUserTexts?.(credentials.callLeg?.legIndex) ?? []) : [];
+    // 마지막으로 이력에 올린 발화가 답한 사기범 말 · 그 발화를 거둬 덧붙인 말과 다시 올릴 때 쓰는 값.
+    let committedAsk = "";
+    let carriedAsk: string | null = null;
     // 인물 판정이 끝내는 차례를 넣었는가(이 통화 · 끊기 요청의 `participantDisengaged`로 싣는다).
     let characterEndSent = false;
     // 끝내는 차례 문면이 실제로 모델에 나갔고 그 대답을 기다리는 중인가(`sendClientTurn`이 세운다 · 다음 사기범 턴 경계가 읽고 비운다).
@@ -2325,7 +2333,10 @@ export default function GeminiVoiceSession({
         // 표 G1~G4는 `earlyMessageGate.ts`.
         // 2026-12-22 인물 봇 — 자동 대답의 첫 신호에서 가로채는 문(`characterPreempt.ts` 판정표). 인물 없는 통화는 종전 그대로 바로 처리한다.
         if (scammerBehavior) {
-          const turnsWith = (utterance: string, committed: boolean) => [...(committed ? callParticipantTexts.slice(0, -1) : callParticipantTexts), utterance];
+          const turnsWith = (utterance: string, committed: boolean) => [
+            ...(committed ? callParticipantTexts.slice(0, -1) : callParticipantTexts),
+            excuseAskedVerify(utterance, committed ? committedAsk : (carriedAsk ?? scammerSaidBefore(instanceTurns))),
+          ];
           // 지시 대답이 안 오면 사기범 턴 경계가 없어 걸리는 대기가 없다 — 종전 침묵 확인(QC3)을 여기서 건다.
           const armQuietAfterDirective = () => {
             quietCheckState = stepQuietCheck(quietCheckState, { type: "scammerTurn", nowMs: performance.now(), stallLike: false }).state;
@@ -2349,7 +2360,10 @@ export default function GeminiVoiceSession({
               refusalEndSent = false;
               characterEndSent = false;
               characterEndTurnSent = false;
-              if (committed) callParticipantTexts = callParticipantTexts.slice(0, -1);
+              if (committed) {
+                callParticipantTexts = callParticipantTexts.slice(0, -1);
+                carriedAsk = committedAsk;
+              }
               dispatchClientTurn({ type: "withdraw", turn: { kind: "silence", text: characterTurnText("end", scammerBehavior) }, nowMs: performance.now() });
               if (sent) armQuietAfterDirective();
               console.info(LIVE_TURN_LOG_PREFIX, `cause:"character" turn:"end" cancelled (more speech)`);
