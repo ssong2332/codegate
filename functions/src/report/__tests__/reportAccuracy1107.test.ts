@@ -66,6 +66,15 @@ test("2026-12-25 실통화(fv-d6rg) — 부인한 적 없는 참가자에게 '�
   assert.ok(!tactics.some((t) => t.startsWith("부인 시")));
 });
 
+test("[SL1c · A9] 2026-12-25 실통화(fv-5cn4) — 은행 · 잔액을 말한 순간에 이체 이름을 붙이지 않는다 · 주민등록번호를 말한 순간은 신원정보 요구", () => {
+  const moment = (q: string, a: string) =>
+    analyzeConversation([msg(0, "scammer", q, 0), msg(1, "user", a, 8)], t0, [...findFlowVariant("fv-5cn4")!.tactics]).deceivedMoments.map((m) => m.tactic);
+  const balance = "네, 거래하는 은행은 하나은행이고요. 통장에 300만 원 정도 있어요.";
+  assert.deepEqual(moment("현재 거래하시는 모든 은행과 대략적인 예치금을 확인해 주십시오.", balance), ["약화된 사기 수법"]);
+  assert.deepEqual(moment("그 자금은 오늘 안에 안전계좌로 옮기셔야 보호됩니다.", balance), ["안전계좌 이체 요구"]);
+  assert.deepEqual(moment("정확한 수사를 위해 주민등록번호 뒤 일곱 자리를 말씀해 주시기 바랍니다.", "네. 뒤 일곱 자리는 2000000이에요."), ["신원정보 직접 요구"]);
+});
+
 test("[A 표 — 오탐 0] 중립 대사 × 전 시나리오(전 변형)에서 라벨을 만들지 않는다", () => {
   const lists = [
     ...Object.values(SCENARIO_PROMPTS).map((p) => p.weakenedTactics),
