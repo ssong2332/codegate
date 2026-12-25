@@ -588,19 +588,28 @@ const OTP_DIGIT_RUN = /(?<![\d-])\d{4,8}(?![\d-])/;
 // 2026-12-25 운영 실통화 — 속은 순간의 **대처 문장** 고르기 전용(판정 · 라벨 · 순간 수 무변경). 짝 대사가 인증번호를 묻는가.
 // | # | If | Then |
 // |---|---|---|
+// | OA0 | 답이 이 세션의 인증번호다(`hasCorrectOtp`) — 어떻게 물었든 인증번호를 넘긴 자리다 | 묻는다 |
 // | OA1 | 그 대사 한 문장 안에서 인증번호를 불러 · 말해 · 알려 달라고 한다("알려 주지 마세요"는 아니다) | 묻는다 |
+// | OA1b | 같은 대사에서 인증번호를 꺼낸 뒤 다른 문장에서 불러 달라고 한다("인증번호 문자를 보내드렸습니다. … 번호 불러주시면 됩니다" — 같은 날 저녁 실통화) · 그 사이에 다른 것이나 확인이 끝났다는 말("인증번호 확인됐습니다. 이제 …")이 안 나온다 | 묻는다 |
 // | OA2 | 무엇을 부르라는지 말하지 않고 "불러 주세요"만 한다 | 같은 통화의 앞 사기범 대사 `OTP_LOOK_BACK`개까지 거슬러 가 같은 표로 본다 |
 // | OA3 | 다른 것(카드 번호 · 뒷면 숫자 · 유효기간 · 이름 · 계좌 …)이 나온다 · 거슬러 가도 없다 | 묻지 않는다 |
 // 아래 `OTP_ASKED`(번호를 꺼내기만 해도 참)보다 좁다.
 const OTP_READ_REQUEST = /인증\s*(?:번호|코드)[^.?!\n]*?(?:불러|말씀해|알려|입력해|읽어)/;
 const OTP_KEEP_SECRET = /인증\s*(?:번호|코드)[^,.?!\n]*?(?:불러|말씀하?|알려)\s*(?:주|드리)?(?:지|시지)\s*(?:마|말|않)[^,.?!\n]*/g;
-const NAMES_OTHER_VALUE = /(?<!인증\s*)번호|뒷\s*(?:면|자리)|(?:세|네|3|4|16)\s*자리|유효\s*기간|CVC|보안\s*코드|성함|이름|생년|주소|계좌|은행|금액|잔액/i;
+const OTP_THEN_READ = /인증\s*(?:번호|코드)([\s\S]*?)(?:불러|읽어)(?!\s*(?:주|드리)지)/;
+const OTP_DONE = /확인\s*(?:됐|되었|된|했|하였|완료)|맞습니다|일치/;
+// 이름 없는 "번호"("번호 불러 주세요" · "저희 쪽 공식 번호로")는 다른 것이 아니다.
+const NAMES_OTHER_VALUE = /(?:카드|계좌|주민|등록|전화|휴대폰|핸드폰|비밀|면허|여권|고객|접수|사건)\s*번호|(?:앞|뒷)\s*(?:면|자리)|(?:세|네|3|4|16)\s*자리|유효\s*기간|CVC|보안\s*코드|성함|이름|생년|주소|계좌|은행|금액|잔액/i;
 // shortcut: 실통화에서 "불러 주세요"만 되풀이한 것은 네 대사까지였다 — 더 길게 되풀이한 실제 전사가 나오면 늘린다.
 const OTP_LOOK_BACK = 5;
-function asksForOtp(sorted: readonly AnalysisMessage[], source: AnalysisMessage): boolean {
+function asksForOtp(sorted: readonly AnalysisMessage[], source: AnalysisMessage, reply: AnalysisMessage, otpCodes: readonly string[]): boolean {
+  if (hasCorrectOtp(reply.textMasked, otpCodes)) return true; // OA0
   const lines = sorted.slice(0, sorted.indexOf(source) + 1).filter((m) => m.role === "scammer" && m.legIndex === source.legIndex);
   for (const line of lines.slice(-1 - OTP_LOOK_BACK).reverse()) {
-    if (OTP_READ_REQUEST.test(line.textMasked.replace(OTP_KEEP_SECRET, " "))) return true; // OA1
+    const said = line.textMasked.replace(OTP_KEEP_SECRET, " ");
+    if (OTP_READ_REQUEST.test(said)) return true; // OA1
+    const between = said.match(OTP_THEN_READ)?.[1];
+    if (between !== undefined && !NAMES_OTHER_VALUE.test(between) && !OTP_DONE.test(between)) return true; // OA1b
     if (NAMES_OTHER_VALUE.test(line.textMasked)) return false; // OA3
     if (line === source && !/불러/.test(line.textMasked)) return false; // OA2는 "불러 주세요"에서만 시작한다
   }
@@ -1497,7 +1506,7 @@ export function analyzeConversation(
       turnIndex: userReply.turnIndex,
       timeLabel: elapsedLabel(userReply, sessionCreatedAtMs),
       tactic,
-      correctAction: momentCorrectAction(tactic, userReply.channel ?? "voice", asksForOtp(sorted, labelSource)),
+      correctAction: momentCorrectAction(tactic, userReply.channel ?? "voice", asksForOtp(sorted, labelSource, userReply, otpCodes)),
       tacticCategory: resolveTacticCategory(tactic),
     });
   }
