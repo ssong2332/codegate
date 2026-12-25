@@ -539,6 +539,13 @@ function isGeneralAcceptOfSecrecyOnly(scammerText: string, replyText: string): b
   return COMPLIANCE_PATTERN.test(affirm) && !COMPLIANCE_PATTERN.test(affirm.replace(GENERAL_ACCEPT, " "));
 }
 
+/**
+ * 2026-12-25 실통화(fv-d6rg) — "입금 확인되었습니다 …" 뒤의 "바로 알려 드릴게요"가 앞의 이체 요구와 짝지어져(P1) '안전계좌 이체 요구'에 응함으로 셌다.
+ * 돈을 받았다고 알리고 새 요구가 없는 대사 뒤에서는 일반 순응 표현을 세지 않는다(실제 제공 · 이행 보고는 종전대로).
+ */
+const TRANSFER_RECEIVED =
+  /(?:입금|이체|송금)(?:[^.?!\n]{0,12}(?:확인|완료)(?:했|하였)|(?:[^.?!\n]{0,12}(?:확인|완료))?\s*(?:되었|됐))(?=습니다|네요|어요|고|으니)/;
+
 /** C4 · C5 — 요구 없는 대사 뒤에서, 방법 질문 · 따름 약속(과 대상 명사)만으로 순응이 됐는가. */
 function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string): boolean {
   if (scammerHasDemand(scammerText)) return false;
@@ -1314,6 +1321,7 @@ export function analyzeConversation(
         // §129 C1 — 부인 · 모름 답의 명사 단독 순응은 끈다(공유 패턴 갈래만).
         // §129 C4 · C5 — 요구 없는 대사 뒤의 방법 질문 · 따름 약속만으로는 순응이 아니다.
         (!questionedNotComplied &&
+          !(TRANSFER_RECEIVED.test(msg.textMasked) && !scammerHasDemand(msg.textMasked)) &&
           !isGeneralAcceptOfSecrecyOnly(scammerRun, reply.textMasked) &&
           COMPLIANCE_PATTERN.test(affirmText) &&
           !isNounOnlyDenial(affirmText, affirmText !== reply.textMasked) &&

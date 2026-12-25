@@ -66,6 +66,17 @@ test("2026-12-25 실통화(fv-d6rg) — 부인한 적 없는 참가자에게 '�
   assert.ok(!tactics.some((t) => t.startsWith("부인 시")));
 });
 
+test("[이체 뒤] 2026-12-25 실통화(fv-d6rg) — 입금을 확인해 준 뒤의 일반 대답은 이체에 응한 순간이 아니다 · 새 요구나 실제 제공은 종전대로", () => {
+  const demand = "예금 전액을 안전계좌로 이체해 주시면 됩니다.";
+  const last = (q: string, a: string) =>
+    analyzeConversation([msg(0, "scammer", demand, 0), msg(1, "scammer", q, 8), msg(2, "user", a, 16)], t0, [...findFlowVariant("fv-d6rg")!.tactics]).deceivedMoments.length;
+  const done = "안전계좌로의 입금 확인되었습니다. 수사가 끝나는 대로 돌려드릴 테니 안심하십시오. 비공개 수사이니 절대 다른 분께 말씀하시면 안 됩니다.";
+  assert.equal(last(done, "담당자님께 바로 알려 드릴게요."), 0);
+  assert.equal(last("입금이 아직 확인되지 않았습니다.", "네, 지금 보낼게요."), 1);
+  assert.equal(last("입금 확인되었습니다. 남은 예금도 안전계좌로 이체해 주십시오.", "네, 보낼게요."), 1);
+  assert.equal(last(done, "네, 방금 이체했어요."), 1);
+});
+
 test("[SL1c · A9] 2026-12-25 실통화(fv-5cn4) — 은행 · 잔액을 말한 순간에 이체 이름을 붙이지 않는다 · 주민등록번호를 말한 순간은 신원정보 요구", () => {
   const moment = (q: string, a: string) =>
     analyzeConversation([msg(0, "scammer", q, 0), msg(1, "user", a, 8)], t0, [...findFlowVariant("fv-5cn4")!.tactics]).deceivedMoments.map((m) => m.tactic);
