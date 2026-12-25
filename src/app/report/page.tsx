@@ -30,7 +30,7 @@ import {
 import { scenarios } from "@/content/scenarios";
 import { Badge, Button, CtaPanel, LineIcon, LoadingStatus } from "@/components/ui";
 import { formatClock, parseMomentSeconds, withoutRepeat } from "@/lib/design/e2Layout";
-import { momentTrack } from "@/lib/report/momentTrack";
+import { momentTrack, trackEndSeconds } from "@/lib/report/momentTrack";
 import { cleanStoredLine } from "@/lib/realtime/thoughtLeak";
 import { compareTimelineEntries } from "@/lib/report/timelineOrder";
 import PageToc, { type PageTocEntry } from "@/components/PageToc";
@@ -388,7 +388,7 @@ export default function ReportPage() {
         const session = sessionSnap.data();
         const baseMs = reportTimeBaseMs(session as Parameters<typeof reportTimeBaseMs>[0]);
         if (cancelled) return;
-        if (session?.endedAt instanceof Timestamp) setEndSeconds(Math.floor((session.endedAt.toMillis() - baseMs) / 1000));
+        setEndSeconds(trackEndSeconds((session?.endedAt as Timestamp | undefined)?.toMillis(), lines.at(-1)?.atMs, baseMs));
         setExchanges({
           noticed: answerAt(report.noticedScam?.timeLabel, lines, baseMs),
           premise: answerAt(report.premiseNoticed?.timeLabel, lines, baseMs),
@@ -870,7 +870,7 @@ export default function ReportPage() {
                           {formatMomentLabel(entry.moment.timeLabel)}에 속았습니다
                         </p>
                         {displayTactic(entry.moment.tactic) && (
-                          <Badge variant="caution">{displayTactic(entry.moment.tactic)}</Badge>
+                          <Badge variant="caution" className="text-[16px]!">{displayTactic(entry.moment.tactic)}</Badge>
                         )}
                       </div>
                       {momentAmountText(entry.moment) && (
@@ -943,7 +943,7 @@ export default function ReportPage() {
             {report.tacticsUsed.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {report.tacticsUsed.map((tactic) => (
-                  <Badge key={tactic} variant="neutral">
+                  <Badge key={tactic} variant="neutral" className="text-[16px]!">
                     {tactic}
                   </Badge>
                 ))}
@@ -1168,7 +1168,7 @@ function MomentPicker({
             type="button"
             aria-pressed={moment.index === current}
             onClick={() => onPick(moment.index)}
-            className={`grid h-12 min-w-[76px] place-items-center px-2 text-[21px] font-bold tabular-nums text-ink ${track?.tabs ? "absolute top-0 -ml-[38px] w-[76px]" : "relative"}`}
+            className={`grid h-12 min-w-[76px] place-items-center text-[21px] font-bold tabular-nums text-ink ${track?.tabs ? "absolute top-0 -ml-[38px] w-[76px]" : "relative px-4"}`}
             style={track?.tabs ? { left: `${track.tabs[i]}%` } : undefined}
           >
             <span aria-hidden="true">{moment.seconds === null ? moment.label : formatClock(moment.seconds)}</span>
@@ -1231,7 +1231,7 @@ function ReportSmsTimelineItem({ sms }: { sms: SmsTimelineEntry }) {
               {(event.timeLabel ?? sms.timeLabel) ? `${formatMomentLabel(event.timeLabel ?? sms.timeLabel ?? "")}: ` : ""}
               {event.what}
             </p>
-            <Badge variant="neutral">문자</Badge>
+            <Badge variant="neutral" className="text-[16px]!">문자</Badge>
           </div>
           {/* 2026-11-07 판 1 · 5 — 이벤트를 줄마다 나눈 뒤에도 어느 문자인지 알 수 있게(도착 줄은 아래 원문이 있다). */}
           {event.event !== "sms_received" && (
@@ -1322,7 +1322,7 @@ function ReportMockScreenTimelineItem({
             {mockScreen.timeLabel ? `${formatMomentLabel(mockScreen.timeLabel)}: ` : ""}
             {what}
           </p>
-          <Badge variant="neutral">모의 화면</Badge>
+          <Badge variant="neutral" className="text-[16px]!">모의 화면</Badge>
         </div>
         <p
           className={
@@ -1357,7 +1357,7 @@ function ReportVerifyTimelineItem({ verify }: { verify: VerifyTimelineEntry }) {
                 : ""}
               {event.what}
             </p>
-            <Badge variant="neutral">확인 시도</Badge>
+            <Badge variant="neutral" className="text-[16px]!">확인 시도</Badge>
           </div>
           {/* D-51 ⑤ — 걸었지만 응하지 않은 세션은 **잘 대응한 지점**으로 다룬다(AC-009/AC-038).
               과신 표현("이제 면역")은 쓰지 않고, 아래 유효 대처를 그대로 함께 제시한다. */}

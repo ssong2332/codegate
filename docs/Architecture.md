@@ -22151,6 +22151,7 @@ G638(`replyChoreography.test.ts` — 고정 읽음 · 서버 지연 시 입력 �
 | `src/app/template.tsx` | 경로가 바뀔 때 `releasePanelOverlay()`(재마운트 없는 이동 포함) |
 | `src/components/ui/PanelList.tsx` | 판 목록 — `navigate`(밝기 교차 · 번호 · 42px 아이콘 · 확장 전환) / `choose`(옅은 판 · 고른 판만 남색 · 체크) |
 | `DisplayTitle` · `CtaPanel` · `BottomSheet` · `BoundaryPanel` · `BigClock` | 함렛 화면 제목(38/30/48 · keep-all) · 모래 CTA 판(76px · 안전 영역) · 설명 시트(비모달 · 설명 문단에 aria-live는 호출부) · 경계 판 · 큰 시계(`label` + 최종 m:ss만 읽힘) |
+| ⚠️ 2026-12-25 | `BottomSheet`(D-175) · `BigClock`(D-177)은 삭제됐다. 고르는 화면 · 준비 · 리포트의 지금 모양은 `docs/UX.md` D-173 ~ D-177이 정본이다 |
 | `src/app/motion.css` | E2 절 — `.e2-rise`(22px · 380ms · `--e2-i` × 50ms) · `.e2-sheet-in`(320ms). reduced-motion이면 0 |
 
 ### 97.3 지킬 규칙(그대로)
