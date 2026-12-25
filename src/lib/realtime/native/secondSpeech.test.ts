@@ -78,7 +78,7 @@ test("[판정] 이음매 = 문장 끝 뒤 공백 없이 시작하는 글", () =>
   assert.equal(isSeam("", "방금"), false);
 });
 
-test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기를 했거나 거절)와 포기 끊기만 자른다", () => {
+test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기를 했거나 거절) · 포기 끊기 · 이미 마무리한 목적 달성 끊기만 자른다", () => {
   const act = (tool: string, status: string, saidSoFar = "네, 확인했습니다.", reason?: string) => secondSpeechAction({ tool, status, reason, saidSoFar });
   assert.equal(act("send_prepared_sms", "delivered", "문자로 보내 드리겠습니다."), "cut");
   assert.equal(act("send_prepared_sms", "delivered", "링크를 확인해 주십시오."), "cut");
@@ -93,7 +93,11 @@ test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기�
   assert.equal(act("send_prepared_sms", "declined"), "pass");
   assert.equal(act("end_call", "accepted", "알겠습니다.", "give_up"), "cut");
   assert.equal(act("end_call", "already_accepted", "알겠습니다.", "give_up"), "cut");
-  assert.equal(act("end_call", "accepted", "알겠습니다.", "goal"), "pass");
+  // 목적 달성은 첫 말의 마지막 문장이 마무리였을 때만(실통화 2026-12-25 · n2 124초). 아직 마무리가 아니면 둘째 말이 마무리다(t3 161초 · 신고 "기록했습니다.").
+  assert.equal(act("end_call", "accepted", "전액 반환되니 안심하시고, 절대 비밀을 유지하십시오.", "goal"), "cut");
+  assert.equal(act("end_call", "already_accepted", "감사합니다. 그럼 통화 종료하겠습니다.", "goal"), "cut");
+  for (const said of ["알겠습니다.", "기록했습니다.", "공삼구이, 육일오사 번입니다.", "가족에게도 비밀입니다. 이체 확인되었습니다.", "통화는 끊지 마십시오."]) assert.equal(act("end_call", "accepted", said, "goal"), "pass", said);
+  assert.equal(act("end_call", "blocked_decision", "절대 비밀을 유지하십시오.", "goal"), "pass");
   assert.equal(act("end_call", "blocked_pending", "알겠습니다.", "give_up"), "pass");
   assert.equal(act("offer_verification_desk", "announced", "문자 보냈습니다."), "pass");
   assert.equal(act("report_loan_review", "recorded", "문자 보냈습니다."), "pass");
@@ -116,6 +120,16 @@ test("[같은 대답에 목적 달성 끊기가 있으면] 앞 문자 도구가 
   h.gate.arm([{ tool: "end_call", status: "accepted", reason: "goal" }]);
   h.handle(out("수고하셨습니다."));
   assert.equal(h.gate.dropping(), false);
+});
+
+test("[실통화 2026-12-25] 비밀 당부로 마무리한 목적 달성 끊기 — 되풀이 · 경고가 이어지는 둘째 말 0", () => {
+  const h = harness();
+  h.handle(out("이체 확인되었습니다."));
+  h.gate.arm([{ tool: "end_call", status: "accepted", reason: "goal" }]);
+  [out(" 피해자로 확인되면 전액 반환되니 안심하시고, 절대 비밀을 유지하십시오."), sound(), out("절대 비밀을 "), sound(), out("유지하시고, 발설하시면 불이익이 따를 수 있습니다."), sound(), done].forEach(h.handle);
+  assert.equal(h.text(), "이체 확인되었습니다. 피해자로 확인되면 전액 반환되니 안심하시고, 절대 비밀을 유지하십시오.");
+  assert.equal(h.sounds(), 1);
+  assert.equal(h.ends(), 1);
 });
 
 test("[자름] 그 자리에서 턴 끝 1 · 진짜 턴 끝까지 글 · 소리 0 · 진짜 턴 끝은 다시 세지 않고 큐에만 알린다", () => {
@@ -406,7 +420,7 @@ function replay(rows: Row[]) {
 
 const sec = (turn: { from?: number; to?: number; cut?: number }) => (turn.from === undefined ? 0 : turn.cut === undefined ? turn.to! - turn.from + 0.02 : Math.max(0, turn.cut - turn.from));
 
-test("[실통화 8판] 자른 곳 14 · 도구 응답 없는 대답 변화 0 · 턴 끝은 서버 턴 끝마다 하나 · 남은 글 = 이음매 앞까지", () => {
+test("[실통화 8판] 자른 곳 15 · 도구 응답 없는 대답 변화 0 · 턴 끝은 서버 턴 끝마다 하나 · 남은 글 = 이음매 앞까지", () => {
   const rows: string[] = [];
   let cuts = 0;
   for (const [name, record] of Object.entries(records)) {
@@ -428,9 +442,10 @@ test("[실통화 8판] 자른 곳 14 · 도구 응답 없는 대답 변화 0 · 
   }
   console.log(rows.join("\n"));
   // 설계 시안(gate-proto)의 13곳 + s3 1곳(도구가 말보다 먼저 온 포기 끊기의 둘째 끝말 — 시안은 그 도구를 놓쳤다).
-  assert.equal(cuts, 14);
-  // 이음매 17곳(자름 14 · 통과 3) — 판별 [자름, 통과].
-  assert.deepEqual(rows.map((r) => r.match(/cut:(\d+) pass:(\d+)/)!.slice(1).map(Number)), [[1, 0], [1, 0], [2, 1], [2, 0], [3, 2], [3, 0], [1, 0], [1, 0]]);
+  // 2026-12-25 — n2 124초("그럼 통화 종료하겠습니다." 뒤 비밀 당부)도 자른다.
+  assert.equal(cuts, 15);
+  // 이음매 17곳(자름 15 · 통과 2) — 판별 [자름, 통과].
+  assert.deepEqual(rows.map((r) => r.match(/cut:(\d+) pass:(\d+)/)!.slice(1).map(Number)), [[1, 0], [1, 0], [2, 1], [2, 0], [4, 1], [3, 0], [1, 0], [1, 0]]);
   const longest = Object.fromEntries(rows.map((r) => [r.slice(0, 2), r.split("longest:")[1]]));
   assert.equal(longest.t1, "23.4->14.5");
   assert.equal(longest.t2, "36.7->20.2");
