@@ -83,7 +83,7 @@ test("[판 27] O1 — 공식 번호 확인 기록 읽기 · 문장(모양이 다
 test("[배선] 리포트 화면이 판정 함수를 쓴다 — 첫 순간 · 문자 이벤트 펼침 · 이체 화면 문면 · 공식 번호 블록", () => {
   const page = read("src/app/report/page.tsx");
   assert.ok(page.includes("const firstDeceivedIndex = pickFirstDeceivedIndex(report.deceivedMoments);"));
-  assert.ok(page.includes("report.deceivedMoments[firstDeceivedIndex]"));
+  assert.ok(page.includes("const currentIndex = pickedIndex ?? firstDeceivedIndex;"));
   assert.doesNotMatch(page, /const firstDeceivedMoment = report\.deceivedMoments\[0\]/);
   assert.match(page, /splitSmsEvents\(sms\)/);
   assert.match(page, /mockScreenWhat\(mockScreen\)/);
@@ -281,10 +281,10 @@ test("[D1 가림] 저장된 가림 표지를 모두 쉬운 말로 · 번호 종�
 
 test("[D 배선] 속은 판 요약 카드 — 인용 · 되감기가 여는 순간 = 요약이 보여 준 순간 · 받는 분은 해설 전이라 인용 0", () => {
   const page = read("src/app/report/page.tsx");
-  assert.ok(page.includes("deceivedExchange(report.deceivedMoments[pickFirstDeceivedIndex(report.deceivedMoments)], lines, report.callLegs)"));
-  assert.ok(page.includes("sessionSnap.data()?.challengeId ? null : deceivedExchange("), "늦게 오는 화면 상태가 아니라 같은 읽기로 가른다(AC-042)");
+  assert.ok(page.includes("report.deceivedMoments.map((moment) => deceivedExchange(moment, lines, report.callLegs))"));
+  assert.ok(page.includes("deceived: session?.challengeId ? [] : report.deceivedMoments.map("), "늦게 오는 화면 상태가 아니라 같은 읽기로 가른다(AC-042)");
   assert.ok(!page.includes("goToRewind(0)"));
-  assert.equal(page.split("goToRewind(firstDeceivedIndex)").length - 1, 2, "근거 아래 버튼 · 맨 아래 버튼");
+  assert.equal(page.split("goToRewind(currentIndex)").length - 1, 2, "근거 아래 버튼 · 맨 아래 버튼");
   const end = readFileSync(new URL("../../app/session/end/page.tsx", import.meta.url), "utf8");
   assert.ok(end.includes("setRewindMoment(pickFirstDeceivedIndex(moments))") && end.includes("&moment=${rewindMoment}`"), "종료 화면 버튼도 리포트와 같은 순간");
 });

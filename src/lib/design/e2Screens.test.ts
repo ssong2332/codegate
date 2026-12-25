@@ -241,20 +241,17 @@ test("[G653] 경계 판 — 진입은 세션 생성 뒤(훈련 화면 코드 무
 });
 
 // G654~G655 — P4 리포트 머리 · 랜딩 · 로그인 · 챌린지(§97.8).
-test("[G654] 리포트 큰 시계 — 서버 표기 'N초 시점'만 읽는다 · 다른 꼴이면 시계 0 · 안 속으면 '끝까지 지켰어요'", async () => {
+test("[G654 · D-177] 리포트 시각 — 서버 표기 'N초 시점'만 읽는다 · 다른 꼴이면 시간 막대 0 · 안 속으면 '끝까지 지켰어요'", async () => {
   const { parseMomentSeconds } = await import("./e2Layout.ts");
   assert.equal(parseMomentSeconds("101초 시점"), 101);
   assert.equal(parseMomentSeconds(" 0초 시점 "), 0);
   assert.equal(parseMomentSeconds("1분 41초"), null);
   assert.equal(parseMomentSeconds(undefined), null);
-  const { formatClockSpoken } = await import("./e2Layout.ts");
-  assert.equal(formatClockSpoken(101), "1분 41초");
-  assert.equal(formatClockSpoken(45), "45초");
-  assert.equal(formatClockSpoken(120), "2분");
   const server = readFileSync("functions/src/report/analyzeConversation.ts", "utf8");
   assert.ok(server.includes("return `${elapsedSec}초 시점`;"), "서버 표기 꼴이 바뀌면 화면 파서도 같이 바꿀 것");
   const report = codeOnly("src/app/report/page.tsx");
-  assert.match(report, /<BigClock seconds=\{firstDeceivedSeconds\}/);
+  assert.match(report, /<MomentPicker moments=\{momentOrder\} endSeconds=\{endSeconds\}/);
+  assert.match(report, /다시 살펴볼 순간이 <br \/>\s*\{report\.deceivedMoments\.length\}곳 있어요/);
   assert.ok(report.includes("끝까지 지켰어요"));
   // AC-009 · AC-008 문장은 그대로 있다.
   // §104 · UX D-145 — AC-009 상태 줄은 판정표 함수(NS-1~NS-3)가 고른다.
@@ -262,7 +259,9 @@ test("[G654] 리포트 큰 시계 — 서버 표기 'N초 시점'만 읽는다 �
   const tacticsCopy = readFileSync("src/lib/report/reportTacticsCopy.ts", "utf8");
   assert.ok(tacticsCopy.includes("return NOT_DECEIVED_HEAD; // NS-1 · NS-3"));
   assert.ok(tacticsCopy.includes('export const NOT_DECEIVED_HEAD = "이번 훈련에서는 속지 않았습니다.";'));
-  assert.ok(report.includes("에 속았습니다. {firstDeceivedMoment.correctAction}"));
+  // 고른 순간의 대처 문장은 서버 `correctAction` 그대로(지어낸 말 0) · 속은 답은 초록이 아니다.
+  assert.match(report, /다음에는 이렇게 해 보세요[\s\S]{0,140}\{currentMoment\.correctAction\}/);
+  assert.ok(!report.slice(report.indexOf("function DeceivedExchange"), report.indexOf("function MomentPicker")).includes("success"));
 });
 
 test("[G655] 랜딩 · 로그인 · 챌린지 — 함렛 큰 제목 · 랜딩 CTA 판 · 법적 링크 스위치 유지 · Google 버튼은 흰 바탕", () => {
@@ -289,18 +288,17 @@ test("[G704] 준비 화면 — 지금 하는 단계는 도는 호(.prep-spin)이
   assert.match(motion, /\.prep-spin \{\s*animation: prep-spin [^;]*infinite;/);
   const reduced = motion.slice(motion.indexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(reduced, /\.prep-spin,/, "reduced-motion에서 호가 멈추지 않는다");
+  assert.match(reduced, /\.hand-check path,/, "reduced-motion에서 체크 긋기가 멈추지 않는다");
 });
 
 test("[G705] 통화 벨 직전 고지 — '준비됐어요'는 아래에 붙고(sticky) · 고지 ①②는 17px · 카드 항목은 라벨 · 값 한 줄", () => {
   const notice = codeOnly("src/components/CallStartNotice.tsx");
-  assert.match(notice, /className="sticky bottom-0 [^"]*bg-page[^"]*">\s*<Button type="button" onClick=\{onConfirm\}>/, "주 버튼이 화면 밖으로 밀릴 수 있다");
-  assert.ok(notice.includes('<p className="text-[17px] leading-[1.55] text-ink-sub">{PREROLL_NOTICE}</p>'), "합성 음성 고지 크기가 줄었다");
-  assert.ok(notice.includes('<p className="text-[17px] leading-[1.55] text-ink-sub">{PRE_CALL_NOTICE.stopHint}</p>'), "종료 안내 크기가 줄었다");
+  assert.match(notice, /className="sticky bottom-0 [^"]*">\s*<CtaPanel variant="deep" onClick=\{onConfirm\}>/, "주 버튼이 화면 밖으로 밀릴 수 있다");
+  assert.ok(notice.includes('<p className="text-[17px] leading-[1.55] text-dusk-sub">{PREROLL_NOTICE}</p>'), "합성 음성 고지 크기가 줄었다");
+  assert.ok(notice.includes('<p className="text-[17px] leading-[1.55] text-dusk-sub">{PRE_CALL_NOTICE.stopHint}</p>'), "종료 안내 크기가 줄었다");
   assert.match(notice, /<div key=\{row\.label\} className="flex items-baseline gap-3">/);
   // 글자 크기 하한 — 이 화면에 16px 미만 글씨 0.
   for (const m of notice.matchAll(/text-\[(\d+)px\]/g)) assert.ok(Number(m[1]) >= 16, `16px 미만 글씨: ${m[0]}`);
-  // 장식 아이콘만 작은 화면에서 숨긴다(문면 숨김 0).
-  assert.match(readFileSync("src/app/globals.css", "utf8"), /@media \(max-height: 700px\) \{[\s\S]*?\.precall-icon \{\s*display: none;/);
 });
 
 test("[G706] 시나리오 목록 묶음 제목 — 목록 이동 대상 · 큰 글씨 · 개수 · 묶음 아래 선", () => {

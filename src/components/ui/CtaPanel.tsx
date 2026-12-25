@@ -18,8 +18,8 @@ function Arrow() {
 type Common = {
   children: ReactNode;
   note?: ReactNode;
-  /** 모양 — panel(화면 가로 모래 판, 기본) · 첫 화면의 둥근 버튼(UX D-171): dusk(어두운 바탕 위 흰 버튼) · light(밝은 바탕 위 남색 버튼) */
-  variant?: "panel" | "dusk" | "light";
+  /** 모양 — panel(화면 가로 모래 판, 기본) · 첫 화면의 둥근 버튼(UX D-171): dusk(어두운 바탕 위 흰 버튼) · deep(준비 · 시작 고지의 남색 바탕 위 흰 버튼 — UX D-176) · light(밝은 바탕 위 남색 버튼) */
+  variant?: "panel" | "dusk" | "deep" | "light";
   className?: string;
 };
 
@@ -43,6 +43,12 @@ const LOOK = {
     shape: `${ROUNDED} focus-visible:outline-ink`,
     tone: "bg-surface text-ink hover:bg-brand-tint",
     note: "px-1.5 pb-[calc(env(safe-area-inset-bottom)+14px)] leading-[1.42] text-dusk-sub",
+  },
+  deep: {
+    wrap: "bg-deep px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]",
+    shape: `${ROUNDED} focus-visible:outline-ink`,
+    tone: "bg-surface text-ink hover:bg-brand-tint",
+    note: "",
   },
   light: {
     wrap: "px-4",

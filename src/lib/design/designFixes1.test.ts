@@ -126,7 +126,9 @@ test("[DC6] 리포트 화면 배선 — 하단 primary는 경우표로만 · 기
   assert.ok(code.includes("const primaryAction = reportPrimaryAction(resultCard, rewindEntry === \"available\");"));
   assert.ok(code.includes('variant={primaryAction === "rewind" ? "primary" : "secondary"}'));
   assert.ok(code.includes('variant={primaryAction === "scenarios" ? "primary" : "secondary"}'));
-  assert.equal((code.match(/variant="primary"/g) ?? []).length, 1, "고정 primary는 다음 할 일 버튼 하나뿐");
+  // D-177 — 다음 할 일 버튼은 화면 공통 큰 버튼(`CtaPanel`) 하나뿐이고, 고정 primary는 따로 없다.
+  assert.equal((code.match(/<CtaPanel /g) ?? []).length, 1, "큰 버튼은 다음 할 일 하나뿐");
+  assert.equal((code.match(/variant="primary"/g) ?? []).length, 0, "큰 버튼 옆에 같은 무게의 버튼이 생겼다");
   for (const label of ["그 순간 다시 해보기", "대화 되짚어보기(리플레이 해설)", "내가 속았던 순간 모아보기", "다른 시나리오 훈련하기", "히스토리 보기", "처음으로"]) {
     assert.ok(code.includes(label), `지운 버튼: ${label}`);
   }

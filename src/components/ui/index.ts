@@ -18,5 +18,4 @@ export { default as DisplayTitle } from "./DisplayTitle";
 export { default as CtaPanel } from "./CtaPanel";
 export { default as PenText } from "./PenText";
 export { default as BoundaryPanel } from "./BoundaryPanel";
-export { default as BigClock } from "./BigClock";
 export { default as ChoiceChip } from "./ChoiceChip";

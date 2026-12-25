@@ -389,6 +389,7 @@ export default function DifficultySelectPage() {
   const description = (level: DifficultyLevel) =>
     isSendMode ? DIFFICULTY_SEND_DESCRIPTION[level] : DIFFICULTY_SELF_DESCRIPTION[level];
   const startLabel = goesToVoiceSelect ? "다음: 목소리 고르기" : isSendMode ? "다음: 보낼 링크 만들기" : `${DIFFICULTY_LABEL[selected]}으로 연습 시작하기`;
+  const shortTitle = withoutSurface(withoutRepeat(scenario.title, scenario.fraudType));
   const opening = scenarioOpening(scenarioId, scenario);
   const pen = LIST_PREVIEW[scenarioId]?.pen;
 
@@ -396,7 +397,7 @@ export default function DifficultySelectPage() {
   if (entryBoardTo) {
     const copy = entryBoardCopy(isMessenger ? "messenger" : "voice");
     return (
-      <main className="mx-auto w-full max-w-xl">
+      <main>
         {/* 리뷰 Major/Minor — 판으로 포커스를 옮겨 바로 읽히게 하고, 넘기기는 판 아래 버튼(버튼 안에 제목을 넣지 않는다). */}
         <BoundaryPanel
           tone="enter"
@@ -406,7 +407,7 @@ export default function DifficultySelectPage() {
             <button
               type="button"
               onClick={() => enterTraining(entryBoardTo)}
-              className="mx-[26px] mb-[calc(env(safe-area-inset-bottom)+24px)] min-h-[56px] rounded-[8px] border-2 border-white/70 px-5 text-[18px] font-bold text-white"
+              className="mx-auto mb-[calc(env(safe-area-inset-bottom)+16px)] min-h-[56px] w-[calc(100%-32px)] max-w-md rounded-[8px] border-[1.5px] border-dusk-line px-5 text-[19px] font-semibold text-white hover:bg-dusk-panel"
             >
               바로 시작
             </button>
@@ -427,12 +428,10 @@ export default function DifficultySelectPage() {
   if (state === "starting" && !isSendMode && !goesToVoiceSelect) {
     return (
       <TrainingPrepScreen
-        meta={`${typeLabel} · ${scenario.title} · ${DIFFICULTY_LABEL[selected]}`}
+        meta={`${typeLabel} · ${shortTitle} · ${DIFFICULTY_LABEL[selected]}`}
         scenarioId={scenarioId}
         channel={isMessenger ? "messenger" : "voice"}
         doneCount={prepDone}
-        difficultyLabel={DIFFICULTY_LABEL[selected]}
-        difficultyNote={DIFFICULTY_SELF_DESCRIPTION[selected]}
       />
     );
   }
@@ -446,7 +445,7 @@ export default function DifficultySelectPage() {
       {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 텍스트로 안내한다. */}
       <SelectScreenHeader
         step={<>{typeLabel} › {modeLabel} › {scenario.title} › 난이도</>}
-        name={withoutSurface(withoutRepeat(scenario.title, scenario.fraudType))}
+        name={shortTitle}
         title={isSendMode ? <>상대가 어느 정도로<br />겪을까요?</> : <>어느 정도로<br />연습해 볼까요?</>}
       />
 

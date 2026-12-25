@@ -79,6 +79,17 @@
   animation: check-pop 0.18s cubic-bezier(0.22, 0.7, 0.3, 1);
 }
 
+/* 준비 화면(UX D-176) — 끝난 단계에 손으로 체크를 긋는다. 바탕 상태 = 다 그어진 체크. */
+.hand-check path {
+  stroke-dasharray: 1 1.2;
+  animation: hand-check 0.34s cubic-bezier(0.77, 0, 0.175, 1) backwards;
+}
+@keyframes hand-check {
+  from {
+    stroke-dashoffset: 1.1;
+  }
+}
+
 /* --- 시안 E2 "큰 판 한 장씩"(UX D-141 · docs/Architecture.md §97 · DECISIONS #210) ---
    ⭐ 위 머리말의 상한(≤ 280ms · ≤ 8px)에 대한 **명시 예외**: 판 확장 380ms · 순차 등장 22px/380ms · 설명 시트 320ms ·
       리포트 큰 시계 1.2초. 수치의 원천은 `src/lib/design/e2Layout.ts`의 E2_MOTION이고 G646이 두 곳이 같은지 본다.
@@ -135,6 +146,7 @@
   .prep-spin,
   .motion-reveal,
   .check-pop,
+  .hand-check path,
   .e2-rise,
   .e2-fill-up {
     animation: none;
@@ -152,6 +164,28 @@
 @keyframes pen-draw {
   from {
     background-size: 0% 0.4em;
+  }
+}
+
+/* 리포트 시간 막대(UX D-177) — 고른 시각에 붉은 펜으로 동그라미를 친다. 바탕 상태(고르지 않음) = 안 보임. */
+.pen-ring {
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.pen-ring path {
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: 1.1;
+  transition: stroke-dashoffset 0.42s cubic-bezier(0.77, 0, 0.175, 1);
+}
+[aria-pressed="true"] > .pen-ring path {
+  stroke-dashoffset: 0;
+  animation: pen-ring 0.56s cubic-bezier(0.77, 0, 0.175, 1) backwards;
+}
+@keyframes pen-ring {
+  from {
+    stroke-dashoffset: 1.1;
   }
 }
 
@@ -284,5 +318,9 @@
   .ct-number,
   .ct-in {
     animation: none;
+  }
+  .pen-ring path {
+    animation: none;
+    transition: none;
   }
 }

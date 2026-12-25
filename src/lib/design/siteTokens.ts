@@ -121,6 +121,7 @@ export function siteContrastPairs(): ContrastPair[] {
     nonText("pen/page(붉은 펜)", "pen", "page"),
     // UX D-173 ~ D-177(고르는 화면 · 준비 · 리포트).
     text("ink/mist(메신저 쪽)", "ink", "mist"),
+    text("dusk-sub/deep(준비 · 시작 고지 보조)", "dusk-sub", "deep"),
     text("surface/dusk-panel(전화 쪽)", "surface", "dusk-panel"),
     text("ink/pen-tint(형광 위 글자)", "ink", "pen-tint"),
     text("ink/neutral-tint(리포트 머리 · 상대 말풍선)", "ink", "neutral-tint"),

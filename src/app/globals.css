@@ -136,10 +136,6 @@ html {
   .call-compact-bottom {
     padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
   }
-  /* UX D-144(§103) — 통화 벨 직전 고지(CallStartNotice)의 장식 전화 아이콘은 작은 화면에서 뺀다(문면 · 글자 크기 무변경). */
-  .precall-icon {
-    display: none;
-  }
 }
 
 /* UX D-144(§103 · 2026-10-22 실기 피드백) — 종료 화면 축소는 높이 860px 이하로 넓힌다. 700px 기준은 주소창이 보이는

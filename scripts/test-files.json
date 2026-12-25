@@ -206,6 +206,7 @@
   "src/lib/design/designFixes1.test.ts",
   "src/lib/design/landingProductPage.test.ts",
   "src/lib/design/listPreview.test.ts",
+  "src/lib/report/momentTrack.test.ts",
   "src/lib/consent/collectionNotice.test.ts",
   "src/lib/auth/accountDeletion.test.ts"
 ]

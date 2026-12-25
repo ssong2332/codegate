@@ -746,8 +746,8 @@ export default function MessengerChatRoom({ duringCall }: { duringCall?: ChatRoo
 
   if (pageState !== "ready" || !scenario || startNotice === "pending") {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <LoadingStatus label="채팅을 불러오는 중입니다" />
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-deep p-8 text-center">
+        <LoadingStatus label="채팅을 불러오는 중입니다" className="[&_*]:text-white" />
       </main>
     );
   }

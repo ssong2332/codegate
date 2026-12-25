@@ -275,7 +275,7 @@ test("[11-07 수정 4] 시작 문자 세션의 벨 직전 고지 — 제목 · �
   assert.ok(!/전화를 걸|번호로|누르/.test(PRE_CALL_SMS_START_NOTICE.hint), "무엇을 하라는 지시는 판단을 미리 알려 준다");
   const notice = read("src/components/CallStartNotice.tsx");
   assert.ok(notice.includes("{smsStart ? PRE_CALL_SMS_START_NOTICE.title : PRE_CALL_NOTICE.title}"));
-  assert.ok(notice.includes("{smsStart && <p className=\"text-[17px] leading-[1.55] text-ink\">{PRE_CALL_SMS_START_NOTICE.hint}</p>}"));
+  assert.ok(notice.includes("{smsStart && <p className=\"text-[17px] leading-[1.55]\">{PRE_CALL_SMS_START_NOTICE.hint}</p>}"));
   // 값의 원천 = 서버 세션 문서(`startSurface`)로 정한 같은 상태 · 고지 화면에만 넘긴다.
   const page = read("src/app/session/play/page.tsx");
   assert.ok(page.includes('setSmsStart(data.startSurface === "sms");'));

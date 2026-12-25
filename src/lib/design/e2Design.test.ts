@@ -4,12 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { E2_MOTION, clockEase, formatClock } from "./e2Layout.ts";
+import { E2_MOTION, formatClock } from "./e2Layout.ts";
 import { OVERLAY_SAFETY_MS, PANEL_EXPAND_MOTION, clipInsetFromRect } from "../motion/panelExpand.ts";
 
 const motionCss = readFileSync("src/app/motion.css", "utf8");
 const panelExpandSrc = readFileSync("src/lib/motion/panelExpand.ts", "utf8");
-const E2_COMPONENTS = ["PanelList", "DisplayTitle", "CtaPanel", "PenText", "BoundaryPanel", "BigClock"].map(
+const E2_COMPONENTS = ["PanelList", "DisplayTitle", "CtaPanel", "PenText", "BoundaryPanel"].map(
   (n) => `src/components/ui/${n}.tsx`,
 );
 
@@ -34,15 +34,12 @@ test("[G645] 넓은 화면에서만 나란히 — 1024px부터 이동 버튼 · 
   }
 });
 
-test("[G645] 큰 시계 표기 · 곡선", () => {
+test("[G645] 리포트 시각 표기", () => {
   assert.equal(formatClock(101), "1:41");
   assert.equal(formatClock(0), "0:00");
   assert.equal(formatClock(-3), "0:00");
   assert.equal(formatClock(Number.NaN), "0:00");
   assert.equal(formatClock(600.9), "10:00");
-  assert.equal(clockEase(0), 0);
-  assert.equal(clockEase(1), 1);
-  assert.ok(clockEase(0.5) > 0.5, "ease-out이어야 한다");
 });
 
 test("[G646] 모션 수치 한 곳 — e2Layout = panelExpand = motion.css", () => {
@@ -61,7 +58,7 @@ test("[G646] 모션 수치 한 곳 — e2Layout = panelExpand = motion.css", () 
   assert.ok(motionCss.includes(`translateY(${E2_MOTION.riseDistancePx}px)`));
   assert.equal(E2_MOTION.drawerEasing, "cubic-bezier(0.32, 0.72, 0, 1)");
   // 예외의 범위 — 이 값들을 넘기려면 UX 결정을 다시 받는다.
-  assert.ok(E2_MOTION.panelExpandMs <= 380 && E2_MOTION.riseDistancePx <= 22 && E2_MOTION.clockMs <= 1200);
+  assert.ok(E2_MOTION.panelExpandMs <= 380 && E2_MOTION.riseDistancePx <= 22);
 });
 
 test("[G647] 판 확장 — clip-path inset 계산", () => {

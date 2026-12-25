@@ -3398,8 +3398,9 @@ export default function SessionCallPage() {
 
   if (pageState !== "ready" || !scenario) {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <LoadingStatus label="통화 정보를 불러오는 중입니다" />
+      // 앞(준비) · 뒤(벨 직전 고지)와 같은 남색 — 사이에 흰 화면이 번쩍이지 않게(D-176).
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-deep p-8 text-center">
+        <LoadingStatus label="통화 정보를 불러오는 중입니다" className="[&_*]:text-white" />
       </main>
     );
   }

@@ -17,33 +17,19 @@ export function firstMessageExample(line: string, addressTerms: readonly string[
   return term ? line.slice(term.length + 2) : line;
 }
 
-/** 리포트 큰 시계 표기 — 초 → `m:ss`(음수 · 소수는 0 · 내림). */
+/** 리포트 시각 표기 — 초 → `m:ss`(음수 · 소수는 0 · 내림). */
 export function formatClock(totalSeconds: number): string {
   const s = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /**
- * 리포트 속은 순간 표기(`timeLabel` — 서버 `elapsedLabel()` = "101초 시점") → 초. 다른 꼴이면 null(시계를 그리지 않는다 —
+ * 리포트 속은 순간 표기(`timeLabel` — 서버 `elapsedLabel()` = "101초 시점") → 초. 다른 꼴이면 null(시간 막대를 그리지 않는다 —
  * 지어내지 않음). `functions/src/report/analyzeConversation.ts` elapsedLabel과 같은 꼴이어야 한다(G654).
  */
 export function parseMomentSeconds(timeLabel: string | null | undefined): number | null {
   const m = typeof timeLabel === "string" ? timeLabel.trim().match(/^(\d+)초 시점$/) : null;
   return m ? Number(m[1]) : null;
-}
-
-/** 큰 시계 낭독용 — "1분 41초"("1:41"은 "1시 41분"으로 읽힐 수 있다). */
-export function formatClockSpoken(totalSeconds: number): string {
-  const s = Number.isFinite(totalSeconds) ? Math.max(0, Math.floor(totalSeconds)) : 0;
-  const m = Math.floor(s / 60);
-  const rest = s % 60;
-  return m === 0 ? `${rest}초` : rest === 0 ? `${m}분` : `${m}분 ${rest}초`;
-}
-
-/** 시계 굴리기 곡선(ease-out cubic) — 진행률 p(0~1) → 표시 값 비율. */
-export function clockEase(p: number): number {
-  const t = Math.min(1, Math.max(0, p));
-  return 1 - Math.pow(1 - t, 3);
 }
 
 /** 모션 수치(UX D-141 — motion.css 상한 ≤280ms · ≤8px의 **명시 예외**). 여기와 motion.css가 같은지 G646이 본다. */
@@ -58,8 +44,6 @@ export const E2_MOTION = {
   riseDistancePx: 22,
   riseMs: 380,
   riseStaggerMs: 50,
-  /** 리포트 큰 시계 */
-  clockMs: 1200,
   /** reduced-motion 대체(불투명도만) */
   reducedFadeMs: 160,
 } as const;
