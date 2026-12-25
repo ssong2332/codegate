@@ -364,3 +364,25 @@ test("[T84/AC-062] 응낙 없이 닫은 세션은 주석 목록이 비어 있다
   const timeline = buildReplayTimeline(CONVERSATION, [], [], [], [mockScreenSource()]);
   assert.deepEqual(getAnnotatedTurnIndexes(timeline), []);
 });
+
+// 2026-12-25 — 문자를 나중에 열거나 링크를 누른 일은 문자 도착 자리가 아니라 제 시각 자리에 놓인다.
+test("[열람 · 링크 자리] 나중에 한 일만 제 자리로 나뉘고 신호 카드 수 · 되감기 목록은 그대로다", () => {
+  const events = [
+    { event: "sms_received", what: "도착" },
+    { event: "sms_opened", what: "열람", anchorTurnIndex: 2 },
+    { event: "sms_link_tapped", what: "링크", anchorTurnIndex: 3 },
+  ];
+  const moments = [{ turnIndex: 1, timeLabel: "10초 시점", tactic: "t", correctAction: "c" }];
+  const timeline = buildReplayTimeline(CONVERSATION, moments, [smsSource({ anchorTurnIndex: 0, events })]);
+  assert.deepEqual(timeline.map((i) => i.id), ["m0", "sms-otp-1", "m1", "m2", "sms-otp-1-sms_opened", "m3", "sms-otp-1-sms_link_tapped"]);
+  const cards = timeline.flatMap((i) => (i.kind === "sms" ? [[i.followUp ?? false, ...i.sms.events.map((e) => e.what)]] : []));
+  assert.deepEqual(cards, [[false, "도착"], [true, "열람"], [true, "링크"]], "카드는 한 장도 늘거나 빠지지 않는다");
+  assert.deepEqual(getAnnotatedTurnIndexes(timeline), [1]);
+});
+
+test("[열람 · 링크 자리] 자리 값이 없는 옛 리포트는 종전과 같다", () => {
+  const old = smsSource({ events: [{ event: "sms_received", what: "도착" }, { event: "sms_opened", what: "열람" }] });
+  const items = buildReplayTimeline(CONVERSATION, [], [old]).filter((i) => i.kind === "sms");
+  assert.equal(items.length, 1);
+  assert.deepEqual(items[0]!.kind === "sms" && items[0]!.sms, old);
+});

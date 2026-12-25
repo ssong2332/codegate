@@ -17,7 +17,7 @@ test("[§129.8 N3] 리포트 · 되짚어보기 문자 카드 시각 = 이벤트
     assert.ok(src.includes("formatMomentLabel(event.timeLabel ?? sms.timeLabel ?? \"\")"), file);
   }
   assert.ok(read("src/app/report/page.tsx").includes("events: { event: string; what: string; correctAction?: string; timeLabel?: string }[];"));
-  assert.ok(read("src/lib/replay/buildReplayTimeline.ts").includes("events: { event: string; what: string; correctAction?: string; timeLabel?: string }[];"));
+  assert.ok(read("src/lib/replay/buildReplayTimeline.ts").includes("events: { event: string; what: string; correctAction?: string; timeLabel?: string; anchorTurnIndex?: number }[];"));
   assert.ok(read("functions/src/shared/types.ts").includes("timeLabel?: string;"));
 });
 

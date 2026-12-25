@@ -113,6 +113,25 @@ export function deriveSmsEvents(doc: SmsTimelineSource, baseMs?: number): SmsTim
   return events;
 }
 
+/**
+ * 2026-12-25 운영 되짚어보기 — 46초에 온 문자를 1분 39초에 열었는데 "1분 39초 시점" 카드가 46초 자리(그 사이 대화보다 위)에 놓였다.
+ * 열어 봄 · 링크 누름은 **그때까지 적힌 마지막 메시지** 뒤에 놓는다. 표시 시각과 같은 축(메시지 `createdAt`)이라 순서와 시각이 어긋나지 않는다.
+ * 문자가 도착한 자리보다 앞이거나 같으면 값을 만들지 않는다(종전 — 문자 아래에 붙는다). 위치 전용 — 원시 시각은 싣지 않는다(G19).
+ */
+function placeLaterEvents(
+  events: SmsTimelineEvent[],
+  doc: SmsTimelineSource,
+  arrivalTurnIndex: number,
+  sortedMessages: readonly SmsTimelineMessage[],
+): SmsTimelineEvent[] {
+  return events.map((event) => {
+    const atMs = event.event === "sms_received" ? undefined : event.event === "sms_link_tapped" ? doc.linkTappedAtMs : doc.openedAtMs;
+    if (atMs === undefined) return event;
+    const turnIndex = Math.max(-1, ...sortedMessages.filter((m) => m.createdAtMs <= atMs).map((m) => m.turnIndex));
+    return turnIndex > arrivalTurnIndex ? { ...event, anchorTurnIndex: turnIndex } : event;
+  });
+}
+
 /** §129.8 — 실제 시각 → "N초 시점"(기준 이전은 0초 · deceivedMoments와 같은 꼴). */
 export function actualTimeLabel(ms: number, baseMs: number): string {
   return `${Math.max(0, Math.round((ms - baseMs) / 1000))}초 시점`;
@@ -194,7 +213,7 @@ export function buildSmsTimeline(
         anchorTurnIndex: anchor.anchorTurnIndex,
         anchorResolved: anchor.anchorResolved,
         ...(anchor.timeLabel ? { timeLabel: anchor.timeLabel } : {}),
-        events: deriveSmsEvents(doc, sessionCreatedAtMs),
+        events: placeLaterEvents(deriveSmsEvents(doc, sessionCreatedAtMs), doc, anchor.anchorTurnIndex, sortedMessages),
       } satisfies SmsTimelineEntry;
     })
     .sort(
