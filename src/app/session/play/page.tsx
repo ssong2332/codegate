@@ -103,7 +103,7 @@ import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outpu
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
 import { cardHasAgeRow, participantFactsField, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
-import { finishesScreen, screenWorkInProgress } from "@/lib/realtime/screenWork";
+import { finishesScreen, screenWorkInProgress, screenWorkResuming } from "@/lib/realtime/screenWork";
 import { FX_CHECKOUT_LANDING_IDS } from "@/lib/landing/fxCheckout";
 import {
   SCREEN_OFF_COPY,
@@ -190,6 +190,7 @@ import {
   callLegTurns,
   requestParticipantDisengaged,
   withRefusalLimit,
+  characterFollowsAlong,
   characterUserTexts,
   participantHostileStreak,
   participantPrankStreak,
@@ -854,7 +855,11 @@ export default function SessionCallPage() {
   const landingOpenedAtRef = useRef<number | null>(null);
   /** 지금 열린 화면에서 제출했는가 — 냈으면 화면을 띄워 둔 채여도 '진행 중'으로 보지 않는다(판정표 SW1′). */
   const landingSubmittedRef = useRef(false);
+  /** 제출 없이 닫은 화면을 열었던 시각(판정표 SW4 · 냈거나 연 적 없으면 null). */
+  const landingLeftOpenedAtRef = useRef<number | null>(null);
   const handleLandingViewChange = useCallback((open: boolean) => {
+    if (open) landingLeftOpenedAtRef.current = null;
+    else if (landingOpenedAtRef.current !== null) landingLeftOpenedAtRef.current = landingSubmittedRef.current ? null : landingOpenedAtRef.current;
     if (!open || landingOpenedAtRef.current === null) landingSubmittedRef.current = false;
     landingOpenedAtRef.current = open ? (landingOpenedAtRef.current ?? Date.now()) : null;
   }, []);
@@ -862,7 +867,11 @@ export default function SessionCallPage() {
   const participantHostileNowRef = useRef<() => boolean>(() => false);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지는가(화면 진행 중 판정만 읽는다 · 같은 대사 원천).
   const participantRefusingNowRef = useRef<() => boolean>(() => false);
+  /** 마지막 참가자 말(판정표 SW4만 읽는다 · 같은 대사 원천). */
+  const lastUserTextNowRef = useRef<() => string>(() => "");
   useEffect(() => {
+    lastUserTextNowRef.current = () =>
+      withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText).filter((turn) => turn.role === "user").at(-1)?.text ?? "";
     participantHostileNowRef.current = () => participantHostileStreak([...messages, ...unsubmittedTurns()]);
     participantRefusingNowRef.current = () => {
       const turns = [...messages, ...unsubmittedTurns()];
@@ -895,7 +904,12 @@ export default function SessionCallPage() {
   const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);
   const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex, undefined, true), []);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
-  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current), []);
+  const isScreenInProgress = useCallback(
+    () =>
+      screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current) ||
+      screenWorkResuming(landingLeftOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), characterFollowsAlong(lastUserTextNowRef.current())), // SW4
+    [],
+  );
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const bankReaskPendingNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {
