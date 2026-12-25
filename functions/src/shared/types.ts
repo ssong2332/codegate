@@ -575,6 +575,8 @@ export type SmsTimelineEvent = {
   correctAction?: string; // 없는 이벤트는 화면이 카드 하단 블록만 생략한다(카드 형식은 동일)
   /** §129.8 — 이 이벤트가 **실제로 일어난** 시각의 "N초 시점"(받은 시각 기준). 부재 = 옛 리포트 → 화면은 항목 `timeLabel`(앵커)을 쓴다. */
   timeLabel?: string;
+  /** 2026-12-25 — 되짚어보기에서 이 이벤트가 놓일 자리(이 turnIndex의 메시지 '뒤'). 문자 도착 자리(`anchorTurnIndex`)보다 뒤일 때만 있다. */
+  anchorTurnIndex?: number;
 };
 export type SmsTimelineEntry = {
   smsId: string;
@@ -718,6 +720,11 @@ export type ReportDoc = {
    * `timeLabel` = 첫 그런 말의 시각. 부재 = 해당 없음 · 옛 리포트.
    */
   noticedScam?: { timeLabel: string };
+  /**
+   * 2026-12-25 — 속은 판에서 마지막으로 응한 뒤 끝까지 따르지 않았다(`report/laterRefusal.ts` L1 ~ L3). 표시 전용 — 판정 · 방어 등급 입력 무변경.
+   * `timeLabel` = 첫 거절 · 의심의 시각. 부재 = 해당 없음 · 옛 리포트.
+   */
+  laterRefusal?: { timeLabel: string };
   /**
    * 2026-12-06 P5(참가자 상황 반영 판정표 PR3) — 속은 순간 없이 "미성년 · 통장 없음"을 말해 이야기의 전제를 짚었다(`report/participantContextLessons.ts`). 잘 대처함 표시 전용 — 판정 입력 무변경.
    * `timeLabel` = 첫 그런 말의 시각(나이대 값은 저장하지 않는다 — X7). 부재 = 해당 없음 · 옛 리포트.

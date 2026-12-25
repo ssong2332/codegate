@@ -58,6 +58,7 @@ import { dropVerbalTransferMoments } from "./verbalTransferClaim";
 import { resolveParticipantHangup } from "./participantHangup";
 import { resolveScreenHeld } from "./screenHeld";
 import { resolveNoticedScam, resolvePrankRetaliationLessons } from "./noticedScam";
+import { resolveLaterRefusal } from "./laterRefusal";
 import { reportMinorBand, resolveParticipantReport } from "./participantContextLessons";
 import { replayCallLegs } from "./replayCallLegs";
 import { decideReportRegeneration } from "./reportRegeneration";
@@ -450,6 +451,17 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
   });
   // 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말을 했으면 잘 대처함 한 줄(`noticedScam.ts` N1 ~ N3 · 판정 무변경).
   const noticedScam = resolveNoticedScam(messages, mock.deceivedMoments, reportTimeBaseMs);
+  // 2026-12-25 — 응한 뒤 끝까지 따르지 않은 사실(표 L1 ~ L3 · 판정 무변경).
+  const laterRefusal = resolveLaterRefusal({
+    messages,
+    deceivedMoments: mock.deceivedMoments,
+    screenConsentMs: [
+      ...smsSources.flatMap((s) => [s.landingSubmittedAtMs, s.landingAmountAtMs, s.landingConvertedAtMs, s.landingIdentityAtMs]),
+      ...mockSources.flatMap((m) => [m.consentedAtMs, m.submittedAtMs]),
+    ].filter((ms) => ms !== undefined),
+    genuineLegIndexes: multiCallVariant?.legs.flatMap((leg, i) => (leg.genuine ? [i] : [])),
+    baseMs: reportTimeBaseMs,
+  });
   const callLegs = replayCallLegs(multiCallVariant);
   const reportDoc: ReportDoc = {
     reportId: sessionId,
@@ -478,6 +490,7 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
     ...(participantHangup ? { participantHangup } : {}),
     ...(screenHeld ? { screenHeld } : {}),
     ...(noticedScam ? { noticedScam } : {}),
+    ...(laterRefusal ? { laterRefusal } : {}),
     ...(participantReport.premiseNoticed ? { premiseNoticed: participantReport.premiseNoticed } : {}),
     // Edge 재시험 19 ② — 다통화 변형의 통화별 발신 표시(리플레이 · 표시 전용 · 부재 = 다통화 아님).
     ...(callLegs ? { callLegs } : {}),

@@ -55,6 +55,9 @@ import {
   premiseNoticedText,
   NOTICED_SCAM_TITLE,
   noticedScamText,
+  LATER_REFUSAL_TITLE,
+  laterRefusalText,
+  readLaterRefusal,
   type NoticedScamView,
   readScreenHeld,
   SCREEN_HELD_TITLE,
@@ -212,6 +215,8 @@ type ReportData = {
   screenHeld: ScreenHeldView | null;
   // 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말(부재 = 칸 0).
   noticedScam: NoticedScamView | null;
+  // 2026-12-25 — 응한 뒤 끝까지 따르지 않음(부재 = 줄 0 · 옛 리포트).
+  laterRefusal: NoticedScamView | null;
   // 2026-12-06 P5 판정표 PR3 — 속은 순간 없이 이야기의 전제를 짚음(부재 = 칸 0).
   premiseNoticed: NoticedScamView | null;
   /** 메신저에만 머문 판(리포트 `channel`). 통화 · 메신저에서 통화로 넘어간 판 · 필드 없는 옛 리포트 = false = 종전 문장. */
@@ -221,7 +226,7 @@ type ReportData = {
 };
 
 /** 서버가 확인한 "잘 대처함" 한 건 — 제목 · 이유 문장은 `reportAccuracy.ts`, 답 인용은 시각이 맞을 때만(판정표 A1 · A2). */
-type GoodMoment = { title: string; text: string; timeLabel?: string; exchange?: AnswerExchange | null };
+type GoodMoment = { title: string; text: string; timeLabel?: string; exchange?: AnswerExchange | null; neutral?: boolean };
 
 type PageState = "no-session" | "loading" | "error" | "loaded";
 
@@ -244,7 +249,7 @@ export default function ReportPage() {
   const [messengerSurface, setMessengerSurface] = useState<"kakao" | "sms" | undefined>(undefined);
   // 잘 대처한 순간 · 처음 속은 순간에 참가자가 실제로 한 답(`reportAccuracy.ts` 판정표 A · D). 못 찾거나 읽기 실패 = 인용만 빠진다.
   // `deceived`는 `deceivedMoments`와 같은 순서.
-  const [exchanges, setExchanges] = useState<{ noticed: AnswerExchange | null; premise: AnswerExchange | null; deceived: (AnswerExchange | null)[] } | null>(null);
+  const [exchanges, setExchanges] = useState<{ noticed: AnswerExchange | null; premise: AnswerExchange | null; laterRefusal: AnswerExchange | null; deceived: (AnswerExchange | null)[] } | null>(null);
   // 대화가 끝난 시각(초 · 서버 `endedAt`). 모르면 null = 시간 막대를 그리지 않는다.
   const [endSeconds, setEndSeconds] = useState<number | null>(null);
   // 위에서 고른 순간(`deceivedMoments` 위치). 고르기 전 = 가장 이른 순간.
@@ -295,6 +300,7 @@ export default function ReportPage() {
       participantHangup: readParticipantHangup(data.participantHangup),
       screenHeld: readScreenHeld(data.screenHeld),
       noticedScam: readNoticedScam(data.noticedScam),
+      laterRefusal: readLaterRefusal(data.laterRefusal),
       premiseNoticed: readPremiseNoticed(data.premiseNoticed),
       messenger: data.channel === "messenger",
       callLegs: readReplayCallLegs(data.callLegs),
@@ -392,6 +398,7 @@ export default function ReportPage() {
         setExchanges({
           noticed: answerAt(report.noticedScam?.timeLabel, lines, baseMs),
           premise: answerAt(report.premiseNoticed?.timeLabel, lines, baseMs),
+          laterRefusal: session?.challengeId ? null : answerAt(report.laterRefusal?.timeLabel, lines, baseMs),
           // 지인에게 받은 판은 되짚어보기(강제 해설)가 이 짝을 먼저 보여 준다 — 앞지르지 않는다(AC-042 · 되감기 · 결과 카드와 같은 기준).
           deceived: session?.challengeId ? [] : report.deceivedMoments.map((moment) => deceivedExchange(moment, lines, report.callLegs)),
         });
@@ -547,6 +554,13 @@ export default function ReportPage() {
         timeLabel: report.premiseNoticed.timeLabel,
         text: premiseNoticedText(formatMomentLabel(report.premiseNoticed.timeLabel)),
         exchange: exchanges?.premise,
+      },
+      report.laterRefusal && {
+        title: LATER_REFUSAL_TITLE,
+        timeLabel: report.laterRefusal.timeLabel,
+        text: laterRefusalText(formatMomentLabel(report.laterRefusal.timeLabel)),
+        exchange: exchanges?.laterRefusal,
+        neutral: true, // 이미 응한 판이라 칭찬(초록)하지 않는다.
       },
       report.screenHeld && {
         title: SCREEN_HELD_TITLE,
@@ -804,7 +818,7 @@ export default function ReportPage() {
           {goodMoments.length > 0 && (
             <div className={`flex flex-col gap-4 border-t-[1.5px] border-panel-line px-[22px] py-5 ${momentOrder.length > 1 ? "" : "mt-[18px]"}`}>
               {goodMoments.map((moment) => (
-                <GoodMomentRow key={moment.title} title={moment.title} text={moment.text} />
+                <GoodMomentRow key={moment.title} title={moment.title} text={moment.text} exchange={moment.exchange} neutral={moment.neutral} />
               ))}
             </div>
           )}
@@ -1093,19 +1107,20 @@ function GoodMomentRow({
           {timeLabel && <p className="text-[16px] font-medium text-ink-sub">{formatMomentLabel(timeLabel)}</p>}
         </div>
         {text && <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{text}</p>}
-        {exchange && <AnswerQuote exchange={exchange} />}
+        {exchange && <AnswerQuote exchange={exchange} neutral={neutral} />}
       </div>
     </div>
   );
 }
 
 /** 잘 대처한 답 인용 — 칭찬 초록은 잘 대처한 답에만 쓴다(속은 답 = `DeceivedExchange`). */
-function AnswerQuote({ exchange }: { exchange: AnswerExchange }) {
+function AnswerQuote({ exchange, neutral }: { exchange: AnswerExchange; neutral?: boolean }) {
   return (
-    <figure className="mt-2 rounded-[8px] bg-success-tint px-4 py-3">
-      <figcaption className="text-[16px] font-semibold text-success">내가 한 답</figcaption>
+    <figure className={`mt-2 rounded-[8px] px-4 py-3 ${neutral ? "bg-neutral-tint" : "bg-success-tint"}`}>
+      <figcaption className={`text-[16px] font-semibold ${neutral ? "text-ink-sub" : "text-success"}`}>내가 한 답</figcaption>
       <blockquote className="mt-1 line-clamp-4 text-[20px] font-semibold leading-[1.5] text-ink">“{exchange.answer}”</blockquote>
-      {!exchange.messenger && <p className="mt-1.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
+      {/* 중립 인용은 속은 판 — 같은 안내가 고른 순간 아래에 이미 있다. */}
+      {!neutral && !exchange.messenger && <p className="mt-1.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
     </figure>
   );
 }
@@ -1156,9 +1171,21 @@ function MomentPicker({
           </p>
           <div className="relative h-1 bg-ink">
             {track.marks.map((left, i) => (
-              <span key={moments[i].index} className="absolute -top-[11px] -ml-0.5 h-[26px] w-[5px] rotate-[9deg] rounded-[3px] bg-pen" style={{ left: `${left}%` }} />
+              <span
+                key={moments[i].index}
+                className={`absolute -ml-0.5 rotate-[9deg] rounded-[3px] bg-pen ${moments[i].index === current ? "-top-[15px] h-[34px] w-[7px]" : "-top-[11px] h-[26px] w-[5px]"}`}
+                style={{ left: `${left}%` }}
+              />
             ))}
           </div>
+          {/* 옆으로 밀린 시각은 줄로 제 표시와 잇는다(T2). */}
+          {track.tabs?.some((tab, i) => Math.abs(tab - track.marks[i]) > 1) && (
+            <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="mt-[13px] -mb-3 h-[18px] w-full overflow-visible">
+              {track.tabs.map((tab, i) => (
+                <path key={moments[i].index} d={`M${track.marks[i]} 0L${tab} 10`} vectorEffect="non-scaling-stroke" strokeWidth="1.5" className="stroke-pen" />
+              ))}
+            </svg>
+          )}
         </div>
       )}
       <div role="group" aria-label="속은 순간 고르기" className={track?.tabs ? "relative mt-3 h-12" : "mt-2 -ml-2 flex flex-wrap gap-x-1"}>
@@ -1168,12 +1195,12 @@ function MomentPicker({
             type="button"
             aria-pressed={moment.index === current}
             onClick={() => onPick(moment.index)}
-            className={`grid h-12 min-w-[76px] place-items-center text-[21px] font-bold tabular-nums text-ink ${track?.tabs ? "absolute top-0 -ml-[38px] w-[76px]" : "relative px-4"}`}
-            style={track?.tabs ? { left: `${track.tabs[i]}%` } : undefined}
+            className={`grid h-12 place-items-center text-[21px] font-bold tabular-nums text-ink ${track?.tabs ? "absolute top-0 -translate-x-1/2" : "relative min-w-[76px] px-4"}`}
+            style={track?.tabs ? { left: `${track.tabs[i]}%`, width: `${track.tabWidth}%` } : undefined}
           >
             <span aria-hidden="true">{moment.seconds === null ? moment.label : formatClock(moment.seconds)}</span>
             <span className="sr-only">{moment.label}</span>
-            <svg viewBox="0 0 90 48" preserveAspectRatio="none" aria-hidden="true" className="pen-ring pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+            <svg viewBox="0 0 90 48" preserveAspectRatio="none" aria-hidden="true" className={`pen-ring pointer-events-none absolute top-0 h-full overflow-visible ${track?.tabs ? "left-1/2 w-[68px] -translate-x-1/2" : "left-0 w-full"}`}>
               <path pathLength="1" d="M24 42C6 38 1 24 12 13 27 1 62 1 77 10c13 9 11 26-6 32C52 48 27 47 13 37 7 32 6 26 8 20" />
             </svg>
           </button>
