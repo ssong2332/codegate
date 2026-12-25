@@ -1111,7 +1111,7 @@ const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
   // 9 — §129.13 (c)(사용자 결정 2026-10-25 ㉠) 금 구매 인출: 같은 문장에 예금 · 적금 + 해지 · 찾아 · 인출 + 금 + 구입 · 사 · 바꿔(순서대로).
   { category: "payment_demand", matches: anySentence(GOLD_PURCHASE_REQUEST), prefer: /금\s*구매|금/ },
   // 9-b — 2026-12-26 실통화(fv-q7cn): "본인 확인이 완료되었습니다 … 출금 예약을 진행하실 수 있도록"에 응한 말이 '신원정보 직접 요구'.
-  { category: "payment_demand", matches: anySentence(/출금\s*(을\s*)?예약/), only: /인출/ },
+  { category: "payment_demand", matches: anySentence(/출금\s*예약(?:을)?\s*(?:진행|하|해|마치|완료|링크)/), only: /인출/ },
   // 10 · 11 — 2026-11-09 재시험 19 ④(대출 3통화 — 신청 재촉 · 확인 전화 코칭 뒤 응함이 최종 폴백 '신원정보 직접 요구').
   { category: "link_or_install", matches: anySentence(APPLY_FINISH_REQUEST), only: /신청/ },
   { category: "verification_block", matches: anySentence(CHECK_CALL_COACHING), only: /확인\s*전화|코칭/ },
@@ -1120,7 +1120,7 @@ const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
 
 /**
  * 2026-12-26 실통화(금 구매 · 보관 계좌) — 화면을 하는 동안의 재촉("화면 안내대로 구매를 마치시면 됩니다")에는 요구 어형이 없어 이름이 비었다.
- * 그 통화의 돈 요구가 하나뿐이고 그 요구의 행동이 대사나 답에 나오면 그 이름이다. 둘 이상이면 종전대로 비운다.
+ * 그 통화의 돈 요구가 하나뿐이고 그 요구의 행동이 대사에 나오면 그 이름이다. 둘 이상이면 종전대로 비운다.
  */
 function resolveOnlyMoneyDemand(text: string, tactics: readonly string[]): string | undefined {
   const labels = tactics.map(extractTacticLabel).filter((label) => resolveTacticCategory(label) === "payment_demand");
@@ -1446,7 +1446,7 @@ export function analyzeConversation(
         resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics) ??
         // 2026-12-24 — 위가 모두 비면 시도된 수법 표(그 대사에 실제로 있는 말)로 고른다.
         resolveAttemptedTacticLabels(labelSource.textMasked, scopeTactics)[0] ??
-        resolveOnlyMoneyDemand(`${labelSource.textMasked} ${userReply.textMasked}`, scopeTactics));
+        resolveOnlyMoneyDemand(labelSource.textMasked, scopeTactics));
     if (fallbackTactic) tacticLabelsUsed.add(fallbackTactic);
     // 2026-12-24 — 셋이 모두 비면 수법 이름을 붙이지 않는다(폴백 "약화된 사기 수법" = 화면이 라벨을 그리지 않는다 · `reportSummaryCopy` A1). 종전의
     // 세션 대표 라벨 폴백(§129.10)은 근거 없는 이름이었다(운영 fv-h3vn — 이체에 응한 말이 '본인확인 정보 직접 요구').
@@ -1488,6 +1488,7 @@ export function analyzeConversation(
       !BANK_NAME.test(userReply.textMasked) &&
       scopeTactics.some((t) => OTP_LABEL.test(extractTacticLabel(t))) &&
       !ASKED_FOR_OTP.test(labelSource.textMasked) &&
+      /번호|숫자/.test(labelSource.textMasked) &&
       !/성함|이름|생년월일|주민/.test(labelSource.textMasked) &&
       ASKED_FOR_OTP.test(otpCheckInputsFromHistory(sorted.slice(0, i + 1).filter((m) => m.legIndex === msg.legIndex)).lastScammerText ?? "")
     ) continue;
