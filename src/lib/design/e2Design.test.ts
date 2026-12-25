@@ -1,44 +1,33 @@
 // G645~G648 — 시안 E2 "큰 판 한 장씩" 공통(UX D-141 · docs/Architecture.md §97 · DECISIONS #210).
-//   G645 판 구분 규칙(밝기 교차 · 판 수에 따른 높이) · G646 모션 수치 한 곳(e2Layout = panelExpand = motion.css) ·
+//   G645 남색으로 채운 칸 = 고른 것 · 넓은 화면 나란히(UX D-173) · G646 모션 수치 한 곳(e2Layout = panelExpand = motion.css) ·
 //   G647 판 확장 전환 계약(reduced-motion 불투명도만 · transform 0 · 덮개 걷기 배선) · G648 E2 공통 컴포넌트에 hex 0.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { E2_MOTION, PANEL_TONES, clockEase, formatClock, panelMinHeight, panelTone, panelsFillHeight } from "./e2Layout.ts";
+import { E2_MOTION, clockEase, formatClock } from "./e2Layout.ts";
 import { OVERLAY_SAFETY_MS, PANEL_EXPAND_MOTION, clipInsetFromRect } from "../motion/panelExpand.ts";
 
 const motionCss = readFileSync("src/app/motion.css", "utf8");
 const panelExpandSrc = readFileSync("src/lib/motion/panelExpand.ts", "utf8");
-const E2_COMPONENTS = ["PanelList", "DisplayTitle", "CtaPanel", "BottomSheet", "BoundaryPanel", "BigClock"].map(
+const E2_COMPONENTS = ["PanelList", "DisplayTitle", "CtaPanel", "PenText", "BoundaryPanel", "BigClock"].map(
   (n) => `src/components/ui/${n}.tsx`,
 );
 
-test("[G645] 판 색은 옅은 남색 ↔ 옅은 모래가 번갈아 온다 · 남색으로 채운 판은 '고른 것'만 뜻한다", () => {
-  assert.deepEqual(PANEL_TONES.map((t) => t.name), ["tint", "sand"]);
-  for (let i = 0; i < 9; i++) assert.notEqual(panelTone(i).name, panelTone(i + 1).name, `판 ${i + 1}과 다음 판의 색이 같다`);
-  assert.equal(panelTone(2).name, "tint");
-  // 목록 판에는 고른 난이도 판의 바탕(`bg-brand`)이 없고, 경계선이 있다(색만으로 구분 안 함).
-  for (const t of PANEL_TONES) {
-    assert.ok(!t.surface.split(" ").includes("bg-brand"), `${t.name}: 고른 판과 같은 바탕이다`);
-    assert.ok(t.surface.includes("border-panel-line"), t.name);
-  }
-  assert.match(readFileSync("src/components/ui/PanelList.tsx", "utf8"), /selected\s*\? \{ surface: "bg-brand text-white"/);
-});
-
-test("[G645] 판 높이 — 4개까지 화면을 나눠 채우고 5개부터 92px로 쌓여 스크롤된다(최소 터치 48px의 2배 이상)", () => {
-  assert.equal(panelsFillHeight(2), true);
-  assert.equal(panelsFillHeight(4), true);
-  assert.equal(panelsFillHeight(5), false);
-  assert.ok(panelMinHeight(2) > panelMinHeight(4) && panelMinHeight(4) > panelMinHeight(9));
-  assert.ok(panelMinHeight(12) >= 96 - 4 && panelMinHeight(12) >= 48 * 1.9);
-});
-
-test("[G645] 넓은 화면에서만 나란히 — 1024px부터 이동 판 2열 · 난이도 3열 · 그보다 좁으면 한 줄 쌓기", () => {
+test("[G645] 남색으로 채운 칸은 '고른 것'만 뜻한다 — 이동 버튼은 흰 바탕 + 경계 + 화살표", () => {
   const panel = readFileSync("src/components/ui/PanelList.tsx", "utf8");
-  assert.match(panel, /`flex flex-col lg:grid [^`]*\$\{mode === "choose" \? "lg:grid-cols-3" : "lg:grid-cols-2"\}/);
-  assert.ok(!/(?<!lg:)grid-cols-/.test(panel), "휴대폰 폭에도 여러 열이 적용된다");
-  // 큰 판은 나란히 놓이면 내용 높이만(휴대폰의 채움 높이는 inline minHeight 그대로) · 유형 화면의 수법 줄도 넓은 화면에서만 보인다.
-  assert.match(panel, /big \? "[^"]*lg:min-h-0! /);
+  assert.ok(panel.includes("border-line-strong bg-surface") && !/[" ]bg-brand[" ]/.test(panel), "이동 버튼이 고른 칸과 같은 바탕이다");
+  assert.ok(panel.includes('<LineIcon name="arrow"'));
+  assert.match(readFileSync("src/app/scenarios/difficulty/page.tsx", "utf8"), /selected === level \? "bg-brand text-white /);
+});
+
+test("[G645] 넓은 화면에서만 나란히 — 1024px부터 이동 버튼 · 목록 2열 · 난이도 3칸 · 그보다 좁으면 한 줄 쌓기", () => {
+  for (const file of ["src/components/ui/PanelList.tsx", "src/components/ScenarioPanelGroups.tsx"]) {
+    const src = readFileSync(file, "utf8");
+    assert.ok(src.includes("lg:grid lg:grid-cols-2"), file);
+    assert.ok(!/(?<!lg:)grid-cols-/.test(src), `${file}: 휴대폰 폭에도 여러 열이 적용된다`);
+  }
+  assert.match(readFileSync("src/app/scenarios/difficulty/page.tsx", "utf8"), /<fieldset data-difficulty-options className="[^"]*lg:flex"/);
+  // 유형 화면의 수법 줄은 넓은 화면에서만 보인다.
   assert.match(readFileSync("src/app/scenarios/page.tsx", "utf8"), /className="mt-3 hidden [^"]*lg:block"/);
   for (const page of ["page", "experience-select/page", "voice/page", "voice/ScenarioListView", "messenger/page", "messenger/voice-select/page", "difficulty/page"]) {
     assert.ok(readFileSync(`src/app/scenarios/${page}.tsx`, "utf8").includes("w-full max-w-xl flex-col bg-page lg:max-w-5xl"), page);
@@ -70,7 +59,6 @@ test("[G646] 모션 수치 한 곳 — e2Layout = panelExpand = motion.css", () 
   assert.ok(rule("e2-rise").includes(`${E2_MOTION.riseMs / 1000}s ${curve}`), rule("e2-rise"));
   assert.ok(rule("e2-rise").includes(`* ${E2_MOTION.riseStaggerMs}ms`));
   assert.ok(motionCss.includes(`translateY(${E2_MOTION.riseDistancePx}px)`));
-  assert.ok(rule("e2-sheet-in").includes(`${E2_MOTION.sheetMs / 1000}s ${curve}`), rule("e2-sheet-in"));
   assert.equal(E2_MOTION.drawerEasing, "cubic-bezier(0.32, 0.72, 0, 1)");
   // 예외의 범위 — 이 값들을 넘기려면 UX 결정을 다시 받는다.
   assert.ok(E2_MOTION.panelExpandMs <= 380 && E2_MOTION.riseDistancePx <= 22 && E2_MOTION.clockMs <= 1200);

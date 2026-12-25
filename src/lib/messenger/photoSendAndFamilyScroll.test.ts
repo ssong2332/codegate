@@ -7,16 +7,15 @@ import { readFileSync } from "node:fs";
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 
-test("[§113.1] 난이도 화면 — 호칭 칸은 시트 안 · 스크롤되는 설명 밖 · 시작 버튼 바로 위라 어디로 올려도 가려지지 않는다", () => {
+test("[§113.1] 난이도 화면 — 호칭 칸은 아래에 붙은 시작 칸 안 · 시작 버튼 바로 위라 어디로 올려도 가려지지 않는다", () => {
   const src = read("src/app/scenarios/difficulty/page.tsx");
-  const sheet = src.slice(src.indexOf("<BottomSheet open="), src.indexOf("</BottomSheet>"));
-  const scrollArea = sheet.indexOf("overflow-y-auto");
-  const field = sheet.indexOf("data-family-address");
-  assert.ok(scrollArea >= 0 && scrollArea < field && field < sheet.indexOf("<CtaPanel"), "호칭 칸이 시트의 설명과 시작 버튼 사이에 없다");
-  // 이름 줄이 닫힌 뒤에 온다(스크롤되는 영역 안이면 시트 안에서 다시 가려진다) · 줄어들지 않는다.
-  assert.ok(sheet.indexOf("{DIFFICULTY_LABEL[selected]}") < sheet.lastIndexOf("</div>", field), "호칭 칸이 스크롤되는 이름 줄 안에 있다");
-  assert.match(sheet.slice(field), /role="radiogroup"[\s\S]*?className="flex shrink-0 /);
-  // 페이지 스크롤은 판 아래 설명까지 보이는 만큼 · 방금 고른 판이 위로 밀려나지 않는 만큼만(시트 안 칸은 기준이 아니다).
+  const bar = src.slice(src.indexOf("data-start-bar\n"), src.indexOf("</CtaPanel>"));
+  assert.match(bar, /^data-start-bar\s+className="sticky bottom-0 /);
+  const field = bar.indexOf("data-family-address");
+  assert.ok(field > 0 && field < bar.indexOf("<CtaPanel"), "호칭 칸이 시작 버튼 위에 없다");
+  assert.ok(!bar.includes("overflow-y-auto"), "시작 칸 안에서 스크롤되면 다시 가려진다");
+  // 페이지 스크롤은 설명까지 보이는 만큼 · 방금 고른 칸이 위로 밀려나지 않는 만큼만 · 누르기 전에는 움직이지 않는다.
+  assert.match(src, /if \(!pickedRef\.current\) return;/);
   assert.match(src, /const panel = document\.querySelector<HTMLElement>\(`\[data-panel-key="\$\{selected\}"\]`\);/);
   assert.match(src, /const detail = document\.querySelector<HTMLElement>\("\[data-difficulty-detail\]"\);/);
   assert.match(src, /top: Math\.min\(overlap \+ 12, panel\.getBoundingClientRect\(\)\.top\)/);

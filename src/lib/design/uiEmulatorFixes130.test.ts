@@ -55,26 +55,19 @@ test("[§130 D5] 종료 화면 축소 기준 980px(펼친 모양 967px)", () => 
   assert.ok(!css.includes("@media (max-height: 860px)"));
 });
 
-test("[§130 D7 · D8] 난이도 시트 높이 상한 40dvh · 이름 줄만 시트 안에서 줄어든다 · 시작 버튼은 줄지 않는다", () => {
+test("[난이도 2026-12-24 · D-175] 긴 설명은 시작 칸 밖(세 칸 바로 아래) · 호칭을 고르기 전 시작 버튼은 무엇을 고를지 말하고 모양도 다르다", () => {
   const page = read("src/app/scenarios/difficulty/page.tsx");
-  assert.ok(page.includes('label="고른 난이도" className="max-h-[40dvh]"'));
-  assert.match(page, /className="flex min-h-0 items-baseline [^"]*overflow-y-auto /);
-  assert.match(page, /<CtaPanel\s+className=\{`mt-2 shrink-0 /);
-});
-
-test("[난이도 2026-12-24] 긴 설명은 시트 밖(판 바로 아래) · 호칭을 고르기 전 시작 버튼은 무엇을 고를지 말하고 모양도 다르다", () => {
-  const page = read("src/app/scenarios/difficulty/page.tsx");
-  const sheet = page.slice(page.indexOf("<BottomSheet open="), page.indexOf("</BottomSheet>"));
-  assert.ok(!sheet.includes("description(selected)"), "긴 설명이 시트에 있으면 390×844에서 고급 판을 가린다");
+  const bar = page.slice(page.indexOf("data-start-bar\n"), page.indexOf("</CtaPanel>"));
+  assert.ok(bar.length > 0 && !bar.includes("{description(selected)}"), "긴 설명이 시작 칸에 있으면 390×844에서 고급 칸을 가린다");
   const detail = page.indexOf('data-difficulty-detail=""');
-  assert.ok(detail > page.indexOf("<PanelList\n        mode=\"choose\"") && detail < page.indexOf("{advancedNotice}\n"), "설명이 판과 고급 고지 사이에 없다");
-  // 낭독 영역은 그대로 설명을 읽는다(첫 선택은 이 영역만 읽을 수 있다).
-  assert.match(page, /을 골랐습니다\. \$\{description\(selected\)\}/);
+  assert.ok(detail > page.indexOf("<fieldset data-difficulty-options") && detail < page.indexOf("{advancedNotice}\n"), "설명이 세 칸과 고급 고지 사이에 없다");
+  // 낭독 영역은 설명과 시작 버튼 글자를 읽는다.
+  assert.match(page, /`\$\{description\(selected\)\} 화면 아래.*\$\{startLabel\}/);
   // 호칭 전: 글자가 바뀌고(색만으로 구분하지 않는다) 화살표가 사라진다 · 눌러서 안내를 볼 수 있게 disabled로 막지 않는다.
   assert.match(page, /const familyAddressPending = Boolean\(familyAddressOptions\) && !familyAddress;/);
-  assert.match(sheet, /familyAddressPending \? \(\s*<span className="text-\[19px\]">\{familyAddressPickLine\(familyAddressOptions!\)\}<\/span>/);
-  assert.match(sheet, /familyAddressPending \? "[^"]*\[&_svg\]:hidden[^"]*" : ""/);
-  assert.ok(sheet.includes('disabled={!selected || state === "starting" || state === "difficulty-fallback"}'));
+  assert.match(bar, /familyAddressPending \? \(\s*<span className="text-\[19px\]">\{familyAddressPickLine\(familyAddressOptions!\)\}<\/span>/);
+  assert.match(bar, /familyAddressPending \? "[^"]*\[&_svg\]:hidden[^"]*" : ""/);
+  assert.ok(bar.includes('disabled={state === "starting" || state === "difficulty-fallback"}'));
 });
 
 test("[§130 D16] 동의 화면: 빈 칸 div 대신 mt-auto · 간격 24px · 글자 크기 무변경", () => {

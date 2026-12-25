@@ -36,11 +36,11 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getExperienceMode, setSelectedScenarioId as setPendingSelectedScenarioId } from "@/lib/recording";
-import { firstMessageExample, withoutSurface } from "@/lib/design/e2Layout";
-import { familyAddressOptionsFor } from "@/lib/familyAddress";
+import { withoutSurface } from "@/lib/design/e2Layout";
+import { scenarioOpening } from "@/lib/design/scenarioOpening";
 import { scenarios, type ScenarioDoc, type MessengerSurface } from "@/content/scenarios";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
-import ScenarioPanelGroups, { scenarioPanelItem, type ScenarioPanelGroup } from "@/components/ScenarioPanelGroups";
+import ScenarioPanelGroups, { type ScenarioBand, type ScenarioPanelGroup } from "@/components/ScenarioPanelGroups";
 import PageToc from "@/components/PageToc";
 import { groupInOrder } from "@/lib/pagetoc/pageToc";
 
@@ -91,7 +91,7 @@ export default function MessengerScenarioSelectPage() {
   );
   const tocSections = surfaceGroups.map((group) => ({ id: group.key, label: `${group.label} (${group.entries.length})` }));
 
-  // UX D-141(시안 E2) — 판을 누르면 그 시나리오로 확정하고 바로 난이도 선택으로 간다(종전 2탭 → 1탭).
+  // UX D-141 · D-174 — 띠를 누르면 그 시나리오로 확정하고 바로 난이도 선택으로 간다(종전 2탭 → 1탭).
   // T72(D-41) — 세션 생성은 난이도 선택(UX-029) 화면이 한다.
   // 리뷰 Minor — 이동하지 않으면 false(덮개 0). 지목 표("다시 훈련")는 프리셋에만 붙인다.
   const handleSelectScenario = (scenarioId: string) => {
@@ -100,23 +100,22 @@ export default function MessengerScenarioSelectPage() {
     router.push("/scenarios/difficulty");
   };
 
-  // 판 한 장 — 이름 · 첫 메시지 예시(표면 이름은 여기 한 번) · 소요 시간 · 유형 · 성향(AC-002/030/067 — 값은 무변경).
+  // 띠 하나 — 이름 · 첫 메시지 예시(표면 이름은 여기 한 번) · 소요 시간 · 유형 · 성향(AC-002/030/067 — 값은 무변경).
   // 발신 번호는 뺐다 — 카카오톡 대화방에는 번호가 보이지 않고, 문자는 훈련 대화방 머리에서 직접 보게 된다.
-  const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]) => {
+  const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]): ScenarioBand => {
     const surfaceLabel = scenario.surface ? SURFACE_LABEL[scenario.surface] : "메신저";
-    return scenarioPanelItem({
+    return {
       id: scenarioId,
-      icon: "chat",
       title: withoutSurface(scenario.title),
       tags: selectedScenarioId === scenarioId ? ["다시 훈련"] : [],
       firstMessage: {
         label: `${surfaceLabel} 첫 메시지 예시`,
-        text: firstMessageExample(scenario.deepvoiceLines[0].text, familyAddressOptionsFor(scenarioId)),
+        text: scenarioOpening(scenarioId, scenario) ?? "",
       },
       duration: scenario.estimatedDuration,
       fraudType: withoutSurface(scenario.fraudType),
       trait: scenario.difficulty,
-    });
+    };
   };
   const panelGroups: ScenarioPanelGroup[] = surfaceGroups.map((group) => ({
     id: group.key,
@@ -129,10 +128,10 @@ export default function MessengerScenarioSelectPage() {
       <PageToc sections={tocSections} className="px-[22px]" />
       {/* 단계 표시(P-12 #2, T28 패턴 재사용) — 메신저는 방식 단계가 없어 유형→체험선택→시나리오
           3단계(v1.10 D-31로 체험 선택이 앞에 추가되며 ②→③으로 밀림). */}
-      <SelectScreenHeader step="메신저피싱 › ③ 시나리오" title={<>어떤 메시지를<br />받아볼까요?</>}>
+      <SelectScreenHeader step="메신저피싱 › ③ 시나리오" title="어떤 메시지를 받아볼까요?">
         <p>
-          실제 사기가 아니라 훈련용 시뮬레이션입니다. 하나를 누르면 난이도를 고르고,{" "}
-          {isSendMode ? "이어서 보낼 링크를 만듭니다." : "훈련에 따라 통화 목소리도 고릅니다."}
+          실제 사기가 아니라 훈련입니다.
+          {isSendMode && " 난이도를 고르면 보낼 링크를 만듭니다."}
         </p>
       </SelectScreenHeader>
 

@@ -44,6 +44,8 @@ export const SITE_TOKENS = {
   "dusk-sub": "#C3CCDA", // 어두운 바탕의 보조 글자
   pen: "#C62F28", // 붉은 펜 — 밝은 바탕
   "pen-on-dark": "#FF8D82", // 붉은 펜 — 어두운 바탕
+  "pen-tint": "#F6BFB8", // 붉은 형광 — 초급 난이도의 수상한 말(UX D-175)
+  mist: "#DBE3EC", // 유형 화면의 메신저 쪽 바탕(UX D-173)
 } as const;
 
 export type SiteToken = keyof typeof SITE_TOKENS;
@@ -117,6 +119,12 @@ export function siteContrastPairs(): ContrastPair[] {
     text("dusk-sub/dusk-panel(예고편 보조)", "dusk-sub", "dusk-panel"),
     nonText("pen/surface(붉은 펜)", "pen", "surface"),
     nonText("pen/page(붉은 펜)", "pen", "page"),
+    // UX D-173 ~ D-177(고르는 화면 · 준비 · 리포트).
+    text("ink/mist(메신저 쪽)", "ink", "mist"),
+    text("surface/dusk-panel(전화 쪽)", "surface", "dusk-panel"),
+    text("ink/pen-tint(형광 위 글자)", "ink", "pen-tint"),
+    text("ink/neutral-tint(리포트 머리 · 상대 말풍선)", "ink", "neutral-tint"),
+    nonText("pen/neutral-tint(리포트 시간 막대)", "pen", "neutral-tint"),
     { name: "pen-on-dark/말풍선(붉은 펜)", fg: T["pen-on-dark"], bg: BUBBLE, base: T["dusk-panel"], kind: "nonText" },
   ];
 }

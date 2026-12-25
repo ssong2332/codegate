@@ -1,7 +1,7 @@
 // G649~G651 — 시안 E2 P2 선택 화면 배선(UX D-141 · docs/Architecture.md §97). 화면은 이 러너에서 렌더할 수 없어 소스로 본다.
-//   G649 선택 화면 5곳은 판(PanelList)을 쓰고 옛 카드(DrilldownOptionCard · SelectableCard)는 쓰지 않는다
-//   G650 시나리오 목록은 판 1탭으로 난이도 화면에 간다(옛 "다음 — 난이도 고르기" 하단 버튼 0)
-//   G651 난이도 = choose 판 + 설명 시트(sticky) + "이걸로 시작" — 고르기 전 진행 버튼 0(AC-064) · 안전 고지 그대로
+//   G649 이동하는 선택 화면은 누른 칸이 커지는 전환(expandPanelThen)을 쓰고 옛 카드(DrilldownOptionCard · SelectableCard)는 쓰지 않는다
+//   G650 시나리오 목록은 띠 1탭으로 난이도 화면에 간다(옛 "다음 — 난이도 고르기" 하단 버튼 0)
+//   G651 난이도 = 라디오 세 칸(중급이 골라져 있다) + 아래 붙은 시작 칸 — 안전 고지 그대로
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -21,16 +21,22 @@ const SELECT_SCREENS = [
 ];
 const SCENARIO_LISTS = ["src/app/scenarios/voice/ScenarioListView.tsx", "src/app/scenarios/messenger/page.tsx"];
 
-test("[G649] 선택 화면은 판(PanelList)을 쓰고 옛 카드는 쓰지 않는다 · 머리는 SelectScreenHeader(단계 표시 글자 · aria-current)", () => {
-  for (const file of SELECT_SCREENS) {
-    const code = codeOnly(file);
-    assert.ok(code.includes("<PanelList"), `${file}: PanelList 없음`);
-    assert.ok(!/DrilldownOptionCard|SelectableCard/.test(code), `${file}: 옛 카드가 남았다`);
+test("[G649] 이동하는 선택 화면은 누른 칸이 커지는 전환을 쓰고 옛 카드는 쓰지 않는다 · 머리는 SelectScreenHeader(단계 표시 = 낭독 전용)", () => {
+  for (const file of ["src/app/scenarios/page.tsx", "src/components/ui/PanelList.tsx", "src/components/ScenarioPanelGroups.tsx"]) {
+    assert.match(codeOnly(file), /onClick=\{\(event\) => expandPanelThen\(event\.currentTarget, /, `${file}: 판 확장 전환 없음`);
+  }
+  for (const file of ["src/app/scenarios/experience-select/page.tsx", "src/app/scenarios/voice/page.tsx"]) {
+    assert.ok(codeOnly(file).includes("<PanelList"), `${file}: PanelList 없음`);
   }
   for (const file of [...SELECT_SCREENS.filter((f) => !f.includes("ScenarioPanelGroups")), ...SCENARIO_LISTS]) {
-    assert.ok(codeOnly(file).includes("<SelectScreenHeader"), `${file}: 머리 컴포넌트 없음`);
+    const code = codeOnly(file);
+    assert.ok(code.includes("<SelectScreenHeader"), `${file}: 머리 컴포넌트 없음`);
+    assert.ok(!/DrilldownOptionCard|SelectableCard/.test(code), `${file}: 옛 카드가 남았다`);
   }
-  assert.ok(readFileSync("src/components/SelectScreenHeader.tsx", "utf8").includes('aria-current="step"'));
+  // 단계 표시(P-12 #2)는 화면 낭독에 남는다(UX D-173) · 뒤로는 이름 있는 버튼.
+  const header = codeOnly("src/components/SelectScreenHeader.tsx");
+  assert.match(header, /<p className="sr-only" aria-current="step">/);
+  assert.ok(header.includes('aria-label="뒤로"'));
 });
 
 test("[G650] 시나리오 목록 — 판을 누르면 시나리오를 확정하고 난이도 화면으로 간다 · 하단 '다음' 버튼 0", () => {
@@ -47,7 +53,7 @@ test("[G650] 시나리오 목록 — 판을 누르면 시나리오를 확정하�
   assert.ok(groups.includes("scrollIntoView") && !groups.includes("router"), "지목된 판은 보이게만 한다");
   // D-170 — 말머리는 목록에서 화면 낭독에만 있다. 난이도와 성향이 나란히 나오는 난이도 화면에는 눈에 보이게 둔다(AC-067).
   assert.ok(groups.includes('<span className="sr-only">{SCENARIO_TRAIT_LABEL}: </span>'), "성향 말머리가 낭독에서 사라졌다");
-  assert.equal(codeOnly("src/app/scenarios/difficulty/page.tsx").split("{SCENARIO_TRAIT_LABEL}: {scenario.difficulty}").length - 1, 2);
+  assert.equal(codeOnly("src/app/scenarios/difficulty/page.tsx").split("{SCENARIO_TRAIT_LABEL}: {scenario.difficulty}").length - 1, 1);
 });
 
 test("[G650] 메신저 판 문구 — 표면 이름 괄호를 빼고(제목 · 유형) 첫 메시지는 카탈로그 첫 줄에서 맨 앞 부름말만 뺀다", () => {
@@ -75,22 +81,26 @@ test("[G650] 보이스 판 문구 — 첫마디는 카탈로그 첫 줄 그대�
   assert.equal(withoutRepeat("택배 고객센터 사칭(해외 택배 통관)", "택배 통관 지연 사칭"), "택배 고객센터 사칭(해외 택배 통관)", "되풀이가 아니면 그대로");
   assert.equal(firstMessageExample("할머니, 나예요... 나 폰이 고장 나서 다른 번호로 전화했어요.", ["할머니", "할아버지"]), "나예요... 나 폰이 고장 나서 다른 번호로 전화했어요.");
   const list = codeOnly("src/app/scenarios/voice/ScenarioListView.tsx");
-  assert.match(list, /callOpening: showsCallOpening\(scenarioId, scenario\)\s*\? firstMessageExample\(scenario\.deepvoiceLines\[0\]\.text\.replace\("○○은행", "은행"\), familyAddressOptionsFor\(scenarioId\)\)\s*: undefined/);
+  assert.ok(list.includes("callOpening: scenarioOpening(scenarioId, scenario)"));
+  const opening = codeOnly("src/lib/design/scenarioOpening.ts");
+  assert.match(opening, /scenario\.channel !== "messenger" && !showsCallOpening\(scenarioId, scenario\)\) return undefined;/, "협박 · 부담 고지 전화의 첫마디는 보이지 않는다");
+  assert.match(opening, /firstMessageExample\(scenario\.deepvoiceLines\[0\]\.text\.replace\("○○은행", "은행"\), familyAddressOptionsFor\(scenarioId\)\)/);
   // 첫 화면 카드의 묶음 순서 = 목록 화면 순서(같은 정렬 함수).
   assert.match(codeOnly("src/app/scenarios/page.tsx"), /VOICE_KINDS = groupInOrder\(\s*partitionScenarioList\(/);
   assert.ok(!list.includes("firstMessage:"), "전화 목록에 메신저 말풍선을 쓰지 않는다");
-  assert.match(codeOnly("src/components/ScenarioPanelGroups.tsx"), /통화 첫마디 예시[\s\S]{0,120}line-clamp-2[^>]*>“\{callOpening\}”</);
+  assert.match(codeOnly("src/components/ScenarioPanelGroups.tsx"), /통화 첫마디 예시 <\/span>“\{quote\(penSentence\(item\.callOpening, preview\?\.pen\)\)\}”/);
 });
 
-test("[G651] 난이도 — choose 판 + sticky 설명 시트 + '이걸로 시작' · 고르기 전 시트(진행 버튼) 0 · 안전 고지 유지", () => {
+test("[G651] 난이도 — 라디오 세 칸 · 중급이 골라져 있다 · 첫마디 표시가 난이도를 따른다 · 시작 칸은 아래에 붙는다 · 안전 고지 유지", () => {
   const code = codeOnly("src/app/scenarios/difficulty/page.tsx");
-  assert.ok(code.includes('mode="choose"'));
-  assert.match(code, /<BottomSheet open=\{selected !== null\} placement="sticky"/);
-  assert.ok(code.includes('"이걸로 시작"'));
-  // 다음이 목소리 선택이면 버튼이 그렇게 말한다 — 이동과 같은 값(배선 · 표는 escalation.test.ts).
-  assert.match(code, /goesToVoiceSelect \? \(\s*"다음: 목소리 고르기"/);
-  assert.ok(!code.includes("이 난이도로 시작"), "옛 버튼 문구가 남았다");
-  assert.match(code, /disabled=\{!selected \|\| state === "starting" \|\| state === "difficulty-fallback"\}/);
+  assert.match(code, /advancedOnly === true \? "advanced" : RECOMMENDED_DIFFICULTY_LEVEL/, "처음 골라져 있는 값(UX-029 기본 강조 · D-175)");
+  assert.match(code, /type="radio"\s+name="difficulty"/);
+  assert.ok(code.includes("<div data-level={selected}") && code.includes('className="pen-grade motion-reduce:transition-none"'));
+  assert.match(code, /data-start-bar\s+className="sticky bottom-0 /);
+  // 버튼은 다음에 일어날 일을 그대로 말한다 — 이동과 같은 값(배선 · 표는 escalation.test.ts).
+  assert.ok(code.includes('goesToVoiceSelect ? "다음: 목소리 고르기" : isSendMode ? "다음: 보낼 링크 만들기" : `${DIFFICULTY_LABEL[selected]}으로 연습 시작하기`'));
+  assert.ok(!/이걸로 시작|이 난이도로 시작/.test(code), "옛 버튼 문구가 남았다");
+  assert.match(code, /disabled=\{state === "starting" \|\| state === "difficulty-fallback"\}/);
   // 안전 고지 · 내 정보 · 미리 보기 · 대기 문구(D-134)는 그대로 있다.
   for (const needle of ["{PRE_SESSION_BURDEN_NOTICE}", "<PersonaCardInputFields", "위험 신호 미리 보기", "<TrainingPrepScreen", "advancedNotice"]) {
     assert.ok(code.includes(needle), needle);
@@ -293,14 +303,13 @@ test("[G705] 통화 벨 직전 고지 — '준비됐어요'는 아래에 붙고(
   assert.match(readFileSync("src/app/globals.css", "utf8"), /@media \(max-height: 700px\) \{[\s\S]*?\.precall-icon \{\s*display: none;/);
 });
 
-test("[G706] 시나리오 목록 묶음 제목 — 큰 글씨 · 모래색 막대 · 판 수 · 아래 굵은 선(강한 색 판 사이에서 갈라 보이게)", () => {
+test("[G706] 시나리오 목록 묶음 제목 — 목록 이동 대상 · 큰 글씨 · 개수 · 묶음 아래 선", () => {
   const groups = codeOnly("src/components/ScenarioPanelGroups.tsx");
   const h2 = groups.slice(groups.indexOf("<h2"), groups.indexOf("</h2>"));
   assert.match(h2, /data-toc-target/, "목록 이동 대상 표시가 빠졌다");
-  assert.match(h2, /text-\[26px\] font-extrabold/);
-  assert.match(h2, /border-b-\[3px\] border-ink/);
-  assert.match(h2, /bg-sand/);
+  assert.match(h2, /text-\[22px\] font-bold/);
   assert.match(h2, /\{group\.items\.length\}개/);
+  assert.match(groups, /<ul className="flex flex-col border-b-/);
 });
 
 // G707 — §103.5(실기 신고 2026-10-22 · 삼성 키보드 답장 알약). 훈련 대화 입력칸 3곳은 키보드 추천 끔 묶음을 쓴다.

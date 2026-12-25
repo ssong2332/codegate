@@ -121,10 +121,10 @@ test("[T194-a G580] 화면 판정 지점 — C-1 난이도 화면 · C-4 목소�
   const read = (rel: string) => codeOnly(fs.readFileSync(path.join(REPO_ROOT, rel), "utf8"));
   const difficulty = read("src/app/scenarios/difficulty/page.tsx");
   assert.match(difficulty, /const goesToVoiceSelect = !isSendMode && needsVoiceSelect\(scenario, selected\);/);
-  // 이동 · 준비 화면 · 버튼 · 낭독이 그 값 하나를 본다(정의 1 + 쓰임 4 · 옛 술어 직접 호출 0).
+  // 이동 · 준비 화면 · 버튼 글자(낭독도 이 글자)가 그 값 하나를 본다(정의 1 + 쓰임 3 · 옛 술어 직접 호출 0).
   assert.match(difficulty, /if \(goesToVoiceSelect\) \{[\s\S]{0,400}?router\.push\("\/scenarios\/messenger\/voice-select"\)/);
-  assert.match(difficulty, /state === "starting" && !isSendMode && selected && !goesToVoiceSelect/);
-  assert.equal((difficulty.match(/goesToVoiceSelect/g) ?? []).length, 5);
+  assert.match(difficulty, /state === "starting" && !isSendMode && !goesToVoiceSelect/);
+  assert.equal((difficulty.match(/goesToVoiceSelect/g) ?? []).length, 4);
   assert.ok(!difficulty.includes("resolveScenarioEscalation"));
   assert.match(
     read("src/app/scenarios/messenger/voice-select/page.tsx"),
