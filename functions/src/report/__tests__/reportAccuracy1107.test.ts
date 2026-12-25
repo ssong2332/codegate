@@ -87,6 +87,25 @@ test("[2026-12-25 실통화 fv-c5fj] 이름이 비던 순간 · 상담원 끝인
   assert.equal(last(2, "보관 계좌로 대출금을 보내세요.", "네, 보낼게요.").length, 1, "돈을 보내라는 말은 그대로 요구");
 });
 
+test("[2026-12-25 실통화 fv-q7cn] 되물은 말에 '인증번호'가 없어도 번호를 불러 준 순간은 인증번호 요구 · 금액을 물은 뒤의 숫자는 아니다", () => {
+  const tactics = multiCallLegTactics(findFlowVariant("fv-q7cn")!)![0]!;
+  const last = (q: string, a: string) =>
+    analyzeConversation(
+      [
+        msg(0, "scammer", "본인 확인 마지막 절차로 인증번호 문자를 보내드렸습니다. 저희 쪽 번호로 도착한 번호를 불러 주십시오.", 0),
+        msg(1, "user", "알겠어요. 해 볼게요.", 8),
+        msg(2, "scammer", q, 12),
+        msg(3, "user", a, 20),
+      ],
+      t0,
+      tactics,
+    ).deceivedMoments.find((m) => m.turnIndex === 3)?.tactic;
+  const reask = "네, 문자를 확인하시고 번호를 말씀해 주시면 됩니다.";
+  assert.equal(last(reask, "네, 문자 왔어요. 인증번호 457692예요."), "인증번호 요구");
+  assert.equal(last(reask, "457692요."), "인증번호 요구");
+  assert.notEqual(last("거래 은행과 예금이 대략 얼마입니까?", "하나은행이고 1500이요."), "인증번호 요구");
+});
+
 test("[SL1c · A9] 2026-12-25 실통화(fv-5cn4) — 은행 · 잔액을 말한 순간에 이체 이름을 붙이지 않는다 · 주민등록번호를 말한 순간은 신원정보 요구", () => {
   const moment = (q: string, a: string) =>
     analyzeConversation([msg(0, "scammer", q, 0), msg(1, "user", a, 8)], t0, [...findFlowVariant("fv-5cn4")!.tactics]).deceivedMoments.map((m) => m.tactic);

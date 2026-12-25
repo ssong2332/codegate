@@ -29,6 +29,7 @@ import {
 import type { MessengerChannel, RiskSignal, RiskSignalKind } from "../shared/types";
 import { resolveTacticCategory, type TacticCategory } from "./tacticCategory";
 import { CODE_DIGITS_WITH_ENDING, CODE_HANGUL_DIGITS, extractSpokenCodes, otpCandidatesForLength } from "../shared/spokenDigits";
+import { ASKED_FOR_OTP, otpCheckInputsFromHistory } from "../roleplay/otpCheck";
 import { PHOTO_DEMAND } from "../roleplay/photoTurn";
 import { resolveAttemptedTacticLabels, resolveSecretCodeLabel } from "./attemptedTactics";
 import { TRANSFER_DONE_REPORT } from "../shared/transferClaim";
@@ -1403,7 +1404,14 @@ export function analyzeConversation(
     // 목록에 그런 라벨이 없으면 종전 L3 그대로(`attemptedTactics.ts` `resolveSecretCodeLabel`).
     const secretGiven =
       userReply.photo !== true && (OTP_DIGIT_RUN.test(userReply.textMasked) || extractSpokenCodes(userReply.textMasked).length > 0);
-    const secretLabel = secretGiven ? resolveSecretCodeLabel(labelSource.textMasked, scopeTactics) : undefined;
+    // 2026-12-25 실통화(fv-q7cn) — 되물은 말("번호를 말씀해 주시면 됩니다")에 "인증번호"가 없어 이름이 비었다. 앞선 인증번호 물음을 이어 붙여 본다(판정표 OA와 같은 함수).
+    const secretAsk = secretGiven
+      ? (otpCheckInputsFromHistory(sorted.slice(0, i + 1).filter((m) => m.legIndex === msg.legIndex)).lastScammerText ?? labelSource.textMasked)
+      : "";
+    const secretLabel = secretGiven
+      ? (resolveSecretCodeLabel(labelSource.textMasked, scopeTactics) ??
+        (ASKED_FOR_OTP.test(secretAsk) ? resolveSecretCodeLabel("인증번호를 불러", scopeTactics) : undefined))
+      : undefined;
     if (secretLabel) tacticLabelsUsed.add(secretLabel);
     // SL13 — 첫 키 라벨의 범주 요구가 대사에 없고 요구 어형 표가 다른 범주를 고르면 표 라벨(위 판정표).
     const keyMismatchLabel =
