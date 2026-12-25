@@ -55,6 +55,9 @@ import {
   premiseNoticedText,
   NOTICED_SCAM_TITLE,
   noticedScamText,
+  LATER_REFUSAL_TITLE,
+  laterRefusalText,
+  readLaterRefusal,
   type NoticedScamView,
   readScreenHeld,
   SCREEN_HELD_TITLE,
@@ -212,6 +215,8 @@ type ReportData = {
   screenHeld: ScreenHeldView | null;
   // 2026-12-02 장난 참가자 결정 D1 — 속은 순간 없이 사기임을 알아챈 말(부재 = 칸 0).
   noticedScam: NoticedScamView | null;
+  // 2026-12-25 — 응한 뒤 끝까지 따르지 않음(부재 = 줄 0 · 옛 리포트).
+  laterRefusal: NoticedScamView | null;
   // 2026-12-06 P5 판정표 PR3 — 속은 순간 없이 이야기의 전제를 짚음(부재 = 칸 0).
   premiseNoticed: NoticedScamView | null;
   /** 메신저에만 머문 판(리포트 `channel`). 통화 · 메신저에서 통화로 넘어간 판 · 필드 없는 옛 리포트 = false = 종전 문장. */
@@ -244,7 +249,7 @@ export default function ReportPage() {
   const [messengerSurface, setMessengerSurface] = useState<"kakao" | "sms" | undefined>(undefined);
   // 잘 대처한 순간 · 처음 속은 순간에 참가자가 실제로 한 답(`reportAccuracy.ts` 판정표 A · D). 못 찾거나 읽기 실패 = 인용만 빠진다.
   // `deceived`는 `deceivedMoments`와 같은 순서.
-  const [exchanges, setExchanges] = useState<{ noticed: AnswerExchange | null; premise: AnswerExchange | null; deceived: (AnswerExchange | null)[] } | null>(null);
+  const [exchanges, setExchanges] = useState<{ noticed: AnswerExchange | null; premise: AnswerExchange | null; laterRefusal: AnswerExchange | null; deceived: (AnswerExchange | null)[] } | null>(null);
   // 대화가 끝난 시각(초 · 서버 `endedAt`). 모르면 null = 시간 막대를 그리지 않는다.
   const [endSeconds, setEndSeconds] = useState<number | null>(null);
   // 위에서 고른 순간(`deceivedMoments` 위치). 고르기 전 = 가장 이른 순간.
@@ -295,6 +300,7 @@ export default function ReportPage() {
       participantHangup: readParticipantHangup(data.participantHangup),
       screenHeld: readScreenHeld(data.screenHeld),
       noticedScam: readNoticedScam(data.noticedScam),
+      laterRefusal: readLaterRefusal(data.laterRefusal),
       premiseNoticed: readPremiseNoticed(data.premiseNoticed),
       messenger: data.channel === "messenger",
       callLegs: readReplayCallLegs(data.callLegs),
@@ -392,6 +398,7 @@ export default function ReportPage() {
         setExchanges({
           noticed: answerAt(report.noticedScam?.timeLabel, lines, baseMs),
           premise: answerAt(report.premiseNoticed?.timeLabel, lines, baseMs),
+          laterRefusal: session?.challengeId ? null : answerAt(report.laterRefusal?.timeLabel, lines, baseMs),
           // 지인에게 받은 판은 되짚어보기(강제 해설)가 이 짝을 먼저 보여 준다 — 앞지르지 않는다(AC-042 · 되감기 · 결과 카드와 같은 기준).
           deceived: session?.challengeId ? [] : report.deceivedMoments.map((moment) => deceivedExchange(moment, lines, report.callLegs)),
         });
@@ -547,6 +554,12 @@ export default function ReportPage() {
         timeLabel: report.premiseNoticed.timeLabel,
         text: premiseNoticedText(formatMomentLabel(report.premiseNoticed.timeLabel)),
         exchange: exchanges?.premise,
+      },
+      report.laterRefusal && {
+        title: LATER_REFUSAL_TITLE,
+        timeLabel: report.laterRefusal.timeLabel,
+        text: laterRefusalText(formatMomentLabel(report.laterRefusal.timeLabel)),
+        exchange: exchanges?.laterRefusal,
       },
       report.screenHeld && {
         title: SCREEN_HELD_TITLE,
@@ -804,7 +817,7 @@ export default function ReportPage() {
           {goodMoments.length > 0 && (
             <div className={`flex flex-col gap-4 border-t-[1.5px] border-panel-line px-[22px] py-5 ${momentOrder.length > 1 ? "" : "mt-[18px]"}`}>
               {goodMoments.map((moment) => (
-                <GoodMomentRow key={moment.title} title={moment.title} text={moment.text} />
+                <GoodMomentRow key={moment.title} title={moment.title} text={moment.text} exchange={moment.exchange} quoteNote={false} />
               ))}
             </div>
           )}
@@ -1076,12 +1089,15 @@ function GoodMomentRow({
   timeLabel,
   text,
   exchange,
+  quoteNote = true,
   neutral,
 }: {
   title: string;
   timeLabel?: string;
   text?: string;
   exchange?: AnswerExchange | null;
+  /** 같은 안내가 이미 위에 있으면 끈다(속은 판). */
+  quoteNote?: boolean;
   neutral?: boolean;
 }) {
   return (
@@ -1093,19 +1109,19 @@ function GoodMomentRow({
           {timeLabel && <p className="text-[16px] font-medium text-ink-sub">{formatMomentLabel(timeLabel)}</p>}
         </div>
         {text && <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{text}</p>}
-        {exchange && <AnswerQuote exchange={exchange} />}
+        {exchange && <AnswerQuote exchange={exchange} note={quoteNote && !exchange.messenger} />}
       </div>
     </div>
   );
 }
 
 /** 잘 대처한 답 인용 — 칭찬 초록은 잘 대처한 답에만 쓴다(속은 답 = `DeceivedExchange`). */
-function AnswerQuote({ exchange }: { exchange: AnswerExchange }) {
+function AnswerQuote({ exchange, note }: { exchange: AnswerExchange; note: boolean }) {
   return (
     <figure className="mt-2 rounded-[8px] bg-success-tint px-4 py-3">
       <figcaption className="text-[16px] font-semibold text-success">내가 한 답</figcaption>
       <blockquote className="mt-1 line-clamp-4 text-[20px] font-semibold leading-[1.5] text-ink">“{exchange.answer}”</blockquote>
-      {!exchange.messenger && <p className="mt-1.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
+      {note && <p className="mt-1.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
     </figure>
   );
 }

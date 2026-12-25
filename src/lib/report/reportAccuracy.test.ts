@@ -231,7 +231,7 @@ test("[잘 대처한 순간] 안 속은 판만 이름이 바뀐다 · 답 0 판�
   assert.ok(page.includes('id: "report-timeline", label: timelineTitle'));
   assert.ok(page.includes("const hasTimeline = !unanswered ||"), "답 0 ∧ 기록 0이면 빈 아코디언을 두지 않는다");
   assert.ok(!page.includes("속은 시점이 없습니다"));
-  assert.ok(page.includes("{!exchange.messenger && <p"), "통화 답을 인용할 때만 안내");
+  assert.ok(page.includes("note={quoteNote && !exchange.messenger}") && page.includes("{note && <p"), "통화 답을 인용할 때만 안내");
   // 대화 읽기는 리포트 불러오기(실패 = 오류 화면) 밖에 있다.
   assert.ok(page.indexOf('collection(db, "sessions", sessionId, "messages")') > page.indexOf("}, [sessionId, fetchReport]);"));
 });
@@ -287,4 +287,15 @@ test("[D 배선] 속은 판 요약 카드 — 인용 · 되감기가 여는 순�
   assert.equal(page.split("goToRewind(currentIndex)").length - 1, 2, "근거 아래 버튼 · 맨 아래 버튼");
   const end = readFileSync(new URL("../../app/session/end/page.tsx", import.meta.url), "utf8");
   assert.ok(end.includes("setRewindMoment(pickFirstDeceivedIndex(moments))") && end.includes("&moment=${rewindMoment}`"), "종료 화면 버튼도 리포트와 같은 순간");
+});
+
+// 2026-12-25 — 속은 판에서 마지막으로 응한 뒤 끝까지 따르지 않음(서버 `laterRefusal`). 막아 냈다 · 알아챘다고 하지 않는다.
+test("[laterRefusal] 모양이 다르면 줄 0 · 문장은 시각과 사실만", async () => {
+  const m = await import("./reportAccuracy.ts");
+  assert.deepEqual(m.readLaterRefusal({ timeLabel: "161초 시점" }), { timeLabel: "161초 시점" });
+  assert.equal(m.readLaterRefusal(undefined), null);
+  assert.equal(m.readLaterRefusal({ timeLabel: "나중" }), null);
+  const text = m.LATER_REFUSAL_TITLE + m.laterRefusalText("2분 41초 시점");
+  assert.match(text, /2분 41초 시점부터는 상대의 요구에 따르지 않았습니다\./);
+  assert.doesNotMatch(text, /잘 대처함|막아|알아/);
 });

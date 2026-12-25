@@ -719,6 +719,11 @@ export type ReportDoc = {
    */
   noticedScam?: { timeLabel: string };
   /**
+   * 2026-12-25 — 속은 판에서 마지막으로 응한 뒤 끝까지 따르지 않았다(`report/laterRefusal.ts` L1 ~ L3). 표시 전용 — 판정 · 방어 등급 입력 무변경.
+   * `timeLabel` = 첫 거절 · 의심의 시각. 부재 = 해당 없음 · 옛 리포트.
+   */
+  laterRefusal?: { timeLabel: string };
+  /**
    * 2026-12-06 P5(참가자 상황 반영 판정표 PR3) — 속은 순간 없이 "미성년 · 통장 없음"을 말해 이야기의 전제를 짚었다(`report/participantContextLessons.ts`). 잘 대처함 표시 전용 — 판정 입력 무변경.
    * `timeLabel` = 첫 그런 말의 시각(나이대 값은 저장하지 않는다 — X7). 부재 = 해당 없음 · 옛 리포트.
    */

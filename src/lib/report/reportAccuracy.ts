@@ -164,6 +164,17 @@ export function noticedScamText(momentLabel: string | null, messenger = false): 
   return `${when}상대가 사기범이라는 것을 알아채고 요구에 응하지 않았습니다. 다만 알아챈 뒤에도 대화를 이어 가면 설득당하기 쉬우니, 알아챈 순간 바로 ${messenger ? "대화를 멈추는" : "전화를 끊는"} 것이 가장 안전합니다.`;
 }
 
+// 2026-12-25 — 속은 판에서 마지막으로 응한 뒤 끝까지 따르지 않음(서버 `laterRefusal` · `functions/src/report/laterRefusal.ts` L1 ~ L3). 칭찬이 아니라 사실로 적는다.
+export function readLaterRefusal(raw: unknown): NoticedScamView | null {
+  return readScreenHeld(raw);
+}
+
+export const LATER_REFUSAL_TITLE = "나중에는 요구에 따르지 않음";
+
+export function laterRefusalText(momentLabel: string): string {
+  return `${momentLabel}부터는 상대의 요구에 따르지 않았습니다. 이미 응한 뒤라도 멈추면 피해를 줄일 수 있습니다.`;
+}
+
 // 2026-12-06 P5(참가자 상황 반영 판정표 PR3) — 속은 순간 없이 이야기의 전제(미성년 · 통장 없음)를 짚음(서버 `premiseNoticed` · `functions/src/report/participantContextLessons.ts`).
 export function readPremiseNoticed(raw: unknown): NoticedScamView | null {
   return readScreenHeld(raw);
