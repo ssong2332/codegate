@@ -226,7 +226,7 @@ type ReportData = {
 };
 
 /** 서버가 확인한 "잘 대처함" 한 건 — 제목 · 이유 문장은 `reportAccuracy.ts`, 답 인용은 시각이 맞을 때만(판정표 A1 · A2). */
-type GoodMoment = { title: string; text: string; timeLabel?: string; exchange?: AnswerExchange | null };
+type GoodMoment = { title: string; text: string; timeLabel?: string; exchange?: AnswerExchange | null; neutral?: boolean };
 
 type PageState = "no-session" | "loading" | "error" | "loaded";
 
@@ -560,6 +560,7 @@ export default function ReportPage() {
         timeLabel: report.laterRefusal.timeLabel,
         text: laterRefusalText(formatMomentLabel(report.laterRefusal.timeLabel)),
         exchange: exchanges?.laterRefusal,
+        neutral: true, // 이미 응한 판이라 칭찬(초록)하지 않는다.
       },
       report.screenHeld && {
         title: SCREEN_HELD_TITLE,
@@ -817,7 +818,7 @@ export default function ReportPage() {
           {goodMoments.length > 0 && (
             <div className={`flex flex-col gap-4 border-t-[1.5px] border-panel-line px-[22px] py-5 ${momentOrder.length > 1 ? "" : "mt-[18px]"}`}>
               {goodMoments.map((moment) => (
-                <GoodMomentRow key={moment.title} title={moment.title} text={moment.text} exchange={moment.exchange} quoteNote={false} />
+                <GoodMomentRow key={moment.title} title={moment.title} text={moment.text} exchange={moment.exchange} neutral={moment.neutral} />
               ))}
             </div>
           )}
@@ -1089,15 +1090,12 @@ function GoodMomentRow({
   timeLabel,
   text,
   exchange,
-  quoteNote = true,
   neutral,
 }: {
   title: string;
   timeLabel?: string;
   text?: string;
   exchange?: AnswerExchange | null;
-  /** 같은 안내가 이미 위에 있으면 끈다(속은 판). */
-  quoteNote?: boolean;
   neutral?: boolean;
 }) {
   return (
@@ -1109,19 +1107,20 @@ function GoodMomentRow({
           {timeLabel && <p className="text-[16px] font-medium text-ink-sub">{formatMomentLabel(timeLabel)}</p>}
         </div>
         {text && <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{text}</p>}
-        {exchange && <AnswerQuote exchange={exchange} note={quoteNote && !exchange.messenger} />}
+        {exchange && <AnswerQuote exchange={exchange} neutral={neutral} />}
       </div>
     </div>
   );
 }
 
 /** 잘 대처한 답 인용 — 칭찬 초록은 잘 대처한 답에만 쓴다(속은 답 = `DeceivedExchange`). */
-function AnswerQuote({ exchange, note }: { exchange: AnswerExchange; note: boolean }) {
+function AnswerQuote({ exchange, neutral }: { exchange: AnswerExchange; neutral?: boolean }) {
   return (
-    <figure className="mt-2 rounded-[8px] bg-success-tint px-4 py-3">
-      <figcaption className="text-[16px] font-semibold text-success">내가 한 답</figcaption>
+    <figure className={`mt-2 rounded-[8px] px-4 py-3 ${neutral ? "bg-neutral-tint" : "bg-success-tint"}`}>
+      <figcaption className={`text-[16px] font-semibold ${neutral ? "text-ink-sub" : "text-success"}`}>내가 한 답</figcaption>
       <blockquote className="mt-1 line-clamp-4 text-[20px] font-semibold leading-[1.5] text-ink">“{exchange.answer}”</blockquote>
-      {note && <p className="mt-1.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
+      {/* 중립 인용은 속은 판 — 같은 안내가 고른 순간 아래에 이미 있다. */}
+      {!neutral && !exchange.messenger && <p className="mt-1.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
     </figure>
   );
 }

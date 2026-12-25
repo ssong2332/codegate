@@ -231,7 +231,7 @@ test("[잘 대처한 순간] 안 속은 판만 이름이 바뀐다 · 답 0 판�
   assert.ok(page.includes('id: "report-timeline", label: timelineTitle'));
   assert.ok(page.includes("const hasTimeline = !unanswered ||"), "답 0 ∧ 기록 0이면 빈 아코디언을 두지 않는다");
   assert.ok(!page.includes("속은 시점이 없습니다"));
-  assert.ok(page.includes("note={quoteNote && !exchange.messenger}") && page.includes("{note && <p"), "통화 답을 인용할 때만 안내");
+  assert.ok(page.includes("{!neutral && !exchange.messenger && <p"), "통화 답을 인용할 때만 안내");
   // 대화 읽기는 리포트 불러오기(실패 = 오류 화면) 밖에 있다.
   assert.ok(page.indexOf('collection(db, "sessions", sessionId, "messages")') > page.indexOf("}, [sessionId, fetchReport]);"));
 });
