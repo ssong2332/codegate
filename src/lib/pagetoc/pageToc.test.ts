@@ -11,6 +11,7 @@ import {
   groupInOrder,
   shouldShowPageToc,
   tocScrollBehavior,
+  showsCallOpening,
   voiceScenarioCategory,
 } from "./pageToc.ts";
 import { PUBLIC_SCENARIOS } from "../../../functions/src/scenarios/publicMeta.ts";
@@ -48,6 +49,12 @@ test("[D-140/G-TOC4] 보이스피싱 시나리오는 전부 카테고리 표에 
   const missing = ids.filter((id) => voiceScenarioCategory(id) === OTHER_CATEGORY);
   assert.deepEqual(missing, [], "새 보이스 시나리오는 VOICE_SCENARIO_CATEGORY에 카테고리를 넣을 것");
   for (const id of Object.keys(VOICE_SCENARIO_CATEGORY)) assert.ok(ids.includes(id), `표에만 있고 시나리오가 없다: ${id}`);
+});
+
+test("[통화 첫마디 예시] 협박 전화 묶음 · 부담 고지 대상만 빼고 모든 보이스 시나리오에 보인다", () => {
+  const voice = Object.entries(PUBLIC_SCENARIOS).filter(([, meta]) => (meta.channel ?? "voice") === "voice");
+  const hidden = voice.filter(([id, meta]) => !showsCallOpening(id, meta)).map(([id]) => id);
+  assert.deepEqual(hidden.sort(), ["kidnapping-threat", "prosecution-cooperation-call", "reputation-blackmail-scam"]);
 });
 
 test("[D-140/G-TOC5] 목록 막대 아래 여백(scroll-margin)이 상수와 같다", () => {

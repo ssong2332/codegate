@@ -219,6 +219,21 @@ test("[UX D-133 (3)] 가상 값 권고 — 개인정보 안내가 \"실제 정�
   assert.ok(PERSONA_INPUT_COPY.privacy.startsWith("실제 정보 대신 가상의 값을 넣어 주세요."));
 });
 
+test("[가상 값 안내 자리] 제목 바로 아래 · 첫 입력칸(은행 · 잔액 칸 포함)보다 앞 · 굵게 · 한 번만 · 비워 둬도 된다고 바로 말한다", () => {
+  const component = codeOnly("../../components/PersonaCardInputFields.tsx");
+  const lead = component.indexOf("{PERSONA_INPUT_COPY.privacy.slice(0, PRIVACY_LEAD_END)}");
+  assert.ok(lead > component.indexOf("</h2>") && lead < component.indexOf("{personaInputGuide(mode, kind)}"), "제목과 설명 사이에 없다");
+  for (const field of ["<input", "<select", "{extra}"]) assert.ok(lead < component.indexOf(field), `${field}보다 뒤에 있다 — 읽기 전에 진짜 정보를 넣는다`);
+  assert.match(component, /<strong className="[^"]*font-bold[^"]*">\{PERSONA_INPUT_COPY\.privacy\.slice\(0, PRIVACY_LEAD_END\)\}/);
+  // 나머지 문장(훈련 효과 · 쓰이는 곳)도 같은 상자에 한 번만 남는다.
+  assert.equal(component.split("{PERSONA_INPUT_COPY.privacy.slice(").length, 3);
+  assert.equal(component.includes("{PERSONA_INPUT_COPY.privacy}"), false, "같은 안내가 두 번 나온다");
+  // 바로 뒤 설명이 여섯 갈래 모두 비워 둬도 된다고 말한다.
+  for (const mode of ["self", "send"] as const) {
+    for (const kind of ["identity", "child-threat", "self-threat"] as const) assert.match(personaInputGuide(mode, kind), /비워 두면/, `${mode} · ${kind}`);
+  }
+});
+
 test("[UX D-133 (1)] 펼칠 때 자동 스크롤 — 화면 밖이면 스크롤(reduced-motion = 즉시) · 이미 다 보이면 움직이지 않는다", () => {
   assert.equal(personaRevealScroll({ top: 900, bottom: 1500 }, 800, false), "smooth");
   assert.equal(personaRevealScroll({ top: 900, bottom: 1500 }, 800, true), "auto");

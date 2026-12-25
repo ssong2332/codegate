@@ -585,6 +585,37 @@ const OTP_REQUESTED = /인증\s*(?:번호|코드)[^.?!\n]{0,30}?(?:불러|말씀
 /** §129.13 (b) — 답의 4~8자리 숫자열("인증번호 128139 왔어요" — 숫자 뒤가 어미가 아니라 `extractSpokenCodes`는 못 뽑는다 · 그쪽은 무변경). */
 const OTP_DIGIT_RUN = /(?<![\d-])\d{4,8}(?![\d-])/;
 
+// 2026-12-25 운영 실통화 — 속은 순간의 **대처 문장** 고르기 전용(판정 · 라벨 · 순간 수 무변경). 짝 대사가 인증번호를 묻는가.
+// | # | If | Then |
+// |---|---|---|
+// | OA0 | 답이 이 세션의 인증번호다(`hasCorrectOtp`) — 어떻게 물었든 인증번호를 넘긴 자리다 | 묻는다 |
+// | OA1 | 그 대사 한 문장 안에서 인증번호를 불러 · 말해 · 알려 달라고 한다("알려 주지 마세요"는 아니다) | 묻는다 |
+// | OA1b | 같은 대사에서 인증번호를 꺼낸 뒤 다른 문장에서 불러 달라고 한다("인증번호 문자를 보내드렸습니다. … 번호 불러주시면 됩니다" — 같은 날 저녁 실통화) · 그 사이에 다른 것이나 확인이 끝났다는 말("인증번호 확인됐습니다. 이제 …")이 안 나온다 | 묻는다 |
+// | OA2 | 무엇을 부르라는지 말하지 않고 "불러 주세요"만 한다 | 같은 통화의 앞 사기범 대사 `OTP_LOOK_BACK`개까지 거슬러 가 같은 표로 본다 |
+// | OA3 | 다른 것(카드 번호 · 뒷면 숫자 · 유효기간 · 이름 · 계좌 …)이 나온다 · 거슬러 가도 없다 | 묻지 않는다 |
+// 아래 `OTP_ASKED`(번호를 꺼내기만 해도 참)보다 좁다.
+const OTP_READ_REQUEST = /인증\s*(?:번호|코드)[^.?!\n]*?(?:불러|말씀해|알려|입력해|읽어)/;
+const OTP_KEEP_SECRET = /인증\s*(?:번호|코드)[^,.?!\n]*?(?:불러|말씀하?|알려)\s*(?:주|드리)?(?:지|시지)\s*(?:마|말|않)[^,.?!\n]*/g;
+const OTP_THEN_READ = /인증\s*(?:번호|코드)([\s\S]*?)(?:불러|읽어)(?!\s*(?:주|드리)지)/;
+const OTP_DONE = /확인\s*(?:됐|되었|된|했|하였|완료)|맞습니다|일치/;
+// 이름 없는 "번호"("번호 불러 주세요" · "저희 쪽 공식 번호로")는 다른 것이 아니다.
+const NAMES_OTHER_VALUE = /(?:카드|계좌|주민|등록|전화|휴대폰|핸드폰|비밀|면허|여권|고객|접수|사건)\s*번호|(?:앞|뒷)\s*(?:면|자리)|(?:세|네|3|4|16)\s*자리|유효\s*기간|CVC|보안\s*코드|성함|이름|생년|주소|계좌|은행|금액|잔액/i;
+// shortcut: 실통화에서 "불러 주세요"만 되풀이한 것은 네 대사까지였다 — 더 길게 되풀이한 실제 전사가 나오면 늘린다.
+const OTP_LOOK_BACK = 5;
+function asksForOtp(sorted: readonly AnalysisMessage[], source: AnalysisMessage, reply: AnalysisMessage, otpCodes: readonly string[]): boolean {
+  if (hasCorrectOtp(reply.textMasked, otpCodes)) return true; // OA0
+  const lines = sorted.slice(0, sorted.indexOf(source) + 1).filter((m) => m.role === "scammer" && m.legIndex === source.legIndex);
+  for (const line of lines.slice(-1 - OTP_LOOK_BACK).reverse()) {
+    const said = line.textMasked.replace(OTP_KEEP_SECRET, " ");
+    if (OTP_READ_REQUEST.test(said)) return true; // OA1
+    const between = said.match(OTP_THEN_READ)?.[1];
+    if (between !== undefined && !NAMES_OTHER_VALUE.test(between) && !OTP_DONE.test(between)) return true; // OA1b
+    if (NAMES_OTHER_VALUE.test(line.textMasked)) return false; // OA3
+    if (line === source && !/불러/.test(line.textMasked)) return false; // OA2는 "불러 주세요"에서만 시작한다
+  }
+  return false;
+}
+
 /** 판정표 O(2026-11-08 재시험 12) — 속은 순간 라벨이 인증번호 수법인가. */
 const OTP_LABEL = /인증\s*번호/;
 /** 판정표 O2 — 잔액을 밝힌 답의 대체 라벨(목록 안 자산 정보 수집류 · 예: '거래 은행·자산 정보 수집'). */
@@ -1377,7 +1408,9 @@ export function analyzeConversation(
         resolveDemandFallbackTactic(labelSource.textMasked, scopeTactics) ??
         resolveFragmentDemandTactic(labelSource, scopeTactics) ??
         (userReply.photo === true && photoDemand ? resolvePhotoProvidedTactic(photoDemand.textMasked, scopeOf(photoDemand).tactics) : undefined) ??
-        resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics));
+        resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics) ??
+        // 2026-12-24 — 위가 모두 비면 시도된 수법 표(그 대사에 실제로 있는 말)로 고른다.
+        resolveAttemptedTacticLabels(labelSource.textMasked, scopeTactics)[0]);
     if (fallbackTactic) tacticLabelsUsed.add(fallbackTactic);
     // 2026-12-24 — 셋이 모두 비면 수법 이름을 붙이지 않는다(폴백 "약화된 사기 수법" = 화면이 라벨을 그리지 않는다 · `reportSummaryCopy` A1). 종전의
     // 세션 대표 라벨 폴백(§129.10)은 근거 없는 이름이었다(운영 fv-h3vn — 이체에 응한 말이 '본인확인 정보 직접 요구').
@@ -1473,7 +1506,7 @@ export function analyzeConversation(
       turnIndex: userReply.turnIndex,
       timeLabel: elapsedLabel(userReply, sessionCreatedAtMs),
       tactic,
-      correctAction: pickCorrectAction(tactic, userReply.channel ?? "voice"),
+      correctAction: momentCorrectAction(tactic, userReply.channel ?? "voice", asksForOtp(sorted, labelSource, userReply, otpCodes)),
       tacticCategory: resolveTacticCategory(tactic),
     });
   }
@@ -1546,9 +1579,22 @@ export function pickCorrectAction(tacticLabel: string, channel: AdviceChannel = 
       ? "메시지로 신원(경찰·기관 등)을 주장해도 그 자리에서 믿지 말고, 공식 대표번호로 직접 걸어 확인하세요."
       : "전화로 신원(경찰·기관 등)을 주장해도 그 자리에서 믿지 말고, 공식 대표번호로 직접 걸어 확인하세요.";
   }
+  if (OTP_LABEL.test(tacticLabel)) return OTP_CORRECT_ACTION[channel];
   return messenger
     ? "대화를 멈추고 알고 있는 번호로 직접 연락해 사실을 확인하세요."
     : "전화를 끊고 알고 있는 번호로 직접 다시 연락해 사실을 확인하세요.";
+}
+
+/** 인증번호를 물었을 때의 대처 — 문자 항목(`smsTimeline.ts` `sms_otp_shown`)도 통화 문장을 쓴다. */
+export const OTP_CORRECT_ACTION: Record<AdviceChannel, string> = {
+  voice: "인증번호는 어떤 기관·상담원도 요구하지 않습니다. 요구받는 것 자체가 사기 신호이니 불러 주지 말고 전화를 끊으세요.",
+  messenger: "인증번호는 어떤 기관·상담원도 요구하지 않습니다. 요구받는 것 자체가 사기 신호이니 알려 주지 말고 대화를 멈추세요.",
+};
+
+/** 수법 이름으로 고른 문장이 맨 끝 일반 문장뿐이고 그 대사가 인증번호를 물었으면 인증번호 대처로 바꾼다. */
+function momentCorrectAction(tactic: string, channel: AdviceChannel, otpAsked: boolean): string {
+  const byLabel = pickCorrectAction(tactic, channel);
+  return otpAsked && byLabel === pickCorrectAction("", channel) ? OTP_CORRECT_ACTION[channel] : byLabel;
 }
 
 /** 예방 조언(AC-008 "예방 조언 1개 이상"). 감지된 수법별 대처법 + 마무리 조언 1개를 합친다.

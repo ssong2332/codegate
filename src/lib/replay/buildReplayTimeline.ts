@@ -50,7 +50,8 @@ export type ReplaySmsSource = {
   anchorResolved: boolean;
   timeLabel?: string;
   // §129.8 — 이벤트별 실제 시각(부재 = 옛 리포트).
-  events: { event: string; what: string; correctAction?: string; timeLabel?: string }[];
+  // `anchorTurnIndex` — 문자가 온 뒤 나중에 한 일(열어 봄 · 링크 누름)이 놓일 자리(부재 = 문자 아래 · 옛 리포트).
+  events: { event: string; what: string; correctAction?: string; timeLabel?: string; anchorTurnIndex?: number }[];
 };
 
 export type ReplayTimelineMessageItem = ReplayMessageSource & {
@@ -64,7 +65,10 @@ export type ReplayTimelineSmsItem = {
   id: string;
   /** 정렬·배치에 쓰는 값 = 서버가 해결한 `anchorTurnIndex`(이 turnIndex의 메시지 '뒤'에 놓인다). */
   turnIndex: number;
+  /** `events`는 이 자리에 그릴 것만 담는다(합치면 서버가 준 전부). */
   sms: ReplaySmsSource;
+  /** 문자가 온 뒤의 일 — 문자 말풍선을 다시 그리지 않고 카드만 놓는다. */
+  followUp?: true;
 };
 
 /** `reports/{rid}.verifyTimeline[]`의 클라 표현(읽기 전용, 표시 전용) — T83, §16.3.5. */
@@ -169,8 +173,32 @@ export function buildReplayTimeline(
     })),
     ...smsTimeline.map((sms, seq) => ({
       sortKey: [sms.anchorTurnIndex, 1, seq] as [number, number, number],
-      item: { kind: "sms" as const, id: `sms-${sms.smsId}`, turnIndex: sms.anchorTurnIndex, sms },
+      item: {
+        kind: "sms" as const,
+        id: `sms-${sms.smsId}`,
+        turnIndex: sms.anchorTurnIndex,
+        sms: { ...sms, events: sms.events.filter((event) => event.anchorTurnIndex === undefined) },
+      },
     })),
+    // 나중에 열어 본 일 · 링크를 누른 일은 제 시각 자리로 나눠 놓는다(문자 도착 카드 뒤 순서).
+    ...smsTimeline.flatMap((sms) =>
+      sms.events.flatMap((event) =>
+        event.anchorTurnIndex === undefined
+          ? []
+          : [
+              {
+                sortKey: [event.anchorTurnIndex, 1, smsTimeline.length] as [number, number, number],
+                item: {
+                  kind: "sms" as const,
+                  id: `sms-${sms.smsId}-${event.event}`,
+                  turnIndex: event.anchorTurnIndex,
+                  sms: { ...sms, events: [event] },
+                  followUp: true as const,
+                },
+              },
+            ],
+      ),
+    ),
     ...verifyTimeline.map((verify, seq) => ({
       sortKey: [verify.anchorTurnIndex, 2, seq] as [number, number, number],
       item: {

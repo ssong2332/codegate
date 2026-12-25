@@ -564,7 +564,7 @@ export default function ReplayPage() {
           // (UX-008 v1.11 "신규 표기 형식 없음"). 되감기 버튼은 달지 않는다 — 되감기 대상은
           // deceivedMoments이고 문자 순간에는 대응하는 사기범 대사가 없다(§15.1.5 (5) 근거 4).
           if (item.kind === "sms") {
-            return <ReplaySmsItem key={item.id} sms={item.sms} />;
+            return <ReplaySmsItem key={item.id} sms={item.sms} followUp={item.followUp} />;
           }
           // T83(§16.3.5) — 확인 항목도 **기존 주석 카드 형식 그대로** 쓴다(신규 표기 형식 0건).
           // 되감기 버튼은 달지 않는다(대상은 deceivedMoments뿐 — 주석된 순간에는 원래대로 달린다).
@@ -824,9 +824,17 @@ export default function ReplayPage() {
  * 뿐이고 스냅샷에 `fakeLandingId`가 아예 없어 가짜 랜딩 재진입 자체가 불가능하다 — §15.6 G19,
  * UX-018은 Read-only 열람 화면). 되감기 버튼도 달지 않는다(§15.1.5 (5) 근거 4).
  */
-function ReplaySmsItem({ sms }: { sms: ReplaySmsSource }) {
+function ReplaySmsItem({ sms, followUp }: { sms: ReplaySmsSource; followUp?: true }) {
   return (
     <li className="outline-none">
+      {followUp ? (
+        // 앞에서 온 문자를 나중에 열거나 누른 일 — 어느 문자인지만 적고 본문은 되풀이하지 않는다.
+        <p className="ml-10 flex flex-wrap items-center gap-1.5 text-[15px] text-ink-sub">
+          <span aria-hidden="true">✉</span>
+          {sms.senderLabel}
+          <Badge variant="neutral">문자</Badge>
+        </p>
+      ) : (
       <div className="flex max-w-[85%] items-end gap-2">
         <div
           aria-hidden="true"
@@ -857,8 +865,10 @@ function ReplaySmsItem({ sms }: { sms: ReplaySmsSource }) {
         </div>
       </div>
 
+      )}
+
       {/* 앵커 미해결 고지(§15.1.5 (4) 규칙 3) — 조용히 버리지 않고 위치를 모른다는 사실을 알린다. */}
-      {!sms.anchorResolved && (
+      {!sms.anchorResolved && !followUp && (
         <p className="ml-10 mt-1.5 text-[15px] text-ink-sub" role="status">
           이 문자가 대화 중 어느 시점에 도착했는지는 확인하지 못했습니다.
         </p>

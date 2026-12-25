@@ -16,7 +16,7 @@ export const taxRefundScamScenario: ScenarioDoc = {
   title: "국세청 환급금 사칭",
   fraudType: "국세청·공단 환급 담당자 사칭",
   estimatedDuration: "약 2~5분",
-  difficulty: "돌려받을 돈이 있다는 말과 공공기관 이름으로 믿게 만드는 편입니다",
+  difficulty: "환급금이 있다고 믿게 합니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "02-0187-9041",

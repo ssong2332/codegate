@@ -82,7 +82,7 @@ export const familyAccidentDeepvoiceScenario: ScenarioDoc = {
   title: "가족 사고 딥보이스",
   fraudType: "가족 사고 사칭(딥보이스)",
   estimatedDuration: "약 5~8분",
-  difficulty: "중간 — 감정적 압박이 강한 편입니다",
+  difficulty: "걱정하게 만들고 재촉합니다",
   deepvoiceLines: [
     {
       lineId: "line-1",

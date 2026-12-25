@@ -17,7 +17,7 @@ export const loanScamScenario: ScenarioDoc = {
   title: "저금리 대환대출 사칭",
   fraudType: "금융회사 대출 상담원 사칭",
   estimatedDuration: "약 3~5분",
-  difficulty: "낮은 이자로 바꿔 준다는 이득으로 끌어들이는 편입니다",
+  difficulty: "낮은 이자로 끌어들입니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "070-0842-1176",

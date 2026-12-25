@@ -18,7 +18,7 @@ export const courierCustomsScamScenario: ScenarioDoc = {
   title: "택배 통관 지연 사칭",
   fraudType: "택배 고객센터 사칭(해외 택배 통관)",
   estimatedDuration: "약 3~5분",
-  difficulty: "늘 받는 택배 이야기라 의심하기 어려운 편입니다",
+  difficulty: "늘 받는 택배라 속기 쉽습니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "070-0218-9930",

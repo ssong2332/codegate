@@ -20,7 +20,7 @@ export const kidnappingThreatScenario: ScenarioDoc = {
   title: "자녀 납치 협박",
   fraudType: "자녀를 데리고 있다는 협박",
   estimatedDuration: "약 2~4분",
-  difficulty: "겁을 주는 말이 강해 마음의 부담이 클 수 있습니다",
+  difficulty: "겁을 많이 줘 부담이 큽니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "발신번호 표시제한",

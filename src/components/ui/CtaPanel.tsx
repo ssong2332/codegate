@@ -18,8 +18,8 @@ function Arrow() {
 type Common = {
   children: ReactNode;
   note?: ReactNode;
-  /** 안내 줄 바탕 — sand(판과 같은 색, 기본) · deep(짙은 남색 화면 위) */
-  noteTone?: "sand" | "deep";
+  /** 모양 — panel(화면 가로 모래 판, 기본) · 첫 화면의 둥근 버튼(UX D-171): dusk(어두운 바탕 위 흰 버튼) · deep(준비 · 시작 고지의 남색 바탕 위 흰 버튼 — UX D-176) · light(밝은 바탕 위 남색 버튼) */
+  variant?: "panel" | "dusk" | "deep" | "light";
   className?: string;
 };
 
@@ -27,12 +27,42 @@ type Props = Common &
   ({ href: string; onClick?: never; disabled?: never; type?: never } | { href?: never; onClick?: () => void; disabled?: boolean; type?: "button" | "submit" });
 
 const BODY =
-  "flex min-h-[76px] w-full items-center justify-between gap-3 px-6 text-left font-display text-[22px] font-bold [word-break:keep-all] transition-colors focus-visible:outline-[3px] focus-visible:-outline-offset-[6px] focus-visible:outline-ink";
+  "flex w-full items-center justify-between gap-3 text-left font-bold [word-break:keep-all] transition-colors focus-visible:outline-[3px] focus-visible:-outline-offset-[6px]";
+const ROUNDED = "min-h-[62px] rounded-[8px] px-5 font-body text-[21px]";
+
+const LOOK = {
+  panel: {
+    wrap: "",
+    shape: "min-h-[76px] px-6 font-display text-[22px] focus-visible:outline-ink",
+    tone: "bg-sand text-ink hover:brightness-[0.97]",
+    note: "bg-sand px-[22px] pb-[calc(env(safe-area-inset-bottom)+16px)] leading-[1.6] text-ink",
+  },
+  // `relative` — 이 칸 밑으로 이어지는 예고편 휴대폰(CallTrailer)을 덮어 잘린 모양을 만든다.
+  dusk: {
+    wrap: "relative border-t border-dusk-line bg-dusk px-4 pt-3.5 md:border-t-0",
+    shape: `${ROUNDED} focus-visible:outline-ink`,
+    tone: "bg-surface text-ink hover:bg-brand-tint",
+    note: "px-1.5 pb-[calc(env(safe-area-inset-bottom)+14px)] leading-[1.42] text-dusk-sub",
+  },
+  deep: {
+    wrap: "bg-deep px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]",
+    shape: `${ROUNDED} focus-visible:outline-ink`,
+    tone: "bg-surface text-ink hover:bg-brand-tint",
+    note: "",
+  },
+  light: {
+    wrap: "px-4",
+    shape: `${ROUNDED} focus-visible:outline-white`,
+    tone: "bg-brand text-white hover:bg-brand-hover",
+    note: "px-1.5 text-ink-sub",
+  },
+} as const;
 
 export default function CtaPanel(props: Props) {
-  const { children, note, noteTone = "sand", className = "" } = props;
+  const { children, note, variant = "panel", className = "" } = props;
   const enabled = props.href !== undefined || !props.disabled;
-  const tone = enabled ? "bg-sand text-ink hover:brightness-[0.97]" : "bg-neutral-tint text-disabled-ink cursor-not-allowed";
+  const look = LOOK[variant];
+  const button = `${BODY} ${look.shape} ${enabled ? look.tone : "bg-neutral-tint text-disabled-ink cursor-not-allowed"}`;
   const inner = (
     <>
       <span>{children}</span>
@@ -40,23 +70,17 @@ export default function CtaPanel(props: Props) {
     </>
   );
   return (
-    <div className={`flex flex-col ${className}`}>
+    <div className={`flex flex-col ${look.wrap} ${className}`}>
       {props.href !== undefined ? (
-        <Link href={props.href} className={`${BODY} ${tone}`}>
+        <Link href={props.href} className={button}>
           {inner}
         </Link>
       ) : (
-        <button type={props.type ?? "button"} onClick={props.onClick} disabled={props.disabled} className={`${BODY} ${tone}`}>
+        <button type={props.type ?? "button"} onClick={props.onClick} disabled={props.disabled} className={button}>
           {inner}
         </button>
       )}
-      <div
-        className={`px-[22px] pb-[calc(env(safe-area-inset-bottom)+16px)] ${note ? "pt-3" : "pt-0"} text-[16px] leading-[1.6] [word-break:keep-all] ${
-          noteTone === "deep" ? "bg-deep text-brand-tint" : "bg-sand text-ink"
-        }`}
-      >
-        {note}
-      </div>
+      <div className={`${note ? "pt-3" : "pt-0"} text-[16px] [word-break:keep-all] ${look.note}`}>{note}</div>
     </div>
   );
 }

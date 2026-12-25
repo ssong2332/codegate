@@ -261,6 +261,9 @@ export default function ChallengeJoinPage() {
         </p>
         {/* 시안 A 8번(UX D-132 (4)) — 오류 화면에 "다음에 할 일" 한 줄. */}
         <p className="text-[17px] leading-[1.6] text-ink-sub">링크가 열리지 않으면 보낸 분께 새 링크를 부탁하세요.</p>
+        <Button type="button" variant="secondary" onClick={() => router.push("/")}>
+          처음으로
+        </Button>
       </main>
     );
   }

@@ -75,7 +75,7 @@ Each agent acts only within its authority. An agent must never perform work outs
 
 ## Document Priority
 
-Each agent's own file defines which documents are Required (always read if available) vs. Optional (read only when relevant to the current task) — this keeps agents from burning context on documents outside their role. When documents an agent actually reads conflict, the higher-priority one below takes precedence:
+Each agent's own file defines which documents are Required (read in full or by section, as that file says) vs. Optional (read only when relevant to the current task) — this keeps agents from burning context on documents outside their role. When documents an agent actually reads conflict, the higher-priority one below takes precedence:
 
 1. CLAUDE.md
 2. AGENTS.md

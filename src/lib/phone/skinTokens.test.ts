@@ -14,10 +14,12 @@ import {
   contrastRatio,
   contrastViolations,
   gridPressedPairs,
+  lowerTextColor,
   pairContrast,
   panelPairs,
   parseColor,
   skinContrastPairs,
+  voiceTalkCallTokens,
   type ContrastPair,
 } from "./skinTokens.ts";
 
@@ -179,4 +181,22 @@ test("[2026-10-31 역검증] iOS형 분기에 앱 이름 줄을 되살린 사본
   const anchor = play.indexOf("<>", iosStart) + 2;
   const poisoned = play.slice(0, anchor) + "<span>메시지</span>" + play.slice(anchor);
   assert.ok(bannerLayoutViolations(poisoned).includes("iOS형 배너에 앱 이름 줄이 있다"));
+});
+
+// 2026-12-24 — 갤럭시형 수신 화면의 안내 · "받기" · "거절"과 키패드 보조 글자가 아래 밝은 띠 위에서 3.40:1이었다(위 전수 시험에 쌍이 없어 못 잡았다).
+test("[2026-12-24 · G456] 아래 띠 위 보조 글자 — 화면이 쌍과 같은 색을 쓰고 · 안내 줄은 16px · 역검증", () => {
+  const ring = readFileSync("src/components/RingControls.tsx", "utf8");
+  const play = readFileSync("src/app/session/play/page.tsx", "utf8");
+  assert.equal(ring.split("color: lowerTextColor(tokens)").length - 1, 2, "받기 · 거절 글자와 안내 줄");
+  assert.ok(!ring.includes("tokens.textSecondary"), "띠 위 글자가 공유 보조색을 직접 쓴다");
+  assert.match(ring, /text-\[16px\]"[^>]*>\s*밀거나 눌러서 받기/);
+  assert.ok(play.includes('"--call-fg-sub": lowerTextColor(callTokens),'), "키패드 안내 · 지우기 · 입력칸 안내 글자");
+  assert.ok(play.includes("style={{ color: lowerTextColor(callTokens) }}"), "키패드 영문자");
+  // 띠가 없는 스킨 · 보이스톡 통화는 종전 색 그대로.
+  for (const call of [callTokensFor("ios"), callTokensFor("default"), voiceTalkCallTokens("ios"), voiceTalkCallTokens("samsung")]) {
+    assert.equal(lowerTextColor(call), call.textSecondary);
+  }
+  const samsung = callTokensFor("samsung");
+  const old: ContrastPair = { name: "old", fg: samsung.textSecondary, bg: samsung.gridBandStops![1], kind: "text" };
+  assert.equal(contrastViolations([old]).length, 1);
 });

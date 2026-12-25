@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ESCALATED_CALL_OPENING_TURN, openingTurnFor } from "../realtime/escalatedOpening.ts";
-import { FAMILY_ADDRESS_OPTIONS, familyAddressOptionsFor } from "../familyAddress.ts";
+import { FAMILY_ADDRESS_OPTIONS, familyAddressOptionsFor, familyAddressPickLine } from "../familyAddress.ts";
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 
@@ -57,6 +57,11 @@ test("[§110.5] 호칭 표 — 클라 표 = 서버 표(시나리오 · 선택지
   });
   assert.equal(familyAddressOptionsFor("institutional-impersonation"), undefined);
   assert.equal(familyAddressOptionsFor(null), undefined);
+});
+
+test("[§110.5] 호칭을 고르기 전 시작 버튼 글자 = 그 시나리오의 선택지", () => {
+  assert.equal(familyAddressPickLine(FAMILY_ADDRESS_OPTIONS["messenger-child-impersonation-kakao"]), "엄마 또는 아빠를 골라 주세요");
+  assert.equal(familyAddressPickLine(FAMILY_ADDRESS_OPTIONS["grandchild-impersonation"]), "할머니 또는 할아버지를 골라 주세요");
 });
 
 test("[§110.5] 세션 생성 3곳이 고른 호칭을 싣는다 · 난이도 화면은 고르기 전 시작 불가(성별 짐작 0)", () => {

@@ -19,6 +19,7 @@
 // ⛔ 세션 중 화면이라 '모의' · '훈련용' 표식 문구 0(G437). ⛔ 실제 전화 발신 0(`tel:` 링크 0). ⛔ 기관 번호 연락처 미리 저장 0.
 // z = 통화 셸 위 · 문자 배너 · 문자함(z-40) 아래 — 다이얼 중에도 문자 속 번호를 다시 볼 수 있다.
 import { useEffect, useState } from "react";
+import RingControls from "./RingControls";
 import PhoneIcon, { type PhoneIconName } from "@/components/PhoneIcon";
 import { LEG_GENUINE_COPY, formatDialDigits, type LegScreen, type PhoneView } from "@/lib/callLegs/legTransition";
 import {
@@ -183,6 +184,7 @@ function CallShell({
   return (
     <div
       className="font-phone fixed inset-0 z-[35] flex justify-center"
+      data-call-motion={tokens.layout}
       style={{ backgroundColor: tokens.outerBg }}
       role="dialog"
       aria-modal="true"
@@ -236,7 +238,7 @@ function CallHeader({ tokens, number, status }: { tokens: CallSkinTokens; number
   return (
     <div className="flex flex-col items-center px-6 text-center" style={{ marginTop: oneUi9 ? 0 : 48 }}>
       {oneUi9 && (
-        <p className="mb-7 min-h-[28px] text-[17px]" role="status">
+        <p className="mb-11 min-h-[30px] text-[17px]" role="status">
           {status}
         </p>
       )}
@@ -311,40 +313,17 @@ export default function CallLegScreens(props: CallLegScreensProps) {
   }
 
   if (screen.kind === "incoming") {
-    const ios = tokens.layout === "ios";
-    const decline = (
-      <div className="flex flex-col items-center gap-2">
-        <RoundButton label="전화 거절" color={tokens.end} iconColor={tokens.roundIcon} icon="end" onClick={props.onDecline} />
-        <span className="text-[15px]">거절</span>
-      </div>
-    );
-    const accept = (
-      <div className="flex flex-col items-center gap-2">
-        <RoundButton label="전화 받기" color={tokens.accept} iconColor={tokens.roundIcon} icon="call" onClick={props.onAnswer} />
-        <span className="text-[15px]">{ios ? "응답" : "받기"}</span>
-      </div>
-    );
     return (
       <CallShell tokens={tokens} background={ringBackground(tokens)} label="전화 수신">
         {/* 2026-11-08 라이브 재시험 12 — 다시 걸려 온 전화에도 훈련 종료(전화 앱과 같은 컨트롤 · 오른쪽 위). 거절은 그 전화만(훈련 계속). */}
-        <div className="-mt-4 flex justify-end px-3">
+        <div className="relative -mb-7 -mt-4 flex justify-end px-3">
           <LegEndTrainingPill onDark onClick={props.onEndTraining} />
         </div>
         <CallHeader tokens={tokens} number={screen.label} status="수신 전화" />
         <div className="flex-1" />
-        <div className="flex justify-between px-12" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 56px)" }}>
-          {/* 배치: iOS형 = 거절 왼쪽 · 응답 오른쪽 / One UI형 = 받기 왼쪽 · 거절 오른쪽(통화 벨 화면과 같은 좌우). */}
-          {ios ? (
-            <>
-              {decline}
-              {accept}
-            </>
-          ) : (
-            <>
-              {accept}
-              {decline}
-            </>
-          )}
+        {/* 첫 벨과 같은 조작(밀기 · 누르기) — 거절은 이 전화만 끝낸다. */}
+        <div style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 40px)" }}>
+          <RingControls tokens={tokens} onAnswer={props.onAnswer} onDecline={props.onDecline} />
         </div>
       </CallShell>
     );

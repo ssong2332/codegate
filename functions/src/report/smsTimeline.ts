@@ -14,8 +14,9 @@ import type { InCallSmsKind, SmsTimelineEntry, SmsTimelineEvent } from "../share
 import type { LandingProgressStep } from "../scenarios/mockScreens";
 // T123 — 승격 객체 조립은 **두 표면이 공유하는 단일 지점**이 소유한다(§31.6 G137). 여기서 다시
 // 조립하면 표면마다 "속은 순간"의 문면 규칙이 조용히 갈라진다.
-import type { DeceivedMomentResult } from "./analyzeConversation";
+import { OTP_CORRECT_ACTION, type DeceivedMomentResult } from "./analyzeConversation";
 import { buildLandingSubmitMoment } from "./mockScreenTimeline";
+import { isVerbalTransferOnlyReply } from "./verbalTransferClaim";
 
 /** `sessions/{sid}/inCallSms/{smsId}` 1건의 순수값 표현(Timestamp → ms). */
 export type SmsTimelineSource = {
@@ -59,6 +60,7 @@ export type SmsTimelineMessage = {
   role: "scammer" | "user";
   turnIndex: number;
   createdAtMs: number;
+  textMasked?: string;
 };
 
 /**
@@ -93,8 +95,7 @@ export function deriveSmsEvents(doc: SmsTimelineSource, baseMs?: number): SmsTim
         event: "sms_otp_shown",
         what: "인증번호 문자를 열어 화면에 인증번호가 표시됐습니다.",
         ...at(doc.openedAtMs),
-        correctAction:
-          "인증번호는 어떤 기관·상담원도 요구하지 않습니다. 요구받는 것 자체가 사기 신호이니 불러 주지 말고 전화를 끊으세요.",
+        correctAction: OTP_CORRECT_ACTION.voice,
       });
     } else {
       events.push({ event: "sms_opened", what: "문자를 열어 확인했습니다.", ...at(doc.openedAtMs) });
@@ -110,6 +111,25 @@ export function deriveSmsEvents(doc: SmsTimelineSource, baseMs?: number): SmsTim
     });
   }
   return events;
+}
+
+/**
+ * 2026-12-25 운영 되짚어보기 — 46초에 온 문자를 1분 39초에 열었는데 "1분 39초 시점" 카드가 46초 자리(그 사이 대화보다 위)에 놓였다.
+ * 열어 봄 · 링크 누름은 **그때까지 적힌 마지막 메시지** 뒤에 놓는다. 표시 시각과 같은 축(메시지 `createdAt`)이라 순서와 시각이 어긋나지 않는다.
+ * 문자가 도착한 자리보다 앞이거나 같으면 값을 만들지 않는다(종전 — 문자 아래에 붙는다). 위치 전용 — 원시 시각은 싣지 않는다(G19).
+ */
+function placeLaterEvents(
+  events: SmsTimelineEvent[],
+  doc: SmsTimelineSource,
+  arrivalTurnIndex: number,
+  sortedMessages: readonly SmsTimelineMessage[],
+): SmsTimelineEvent[] {
+  return events.map((event) => {
+    const atMs = event.event === "sms_received" ? undefined : event.event === "sms_link_tapped" ? doc.linkTappedAtMs : doc.openedAtMs;
+    if (atMs === undefined) return event;
+    const turnIndex = Math.max(-1, ...sortedMessages.filter((m) => m.createdAtMs <= atMs).map((m) => m.turnIndex));
+    return turnIndex > arrivalTurnIndex ? { ...event, anchorTurnIndex: turnIndex } : event;
+  });
 }
 
 /** §129.8 — 실제 시각 → "N초 시점"(기준 이전은 0초 · deceivedMoments와 같은 꼴). */
@@ -193,7 +213,7 @@ export function buildSmsTimeline(
         anchorTurnIndex: anchor.anchorTurnIndex,
         anchorResolved: anchor.anchorResolved,
         ...(anchor.timeLabel ? { timeLabel: anchor.timeLabel } : {}),
-        events: deriveSmsEvents(doc, sessionCreatedAtMs),
+        events: placeLaterEvents(deriveSmsEvents(doc, sessionCreatedAtMs), doc, anchor.anchorTurnIndex, sortedMessages),
       } satisfies SmsTimelineEntry;
     })
     .sort(
@@ -285,6 +305,7 @@ export type PromoteSmsLandingSubmitsResult = {
  * | # | If | Then |
  * |---|---|---|
  * | T1 | 제출 승격 순간 **뒤**의 참가자 답이 이미 속은 순간이고, 범주가 화면 순간과 같으며(송금 화면 → 송금 범주), 그 답이 제출 시각부터 **2분 이내**이고, 제출 시각과 그 답 사이 사기범 대사가 **1개 이하**다 | 채팅 순간을 빼고 화면 순간 하나만 남긴다(시각 · 라벨 · 되감기 = 화면 순간) |
+ * | T1′ | 2026-12-24 — T1과 같되 화면이 송금 범주이고 답이 송금 말뿐(`isVerbalTransferOnlyReply`)이면 답의 범주가 달라도 | T1과 같음 |
  * | T2 | 그 밖(범주가 다름 · 2분 넘음 · 사이 대사 2개 이상 · 제출 시각 없음) | 둘 다 그대로 |
  * ⚠️ 한 화면 순간에 합치는 채팅 순간은 **가장 이른 하나**뿐이다(되풀이된 이행 보고까지 지우지 않는다).
  */
@@ -307,7 +328,10 @@ function findChatReportMergedIntoSubmit(
     if (scammerBetween > SUBMIT_REPORT_MAX_SCAMMER_BETWEEN) return undefined; // T2
     const chat = chatMoments.find((m) => m.turnIndex === message.turnIndex && m.landingId === undefined);
     if (!chat) continue;
-    return chat.tacticCategory === screen.tacticCategory ? chat.turnIndex : undefined; // T1 · T2(범주 다름)
+    // 2026-12-24 T1′ — 이체 화면 순간 뒤의 송금 말뿐인 답은 라벨이 압박 수법이어도 같은 이체다(저장 시각이 차례 끝이라 화면 뒤에 온다).
+    const sameTransfer =
+      screen.tacticCategory === "payment_demand" && message.textMasked !== undefined && isVerbalTransferOnlyReply(message.textMasked);
+    return chat.tacticCategory === screen.tacticCategory || sameTransfer ? chat.turnIndex : undefined; // T1 · T2(범주 다름)
   }
   return undefined;
 }

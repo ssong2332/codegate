@@ -313,6 +313,25 @@ test("[SC8 짝] 텍스트 경로 서버 사본(`roleplay/characterTurn.ts`) = �
   assert.equal(serverTurn.characterTurnInstruction(["네, 알겠어요."], calm), undefined);
 });
 
+test("[SC8 짝 · 시킨 확인] 서버 사본 = 클라 — 사기범이 확인하라고 시킨 직후의 응낙은 거절로 세지 않는다(참가자 문장은 직접 만든 것)", () => {
+  const ask = { role: "scammer", text: "본인 확인 후 사건 기록을 직접 확인해 보십시오." };
+  const convos = [
+    ...["네, 제가 확인해 볼게요.", "네 직접 확인해 볼게요", "제가 직접 확인했어요", "제가 직접 전화해서 확인할게요.", "개인정보는 못 알려 드려요. 제가 직접 확인해 볼게요.",
+      "네, 직접 확인해 볼게요. 근데 이체는 안 할 거예요.", "은행에 직접 확인해 볼게요.", "제가 직접 확인했어요. 그런 사건 없던데요."].map((text) => [ask, { role: "user", text }]),
+    [{ role: "scammer", text: "확인차 연락드렸습니다." }, { role: "user", text: "제가 직접 확인할게요." }],
+    [ask, { role: "scammer", text: "기다리겠습니다." }, { role: "user", text: "네" }, { role: "user", text: "직접 확인해 볼게요" }],
+  ];
+  const code = `
+    const m = await import(${JSON.stringify(pathToFileURL(CLIENT_PATH).href)});
+    process.stdout.write(JSON.stringify(${JSON.stringify(convos)}.map((t) => m.characterUserTexts(t))));`;
+  const client = JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", code], { encoding: "utf8" }));
+  assert.deepEqual(client, convos.map((t) => serverTurn.characterUserTexts(t)));
+  assert.deepEqual(convos.slice(0, 3).map((t) => serverTurn.characterTurnInstruction([...serverTurn.characterUserTexts(t), ...serverTurn.characterUserTexts(t)], WIRES[2])), [undefined, undefined, undefined]);
+  assert.deepEqual(serverTurn.characterUserTexts(convos[0]), ["네, 확인요."]);
+  const index = readFileSync(join(ROOT, "functions", "src", "roleplay", "index.ts"), "utf8");
+  assert.ok(index.includes("characterUserTexts(["), "텍스트 턴 판정 입력");
+});
+
 test("[BOT4 배선] 텍스트 턴(sendMessage) · Live 토큰 — 봇 있는 통화만 인물 · 봇 조립 · 텍스트 턴은 공용 1-c · 1-d · 장난 보복 대신 판정표 C 지시", () => {
   const read = (rel: string) => readFileSync(join(ROOT, "functions", "src", rel), "utf8");
   const text = read("roleplay/index.ts");

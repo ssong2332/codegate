@@ -144,7 +144,7 @@ import { sessionChallengeCustom } from "../challenge/customization";
 import { asksIdentityCheck } from "./personaAuthority";
 import { extractSmsMarker } from "./smsMarker";
 import { buildSystemPrompt, liveAngerLinesAllowed, prankRetaliationTurnInstruction, toLlmHistory, wrapUserInputAsData } from "./promptAssembly";
-import { characterTurnInstruction } from "./characterTurn";
+import { characterTurnInstruction, characterUserTexts } from "./characterTurn";
 import { scammerBehaviorWire, sessionCharacterAt } from "../scenarios/scammerCharacters";
 import { pinSessionAccountNumber } from "./accountPin";
 import { evaluateOtpCheck, otpCheckInputsFromHistory } from "./otpCheck";
@@ -849,7 +849,10 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     // 앱 진행 지시가 있는 턴에는 반복 차단처럼 싣지 않는다(같은 문 · 다음 턴에 이력으로 다시 판정된다).
     const characterInstruction = textCharacter && turnChoice === "none" && !otpCheckInstruction && !confirmPlan?.instruction && !beginnerRetreatKind
       ? characterTurnInstruction(
-          [...storedHistory.filter((m) => m.role === "user" && (m.legIndex ?? 0) === (sessionCallLeg?.legIndex ?? 0)).map((m) => m.textMasked), userText],
+          characterUserTexts([
+            ...storedHistory.filter((m) => (m.legIndex ?? 0) === (sessionCallLeg?.legIndex ?? 0)).map((m) => ({ role: m.role, text: m.textMasked })),
+            { role: "user", text: userText },
+          ]),
           scammerBehaviorWire(textCharacter, false, liveAngerLinesAllowed({ difficultyLevel, participantMinor: participantMinorNow, personaCard: session.personaCard?.items })),
         )
       : undefined;

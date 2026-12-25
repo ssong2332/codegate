@@ -9,7 +9,7 @@
 // 쓴다("고급"을 빨강으로만 표시하지 않는다).
 //
 // **AC-067(용어 정합)**: "난이도"라는 단어는 **사용자가 고르는 이 3단계에만** 쓴다. 시나리오 카드의
-// 기존 고정 문자열(`ScenarioDoc.difficulty`, 예: "쉬움~중간 — 이익 유혹이 강한 편입니다")은 삭제하지
+// 기존 고정 문자열(`ScenarioDoc.difficulty`, 예: "낮은 이자로 끌어들입니다")은 삭제하지
 // 않되 **"이 시나리오의 성향·심리적 부담"**으로 라벨을 바꿔 표기한다(SCENARIO_TRAIT_LABEL).
 //
 // 서버(functions/src/shared/difficulty.ts)와 enum·기본값이 1:1이다.
@@ -33,9 +33,9 @@ export const DIFFICULTY_LABEL: Record<DifficultyLevel, string> = {
 
 /** 라벨 옆에 붙는 한 줄 설명(UX-029 Primary Actions "한 줄 설명 + 무엇이 달라지는지"). */
 export const DIFFICULTY_SUMMARY: Record<DifficultyLevel, string> = {
-  beginner: "수법이 눈에 띄게 드러납니다",
-  intermediate: "지금까지와 같은 강도입니다",
-  advanced: "실제처럼 정교합니다",
+  beginner: "사기라는 단서가 쉽게 보입니다",
+  intermediate: "의심해도 계속 설득합니다",
+  advanced: "실제처럼 자연스럽게 속이려 합니다",
 };
 
 /** 본인 체험(self) 모드에서 "무엇이 달라지는지". */
@@ -82,7 +82,7 @@ export function normalizeDifficultyLevel(value: unknown): DifficultyLevel {
   return isDifficultyLevel(value) ? value : DEFAULT_DIFFICULTY_LEVEL;
 }
 
-/** 표기용 한 덩어리("고급 — 실제처럼 정교합니다"). 전 화면이 이 함수를 쓴다(P-22). */
+/** 표기용 한 덩어리("고급 — 실제처럼 자연스럽게 속이려 합니다"). 전 화면이 이 함수를 쓴다(P-22). */
 export function formatDifficultyLabel(level: DifficultyLevel): string {
   return `${DIFFICULTY_LABEL[level]} — ${DIFFICULTY_SUMMARY[level]}`;
 }

@@ -36,11 +36,20 @@
   --avatar-fg: #c9d4db;
   --canvas: #e9edf2; /* 데모 프레임 바깥(데스크톱 wrapper) */
   /* 시안 E2 판 구조(UX D-141 · §97) */
-  --deep: #0e2a50; /* 짙은 남색 — 준비 화면 · 리포트 머리 · 랜딩 하단 */
+  --deep: #0e2a50; /* 짙은 남색 — 준비 화면 · 리포트 머리 */
   --panel-slate: #3d5a80; /* 회청 판(흰 글자) */
   --panel-sand: #f3ead2; /* 옅은 모래 판(진한 글자) */
   --sand: #e9d29a; /* 하단 CTA 판 · 종료 판 · 큰 시계 */
   --panel-line: #c9d3df; /* 옅은 판 경계 · 리포트 행 경계(장식) */
+  /* 첫 화면 확정 시안(UX D-171) */
+  --dusk: #101827; /* 첫 화면 바탕(단색) */
+  --dusk-panel: #1b2536; /* 예고편 휴대폰 안 */
+  --dusk-line: #56657f; /* 예고편 휴대폰 테두리 · 시작 칸 윗선(장식) */
+  --dusk-sub: #c3ccda; /* 어두운 바탕의 보조 글자 */
+  --pen: #c62f28; /* 붉은 펜 — 밝은 바탕(아래 `.pen` 그림과 같은 값) */
+  --pen-on-dark: #ff8d82; /* 붉은 펜 — 어두운 바탕 */
+  --pen-tint: #f6bfb8; /* 붉은 형광 — 초급 난이도의 수상한 말 */
+  --mist: #dbe3ec; /* 유형 화면의 메신저 쪽 바탕 */
   --background: var(--page);
   --foreground: var(--ink);
 }
@@ -77,6 +86,14 @@
   --color-panel-sand: var(--panel-sand);
   --color-sand: var(--sand);
   --color-panel-line: var(--panel-line);
+  --color-dusk: var(--dusk);
+  --color-dusk-panel: var(--dusk-panel);
+  --color-dusk-line: var(--dusk-line);
+  --color-dusk-sub: var(--dusk-sub);
+  --color-pen: var(--pen);
+  --color-pen-on-dark: var(--pen-on-dark);
+  --color-pen-tint: var(--pen-tint);
+  --color-mist: var(--mist);
   /* 글꼴 — 제목 함렛 · 본문 IBM Plex Sans KR(사이트) / 훈련 화면은 Pretendard(실제 폰 서체에 가장 가까운 무료 대안). */
   --font-display: "Hahmlet", "Noto Serif KR", serif;
   --font-body: "IBM Plex Sans KR", "Pretendard Variable", Pretendard, system-ui, sans-serif;
@@ -112,15 +129,12 @@ html {
   .call-compact-avatar {
     margin-bottom: 0.75rem;
   }
-  .call-compact-end {
+  /* iOS형이 버튼 묶음 가운데 칸으로 끌어올린 종료 줄은 건드리지 않는다(2026-12-24 — 주소창이 보이는 iPhone 높이에서 따로 내려가 있었다). */
+  .call-compact-end:not([class*="mt-[-102px]"]) {
     margin-top: 1rem;
   }
   .call-compact-bottom {
     padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
-  }
-  /* UX D-144(§103) — 통화 벨 직전 고지(CallStartNotice)의 장식 전화 아이콘은 작은 화면에서 뺀다(문면 · 글자 크기 무변경). */
-  .precall-icon {
-    display: none;
   }
 }
 
@@ -178,6 +192,12 @@ html {
     height: 56px;
   }
 }
+/* 아이폰 사파리(664px 안팎) — 번호를 문자 알림 아래로 내려도 숫자판이 잘리지 않게 줄 사이를 좁힌다(UX D-172). */
+@media (max-height: 700px) {
+  .keypad-grid {
+    row-gap: 4px;
+  }
+}
 
 /* UX D-140 (4) — 목록에서 고른 구역의 제목이 위에 붙은 목록 막대(56px)에 가려지지 않게 한다(`TOC_SCROLL_MARGIN_PX`). */
 [data-toc-target] {
@@ -209,6 +229,40 @@ body {
 
   .font-phone :is(h1, h2) {
     font-family: inherit;
+  }
+}
+
+/* 붉은 펜(UX D-171) — ⛔ 수상한 말에만 긋는다(장식 · 강조로 쓰지 않는다). 글자 바탕 그림이라 줄이 바뀌면 줄마다 따라 그어진다.
+   그림 안의 색은 `--pen` · `--pen-on-dark`와 같은 값이다(data URI는 변수를 못 읽는다 — landingProductPage.test.ts [LP8]이 대조).
+   그어지는 움직임은 motion.css `.pen-draw`. 글꼴마다 아래 여백이 달라 `pb-*`로 바꿀 수 있게 components 레이어에 둔다. */
+@layer components {
+  .pen {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M1 7.4C18 4.4 44 2.6 70 3.2 82 3.5 93 4.4 99 5.4 99.7 6.8 98 8 96 7.9 76 6.6 44 7.2 4 11 1.3 11.2.2 8.6 1 7.4z' fill='%23C62F28'/%3E%3C/svg%3E") 0 100% / 100% 0.4em no-repeat;
+    padding-bottom: 0.1em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .pen-on-dark {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M1 7.4C18 4.4 44 2.6 70 3.2 82 3.5 93 4.4 99 5.4 99.7 6.8 98 8 96 7.9 76 6.6 44 7.2 4 11 1.3 11.2.2 8.6 1 7.4z' fill='%23FF8D82'/%3E%3C/svg%3E");
+  }
+
+  /* 난이도 화면(UX D-175) — 같은 말에 그은 표시가 난이도에 따라 짙어지고 사라진다. 초급 = 줄 + 형광 · 중급 = 줄 · 고급 = 없음(`data-level`). */
+  .pen-grade {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M1 7.4C18 4.4 44 2.6 70 3.2 82 3.5 93 4.4 99 5.4 99.7 6.8 98 8 96 7.9 76 6.6 44 7.2 4 11 1.3 11.2.2 8.6 1 7.4z' fill='%23C62F28'/%3E%3C/svg%3E") 0 100% / 100% 0.4em no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M1.5 5C22 2 70 3.5 98.5 1.5 99.5 12 98 26 99 36.5 74 39 30 37 .8 39 1.8 27 .4 15 1.5 5z' fill='%23F6BFB8'/%3E%3C/svg%3E") 0 60% / 0% 78% no-repeat;
+    transition: background-size 0.38s cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  [data-level="beginner"] .pen-grade {
+    background-size:
+      100% 0.4em,
+      100% 78%;
+  }
+  [data-level="advanced"] .pen-grade {
+    background-size:
+      0% 0.4em,
+      0% 78%;
   }
 }
 
@@ -279,14 +333,136 @@ body {
 }
 
 .call-ring-enter {
-  animation: call-ring-enter 0.45s cubic-bezier(0.22, 0.7, 0.3, 1);
+  animation: call-ring-enter var(--call-dur) var(--call-ease);
+}
+
+/* 2026-12-24(사용자 요청 "최신 iOS와 안드로이드의 통화 화면 움직임까지") — 기기별 움직임 값은 이 두 묶음에만 둔다.
+   곡선 · 길이 = 공식 기본값: iOS = 스프링 0.5초 · 튐 없음(developer.apple.com SwiftUI Spring — 아래 곡선은 그 식을 오차 1%로 맞춘 것) ·
+   One UI = [0.22, 0.25, 0, 1] · 100~500ms(developer.samsung.com/one-ui/motion/basic). 어디서 나타나는지(from) = iOS는 유리 버튼이 제자리에서
+   커짐(WWDC25 219) · One UI는 아래에서 올라옴(One UI 디자인 가이드 다이얼로그). 전화 앱만의 수치는 공개돼 있지 않아 거리 · 배율은 추정이다.
+   등장 · 전환은 transform · opacity만 쓴다(오디오와 같은 메인 스레드). 누르는 동안의 밝아짐만 그림자 색이다.
+   이 속성이 없는 화면(보이스톡 통화)에서는 값이 비어 등장 움직임이 꺼지고 눌림은 종전 0.95배다. */
+[data-call-motion="ios"] {
+  --call-dur: 0.55s;
+  --call-ease: cubic-bezier(0.24, 0.2, 0.16, 1);
+  --call-enter-from: scale(0.86);
+  --call-end-from: translateY(-128px) scale(0.9);
+  --call-sheet-from: scale(0.3);
+  --call-press-scale: 1.08;
+}
+
+[data-call-motion="oneui"] {
+  --call-dur: 0.35s;
+  --call-ease: cubic-bezier(0.22, 0.25, 0, 1);
+  --call-enter-from: translateY(28px);
+  --call-end-from: translate(calc(50% - 86px), -60px);
+  --call-sheet-from: translateY(72px);
+  --call-press-scale: 0.92;
+}
+
+/* 낮은 화면은 거절 → 종료 거리가 더 멀다(360×640 실측 — iOS형 144px · One UI형 100px · 기본 68px). */
+@media (max-height: 700px) {
+  [data-call-motion="ios"] {
+    --call-end-from: translateY(-144px) scale(0.9);
+  }
+  [data-call-motion="oneui"] {
+    --call-end-from: translate(calc(50% - 86px), -84px);
+  }
+}
+
+@keyframes call-enter {
+  from {
+    opacity: 0;
+    transform: var(--call-enter-from);
+  }
+}
+
+/* 받는 순간의 종료 줄 — 거절 단추가 있던 자리(위 `--call-end-from`)에서 옮겨 온다. 투명에서 시작하면 약 0.2초 동안 빨간 단추가 없었다. */
+@keyframes call-end-enter {
+  from {
+    transform: var(--call-end-from);
+  }
+}
+
+@keyframes call-sheet-enter {
+  from {
+    opacity: 0;
+    transform: var(--call-sheet-from);
+  }
+}
+
+@keyframes call-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.call-enter {
+  animation: call-enter var(--call-dur) var(--call-ease);
+}
+
+.call-end-enter {
+  animation: call-end-enter var(--call-dur) var(--call-ease);
+}
+
+/* iOS형 시트는 '더 보기' 버튼(왼쪽 아래 칸 — 시트 아래 끝에서 62px 아래)에서 커진다. */
+.call-sheet-enter {
+  transform-origin: 16% calc(100% + 62px);
+  animation: call-sheet-enter var(--call-dur) var(--call-ease);
+}
+
+[data-call-motion] .call-fade-in {
+  animation: call-fade-in 0.3s linear;
+}
+
+/* 버튼 눌림 — 누르는 순간은 짧게(즉각 반응), 놓으면 기기 곡선으로 돌아온다. iOS형 = 커지며 밝아짐 · One UI형 = 살짝 줄어듦. */
+.call-press {
+  transition:
+    scale var(--call-dur, 0.15s) var(--call-ease, ease-out),
+    background-color 0.2s linear,
+    color 0.2s linear;
+}
+
+.call-press:active {
+  scale: var(--call-press-scale, 0.95);
+  box-shadow: inset 0 0 0 60px rgba(255, 255, 255, 0.18);
+  transition-duration: 0.1s;
+}
+
+/* iOS형 "밀어서 받기" 글자 — 밝은 빛이 왼쪽에서 오른쪽으로 지나간다(iOS 27 수신 화면 그림 · 속도는 추정). 가장 어두운 때도 흰색 60%다. */
+@keyframes call-slide-text {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+.call-slide-text {
+  color: transparent;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.6) 42%, #ffffff 50%, rgba(255, 255, 255, 0.6) 58%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: call-slide-text 2.6s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  [data-call-motion="ios"],
+  [data-call-motion="oneui"] {
+    --call-dur: 0s;
+    --call-press-scale: 1;
+  }
+
   .call-ring-pulse,
   .call-wave-bar,
   .call-accept-pulse,
-  .call-ring-enter {
+  .call-ring-enter,
+  .call-enter,
+  .call-end-enter,
+  .call-sheet-enter,
+  [data-call-motion] .call-fade-in,
+  .call-slide-text {
     animation: none;
   }
 }
@@ -366,12 +542,7 @@ body {
 
 @keyframes sms-banner-in {
   from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(calc(-100% - 12px));
   }
 }
 
@@ -392,7 +563,7 @@ body {
 }
 
 .sms-banner-enter {
-  animation: sms-banner-in 0.22s ease-out;
+  animation: sms-banner-in var(--call-dur, 0.35s) var(--call-ease, ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -22,6 +22,8 @@ export function tocScrollBehavior(prefersReducedMotion: boolean): ScrollBehavior
   return prefersReducedMotion ? "auto" : "smooth";
 }
 
+const THREAT_CALL_CATEGORY = "협박 전화";
+
 /** 보이스피싱 시나리오 목록의 카테고리(UX D-140 (3)). 표에 없는 id는 `OTHER_CATEGORY`로 간다. */
 export const VOICE_SCENARIO_CATEGORY: Readonly<Record<string, string>> = {
   "institutional-impersonation": "수사기관 · 금융기관 사칭",
@@ -33,8 +35,8 @@ export const VOICE_SCENARIO_CATEGORY: Readonly<Record<string, string>> = {
   "loan-refinance-scam": "대출 · 카드 상담원 사칭",
   "card-company-impersonation": "대출 · 카드 상담원 사칭",
   "card-delivery-call": "대출 · 카드 상담원 사칭",
-  "kidnapping-threat": "협박 전화",
-  "reputation-blackmail-scam": "협박 전화",
+  "kidnapping-threat": THREAT_CALL_CATEGORY,
+  "reputation-blackmail-scam": THREAT_CALL_CATEGORY,
   "courier-customs-scam": "택배 사칭",
   "family-accident-deepvoice": "가족 목소리 사칭",
   "grandchild-impersonation": "가족 목소리 사칭",
@@ -64,4 +66,9 @@ export function groupInOrder<T>(entries: readonly T[], labelOf: (entry: T) => st
 
 export function voiceScenarioCategory(scenarioId: string): string {
   return VOICE_SCENARIO_CATEGORY[scenarioId] ?? OTHER_CATEGORY;
+}
+
+/** 목록 판에 통화 첫마디 예시를 보이는가 — 협박 전화 · 부담 고지 대상은 뺀다(난이도 화면의 고지보다 먼저 읽히지 않게). */
+export function showsCallOpening(scenarioId: string, meta: { preSessionBurdenNotice?: boolean }): boolean {
+  return voiceScenarioCategory(scenarioId) !== THREAT_CALL_CATEGORY && meta.preSessionBurdenNotice !== true;
 }

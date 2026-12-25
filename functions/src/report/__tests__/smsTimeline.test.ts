@@ -415,3 +415,20 @@ test("[G17/G19] 제출은 **표시 이벤트를 만들지 않고** 스냅샷에�
     assert.equal(record[forbidden], undefined, `금지 필드가 스냅샷에 실렸다: ${forbidden}`);
   }
 });
+
+// 2026-12-25 운영 되짚어보기 — 46초에 온 문자를 99초에 열고 링크 문자를 137초에 받아 164 · 165초에 열고 눌렀는데 카드가 모두 문자 도착 자리에 있었다.
+test("[열람 · 링크 자리] 나중에 한 일은 그때까지 적힌 마지막 메시지 뒤 · 바로 연 것과 도착은 종전(값 없음)", () => {
+  const messages = [
+    { role: "scammer" as const, turnIndex: 4, createdAtMs: 40_000 },
+    { role: "user" as const, turnIndex: 5, createdAtMs: 55_000 },
+    { role: "scammer" as const, turnIndex: 6, createdAtMs: 98_000 },
+    { role: "user" as const, turnIndex: 7, createdAtMs: 109_000 },
+  ];
+  const at = (overrides: Partial<SmsTimelineSource>) =>
+    buildSmsTimeline([sms({ anchorScammerTurn: 1, arrivedAtMs: 46_000, ...overrides })], messages, 0)[0]!.events.map((e) => [e.event, e.anchorTurnIndex]);
+  assert.deepEqual(at({ kind: "otp", openedAtMs: 99_000 }), [["sms_received", undefined], ["sms_otp_shown", 6]]);
+  assert.deepEqual(at({ kind: "link", openedAtMs: 60_000, linkTappedAtMs: 165_000 }), [["sms_received", undefined], ["sms_opened", 5], ["sms_link_tapped", 7]]);
+  assert.deepEqual(at({ kind: "link", openedAtMs: 48_000 }), [["sms_received", undefined], ["sms_opened", undefined]], "도착하자마자 열었으면 문자 아래 그대로");
+  const [entry] = buildSmsTimeline([sms({ anchorScammerTurn: 1, arrivedAtMs: 46_000, openedAtMs: 99_000 })], messages, 0);
+  assert.ok(entry!.events.every((e) => !("anchorTurnIndex" in e) || Number.isInteger(e.anchorTurnIndex)), "Firestore는 undefined를 거부한다");
+});

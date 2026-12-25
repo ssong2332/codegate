@@ -17,7 +17,7 @@ export const grandchildImpersonationScenario: ScenarioDoc = {
   title: "손주 사칭 급전 요청",
   fraudType: "가족 사칭(손주 딥보이스)",
   estimatedDuration: "약 5~8분",
-  difficulty: "중간~높음 — 정서적 압박과 디지털 취약 악용이 결합됩니다",
+  difficulty: "손주인 척 걱정하게 만듭니다",
   deepvoiceLines,
   voiceMode: "clone",
   callerLabel: "010-1038-4472",

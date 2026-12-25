@@ -39,7 +39,7 @@ export default function ScenarioVoiceModeSelectPage() {
   // UX D-141(시안 E2) — 카드 2장 → 큰 판 2장. 직전 선택은 "지난번 선택" 표.
   const lastPick = (mode: VoiceMode) => (selected === mode ? <PanelBadge>지난번 선택</PanelBadge> : undefined);
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
+    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
       <SelectScreenHeader step="보이스피싱 › ③ 방식" title={<>지인에게 어떤<br />목소리로 보낼까요?</>}>
         <p>내 목소리(딥보이스)로 보낼지, 기본 AI 음성으로 보낼지 골라주세요. 고르면 바로 다음 단계로 넘어갑니다.</p>
       </SelectScreenHeader>

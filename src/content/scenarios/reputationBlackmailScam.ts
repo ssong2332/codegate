@@ -20,7 +20,7 @@ export const reputationBlackmailScamScenario: ScenarioDoc = {
   title: "불법업소 방문 사실 유포 협박",
   fraudType: "불법업소 출입 기록을 퍼뜨리겠다는 협박",
   estimatedDuration: "약 2~4분",
-  difficulty: "부끄러움과 두려움을 건드리는 협박이라 마음의 부담이 클 수 있습니다",
+  difficulty: "협박이 심해 부담이 큽니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "+86 10-0842-0067",

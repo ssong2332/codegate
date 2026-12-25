@@ -23,7 +23,7 @@ const reportCode = codeOnly(reportPage);
 const replayCode = codeOnly(replayPage);
 
 test("[G18] 리포트 타임라인이 wasDeceived로 게이팅되지 않는다(안 속은 세션의 문자 이벤트 보존)", () => {
-  const sectionStart = reportPage.indexOf('aria-label="속은 시점 타임라인"');
+  const sectionStart = reportPage.indexOf("aria-label={timelineTitle}");
   assert.ok(sectionStart > 0, "타임라인 섹션을 찾을 수 있어야 한다");
   const section = reportPage.slice(sectionStart, reportPage.indexOf("</section>", sectionStart));
   assert.ok(
@@ -31,6 +31,7 @@ test("[G18] 리포트 타임라인이 wasDeceived로 게이팅되지 않는다(�
     "wasDeceived로 목록 전체를 감싸면 안 속은 세션의 문자 이벤트가 통째로 사라진다(§15.6 G18)",
   );
   assert.ok(section.includes("timelineEntries.map"), "속은 순간과 문자를 한 목록으로 낸다");
+  assert.ok(section.includes("{timelineEntries.length > 0 && (\n") || section.includes("{timelineEntries.length > 0 && (\r\n"), "이벤트 목록은 항목 수로만 켠다(안 속은 판 포함)");
 });
 
 test("[G16 동류] 되감기 딥링크는 병합 목록 위치가 아니라 deceivedMoments 배열 인덱스를 넘긴다", () => {

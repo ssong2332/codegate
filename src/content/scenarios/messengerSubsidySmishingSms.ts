@@ -14,7 +14,7 @@ export const messengerSubsidySmishingSmsScenario: ScenarioDoc = {
   title: "정부지원금 안내 스미싱(문자)",
   fraudType: "정부지원금 안내 사칭 문자(링크 누르기 유도)",
   estimatedDuration: "약 5~8분",
-  difficulty: "받을 돈이 있다는 말로 끌어들이고, 문자하다가 전화로 이어집니다",
+  difficulty: "받을 돈이 있다고 믿게 합니다",
   deepvoiceLines,
   callerLabel: "1966-3390",
   channel: "messenger",

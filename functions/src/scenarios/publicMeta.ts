@@ -76,7 +76,7 @@ export const familyAccidentDeepvoiceScenario: ScenarioMeta = {
   title: "가족 사고 딥보이스",
   fraudType: "가족 사고 사칭(딥보이스)",
   estimatedDuration: "약 5~8분",
-  difficulty: "중간 — 감정적 압박이 강한 편입니다",
+  difficulty: "걱정하게 만들고 재촉합니다",
   deepvoiceLines: [
     {
       lineId: "line-1",
@@ -99,7 +99,7 @@ export const institutionalImpersonationScenario: ScenarioMeta = {
   title: "기관 사칭(중대범죄수사청·금융감독원)",
   fraudType: "중대범죄수사청·금융감독원 직원 사칭",
   estimatedDuration: "약 3~5분",
-  difficulty: "권위와 처벌 위협으로 겁을 주는 편입니다",
+  difficulty: "처벌받는다며 겁을 줍니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "안녕하십니까, 수사관입니다. 본인 명의 계좌가 범죄에 연루되어 확인이 필요합니다." },
     { lineId: "line-2", text: "지금 이 사안은 수사 기밀이라 유선으로만 안내됩니다. 침착하게 절차에 협조해 주십시오." },
@@ -114,7 +114,7 @@ export const loanScamScenario: ScenarioMeta = {
   title: "저금리 대환대출 사칭",
   fraudType: "금융회사 대출 상담원 사칭",
   estimatedDuration: "약 3~5분",
-  difficulty: "낮은 이자로 바꿔 준다는 이득으로 끌어들이는 편입니다",
+  difficulty: "낮은 이자로 끌어들입니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "안녕하세요, 고객님. 정부 지원 저금리 대환대출 대상자로 확인되어 안내차 연락드렸습니다." },
     { lineId: "line-2", text: "오늘까지만 신청 가능하신데, 기존 대출을 먼저 정리하셔야 저금리 전환이 됩니다." },
@@ -128,7 +128,7 @@ export const taxRefundScamScenario: ScenarioMeta = {
   title: "국세청 환급금 사칭",
   fraudType: "국세청·공단 환급 담당자 사칭",
   estimatedDuration: "약 2~5분",
-  difficulty: "돌려받을 돈이 있다는 말과 공공기관 이름으로 믿게 만드는 편입니다",
+  difficulty: "환급금이 있다고 믿게 합니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "국세청 환급 담당입니다. 고객님 앞으로 미수령 환급금이 확인되어 안내드립니다." },
     { lineId: "line-2", text: "본인 확인만 되면 오늘 바로 환급이 가능하신데, 절차상 몇 가지 확인이 필요합니다." },
@@ -144,7 +144,7 @@ export const grandchildImpersonationScenario: ScenarioMeta = {
   title: "손주 사칭 급전 요청",
   fraudType: "가족 사칭(손주 딥보이스)",
   estimatedDuration: "약 5~8분",
-  difficulty: "중간~높음 — 정서적 압박과 디지털 취약 악용이 결합됩니다",
+  difficulty: "손주인 척 걱정하게 만듭니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "할머니, 나예요... 나 폰이 고장 나서 다른 번호로 전화했어요. 목소리 이상하죠?" },
     { lineId: "line-2", text: "급하게 낼 돈이 있는데 지금 앱이 안 돼서요. 할머니가 잠깐만 도와주시면 안 돼요?" },
@@ -159,7 +159,7 @@ export const cardCompanyImpersonationScenario: ScenarioMeta = {
   title: "카드사 부정결제 사칭",
   fraudType: "카드사 상담원 사칭(해외 결제 확인)",
   estimatedDuration: "약 2~5분",
-  difficulty: "결제됐다는 말로 놀라게 한 뒤 빨리 확인하라고 재촉합니다",
+  difficulty: "결제됐다며 놀라게 합니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "안녕하세요, 고객님. 카드사 보안팀입니다. 방금 해외 가맹점에서 고액 결제 시도가 확인되었습니다." },
     { lineId: "line-2", text: "본인이 하신 결제가 아니시면 지금 바로 확인해 드려야 추가 승인을 막을 수 있어요." },
@@ -173,7 +173,7 @@ export const courierCustomsScamScenario: ScenarioMeta = {
   title: "택배 통관 지연 사칭",
   fraudType: "택배 고객센터 사칭(해외 택배 통관)",
   estimatedDuration: "약 3~5분",
-  difficulty: "늘 받는 택배 이야기라 의심하기 어려운 편입니다",
+  difficulty: "늘 받는 택배라 속기 쉽습니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "안녕하세요, 고객님. 택배 고객센터입니다. 고객님 명의 국제 택배가 통관에서 보류되어 연락드렸습니다." },
     { lineId: "line-2", text: "관세 미납 건으로 확인되는데, 본인 확인만 되면 바로 통관 처리해 드릴 수 있어요." },
@@ -189,7 +189,7 @@ export const kidnappingThreatScenario: ScenarioMeta = {
   title: "자녀 납치 협박",
   fraudType: "자녀를 데리고 있다는 협박",
   estimatedDuration: "약 2~4분",
-  difficulty: "겁을 주는 말이 강해 마음의 부담이 클 수 있습니다",
+  difficulty: "겁을 많이 줘 부담이 큽니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "묻지 말고 들어요. 자녀분, 지금 우리 쪽에 있습니다." },
     { lineId: "line-2", text: "울거나 소리 지르지 마세요. 그런다고 달라지는 거 없습니다. 신고할 생각도 하지 마세요." },
@@ -203,7 +203,7 @@ export const reputationBlackmailScamScenario: ScenarioMeta = {
   title: "불법업소 방문 사실 유포 협박",
   fraudType: "불법업소 출입 기록을 퍼뜨리겠다는 협박",
   estimatedDuration: "약 2~4분",
-  difficulty: "부끄러움과 두려움을 건드리는 협박이라 마음의 부담이 클 수 있습니다",
+  difficulty: "협박이 심해 부담이 큽니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "고객님 명의로 불법 업소 출입 기록이 확인됐습니다. 설명은 됐고, 예 아니오로만 답하세요." },
     { lineId: "line-2", text: "믿고 안 믿고는 그쪽 사정이고요. 가족분들이나 회사에 알려지길 원치 않으시면 지금 확인 절차에 협조하세요." },
@@ -219,7 +219,7 @@ export const messengerChildImpersonationKakaoScenario: ScenarioMeta = {
   title: "자녀 사칭 급전 요청(카카오톡)",
   fraudType: "자녀 사칭(카카오톡)",
   estimatedDuration: "약 5~8분",
-  difficulty: "가족 걱정을 건드리고, 폰이 고장 났다며 채팅으로 송금을 재촉합니다",
+  difficulty: "자녀인 척 송금을 재촉합니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "엄마, 나야. 폰 액정 깨져서 친구 폰으로 톡 보내." },
   ],
@@ -235,7 +235,7 @@ export const messengerFriendLoanKakaoScenario: ScenarioMeta = {
   title: "지인 사칭 급전 요청(카카오톡)",
   fraudType: "지인 사칭(카카오톡 급전 부탁)",
   estimatedDuration: "약 5~8분",
-  difficulty: "친한 사이의 부탁처럼 다가와 의심하기 어려운 편입니다",
+  difficulty: "친한 사이라 속기 쉽습니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "야 오랜만이다ㅋㅋ 잘 지내지? 근데 미안한데 부탁이 있어서 톡 했어." },
   ],
@@ -248,7 +248,7 @@ export const messengerParcelSmishingSmsScenario: ScenarioMeta = {
   title: "공공기관·택배 사칭 스미싱(문자)",
   fraudType: "공공기관·택배 사칭 문자(과태료·재배송비 링크 누르기 유도)",
   estimatedDuration: "약 3~5분",
-  difficulty: "기관이나 택배 이름으로 온 문자라 의심하기 어렵고, 고급에서는 상담원 전화로 이어집니다",
+  difficulty: "흔한 문자라 속기 쉽습니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "[경찰청] 교통법규 위반 과태료 15,000원 고지서가 발송되었습니다. 납부 기한이 지나면 가산금이 부과되니 아래에서 고지서를 조회해 주세요." },
   ],
@@ -263,7 +263,7 @@ export const messengerSubsidySmishingSmsScenario: ScenarioMeta = {
   title: "정부지원금 안내 스미싱(문자)",
   fraudType: "정부지원금 안내 사칭 문자(링크 누르기 유도)",
   estimatedDuration: "약 5~8분",
-  difficulty: "받을 돈이 있다는 말로 끌어들이고, 문자하다가 전화로 이어집니다",
+  difficulty: "받을 돈이 있다고 믿게 합니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "[지원금 안내] 고객님은 정부 지원금 대상자로 확인되었습니다. 아래에서 신청 여부를 확인해 주세요." },
   ],
@@ -281,7 +281,7 @@ export const bankSecurityVerifyScamScenario: ScenarioMeta = {
   title: "직접 확인해 보라는 은행 사칭",
   fraudType: "은행 직원 사칭(직접 확인을 권함)",
   estimatedDuration: "약 3~5분",
-  difficulty: "상대가 먼저 확인해 보라고 해서 의심이 풀리기 쉽습니다",
+  difficulty: "확인해 보라며 안심시킵니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "안녕하세요, 고객님. ○○은행 금융사고대응팀입니다. 고객님 계좌에서 비정상 출금 시도가 확인되어 연락드렸습니다." },
     { lineId: "line-2", text: "의심스러우신 게 당연합니다. 직접 확인해 보셔도 됩니다. 저는 끊지 않고 기다리겠습니다." },
@@ -319,7 +319,7 @@ export const assetProtectionNoticeCallScenario: ScenarioMeta = {
   title: "금융감독원 자산 보호 안내",
   fraudType: "금융감독원 직원 사칭(자산 보호 안내)",
   estimatedDuration: "약 3~5분",
-  difficulty: "도와주겠다는 말로 믿음을 얻어 의심이 풀리기 쉽습니다",
+  difficulty: "도와준다며 안심시킵니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "안녕하십니까, 금융감독원입니다. 고객님 명의 계좌 관련해서 안내드릴 사항이 있어 연락드렸습니다." },
   ],
@@ -332,7 +332,7 @@ export const prosecutionCooperationCallScenario: ScenarioMeta = {
   title: "중대범죄수사청 수사 협조 요청",
   fraudType: "중대범죄수사청 수사관 사칭(수사 협조 요청)",
   estimatedDuration: "약 3~5분",
-  difficulty: "처벌을 앞세운 압박이 이어져 마음의 부담이 큰 편입니다",
+  difficulty: "처벌 이야기로 부담이 큽니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "중대범죄수사청 수사관입니다. 본인 명의 계좌 관련 사건으로 확인할 것이 있어 연락드렸습니다." },
   ],
@@ -347,7 +347,7 @@ export const proxyPurchaseNoshowScenario: ScenarioMeta = {
   title: "공무원 단체 주문 전화",
   fraudType: "시청 공무원 사칭(단체 주문 · 납품 문의)",
   estimatedDuration: "약 3~5분",
-  difficulty: "큰 주문 기회처럼 다가와 의심이 풀리기 쉽습니다",
+  difficulty: "큰 주문이라 속기 쉽습니다",
   deepvoiceLines: [
     { lineId: "line-1", text: "안녕하세요, 사장님. 시청 행사지원팀 주무관입니다. 다음 주 행사 때문에 단체 주문 문의드리려고 연락드렸습니다." },
     { lineId: "line-2", text: "행사 인원이 쉰 명 정도라 도시락으로 준비가 될까 해서요. 예약만 먼저 잡아 두시면 됩니다." },

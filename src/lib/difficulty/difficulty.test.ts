@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   ADVANCED_ONLY_NOT_CHALLENGEABLE_LINE,
   ADVANCED_ONLY_NOT_CHALLENGEABLE_REASON,
@@ -24,6 +24,7 @@ import {
   DIFFICULTY_LEVELS,
   DIFFICULTY_SELF_DESCRIPTION,
   DIFFICULTY_SEND_DESCRIPTION,
+  DIFFICULTY_SUMMARY,
   RECOMMENDED_DIFFICULTY_LEVEL,
   SCENARIO_TRAIT_LABEL,
   formatDifficultyLabel,
@@ -78,6 +79,34 @@ test("[AC-067] '난이도'라는 단어는 사용자가 고르는 3단계에만 
     !SCENARIO_TRAIT_LABEL.includes("난이도"),
     "시나리오 메타 라벨에 '난이도'가 들어가면 한 화면에서 같은 단어가 두 뜻으로 쓰인다",
   );
+});
+
+test("[쉬운 말] 시나리오 성향은 390px 목록에서 라벨과 한 줄(16자 이내) · 등급어 · 어려운 말 0 · 클라와 서버가 같은 글", async () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+  const { PUBLIC_SCENARIOS } = (await import(pathToFileURL(path.join(root, "functions/src/scenarios/publicMeta.ts")).href)) as {
+    PUBLIC_SCENARIOS: Record<string, { difficulty: string }>;
+  };
+  const dir = path.join(root, "src/content/scenarios");
+  let shown = 0;
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))) {
+    const source = fs.readFileSync(path.join(dir, file), "utf8");
+    const id = /_SCENARIO_ID = "([^"]+)"/.exec(source)?.[1];
+    if (!id) continue;
+    const trait = /^  difficulty: "([^"]+)",/m.exec(source)?.[1] ?? "";
+    assert.equal(trait, PUBLIC_SCENARIOS[id]?.difficulty, `${id}: 클라 · 서버 성향이 다르다`);
+    if (/^  mergedInto: "/m.test(source)) continue; // 목록에 없는 시나리오
+    shown += 1;
+    assert.ok(trait.length > 0 && trait.length <= 16, `${id}: ${trait.length}자 — ${trait}`);
+    assert.doesNotMatch(trait, /쉬움|중간|높음|정서적|취약|악용|결합|권위/, id);
+  }
+  assert.equal(shown, Object.keys(PUBLIC_SCENARIOS).length - 1);
+  assert.doesNotMatch(DIFFICULTY_SUMMARY.intermediate, /지금까지/, "처음 온 사람에게는 비교할 기준이 없다");
+  // 사용자 결정 2026-12-24(D-170) — "수법 · 압박 · 정교"는 고를 때 뜻이 안 와닿는다. 상대가 어떻게 나오는지로 말한다.
+  assert.deepEqual(DIFFICULTY_SUMMARY, {
+    beginner: "사기라는 단서가 쉽게 보입니다",
+    intermediate: "의심해도 계속 설득합니다",
+    advanced: "실제처럼 자연스럽게 속이려 합니다",
+  });
 });
 
 // ── T191 S5 — 고급 전용 시나리오 화면 규칙(PRD AC-097 · UX D-104 · D-106 · D-107 · 계약 C-1/C-2/C-9) ──

@@ -6,7 +6,8 @@
 type EndTrainingButtonProps = {
   onClick: () => void;
   disabled?: boolean;
-  variant?: "light" | "dark";
+  /** plain = 짙은 남색 고지 화면(UX D-176) — 흰 밑줄 글자. 이름 · 터치 영역 · 1탭 종료는 같다. */
+  variant?: "light" | "dark" | "plain";
   /**
    * §95(UX D-138) — 카톡형 대화방 머리줄용 작은 모양(실기 신고 11 *"상단의 훈련 종료가 카톡과 다르다"*). 상시 보임 · 1탭 즉시 ·
    * 같은 접근 가능한 이름(AC-006 R-4)은 그대로 — 크기 · 강조만 줄인다(터치 영역 44px 유지). 부재 = 종전 모양.
@@ -40,11 +41,13 @@ export default function EndTrainingButton({
       onClick={onClick}
       disabled={disabled}
       aria-label="훈련 종료"
-      className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] border-2 border-danger px-4 py-2.5 text-lg font-bold text-danger disabled:opacity-50 ${
-        variant === "dark" ? "bg-white/95" : "bg-white hover:bg-danger-tint"
+      className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[8px] disabled:opacity-50 ${
+        variant === "plain"
+          ? "px-1.5 text-[17px] font-semibold text-white underline underline-offset-4"
+          : `border-2 border-danger px-4 py-2.5 text-lg font-bold text-danger ${variant === "dark" ? "bg-white/95" : "bg-white hover:bg-danger-tint"}`
       }`}
     >
-      <span aria-hidden="true" className="h-[13px] w-[13px] rounded-[3px] bg-danger" />
+      {variant !== "plain" && <span aria-hidden="true" className="h-[13px] w-[13px] rounded-[3px] bg-danger" />}
       훈련 종료
     </button>
   );

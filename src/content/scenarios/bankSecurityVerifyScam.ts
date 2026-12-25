@@ -28,7 +28,7 @@ export const bankSecurityVerifyScamScenario: ScenarioDoc = {
   title: "직접 확인해 보라는 은행 사칭",
   fraudType: "은행 직원 사칭(직접 확인을 권함)",
   estimatedDuration: "약 3~5분",
-  difficulty: "상대가 먼저 확인해 보라고 해서 의심이 풀리기 쉽습니다",
+  difficulty: "확인해 보라며 안심시킵니다",
   deepvoiceLines,
   voiceMode: "generic",
   callerLabel: "070-0133-2085",
