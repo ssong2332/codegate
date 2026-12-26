@@ -1393,8 +1393,10 @@ export function analyzeConversation(
     // §142 N3 — 라벨 후보는 라벨을 고른 대사가 오간 통화의 목록에서만.
     const labelScope = scopeOf(labelSource);
     const scopeTactics = labelScope.tactics;
+    // 2026-12-26 실통화(fv-q7cn) — "본인 확인 마지막 절차로 주민등록번호 …"가 인증번호 수법의 예문("본인 확인 마지막 절차입니다")에 걸려 '인증번호 요구'가 됐다.
+    const asksResidentNumber = /주민\s*(?:등록)?\s*번호/.test(labelSource.textMasked) && !/인증\s*(?:번호|코드)/.test(labelSource.textMasked);
     const keyTactics = (labelSource === msg ? matchedTactics : findMatchedTactics(labelSource.textMasked, labelScope.matchers)).filter(
-      (tactic) => !NON_DEMAND_LABEL.test(extractTacticLabel(tactic)),
+      (tactic) => !NON_DEMAND_LABEL.test(extractTacticLabel(tactic)) && !(asksResidentNumber && /인증\s*번호/.test(extractTacticLabel(tactic))),
     );
     // §129.13 (b)(메인 라이브 2026-10-25 · 금 구매형 — "인증번호 … 불러 주십시오. 그리고 … 수사 기밀이라서 …" → "인증번호 128139 왔어요"가
     // '비밀 유지 요구') — L3(인증번호를 불러 준 순간 = 개인정보 범주 라벨)은 문구 키보다 앞선다. 키 라벨 중 개인정보 범주가 있으면 그것,
