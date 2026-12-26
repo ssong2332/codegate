@@ -19,6 +19,7 @@ import {
 } from "./designCopy.ts";
 
 const read = (f: string) => readFileSync(f, "utf8");
+const css = (f: string) => read(f).replace(/\/\*[\s\S]*?\*\//g, "");
 const codeOnly = (f: string) => read(f).replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\/[^\n]*/g, "");
 
 const ITEM: DrillItem = {
@@ -124,33 +125,59 @@ test("[DC5] 리포트 주 버튼 경우표 P1 ~ P3 — 주 버튼은 언제나 �
 test("[DC6] 리포트 화면 배선 — 하단 primary는 경우표로만 · 기존 버튼 전부 남음 · 카드 버튼이 주", () => {
   const code = codeOnly("src/app/report/page.tsx");
   assert.ok(code.includes("const primaryAction = reportPrimaryAction(resultCard, rewindEntry === \"available\");"));
-  assert.ok(code.includes('variant={primaryAction === "rewind" ? "primary" : "secondary"}'));
-  assert.ok(code.includes('variant={primaryAction === "scenarios" ? "primary" : "secondary"}'));
-  // D-177 — 다음 할 일 버튼은 화면 공통 큰 버튼(`CtaPanel`) 하나뿐이고, 고정 primary는 따로 없다.
-  assert.equal((code.match(/<CtaPanel /g) ?? []).length, 1, "큰 버튼은 다음 할 일 하나뿐");
-  assert.equal((code.match(/variant="primary"/g) ?? []).length, 0, "큰 버튼 옆에 같은 무게의 버튼이 생겼다");
+  // UX D-178 — 큰 단추(`go`)는 표가 고른 하나뿐이고, 나머지는 줄(`row`)이다. 큰 단추가 놓이는 자리 셋은 서로 다른 값에서만 그려진다.
+  assert.equal((code.match(/className="go"/g) ?? []).length, 1, "큰 단추를 표 밖에서 직접 그린다");
+  assert.match(code, /const nextButton = next && \(\s*<button type="button" className="go"/);
+  assert.equal((code.match(/\{nextButton\}/g) ?? []).length, 1);
+  assert.ok(code.includes('{primaryAction === "evidence" && <div className="act">{nextButton}</div>}'));
+  assert.deepEqual(code.match(/\{[^{}]*Button\("(?:go|row)"\)\}/g), [
+    '{primaryAction === "rewind" && rewindEntry === "available" && rewindButton("go")}',
+    '{primaryAction === "scenarios" && scenariosButton("go")}',
+    '{primaryAction !== "rewind" && rewindEntry === "available" && rewindButton("row")}',
+    '{primaryAction !== "scenarios" && scenariosButton("row")}',
+  ]);
+  const next = code.slice(code.indexOf('<div id="report-next"'));
+  assert.ok(next.length < code.length, "다음에 할 일 칸을 찾지 못했다");
   for (const label of ["그 순간 다시 해보기", "대화 되짚어보기(리플레이 해설)", "내가 속았던 순간 모아보기", "다른 시나리오 훈련하기", "히스토리 보기", "처음으로"]) {
     assert.ok(code.includes(label), `지운 버튼: ${label}`);
   }
-  assert.ok(/<details[\s\S]*더 보기[\s\S]*<\/details>/.test(code));
-  // 종료 화면 — 한 상태에 주 버튼 하나(다시 시도 / 대화 되짚어보기 / 리포트 보기는 서로 다른 상태 · 챌린지 분기).
+  // 줄마다 누르면 가는 곳도 그대로다.
+  for (const [label, to] of [["대화 되짚어보기(리플레이 해설)", "/report/replay"], ["내가 속았던 순간 모아보기", "/report/archive"], ["히스토리 보기", "/history"]]) {
+    const at = next.indexOf(`<span>${label}</span>`);
+    assert.ok(at > 0, `줄이 없다: ${label}`);
+    const button = next.slice(next.lastIndexOf("<button", at), at);
+    assert.ok(button.includes('className="row"') && button.includes(to), `${label} → ${to}`);
+  }
+  // 종료 화면 — 한 상태에 큰 단추 하나(처음으로 / 다시 시도 / 대화 되짚어보기 / 리포트 보기는 서로 다른 상태 · 챌린지 분기).
   const end = codeOnly("src/app/session/end/page.tsx");
-  assert.equal((end.match(/variant="primary"/g) ?? []).length, 3);
-  assert.ok(/challenge \? \(\s*<Button type="button" variant="primary" onClick=\{handleViewReplay\}>[\s\S]*?\) : \(\s*<Button type="button" variant="primary" onClick=\{handleViewReport\}>/.test(end));
+  assert.equal((end.match(/className="go"/g) ?? []).length, 4);
+  assert.match(end, /\{state === "no-session" && \(\s*<button type="button" className="go" onClick=\{handleGoHome\}>/);
+  assert.match(end, /\{state === "error" && \(\s*<button type="button" className="go" onClick=\{handleRetry\}>/);
+  assert.match(end, /\{state === "ended" &&\s*\(challenge \? \(\s*<button type="button" className="go" onClick=\{handleViewReplay\}>[\s\S]*?\) : \(\s*<button type="button" className="go" onClick=\{handleViewReport\}>/);
 });
 
-test("[DC7] 로그인 — 남색 판 · 처음으로 링크 · Google 버튼 모양 유지 · 360×640 넘침 원인 제거", () => {
+test("[DC7 · D-178] 로그인 — 첫 화면과 같은 초록 방 · 처음으로 링크 · Google 로고 원색 · 낮은 화면에서 그림이 줄어 단추가 밀리지 않는다", () => {
   const code = codeOnly("src/app/(auth)/login/page.tsx");
-  assert.match(code, /<main className="[^"]*bg-brand text-white"/);
-  assert.match(code, /<Link href="\/"[^>]*>\s*<span aria-hidden="true">←<\/span>\s*\{LOGIN_BACK_LABEL\}/);
+  const login = css("src/app/(auth)/login/login.css");
+  assert.match(code, /<section className="room top">\s*<Link href="\/" className="home">\s*\{LOGIN_BACK_LABEL\}/);
+  assert.match(login, /\.home\{[^}]*min-height:48px/);
+  assert.match(login, /\.home::before\{content:"";[^}]*rotate\(-45deg\)/, "뒤로 화살이 없다");
   assert.ok(code.includes("{LOGIN_TITLE_LINES[0]}") && code.includes("{LOGIN_TITLE_LINES[1]}"));
-  assert.ok(!/pt-16|max-h-\[256px\]|h-\[72px\] w-\[72px\]/.test(code), "넘침을 만든 위쪽 여백 · 아이콘 칸이 되살아났다");
-  // Google 버튼 — 흰 바탕 · 테두리 · 4색 로고 · 라벨 그대로(브랜드 지침 원문 확인 전).
-  assert.ok(code.includes("bg-white") && code.includes("border-[1.5px] border-line-strong") && code.includes("Google로 로그인"));
+  // 360×640 — 낮은 화면에서는 방의 고정 높이를 풀고 그림이 줄어든다(넘침을 만든 고정 높이 256px은 낮은 화면에 없다).
+  const low = login.match(/@media\(max-height:700px\) and \(max-width:899px\)\{((?:[^{}]*\{[^{}]*\})*)\}/)?.[1] ?? "";
+  assert.match(low, /\.top\{min-height:0\}/);
+  const heights = [...low.matchAll(/min-height:(\d+)px/g)].map((m) => Number(m[1]));
+  assert.ok(heights.length > 0 && Math.max(...heights) <= 120, `낮은 화면에 큰 고정 높이가 있다: ${heights}`);
+  // Google 단추 — 4색 로고 · 흰 칸 · 라벨 그대로(브랜드 지침 원문 확인 전).
+  assert.match(login, /\.g\{[^}]*background:#fff\}/);
+  assert.ok(code.includes('<i className="g">') && code.includes("Google로 로그인") && code.includes('aria-label="Google 계정으로 로그인"'));
   assert.equal((code.match(/fill="#(?:EA4335|4285F4|FBBC05|34A853)"/g) ?? []).length, 4);
   assert.ok(code.includes("ANONYMOUS_LOGIN_NOTICE") && code.includes('role="alert"'));
-  // 첫 화면 → 로그인 전환 단절 제거: 같은 판 색 · 같은 법적 링크 줄.
-  assert.ok(code.includes("bg-sand") && code.includes("<LegalLinks"));
+  // 첫 화면 → 로그인 전환 단절 제거: 같은 바탕 색 · 같은 법적 링크 줄.
+  const theme = (f: string) => codeOnly(f).match(/themeColor="(#[0-9A-F]{6})"/)?.[1];
+  assert.ok(theme("src/app/page.tsx"));
+  assert.equal(theme("src/app/(auth)/login/page.tsx"), theme("src/app/page.tsx"));
+  assert.ok(code.includes("<LegalLinks"));
 });
 
 test("[DC8] 이름 하나 — 탭 제목 · 머리줄 · 공유 · 매니페스트가 같은 이름으로 시작한다", () => {

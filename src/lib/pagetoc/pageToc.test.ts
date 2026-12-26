@@ -104,11 +104,34 @@ test("[D-140/G-TOC8] 목록 컴포넌트 접근성 — 펼침 상태 · 대상 �
   }
 });
 
-test("[D-140/G-TOC9] 막대 높이 상수 = 막대 클래스 = 모아보기 묶음 머리줄 오프셋", () => {
-  const toc = fs.readFileSync("src/components/PageToc.tsx", "utf8");
-  assert.ok(toc.includes(`min-h-[${TOC_BAR_HEIGHT_PX}px]`), "PageToc 막대 높이가 상수와 다르다");
-  const archive = fs.readFileSync("src/app/report/archive/page.tsx", "utf8");
-  assert.ok(archive.includes(`top-[${TOC_BAR_HEIGHT_PX}px]`), "모아보기 머리줄이 막대 아래에 붙지 않는다");
+test("[D-140/G-TOC9 · D-178] 이동한 제목이 붙박이 머리줄에 가리지 않는다 — 붙박이는 목록 화면의 머리줄뿐이다", () => {
+  const css = (file: string) => fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const px = (code: string, re: RegExp) => {
+    const values = [...code.matchAll(re)].map((m) => Number(m[1]));
+    assert.ok(values.length > 0, `규칙을 찾지 못했다: ${re}`);
+    return values;
+  };
+  const drill = css("src/app/drill.css");
+  const list = css("src/app/scenarios/list.css");
+  // 시나리오 목록 — 머리줄이 위에 붙는다. 높이 = 뒤로 단추 + 위 여백(최소 높이보다 작으면 최소 높이).
+  assert.match(list, / {2}\.bar\{position:sticky;top:0;/);
+  const bar = Math.max(
+    ...px(drill, / {2}\.bar\{[^}]*min-height:(\d+)px/g),
+    px(drill, / {2}\.back\{[^}]*height:(\d+)px/g)[0] + px(list, / {2}\.bar\{[^}]*padding-top:(\d+)px/g)[0],
+  );
+  assert.ok(bar <= TOC_BAR_HEIGHT_PX, `머리줄이 상수보다 높다: ${bar}`);
+  // 묶음 제목의 글자는 (이동 여백 + 제목 위 여백)만큼 내려와 선다 — 낮은 화면에서 여백이 가장 작다.
+  const margin = px(list, /\.grp h2\{[^}]*scroll-margin-top:(\d+)px/g)[0];
+  const pad = Math.min(...px(list, /\.grp h2\{padding(?:-top)?:(\d+)px/g));
+  assert.ok(margin + pad > bar, `이동한 제목이 머리줄에 가려진다: ${margin} + ${pad} <= ${bar}`);
+  // 나머지 세 화면(결과 · 모아보기 · 읽는 글)의 머리줄 · 목록은 휴대폰에서 붙박이가 아니다(넓은 화면의 옆 칸은 제목 위를 덮지 않는다).
+  for (const file of ["src/app/report/report.css", "src/app/report/archive/archive.css", "src/app/reading.css"]) {
+    const phone = css(file).split("@media(min-width")[0];
+    assert.doesNotMatch(phone, /\.(?:bar|top|toc|side|logo)(?![\w-])[^{}]*\{[^}]*position:(?:sticky|fixed)/, `${file}: 붙박이가 생겼다 — 이동 여백을 다시 잴 것`);
+  }
+  // 모아보기의 붙박이는 묶음 자신의 머리다 — 이동 대상 바로 안 첫 줄이라 제목을 가리지 않는다.
+  assert.match(css("src/app/report/archive/archive.css"), /\.gh\{position:sticky;top:0;/);
+  assert.match(fs.readFileSync("src/app/report/archive/page.tsx", "utf8"), /data-toc-target\s+aria-label=\{[^\n]*\}\s*>\s*<div className="gh">\s*<h2 /);
   assert.ok(TOC_SCROLL_MARGIN_PX > TOC_BAR_HEIGHT_PX, "이동한 제목이 막대에 가려진다");
 });
 

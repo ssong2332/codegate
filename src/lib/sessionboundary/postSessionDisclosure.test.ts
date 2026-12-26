@@ -173,10 +173,10 @@ test("[T187/AC-089 (a)] UX-007 제목·단독/2인 정체 공개 문장이 정�
   const source = normalize(read(END_PAGE));
   for (const text of [
     "<span>이것은 </span> <span>훈련이었습니다</span>",
-    // 제목 아래 — 2인은 정체 공개 앞머리, 0턴은 0턴 문장, 그 밖은 AI 고지
-    'challenge ? [`${challenge.displayName}님이 준비한 훈련이었습니다.`, "실제 상황이 아니었습니다."] : zeroTurn ? ZERO_TURN_REASSURANCE : [EXIT_BOARD.line, POST_SESSION_AI_SOLO];',
-    // 사실 목록 아래 — 2인은 여기서 AI 고지, 안심 문장은 세 갈래 모두
-    "challenge ? [EXIT_BOARD.line, zeroTurn ? ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE, POST_SESSION_SAFE] : zeroTurn ? [EXIT_BOARD.line, POST_SESSION_SAFE] : [POST_SESSION_SAFE, POST_SESSION_ENCOURAGE];",
+    // 제목 아래 — 2인은 정체 공개 앞머리와 AI 고지, 0턴은 0턴 문장, 그 밖은 AI 고지
+    'challenge ? [`${challenge.displayName}님이 준비한 훈련이었습니다.`, "실제 상황이 아니었습니다.", zeroTurn ? ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE] : zeroTurn ? ZERO_TURN_REASSURANCE : [EXIT_BOARD.line, POST_SESSION_AI_SOLO];',
+    // 사실 목록 아래 — 안심 문장은 세 갈래 모두(2인의 AI 고지는 다음 단추보다 위)
+    "challenge ? [EXIT_BOARD.line, POST_SESSION_SAFE] : zeroTurn ? [EXIT_BOARD.line, POST_SESSION_SAFE] : [POST_SESSION_SAFE, POST_SESSION_ENCOURAGE];",
     "{lead.map((line) => ( <span key={line}>{line} </span> ))}",
     '<p>{tail.join(" ")}</p>',
     '{state !== "no-session" && <span className="won">{POST_SESSION_NO_MONEY}</span>}',

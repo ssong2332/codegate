@@ -254,13 +254,14 @@ export default function SessionEndPage() {
   useFitLines(headingRef, "end");
 
   // 제목 바로 아래(문장마다 한 줄) · 사실 목록 아래. AC-015 안심 · AC-042 정체 공개 문장은 어느 상태에서도 둘 중 하나에 있다.
+  // 지인이 보낸 훈련의 "합성한 목소리" 고지는 아는 사람의 목소리였을 수 있어 다음 단추보다 위에 둔다(시안은 아래).
   const lead: readonly string[] = challenge
-    ? [`${challenge.displayName}님이 준비한 훈련이었습니다.`, "실제 상황이 아니었습니다."]
+    ? [`${challenge.displayName}님이 준비한 훈련이었습니다.`, "실제 상황이 아니었습니다.", zeroTurn ? ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE]
     : zeroTurn
       ? ZERO_TURN_REASSURANCE
       : [EXIT_BOARD.line, POST_SESSION_AI_SOLO];
   const tail: readonly string[] = challenge
-    ? [EXIT_BOARD.line, zeroTurn ? ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE, POST_SESSION_SAFE]
+    ? [EXIT_BOARD.line, POST_SESSION_SAFE]
     : zeroTurn
       ? [EXIT_BOARD.line, POST_SESSION_SAFE]
       : [POST_SESSION_SAFE, POST_SESSION_ENCOURAGE];

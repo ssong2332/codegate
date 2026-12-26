@@ -24,7 +24,7 @@ test("[§129 D-160] 0턴 문면 — \"지금까지 대화한\" · \"훈련 중 �
   assert.ok(ZERO_TURN_REASSURANCE.join(" ").includes("상대는 실제 사기범이 아니라 AI 훈련 프로그램이었습니다."));
   assert.ok(ZERO_TURN_CHALLENGE_TAIL.includes("상대는 실제 사기범이 아니라 AI로 합성한 목소리였습니다."));
   // UX D-182 — 안심 문장은 모든 판이 같은 상수 하나를 쓴다(0턴 두 갈래 모두 뒤에 붙는다).
-  assert.match(END_PAGE, /ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE, POST_SESSION_SAFE\]\s*: zeroTurn\s*\? \[EXIT_BOARD\.line, POST_SESSION_SAFE\]/);
+  assert.match(END_PAGE, /\? \[EXIT_BOARD\.line, POST_SESSION_SAFE\]\s*: zeroTurn\s*\? \[EXIT_BOARD\.line, POST_SESSION_SAFE\]/);
 });
 
 test("[§129 D-160 배선] 종료 화면이 리포트 userTurnCount로 0턴을 가르고 · 2인 문면은 정체 공개 앞머리를 그대로 둔다", () => {
@@ -32,7 +32,7 @@ test("[§129 D-160 배선] 종료 화면이 리포트 userTurnCount로 0턴을 �
   assert.match(END_PAGE, /\{zeroTurn \? ZERO_TURN_DISPOSAL_STATUS : "훈련 중 사용된 음성·합성 파일은 폐기 절차가 시작되었습니다\."\}/);
   assert.match(
     END_PAGE,
-    /= challenge\s*\? \[`\$\{challenge\.displayName\}님이 준비한 훈련이었습니다\.`, "실제 상황이 아니었습니다\."\]\s*: zeroTurn\s*\? ZERO_TURN_REASSURANCE/,
+    /= challenge\s*\? \[`\$\{challenge\.displayName\}님이 준비한 훈련이었습니다\.`, "실제 상황이 아니었습니다\.", zeroTurn \? ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE\]\s*: zeroTurn\s*\? ZERO_TURN_REASSURANCE/,
     "0턴이어도 2인 앞머리가 먼저다",
   );
 });

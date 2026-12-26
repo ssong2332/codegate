@@ -116,7 +116,11 @@ test("[§133 · UX D-162] 자주 묻는 질문 5문항 — 순서 · 빈 답 0 �
   assert.equal(FAQ_LINK_EXPIRY_DAYS, CHALLENGE_LINK_EXPIRY_DAYS);
   assert.ok(photo.includes(`${CHALLENGE_RETENTION_DAYS}일`));
   assert.ok(FAQ_ITEMS[3].answer.join("\n").includes(`${CHALLENGE_LINK_EXPIRY_DAYS}일 뒤 만료`));
-  assert.match(read("src/app/scenarios/experience-select/page.tsx"), /title: "지인에게 보내기"/);
+  // 답이 시키는 단추 이름이 체험 선택 화면에 실제로 있다(문 팻말은 두 줄이라 줄바꿈을 걷고 견준다).
+  const sendDoor = codeOnly("src/app/scenarios/doorSteps.tsx").match(/k: "send",[^\n]*title: <>(.*?)<\/>/)?.[1].replace(/<br \/>/g, "");
+  assert.equal(sendDoor, "지인에게 보내기");
+  assert.ok(FAQ_ITEMS[3].answer.join("\n").includes(sendDoor));
+  assert.match(codeOnly("src/app/scenarios/experience-select/page.tsx"), /step=\{whoStep\(trainingType\)\}/);
   // UX D-162 — 머리줄 안(첫 화면 높이 0 추가 · 412×780 넘침 0 실측).
   assert.match(codeOnly("src/app/page.tsx"), /<header[^>]*>[\s\S]*<Link href="\/faq"[^>]*min-h-\[48px\][^>]*>\s*자주 묻는 질문\s*<\/Link>\s*<\/header>/);
 });

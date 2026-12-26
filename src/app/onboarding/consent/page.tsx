@@ -94,7 +94,7 @@ export default function ConsentPage() {
 
   return (
     <Drill className={`s-consent ${fromRing ? "from" : ""}`} themeColor="#F3F8F4">
-      {/* AC-012 사전 고지 — 상시 노출(닫기 불가). */}
+      {/* AC-012 사전 고지 — 닫기 불가(높이 720px 이하 휴대폰에서는 글과 함께 올라간다). */}
       <div className="drill-note" role="status">
         <p className="wrap">
           <b>모의 훈련입니다.</b> 지금 보시는 내용은 실제 상황이 아닙니다.
