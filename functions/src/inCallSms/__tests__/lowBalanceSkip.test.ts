@@ -80,7 +80,7 @@ test("[LB4 문면 · 배선] 지시 = 금액 0 · 대출 단계 · 문자 질의
   const index = src("inCallSms/index.ts");
   assert.ok(index.indexOf("lowBalanceSkipTarget(") > 0 && index.indexOf("lowBalanceSkipTarget(") < index.indexOf("const plan = planSmsBackstop("));
   assert.ok(index.includes('{ status: "nudge", nudgeInstruction: lowBalanceInstruction }'));
-  assert.ok(index.includes("loanSkip !== undefined ? LOW_BALANCE_LOAN_PIVOT_INSTRUCTION : LOW_BALANCE_GIVE_UP_INSTRUCTION"), "LB4 먼저 · 그다음 LB4′");
+  assert.ok(index.includes("loanSkip !== undefined ? withNextStep(LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, nativeStepAfter(session, \"transfer\")) : LOW_BALANCE_GIVE_UP_INSTRUCTION"), "LB4 먼저 · 그다음 LB4′");
   for (const rel of ["inCallSms/index.ts", "roleplay/index.ts", "scammerHangup/index.ts", "roleplay/chatDuringCall.ts"]) {
     assert.ok(src(rel).includes("skipped: session.lowBalanceSkip"), rel);
   }

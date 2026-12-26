@@ -917,6 +917,10 @@ export default function SessionCallPage() {
   });
   // §140 판정표 4 — 조용한 재연결 뒤 대화 맥락으로 다시 넣을 전사(지금까지 전부 · 세션 컴포넌트가 읽기만 한다).
   const readTranscriptForResume = useCallback(() => transcriptRef.current, []);
+  // 자체 음성 통화 — 마친 화면 뒤 할 일(서버 문장). 그 통화(레그)의 새 세션에만 다시 넣는다.
+  const nextStepRef = useRef<{ leg: number | undefined; memo: string } | null>(null);
+  const callLegIndexNow = realtime.credentials?.callLeg?.legIndex;
+  const readNextStepMemo = useCallback(() => (nextStepRef.current?.leg === callLegIndexNow ? nextStepRef.current?.memo : undefined), [callLegIndexNow]);
   const readOtpCompareCode = useCallback(() => otpCompareCodeFrom(inCallSmsForOtpRef.current), []);
   // 2026-12-06 P2(참가자 상황 반영 설계 D1 · `participantContext.ts`) — 통화 대사에서 읽은 참가자 사실(화면 메모리만 · 저장 0). 다음 통화 시작 요청에 실린다.
   const participantFactsRef = useRef<ParticipantFacts>({});
@@ -3072,6 +3076,7 @@ export default function SessionCallPage() {
     void recordInCallSmsEvent({ sessionId, smsId, event, ...(amountComparison ? { amountComparison } : {}), ...(shortfallUncoverable ? { shortfallUncoverable } : {}) })
       .then((res) => {
         if (callMode === "realtime" && res.contextInstruction) pushContextTurn(res.contextInstruction, "landingSubmitted");
+        if (res.nextStepMemo) nextStepRef.current = { leg: callLegIndexNow, memo: res.nextStepMemo };
       })
       .catch(() => {});
   };
@@ -3665,6 +3670,7 @@ export default function SessionCallPage() {
             finalizeTranscriptRef={realtime.finalizeTranscriptRef}
             onSmsDelivered={handleSmsDelivered}
             readTranscript={readTranscriptForResume}
+            readNextStepMemo={readNextStepMemo}
             readOtpCompareCode={readOtpCompareCode}
             participantContext={participantContext}
             onOtpPending={onOtpPending}

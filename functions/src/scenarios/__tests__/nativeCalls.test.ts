@@ -7,11 +7,18 @@ import { genuineLegOf } from "../../scenarios/flowVariants";
 import { buildLiveToolDeclarations } from "../../realtime/liveTools";
 import { findFlowVariant } from "../flowVariants";
 import { IN_CALL_SMS } from "../inCallSms";
+import { CASH_RESERVED_INSTRUCTION, GOLD_PURCHASED_INSTRUCTION } from "../mockScreens";
+import { LANDING_SUBMITTED_SHORT_INSTRUCTION, LOAN_APPLY_SUBMITTED_INSTRUCTION } from "../../inCallSms/confirmResult";
+import { nativeStepAfter, withNextStep } from "../../inCallSms/nativeNextStep";
+import type { SessionDoc } from "../../shared/types";
 import { NATIVE_CALLS } from "../native";
 import { characterTakesCall } from "../characters";
 import { SC_K7P2_INSTITUTION_CALLS } from "../characters/sc-k7p2.institution.native";
+import type { NativeBotCall } from "../characters/types";
 import { findScammerCharacter, pickSessionCharacters, scammerBehaviorWire, sessionCharacterAt } from "../scammerCharacters";
 
+/** 통화 중 이 봇이 받는 글 전부 — 지시문 + 화면을 마친 뒤 앱이 알려 주는 할 일. */
+const allText = (call: NativeBotCall): string => [call.instruction, ...Object.values(call.after ?? {})].join("\n");
 const CALLS = Object.entries({ ...NATIVE_CALLS, ...SC_K7P2_INSTITUTION_CALLS }).map(([key, call]) => {
   const [variantId, leg] = key.split("#");
   return { key, call, legIndex: Number(leg), variant: findFlowVariant(variantId)! };
@@ -50,8 +57,8 @@ test("[NC3 앱이 부르는 이름] 통화 중 앱 지시가 쓰는 문자 · �
 
 test("[NC4 글] 따옴표 예문 · 긴 숫자 · 빈칸 · 앱 알림(모델이 입 밖에 냈다 — 2026-12-26 실통화 5곳) 0 · 길이 상한", () => {
   for (const { key, call } of CALLS) {
-    assert.ok(!/["“”‘’']|앱 알림/.test(call.instruction), `${key} 따옴표 · 앱 알림`);
-    assert.ok(!/\d{3,}|undefined|\$\{|○/.test(call.instruction), `${key} 숫자 · 빈칸`);
+    assert.ok(!/["“”‘’']|앱 알림/.test(allText(call)), `${key} 따옴표 · 앱 알림`);
+    assert.ok(!/\d{3,}|undefined|\$\{|○/.test(allText(call)), `${key} 숫자 · 빈칸`);
     assert.ok([...call.instruction].length <= 6500, `${key} ${[...call.instruction].length}자`);
   }
 });
@@ -119,4 +126,42 @@ test("[IB5 중급 법원 등기] 배정 대기 · 사건 조회 → 인증번호
   assert.deepEqual(v.sms.map((s) => [s.purpose, s.smsId]), [["link", "institution-case-link"], ["identity", "institution-otp"], ["transfer", "institution-safe-account"]]);
   const text = SC_K7P2_INSTITUTION_CALLS["fv-d6rg#0"]!.instruction;
   assert.match(text, /\n1\. [^\n]*법원 등기가 반송[^\n]*\n2\. [\s\S]*\n3\. [^\n]*사건 조회 문자를 보낸다[\s\S]*\n5\. [^\n]*인증번호 문자를 보내[\s\S]*\n7\. [^\n]*안전계좌 문자를 보내/);
+});
+
+test("[IB6 다음 할 일] 화면을 마친 뒤의 말은 지시문에 없고(실통화에서 미리 꺼내 되풀이했다), 앱이 그 화면을 기록할 때 붙는다", () => {
+  const later: Record<string, RegExp> = {
+    "fv-d6rg#0": /돌려준다/, "fv-c5fj#0": /대출|국고|생활비|확인 전화/, "fv-c5fj#2": /국고/, "fv-q7cn#0": /담당 직원/, "fv-g2ld#0": /담당 직원/,
+  };
+  for (const [key, words] of Object.entries(later)) {
+    const [variantId, leg] = key.split("#") as [string, string];
+    const call = SC_K7P2_INSTITUTION_CALLS[key]!;
+    const tools = JSON.stringify(buildLiveToolDeclarations("institutional-impersonation", findFlowVariant(variantId)!.level, variantId, { channel: undefined, relay: undefined, liveAvailable: true }, call));
+    assert.doesNotMatch(call.instruction + tools, words, `${key} 미리 앎`);
+    assert.match(call.instruction, /마지막 화면이 확인되면 그때 네게 주어진다/, `${key} ${leg}`);
+  }
+  // 출금 예약 · 금 구매 뒤는 공통 지시가 이미 전부 말한다.
+  for (const text of [CASH_RESERVED_INSTRUCTION, GOLD_PURCHASED_INSTRUCTION]) assert.match(text, /담당 직원이[\s\S]*통화 끝내기/);
+  assert.match(SC_K7P2_INSTITUTION_CALLS["fv-c5fj#0"]!.after!.transfer!, /국고[\s\S]*대출 안내 문자를 보내고/);
+  const step = SC_K7P2_INSTITUTION_CALLS["fv-c5fj#0"]!.after!.link!;
+  assert.ok(withNextStep(LOAN_APPLY_SUBMITTED_INSTRUCTION, step).endsWith(`이제부터의 다음 할 일은 이것이 전부다. ${step})`));
+  assert.match(withNextStep(LANDING_SUBMITTED_SHORT_INSTRUCTION, step), /더는 못 보낸다고 하면/);
+  assert.equal(withNextStep(LOAN_APPLY_SUBMITTED_INSTRUCTION, undefined), LOAN_APPLY_SUBMITTED_INSTRUCTION);
+});
+
+test("[IB7 켜진 통화만] 스위치가 켜진 수사관 통화의 그 화면에만 붙고, 꺼진 통화 · 보관 담당 통화 · 인증번호는 종전 그대로다", () => {
+  const before = process.env.LIVE_NATIVE_VOICE_TEST;
+  const session = (variantId: string, legIndex: number) => ({ scenarioId: "institutional-impersonation", flowVariantId: variantId, voiceSelectionSource: "generic", ...pick(variantId, true)!, relay: { legIndex } }) as unknown as SessionDoc;
+  try {
+    process.env.LIVE_NATIVE_VOICE_TEST = "";
+    assert.equal(nativeStepAfter(session("fv-c5fj", 0), "transfer"), undefined);
+    process.env.LIVE_NATIVE_VOICE_TEST = "ko-kr-csagent-8;ko-kr-techagent-7;fv-c5fj,fv-q7cn";
+    const calls = SC_K7P2_INSTITUTION_CALLS;
+    assert.equal(nativeStepAfter(session("fv-c5fj", 0), "transfer"), calls["fv-c5fj#0"]!.after!.transfer);
+    assert.equal(nativeStepAfter(session("fv-c5fj", 0), "link"), calls["fv-c5fj#0"]!.after!.link);
+    assert.equal(nativeStepAfter(session("fv-c5fj", 2), "transfer"), calls["fv-c5fj#2"]!.after!.transfer);
+    for (const [s, p] of [[session("fv-c5fj", 0), "identity"], [session("fv-c5fj", 1), "transfer"], [session("fv-q7cn", 1), "transfer"], [session("fv-d6rg", 0), "transfer"]] as const) assert.equal(nativeStepAfter(s, p), undefined);
+  } finally {
+    if (before === undefined) delete process.env.LIVE_NATIVE_VOICE_TEST;
+    else process.env.LIVE_NATIVE_VOICE_TEST = before;
+  }
 });

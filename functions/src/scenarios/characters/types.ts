@@ -40,4 +40,6 @@ export type RefusalLimits = { beforeSms: number; afterSms: number };
  * 자체 음성 통화용 — 지시문 전문 · `send_prepared_sms`의 transfer · link가 이 통화에서 실제로 보내는 문자 이름(부재 = 정본 도구 설명 그대로) ·
  * 끊는 횟수(부재 = 인물 `endAfterRefusals`와 판정표 C 그대로 · 있으면 판정표 L — `src/lib/realtime/stallRecovery.ts`).
  */
-export type NativeBotCall = { instruction: string; transferSms?: string; linkSms?: string; refusalLimits?: RefusalLimits };
+export type NativeBotCall = { instruction: string; transferSms?: string; linkSms?: string; refusalLimits?: RefusalLimits;
+  /** 이 문자의 화면을 마친 뒤에 할 일 — 지시문에 없고, 앱이 화면을 기록한 순간에만 알려 준다(`inCallSms/nativeNextStep.ts`). */
+  after?: { transfer?: string; link?: string } };

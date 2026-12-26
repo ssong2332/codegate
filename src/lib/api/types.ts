@@ -342,6 +342,8 @@ export type RecordInCallSmsEventResponse = {
    * 부재 = 넣을 것 없음(다른 이벤트 · 이미 기록됨). 폴백 경로는 쓰지 않는다.
    */
   contextInstruction?: string;
+  /** 자체 음성 통화만 — 이 화면 뒤에 할 일(위 문장에도 들어 있다). 연결이 다시 맺어지면 화면이 새 세션에 다시 넣는다. */
+  nextStepMemo?: string;
 };
 
 // --- recordMockScreenEvent (T84 · UX-023 kind=`app-install`/UF-012 · AC-072/AC-073) ---

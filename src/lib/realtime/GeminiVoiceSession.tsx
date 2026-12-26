@@ -258,6 +258,8 @@ export type GeminiVoiceSessionProps = {
    * 맥락으로 다시 넣는다. 부재 = 이 연결이 내보낸 전사만 쓴다.
    */
   readTranscript?: () => readonly SilentResumeTurn[];
+  /** 자체 음성 통화 — 이 통화에서 마지막으로 마친 화면 뒤에 할 일(서버 `nextStepMemo`). 새 세션을 열 때마다 다시 넣는다. 부재 = 없음. */
+  readNextStepMemo?: () => string | undefined;
   /** 2026-12-04 판정표 OV — 화면이 대조할 인증번호(마지막 도착 문자가 인증번호일 때만 · `otpVerdict.ts` `otpCompareCodeFrom`). 부재 = 대조 0(종전). */
   readOtpCompareCode?: () => string | undefined;
   /**
@@ -483,6 +485,7 @@ export default function GeminiVoiceSession({
   onCaption,
   finalizeTranscriptRef,
   readTranscript,
+  readNextStepMemo,
   readOtpCompareCode,
   participantContext,
   onOtpPending,
@@ -533,6 +536,7 @@ export default function GeminiVoiceSession({
     onTranscriptTurn,
     onCaption,
     readTranscript,
+    readNextStepMemo,
     readOtpCompareCode,
     participantContext,
     onOtpPending,
@@ -591,6 +595,7 @@ export default function GeminiVoiceSession({
       onTranscriptTurn,
       onCaption,
       readTranscript,
+      readNextStepMemo,
       readOtpCompareCode,
       participantContext,
       onOtpPending,
@@ -627,6 +632,7 @@ export default function GeminiVoiceSession({
     onTranscriptTurn,
     onCaption,
     readTranscript,
+    readNextStepMemo,
     readOtpCompareCode,
     participantContext,
     onOtpPending,
@@ -2882,6 +2888,7 @@ export default function GeminiVoiceSession({
               turns: resumeTurns,
               covered: { start: 0, end: 0 },
               droppedMidTurn,
+              nextStepMemo: handlersRef.current.readNextStepMemo?.(),
             });
             if (silentResume.context && session && !handlersRef.current.isHangupLatched()) {
               try {
@@ -3047,6 +3054,9 @@ export default function GeminiVoiceSession({
         // §82.4(T1) — 문자 · 확인 권유 안내는 이 함수로만 넣는다(맥락 주입 · 큐 밖).
         injectContextRef.current = injectContext;
         // PR-A2 리뷰 Minor 1 — 연결 전(또는 재마운트 공백)에 도착해 못 보낸 맥락 주입 슬롯을 지금 보낸다(전달되면 부모에 알려 비운다).
+        // 같은 통화를 새 세션으로 다시 이었으면(화면 복귀 · 끊었다 다시 연결) 마친 화면 뒤 할 일을 먼저 알려 준다 — 첫 연결에는 값이 없다.
+        const nextStepMemo = handlersRef.current.readNextStepMemo?.();
+        if (nextStepMemo) injectContext(nextStepMemo, "screenStatus");
         const pendingContext = pendingContextTurnRef.current;
         if (pendingContext && !handlersRef.current.isHangupLatched() && injectContext(pendingContext.text, pendingContext.delivery)) {
           pendingContextTurnRef.current = null;

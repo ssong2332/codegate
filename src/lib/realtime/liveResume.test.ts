@@ -175,6 +175,9 @@ test("[§140 판정표 4] S1 — 넣을 전사가 없으면 맥락 · 트리거 
   );
   // 전부 핸들 범위.
   assert.equal(buildSilentResumeContext({ turns: [T("user", "a"), T("scammer", "b")], covered: { start: 0, end: 2 }, droppedMidTurn: false }).context, null);
+  // 자체 음성 통화 — 마친 화면 뒤 할 일은 지시문에 없어 새 세션에 다시 알려 준다.
+  const resumed = buildSilentResumeContext({ turns: [T("user", "a")], covered: { start: 0, end: 0 }, droppedMidTurn: false, nextStepMemo: "(할 일)" });
+  assert.match(resumed.context ?? "", /상대: a\n\)\n\(할 일\)$/);
 });
 
 test("[§140 판정표 4] S2 · S4 — 실측 프로브 모양(0초 · 540초 암호)이 시간 순으로 모두 실리고 이어 말하기는 없다", () => {

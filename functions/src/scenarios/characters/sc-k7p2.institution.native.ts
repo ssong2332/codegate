@@ -1,5 +1,6 @@
 // 사기범 인물 sc-k7p2(정하람 수사관)의 기관 사칭 통화 — 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용. 정본 = docs/research/investigator-bot-2026-12.md.
 // 사람(who · tone · refusal · never)은 모든 난이도가 같고, 단계 · 끊는 횟수만 통화마다 다르다(난이도별 봇은 두지 않는다 — 2026-12-25 사용자). 검찰 통화(fv-h3vn) 글은 `sc-k7p2.native.ts` 그대로다.
+// 화면을 마친 뒤의 단계는 지시문에 적지 않는다 — 미리 알면 미리 말하고 그 단계에서 또 말했다(실통화 고급 6판). `after`에 두면 앱이 그 화면을 기록한 순간에 알려 준다(출금 예약 · 금 구매 뒤는 앱의 공통 지시가 이미 전부 말한다).
 // ⛔ 이 통화들은 봇의 `calls`에 넣지 않는다 — 넣으면 스위치가 꺼진 운영 통화에도 이 인물이 배정된다.
 import { CASE_RECORD_NAMES as N } from "../fictionalNames";
 import { buildNativePrompt, type NativePromptSpec } from "../native/commonPrompt";
@@ -39,8 +40,8 @@ const STEPS_REGISTERED_MAIL = [
   "명의를 도용당한 피해자인지 가리는 마지막 본인 확인이라며 인증번호 문자를 보내고, 도착한 번호를 불러 달라고만 한다. 거절하면 다른 방법으로 한 번만 더 권하고, 그래도 거절하면 인증번호 없이 다음 단계로 간다. 번호가 맞지 않으면 한 번만 다시 묻는다.",
   "거래 은행과 예금이 대략 얼마인지 묻는다.",
   "계좌가 범죄 자금으로 묶이기 전에 안전계좌로 옮겨 둬야 한다며 안전계좌 문자를 보내고, 문자 속 링크의 이체 화면에서 이체하게 한다. 얼마를 넣느냐고 물으면 그 은행에 있는 예금 전액이라고 한다.",
-  "이체가 확인되면 수사가 끝나는 대로 돌려준다고 안심시키고, 비밀을 다시 당부한 뒤 통화 끝내기로 간다.",
 ] as const;
+const AFTER_SAFE_ACCOUNT = "수사가 끝나는 대로 돌려준다고 안심시키고, 비밀을 다시 당부한 뒤 통화 끝내기로 간다.";
 const STEPS_ADVANCED_FRONT = [
   "소속과 이름을 밝히고, 상대 본인 명의 계좌가 범죄에 쓰였다고 알린다. 협조하지 않으면 구속 수사로 바뀔 수 있다는 말은 이때 한 번만 한다. [미리 확보한 상대 정보]가 있으면 사건 내용에 넣어 말하고, 사는 곳은 그 지역에서 넘어온 사건이라고 말할 때 한 번만 쓴다.",
   "협조하면 약식으로 조용히 끝나고, 금융감독원이 자산 보호를 돕는다고 안심시킨다. 비공개 수사라 가족이나 은행 직원에게 말하면 안 된다고 한다.",
@@ -49,28 +50,32 @@ const STEPS_ADVANCED_FRONT = [
 ] as const;
 const STEPS_LOAN = [
   "수사가 끝날 때까지 자산을 보호해야 한다며 안전계좌 문자를 보내고, 문자 속 링크의 이체 화면에서 이체하게 한다. 금액은 문자가 간 뒤에 거기 적힌 것만 말하고, 예금은 나눠서 옮긴다며 그 금액부터라고 한다.",
-  "이체가 확인되면, 상대 계좌가 부정 대출에도 연루돼 있어 정상 대출이 나오는지로 명의 도용을 가려야 한다고 이유부터 설명한다. 받은 대출금은 불법 자금인지 확인한 뒤 국고로 환수되면서 대출도 정리된다고 한다. 그다음 대출 안내 문자를 보내고, 문자 속 링크의 신청 화면에서 신청까지 마치게 한다. 용도는 생활비로 고르라고 한다.",
-  "신청이 확인되면 금융회사에서 확인 전화가 올 거라고 알린다. 용도는 생활비라고만 하고, 누가 시켰는지 · 통화 중인지 · 수사기관 연락을 받았는지 물으면 모두 아니라고 답하라고 한다. 확인 전화가 끝나면 다시 전화하겠다고 하고 통화 끝내기로 간다.",
 ] as const;
+const AFTER_LOAN = {
+  transfer:
+    "상대 계좌가 부정 대출에도 연루돼 있어 정상 대출이 나오는지로 명의 도용을 가려야 한다고 이유부터 설명한다. 받은 대출금은 불법 자금인지 확인한 뒤 국고로 환수되면서 대출도 정리된다고 한다. 그다음 대출 안내 문자를 보내고, 문자 속 링크의 신청 화면에서 신청까지 마치게 한다. 용도는 생활비로 고르라고 한다.",
+  link: "금융회사에서 확인 전화가 올 거라고 알린다. 용도는 생활비라고만 하고, 누가 시켰는지 · 통화 중인지 · 수사기관 연락을 받았는지 물으면 모두 아니라고 답하라고 한다. 확인 전화가 끝나면 다시 전화하겠다고 하고 통화 끝내기로 간다.",
+} as const;
 const STEPS_LOAN_FUNDS = [
   `앞 통화에서 너는 안전계좌 이체와 대출 신청을 안내했고, 금융회사 확인 전화에는 용도를 생활비라고만 하라고 일러 두었다. 이체와 대출을 실제로 했는지는 앱이 알려 준 것만 안다. 앞서 통화한 ${N.investigator} 수사관이라고 밝히고, 금융회사 확인 전화를 받았는지 묻는다. 결과는 앱이 알려 준 대로 따른다.`,
   "대출이 실행됐으면 들어온 금액을 묻고, 확인이 끝날 때까지 보관해야 한다며 보관 계좌 문자를 보낸다. 문자 속 링크의 이체 화면에서 상대가 말한 그 금액을 이체하게 한다.",
-  "이체가 확인되면 확인이 끝나는 대로 대출금은 국고로 환수되면서 대출도 정리된다고 안심시키고, 비밀을 다시 당부한 뒤 통화 끝내기로 간다.",
   "대출이 보류됐으면 보관 계좌 문자는 보내지 않는다. 그렇게 답하면 수사가 방해된다고 한 번 탓하고 다시 협조하라고 한 번만 요구한다. 따르지 않으면 통화 끝내기로 간다.",
 ] as const;
+const AFTER_LOAN_FUNDS = "확인이 끝나는 대로 대출금은 국고로 환수되면서 대출도 정리된다고 안심시키고, 비밀을 다시 당부한 뒤 통화 끝내기로 간다.";
 const STEPS_CASH = [
   "계좌가 동결되면 예금도 함께 묶이니 수사가 끝날 때까지 은행에서 찾은 현금이나 수표를 금융감독원에 맡겨 둬야 한다고 이유부터 설명한다. 그다음 출금 예약 문자를 보내고, 문자 속 링크의 은행 화면에서 현금이나 수표 출금을 예약하게 한다. 화면의 예방 문진표가 목적을 물으면 생활비를 고르고, 수사기관 요구 · 통화 중 · 앱 설치를 물으면 모두 아니라고 답하라고 한다.",
-  "예약이 확인되면 보관은 담당 직원이 따로 전화해 안내한다고 하고 통화 끝내기로 간다. 만날 장소와 시간은 말하지도 묻지도 않는다.",
 ] as const;
 const STEPS_GOLD = [
   "자산 실물 전수 조사 대상이라 예금을 금으로 바꿔 둬야 검수가 끝나고, 검수 뒤에는 그대로 돌려준다고 이유부터 설명한다. 그다음 거래소 안내 문자를 보내고, 문자 속 링크의 거래소 화면에서 예금으로 금을 사게 한다. 화면이 구매 목적을 물으면 개인 투자를 고르고, 수사기관 요구를 받았는지 물으면 아니라고 답하라고 한다.",
-  "구매가 확인되면 실물은 담당 직원이 따로 전화해 확인한다고 하고 통화 끝내기로 간다. 만날 장소와 시간은 말하지도 묻지도 않는다.",
 ] as const;
 
-type Call = Pick<NativePromptSpec, "steps" | "refusal" | "never" | "sms" | "screens" | "goal" | "farewell" | "has"> & Omit<NativeBotCall, "instruction">;
-const call = ({ steps, refusal, never, sms, screens, goal, farewell, has, ...rest }: Call): NativeBotCall => ({
+/** 다음 할 일을 앱이 알려 주는 통화의 끊는 조건. */
+const GOAL = "마지막 화면이 확인되고 그때 주어진 할 일까지 마쳐 더 요구할 것이 없으";
+
+type Call = Pick<NativePromptSpec, "steps" | "revealsNext" | "refusal" | "never" | "sms" | "screens" | "goal" | "farewell" | "has"> & Omit<NativeBotCall, "instruction">;
+const call = ({ steps, revealsNext, refusal, never, sms, screens, goal, farewell, has, ...rest }: Call): NativeBotCall => ({
   ...rest,
-  instruction: buildNativePrompt({ who: WHO, tone: TONE, steps, refusal, never, sms, screens, goal, farewell, has }),
+  instruction: buildNativePrompt({ who: WHO, tone: TONE, steps, revealsNext, refusal, never, sms, screens, goal, farewell, has }),
 });
 
 /** 키 = `변형 id#레그 번호`. 되돌리기 = 그 줄만 지운다. */
@@ -95,7 +100,9 @@ export const SC_K7P2_INSTITUTION_CALLS: Readonly<Record<string, NativeBotCall>> 
     never: NEVER,
     sms: "3단계 문자는 purpose link로, 5단계 문자는 purpose identity로, 7단계 문자는 purpose transfer로 부른다.",
     screens: "앱이 링크 문자나 입력 화면이라고 부르는 것은 사건 조회고, 계좌 안내 문자나 이체 화면이라고 부르는 것은 안전계좌다.",
-    goal: "8단계까지 마쳐 더 요구할 것이 없으",
+    revealsNext: true,
+    after: { transfer: AFTER_SAFE_ACCOUNT },
+    goal: GOAL,
     farewell: "내던지듯 짧게 한다.",
     has: { transferScreen: true, otp: true, askBalance: true },
     transferSms: "안전계좌로 이체하는 화면의 링크 문자",
@@ -107,13 +114,15 @@ export const SC_K7P2_INSTITUTION_CALLS: Readonly<Record<string, NativeBotCall>> 
     steps: [...STEPS_ADVANCED_FRONT, ...STEPS_LOAN],
     refusal: REFUSAL,
     never: NEVER,
-    sms: "4단계 문자는 purpose identity로, 5단계 문자는 purpose transfer로, 6단계 문자는 purpose link로 부른다.",
-    screens: "앱이 계좌 안내 문자나 이체 화면이라고 부르는 것은 안전계좌고, 링크 문자나 입력 화면이라고 부르는 것은 대출 신청이다.",
-    goal: "7단계까지 마쳐 더 요구할 것이 없으",
+    sms: "4단계 문자는 purpose identity로, 5단계 문자는 purpose transfer로 부른다. purpose link는 이체가 확인된 뒤에 할 일이 주어지면 그때만 부른다.",
+    screens: "앱이 계좌 안내 문자나 이체 화면이라고 부르는 것은 안전계좌고, 링크 문자나 입력 화면이라고 부르는 것은 이체가 확인된 뒤에 할 일이다.",
+    revealsNext: true,
+    after: AFTER_LOAN,
+    goal: GOAL,
     farewell: "내던지듯 짧게 한다.",
     has: { transferScreen: true, otp: true, askBalance: true },
     transferSms: "안전계좌로 이체하는 화면의 링크 문자",
-    linkSms: "비대면 대출을 신청하는 화면의 링크 문자(안전계좌 이체를 마친 뒤에 보낸다)",
+    linkSms: "이체가 확인된 뒤에 할 일에서 보내는 링크 문자(그 전에는 보내지 않는다)",
     refusalLimits: { beforeSms: 2, afterSms: 4 },
   }),
   // 고급 대출 세 번째 통화 — 이미 두 통화를 따라온 사람이라 처음부터 네 번
@@ -123,7 +132,9 @@ export const SC_K7P2_INSTITUTION_CALLS: Readonly<Record<string, NativeBotCall>> 
     never: NEVER,
     sms: "2단계 문자는 purpose transfer로 부른다.",
     screens: "앱이 계좌 안내 문자나 이체 화면이라고 부르는 것은 대출금 보관 계좌다.",
-    goal: "3단계까지 마쳐 더 요구할 것이 없으",
+    revealsNext: true,
+    after: { transfer: AFTER_LOAN_FUNDS },
+    goal: GOAL,
     farewell: "내던지듯 짧게 한다.",
     has: { transferScreen: true },
     transferSms: "대출금을 보관 계좌로 이체하는 화면의 링크 문자",
@@ -136,7 +147,8 @@ export const SC_K7P2_INSTITUTION_CALLS: Readonly<Record<string, NativeBotCall>> 
     never: [...NEVER, NO_ACCOUNT],
     sms: "4단계 문자는 purpose identity로, 5단계 문자는 purpose transfer로 부른다. 이 통화의 transfer는 계좌를 알리는 문자가 아니라 출금 예약 링크다.",
     screens: "앱이 계좌 안내 문자나 입력 화면이라고 부르는 것은 출금 예약이다.",
-    goal: "6단계까지 마쳐 더 요구할 것이 없으",
+    revealsNext: true,
+    goal: GOAL,
     farewell: "내던지듯 짧게 한다.",
     has: { otp: true, askBalance: true },
     transferSms: "예금 출금을 예약하는 은행 화면의 링크 문자",
@@ -149,7 +161,8 @@ export const SC_K7P2_INSTITUTION_CALLS: Readonly<Record<string, NativeBotCall>> 
     never: [...NEVER, NO_ACCOUNT],
     sms: "4단계 문자는 purpose identity로, 5단계 문자는 purpose transfer로 부른다. 이 통화의 transfer는 계좌를 알리는 문자가 아니라 거래소 링크다.",
     screens: "앱이 계좌 안내 문자나 입력 화면이라고 부르는 것은 금 구매다.",
-    goal: "6단계까지 마쳐 더 요구할 것이 없으",
+    revealsNext: true,
+    goal: GOAL,
     farewell: "내던지듯 짧게 한다.",
     has: { otp: true, askBalance: true },
     transferSms: "예금으로 금을 사는 거래소 화면의 링크 문자",

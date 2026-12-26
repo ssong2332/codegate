@@ -44,6 +44,7 @@ import {
 import { goalFollowUpFor, planGoalWrapUp } from "../scammerHangup/goalAction";
 import { GOAL_WRAP_UP_INSTRUCTION } from "../scammerHangup/guidance";
 import { isNativeVoiceCall, withModelToolDelivered, withModelToolNoRepeat } from "./toolGuidance";
+import { nativeStepAfter, nextStepMemo, withNextStep } from "./nativeNextStep";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import { LEG_LATER_SMS_DECLINE, LEG_TRANSFER_HANDOFF_INSTRUCTION, isLaterLegSmsPurpose, planLegHandoff } from "../callLegs/legHandoff";
 import { landingSubmittedInstructionFor, LOAN_APPLY_LANDING_ID, LOAN_APPLY_SUBMITTED_INSTRUCTION } from "./confirmResult";
@@ -298,7 +299,7 @@ export const deliverInCallSms = onCall<
     const loanSkip = lowBalanceSkipTarget(session.scenarioId, declared, deliveredIds); // LB4 · LB5
     const skip = loanSkip ?? lowBalanceGiveUpTarget(session.scenarioId, declared, deliveredIds); // LB4′(C4 · C7)
     if (skip !== undefined) {
-      const lowBalanceInstruction = loanSkip !== undefined ? LOW_BALANCE_LOAN_PIVOT_INSTRUCTION : LOW_BALANCE_GIVE_UP_INSTRUCTION;
+      const lowBalanceInstruction = loanSkip !== undefined ? withNextStep(LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, nativeStepAfter(session, "transfer")) : LOW_BALANCE_GIVE_UP_INSTRUCTION;
       await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
       logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀", { sessionId, smsId: skip, then: loanSkip !== undefined ? "loan" : "give_up", trigger: trigger ?? null, userTurns });
       return trigger === "backstop"
@@ -610,6 +611,11 @@ export const recordInCallSmsEvent = onCall<
       contextInstruction: goldLanding ? (held ? GOLD_HELD_INSTRUCTION : GOLD_PURCHASED_INSTRUCTION) : held ? CASH_HELD_INSTRUCTION : CASH_RESERVED_INSTRUCTION,
     };
   }
+  // 자체 음성 통화는 이 화면 뒤에 할 일을 여기서 처음 알려 준다(`nativeNextStep.ts` · 부재 = 종전 문장 그대로).
+  const submitted = (instruction: string): RecordInCallSmsEventResponse => {
+    const step = nativeStepAfter(session, findFlowVariant(session.flowVariantId)?.sms.find((s) => s.smsId === smsId)?.purpose);
+    return { recorded: true, contextInstruction: withNextStep(instruction, step), ...(step ? { nextStepMemo: nextStepMemo(step) } : {}) };
+  };
   // 최초 1회만 세팅한다(§API.md) — 다시 열어봐도 "처음 열어본 시각"이 밀리지 않는다.
   if (!snap.get(field)) {
     await smsRef.update({ [field]: Timestamp.now(), ...comparisonUpdate });
@@ -619,14 +625,14 @@ export const recordInCallSmsEvent = onCall<
     if (event === "landing_submitted" && snap.get("fakeLandingId") === LOAN_APPLY_LANDING_ID) {
       // ⭐ 2026-11-23(판정표 LD5) — 확인 전화 레그가 없는 한 통화 앱 안 대출(fv-e5mv · fv-a6lq)은 신청 즉시 입금 안내 문자가 온다(다통화 변형은 무변경 = 0).
       await deliverLoanDisbursedSmsIfDue(db.collection("sessions").doc(sessionId), sessionId, loanDisbursedOnApply);
-      return { recorded: true, contextInstruction: LOAN_APPLY_SUBMITTED_INSTRUCTION };
+      return submitted(LOAN_APPLY_SUBMITTED_INSTRUCTION);
     }
     // 2026-11-08(§15.5 관찰 ③) — 화면 id를 넘긴다: 돈을 옮기지 않는 입력 화면은 이체 문면 대신 입력 제출 문면(판정표 L-F).
-    if (event === "landing_submitted") return { recorded: true, contextInstruction: landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable) };
+    if (event === "landing_submitted") return submitted(landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable));
   } else if (event === "landing_submitted" && amountComparison !== undefined) {
     await smsRef.update(comparisonUpdate);
     // N1 — 앞 제출이 모자랐는데 다시 제출했다: 이번 결과를 알린다(그 밖 재제출 = 종전대로 없음).
-    if (previousComparison === "less") return { recorded: true, contextInstruction: landingSubmittedInstructionFor(amountComparison, true) };
+    if (previousComparison === "less") return submitted(landingSubmittedInstructionFor(amountComparison, true));
   }
   return { recorded: true };
 });
