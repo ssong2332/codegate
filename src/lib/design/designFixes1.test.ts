@@ -185,6 +185,8 @@ test("[DC8] 이름 하나 — 탭 제목 · 머리줄 · 공유 · 매니페스�
   const title = layout.match(/const SITE_TITLE = "([^"]+)";/)?.[1] ?? "";
   assert.ok(title.startsWith(SERVICE_NAME), title);
   assert.ok(!/백신|AI 금융사기/.test(title));
+  // "링크가 도착한 모습" 미리보기는 실제 공유 카드와 같은 글이어야 한다.
+  assert.ok(read("src/lib/challenge/inviteCopy.ts").includes(`title: "${title}"`));
   assert.ok(layout.includes(`siteName: "${SERVICE_NAME}"`));
   assert.ok(read("src/app/manifest.ts").includes(`name: "${SERVICE_NAME}"`));
   assert.ok(codeOnly("src/app/page.tsx").includes("{SERVICE_NAME}"));

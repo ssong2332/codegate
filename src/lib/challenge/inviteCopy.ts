@@ -27,6 +27,6 @@ export function blockedParts(message: string): { title: string; body: string | u
 
 /** 만들기 화면의 "링크가 도착한 모습" — 실제 공유 미리보기(`src/app/layout.tsx`의 SITE_TITLE · public/og-image.png의 글)와 같은 글이어야 한다. */
 export const INVITE_LINK_PREVIEW = {
-  image: "사기 전화, 미리 한 번 받아 보세요",
-  title: "금융사기 예방 훈련 — 안 당해본 사기는 못 막는다",
+  image: "사기 전화, 끊고 나오는 연습",
+  title: "금융사기 예방 훈련 — 설치 없이 해 보는 모의 전화와 문자",
 } as const;
