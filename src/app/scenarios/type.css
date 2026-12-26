@@ -44,9 +44,9 @@
   .o{height:auto}.run{transform-origin:50% 0}
   /* 휴대폰(doorScene.ts가 .flat을 붙인다) — 멈춘 화면과 저쪽 방은 판 한 장이다. 입체 자리(translateZ)를 없애고 앞뒤는 z-index로 세운다. 지나는 동안에는 누른 문만 .go로 다시 선다 */
   .flat{--m:.06}.far .flat{--m:.4}
-  .flat:not(.go),.flat:not(.go) .pair,.flat .door:not(.go),.flat .door:not(.go) .fr{transform-style:flat}
+  .flat:not(.lift),.flat:not(.lift) .pair,.flat .door:not(.lift),.flat .door:not(.lift) .fr{transform-style:flat}
   .flat{.bar,.head,.low,.dim{transform:none}.dim{z-index:1}.bar,.head,.low,.sign,small,.last{z-index:2}small{position:relative}.leaf{transition:none}}
-  .flat .door:not(.go){.fr{isolation:isolate}.leaf{translate:none;z-index:1}.glow{visibility:hidden}.gate,.leak,.spill,.sign,small,.last{transform:none}&.r :is(.gate,.leak){transform:scaleX(-1)}&:active .sign{transform:scale(.96)}}
+  .flat .door:not(.lift){.fr{isolation:isolate}.leaf{translate:none;z-index:1}.glow{visibility:hidden}.gate,.leak,.spill,.sign,small,.last{transform:none}&.r :is(.gate,.leak){transform:scaleX(-1)}&:active .sign{transform:scale(.96)}}
   .kinds{display:none}.low{display:flex;justify-content:center;gap:0 26px;flex-wrap:wrap;padding:4px var(--pad) max(12px,env(safe-area-inset-bottom))}
   @media(max-width:350px){.leaf .m{padding:7px 5px 8px 7px;letter-spacing:-.045em}.sign{padding-inline:10px}.sign::after{width:22px;height:16px;right:8px}}
   @media(max-height:700px) and (max-width:699px){.head .sub{font-size:16px;line-height:1.45}.pair{--pt:14px;padding-bottom:10px}.low{padding:0 var(--pad) 4px}.sign{min-height:64px;padding-block:7px 8px;margin-top:10px}.at-voice .pair{--used:350px!important}.at-who .pair{--used:335px!important}.at-voice .head .sub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}   /* 목소리 방식의 머리글은 문 아래 설명과 같은 말이라 낮은 화면에서는 낭독에만 남긴다 */

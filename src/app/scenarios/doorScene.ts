@@ -87,7 +87,7 @@ export function mountDoorScene(
 ) {
   const calm = matchMedia("(prefers-reduced-motion:reduce)");
   // 휴대폰은 화소가 촘촘해 입체로 세운 판마다 그래픽 메모리를 크게 쓴다 — 모자라면 판의 조각이 빠진 채 보인다.
-  // 그래서 멈춘 화면과 저쪽 방은 한 장으로 눕히고(.flat), 지나는 동안 그 문 하나만 세운다(.go). 들여다보기도 하지 않는다.
+  // 그래서 멈춘 화면과 저쪽 방은 한 장으로 눕히고(.flat), 지나는 동안 그 문 하나만 세운다(.lift). 들여다보기도 하지 않는다.
   const phone = matchMedia("(pointer:coarse)").matches;
   const make = (k: DoorKey) => {
     const nx = draw(k);
@@ -227,7 +227,7 @@ export function mountDoorScene(
     pk = null;
     for (const e of [...app.children, ...cam.children]) if (e !== cam && e !== cur) e.remove();
     app.classList.remove("fly");
-    all(cam, ".go").forEach((e) => e.classList.remove("go"));
+    all(cam, ".lift").forEach((e) => e.classList.remove("lift"));
     cur.classList.toggle("flat", phone);
     cur.removeAttribute("inert");
     cur.style.top = "";
@@ -272,7 +272,7 @@ export function mountDoorScene(
       fade.onfinish = end;
       return;
     }
-    if (phone) [cur, d].forEach((e) => e.classList.add("go"));
+    if (phone) [cur, d].forEach((e) => e.classList.add("lift"));
     const ang = turned(d), lit0 = +getComputedStyle(d.querySelector(".leak.lit")!).opacity, glow0 = +getComputedStyle(d.querySelector(".glow")!).opacity;
     const was = pk?.nx === nx ? pk : null, eye0 = was?.eye ? `${was.eye.x}px ${was.eye.y}px` : "";
     clear();
