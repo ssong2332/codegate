@@ -44,7 +44,7 @@
      화면 모양은 읽는 순서로는 고지 뒤지만(UX-014), 눈으로는 돌아가는 전화 바로 아래에 둔다 */
   .slow{min-height:3.1em}
   .r .bar button{min-height:48px;display:inline-flex;align-items:center;gap:9px;padding:0 17px;border-radius:var(--r);background:var(--lamp);color:var(--ink);font-weight:800;font-size:18px;letter-spacing:-.03em;text-decoration:none}.r .bar button::before{content:"";width:13px;height:13px;border-radius:3px;background:currentColor}
-  &.notice .p>.wrap:first-child{display:flex;flex-direction:column}&.notice .p>.wrap:first-child>*{order:1}&.notice .p .wrap>.skin{order:0;margin-top:0}
+  &.notice .p>.wrap:first-child{display:flex;flex-direction:column}&.notice .p>.wrap:first-child>*{order:1}&.notice .p .wrap>.skin{order:0;margin:0 0 14px}
   .skin{padding:0;border:0}.skin.shut{display:flex;align-items:center;gap:12px;min-height:48px;padding:3px 15px;border:2px solid var(--line);border-radius:var(--r)}.skin.shut p{flex:1;font-weight:700}.skin.shut i{position:relative;flex:none;width:17px;height:29px;border:2.5px solid currentColor;border-radius:6px}.skin.shut i.samsung{border-width:2px;border-radius:3px}.skin.shut i::before{content:"";position:absolute;left:50%;top:3px;width:5px;height:3px;margin-left:-2.5px;border-radius:9px;background:currentColor}
 }
 @keyframes s-breathe {
