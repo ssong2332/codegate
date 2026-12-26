@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_IDENTITY_TEXT, NATIVE_OTP_RETRY_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_IDENTITY_TEXT, NATIVE_OTP_RETRY_TEXT, NATIVE_RESTART_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { createSeamGate, type SeamMessage } from "./native/secondSpeech";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
@@ -2341,7 +2341,7 @@ export default function GeminiVoiceSession({
             scammerTextSinceBoundary = scammerBuffer !== "";
             if (!scammerBuffer) audioSinceBoundary = false;
             if (cut.retry) {
-              nativeRetry = NATIVE_RETRY_TEXT;
+              nativeRetry = cut.kept.trim() ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;
               flushTranscript();
             }
             console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_guard" reason:"${violation}" retry:${nativeRetry !== null}`);

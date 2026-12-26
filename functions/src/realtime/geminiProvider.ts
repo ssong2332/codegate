@@ -351,7 +351,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
           config: {
             responseModalities: [Modality.AUDIO],
             // ⭐ PR-B — 정당한 제3자 레그(대출 실행 확인 상담원)는 사기범 조립 대신 전용 프롬프트(`roleplay/genuineLegPrompt.ts`).
-            systemInstruction: genuineLeg ? buildGenuineLegPrompt(genuineLeg, input.fictionalBankName) : systemPrompt,
+            systemInstruction: genuineLeg ? buildGenuineLegPrompt(genuineLeg, input.fictionalBankName, nativeVoice !== null) : systemPrompt,
             speechConfig: {
               languageCode: "ko-KR",
               voiceConfig: {

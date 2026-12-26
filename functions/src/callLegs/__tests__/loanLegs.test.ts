@@ -23,7 +23,7 @@ import {
 import { buildLegLoanReviewContext, legVoiceSlot, planLegHangup, planLegStart, type RelayState } from "../legPlan";
 import { resolveDeclaredSms } from "../../inCallSms/smsGate";
 import { isLegScreenHoldPending } from "../../scammerHangup/goalAction";
-import { buildGenuineLegPrompt, LIVE_TOOL_REPORT_LOAN_REVIEW_NAME } from "../../roleplay/genuineLegPrompt";
+import { buildGenuineLegPrompt, GENUINE_LEG_NATIVE_RULE, LIVE_TOOL_REPORT_LOAN_REVIEW_NAME } from "../../roleplay/genuineLegPrompt";
 import { buildGenuineLegToolDeclarations, buildGenuineLegToolNames, LIVE_TOOL_END_CALL } from "../../realtime/liveTools";
 import { canRecordLoanReview, loanReviewUnreported, readRecordLoanReviewRequest } from "../loanReview";
 import { analyzeConversation, LOAN_CHECK_COACHED_TACTIC } from "../../report/analyzeConversation";
@@ -152,6 +152,8 @@ test("[B6] 상담원 프롬프트 · 도구 — 사기범 조립 0 · 가상 캐
   assert.equal(genuineLegOf("fv-c5fj", 2), undefined);
   assert.equal(genuineLegOf("fv-k3dn", 1), undefined);
   const prompt = buildGenuineLegPrompt(leg, "새솔은행");
+  // 새 목소리만 — 도구 이야기를 소리 내지 않는 줄이 끝에 붙고, 나머지는 옛 목소리와 같다(2026-12-26 실통화 19판).
+  assert.equal(buildGenuineLegPrompt(leg, "새솔은행", true), `${prompt}\n\n${GENUINE_LEG_NATIVE_RULE}`);
   assert.ok(!/○○캐피탈|OO캐피탈/.test(prompt), "자리표시 0");
   assert.ok(/[가-힣]+캐피탈 비대면 대출센터/.test(prompt));
   assert.ok(prompt.includes(LIVE_TOOL_REPORT_LOAN_REVIEW_NAME) && prompt.includes("end_call"));

@@ -204,11 +204,13 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
     const goal = armed.filter(goalAccepted);
     if (chunk && armed.length > 0 && (brokeUnsent || isSeam(reply, chunk) || (goal.length > 0 && isLineBreak(reply, chunk)))) {
-      const cut = brokeUnsent ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
+      // 상담원이 결과를 보고한 대답에서 결과를 아직 말하지 않았으면 둘째 말이 그 안내다(2026-12-26 실통화 — "입금 처리되었습니다"가 잘렸다).
+      const owesResult = armed.some((t) => t.tool === "report_loan_review") && !/입금|보류/.test(reply);
+      const cut = owesResult ? undefined : brokeUnsent ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
       log(`cause:"second_speech" tool:"${(cut ?? armed[armed.length - 1]).tool}" action:"${cut ? "cut" : "pass"}"${cut ? ` count:${++cuts}` : ""}`);
       // 통과시켜도 끊기로 한 대답은 끝까지 본다 — 두 번째 이음매에서 같은 당부를 되풀이했다(2026-12-26 실통화 2판).
       // 2026-12-26 실통화 8판 — 도착한 문자도 같다: "정상 확인되었습니다." 뒤를 통과시키자 그다음 이음매에서 문자 안내를 처음부터 다시 했다.
-      armed = cut ? [] : goal.length > 0 ? goal : armed.filter((t) => t.tool === "send_prepared_sms");
+      armed = cut ? [] : owesResult ? armed : goal.length > 0 ? goal : armed.filter((t) => t.tool === "send_prepared_sms");
       if (cut) {
         phase = "dropping";
         expecting = false;

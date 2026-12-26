@@ -288,3 +288,12 @@ test("[배선] 자체 음성 갈래는 표식 하나로만 — 늦춤 · 검사 
   assert.match(read("../../app/session/play/page.tsx"), /if \(!\(realtime\.credentials\?\.nativeVoice === true && isScreenInProgress\(\)\)\)/);
   assert.match(read("../../../functions/src/realtime/index.ts"), /nativeVoice: true as const/);
 });
+
+test("막은 대답이 한 마디도 안 들렸으면 '남은 말'이 아니라 처음부터 다시 답하게 한다(2026-12-26 실통화 19판)", () => {
+  const speech = createNativeSpeech();
+  speech.open("");
+  speech.text("(서버가 이체 완료를", 1);
+  assert.equal(speech.block(0.5, "", "markup", true).kept, "");
+  const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.ok(session.includes("nativeRetry = cut.kept.trim() ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;"));
+});
