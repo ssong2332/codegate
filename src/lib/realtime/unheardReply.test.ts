@@ -146,7 +146,7 @@ test("[§105.2.6 배선] 세션: 레벨 프레임마다 판정 · 막힘 조건 
   assert.ok(asrAt > src.indexOf("if (sc?.inputTranscription?.text) {"), "서버 인식 이벤트 배선이 없다");
 });
 
-test("[자체 음성] 답이 늦는 모델은 5초까지 기다린다 — 2.5초에 끼어들어 잘 들은 말에 '잘 안 들렸다'고 했다(2026-12-26 실통화 8번 모두)", () => {
+test("[자체 음성] 답이 늦는 모델은 12초까지 기다린다 — 먼저 끼어들어 잘 들은 말에 '잘 안 들렸다'고 했다(2026-12-26 실통화 9번 모두)", () => {
   const run = (quietMs: number) => {
     let s = feed(INITIAL_UNHEARD_REPLY_STATE, 0, 300, 30).state;
     let fired = 0;
