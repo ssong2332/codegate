@@ -329,7 +329,7 @@ export function secretKey(file, keyVar) {
 }
 
 function main() {
-  const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
+  const arg = (name, fallback) => { const i = process.argv.lastIndexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
   const outDir = arg("--out");
   if (!outDir) throw new Error("--out <스크래치 폴더> 필요(저장소 밖 — 전사가 남는다)");
   if (existsSync(path.join(outDir, "STOP-429"))) throw new Error("STOP-429가 있다 — 429 뒤에는 다시 돌리지 않는다");
