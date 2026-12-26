@@ -8,7 +8,8 @@ import obj3 from "@/assets/drill/obj3.webp";
 import obj4 from "@/assets/drill/obj4.webp";
 import obj5 from "@/assets/drill/obj5.webp";
 import obj6 from "@/assets/drill/obj6.webp";
-import { snd, sndStop } from "@/lib/drill/snd";
+import { AGAIN, DEPTH, ENTER, LEAVE, poseAt, roomScale, timeAt } from "@/lib/drill/doorPace";
+import { snd, sndOpen, sndStop } from "@/lib/drill/snd";
 
 export type DoorKey = "voice" | "messenger" | "self" | "send" | "clone" | "generic";
 
@@ -28,11 +29,11 @@ const FOOT = [0.0991, 0.1316, 0.1316, 0.1316, 0.0909, 0.087, 0.1058]; // 바닥�
 type Eye = { x: number; y: number };
 type Room = {
   win: HTMLElement | null; far: HTMLElement; nx: HTMLElement; d: HTMLElement; sy: number;
-  w: number; P: number; T: number; r: number; dx: number; dy: number; cx: number;
+  w: number; P: number; r: number; dx: number; dy: number; cx: number;
   run: HTMLElement; O: [HTMLElement, string, string][]; dm: HTMLElement | null; eye?: Eye; off?: number;
 };
 
-const seen = new Set<string>(); // 지나 본 문 — 두 번째부터는 빠르게(이 탭에서만)
+const seen = new Set<string>(); // 지나 본 문 — 두 번째부터는 조금 짧게(이 탭에서만)
 
 const all = <T extends HTMLElement = HTMLElement>(root: Element, s: string) => [...root.querySelectorAll<T>(s)];
 const div = (cls: string) => Object.assign(document.createElement("div"), { className: cls });
@@ -45,16 +46,6 @@ const off = (e: HTMLElement, top: HTMLElement): [number, number] => {
   }
   return [x, y];
 };
-// --pass와 같은 곡선(.55,0,.12,1): 망설이듯 떠나 문턱에서 가장 빠르고, 도착하며 가라앉는다
-const pass = (x: number) => {
-  let a = 0, b = 1;
-  for (let i = 0; i < 22; i++) {
-    const u = (a + b) / 2;
-    if (3 * (1 - u) ** 2 * u * 0.55 + 3 * (1 - u) * u * u * 0.12 + u ** 3 < x) a = u;
-    else b = u;
-  }
-  return 3 * (1 - a) * a * a + a ** 3;
-};
 const turned = (d: HTMLElement) => {
   const m = new DOMMatrix(getComputedStyle(d.querySelector(".leaf")!).transform);
   return (Math.abs(Math.atan2(-m.m13, m.m11)) * 180) / Math.PI;
@@ -63,14 +54,15 @@ const turned = (d: HTMLElement) => {
 /** 화면에 앉힌 뒤 한 번에 맞춘다: 휴대폰 안의 글 → 높이 → 벽에 뚫을 문 자리와 바닥선. 바닥선 y를 돌려준다. */
 export function holes(s: HTMLElement): number {
   const g = s.querySelector<HTMLElement>(".bg")!, pr = s.querySelector<HTMLElement>(".pair");
-  const mx = innerWidth * 0.6, my = innerHeight * 0.6;
+  // 화면의 높이는 svh로 잰다(.scr의 min-height) — innerHeight는 주소창이 접히면 커져서 구멍과 바닥선이 문짝에서 어긋난다
+  const vh = parseFloat(getComputedStyle(s).minHeight) || innerHeight, mx = innerWidth * 0.6, my = vh * 0.6;
   let fl = 0, p = "";
   if (pr) {
     pr.style.removeProperty("--w");
     s.classList.remove("tight");
     const f = () => s.querySelector<HTMLElement>(".fr")!.offsetWidth;
-    for (let i = 0; i < 3 && s.offsetHeight > innerHeight + 1 && innerWidth < 900; i++)
-      pr.style.setProperty("--w", Math.max(84, f() - (s.offsetHeight - innerHeight) / 2.29 - 0.5) + "px");
+    for (let i = 0; i < 3 && s.offsetHeight > vh + 1 && innerWidth < 900; i++)
+      pr.style.setProperty("--w", Math.max(84, f() - (s.offsetHeight - vh) / 2.29 - 0.5) + "px");
     const room = s.querySelector<HTMLElement>(".leaf")!.offsetWidth * 0.77;
     if (all(s, ".no .full,.m-no .full").some((e) => e.offsetWidth > room) || all(s, ".m .full").some((e) => e.offsetHeight > 104)) s.classList.add("tight");
   }
@@ -96,7 +88,7 @@ export function mountDoorScene(
   const calm = matchMedia("(prefers-reduced-motion:reduce)");
   const cam = app.querySelector<HTMLElement>(".cam")!, cur = cam.querySelector<HTMLElement>(":scope>.scr")!;
   const gone = new AbortController(), { signal } = gone;
-  let busy: Animation[] | null = null, pk: Room | null = null, stopSkip = () => {};
+  let busy: Animation[] | null = null, pk: Room | null = null, veil: HTMLElement | null = null, stopSkip = () => {}, finish = () => {}, wide = 0;
 
   const eye = () => (app.style.perspectiveOrigin = `50% ${scrollY + innerHeight / 2}px`);
 
@@ -119,7 +111,7 @@ export function mountDoorScene(
       win.style.background = cssVar(nx, "--w0");
       win.style.clipPath = `path("M${x + w * 0.17} ${h}h${w * 0.66}a${w * 0.17} ${w * 0.17} 0 0 1 ${w * 0.17} ${w * 0.17}v${w * 1.82}a${w * 0.17} ${w * 0.17} 0 0 1 ${-w * 0.17} ${w * 0.17}h${-w * 0.66}a${w * 0.17} ${w * 0.17} 0 0 1 ${-w * 0.17} ${-w * 0.17}v${-w * 1.82}a${w * 0.17} ${w * 0.17} 0 0 1 ${w * 0.17} ${-w * 0.17}Z")`;
     }
-    const T = P * 1.6, r = d.classList.contains("r") ? -1 : 1, O: Room["O"] = [];
+    const T = P * DEPTH, r = d.classList.contains("r") ? -1 : 1, O: Room["O"] = [];
     nx.style.cssText = `left:${-dx}px;width:${vw}px;top:${-dy}px;transform:translateZ(${-T}px)`;
     // 방바닥 — 이쪽 바닥선에서 저쪽 바닥선까지. 문으로 들어온 빛이 가까운 데만 비춘다
     const fy = fn - dy - fc, L = Math.hypot(T, fy), run = div("run"), W = vw * 3;
@@ -143,7 +135,7 @@ export function mountDoorScene(
     }
     const dm = nx.querySelector<HTMLElement>(".dim");
     if (dm) dm.style.opacity = String((nx.classList.contains("night") ? [0.72, 0.4] : nx.classList.contains("cool") ? [0.42, 0.2] : [0, 0.8])[+look]);
-    return { win, far, nx, d, sy, w, P, T, r, dx, dy, cx, run, O, dm };
+    return { win, far, nx, d, sy, w, P, r, dx, dy, cx, run, O, dm };
   }
 
   // 들여다보기. 눈(원근의 중심)이 마우스를 따라 조금씩 움직인다 — 벽은 그대로인데 방 안의 가까운 것과 먼 것이 다르게 움직인다.
@@ -217,6 +209,8 @@ export function mountDoorScene(
   function settle() {
     busy?.forEach((a) => a.cancel());
     busy = null;
+    veil?.remove();
+    veil = null;
     stopSkip();
     cancelAnimationFrame(raf);
     clear();
@@ -232,20 +226,29 @@ export function mountDoorScene(
     eye();
   }
 
-  // 문 하나를 지난다. d = 그 문, nx = 문 안의 화면. back이면 같은 길을 거꾸로
-  function fly(d: HTMLElement, nx: HTMLElement, back: boolean, done: () => void) {
-    const sy = back ? 0 : scrollY, k = d.dataset.k as DoorKey, quick = back || seen.has(k);
+  // 문 하나를 지난다. d = 그 문, nx = 문 안의 화면. back이면 그 화면에서 물러나 문 밖에 서고 문이 닫힌다. 박자는 doorPace.ts
+  function fly(d: HTMLElement, nx: HTMLElement, back: boolean, done: () => void, still?: (() => HTMLElement) | null) {
+    const sy = back ? 0 : scrollY, k = d.dataset.k as DoorKey, pace = back ? LEAVE : seen.has(k) ? AGAIN : ENTER, { D } = pace;
     seen.add(k);
     const end = () => {
       if (!busy) return;
       settle();
       done();
     };
-    const skip = (e: Event) => {
+    finish = end;
+    wide = innerWidth;
+    const eat = (e: Event) => {
       e.preventDefault();
       e.stopPropagation();
+    };
+    const skip = (e: Event) => {
+      eat(e);
       sndStop();
       end();
+      if (e.type !== "pointerdown") return;
+      // 건너뛴 그 손가락이 떨어지며 누름이 되어, 이제 드러난 문이나 단추를 누르지 않게
+      addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", eat, true), 400);
     };
     app.classList.add("fly");
     cur.setAttribute("inert", "");
@@ -272,59 +275,56 @@ export function mountDoorScene(
     }
     cur.style.top = -sy + "px";
     scrollTo(0, 0);
-    const { w, P, T, r, dx, dy, run, O, dm } = was ?? room(d, nx, sy), D = 1200, A: Animation[] = [];
+    const { w, P, r, dx, dy, run, O, dm } = was ?? room(d, nx, sy), A: Animation[] = [];
     app.style.background = cssVar(nx, "--w0");
     const a = (e: Element, kf: Keyframe[], o: KeyframeAnimationOptions) => {
       const q = e.animate(kf, { fill: "both", ...o });
       q.pause();
       A.push(q);
     };
-    const Q = (s: string) => d.querySelector(s)!;
+    const Q = (s: string) => d.querySelector(s)!, ms = (t: number) => (t * pace.leaf[1]) / 480; // 문이 열리는 동안의 작은 것들은 문의 속도에 맞춘다
+    const N = Math.round(D / 20), pose = Array.from({ length: N + 1 }, (_, i) => poseAt(pace, (i * D) / N, ang));
+    const play = (e: Element, f: (p: (typeof pose)[number]) => Keyframe) => a(e, pose.map(f), { duration: D });
+    const center = `50% ${innerHeight / 2}px`;
     if (was) {
-      a(app, [{ perspectiveOrigin: eye0 }, { perspectiveOrigin: "50% 50%" }], { duration: 420, easing: "ease-in-out" });
-      O.forEach(([i, p, q]) => a(i, [{ transform: p }, { transform: q }], { duration: 380, easing: "cubic-bezier(.3,0,.2,1)" }));
+      a(app, [{ perspectiveOrigin: eye0 }, { perspectiveOrigin: center }], { duration: ms(420), easing: "ease-in-out" });
+      O.forEach(([i, p, q]) => a(i, [{ transform: p }, { transform: q }], { duration: ms(380), easing: "cubic-bezier(.3,0,.2,1)" }));
       for (const e of all(nx, ".bar,.head,.sign,small,.low,.gate,.leaf,.glow"))
-        a(e, [{ opacity: 0 }, { opacity: 1 }], e.className === "glow" ? { delay: 360, duration: 1 } : { delay: 120, duration: 240 });
-    } else O.forEach(([i]) => a(i, [{ opacity: 0 }, { opacity: 1 }], { delay: 60, duration: 160 }));
-    app.style.perspectiveOrigin = "50% 50%";
-    a(run, [{ opacity: 1 }, { opacity: 0 }], { delay: 640, duration: 260, easing: "ease-in-out" }); // 도착 직전에 녹아 저쪽 방의 바닥과 단추가 드러난다
+        a(e, [{ opacity: 0 }, { opacity: 1 }], e.className === "glow" ? { delay: ms(360), duration: 1 } : { delay: ms(120), duration: ms(240) });
+    } else if (!back) O.forEach(([i]) => a(i, [{ opacity: 0 }, { opacity: 1 }], { delay: 60, duration: 160 }));
+    app.style.perspectiveOrigin = center;
 
-    // 시점: 살짝 물러났다가(0~210) 들어간다. 옆으로 맞추는 것은 문을 지나기 전에 끝난다
-    const N = 40;
-    const zt = (t: number) => {
-      if (t < 160) return -P * 0.05 * Math.sin(((t / 160) * Math.PI) / 2);
-      const s = (t - 160) / (D - 190);
-      return s >= 1 ? T : -P * 0.05 + (T + P * 0.05) * pass(s);
-    };
-    const xt = (t: number) => {
-      const s = Math.min(1, Math.max(0, (t - 150) / 420));
-      return s * s * (3 - 2 * s);
-    };
-    a(cam, Array.from({ length: N + 1 }, (_, i) => ({ transform: `translate3d(${dx * xt((D * i) / N)}px,${dy * xt((D * i) / N)}px,${zt((D * i) / N)}px)` })), { duration: D });
-    let tv = 0;
-    while (zt(tv) < P * 0.985) tv += 4;
-    a(cur, [{ visibility: "visible" }, { visibility: "hidden" }], { delay: tv, duration: 1, easing: "step-end" }); // 벽이 시점 뒤로 완전히 넘어간 다음에만 지운다 — 바쁜 기기에서는 이 줄이 시점보다 조금 앞서 돈다
-    const R = (g: number) => `rotateY(${r * Math.max(0, g)}deg)`, gz = `translateZ(${-w * 1.15}px) scale(1.5)`;
-    a(Q(".leaf"), [{ transform: R(ang), translate: "0 0 0" }, { transform: R(124), translate: "0 0 0" }], { duration: 480, easing: "cubic-bezier(.45,0,.25,1)" }); // 누르자마자 밀린다. 옆날과 겹치는 순간 문틀 뒤로 숨어 뒷면이 보이지 않는다
-    a(Q(".glow"), [{ transform: gz, opacity: glow0 }, { transform: gz, opacity: 0 }], { delay: 60, duration: 260, easing: "ease-out" });
-    a(Q(".leak.lit"), [{ opacity: lit0 }, { opacity: 1 }], { delay: 50, duration: 300, easing: "ease-out" });
-    a(Q(".spill"), [{ opacity: 0 }, { opacity: 0.55, offset: 0.45 }, { opacity: 0 }], { delay: 50, duration: 420 });
+    play(cam, (p) => ({ transform: `translate3d(${dx * p.x}px,${dy * p.x}px,${p.z * P}px)` }));
+    // 옆날과 겹치는 순간 문틀 뒤로 숨어 뒷면이 보이지 않는다. 다 닫히면 멈춘 모습(type.css)처럼 문틀 앞으로 한 번에 나온다 — 서서히 옮기면 비스듬한 문짝이 문틀 면에 잘려 보인다
+    play(Q(".leaf"), (p) => ({ transform: `rotateY(${r * p.turn}deg)`, translate: `0 0 ${back && !p.turn ? 1.2 : 0}px`, easing: back && p.turn < 0.1 ? "step-end" : "linear" }));
+    play(run, (p) => ({ opacity: p.floor })); // 저쪽 화면 앞에서는 녹아 그 방의 바닥과 단추가 드러난다
     if (dm) {
-      a(dm, [{ opacity: dm.style.opacity }, { opacity: 0 }], { delay: 420, duration: 520, easing: "ease-in-out" });
+      const dark = +dm.style.opacity;
+      play(dm, (p) => ({ opacity: dark * p.dim }));
       dm.style.opacity = "";
     }
-    busy = A;
-    const rate = quick ? 2.2 : 1;
-    // 거꾸로 나올 때의 소리는 뒤로 단추를 누른 앞 화면(Drill)이 이미 냈다
-    if (!back) {
+    const gz = `translateZ(${-w * 1.15}px) scale(1.5)`;
+    a(Q(".glow"), [{ transform: gz, opacity: back ? 0 : glow0 }, { transform: gz, opacity: 0 }], { delay: ms(60), duration: ms(260), easing: "ease-out" });
+    if (back) {
+      // 떠난 화면의 진짜 모습(목록의 줄 · 스크롤한 자리)이 문 안의 복제본으로 이어지게 잠깐 겹쳐 녹인다. 저쪽 방과 똑같이 작아져 글자가 두 겹으로 보이지 않는다
+      veil = still?.() ?? null;
+      if (veil) {
+        veil.style.transformOrigin = center;
+        a(veil, pose.map((p, i) => ({ opacity: Math.max(0, 1 - (i * D) / N / 120), transform: `scale(${roomScale(p.z)})` })), { duration: D });
+      }
+      play(Q(".leak.lit"), (p) => ({ opacity: p.leak }));
+      const words = [...all(cur, ".bar,.head,.sign,small,.low,.last"), ...all(cur, ".door").flatMap((o) => (o === d ? [] : all(o, ".leaf>*")))];
+      for (const e of words) play(e, (p) => ({ opacity: p.words }));
+    } else {
+      a(Q(".leak.lit"), [{ opacity: lit0 }, { opacity: 1 }], { duration: ms(260), easing: "ease-out" });
+      a(Q(".spill"), [{ opacity: 0 }, { opacity: 0.55, offset: 0.45 }, { opacity: 0 }], { delay: ms(50), duration: ms(420) });
+      a(cur, [{ visibility: "visible" }, { visibility: "hidden" }], { delay: timeAt(pace, 0.985), duration: 1, easing: "step-end" }); // 벽이 시점 뒤로 완전히 넘어간 다음에만 지운다 — 바쁜 기기에서는 이 줄이 시점보다 조금 앞서 돈다
+      // 뒤로 나올 때의 소리는 뒤로 단추를 누른 앞 화면(Drill)이 이미 냈다. pass는 시작하고 0.46초쯤이 가장 커서, 그 순간이 문턱에 오게 앞당긴다
       snd("door");
-      snd("pass", { at: 430 / rate });
+      snd("pass", { at: timeAt(pace, 1) - 460 });
     }
-    for (const q of A) {
-      q.playbackRate = back ? -rate : rate;
-      if (back) q.currentTime = D;
-      q.play();
-    }
+    busy = A;
+    for (const q of A) q.play();
     addEventListener("pointerdown", skip, true);
     addEventListener("keydown", skip, true);
     stopSkip = () => {
@@ -359,7 +359,8 @@ export function mountDoorScene(
     on("blur", () => unpeek());
   }
   addEventListener("resize", () => {
-    if (busy) return;
+    // 장면 도중 높이가 바뀌면(주소창 · 나눈 화면) 벽의 구멍만 문짝에 다시 맞추고 계속한다. 폭이 바뀌면(돌림) 바로 끝낸다
+    if (busy) return innerWidth === wide ? all(cam, ".scr").forEach(holes) : finish();
     unpeek(true);
     holes(cur);
     eye();
@@ -377,13 +378,14 @@ export function mountDoorScene(
   // 문 앞에 섰을 때 두 문 안의 물건을 미리 받는다(다음 화면의 그림은 React가 숨겨 그린 방이 받는다)
   const warm = window.setTimeout(() => {
     new Set(all(cur, ".door").flatMap((d) => OBJ[d.dataset.k as DoorKey].map(([n]) => OBJ_SRC[n]))).forEach((src) => (new Image().src = src));
+    sndOpen();
   }, 60);
 
   return {
-    /** 들어갔던 문으로 거꾸로 나온다. */
-    back(k: DoorKey, done: () => void) {
+    /** 들어갔던 문으로 나온다. */
+    back(k: DoorKey, still: (() => HTMLElement) | null, done: () => void) {
       const d = cur.querySelector<HTMLElement>(`[data-k="${k}"]`);
-      if (d) fly(d, make(k), true, done);
+      if (d) fly(d, make(k), true, done, still);
       else done();
     },
     stop() {
