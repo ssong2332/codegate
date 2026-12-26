@@ -229,7 +229,7 @@
 
   /* 상태 — 불러오는 중 · 빈 화면 · 오류 */
   .state{display:grid;justify-items:center;align-content:center;gap:12px;min-height:300px;padding:36px var(--pad);text-align:center}.state svg{height:112px;width:auto}
-  .state p{color:var(--sub);max-width:22em}.state .txt{margin-top:2px}
+  .state .go{width:100%;max-width:420px}.state p{color:var(--sub);max-width:22em}.state .txt{margin-top:2px}
   .wait{display:flex;gap:9px;height:26px;align-items:center}.wait i{width:18px;height:22px;background:var(--green);clip-path:polygon(0 0,45% 0,100% 50%,45% 100%,0 100%,55% 50%);opacity:.25;animation:drill-lead 1.2s infinite}.wait i:nth-child(2){animation-delay:.2s}.wait i:nth-child(3){animation-delay:.4s}
   @media(prefers-reduced-motion:reduce){.wait i{animation:none;opacity:1}}   /* 멈춰 있어도 '가는 길' 화살로 읽힌다 */
 }
