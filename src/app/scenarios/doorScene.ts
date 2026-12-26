@@ -55,7 +55,7 @@ const turned = (d: HTMLElement) => {
 export function holes(s: HTMLElement): number {
   const g = s.querySelector<HTMLElement>(".bg")!, pr = s.querySelector<HTMLElement>(".pair");
   // 화면의 높이는 svh로 잰다(.scr의 min-height) — innerHeight는 주소창이 접히면 커져서 구멍과 바닥선이 문짝에서 어긋난다
-  const vh = parseFloat(getComputedStyle(s).minHeight) || innerHeight, mx = innerWidth * 0.6, my = vh * 0.6;
+  const vh = parseFloat(getComputedStyle(s).minHeight) || innerHeight, m = +cssVar(s, "--m"), mx = innerWidth * m, my = vh * m;
   let fl = 0, p = "";
   if (pr) {
     pr.style.removeProperty("--w");
@@ -83,9 +83,17 @@ export function holes(s: HTMLElement): number {
  */
 export function mountDoorScene(
   app: HTMLElement,
-  { make, enter, arrive }: { make: (k: DoorKey) => HTMLElement; enter: (k: DoorKey) => void; arrive: (still: HTMLElement) => void },
+  { make: draw, enter, arrive }: { make: (k: DoorKey) => HTMLElement; enter: (k: DoorKey) => void; arrive: (still: HTMLElement) => void },
 ) {
   const calm = matchMedia("(prefers-reduced-motion:reduce)");
+  // 휴대폰은 화소가 촘촘해 입체로 세운 판마다 그래픽 메모리를 크게 쓴다 — 모자라면 판의 조각이 빠진 채 보인다.
+  // 그래서 멈춘 화면과 저쪽 방은 한 장으로 눕히고(.flat), 지나는 동안 그 문 하나만 세운다(.go). 들여다보기도 하지 않는다.
+  const phone = matchMedia("(pointer:coarse)").matches;
+  const make = (k: DoorKey) => {
+    const nx = draw(k);
+    nx.classList.toggle("flat", phone);
+    return nx;
+  };
   const cam = app.querySelector<HTMLElement>(".cam")!, cur = cam.querySelector<HTMLElement>(":scope>.scr")!;
   const gone = new AbortController(), { signal } = gone;
   let busy: Animation[] | null = null, pk: Room | null = null, veil: HTMLElement | null = null, stopSkip = () => {}, finish = () => {}, wide = 0;
@@ -114,7 +122,7 @@ export function mountDoorScene(
     const T = P * DEPTH, r = d.classList.contains("r") ? -1 : 1, O: Room["O"] = [];
     nx.style.cssText = `left:${-dx}px;width:${vw}px;top:${-dy}px;transform:translateZ(${-T}px)`;
     // 방바닥 — 이쪽 바닥선에서 저쪽 바닥선까지. 문으로 들어온 빛이 가까운 데만 비춘다
-    const fy = fn - dy - fc, L = Math.hypot(T, fy), run = div("run"), W = vw * 3;
+    const fy = fn - dy - fc, L = Math.hypot(T, fy), run = div("run"), W = vw * (phone ? 1.8 : 3);
     const lit = nx.classList.contains("list") ? "#fff" : cssVar(cur, cur.classList.contains("night") ? "--leak" : "--f1") || "#E9F0EB";
     run.style.cssText = `left:${cx - W / 2}px;top:${fc}px;width:${W}px;height:${L}px;transform:rotateX(${(-Math.atan2(T, fy) * 180) / Math.PI}deg);background:radial-gradient(${w * 1.1}px ${L * 0.42}px at 50% 0,${lit},#fff0),linear-gradient(${cssVar(nx, "--f1")},${cssVar(nx, "--f0") || "#fff"})`;
     far.append(run);
@@ -171,7 +179,7 @@ export function mountDoorScene(
     lookTo(x, y, pk);
   }
   function peek(d: HTMLElement, e?: PointerEvent) {
-    if (busy || calm.matches || pk?.d === d) return;
+    if (busy || phone || calm.matches || pk?.d === d) return;
     unpeek();
     let rm = shut.get(d);
     if (rm) {
@@ -219,6 +227,8 @@ export function mountDoorScene(
     pk = null;
     for (const e of [...app.children, ...cam.children]) if (e !== cam && e !== cur) e.remove();
     app.classList.remove("fly");
+    all(cam, ".go").forEach((e) => e.classList.remove("go"));
+    cur.classList.toggle("flat", phone);
     cur.removeAttribute("inert");
     cur.style.top = "";
     app.style.background = cssVar(cur, "--w0");
@@ -262,6 +272,7 @@ export function mountDoorScene(
       fade.onfinish = end;
       return;
     }
+    if (phone) [cur, d].forEach((e) => e.classList.add("go"));
     const ang = turned(d), lit0 = +getComputedStyle(d.querySelector(".leak.lit")!).opacity, glow0 = +getComputedStyle(d.querySelector(".glow")!).opacity;
     const was = pk?.nx === nx ? pk : null, eye0 = was?.eye ? `${was.eye.x}px ${was.eye.y}px` : "";
     clear();
@@ -310,7 +321,9 @@ export function mountDoorScene(
       veil = still?.() ?? null;
       if (veil) {
         veil.style.transformOrigin = center;
-        a(veil, pose.map((p, i) => ({ opacity: Math.max(0, 1 - (i * D) / N / 120), transform: `scale(${roomScale(p.z)})` })), { duration: D });
+        const n = Math.round((120 * N) / D);
+        a(veil, pose.slice(0, n + 1).map((p, i) => ({ opacity: 1 - i / n, transform: `scale(${roomScale(p.z)})` })), { duration: (n * D) / N });
+        A.at(-1)!.onfinish = () => veil?.remove(); // 다 녹은 판을 끝까지 들고 있지 않는다
       }
       play(Q(".leak.lit"), (p) => ({ opacity: p.leak }));
       const words = [...all(cur, ".bar,.head,.sign,small,.low,.last"), ...all(cur, ".door").flatMap((o) => (o === d ? [] : all(o, ".leaf>*")))];
