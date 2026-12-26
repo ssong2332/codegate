@@ -1846,6 +1846,7 @@ export default function GeminiVoiceSession({
         agentSpeakingRef.current = false;
         turnInProgress = false;
         handlersRef.current.onSpeakingChange(false);
+        if (nativeVoice) silenceNudgeState = stepSilenceNudge(silenceNudgeState, { type: "scammerSpeechEnd", nowMs: performance.now() }).state;
         if (stalled && !cancelled) {
           closeLatencyTurn("stall");
           dispatchClientTurn({ type: "stall", nowMs: performance.now() });

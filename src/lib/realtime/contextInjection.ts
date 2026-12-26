@@ -159,6 +159,8 @@ export type SilenceNudgeEvent =
   | { type: "injected"; delivery: InstructionDelivery; nowMs: number }
   /** 참가자가 말했다(음성 전사 조각 수신 · 타이핑 전송). 대기 중인 넛지를 취소한다. */
   | { type: "userSpeech"; nowMs: number }
+  /** 사기범 소리가 끝났다(새 목소리만 보낸다). 문자 안내 대기를 여기서부터 다시 센다. */
+  | { type: "scammerSpeechEnd"; nowMs: number }
   /**
    * 점검. `modelIdle` = 모델 턴 진행 중 아님 · 응답 대기 아님 · 도구 대기 아님.
    * `userSpeakingLocally` = 로컬 마이크 입력 레벨이 지금 임계를 넘는 중(반이중 게이트 · 사용자 파형과 같은 신호
@@ -181,6 +183,7 @@ export type SilenceNudgeStep = {
  * | `injected` | 판정표 N의 N1 · N2(`smsAnnounce` · `landingSubmitted`) | 이 시각 · 그 종류로 대기 시작(새 주입이 이전 대기를 대신한다 — 주입 1건당 1회) |
  * | `injected` | 그 외(N3) | 변화 없음 |
  * | `userSpeech` | — | 대기 취소 |
+ * | `scammerSpeechEnd` | 문자 안내(N1) 대기 중 | 이 시각부터 다시 센다(2026-12-26 실통화 — 문자 안내 말이 6.7초 이어져 실제 침묵 1.3초에 같은 말을 되풀이했다) |
  * | `tick` | 대기 중 · 로컬 입력 레벨이 임계 초과(참가자가 말하는 중) | 변화 없음(보류 — 전사가 오면 `userSpeech`로 취소된다) |
  * | `tick` | 대기 중 · `nowMs − armedAt ≥ 그 종류의 대기(N1 8초 · N2 4초)` · 모델 유휴 · 로컬 발화 없음 | **넛지 1회**(그 종류의 문면) + 대기 해제(같은 주입으로 두 번 나가지 않는다) |
  * | `tick` | 그 외 | 변화 없음 |
@@ -195,6 +198,9 @@ export function stepSilenceNudge(state: SilenceNudgeState, event: SilenceNudgeEv
     case "userSpeech":
       if (state.armedAt === null) return { state, fire: false };
       return { state: { armedAt: null }, fire: false };
+    case "scammerSpeechEnd":
+      if (state.armedAt === null || state.reason === "landingSubmitted") return { state, fire: false };
+      return { state: { ...state, armedAt: event.nowMs }, fire: false };
     case "tick": {
       const delayMs = silenceNudgeDelayMs(state);
       if (state.armedAt === null || delayMs === null) return { state, fire: false };

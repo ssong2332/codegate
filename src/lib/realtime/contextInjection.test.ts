@@ -512,3 +512,16 @@ test("[U2 installConsented] 통화 중 설치 화면 첫 응낙 — 서버 지�
   const types = readFileSync("src/lib/api/types.ts", "utf8").replace(/\r\n/g, "\n");
   assert.ok(/export type RecordMockScreenEventResponse = \{\n  ok: true;\n[\s\S]*?contextInstruction\?: string;\n\};/.test(types));
 });
+
+// 2026-12-26 실통화(fv-d6rg · 새 목소리) — 문자 도착 6.7초 뒤에 안내 말이 끝났는데, 도착부터 8초를 세서 1.3초 만에 같은 말을 되풀이했다.
+test("문자 안내 넛지는 사기범 말이 끝난 때부터 8초를 센다 · 화면 결과 넛지는 그대로", () => {
+  const tick = (nowMs: number) => ({ type: "tick" as const, nowMs, modelIdle: true, userSpeakingLocally: false });
+  let s = stepSilenceNudge(INITIAL_SILENCE_NUDGE_STATE, { type: "injected", delivery: "smsAnnounce", nowMs: 0 }).state;
+  s = stepSilenceNudge(s, { type: "scammerSpeechEnd", nowMs: 6700 }).state;
+  assert.equal(stepSilenceNudge(s, tick(8000)).fire, false);
+  assert.equal(stepSilenceNudge(s, tick(14700)).fire, true);
+  let r = stepSilenceNudge(INITIAL_SILENCE_NUDGE_STATE, { type: "injected", delivery: "landingSubmitted", nowMs: 0 }).state;
+  r = stepSilenceNudge(r, { type: "scammerSpeechEnd", nowMs: 3000 }).state;
+  assert.equal(stepSilenceNudge(r, tick(4000)).fire, true);
+  assert.equal(stepSilenceNudge(INITIAL_SILENCE_NUDGE_STATE, { type: "scammerSpeechEnd", nowMs: 1 }).state.armedAt, null);
+});
