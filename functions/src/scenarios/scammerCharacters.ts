@@ -82,6 +82,18 @@ export const SCAMMER_CHARACTERS: readonly ScammerCharacter[] = [
     temperament: "brisk",
     behavior: { refusalAnger: { kind: "never" }, prankReaction: "anger", endAfterRefusals: 3, closing: "silent_cut" },
   },
+  {
+    characterId: "sc-b5j8",
+    // 자체 음성 통화만 맡는다(`characters/sc-b5j8.bot.ts` · `calls`가 비어 있다).
+    scenarioIds: ["institutional-impersonation"],
+    slots: ["custody-staff"],
+    role: "금융감독원 자산 보관 담당",
+    gender: "female",
+    ageBand: "30대(추정)",
+    temperament: "calm",
+    // 2026-12-27 사용자 결정 — 장난에도 화내지 않고 둘째에 물러선다. 거절 한도 세 번은 통화의 `refusalLimits`가 정한다.
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "deadpan", endAfterRefusals: 3, closing: "retreat_line" },
+  },
 ];
 
 export function findScammerCharacter(characterId: string | undefined): ScammerCharacter | undefined {
@@ -120,7 +132,7 @@ export type SessionCharacters = { characterIds: string[]; angerArmed: boolean };
  * |---|---|---|
  * | P1 | 명단에 이 시나리오 인물이 없다 | undefined(필드 0 = 종전) |
  * | P2 | 사기범 레그(정당한 제3자 레그 `genuine` 제외)에 맞는 자리 인물 중 이 통화(변형 × 레그) 봇이 있는 인물이 없다 | undefined(일부만 인물인 세션을 만들지 않는다) |
- * | P2′ | P2 ∧ 자체 음성 통화(`nativeVoice`) | 그 레그 = ""(종전 경로) · 인물이 하나도 없으면 undefined. 보관 담당(fv-q7cn · fv-g2ld 둘째 통화)은 아직 봇이 없다 |
+ * | P2′ | P2 ∧ 자체 음성 통화(`nativeVoice`) | 그 레그 = ""(종전 경로) · 인물이 하나도 없으면 undefined |
  * | P3 | 그 밖 | 레그마다 `hash(sessionId · 자리 소금) mod 후보 수` · 정당한 제3자 레그 = "" |
  * | P4 | 고른 인물 중 armed가 있다 | angerArmed = `hash(sessionId · 분노 소금) mod 1000 < rate × 1000`(첫 armed 인물의 rate) · 없으면 false |
  */

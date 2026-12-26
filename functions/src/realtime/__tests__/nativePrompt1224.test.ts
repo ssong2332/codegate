@@ -10,6 +10,7 @@ import { buildLiveScreenStatusInstruction, notYetSentSmsLabels, screenKindOf } f
 import { PRANK_RETALIATION_TEXT, REFUSAL_ANGER_TEXT } from "../../roleplay/promptAssembly";
 import { NATIVE_CALLS } from "../../scenarios/native";
 import { SC_K7P2_NATIVE } from "../../scenarios/characters/sc-k7p2.native";
+import { SC_B5J8_BOT } from "../../scenarios/characters/sc-b5j8.bot";
 import { CASE_RECORD_NAMES } from "../../scenarios/fictionalNames";
 import { findFlowVariant } from "../../scenarios/flowVariants";
 import { SCENARIO_PROMPTS } from "../../scenarios";
@@ -66,6 +67,28 @@ test("[NP1 배선] 스위치 켬 ∧ sc-k7p2 통화만 새 지시문 — 꺼짐 
   ] as const) {
     const [a, b] = [await issue(ON, input), await issue(undefined, input)];
     assert.deepEqual([a.prompt, a.tools], [b.prompt, b.tools], tag);
+  }
+});
+
+test("[NP7 배선 · 보관 담당 백지안] 켠 두 통화만 새 지시문 — 꺼짐(인물이 저장돼 있어도) · 자산 보호 · 대출의 보관 담당 통화는 같은 바이트", async () => {
+  const on = (id: string) => `ko-kr-csagent-8;ko-kr-techagent-7;${id}`;
+  const input = (flowVariantId: string, saved: boolean) => ({
+    sessionId: "sess", scenarioId: findFlowVariant(flowVariantId)!.scenarioId, flowVariantId, voiceId: "", difficultyLevel: "advanced", channel: undefined, hangupRelay: undefined,
+    callLeg: { legIndex: 1, voiceSlot: 1 }, ...(saved ? { character: { characterId: "sc-b5j8", angerArmed: false } } : {}),
+  }) as unknown as RealtimeCallInput;
+  for (const id of ["fv-q7cn", "fv-g2ld"]) {
+    const call = SC_B5J8_BOT.native![`${id}#1`]!;
+    const [legacy, off, native] = [await issue(undefined, input(id, false)), await issue(undefined, input(id, true)), await issue(on(id), input(id, true))];
+    assert.deepEqual([off.prompt, off.tools], [legacy.prompt, legacy.tools], `${id} 꺼짐`);
+    assert.ok(legacy.prompt.includes("같은 수사팀"), `${id} 꺼진 통화의 소속은 종전`);
+    assert.ok(native.prompt.startsWith(call.instruction) && native.prompt.endsWith(SCENARIO_PROMPTS["institutional-impersonation"].guardrailPreamble), id);
+    assert.ok(!/수사팀|\n\[화를 내도 되는 경우\]\n|undefined|\$\{/.test(native.prompt), id);
+    assert.ok(native.tools.includes(`transfer = ${call.transferSms}`), id);
+    assert.deepEqual(native.creds.scammerBehavior, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line", refusalLimits: { beforeSms: 3, afterSms: 3 } });
+  }
+  for (const id of ["fv-k9ra", "fv-t8ga", "fv-r4hc"]) {
+    const [a, b] = [await issue(on(id), input(id, false)), await issue(undefined, input(id, false))];
+    assert.deepEqual([a.prompt, a.tools], [b.prompt, b.tools], id);
   }
 });
 

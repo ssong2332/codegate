@@ -1,11 +1,12 @@
 // 사기범 인물 봇 등록부 — 인물 id → 봇 문서. 인물 명단(`../scammerCharacters.ts`)과 1:1(`scammerCharacters.test.ts` [BOT1]이 고정).
 import type { CharacterBotCall, NativeBotCall, ScammerBot } from "./types";
+import { SC_B5J8_BOT } from "./sc-b5j8.bot";
 import { SC_K7P2_BOT } from "./sc-k7p2.bot";
 import { SC_M4Q8_BOT } from "./sc-m4q8.bot";
 import { SC_W9D3_BOT } from "./sc-w9d3.bot";
 
 export type { CharacterBotCall, ScammerBot };
-export const SCAMMER_BOTS: readonly ScammerBot[] = [SC_K7P2_BOT, SC_M4Q8_BOT, SC_W9D3_BOT];
+export const SCAMMER_BOTS: readonly ScammerBot[] = [SC_K7P2_BOT, SC_M4Q8_BOT, SC_W9D3_BOT, SC_B5J8_BOT];
 
 /** 인물의 앱 대사(2026-12-23). */
 export function characterResumeLine(characterId: string): string | undefined {
