@@ -103,7 +103,7 @@ import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outpu
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
 import { cardHasAgeRow, participantFactsField, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
-import { finishesScreen, screenWorkInProgress } from "@/lib/realtime/screenWork";
+import { finishesScreen, saysScreenDone, screenWorkInProgress, screenWorkResuming } from "@/lib/realtime/screenWork";
 import { FX_CHECKOUT_LANDING_IDS } from "@/lib/landing/fxCheckout";
 import {
   SCREEN_OFF_COPY,
@@ -189,6 +189,8 @@ import {
   VERIFY_RECONNECT_MAX_ATTEMPTS,
   callLegTurns,
   requestParticipantDisengaged,
+  withRefusalLimit,
+  characterFollowsAlong,
   characterUserTexts,
   participantHostileStreak,
   participantPrankStreak,
@@ -853,7 +855,11 @@ export default function SessionCallPage() {
   const landingOpenedAtRef = useRef<number | null>(null);
   /** 지금 열린 화면에서 제출했는가 — 냈으면 화면을 띄워 둔 채여도 '진행 중'으로 보지 않는다(판정표 SW1′). */
   const landingSubmittedRef = useRef(false);
+  /** 제출 없이 닫은 화면을 열었던 시각(판정표 SW4 · 냈거나 연 적 없으면 null). */
+  const landingLeftOpenedAtRef = useRef<number | null>(null);
   const handleLandingViewChange = useCallback((open: boolean) => {
+    if (open) landingLeftOpenedAtRef.current = null;
+    else if (landingOpenedAtRef.current !== null) landingLeftOpenedAtRef.current = landingSubmittedRef.current ? null : landingOpenedAtRef.current;
     if (!open || landingOpenedAtRef.current === null) landingSubmittedRef.current = false;
     landingOpenedAtRef.current = open ? (landingOpenedAtRef.current ?? Date.now()) : null;
   }, []);
@@ -861,13 +867,22 @@ export default function SessionCallPage() {
   const participantHostileNowRef = useRef<() => boolean>(() => false);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지는가(화면 진행 중 판정만 읽는다 · 같은 대사 원천).
   const participantRefusingNowRef = useRef<() => boolean>(() => false);
+  /** 마지막 참가자 말(판정표 SW4만 읽는다 · 같은 대사 원천). */
+  const lastUserTextNowRef = useRef<() => string>(() => "");
   useEffect(() => {
+    lastUserTextNowRef.current = () =>
+      withPendingUserTurn([...messages, ...unsubmittedTurns()], liveTurnPhaseRef.current.pendingUserText).filter((turn) => turn.role === "user").at(-1)?.text ?? "";
     participantHostileNowRef.current = () => participantHostileStreak([...messages, ...unsubmittedTurns()]);
     participantRefusingNowRef.current = () => {
       const turns = [...messages, ...unsubmittedTurns()];
       return participantHostileStreak(turns) || participantPrankStreak(turns.filter((turn) => turn.role === "user").map((turn) => turn.text));
     };
   });
+  // 2026-12-04 판정표 OV — 통화 세션이 참가자 발화와 대조할 인증번호(마지막 도착 문자가 인증번호일 때만).
+  const inCallSmsForOtpRef = useRef<InCallSmsView[]>([]);
+  useEffect(() => {
+    inCallSmsForOtpRef.current = inCallSms;
+  }, [inCallSms]);
   // ⭐ 2026-12-22 — 요청의 `participantDisengaged`(공용 2-b′ · 2-c ∨ 인물 판정의 끝내는 차례). 문자 백스톱 · Live 모델 도구 · 끊기 요청이 모두 이 하나를 읽는다
   // (세션 대사 + 아직 턴 끝 전인 발화 · 중복 0). 운영 fv-h3vn 26bf8238: 모델 도구가 전사를 두 번 세어 보류 · 0.5초 뒤 백스톱은 발송.
   // 2026-12-22 사용자 결정 A — 판정 범위 = 이 통화(레그) 대사(`callLegTurns` · 통화마다 다른 인물). 인물 판정표 C의 재연결 시드도 같은 원천을 읽는다.
@@ -883,13 +898,18 @@ export default function SessionCallPage() {
     participantDisengagedNowRef.current = () =>
       requestParticipantDisengaged(
         callLegUserTextsRef.current(realtime.credentials?.callLeg?.legIndex, liveTurnPhaseRef.current.pendingUserText),
-        realtime.credentials?.scammerBehavior,
+        realtime.credentials?.scammerBehavior && withRefusalLimit(realtime.credentials.scammerBehavior, inCallSmsForOtpRef.current.length > 0),
       );
   });
   const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);
   const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex, undefined, true), []);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
-  const isScreenInProgress = useCallback(() => screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current), []);
+  const isScreenInProgress = useCallback(
+    () =>
+      screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current) ||
+      screenWorkResuming(landingLeftOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), characterFollowsAlong(lastUserTextNowRef.current()) && !saysScreenDone(lastUserTextNowRef.current())), // SW4
+    [],
+  );
   // ⭐ 2026-12-03 판정표 BQ(`bankApp.ts`) — 처음 듣는 은행 답 뒤 되묻기 전이면 문자 백스톱 보류(백스톱 effect가 ref로 읽는다 · 같은 대사 원천).
   const bankReaskPendingNowRef = useRef<() => boolean>(() => false);
   useEffect(() => {
@@ -897,11 +917,10 @@ export default function SessionCallPage() {
   });
   // §140 판정표 4 — 조용한 재연결 뒤 대화 맥락으로 다시 넣을 전사(지금까지 전부 · 세션 컴포넌트가 읽기만 한다).
   const readTranscriptForResume = useCallback(() => transcriptRef.current, []);
-  // 2026-12-04 판정표 OV — 통화 세션이 참가자 발화와 대조할 인증번호(마지막 도착 문자가 인증번호일 때만).
-  const inCallSmsForOtpRef = useRef<InCallSmsView[]>([]);
-  useEffect(() => {
-    inCallSmsForOtpRef.current = inCallSms;
-  }, [inCallSms]);
+  // 자체 음성 통화 — 마친 화면 뒤 할 일(서버 문장). 그 통화(레그)의 새 세션에만 다시 넣는다.
+  const nextStepRef = useRef<{ leg: number | undefined; memo: string } | null>(null);
+  const callLegIndexNow = realtime.credentials?.callLeg?.legIndex;
+  const readNextStepMemo = useCallback(() => (nextStepRef.current?.leg === callLegIndexNow ? nextStepRef.current?.memo : undefined), [callLegIndexNow]);
   const readOtpCompareCode = useCallback(() => otpCompareCodeFrom(inCallSmsForOtpRef.current), []);
   // 2026-12-06 P2(참가자 상황 반영 설계 D1 · `participantContext.ts`) — 통화 대사에서 읽은 참가자 사실(화면 메모리만 · 저장 0). 다음 통화 시작 요청에 실린다.
   const participantFactsRef = useRef<ParticipantFacts>({});
@@ -1481,7 +1500,10 @@ export default function SessionCallPage() {
         setSmsError(null);
         // R1(#465) — 아직 마치지 않은 화면이 있으면 남은 문자가 없어도 다음 발화에 다시 묻는다(화면 기록 줄이 매 발화 온다).
         if (result.status === "none_pending" && !result.screenStatusInstruction) state.nonePending = true;
-        if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null) pushContextTurn(result.screenStatusInstruction, "screenStatus");
+        // 2026-12-24 — Live 자체 음성 통화는 화면을 진행 중이면 화면 기록 줄을 넣지 않는다("기다려 보라 하지 마라"가 매번 재촉을 부추겼다).
+        if (!(realtime.credentials?.nativeVoice === true && isScreenInProgress())) {
+          if (result.screenStatusInstruction && contextTurnPendingSeqRef.current === null) pushContextTurn(result.screenStatusInstruction, "screenStatus");
+        }
         // 2026-12-04 판정표 CL5′ — 선언 밖 문자를 보냈다고 했다: 정정 1줄(주장 1건당 1회 · 상태 무관) 뒤 그 주장은 내린다(기다릴 문자가 없다).
         if (result.claimUndeclaredInstruction && smsClaimPendingRef.current && !smsClaimCorrectedRef.current) {
           enqueueTurnInstruction(result.claimUndeclaredInstruction, "sms", { smsNudge: true });
@@ -1538,6 +1560,7 @@ export default function SessionCallPage() {
     userTurnCount,
     smsClaimTick,
     realtime.credentials?.inCallSmsBackstop,
+    realtime.credentials?.nativeVoice,
     enqueueTurnInstruction,
     offerConfirmResult,
     pushContextTurn,
@@ -1556,6 +1579,8 @@ export default function SessionCallPage() {
     smsClaimPendingRef.current = true;
     smsClaimPurposesRef.current = mergeClaimPurposes(smsClaimPurposesRef.current, purposes);
     smsClaimUserTurnsRef.current = Math.max(smsClaimUserTurnsRef.current, claimedUserTurns);
+    // 2026-12-26 실통화 — 앞 문자를 가리킨 남은 주장이 이 발화 수의 질의를 이미 써 버려, 새 "보냈다"의 문자가 20초 뒤에 왔다. 새 주장은 같은 발화 수라도 한 번 묻는다.
+    smsBackstopRef.current.lastClaimRequestedUserTurns = -1;
     setSmsClaimTick((n) => n + 1);
   }, []);
 
@@ -3053,6 +3078,7 @@ export default function SessionCallPage() {
     void recordInCallSmsEvent({ sessionId, smsId, event, ...(amountComparison ? { amountComparison } : {}), ...(shortfallUncoverable ? { shortfallUncoverable } : {}) })
       .then((res) => {
         if (callMode === "realtime" && res.contextInstruction) pushContextTurn(res.contextInstruction, "landingSubmitted");
+        if (res.nextStepMemo) nextStepRef.current = { leg: callLegIndexNow, memo: res.nextStepMemo };
       })
       .catch(() => {});
   };
@@ -3646,6 +3672,7 @@ export default function SessionCallPage() {
             finalizeTranscriptRef={realtime.finalizeTranscriptRef}
             onSmsDelivered={handleSmsDelivered}
             readTranscript={readTranscriptForResume}
+            readNextStepMemo={readNextStepMemo}
             readOtpCompareCode={readOtpCompareCode}
             participantContext={participantContext}
             onOtpPending={onOtpPending}

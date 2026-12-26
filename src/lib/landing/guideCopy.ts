@@ -8,6 +8,7 @@ export type AgencySiteCopy = { band: string; sub: string; steps?: [string, strin
 
 export const AGENCY_SITE_COPY: Readonly<Record<string, AgencySiteCopy>> = {
   "case-record-view": { band: "사건 기록 열람 서비스", sub: "사건 기록 열람 · 본인 확인", steps: ["1 본인 확인", "2 사건 기록 열람"] },
+  "institution-case-record": { band: "사건 기록 열람 서비스", sub: "사건 기록 열람 · 본인 확인", steps: ["1 본인 확인", "2 사건 기록 열람"] },
   "asset-check-site": { band: "사건 자산 검수 서비스", sub: "자산 검수 · 본인 확인" },
   "asset-check-wallet": { band: "사건 자산 검수 서비스", sub: "검수 전용 보관 지갑 전송" },
   "asset-custody-apply": { band: "자산 보관 신청 서비스", sub: "보호 조치 · 보관 신청" },

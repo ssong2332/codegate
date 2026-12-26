@@ -57,7 +57,7 @@ test("[G510 · R4 · R5] 준비 신호는 승인 응답 전송 뒤 첫 turnCompl
   // R4 해제 지점 3곳(turnComplete · interrupted · onclose)이 모두 beginHangupDrain을 부른다.
   // §143 UI3 — 복제 목소리 통화는 합성 대기 조각이 다 끝난 때(cloneTts onIdle)도 해제 지점이다(그 전엔 beginHangupDrain이 기다린다).
   // 2026-12-22 인물 봇 — 끝내는 차례 대답 뒤 화면이 직접 연 포기 끊기 승인(그 대답 turnComplete는 이미 지났다)도 해제 지점이다.
-  assert.equal((sessionCode.match(/beginHangupDrain\(\);/g) ?? []).length, 6, "R4 해제 지점이 6곳(turnComplete · 끼어들기 · close · 복제 합성 끝 · 인물 화면 끊기 · 끝말 뒤 승인)이 아니다");
+  assert.equal((sessionCode.match(/beginHangupDrain\(\);/g) ?? []).length, 7, "R4 해제 지점이 7곳(turnComplete · 끼어들기 · close · 복제 합성 끝 · 인물 화면 끊기 · 끝말 뒤 승인 · 자체 음성 상한의 쉼)이 아니다");
   const tc = slice(sessionCode, "if (hasTurnComplete) {", "onerror:");
   assert.ok(tc.indexOf('dispatchClientTurn({ type: "turnComplete"') < tc.indexOf("beginHangupDrain();"));
   // R5 — 잔여 재생 계산은 순수 함수 하나.

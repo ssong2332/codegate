@@ -204,7 +204,9 @@ export type CreateRealtimeCallResponse = {
   /** ⭐ 판정표 SB(2026-12-10) — 이 세션의 은행 이름(서버 `resolveFictionalBankName`). 통화 자막 · 전사 거르기가 세션 은행을 지우지 않게 하는 입력(`guardLiveScammerLine` 셋째 인자). functions/src/realtime/callTypes.ts와 1:1. */
   fictionalBankName?: string;
   /** 2026-12-22 사기범 인물 파일럿 — 이 통화 인물의 행동 값(값만). 있으면 화면이 화내는 차례 · 끝내는 차례를 정한다(`stallRecovery.ts` 판정표 C). functions/src/realtime/callTypes.ts와 1:1. */
-  scammerBehavior?: { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: "silent_cut" | "thrown_line" | "retreat_line"; prankAngerFirst?: true };
+  scammerBehavior?: { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: "silent_cut" | "thrown_line" | "retreat_line"; prankAngerFirst?: true; refusalLimits?: { beforeSms: number; afterSms: number } };
+  /** 2026-12-24 시험 스위치 — Live 자체 음성 통화(합성 토큰 없음). "합성 실패 폴백"과 구분한다. 부재 = 종전. */
+  nativeVoice?: true;
   /** 2026-12-23 — 인물의 앱 대사(끝 차례를 거둘 때 합성 목소리로 말한다). */
   scammerResumeLine?: string;
   scammerAngerLine?: string;
@@ -340,6 +342,8 @@ export type RecordInCallSmsEventResponse = {
    * 부재 = 넣을 것 없음(다른 이벤트 · 이미 기록됨). 폴백 경로는 쓰지 않는다.
    */
   contextInstruction?: string;
+  /** 자체 음성 통화만 — 이 화면 뒤에 할 일(위 문장에도 들어 있다). 연결이 다시 맺어지면 화면이 새 세션에 다시 넣는다. */
+  nextStepMemo?: string;
 };
 
 // --- recordMockScreenEvent (T84 · UX-023 kind=`app-install`/UF-012 · AC-072/AC-073) ---

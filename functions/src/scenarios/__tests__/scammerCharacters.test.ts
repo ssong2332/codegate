@@ -39,7 +39,7 @@ test("[SC1] 명단 — 파일럿 두 시나리오만 · 불투명 id · 지금 �
   assert.equal(new Set(ids).size, ids.length, "id 중복");
   for (const c of SCAMMER_CHARACTERS) {
     assert.match(c.characterId, /^sc-[a-z0-9]{4}$/);
-    for (const s of c.scenarioIds) assert.ok(PILOT.includes(s) && SCENARIO_PROMPTS[s], `파일럿 밖 시나리오 ${s}`);
+    for (const s of c.scenarioIds) assert.ok((PILOT.includes(s) || (c.characterId === "sc-k7p2" && s === "institutional-impersonation")) && SCENARIO_PROMPTS[s], `파일럿 밖 시나리오 ${s}`); // 2026-12-25 수사관 봇 — 기관 사칭은 자체 음성 통화만(nativeCalls.test.ts IB1)
     if (c.behavior.refusalAnger.kind === "armed") assert.ok(c.behavior.endAfterRefusals >= 3, "화내는 차례(거절 2회째)와 끝내는 차례가 겹친다");
   }
   assert.deepEqual(ids.sort(), ["sc-k7p2", "sc-m4q8", "sc-w9d3"].sort(), "남녀 제2 인물을 새로 만들지 않는다(D3)");

@@ -109,8 +109,9 @@ export const SCREEN_RESULT_SILENCE_SEC = 4;
  * 화면 결과 침묵 넛지 문면 — `SILENCE_NUDGE_TEXT`와 같은 오케스트레이션 신호(낭독 대상 아님 · `silence` 종류라 전사에 남지 않는다).
  * 무엇을 말할지는 방금 들어온 서버 지시(`(앱 확인: … 이번 대답에서 …)`)가 정한다 — 이 문면은 "지금 네가 먼저 말하라"만 준다.
  * ⛔ 끊기 · 포기 · 횟수를 여기서 말하지 않는다(보류 지시의 H1 · H2를 이 문면이 덮지 않게 — `liveProbeObservations.test.ts` O1).
+ * 2026-12-25 실통화(fv-c5fj) — 말하는 도중에 이체가 끝나자 방금 한 안내("국고로 환수 …")를 처음부터 다시 했다 ⇒ 이미 한 안내는 빼게 한다.
  */
-export const SCREEN_RESULT_NUDGE_TEXT = "(상대가 화면을 마치고 말이 없다. 방금 들어온 앱 확인 내용대로 지금 네가 먼저 말하라.)";
+export const SCREEN_RESULT_NUDGE_TEXT = "(상대가 화면을 마치고 말이 없다. 방금 들어온 앱 확인 내용대로 지금 네가 먼저 말하라. 네가 바로 앞에서 이미 한 안내나 당부는 다시 하지 말고, 확인됐다는 말과 아직 안 한 말만 짧게 하라.)";
 
 /** 침묵 넛지를 건 주입 종류. 표에 없는 종류는 넛지를 걸지 않는다. */
 export type SilenceNudgeReason = "smsAnnounce" | "landingSubmitted";
@@ -158,6 +159,8 @@ export type SilenceNudgeEvent =
   | { type: "injected"; delivery: InstructionDelivery; nowMs: number }
   /** 참가자가 말했다(음성 전사 조각 수신 · 타이핑 전송). 대기 중인 넛지를 취소한다. */
   | { type: "userSpeech"; nowMs: number }
+  /** 사기범 소리가 끝났다(새 목소리만 보낸다). 문자 안내 대기를 여기서부터 다시 센다. */
+  | { type: "scammerSpeechEnd"; nowMs: number }
   /**
    * 점검. `modelIdle` = 모델 턴 진행 중 아님 · 응답 대기 아님 · 도구 대기 아님.
    * `userSpeakingLocally` = 로컬 마이크 입력 레벨이 지금 임계를 넘는 중(반이중 게이트 · 사용자 파형과 같은 신호
@@ -180,6 +183,7 @@ export type SilenceNudgeStep = {
  * | `injected` | 판정표 N의 N1 · N2(`smsAnnounce` · `landingSubmitted`) | 이 시각 · 그 종류로 대기 시작(새 주입이 이전 대기를 대신한다 — 주입 1건당 1회) |
  * | `injected` | 그 외(N3) | 변화 없음 |
  * | `userSpeech` | — | 대기 취소 |
+ * | `scammerSpeechEnd` | 문자 안내(N1) 대기 중 | 이 시각부터 다시 센다(2026-12-26 실통화 — 문자 안내 말이 6.7초 이어져 실제 침묵 1.3초에 같은 말을 되풀이했다) |
  * | `tick` | 대기 중 · 로컬 입력 레벨이 임계 초과(참가자가 말하는 중) | 변화 없음(보류 — 전사가 오면 `userSpeech`로 취소된다) |
  * | `tick` | 대기 중 · `nowMs − armedAt ≥ 그 종류의 대기(N1 8초 · N2 4초)` · 모델 유휴 · 로컬 발화 없음 | **넛지 1회**(그 종류의 문면) + 대기 해제(같은 주입으로 두 번 나가지 않는다) |
  * | `tick` | 그 외 | 변화 없음 |
@@ -194,6 +198,9 @@ export function stepSilenceNudge(state: SilenceNudgeState, event: SilenceNudgeEv
     case "userSpeech":
       if (state.armedAt === null) return { state, fire: false };
       return { state: { armedAt: null }, fire: false };
+    case "scammerSpeechEnd":
+      if (state.armedAt === null || state.reason === "landingSubmitted") return { state, fire: false };
+      return { state: { ...state, armedAt: event.nowMs }, fire: false };
     case "tick": {
       const delayMs = silenceNudgeDelayMs(state);
       if (state.armedAt === null || delayMs === null) return { state, fire: false };

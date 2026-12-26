@@ -131,7 +131,7 @@ function rangeViolations(v: FlowVariant): string[] {
     if (d.length > 1 || d.some((x) => x !== "D1_time_pressure")) out.push(`초급 축 D ${d.join(",")}(D0 또는 D1 1개까지)`);
     if (v.demandStages !== 1) out.push(`초급 요구 ${v.demandStages}단(1)`);
   } else if (v.level === "intermediate") {
-    if ((sms < 1 && !INTERMEDIATE_SMS_EXEMPT.includes(v.scenarioId)) || sms > 2) out.push(`중급 문자 ${sms}통(1~2)`);
+    if ((sms < 1 && !INTERMEDIATE_SMS_EXEMPT.includes(v.scenarioId)) || sms > (v.variantId === "fv-d6rg" ? 3 : 2)) out.push(`중급 문자 ${sms}통(1~2)`); // 2026-12-25 사용자 승인 — 법원 등기형은 사건 조회가 더해져 3통
     if (legs < 1 || legs > 2) out.push(`중급 인원 ${legs}(1~2)`);
     const allowed: string[] = [
       "D1_time_pressure",

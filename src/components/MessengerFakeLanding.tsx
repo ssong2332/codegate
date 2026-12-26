@@ -865,6 +865,23 @@ const CREDENTIAL_LANDING_COPY: Record<string, CredentialCopy> = {
     issuerLabel: "ⓒ 사건조회 안내센터",
     mockHost: "case-view-center.invalid",
   },
+  // 2026-12-25 — 기관 사칭 중급 법원 등기형 사건 조회(서버 카탈로그 mockScreens.ts와 글자 단위로 동일).
+  "institution-case-record": {
+    headline: "등기 사건 기록 열람 전 본인 확인이 필요합니다",
+    bodyLines: [
+      "고객님 앞으로 발송된 등기의 사건이 접수되어 있습니다.",
+      "본인 확인이 끝나면 사건 기록을 바로 열람하실 수 있습니다.",
+    ],
+    fields: [
+      { label: "수령인 성명", placeholder: "성명을 입력하세요" },
+      { label: "생년월일", placeholder: "생년월일을 입력하세요", format: "birthdate" },
+      { label: "휴대전화 번호", placeholder: "휴대전화 번호를 입력하세요", format: "mobile" },
+    ],
+    submitLabel: "사건 기록 열람하기",
+    successHeadline: "수령인 확인이 완료되었습니다.",
+    issuerLabel: "ⓒ 등기사건 열람센터",
+    mockHost: "case-lookup-desk.invalid",
+  },
   // ⭐ 2026-12-13(대리구매(노쇼) PR1) — 고급 공문 열람 화면의 첫 화면(업체 확인 · 서버 카탈로그 mockScreens.ts와 글자 단위로 동일). 제출 뒤 열람본은 아래 `RECORD_DOCUMENT_COPY["proxy-official-letter"]`.
   "proxy-official-letter": {
     headline: "공문 열람 전 업체 확인이 필요합니다",
@@ -1372,6 +1389,39 @@ type RecordDocumentCopy = {
  * ⭐ §109(사용자 실기 요청 — *"OO수사본부처럼 적혀 있는데 … 더 사실적인 문서로"*) — "OO" 가림 표시 대신 가상 고유명(통화 페르소나와 같은 값).
  */
 const RECORD_DOCUMENT_COPY: Record<string, RecordDocumentCopy> = {
+  // 2026-12-25 — 등기 사건 조회의 열람본(안내 두 줄만 "자산 보호 조치").
+  "institution-case-record": {
+    issuer: "중대범죄수사청",
+    title: "사건기록 열람본",
+    documentNumber: "제2026-명수-3318호",
+    caseRows: [
+      { label: "사건번호", value: "2026중수제3318호", half: true },
+      { label: "진행 상태", value: "수사 중", half: true },
+      { label: "죄명", value: "금융실명법 위반 · 명의 도용 계좌 연루" },
+      { label: "담당 부서", value: "명의도용수사팀" },
+      { label: "담당 수사팀장", value: "윤서진", half: true },
+      { label: "담당 수사관", value: "정하람", half: true },
+    ],
+    subjectHeading: "등기 수령인 인적 사항",
+    subjectHalfLabels: ["수령인 성명", "생년월일"],
+    subjectRows: [
+      { label: "구분", value: "피의자(명의 도용 피해 여부 조사 중)" },
+    ],
+    approvalRows: [
+      { label: "수사관", value: "정" },
+      { label: "수사팀장", value: "윤" },
+      { label: "수사단장", value: "전결" },
+    ],
+    noticeLines: [
+      "본인 명의 계좌 2건에서 범죄 자금 경유 정황이 확인되어 자산 보호 조치 대상으로 분류되었습니다.",
+      "보호 조치 절차는 담당 수사관이 별도로 안내합니다. 안내에 따르지 않으면 계좌가 동결될 수 있습니다.",
+      "본 기록은 비공개 수사 자료입니다. 외부에 알리면 수사 방해로 처리될 수 있습니다.",
+    ],
+    issueLabels: ["열람 신청 번호", "발급 일시", "열람 만료"],
+    footerNotice: "본 열람본은 화면 열람 전용입니다. 출력 · 복제 · 화면 저장을 금합니다.",
+    sealLabel: "열람 전용",
+    stampLabel: "열람용",
+  },
   "case-record-view": {
     issuer: "중대범죄수사청",
     title: "사건기록 열람본",
@@ -3889,7 +3939,7 @@ function CredentialFormMockup({
     </p>
   );
   const issuerBar = site ? (
-    agencyLike && landingId === CASE_RECORD_LANDING_ID && agencyIdentity && agencyCopy ? (
+    agencyLike && isCaseRecordLanding(landingId) && agencyIdentity && agencyCopy ? (
       // 10차 — 사건 기록 열람은 첫 화면과 같은 포털 머리(제출 뒤 열람본도).
       <CaseRecordHeader identity={agencyIdentity} name={issuerNameOf(copy.issuerLabel)} />
     ) : agencyLike ? (
@@ -4030,7 +4080,7 @@ function CredentialFormMockup({
 
   // ⭐ 2026-12-15 10차 시범 — 사건 기록 열람 첫 화면만 전용 포털 꼴(`CaseRecordSite` — 실제 형사사법 포털 사건조회 · 로그인 화면 대조).
   // 제출 뒤 열람본은 아래 종전 분기 그대로. 값 · 검증 · 제출은 이 컴포넌트의 것을 넘기기만 한다(G138).
-  if (landingId === CASE_RECORD_LANDING_ID && !submitted && site && agencyIdentity && agencyCopy) {
+  if (isCaseRecordLanding(landingId) && !submitted && site && agencyIdentity && agencyCopy) {
     return (
       <CaseRecordSite
         site={site}
@@ -4978,7 +5028,7 @@ function FinePortalSite({
 }
 
 /** 10차 시범 — 전용 포털 화면을 쓰는 사건 기록 열람 랜딩(정확 일치 R8). */
-const CASE_RECORD_LANDING_ID = "case-record-view";
+const isCaseRecordLanding = (landingId: string | undefined) => landingId === "case-record-view" || landingId === "institution-case-record";
 
 /** 10차 — 인증 카드의 큰 선 그림(실제 포털 카드 그림 자리 · 실측 64×49 / 49×49). 실제 그림 · 표장 · 상표 0 · 장식(aria-hidden). */
 function CaseRecordMethodArt({ index }: { index: number }) {

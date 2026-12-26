@@ -29,6 +29,7 @@ import {
 import type { MessengerChannel, RiskSignal, RiskSignalKind } from "../shared/types";
 import { resolveTacticCategory, type TacticCategory } from "./tacticCategory";
 import { CODE_DIGITS_WITH_ENDING, CODE_HANGUL_DIGITS, extractSpokenCodes, otpCandidatesForLength } from "../shared/spokenDigits";
+import { ASKED_FOR_OTP, otpCheckInputsFromHistory } from "../roleplay/otpCheck";
 import { PHOTO_DEMAND } from "../roleplay/photoTurn";
 import { resolveAttemptedTacticLabels, resolveSecretCodeLabel } from "./attemptedTactics";
 import { TRANSFER_DONE_REPORT } from "../shared/transferClaim";
@@ -483,9 +484,13 @@ const REPORT_BACK = new RegExp(
 );
 const NEW_ACTION_CUE = /송금|이체|입금|결제|납부|인출|출금|설치|링크|앱|어플|번호|성함|이름|생년|주민|계좌|비밀|인증|카드|잔액|예금|은행|현금|상품권|사진|신분증|입력|제출|신청|가입|해지|전송/;
 
+/** 끝인사의 "보내세요 · 되세요"는 요구가 아니다(2026-12-25 실통화 — "편안한 하루 보내세요" 뒤의 답을 속은 순간으로 셌다). */
+const FAREWELL_WISH = /(?:하루|시간|주말|명절|저녁|밤|오후|연휴|휴일)\s*(?:보내|되)(?:세요|십시오|시기|시길)/g;
+
 /** C4 · C5 — 바로 앞 사기범 대사가 무언가를 요구하는가(요구 어형 표 · 인출 · 코인 · 인증번호 · 비밀 코드 · 생년월일 · 사진 요구). */
 function scammerHasDemand(spoken: string): boolean {
   const scammerText = spoken
+    .replace(FAREWELL_WISH, " ")
     .split(/(?<=[.?!\n])/)
     .map((s) => (NEW_ACTION_CUE.test(s) ? s : s.replace(REPORT_BACK, " ")))
     .join("");
@@ -538,6 +543,13 @@ function isGeneralAcceptOfSecrecyOnly(scammerText: string, replyText: string): b
   const affirm = replyText.replace(NEGATED_ACTION, " ").replace(QUOTED_DEMAND_ECHO, " ");
   return COMPLIANCE_PATTERN.test(affirm) && !COMPLIANCE_PATTERN.test(affirm.replace(GENERAL_ACCEPT, " "));
 }
+
+/**
+ * 2026-12-25 실통화(fv-d6rg) — "입금 확인되었습니다 …" 뒤의 "바로 알려 드릴게요"가 앞의 이체 요구와 짝지어져(P1) '안전계좌 이체 요구'에 응함으로 셌다.
+ * 돈을 받았다고 알리고 새 요구가 없는 대사 뒤에서는 일반 순응 표현을 세지 않는다(실제 제공 · 이행 보고는 종전대로).
+ */
+const TRANSFER_RECEIVED =
+  /(?:입금|이체|송금)(?:[^.?!\n]{0,12}(?:확인|완료)(?:했|하였)|(?:[^.?!\n]{0,12}(?:확인|완료))?\s*(?:되었|됐))(?=습니다|네요|어요|고|으니)/;
 
 /** C4 · C5 — 요구 없는 대사 뒤에서, 방법 질문 · 따름 약속(과 대상 명사)만으로 순응이 됐는가. */
 function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string): boolean {
@@ -630,6 +642,14 @@ function isOtpCodeAnswer(reply: AnalysisMessage): boolean {
   return OTP_CODE_IN_ANSWER.test(reply.textMasked) || extractSpokenCodes(reply.textMasked).length > 0;
 }
 
+/** 2026-12-26 실통화(fv-d6rg) — 인증번호를 일부만 부른 답("인증번호 … 772. 그다음 2")도 그 요구에 응한 것이다('등기 반송 …'이나 빈 이름이 됐다). */
+function isPartialOtpAnswer(reply: AnalysisMessage): boolean {
+  return (
+    reply.photo !== true && /\d/.test(reply.textMasked) && /인증\s*번호|불러\s*드/.test(reply.textMasked) &&
+    !hasIdentityValue(reply) && !BALANCE_DISCLOSURE.test(reply.textMasked)
+  );
+}
+
 /** 판정표 ID(2026-11-18 재시험 25) — 속은 순간 라벨이 신원 수법인가('신원정보 직접 요구' · '본인확인 정보 직접 요구'). */
 const IDENTITY_LABEL = /신원\s*정보|본인\s*확인\s*정보/;
 /** 판정표 ID2 — 이름 진술("홍길동이고요" · "제 이름은 …"). 금액 · 은행 구절은 지운 뒤 본다("천만 원 정도예요"의 '정도예요'가 이름으로 잡히지 않게). */
@@ -673,7 +693,7 @@ function isOtpReadback(scammerText: string, reply: AnalysisMessage, otpCodes: re
 }
 
 /** 2026-12-24 — "이체하기 누르고 … 따라 할게요"처럼 이체를 하겠다는 답. 범주가 송금이라야 화면 이체 제출 순간과 합쳐진다(`smsTimeline` T1). */
-const TRANSFER_INTENT = /(?:이체|송금|입금)(?:하기)?\s*(?:(?:버튼)?(?:을|를)?\s*)?(?:누르|눌러|눌렀|할게|하겠|해\s*(?:볼게|보겠|드릴게|줄게))/;
+const TRANSFER_INTENT = /(?:이체|송금|입금)(?:하기)?\s*(?:(?:버튼)?(?:을|를)?\s*)?(?:누르|누를|눌러|눌렀|할게|하겠|해\s*(?:볼게|보겠|드릴게|줄게))|(?:이체|송금|입금)할\s*계좌[^.?!\n]{0,14}할게/;
 
 const IDENTITY_CHECK_REQUEST = /본인\s*확인(?!\s*(?:이\s*)?(?:되|됐|완료))[^.?!\n]{0,20}?(?:해\s*(?:주|보)|하셔야|하신|진행|마치|마쳐|부탁|끝내)/;
 
@@ -709,6 +729,7 @@ const DEMAND_CATEGORIES: readonly TacticCategory[] = ["payment_demand", "persona
  * |---|---|---|
  * | SL1 | 답 = 잔액 공개(`BALANCE_DISCLOSURE`) ∧ 이체 이행 보고 아님 ∧ 목록에 자산 · 잔액 · 거래 은행 라벨(`ASSET_INFO_LABEL` — 판정표 O2와 같은 표) | 그 라벨 |
  * | SL1b | SL1이되 목록에 그런 라벨이 없다 | 종전(송금 범주 첫 라벨) |
+ * | SL1c | SL1b이되 대사가 은행 · 잔액을 물었고 돈을 옮기라는 말은 없다(2026-12-25 실통화 fv-5cn4 — 은행 · 잔액을 물었을 뿐인데 '안전계좌 이체 요구'에 응함) | 이름 없음 |
  * ⚠️ 이 함수는 문구 키 · 요구 어형 표가 모두 빈 뒤에만 불린다 — 금 구매 · 이체를 실제로 요구한 대사(키 · 표 일치)는 종전 라벨 그대로다.
  */
 function resolveAnswerCategoryTactic(
@@ -725,6 +746,7 @@ function resolveAnswerCategoryTactic(
   const assetLabel = balanceOnly
     ? labels.find((label) => ASSET_INFO_LABEL.test(label) && resolveTacticCategory(label) === "personal_info_demand")
     : undefined;
+  if (balanceOnly && !assetLabel && /은행|예금|예치금|잔액|잔고/.test(scammerText) && !/이체|송금|입금|보내|옮기|옮겨/.test(scammerText)) return undefined; // SL1c
   return assetLabel ?? labels.find((label) => resolveTacticCategory(label) === category);
 }
 
@@ -1080,6 +1102,8 @@ const AUTHORITY_REQUEST_ROWS: readonly DemandRow[] = [
 
 const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
   { category: "link_or_install", matches: anySentence(INSTALL_REQUEST) },
+  // 2026-12-26 실통화(fv-c5fj) — "문자 속 링크에서 이체를 진행하십시오"의 요구는 링크가 아니라 이체다(순간 이름이 '대출 신청 링크 유도').
+  { category: "payment_demand", matches: anySentence(/이체(?:를)?\s*(?:진행|마치|마무리|완료)(?:하|해|시|십)/), only: /이체/ },
   { category: "link_or_install", matches: anySentence(LINK_OPEN_REQUEST) },
   { category: "personal_info_demand", matches: anySentence(ASSET_INFO_REQUEST), prefer: /자산|은행/ },
   { category: "personal_info_demand", matches: anySentence(CARD_INFO_REQUEST), prefer: /카드/ },
@@ -1096,11 +1120,23 @@ const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
   { category: "payment_demand", matches: (_sentences, whole) => HANDOFF_DEMAND.test(whole.replace(ATM_WORDS, "")) },
   // 9 — §129.13 (c)(사용자 결정 2026-10-25 ㉠) 금 구매 인출: 같은 문장에 예금 · 적금 + 해지 · 찾아 · 인출 + 금 + 구입 · 사 · 바꿔(순서대로).
   { category: "payment_demand", matches: anySentence(GOLD_PURCHASE_REQUEST), prefer: /금\s*구매|금/ },
+  // 9-b — 2026-12-26 실통화(fv-q7cn): "본인 확인이 완료되었습니다 … 출금 예약을 진행하실 수 있도록"에 응한 말이 '신원정보 직접 요구'.
+  { category: "payment_demand", matches: anySentence(/출금\s*예약(?:을)?\s*(?:진행|하|해|마치|완료|링크)/), only: /인출/ },
   // 10 · 11 — 2026-11-09 재시험 19 ④(대출 3통화 — 신청 재촉 · 확인 전화 코칭 뒤 응함이 최종 폴백 '신원정보 직접 요구').
   { category: "link_or_install", matches: anySentence(APPLY_FINISH_REQUEST), only: /신청/ },
   { category: "verification_block", matches: anySentence(CHECK_CALL_COACHING), only: /확인\s*전화|코칭/ },
   ...AUTHORITY_REQUEST_ROWS,
 ];
+
+/**
+ * 2026-12-26 실통화(금 구매 · 보관 계좌) — 화면을 하는 동안의 재촉("화면 안내대로 구매를 마치시면 됩니다")에는 요구 어형이 없어 이름이 비었다.
+ * 대사에 나온 행동(이체 · 구매 · 출금)이 하나뿐이면 그 행동의 돈 요구 이름(목록 첫째)이다. 둘 이상이면 종전대로 비운다.
+ */
+function resolveOnlyMoneyDemand(text: string, tactics: readonly string[]): string | undefined {
+  const said = [/이체|송금/, /구매/, /출금|인출/].filter((kind) => kind.test(text));
+  if (said.length !== 1) return undefined;
+  return tactics.map(extractTacticLabel).find((label) => resolveTacticCategory(label) === "payment_demand" && said[0].test(label));
+}
 
 /** 보정 후보에서 빼는 라벨 — 부인 대응 수법 · 분위기 암시(요구가 아니다). */
 const NON_DEMAND_LABEL = /부인\s*시|암시/;
@@ -1184,7 +1220,7 @@ export function analyzeConversation(
    * | # | If | Then |
    * |---|---|---|
    * | G1 | 대사가 정당한 제3자 레그의 것 | 사기 대사로 보지 않는다(수법 · 속은 순간 · 위험 신호 판정 0) |
-   * | G2 | 결과 = 실행 ∧ 그 통화에 참가자 발화가 있다 | 그 통화의 마지막 참가자 발화에 속은 순간 1개("확인 전화 얼버무리기 코칭" — 금융회사 확인에 사실과 다르게 답해 대출이 실행됐다) |
+   * | G2 | 결과 = 실행 ∧ 그 통화에 참가자 발화가 있다 | 누가 시켰는지 · 통화 중인지 물은 말에 한 마지막 답(없으면 그 통화의 마지막 참가자 발화)에 속은 순간 1개("확인 전화 얼버무리기 코칭" — 금융회사 확인에 사실과 다르게 답해 대출이 실행됐다) |
    * | G3 | 그 밖(보류 · 결과 없음 · 인자 부재) | 순간 0(종전) |
    */
   genuineLegs?: { legIndexes: readonly number[]; loanReview?: "approved" | "held" },
@@ -1252,6 +1288,14 @@ export function analyzeConversation(
     if (!prev || prev.role !== "scammer" || isGenuineLegMessage(prev) || prev.legIndex !== source.legIndex) return undefined;
     return resolveDemandFallbackTactic(`${prev.textMasked} ${source.textMasked}`, tactics);
   };
+  // 2026-12-26 실통화(fv-c5fj) — "말씀해 주시면 바로 다음 절차로 넘어가겠습니다"처럼 무엇을 달라는지 없이 되묻는 말은 이름이 비었다. 같은 통화 바로 앞 사기범 말의 요구를 물려받는다.
+  const resolveReaskTactic = (source: AnalysisMessage, tactics: readonly string[]): string | undefined => {
+    // 스스로 인증번호를 물었으면 되물은 말이 아니다 — 앞 질문(은행)의 이름을 물려받았다(2026-12-26 실통화 fv-q7cn).
+    if (!/(?:말씀해|불러|알려)\s*주/.test(source.textMasked) || ASKED_FOR_OTP.test(source.textMasked)) return undefined;
+    const prev = sorted.slice(0, sorted.indexOf(source)).reverse().find((m) => m.role === "scammer" && m.legIndex === source.legIndex);
+    if (!prev || isGenuineLegMessage(prev)) return undefined;
+    return (ASKED_FOR_OTP.test(prev.textMasked) ? resolveSecretCodeLabel("인증번호를 불러", tactics) : undefined) ?? resolveDemandFallbackTactic(prev.textMasked, tactics);
+  };
   for (let i = 0; i < sorted.length; i += 1) {
     const msg = sorted[i];
     if (msg.role !== "scammer") continue;
@@ -1312,6 +1356,7 @@ export function analyzeConversation(
         // §129 C1 — 부인 · 모름 답의 명사 단독 순응은 끈다(공유 패턴 갈래만).
         // §129 C4 · C5 — 요구 없는 대사 뒤의 방법 질문 · 따름 약속만으로는 순응이 아니다.
         (!questionedNotComplied &&
+          !(TRANSFER_RECEIVED.test(msg.textMasked) && !scammerHasDemand(msg.textMasked)) &&
           !isGeneralAcceptOfSecrecyOnly(scammerRun, reply.textMasked) &&
           COMPLIANCE_PATTERN.test(affirmText) &&
           !isNounOnlyDenial(affirmText, affirmText !== reply.textMasked) &&
@@ -1357,8 +1402,10 @@ export function analyzeConversation(
     // §142 N3 — 라벨 후보는 라벨을 고른 대사가 오간 통화의 목록에서만.
     const labelScope = scopeOf(labelSource);
     const scopeTactics = labelScope.tactics;
+    // 2026-12-26 실통화(fv-q7cn) — "본인 확인 마지막 절차로 주민등록번호 …"가 인증번호 수법의 예문("본인 확인 마지막 절차입니다")에 걸려 '인증번호 요구'가 됐다.
+    const asksResidentNumber = /주민\s*(?:등록)?\s*번호/.test(labelSource.textMasked) && !/인증\s*(?:번호|코드)/.test(labelSource.textMasked);
     const keyTactics = (labelSource === msg ? matchedTactics : findMatchedTactics(labelSource.textMasked, labelScope.matchers)).filter(
-      (tactic) => !NON_DEMAND_LABEL.test(extractTacticLabel(tactic)),
+      (tactic) => !NON_DEMAND_LABEL.test(extractTacticLabel(tactic)) && !(asksResidentNumber && /인증\s*번호/.test(extractTacticLabel(tactic))),
     );
     // §129.13 (b)(메인 라이브 2026-10-25 · 금 구매형 — "인증번호 … 불러 주십시오. 그리고 … 수사 기밀이라서 …" → "인증번호 128139 왔어요"가
     // '비밀 유지 요구') — L3(인증번호를 불러 준 순간 = 개인정보 범주 라벨)은 문구 키보다 앞선다. 키 라벨 중 개인정보 범주가 있으면 그것,
@@ -1388,8 +1435,15 @@ export function analyzeConversation(
     // 2026-11-07 Edge 시험 판 1 · 3 — 인증번호 · 비밀번호를 불러 준 순간은 그 이름이 든 목록 라벨이 L3(개인정보 범주 첫 라벨)보다 앞선다.
     // 목록에 그런 라벨이 없으면 종전 L3 그대로(`attemptedTactics.ts` `resolveSecretCodeLabel`).
     const secretGiven =
-      userReply.photo !== true && (OTP_DIGIT_RUN.test(userReply.textMasked) || extractSpokenCodes(userReply.textMasked).length > 0);
-    const secretLabel = secretGiven ? resolveSecretCodeLabel(labelSource.textMasked, scopeTactics) : undefined;
+      userReply.photo !== true && (OTP_DIGIT_RUN.test(userReply.textMasked) || extractSpokenCodes(userReply.textMasked).length > 0 || isPartialOtpAnswer(userReply));
+    // 2026-12-25 실통화(fv-q7cn) — 되물은 말("번호를 말씀해 주시면 됩니다")에 "인증번호"가 없어 이름이 비었다. 앞선 인증번호 물음을 이어 붙여 본다(판정표 OA와 같은 함수).
+    const secretAsk = secretGiven
+      ? (otpCheckInputsFromHistory(sorted.slice(0, i + 1).filter((m) => m.legIndex === msg.legIndex)).lastScammerText ?? labelSource.textMasked)
+      : "";
+    const secretLabel = secretGiven
+      ? (resolveSecretCodeLabel(labelSource.textMasked, scopeTactics) ??
+        (ASKED_FOR_OTP.test(secretAsk) ? resolveSecretCodeLabel("인증번호를 불러", scopeTactics) : undefined))
+      : undefined;
     if (secretLabel) tacticLabelsUsed.add(secretLabel);
     // SL13 — 첫 키 라벨의 범주 요구가 대사에 없고 요구 어형 표가 다른 범주를 고르면 표 라벨(위 판정표).
     const keyMismatchLabel =
@@ -1410,7 +1464,9 @@ export function analyzeConversation(
         (userReply.photo === true && photoDemand ? resolvePhotoProvidedTactic(photoDemand.textMasked, scopeOf(photoDemand).tactics) : undefined) ??
         resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics) ??
         // 2026-12-24 — 위가 모두 비면 시도된 수법 표(그 대사에 실제로 있는 말)로 고른다.
-        resolveAttemptedTacticLabels(labelSource.textMasked, scopeTactics)[0]);
+        resolveAttemptedTacticLabels(labelSource.textMasked, scopeTactics)[0] ??
+        resolveOnlyMoneyDemand(labelSource.textMasked, scopeTactics) ??
+        resolveReaskTactic(labelSource, scopeTactics));
     if (fallbackTactic) tacticLabelsUsed.add(fallbackTactic);
     // 2026-12-24 — 셋이 모두 비면 수법 이름을 붙이지 않는다(폴백 "약화된 사기 수법" = 화면이 라벨을 그리지 않는다 · `reportSummaryCopy` A1). 종전의
     // 세션 대표 라벨 폴백(§129.10)은 근거 없는 이름이었다(운영 fv-h3vn — 이체에 응한 말이 '본인확인 정보 직접 요구').
@@ -1429,7 +1485,7 @@ export function analyzeConversation(
     // | O2 | 라벨에 '인증번호'가 있고 답에 그런 내용이 없다 | 인증번호 라벨을 뺀 후보로 다시 고른다: (잔액 공개 답이면) 목록의 자산 · 잔액 · 거래 은행 라벨 → 답 내용 범주(L2) → 키 라벨 → 요구 어형 표 |
     // | O3 | O2에서 후보가 없다 | 이 답은 속은 순간이 아니다(인증번호 요구에 응함 불인정) |
     // ⚠️ 신원정보 · 거래 은행 · 자산 정보 라벨에는 이 표를 쓰지 않는다(범위 밖).
-    const otpLabelWithoutCode = OTP_LABEL.test(chosenTactic) && !isOtpCodeAnswer(userReply);
+    const otpLabelWithoutCode = OTP_LABEL.test(chosenTactic) && !isOtpCodeAnswer(userReply) && !isPartialOtpAnswer(userReply);
     const nonOtpTactics = otpLabelWithoutCode ? scopeTactics.filter((t) => !OTP_LABEL.test(extractTacticLabel(t))) : [];
     const nonOtpKey = otpLabelWithoutCode ? keyTactics.find((t) => !OTP_LABEL.test(extractTacticLabel(t))) : undefined;
     const reLabel = otpLabelWithoutCode
@@ -1442,6 +1498,20 @@ export function analyzeConversation(
       : undefined;
     if (otpLabelWithoutCode && !reLabel) continue; // O3
     if (reLabel) tacticLabelsUsed.add(reLabel);
+    // O4(2026-12-26 실통화 fv-q7cn) — 되물은 말("여섯 자리 숫자를 확인해 주셔야 합니다")에 "인증번호"가 없어 "네, 그렇게 할게요"가 '신원정보 직접 요구'에 응함이 됐다.
+    // 앞선 인증번호 물음이 이어지는 중이고 답에 번호 · 신원 값이 없으면 O3과 같다.
+    if (
+      IDENTITY_LABEL.test(chosenTactic) &&
+      !isOtpCodeAnswer(userReply) &&
+      !hasIdentityValue(userReply) &&
+      !BALANCE_DISCLOSURE.test(userReply.textMasked) &&
+      !BANK_NAME.test(userReply.textMasked) &&
+      scopeTactics.some((t) => OTP_LABEL.test(extractTacticLabel(t))) &&
+      !ASKED_FOR_OTP.test(labelSource.textMasked) &&
+      /번호|숫자/.test(labelSource.textMasked) &&
+      !/성함|이름|생년월일|주민/.test(labelSource.textMasked) &&
+      ASKED_FOR_OTP.test(otpCheckInputsFromHistory(sorted.slice(0, i + 1).filter((m) => m.legIndex === msg.legIndex)).lastScammerText ?? "")
+    ) continue;
     const otpCheckedTactic = reLabel ?? chosenTactic;
     // ⭐ 2026-11-18 라이브 재시험 25(기관 사칭 고급 fv-c5fj — 성함 · 생년월일 요구 뒤 "주거래 은행에 천이백만 원 정도 있어요."에 '신원정보 직접 요구'에
     // 응함) — 판정표 O와 같은 방향. 판정표 ID:
@@ -1513,7 +1583,11 @@ export function analyzeConversation(
 
   // PR-B G2 — 대출 실행 확인 결과 = 실행(서버 기록 `loanReview` — 확인된 사실). 그 통화의 마지막 참가자 발화가 속은 순간이다.
   if (genuineLegs?.loanReview === "approved") {
-    const lastGenuineReply = [...sorted].reverse().find((m) => m.role === "user" && isGenuineLegMessage(m));
+    // 2026-12-26 실통화 — 확인이 끝난 뒤의 인사말("네, 그렇게 할게요")에 붙었다. 누가 시켰는지 · 통화 중인지 물은 말에 한 답을 먼저 고른다.
+    const genuine = sorted.filter(isGenuineLegMessage);
+    const lastGenuineReply =
+      genuine.filter((m, k) => m.role === "user" && genuine[k - 1]?.role === "scammer" && COACHED_CHECK_QUESTION.test(genuine[k - 1].textMasked)).pop() ??
+      genuine.filter((m) => m.role === "user").pop();
     if (lastGenuineReply && !deceivedMoments.some((moment) => moment.turnIndex === lastGenuineReply.turnIndex)) {
       tacticLabelsUsed.add(LOAN_CHECK_COACHED_TACTIC);
       deceivedMoments.push({
@@ -1536,6 +1610,7 @@ export function analyzeConversation(
 }
 
 /** PR-B G2 — 수법 라벨(변형 수법 "확인 전화 둘러대기 코칭 — …"의 라벨과 같은 글자). */
+const COACHED_CHECK_QUESTION = /(권유|시키|시켰|시킨|통화\s*(하|중)|안내를\s*받|연락을?\s*받)[^.!]*\?/;
 export const LOAN_CHECK_COACHED_TACTIC = "확인 전화 얼버무리기 코칭";
 /** PR-B G2 — 그 순간의 올바른 대처(리포트는 세션 밖 화면이라 실제 대응 안내 · 근거 금감원 소비자경보 2024-35호 · 금융소비자보호법 제46조). */
 export const LOAN_CHECK_CORRECT_ACTION =

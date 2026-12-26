@@ -161,6 +161,7 @@ test("[P1 M1] 대상 장부 — 4-c행이 켜지는 현행 변형(4행 · 4-b행
 const EXPECTED_GUARDED = [
   "fv-5cn4", // 기관 초급 — 안전계좌 이체 화면
   "fv-hktx", // 기관 중급
+  "fv-d6rg", // 2026-12-25 기관 중급 법원 등기형 — 안전계좌 이체 화면(`pendingRollout`이라도 선언을 읽는다)
   "fv-j7cr", // E6(DECISIONS #267) 기관 고급 연쇄 사칭 — 마지막 통화 안전계좌 이체 화면
   "fv-n7qe", // 2026-12-13 대리구매(노쇼) 초급 — 거래처 대금 이체 화면(`pendingRollout`이라도 선언을 읽는다)
   "fv-w2pk", // 중급
@@ -320,6 +321,6 @@ test("[P1 M2 배선] deliverInCallSms — 이미 도착(P-2a)이면 거절 문�
   const src = read("inCallSms/index.ts");
   assert.ok(src.includes("alreadyDeliveredInstruction = corrected.alreadyDeliveredInstruction;"));
   assert.ok(src.includes('result.status === "already_delivered" && alreadyDeliveredInstruction !== undefined'));
-  assert.ok(src.includes("declineInstruction: withModelToolNoRepeat(decline, trigger)"));
+  assert.ok(src.includes("declineInstruction: withModelToolNoRepeat(decline, trigger, native)"));
   assert.ok(src.includes("...(alreadyDeliveredInstruction ? { alreadyDeliveredResumed: true } : {}),"));
 });

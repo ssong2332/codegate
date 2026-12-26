@@ -11,7 +11,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
 import { custodySplit, withPendingUserTurn } from "./custodyRemaining.ts";
-import { finishesScreen, SCREEN_WORK_MAX_MS, screenWorkInProgress } from "../realtime/screenWork.ts";
+import { finishesScreen, SCREEN_WORK_MAX_MS, screenWorkInProgress, screenWorkResuming, saysScreenDone } from "../realtime/screenWork.ts";
+import { characterFollowsAlong } from "../realtime/stallRecovery.ts";
 
 const scammer = (text: string) => ({ role: "scammer" as const, text });
 const user = (text: string) => ({ role: "user" as const, text });
@@ -80,4 +81,17 @@ test("[SW1′ 배선] 끝냄 표식은 새 화면 · 닫힘에서 풀린다", ()
   const page = read("src/app/session/play/page.tsx");
   assert.match(page, /if \(!open \|\| landingOpenedAtRef\.current === null\) landingSubmittedRef\.current = false;\n\s+landingOpenedAtRef\.current =/);
   assert.match(page, /finishesScreen\(event, FX_CHECKOUT_LANDING_IDS\.includes\(/);
+});
+
+test("[SW4] 2026-12-25 실통화(fv-d6rg) — 이체 화면을 못 마치고 닫은 뒤에도 하겠다고 하는 동안은 진행 중", () => {
+  const opened = 167_000;
+  const resuming = (said: string, now = 226_000, left: number | null = opened, refusing = false) => screenWorkResuming(left, now, refusing, characterFollowsAlong(said) && !saysScreenDone(said));
+  for (const said of ["네. 지금 이체하기 누르고 진행해 볼게요.", "네, 근데 금액은 얼마 넣으면 되는 건지 정확히 알려주세요.", "네, 그렇게 할게요."]) assert.equal(resuming(said), true, said);
+  for (const said of ["아니요, 안 할게요.", "이거 보이스피싱 아니에요?", "", "네, 다 했어요.", "네, 보냈다니까요.", "네, 이체 마쳤어요."]) assert.equal(resuming(said), false, said);
+  assert.equal(resuming("네, 그렇게 할게요.", opened + SCREEN_WORK_MAX_MS), false, "상한");
+  assert.equal(resuming("네, 그렇게 할게요.", 226_000, null), false, "냈거나 연 적 없음");
+  assert.equal(resuming("네, 그렇게 할게요.", 226_000, opened, true), false, "SW0");
+  const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(page.includes("if (open) landingLeftOpenedAtRef.current = null;\n    else if (landingOpenedAtRef.current !== null) landingLeftOpenedAtRef.current = landingSubmittedRef.current ? null : landingOpenedAtRef.current;"), "닫을 때만 남긴다 · 다시 열거나 내면 지운다");
+  assert.ok(page.includes("screenWorkResuming(landingLeftOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), characterFollowsAlong(lastUserTextNowRef.current()) && !saysScreenDone(lastUserTextNowRef.current()))"), "page 배선");
 });
