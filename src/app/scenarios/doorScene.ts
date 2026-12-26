@@ -8,8 +8,8 @@ import obj3 from "@/assets/drill/obj3.webp";
 import obj4 from "@/assets/drill/obj4.webp";
 import obj5 from "@/assets/drill/obj5.webp";
 import obj6 from "@/assets/drill/obj6.webp";
-import { AGAIN, DEPTH, ENTER, LEAVE, poseAt, timeAt } from "@/lib/drill/doorPace";
-import { snd, sndStop } from "@/lib/drill/snd";
+import { AGAIN, DEPTH, ENTER, LEAVE, poseAt, roomScale, timeAt } from "@/lib/drill/doorPace";
+import { snd, sndOpen, sndStop } from "@/lib/drill/snd";
 
 export type DoorKey = "voice" | "messenger" | "self" | "send" | "clone" | "generic";
 
@@ -88,7 +88,7 @@ export function mountDoorScene(
   const calm = matchMedia("(prefers-reduced-motion:reduce)");
   const cam = app.querySelector<HTMLElement>(".cam")!, cur = cam.querySelector<HTMLElement>(":scope>.scr")!;
   const gone = new AbortController(), { signal } = gone;
-  let busy: Animation[] | null = null, pk: Room | null = null, stopSkip = () => {}, finish = () => {}, wide = 0;
+  let busy: Animation[] | null = null, pk: Room | null = null, veil: HTMLElement | null = null, stopSkip = () => {}, finish = () => {}, wide = 0;
 
   const eye = () => (app.style.perspectiveOrigin = `50% ${scrollY + innerHeight / 2}px`);
 
@@ -209,6 +209,8 @@ export function mountDoorScene(
   function settle() {
     busy?.forEach((a) => a.cancel());
     busy = null;
+    veil?.remove();
+    veil = null;
     stopSkip();
     cancelAnimationFrame(raf);
     clear();
@@ -225,7 +227,7 @@ export function mountDoorScene(
   }
 
   // 문 하나를 지난다. d = 그 문, nx = 문 안의 화면. back이면 그 화면에서 물러나 문 밖에 서고 문이 닫힌다. 박자는 doorPace.ts
-  function fly(d: HTMLElement, nx: HTMLElement, back: boolean, done: () => void) {
+  function fly(d: HTMLElement, nx: HTMLElement, back: boolean, done: () => void, still?: (() => HTMLElement) | null) {
     const sy = back ? 0 : scrollY, k = d.dataset.k as DoorKey, pace = back ? LEAVE : seen.has(k) ? AGAIN : ENTER, { D } = pace;
     seen.add(k);
     const end = () => {
@@ -293,8 +295,8 @@ export function mountDoorScene(
     app.style.perspectiveOrigin = center;
 
     play(cam, (p) => ({ transform: `translate3d(${dx * p.x}px,${dy * p.x}px,${p.z * P}px)` }));
-    // 옆날과 겹치는 순간 문틀 뒤로 숨어 뒷면이 보이지 않는다. 다 닫히면 멈춘 모습(type.css)처럼 문틀 앞으로 나온다
-    play(Q(".leaf"), (p) => ({ transform: `rotateY(${r * p.turn}deg)`, translate: `0 0 ${back && p.turn < 0.1 ? 1.2 : 0}px` }));
+    // 옆날과 겹치는 순간 문틀 뒤로 숨어 뒷면이 보이지 않는다. 다 닫히면 멈춘 모습(type.css)처럼 문틀 앞으로 한 번에 나온다 — 서서히 옮기면 비스듬한 문짝이 문틀 면에 잘려 보인다
+    play(Q(".leaf"), (p) => ({ transform: `rotateY(${r * p.turn}deg)`, translate: `0 0 ${back && !p.turn ? 1.2 : 0}px`, easing: back && p.turn < 0.1 ? "step-end" : "linear" }));
     play(run, (p) => ({ opacity: p.floor })); // 저쪽 화면 앞에서는 녹아 그 방의 바닥과 단추가 드러난다
     if (dm) {
       const dark = +dm.style.opacity;
@@ -304,6 +306,12 @@ export function mountDoorScene(
     const gz = `translateZ(${-w * 1.15}px) scale(1.5)`;
     a(Q(".glow"), [{ transform: gz, opacity: back ? 0 : glow0 }, { transform: gz, opacity: 0 }], { delay: ms(60), duration: ms(260), easing: "ease-out" });
     if (back) {
+      // 떠난 화면의 진짜 모습(목록의 줄 · 스크롤한 자리)이 문 안의 복제본으로 이어지게 잠깐 겹쳐 녹인다. 저쪽 방과 똑같이 작아져 글자가 두 겹으로 보이지 않는다
+      veil = still?.() ?? null;
+      if (veil) {
+        veil.style.transformOrigin = center;
+        a(veil, pose.map((p, i) => ({ opacity: Math.max(0, 1 - (i * D) / N / 120), transform: `scale(${roomScale(p.z)})` })), { duration: D });
+      }
       play(Q(".leak.lit"), (p) => ({ opacity: p.leak }));
       const words = [...all(cur, ".bar,.head,.sign,small,.low,.last"), ...all(cur, ".door").flatMap((o) => (o === d ? [] : all(o, ".leaf>*")))];
       for (const e of words) play(e, (p) => ({ opacity: p.words }));
@@ -351,8 +359,8 @@ export function mountDoorScene(
     on("blur", () => unpeek());
   }
   addEventListener("resize", () => {
-    // 장면 도중 높이만 바뀌는 것은 주소창이다 — 화면은 svh로 짜여 그대로이고, 끝나면 settle이 다시 잰다. 폭이 바뀌면(돌림) 바로 끝낸다
-    if (busy) return void (innerWidth !== wide && finish());
+    // 장면 도중 높이가 바뀌면(주소창 · 나눈 화면) 벽의 구멍만 문짝에 다시 맞추고 계속한다. 폭이 바뀌면(돌림) 바로 끝낸다
+    if (busy) return innerWidth === wide ? all(cam, ".scr").forEach(holes) : finish();
     unpeek(true);
     holes(cur);
     eye();
@@ -370,13 +378,14 @@ export function mountDoorScene(
   // 문 앞에 섰을 때 두 문 안의 물건을 미리 받는다(다음 화면의 그림은 React가 숨겨 그린 방이 받는다)
   const warm = window.setTimeout(() => {
     new Set(all(cur, ".door").flatMap((d) => OBJ[d.dataset.k as DoorKey].map(([n]) => OBJ_SRC[n]))).forEach((src) => (new Image().src = src));
+    sndOpen();
   }, 60);
 
   return {
     /** 들어갔던 문으로 나온다. */
-    back(k: DoorKey, done: () => void) {
+    back(k: DoorKey, still: (() => HTMLElement) | null, done: () => void) {
       const d = cur.querySelector<HTMLElement>(`[data-k="${k}"]`);
-      if (d) fly(d, make(k), true, done);
+      if (d) fly(d, make(k), true, done, still);
       else done();
     },
     stop() {

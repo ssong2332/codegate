@@ -66,21 +66,14 @@ export default function DoorScreen({
     });
     const focus = () => root.querySelector("h1")?.focus({ preventScroll: true });
     pop.current ??= popNow();
-    let veil: HTMLElement | undefined;
     const door = from.current && !pop.current.swiped && latest.current.backFrom(from.current);
     if (door) {
-      // 떠난 화면의 진짜 모습(목록의 줄 · 스크롤한 자리 · 나오다 만 장면)이 문 안의 복제본으로 이어지게 잠깐 겹쳐 녹인다.
-      veil = pop.current.still?.();
-      veil?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out", fill: "both" }).finished.then(() => veil?.remove(), () => {});
-      scene.back(door, () => {
+      scene.back(door, pop.current.still, () => {
         from.current = pop.current = null;
         focus();
       });
     } else if (from.current) focus();
-    return () => {
-      veil?.remove();
-      scene.stop();
-    };
+    return scene.stop;
   }, [from]);
 
   // PC는 스크롤바 자리를 늘 비워 둔다(globals.css) — 그 줄이 초록 벽 옆에 희게 남지 않게 지금 방의 벽 색을 칠한다.

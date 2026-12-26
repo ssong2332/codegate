@@ -42,7 +42,8 @@ export function usePassage(step: PickStep): RefObject<PickStep | null> {
     queueMicrotask(forget);
     return () => {
       left = step;
-      if (popped && !swiped && step !== "level") still ??= stillScreen(); // 아직 화면에서 떼기 전이다. 난이도 → 목록은 제 장면이 있다
+      // 아직 화면에서 떼기 전이다. 난이도 → 목록은 제 장면이 있고, 문을 지나던 중(.fly)이면 굳히는 0.1초 사이에 화면이 더 나아가 있어 되돌아가 보인다.
+      if (popped && !swiped && step !== "level" && !document.querySelector(".page-enter .fly")) still ??= stillScreen();
       queueMicrotask(forget);
     };
   }, [step]);

@@ -36,6 +36,9 @@ const part = (t: number, [a, b]: readonly [number, number]) => (t - a) / (b - a)
 /** z에 있을 때 벽(문짝 · 글)이 원래 크기의 몇 배로 보이나. 문턱을 넘으면 뒤로 가 보이지 않는다. */
 export const wallScale = (z: number) => (z < 1 ? 1 / (1 - z) : Infinity);
 
+/** z에 있을 때 저쪽 화면이 원래 크기의 몇 배로 보이나. */
+export const roomScale = (z: number) => 1 / (1 + DEPTH - z);
+
 /** @param from 누른 순간 이미 열려 있던 각도(들여다보던 문). */
 export function poseAt(p: Pace, t: number, from = 0) {
   const s = part(t, p.cam);
@@ -43,6 +46,7 @@ export function poseAt(p: Pace, t: number, from = 0) {
   // 닫힌 문은 걸쇠가 풀리며 먼저 7° 벌어진다 — 빛이 새고, 그다음 무게를 밀고 열린다
   const ajar = from + Math.max(0, 7 - from) * smooth(t / 110);
   const swing = heavy(part(t, p.leaf)), turn = p.back ? 124 * (1 - swing) : ajar + (124 - ajar) * swing;
+  const words = 1 - smooth((z - 0.1) / 0.23);
   return {
     z,
     turn,
@@ -52,9 +56,9 @@ export function poseAt(p: Pace, t: number, from = 0) {
     floor: 1 - smooth((z - 1) / 0.5),
     dim: 1 - smooth((z - 0.35) / 1.15),
     /** 나올 때 이쪽 벽의 글과 옆 문 — 1.5배보다 크게 보이는 동안에는 없다 */
-    words: 1 - smooth((z - 0.1) / 0.23),
-    /** 닫히는 문에서 새는 빛 */
-    leak: smooth(turn / 70),
+    words,
+    /** 나올 때 문에서 새는 빛 — 푯말이 아직 없는 동안에는 바닥의 빛만 덩그러니 크게 보여 낮춘다 */
+    leak: smooth(turn / 70) * (0.25 + 0.75 * words),
   };
 }
 
