@@ -13,6 +13,7 @@
 //   ⚠️ 표에 없는 경우 1건(구현 판단 — 보고 대상): 감지는 됐지만 결과가 `default`(삼성 외 Android)이면 보여 줄
 //   라벨이 없다("기본"은 선택지가 아니다) ⇒ 펼친 상태로 시작한다(고르지 않으면 기본 그대로 — AC-031 폴백).
 // 문면 = `preSessionCopy.ts`(세션 전 문면 정본 1곳) · 라벨 = `deviceSkin.ts`. 썸네일 = 자체 그린 축소 도식(캡처 0 — 표 A-8).
+// UX D-178 — 고르면 방에 선 전화가 그 모양으로 돈다(`ReadyRoom`). 모양은 ready.css의 `.skin` · `.seg`.
 import { useState } from "react";
 import {
   DEVICE_SKIN_CHOICE_LABELS,
@@ -21,7 +22,6 @@ import {
   type DeviceSkinSource,
 } from "@/lib/phone/deviceSkin";
 import { DEVICE_SKIN_PICKER_COPY } from "@/lib/sessionboundary/preSessionCopy";
-import { callTokensFor } from "@/lib/phone/skinTokens";
 
 type ChoosableSkin = "ios" | "samsung";
 
@@ -34,38 +34,19 @@ type DeviceSkinPickerProps = {
   onChange: (skin: ChoosableSkin) => void;
 };
 
-function SkinThumbnail({ skin }: { skin: ChoosableSkin }) {
-  const tokens = callTokensFor(skin);
-  return (
-    <span
-      aria-hidden="true"
-      className="relative flex h-12 w-7 shrink-0 flex-col items-center justify-start overflow-hidden rounded-[6px] pt-2"
-      style={{ backgroundColor: tokens.bg }}
-    >
-      {tokens.hasAvatar && <span className="mb-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tokens.avatarBg }} />}
-      <span className="h-1 w-4 rounded-full bg-white/80" />
-      <span className="mt-auto mb-1.5 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tokens.end }} />
-    </span>
-  );
-}
-
 export default function DeviceSkinPicker({ value, source, onChange }: DeviceSkinPickerProps) {
   const [expanded, setExpanded] = useState(() => !pickerStartsCollapsed(value, source));
   const current: ChoosableSkin | null = value === "ios" || value === "samsung" ? value : null;
 
   if (!expanded && current) {
     return (
-      <div className="flex w-full items-center gap-3 rounded-[8px] border border-line bg-white px-4 py-2 text-left">
-        <SkinThumbnail skin={current} />
-        <p className="min-w-0 flex-1 text-lg text-ink">
+      <div className="skin shut">
+        <i className={current} aria-hidden="true" />
+        <p>
           {DEVICE_SKIN_PICKER_COPY.collapsedPrefix}
           {DEVICE_SKIN_CHOICE_LABELS[current]}
         </p>
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="min-h-[48px] shrink-0 px-2 text-lg font-semibold text-brand underline underline-offset-2"
-        >
+        <button type="button" onClick={() => setExpanded(true)} className="txt">
           {DEVICE_SKIN_PICKER_COPY.changeLabel}
         </button>
       </div>
@@ -73,18 +54,12 @@ export default function DeviceSkinPicker({ value, source, onChange }: DeviceSkin
   }
 
   return (
-    <fieldset className="flex w-full flex-col gap-2 rounded-[8px] border border-line bg-white px-4 py-3 text-left">
+    <fieldset className="skin">
       <legend className="sr-only">{DEVICE_SKIN_PICKER_COPY.expandedPrompt}</legend>
-      <p aria-hidden="true" className="text-lg text-ink">
-        {DEVICE_SKIN_PICKER_COPY.expandedPrompt}
-      </p>
-      <div className="flex gap-2">
+      <p aria-hidden="true">{DEVICE_SKIN_PICKER_COPY.expandedPrompt}</p>
+      <div className="seg">
         {CHOICES.map((skin) => (
-          <label
-            key={skin}
-            className="flex min-h-[56px] flex-1 cursor-pointer items-center gap-2.5 rounded-[8px] border px-3 py-2 text-lg font-semibold text-ink"
-            style={{ borderColor: current === skin ? "var(--brand)" : "var(--line-strong)" }}
-          >
+          <label key={skin}>
             <input
               type="radio"
               name="device-skin"
@@ -101,9 +76,8 @@ export default function DeviceSkinPicker({ value, source, onChange }: DeviceSkin
                 onChange(skin);
                 setExpanded(false);
               }}
-              className="h-5 w-5 accent-brand"
             />
-            <SkinThumbnail skin={skin} />
+            <i className={skin} aria-hidden="true" />
             {DEVICE_SKIN_CHOICE_LABELS[skin]}
           </label>
         ))}

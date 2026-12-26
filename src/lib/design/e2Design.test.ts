@@ -1,5 +1,5 @@
 // G645~G648 — 시안 E2 "큰 판 한 장씩" 공통(UX D-141 · docs/Architecture.md §97 · DECISIONS #210).
-//   G645 남색으로 채운 칸 = 고른 것 · 넓은 화면 나란히(UX D-173) · G646 모션 수치 한 곳(e2Layout = panelExpand = motion.css) ·
+//   G645 채운 칸 = 고른 것 · 넓은 화면 나란히(UX D-173 → 모양은 D-178) · G646 모션 수치 한 곳(e2Layout = panelExpand = motion.css) ·
 //   G647 판 확장 전환 계약(reduced-motion 불투명도만 · transform 0 · 덮개 걷기 배선) · G648 E2 공통 컴포넌트에 hex 0.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,25 +13,47 @@ const E2_COMPONENTS = ["PanelList", "DisplayTitle", "CtaPanel", "PenText", "Boun
   (n) => `src/components/ui/${n}.tsx`,
 );
 
-test("[G645] 남색으로 채운 칸은 '고른 것'만 뜻한다 — 이동 버튼은 흰 바탕 + 경계 + 화살표", () => {
-  const panel = readFileSync("src/components/ui/PanelList.tsx", "utf8");
-  assert.ok(panel.includes("border-line-strong bg-surface") && !/[" ]bg-brand[" ]/.test(panel), "이동 버튼이 고른 칸과 같은 바탕이다");
-  assert.ok(panel.includes('<LineIcon name="arrow"'));
-  assert.match(readFileSync("src/app/scenarios/difficulty/page.tsx", "utf8"), /selected === level \? "bg-brand text-white /);
+const css = (file: string) => readFileSync(`src/app/scenarios/${file}.css`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+/** 휴대폰에 적용되는 부분 — 넓은 화면 블록(이 파일들의 마지막 @media)을 뺀 나머지. */
+const splitWide = (code: string) => {
+  const at = code.indexOf("@media(min-width:900px){");
+  assert.ok(at > 0, "넓은 화면 블록을 찾지 못했다");
+  return { phone: code.slice(0, at), wide: code.slice(at) };
+};
+/** 목록의 묶음 · 줄을 나란히 놓는 규칙 */
+const listColumns = (code: string) => code.match(/(?:ul|li|\.grp|\.wrap|\.ms|\.v)\{[^}]*(?:grid-template-columns|columns:|display:flex)[^}]*\}/g) ?? [];
+
+test("[G645 · D-178] 채운 칸 = 고른 것 — 고르지 않은 칸은 채우지 않고, 고른 칸은 색 말고 체크로도 보인다 · 가는 것은 화살표", () => {
+  const level = css("level");
+  const { phone, wide } = splitWide(level);
+  assert.match(phone, /\.lv:has\(:checked\)\{background:var\(--green\)/);
+  assert.doesNotMatch(phone.match(/ {2}\.lv\{[^}]*\}/)?.[0] ?? "background", /background/, "고르지 않은 칸이 채워져 있다");
+  assert.match(phone, /\.lv:has\(:checked\) b::before\{content:"";[^}]*clip-path:polygon/, "휴대폰 — 이름 앞 체크");
+  assert.match(wide, /\.lv:has\(:checked\) i\{[^}]*url\("data:image\/svg/, "넓은 화면 — 동그라미 안 체크");
+  assert.match(level, /\.fam button\[aria-checked=true\]::before\{content:"";[^}]*clip-path:polygon/, "호칭 단추도 체크로 보인다");
+  // 이동하는 문 팻말은 화살표를 달고, 목록 줄은 고른 칸의 초록을 쓰지 않는다.
+  assert.match(css("type"), /\.sign::after\{content:"";[^}]*clip-path:polygon/);
+  assert.doesNotMatch(css("list"), /--green/);
 });
 
-test("[G645] 넓은 화면에서만 나란히 — 1024px부터 이동 버튼 · 목록 2열 · 난이도 3칸 · 그보다 좁으면 한 줄 쌓기", () => {
-  for (const file of ["src/components/ui/PanelList.tsx", "src/components/ScenarioPanelGroups.tsx"]) {
-    const src = readFileSync(file, "utf8");
-    assert.ok(src.includes("lg:grid lg:grid-cols-2"), file);
-    assert.ok(!/(?<!lg:)grid-cols-/.test(src), `${file}: 휴대폰 폭에도 여러 열이 적용된다`);
-  }
-  assert.match(readFileSync("src/app/scenarios/difficulty/page.tsx", "utf8"), /<fieldset data-difficulty-options className="[^"]*lg:flex"/);
-  // 유형 화면의 수법 줄은 넓은 화면에서만 보인다.
-  assert.match(readFileSync("src/app/scenarios/page.tsx", "utf8"), /className="mt-3 hidden [^"]*lg:block"/);
-  for (const page of ["page", "experience-select/page", "voice/page", "voice/ScenarioListView", "messenger/page", "messenger/voice-select/page", "difficulty/page"]) {
-    assert.ok(readFileSync(`src/app/scenarios/${page}.tsx`, "utf8").includes("w-full max-w-xl flex-col bg-page lg:max-w-5xl"), page);
-  }
+test("[G645 · D-178] 넓은 화면에서만 나란히 — 목록은 900px부터 2열 · 난이도 설명은 넓은 화면의 칸에만 · 유형의 수법 줄은 넓은 화면에서만", () => {
+  const list = splitWide(css("list"));
+  assert.match(list.wide, /\.grp ul\{display:grid;grid-template-columns:1fr 1fr/);
+  assert.deepEqual(listColumns(list.phone), [], "휴대폰 폭에도 여러 열이 적용된다");
+  assert.equal(listColumns(`${list.phone} .grp ul{display:grid;grid-template-columns:1fr 1fr}`).length, 1, "역검증");
+  // 난이도 세 문은 휴대폰에서 나란하지만 칸에는 이름(한 줄)만 있고, 설명은 세 칸 아래 한 줄로 나온다. 설명이 칸에 들어가는 넓은 화면은 쌓는다.
+  const level = splitWide(css("level"));
+  assert.match(level.phone, /\.lvs\{display:grid;grid-template-columns:repeat\(3,1fr\)/);
+  assert.match(level.phone, /\.lv b\{[^}]*white-space:nowrap/);
+  assert.match(level.phone, /\.lv small\{[^}]*width:1px;height:1px;[^}]*clip-path:inset\(50%\)/, "좁은 칸에 긴 설명이 들어간다");
+  assert.match(level.wide, /\.lvs\{grid-template-columns:1fr;/);
+  assert.match(level.wide, /\.lv small\{position:static;width:auto;height:auto;clip-path:none/);
+  assert.match(level.wide, /\.sum\{display:none\}/);
+  const type = splitWide(css("type"));
+  assert.match(type.phone, /\.kinds\{display:none\}/);
+  assert.match(type.wide, /\.kinds\{display:block/);
+  assert.match(list.wide, /\.wrap,\.head,\.bar\{width:100%;max-width:1080px/);
+  assert.match(level.wide, /\.wrap,\.head\{max-width:1000px\}/);
 });
 
 test("[G645] 리포트 시각 표기", () => {

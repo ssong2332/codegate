@@ -13,6 +13,7 @@ import { clearVoiceTalkDial, peekVoiceTalkDial, refreshVoiceTalkDial, stashVoice
 import { AVATAR_BLOCK_PX, shouldHideCallAvatar } from "../phone/callCrowding.ts";
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+const css = (file: string) => read(file).replace(/\/\*[\s\S]*?\*\//g, "");
 const play = read("src/app/session/play/page.tsx");
 
 test("[§130 D3] 키패드: 높이 상한 대신 남은 높이 · 아바타 · 여백 접기 · 대화 묶음은 영역 아래에 붙는다", () => {
@@ -49,35 +50,71 @@ test("[§130 D12] 종료 버튼의 접근 이름 = 보이는 글자(WCAG 2.5.3)"
   assert.ok(!button.includes("훈련 즉시 종료"), "보이는 글자를 담지 못한 옛 이름이 남았다");
 });
 
-test("[§130 D5] 종료 화면 축소 기준 980px(펼친 모양 967px)", () => {
-  const css = read("src/app/globals.css");
-  assert.match(css, /@media \(max-height: 980px\) \{\n {2}\/\* 종료 화면\(UX-007\)/);
-  assert.ok(!css.includes("@media (max-height: 860px)"));
+/** 종료 화면의 그림 높이 = clamp(최소, 화면 높이 - 나머지, 최대). 화면이 (최소 + 나머지)px보다 높으면 단추까지 첫 장에 들어간다. */
+const stageFits = (rule: string) => {
+  const m = rule.match(/height:clamp\((\d+)px,calc\(100svh - (\d+)px\),\d+px\)/);
+  assert.ok(m, `그림 높이가 화면에 맞춰 줄지 않는다: ${rule}`);
+  return Number(m[1]) + Number(m[2]);
+};
+
+test("[§130 D5 · D-178] 종료 화면 — 낮은 화면에서는 그림이 줄어 다음 단추가 첫 장에 보인다(568px까지)", () => {
+  const end = css("src/app/session/end/end.css");
+  const lowAt = end.indexOf("@media(max-height:720px) and (max-width:899px){");
+  const wideAt = end.indexOf("@media(min-width:900px){");
+  assert.ok(lowAt > 0 && wideAt > lowAt, "낮은 화면 블록을 찾지 못했다");
+  const low = end.slice(lowAt, wideAt);
+  // 오류 · 세션 없음(`more`)은 문장이 한 줄 더 있다. 720px보다 낮으면 낮은 화면 블록이 맡는다.
+  assert.ok(stageFits(end.match(/\n {2}\.stage\{[^}]*\}/)?.[0] ?? "") <= 720);
+  assert.ok(stageFits(end.match(/\.more \.stage\{[^}]*\}/)?.[0] ?? "") <= 720);
+  assert.ok(stageFits(low.match(/(?<!\.more )\.stage\{height[^}]*\}/)?.[0] ?? "") <= 568);
+  assert.ok(stageFits(low.match(/\.more \.stage\{[^}]*\}/)?.[0] ?? "") <= 600);
+  // 단추는 그림과 같은 첫 장(hero) 안, 그림 바로 다음이다.
+  const page = read("src/app/session/end/page.tsx");
+  const hero = page.slice(page.indexOf("<section className={`hero "), page.indexOf("</section>"));
+  assert.match(hero, /<EndScene sessionId=\{sessionId\} \/>\s*<div className="act">[\s\S]*리포트 보기/);
 });
 
 test("[난이도 2026-12-24 · D-175] 긴 설명은 시작 칸 밖(세 칸 바로 아래) · 호칭을 고르기 전 시작 버튼은 무엇을 고를지 말하고 모양도 다르다", () => {
   const page = read("src/app/scenarios/difficulty/page.tsx");
-  const bar = page.slice(page.indexOf("data-start-bar\n"), page.indexOf("</CtaPanel>"));
-  assert.ok(bar.length > 0 && !bar.includes("{description(selected)}"), "긴 설명이 시작 칸에 있으면 390×844에서 고급 칸을 가린다");
+  const barAt = page.indexOf('<div data-start-bar className="foot">');
+  const bar = page.slice(barAt, page.indexOf("</main>", barAt));
+  assert.ok(barAt > 0 && bar.includes("onClick={() => void handleStart()}"), "시작 칸을 찾지 못했다");
+  assert.ok(!bar.includes("{description(selected)}"), "긴 설명이 시작 칸에 있으면 390×844에서 고급 칸을 가린다");
   const detail = page.indexOf('data-difficulty-detail=""');
-  assert.ok(detail > page.indexOf("<fieldset data-difficulty-options") && detail < page.indexOf("{advancedNotice}\n"), "설명이 세 칸과 고급 고지 사이에 없다");
+  assert.ok(detail > page.indexOf("<fieldset data-difficulty-options") && detail < page.indexOf("{advancedNotice}</p>"), "설명이 세 칸과 고급 고지 사이에 없다");
   // 낭독 영역은 설명과 시작 버튼 글자를 읽는다.
   assert.match(page, /`\$\{description\(selected\)\} 화면 아래.*\$\{startLabel\}/);
   // 호칭 전: 글자가 바뀌고(색만으로 구분하지 않는다) 화살표가 사라진다 · 눌러서 안내를 볼 수 있게 disabled로 막지 않는다.
   assert.match(page, /const familyAddressPending = Boolean\(familyAddressOptions\) && !familyAddress;/);
-  assert.match(bar, /familyAddressPending \? \(\s*<span className="text-\[19px\]">\{familyAddressPickLine\(familyAddressOptions!\)\}<\/span>/);
-  assert.match(bar, /familyAddressPending \? "[^"]*\[&_svg\]:hidden[^"]*" : ""/);
+  assert.match(bar, /familyAddressPending \? \(\s*familyAddressPickLine\(familyAddressOptions!\)\s*\) : \(\s*startLabel\s*\)/);
+  assert.ok(bar.includes('className={`go ${familyAddressPending ? "yet" : ""}`}'));
+  assert.match(css("src/app/scenarios/level.css"), /\.go\.yet::after\{display:none\}/, "고르기 전인데 화살표가 남았다");
   assert.ok(bar.includes('disabled={state === "starting" || state === "difficulty-fallback"}'));
 });
 
-test("[§130 D16] 동의 화면: 빈 칸 div 대신 mt-auto · 간격 24px · 글자 크기 무변경", () => {
+/** 규칙들의 글자 크기 가운데 가장 작은 값. */
+const smallest = (code: string, selector: RegExp) => {
+  const sizes = [...code.matchAll(/([^{}]*)\{([^{}]*)\}/g)]
+    .filter(([, head]) => selector.test(head))
+    .flatMap(([, , body]) => [...body.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1])));
+  assert.ok(sizes.length > 0, `글자 크기 규칙이 없다: ${selector}`);
+  return Math.min(...sizes);
+};
+
+test("[§130 D16 · D-178] 동의 화면: 동의 칸은 아래에 붙어 체크 · 버튼이 첫 화면 안 · 고지는 18px · 동의 글은 낮은 화면에서도 16px 이상", () => {
   const page = read("src/app/onboarding/consent/page.tsx");
-  assert.ok(!page.includes('<div className="flex-1" />'));
+  const consent = css("src/app/onboarding/consent/consent.css");
   // §130.6(D16 남은 부분) — 동의 묶음은 화면 아래에 붙는다(360 · 375에서 체크 · 버튼이 첫 화면 안).
-  assert.ok(page.includes('<div className="sticky bottom-0 -mx-6 mt-auto flex flex-col gap-3 bg-page px-6'));
-  assert.ok(page.includes('<label className="flex cursor-pointer select-none items-start gap-3 py-2">'));
-  assert.ok(page.includes('className="flex flex-1 flex-col gap-6 pt-6"'));
-  assert.ok(page.includes('<p className="text-[18px] leading-[1.55] text-ink">{point}</p>'), "카드 글자 크기는 그대로");
+  const foot = page.slice(page.indexOf('<div className="foot" ref={footRef}>'));
+  assert.ok(foot.length < page.length, "동의 칸을 찾지 못했다");
+  assert.match(foot, /<label className="pick">\s*<input\s+type="checkbox"[\s\S]*className="go"\s+onClick=\{handleSubmit\}/);
+  assert.match(consent, /\.foot\{position:sticky;bottom:0;/);
+  // 고지 세 문장은 앱 기본 글자(18px)를 줄이지 않는다.
+  assert.match(css("src/app/drill.css"), /\.drill \{[^}]*font: 500 18px\/1\.6 var\(--text\)/);
+  assert.equal([...consent.matchAll(/\.know li\{[^}]*\}/g)].some(([rule]) => rule.includes("font")), false, "고지 글자 크기가 줄었다");
+  assert.equal(smallest(consent, /\.pick/), 16);
+  assert.match(consent, /\n {2}\.foot \.pick\{[^}]*font-size:17px/);
+  assert.equal(smallest(".foot .pick{font-size:17px}@media(max-height:1px){.foot .pick{font-size:15px}}", /\.pick/), 15, "역검증");
 });
 
 test("[§130 D9 · D10] 열람본 생년월일은 하이픈에서 끊기지 않는다 · 이체 확인 화면은 넣은 금액을 다시 보인다", () => {
@@ -97,9 +134,15 @@ test("[§130 D9 · D10] 열람본 생년월일은 하이픈에서 끊기지 않�
 
 test("[§130 D14] 되짚어보기: 참가자 말풍선도 줄바꿈 유지 · 사진 턴은 사진 칸", () => {
   const replay = read("src/app/report/replay/page.tsx");
-  assert.ok(replay.includes('<p className="whitespace-pre-line text-[17px] leading-[1.55] text-white">{item.textMasked}</p>'));
+  const replayCss = css("src/app/report/replay/replay.css");
+  // 참가자의 말은 보통 줄(`mine p`)이거나, 속은 답 · 잘한 답이면 말 칸(`say me`)이다. 어느 쪽이든 넣은 줄바꿈이 남는다.
+  assert.match(replay, /<p className=\{item\.annotation \|\| kept\?\.praise \? "say me" : undefined\}>\s*<Lines text=\{text\} \/>/);
+  assert.match(replay, /<div className="mine">/);
+  assert.match(replayCss, /\n {2}\.mine p\{[^}]*white-space:pre-line/);
+  assert.match(replayCss, /\.fell \.say\.me\{[^}]*white-space:pre-line/);
+  assert.doesNotMatch(replayCss, /(?:\.mine|\.say|\.me)[^{}]*\{[^}]*white-space:(?!pre-line)/, "말 칸 어딘가에서 줄바꿈을 없앤다");
   assert.ok(replay.includes("...(data.photo === true ? { photo: true as const } : {}),"));
-  assert.match(replay, /\{item\.photo \? \(\n[\s\S]*?role="img"\n\s*aria-label="보낸 사진"/);
+  assert.match(replay, /\{item\.photo \? \(\n[^<]*<span\n\s*role="img"\n\s*aria-label="보낸 사진"/);
 });
 
 test("[§130 D19] 카톡형 대화방의 통화 구간 = '보이스톡' 통화 기록 말풍선(통화 시간은 적지 않는다) · 문자형은 시스템 줄 그대로", () => {

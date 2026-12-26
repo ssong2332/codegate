@@ -71,12 +71,14 @@ test("[§133] 없는 주소 판정 — 있는 라우트 · 끝 빗금은 앎, �
   assert.match(guard, /user !== null && !isUnknownPath && isAnonymousOutsideRecipientFlow\(user\.isAnonymous, pathname\)/);
 });
 
-test("[§133] 한국어 404 — 탭 제목 · canonical 제거 · 처음으로 버튼(56px · 18px) · 영문 0", () => {
+test("[§133] 한국어 404 — 탭 제목 · canonical 제거 · 처음으로 버튼(48px · 16px 이상) · 영문 0", () => {
   const nf = codeOnly("src/app/not-found.tsx");
   assert.match(nf, /title: NOT_FOUND_TITLE/);
   assert.match(nf, /alternates: \{ canonical: null \}/);
   assert.equal(/robots:/.test(nf), false, "noindex는 Next가 붙인다 — 직접 넣으면 메타가 두 번");
-  assert.match(nf, /<Link\s+href="\/"\s+className="[^"]*min-h-\[56px\][^"]*text-\[18px\][^"]*"\s*>\s*처음으로\s*<\/Link>/);
+  // UX D-178 — 크기는 공통 큰 단추(.go)가 정한다: 높이 64px · 글자 22px.
+  assert.match(nf, /<Link href="\/" className="go">\s*<span>처음으로<\/span>\s*<\/Link>/);
+  assert.match(read("src/app/drill.css"), /\n  \.go\{[^}]*min-height:64px[^}]*font-size:22px/);
   assert.equal(/could not be found/i.test(nf), false);
   assert.match(NOT_FOUND_TITLE, /^페이지를 찾을 수 없습니다/);
 });
@@ -114,7 +116,11 @@ test("[§133 · UX D-162] 자주 묻는 질문 5문항 — 순서 · 빈 답 0 �
   assert.equal(FAQ_LINK_EXPIRY_DAYS, CHALLENGE_LINK_EXPIRY_DAYS);
   assert.ok(photo.includes(`${CHALLENGE_RETENTION_DAYS}일`));
   assert.ok(FAQ_ITEMS[3].answer.join("\n").includes(`${CHALLENGE_LINK_EXPIRY_DAYS}일 뒤 만료`));
-  assert.match(read("src/app/scenarios/experience-select/page.tsx"), /title: "지인에게 보내기"/);
+  // 답이 시키는 단추 이름이 체험 선택 화면에 실제로 있다(문 팻말은 두 줄이라 줄바꿈을 걷고 견준다).
+  const sendDoor = codeOnly("src/app/scenarios/doorSteps.tsx").match(/k: "send",[^\n]*title: <>(.*?)<\/>/)?.[1].replace(/<br \/>/g, "");
+  assert.equal(sendDoor, "지인에게 보내기");
+  assert.ok(FAQ_ITEMS[3].answer.join("\n").includes(sendDoor));
+  assert.match(codeOnly("src/app/scenarios/experience-select/page.tsx"), /step=\{whoStep\(trainingType\)\}/);
   // UX D-162 — 머리줄 안(첫 화면 높이 0 추가 · 412×780 넘침 0 실측).
   assert.match(codeOnly("src/app/page.tsx"), /<header[^>]*>[\s\S]*<Link href="\/faq"[^>]*min-h-\[48px\][^>]*>\s*자주 묻는 질문\s*<\/Link>\s*<\/header>/);
 });

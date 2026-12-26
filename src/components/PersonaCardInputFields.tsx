@@ -22,6 +22,7 @@ import {
   type PersonaCardForm,
   type PersonaCardKind,
 } from "@/lib/personacard/personaCardInput";
+import "./PersonaCardInputFields.css";
 
 type PersonaCardInputFieldsProps = {
   mode: "self" | "send";
@@ -33,9 +34,6 @@ type PersonaCardInputFieldsProps = {
   /** ⭐ 2026-11-08 — 같은 블록 맨 아래에 덧붙일 칸(거래 은행 · 잔액 — `CardAccountFields`). 부재 = 종전 그대로. */
   extra?: ReactNode;
 };
-
-const FIELD_CLASS =
-  "min-h-[52px] rounded-[8px] border-[1.5px] border-line-strong bg-white px-4 py-3 text-[18px] text-ink focus:border-brand focus-visible:outline-[3px] focus-visible:outline-offset-1 focus-visible:outline-brand disabled:opacity-50";
 
 /** 첫 문장("…가상의 값을 넣어 주세요.")의 끝 — 여기까지만 굵게 그린다. */
 const PRIVACY_LEAD_END = PERSONA_INPUT_COPY.privacy.indexOf(".") + 1;
@@ -66,28 +64,26 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
     <section
       ref={sectionRef}
       aria-labelledby={titleId}
-      /* 2열은 넓은 `@container` 안에서만(난이도 화면 PC) — 챌린지 만들기 화면은 종전 한 줄 그대로. */
-      className="flex scroll-mt-28 flex-col gap-3 rounded-[8px] border-[1.5px] border-line bg-white p-4 @3xl:grid @3xl:grid-cols-2 @3xl:gap-x-6 @3xl:p-5"
+      /* 2열은 넓은 `@container` 안에서만(난이도 화면 PC) — 챌린지 만들기 화면은 한 줄 그대로. */
+      className="me-info scroll-mt-28"
     >
       <p aria-live="polite" className="sr-only">
         {announced ? title : ""}
       </p>
-      <h2 id={titleId} className="text-[17px] font-bold leading-[1.4] text-ink @3xl:col-span-2">
+      <h2 id={titleId} className="full">
         {title}
       </h2>
       {/* 어르신이 진짜 생년월일 · 잔액을 넣기 전에 읽도록 첫 칸보다 앞에 둔다. */}
-      <div className="rounded-[8px] border-[1.5px] border-caution/40 bg-caution-tint p-3 @3xl:col-span-2">
-        <p className="text-[16px] leading-relaxed text-ink-sub [word-break:keep-all]">
-          <strong className="block text-[17px] font-bold text-ink">{PERSONA_INPUT_COPY.privacy.slice(0, PRIVACY_LEAD_END)}</strong>
-          {PERSONA_INPUT_COPY.privacy.slice(PRIVACY_LEAD_END)}
-        </p>
-      </div>
-      <p className="text-[17px] leading-relaxed text-ink-sub @3xl:col-span-2">{personaInputGuide(mode, kind)}</p>
+      <p className="box full">
+        <strong className="font-bold">{PERSONA_INPUT_COPY.privacy.slice(0, PRIVACY_LEAD_END)}</strong>
+        {PERSONA_INPUT_COPY.privacy.slice(PRIVACY_LEAD_END)}
+      </p>
+      <p className="full">{personaInputGuide(mode, kind)}</p>
 
       {kind === "child-threat" ? (
         <>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.childName.label}</span>
+          <label className="field">
+            <b>{PERSONA_INPUT_FIELDS.childName.label}</b>
             <input
               type="text"
               autoComplete="off"
@@ -96,17 +92,15 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               onChange={(event) => onChange({ ...value, childName: event.target.value })}
               placeholder={PERSONA_INPUT_FIELDS.childName.placeholder}
               disabled={disabled}
-              className={FIELD_CLASS}
             />
           </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.childGrade.label}</span>
+          <label className="field">
+            <b>{PERSONA_INPUT_FIELDS.childGrade.label}</b>
             <select
               aria-describedby={childHintId}
               value={value.childGrade}
               onChange={(event) => onChange({ ...value, childGrade: event.target.value })}
               disabled={disabled}
-              className={FIELD_CLASS}
             >
               <option value="">{PERSONA_INPUT_FIELDS.childGrade.noneLabel}</option>
               {PERSONA_CHILD_GRADE_OPTIONS.map((grade) => (
@@ -116,14 +110,13 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.childAcademy.label}</span>
+          <label className="field">
+            <b>{PERSONA_INPUT_FIELDS.childAcademy.label}</b>
             <select
               aria-describedby={childHintId}
               value={value.childAcademy}
               onChange={(event) => onChange({ ...value, childAcademy: event.target.value })}
               disabled={disabled}
-              className={FIELD_CLASS}
             >
               <option value="">{PERSONA_INPUT_FIELDS.childAcademy.noneLabel}</option>
               {PERSONA_CHILD_ACADEMY_OPTIONS.map((academy) => (
@@ -133,14 +126,14 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               ))}
             </select>
           </label>
-          <p id={childHintId} className="text-[15px] leading-relaxed text-ink-sub @3xl:self-center">
+          <p id={childHintId} className="sub">
             {PERSONA_INPUT_COPY.childHint}
           </p>
         </>
       ) : (
         <>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.name.label}</span>
+          <label className="field">
+            <b>{PERSONA_INPUT_FIELDS.name.label}</b>
             <input
               type="text"
               autoComplete="off"
@@ -149,12 +142,11 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               onChange={(event) => onChange({ ...value, name: event.target.value })}
               placeholder={PERSONA_INPUT_FIELDS.name.placeholder}
               disabled={disabled}
-              className={FIELD_CLASS}
             />
           </label>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.birthYear.label}</span>
+          <label className="field">
+            <b>{PERSONA_INPUT_FIELDS.birthYear.label}</b>
             <input
               type="text"
               inputMode="numeric"
@@ -164,56 +156,56 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
               onChange={(event) => onChange({ ...value, birthYear: event.target.value.replace(/\D/g, "") })}
               placeholder={PERSONA_INPUT_FIELDS.birthYear.placeholder}
               disabled={disabled}
-              className={FIELD_CLASS}
             />
           </label>
 
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.birthday.label}</legend>
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                aria-label={PERSONA_INPUT_FIELDS.birthday.monthLabel}
-                aria-describedby={birthdayHintId}
-                value={value.birthMonth}
-                onChange={(event) => onChange({ ...value, birthMonth: event.target.value })}
-                disabled={disabled}
-                className={FIELD_CLASS}
-              >
-                <option value="">{PERSONA_INPUT_FIELDS.birthday.monthNone}</option>
-                {PERSONA_BIRTH_MONTH_OPTIONS.map((month) => (
-                  <option key={month} value={String(month)}>
-                    {month}월
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={PERSONA_INPUT_FIELDS.birthday.dayLabel}
-                aria-describedby={birthdayHintId}
-                value={value.birthDay}
-                onChange={(event) => onChange({ ...value, birthDay: event.target.value })}
-                disabled={disabled}
-                className={FIELD_CLASS}
-              >
-                <option value="">{PERSONA_INPUT_FIELDS.birthday.dayNone}</option>
-                {PERSONA_BIRTH_DAY_OPTIONS.map((day) => (
-                  <option key={day} value={String(day)}>
-                    {day}일
-                  </option>
-                ))}
-              </select>
+          <fieldset>
+            <legend>{PERSONA_INPUT_FIELDS.birthday.label}</legend>
+            <div className="two">
+              <span className="field">
+                <select
+                  aria-label={PERSONA_INPUT_FIELDS.birthday.monthLabel}
+                  aria-describedby={birthdayHintId}
+                  value={value.birthMonth}
+                  onChange={(event) => onChange({ ...value, birthMonth: event.target.value })}
+                  disabled={disabled}
+                >
+                  <option value="">{PERSONA_INPUT_FIELDS.birthday.monthNone}</option>
+                  {PERSONA_BIRTH_MONTH_OPTIONS.map((month) => (
+                    <option key={month} value={String(month)}>
+                      {month}월
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <span className="field">
+                <select
+                  aria-label={PERSONA_INPUT_FIELDS.birthday.dayLabel}
+                  aria-describedby={birthdayHintId}
+                  value={value.birthDay}
+                  onChange={(event) => onChange({ ...value, birthDay: event.target.value })}
+                  disabled={disabled}
+                >
+                  <option value="">{PERSONA_INPUT_FIELDS.birthday.dayNone}</option>
+                  {PERSONA_BIRTH_DAY_OPTIONS.map((day) => (
+                    <option key={day} value={String(day)}>
+                      {day}일
+                    </option>
+                  ))}
+                </select>
+              </span>
             </div>
-            <p id={birthdayHintId} className="text-[15px] leading-relaxed text-ink-sub">
+            <p id={birthdayHintId} className="sub" style={{ marginTop: 7 }}>
               {PERSONA_INPUT_COPY.birthdayHint}
             </p>
           </fieldset>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.region.label}</span>
+          <label className="field">
+            <b>{PERSONA_INPUT_FIELDS.region.label}</b>
             <select
               value={value.region}
               onChange={(event) => onChange({ ...value, region: event.target.value })}
               disabled={disabled}
-              className={FIELD_CLASS}
             >
               <option value="">{PERSONA_INPUT_FIELDS.region.noneLabel}</option>
               {PERSONA_REGION_OPTIONS.map((region) => (
@@ -225,13 +217,12 @@ export default function PersonaCardInputFields({ mode, kind = "identity", value,
           </label>
 
           {/* P6(설계 D8 · N6) — 하는 일 칸은 기관형 · 본인 협박형 공통(학생 선택지 포함). */}
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[15px] font-semibold text-ink">{PERSONA_INPUT_FIELDS.job.label}</span>
+          <label className="field">
+            <b>{PERSONA_INPUT_FIELDS.job.label}</b>
             <select
               value={value.job}
               onChange={(event) => onChange({ ...value, job: event.target.value })}
               disabled={disabled}
-              className={FIELD_CLASS}
             >
               <option value="">{PERSONA_INPUT_FIELDS.job.noneLabel}</option>
               {personaJobOptionsFor(kind).map((job) => (

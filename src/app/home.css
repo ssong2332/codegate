@@ -1,0 +1,67 @@
+/* 첫 화면(UX D-178) — 문 열고 나오는 장면(`HeroScene.tsx`)과 흰 벽의 안내. 확정 원본 `home.html` 그대로. 그림의 자리 · 크기는 모두 문 높이 --d 하나에서 나온다. */
+.s-home {
+  /* 문 높이 --d 하나로 그림 · 통화 화면 · 열린 문짝이 같이 맞는다 */
+  .hero{position:relative;isolation:isolate;overflow:hidden;min-height:100svh;display:grid;grid-template:auto auto minmax(0,1fr) minmax(300px,auto) auto/minmax(0,1fr)}
+  .top{display:flex;align-items:center;gap:8px;padding:6px 18px 0}.top svg{flex:none}.top b{font-weight:800;font-size:17px;letter-spacing:-.02em}
+  .top b,.top a{white-space:nowrap}.top a{margin-left:auto;font-size:16px}
+  .hero h1{padding:clamp(10px,2.4svh,24px) 18px 0;font:400 clamp(36px,min(15.2vw,7.9svh),76px)/1.08 var(--sign);letter-spacing:-.01em}.hero h1 span{display:block}
+  .stage{grid-row:4;position:relative;z-index:-1;container-type:size;height:clamp(300px,calc(100svh - 364px),calc(83vw + 76px))}
+  .world{--d:min(100cqh - 72px,(100cqw - 24px)/1.21);--x:calc(50cqw + var(--d)*.035);--y:20px;position:absolute;inset:0;pointer-events:none;perspective:calc(var(--d)*3.325);perspective-origin:var(--x) calc(var(--y) + var(--d)*.4395)}
+  .world>picture>img,.cut,.floor,.leaf,.ended{position:absolute}
+  .pic{left:calc(var(--x) - var(--d)*.85897);top:calc(var(--y) - var(--d)*.96260);width:calc(var(--d)*1.71793);height:auto;display:block}
+  .cut{left:calc(var(--x) - var(--d)*.69271);top:calc(var(--y) - var(--d)*.06207);width:calc(var(--d)*1.55168);opacity:0}
+  .leaf{top:calc(var(--y) + var(--d)*.0229);width:calc(var(--d)*.5375);height:calc(var(--d)*.9958)}      /* 전화 = 문틀을 덮는 문. 치수는 work/doors.py(DIM · O · T)를 2.4로 나눈 값 */
+  .floor{left:0;right:0;top:calc(var(--y) + var(--d)*1.08);bottom:-420px;background:linear-gradient(#003F2400,#003F24B3 90px,#00361F 210px)}
+  /* 문짝 — 블렌더에서 두께가 있는 휴대폰을 경첩으로 돌려 뽑은 장(.turn). 앞면이 보이는 동안만 같은 각도로 돌린 글자(.leaf)를 얹는다 */
+  .turn{position:absolute;left:calc(var(--x) - var(--d)*.77584);top:calc(var(--y) - var(--d)*.18675);width:calc(var(--d)*1.99501);opacity:0}
+  .leaf{left:calc(var(--x) - var(--d)*.26875);transform-origin:0 50%;transform:translateZ(calc(var(--d)*.0404))}
+  .fr{position:absolute;inset:calc(var(--d)*.0085);border-radius:calc(var(--d)*.081);background:#07170F radial-gradient(90% 62% at 50% 34%,#0F3A26,#07170F 62%,#030806);display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;padding:calc(var(--d)*.115) 4px calc(var(--d)*.05)}
+  .fr::before{content:"";position:absolute;left:50%;top:calc(var(--d)*.024);width:calc(var(--d)*.125);height:calc(var(--d)*.032);margin-left:calc(var(--d)*-.0625);border-radius:99px;background:#000}      /* 카메라 구멍 */
+  .no{font-weight:800;font-size:max(16px,calc(var(--d)*.064));line-height:1.25;letter-spacing:-.045em;white-space:nowrap}
+  .tm{font-size:max(16px,calc(var(--d)*.047));line-height:1.35;color:#C4DACE;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .q{margin:auto 0;max-width:7.4em;text-wrap:balance;font-weight:700;font-size:max(16px,calc(var(--d)*.063));line-height:1.44;letter-spacing:-.03em}.q mark{background:var(--warn);color:var(--ink);font-weight:800;padding:.12em .16em .02em;border-radius:3px}
+  .fr .hang{width:88%;max-width:200px;min-height:48px;padding:6px;pointer-events:auto;font-size:clamp(18px,calc(var(--d)*.054),25px)}
+  /* 끊었다는 사실은 문 위 표지판이 말한다 — 피난구 유도등의 자리 */
+  .ended{left:var(--x);top:calc(var(--y) + var(--d)*.072);transform:translateX(-50%);width:max-content;padding:7px max(7px,calc(var(--d)*.03)) 8px;border-radius:5px;background:var(--deep);box-shadow:0 5px 14px #00231455;text-align:center;line-height:1.3}
+  .ended::before{content:"";position:absolute;left:16%;right:16%;bottom:100%;height:calc(var(--d)*.03);border:solid #33584A;border-width:0 2px}
+  .ended b{display:block;font-weight:800;font-size:max(16px,calc(var(--d)*.049));letter-spacing:-.04em;white-space:nowrap}
+  .ended span{display:flex;align-items:center;justify-content:center;gap:5px;font-size:max(16px,calc(var(--d)*.043));font-weight:700;letter-spacing:-.04em;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .ended i{flex:none;display:grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:var(--stop)}.ended svg{width:70%}
+  /* 끊기 단추 — 울리는 전화처럼 둘레가 퍼진다. 손가락이 닿으면 문틈이 벌어지고(.crack), 떼면 활짝 열린다 */
+  .hang{position:relative}.ring{position:absolute;inset:0;border-radius:99px;border:3px solid #FF9A92;opacity:0;pointer-events:none}
+  .ended{opacity:0}   /* 불 꺼진 방(.off)에서 시작한다 — 끝 장면이 먼저 번쩍이지 않게 */
+  .ctl{position:absolute;left:14px;top:calc(100% - 50px);min-height:48px;padding:0 12px 0 8px;border-top:14px solid #0000;background:#00391FE0 padding-box;display:inline-flex;align-items:center;gap:7px;font-size:16px;font-weight:700;border-radius:4px}
+  @media(max-height:739px) and (max-width:899px){.ended{padding:5px 6px 6px}.ended b{display:none}.ended span{gap:4px;letter-spacing:-.055em}}   /* 낮은 화면에서는 한 줄 — 머리를 가리지 않게 */
+  @media(min-height:840px) and (max-width:399px){.ctl{border:0;top:-26px;left:auto;right:8px;background:none}}
+  .act{grid-row:5;position:relative;padding:0 14px calc(18px + env(safe-area-inset-bottom))}.act .go{min-height:68px;font-size:24px}
+  .facts1{margin-top:11px;padding:0 5px;font-weight:800;font-size:clamp(16px,4.4vw,17px);line-height:1.45;letter-spacing:-.035em}.facts1 span{white-space:nowrap}
+  .act .note{margin-top:5px;padding:0 5px;font-size:16px;line-height:1.5;color:#E3F4EA}
+  .wide{display:none}
+  @media(max-width:350px){.top{padding-inline:14px;gap:5px}.top b,.top a{font-size:16px;letter-spacing:-.05em}.hero h1{padding-inline:14px}}
+  @media(min-width:900px){
+   .hero{display:flex;flex-direction:column;min-height:max(100svh,620px)}.top{padding:14px 48px 0}.top b{font-size:19px}.top a{font-size:17px}
+   .stage{position:absolute;inset:0;height:auto}.world{--d:min(60cqh,40cqw);--x:74cqw;--y:calc(var(--d)*.265)}
+   .pic{left:calc(var(--x) - var(--d)*2.21668);top:calc(var(--y) - var(--d)*.26988);width:calc(var(--d)*3.43585);-webkit-mask:linear-gradient(90deg,#0000,#000 14%),linear-gradient(#000 88%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#0000,#000 14%),linear-gradient(#000 88%,#0000);mask-composite:intersect}
+   .hero{background-image:linear-gradient(#00532E 0 70%,#003F24)}
+   .floor{display:none}.ctl{border:0;left:auto;right:36px;top:64px;background:none}
+   .hero h1{margin-top:auto;padding:0 48px;font-size:clamp(54px,min(5.9vw,12svh),112px);line-height:1.08}
+   .wide{display:block;max-width:min(23em,40vw);padding:20px 48px 0;box-sizing:content-box;font-size:19px;line-height:1.65;color:#E3F4EA}
+   .act{width:min(500px,40vw);padding:26px 0 0;margin:0 48px auto}.act .go{min-height:76px;font-size:28px}.act .facts1,.act .note{padding:0}
+  }
+  /* ── 아래 ── 흰 벽. 조용히, 줄과 여백으로만 */
+  .low section{padding-top:64px}.low h2{font-size:26px}
+  .low .sub{margin-top:8px}
+  .stat p.n{margin-top:12px;font-size:21px;line-height:1.6;letter-spacing:-.02em}.stat b{font-weight:800;white-space:nowrap}
+  .way ol{margin-top:22px}.way li{position:relative;padding:0 0 30px 46px}.way li p{margin-top:4px;color:var(--sub);font-size:17px}
+  .way li::before{content:"";position:absolute;left:12px;top:14px;bottom:-14px;width:7px;background:repeating-linear-gradient(var(--green) 0 14px,#0000 14px 21px)}
+  .way li::after{content:"";position:absolute;left:5px;top:3px;width:21px;height:21px;border-radius:50%;background:var(--green);border:6px solid #BFE3CE}
+  .way li:last-child{padding-bottom:0}.way li:last-child::before{display:none}.way li:last-child::after{display:none}.way li svg{position:absolute;left:0;top:-2px;height:38px}
+  .dir{margin-top:32px;position:relative;background:var(--deep);color:var(--lamp);border-radius:var(--r);padding:6px 20px}
+  .dir::before{content:"";position:absolute;left:18%;right:18%;bottom:100%;height:20px;border:solid var(--edge);border-width:0 2px}
+  .dir div{padding:15px 0}.dir div+div{border-top:1px solid #FFFFFF33}.dir dt{font-weight:800;font-size:19px;letter-spacing:-.03em}.dir dd{margin:3px 0 0;font-size:17px;line-height:1.55;color:#D5EADF}
+  .tasty .sub{margin:4px 0 14px}
+  .safe ul{margin-top:14px}.safe li{padding:13px 0;border-top:1px solid var(--line)}.safe li:last-child{border-bottom:1px solid var(--line)}
+  .last{margin-top:72px;padding:48px 0 52px}.last h2{font-size:28px}.last p{margin:10px 0 22px;color:#D9EFE3}
+  .foot{padding-block:22px 40px;display:flex;flex-wrap:wrap;gap:0 22px}.foot nav{display:contents}.foot .txt{font-size:16px;color:var(--sub)}
+  @media(min-width:900px){.low .wrap,.last .wrap,.foot.wrap{max-width:1080px}.low section{display:grid;grid-template-columns:330px 1fr;column-gap:64px;padding-top:92px}.low section>h2,.low section>.hd{grid-column:1}.low section>:not(h2):not(.hd){grid-column:2;margin-top:0}.low .stat>*{grid-column:2}.low .stat>h2{grid-column:1;grid-row:1}.low .stat>*+*+*{margin-top:12px}.low .stat>.n{margin-top:0}.dir{margin-top:0}.last .go{max-width:440px}.last{margin-top:100px}}
+}

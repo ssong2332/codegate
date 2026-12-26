@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LineIcon } from "@/components/ui";
+import type { CSSProperties } from "react";
+import Drill from "@/components/ui/drill/Drill";
 import { NOT_FOUND_TITLE } from "@/lib/seo/publicPages";
+import SiteLogo from "./SiteLogo";
+import "./reading.css";
 
 // §133(DECISIONS #249 · UX D-162) — 없는 주소 화면(Next 기본 영문 404 대체). 정적 export에서 `out/404.html`이 되고
 // Firebase Hosting이 없는 주소마다 이 파일을 404로 돌려준다.
@@ -13,25 +16,34 @@ export const metadata: Metadata = {
   alternates: { canonical: null },
 };
 
+// 잠긴 문들 사이에 열린 문 하나 — 그 문도 처음으로 가는 길이다(장식 문은 넓은 화면에서 셋씩).
+const SHUT = [-3, -2, -1, 1, 2, 3];
+
 export default function NotFound() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
-      <header className="flex min-h-[56px] items-center gap-2 border-b border-line bg-surface px-4">
-        <LineIcon name="shield" className="text-brand" />
-        <p className="text-[18px] font-bold text-ink">금융사기 예방 훈련</p>
-      </header>
-      <div className="flex flex-1 flex-col justify-center gap-5 px-5 py-10">
-        <h1 className="text-[28px] font-bold leading-[1.35] text-ink [word-break:keep-all]">찾으시는 화면이 없습니다</h1>
-        <p className="text-[18px] leading-[1.7] text-ink-sub [word-break:keep-all]">
-          주소가 바뀌었거나 잘못 입력된 것 같습니다. 아래 버튼을 누르면 처음 화면으로 돌아갑니다.
-        </p>
-        <Link
-          href="/"
-          className="flex min-h-[56px] items-center justify-center rounded-[8px] bg-brand px-6 py-3 text-[18px] font-bold text-white hover:bg-brand-hover"
-        >
-          처음으로
-        </Link>
-      </div>
-    </main>
+    <Drill className="s-reading" themeColor="#FFFFFF">
+      <main className="nf">
+        <SiteLogo />
+        <div className="corr">
+          {SHUT.map((n) => (
+            <i key={n} className={Math.abs(n) === 3 ? "far" : undefined} style={{ "--n": n } as CSSProperties} />
+          ))}
+          <Link href="/">
+            <span className="plate on">처음으로</span>
+          </Link>
+        </div>
+        <div className="wrap t">
+          <h1 className="h2">찾으시는 화면이 없습니다</h1>
+          <p>주소가 바뀌었거나 잘못 입력된 것 같습니다. 아래 버튼을 누르면 처음 화면으로 돌아갑니다.</p>
+        </div>
+        <div className="end">
+          <div className="wrap">
+            <Link href="/" className="go">
+              <span>처음으로</span>
+            </Link>
+          </div>
+        </div>
+      </main>
+    </Drill>
   );
 }

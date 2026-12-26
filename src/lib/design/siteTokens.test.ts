@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { contrastViolations, pairContrast } from "../phone/skinTokens.ts";
-import { SITE_TOKENS, siteContrastPairs } from "./siteTokens.ts";
+import { DRILL_TOKENS, SITE_TOKENS, drillContrastPairs, siteContrastPairs } from "./siteTokens.ts";
 
 const css = readFileSync("src/app/globals.css", "utf8");
 
@@ -29,6 +29,19 @@ test("[G630] 사이트 토큰의 모든 (글자/아이콘, 바탕) 쌍이 WCAG A
   const pairs = siteContrastPairs();
   assert.ok(pairs.length >= 20, `대비 쌍이 ${pairs.length}개뿐이다`);
   t.diagnostic(`[G630] ${pairs.map((p) => `${p.name}=${pairContrast(p).toFixed(2)}`).join(" · ")}`);
+  assert.deepEqual(contrastViolations(pairs), []);
+});
+
+// UX D-178 — 대피 훈련 색은 `.drill` 안에만 있다. 같은 두 가지(사본 = 원천 · 대비)를 그 파일에도 건다.
+test("[G630 · drill] drill.css .drill 색 = DRILL_TOKENS 원천(키 집합 · 값 모두)", () => {
+  const block = readFileSync("src/app/drill.css", "utf8").match(/^\.drill \{([\s\S]*?)\n\}/m);
+  assert.ok(block, "drill.css에서 .drill 변수 블록을 못 찾았다");
+  assert.deepEqual(cssRootHexTokens(`:root {${block[1]}\n}`), { ...DRILL_TOKENS });
+});
+
+test("[G630 · drill] 대피 훈련 색의 모든 (글자/아이콘, 바탕) 쌍이 WCAG AA 이상이다", (t) => {
+  const pairs = drillContrastPairs();
+  t.diagnostic(`[G630 · drill] ${pairs.map((p) => `${p.name}=${pairContrast(p).toFixed(2)}`).join(" · ")}`);
   assert.deepEqual(contrastViolations(pairs), []);
 });
 

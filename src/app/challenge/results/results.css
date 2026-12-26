@@ -1,0 +1,20 @@
+/* 보낸 훈련(UX D-178) — 줄에 매달린 표지판이 상태를 말한다. 확정 원본 `results.html` 그대로. */
+.s-results {
+  main{min-height:100svh;display:flex;flex-direction:column}
+  .hd{padding-block:2px 26px}
+  /* 표지 — 대기 = 불이 들어온 문 · 완료 = 흰 판 · 만료 = 한쪽 줄이 끊긴 판 */
+  .it{position:relative;padding:62px 0 8px;border-top:2px solid var(--ink)}.it .plate{position:absolute;left:0;top:12px;min-width:70px;height:36px;font:800 18px/1 var(--text);letter-spacing:-.02em}.it .plate::before{border-color:var(--ink);border-width:0 2px}
+  .it .wait-on{background:var(--ink);box-shadow:none}.it .over{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+  .it .off{background:#E1E9E4;color:#4B6357;box-shadow:none;transform-origin:24% 0;transform:rotate(9deg)}.it .off::before{right:auto;width:2px;border-width:0 0 0 2px;height:13px;transform-origin:0 100%;transform:rotate(-9deg)}
+  .it .meta{font-size:16px;line-height:1.5;color:var(--sub);margin-top:4px}.it h2{font-size:21px}.it h2.kept{padding-left:38px}.it h2.kept::before{top:1px}
+  .it ul{margin-top:10px}.it li{line-height:1.5}.it li+li{margin-top:3px}.it .txt{color:var(--ink);font-size:17px}.it+.it{margin-top:18px}
+  .ask{padding:12px 0 18px;line-height:1.6}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.btn2{min-height:56px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);font-weight:800;font-size:19px;letter-spacing:-.03em;text-align:center}.btn2.on{background:var(--ink);color:#fff}
+  .after{margin-top:18px;padding:16px 0 30px;border-top:2px solid var(--ink);font-size:16px;line-height:1.55;color:var(--sub)}
+  .err{display:flex;gap:9px;margin-bottom:26px;font-weight:700;line-height:1.5}.err::before{content:"!";flex:none;display:grid;place-items:center;width:24px;height:24px;margin-top:1px;border-radius:50%;background:var(--ink);color:#fff;font:800 16px/1 var(--text)}
+  .foot{position:sticky;bottom:0;z-index:2;margin-top:auto;background:var(--paper);border-top:1px solid var(--line);padding:10px 0 max(12px,env(safe-area-inset-bottom))}
+  .post .state{flex:1;padding-bottom:16dvh}.post h2{font-size:27px}.post .state p{font-size:18px;text-wrap:balance}.post .go{max-width:420px;margin-top:10px}
+  @media(min-width:900px){
+   .page{display:grid;grid-template-columns:330px minmax(0,640px);grid-template-rows:auto auto 1fr;justify-content:center;column-gap:80px;align-items:start}.page>.bar{grid-column:1/-1;padding:14px 0 0;margin-left:-12px}.page .wrap{padding:0;max-width:none}.bar h1{font-size:21px}.page .hd{position:sticky;top:24px;padding:24px 0 22px}
+   .foot{position:sticky;top:150px;bottom:auto;grid-column:1;grid-row:3;margin:0;border:0;padding:0}.list{grid-column:2;grid-row:2/4;padding-top:30px!important}.it{padding:22px 0 12px 118px}.it .meta{font-size:17px}.it h2{font-size:23px}.it+.it{margin-top:24px}
+  }
+}

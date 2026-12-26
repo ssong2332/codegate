@@ -19,7 +19,7 @@
 // createSession의 consents 확인)·상시 종료(AC-006)·합성/모의 표식(AC-022)·사전 고지(AC-012)·
 // 2인 안전제약(AC-040/042/043)은 세 난이도에서 완전히 동일하다. 고급 선택 시 **고지가 늘어날
 // 뿐**(아래 ADVANCED_*_NOTICE) 어떤 컨트롤도 숨기거나 완화하지 않는다.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSession, getBeginnerBriefing, wakeCallBackend } from "@/lib/api";
 import { doc, getDoc } from "firebase/firestore";
@@ -55,11 +55,16 @@ import {
   type DifficultyLevel,
 } from "@/lib/difficulty";
 import { scenarios, GENERIC_VOICE_ID, needsVoiceSelect } from "@/content/scenarios";
-import { Badge, BoundaryPanel, Button, CtaPanel, LineIcon, LoadingDots, PenText } from "@/components/ui";
+import Drill from "@/components/ui/drill/Drill";
+import { DrillBar, DrillState, Wait } from "@/components/ui/drill/parts";
+import { Man } from "@/components/ui/drill/art";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import TrainingPrepScreen from "@/components/TrainingPrepScreen";
 import { withoutRepeat, withoutSurface } from "@/lib/design/e2Layout";
-import { LIST_PREVIEW, PEN_LEVEL_NOTE, penSentence } from "@/lib/design/listPreview";
+import { LIST_PREVIEW, PEN_LEVEL_NOTE, penSentence, splitAtPen } from "@/lib/design/listPreview";
+import { SCENARIO_MISSING } from "@/lib/design/scenarioSelectCopy";
+import { usePassage } from "@/lib/drill/passage";
+import { snd } from "@/lib/drill/snd";
 import { scenarioOpening } from "@/lib/design/scenarioOpening";
 import { ENTRY_BOARD_MS, PREP_ALL_DONE, advancePrepDone, entryBoardCopy } from "@/lib/design/e2Prep";
 import PersonaCardInputFields from "@/components/PersonaCardInputFields";
@@ -93,11 +98,18 @@ import {
   setSelectedFamilyAddress,
   type FamilyAddressTerm,
 } from "@/lib/familyAddress";
+import LevelStage, { LEVEL_SND, LevelDoor } from "./LevelStage";
+import "../level.css";
 
 type PageState = "ready" | "starting" | "start-error" | "difficulty-fallback";
 
 export default function DifficultySelectPage() {
   const router = useRouter();
+  // UX D-178 — 목록에서 첫마디가 날아와 이 화면이 됐으면 제목부터 읽힌다(목록은 여기서 돌아오면 고르던 자리를 되살린다).
+  const from = usePassage("level");
+  useLayoutEffect(() => {
+    if (from.current) document.querySelector<HTMLElement>(".s-level h1")?.focus({ preventScroll: true });
+  }, [from]);
   // 직전 단계에서 확정된 시나리오·모드. lazy initializer로 마운트 시 1회만 읽는다(다른 드릴다운
   // 화면과 동일 패턴 — 이 앱은 정적 export라 하이드레이션 불일치가 없다).
   const [scenarioId] = useState<string | null>(() => getSelectedScenarioId());
@@ -210,6 +222,7 @@ export default function DifficultySelectPage() {
 
   const handleSelect = (level: DifficultyLevel) => {
     pickedRef.current = true;
+    snd(LEVEL_SND[level]);
     setSelected(level);
     // 난이도를 바꾸면 열려 있던 초급 브리핑은 접는다(다른 난이도에는 해당 없는 정보).
     if (level !== "beginner") setBriefingOpen(false);
@@ -367,17 +380,16 @@ export default function DifficultySelectPage() {
   // 시나리오 맥락이 없으면(직접 URL 진입·세션스토리지 소실) 시나리오 선택부터 다시 시작한다.
   if (!scenarioId || !scenario) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>시나리오 정보를 찾을 수 없습니다. 시나리오 선택부터 다시 시작해 주세요.</span>
-        </p>
-        <div className="w-full max-w-xs">
-          <Button type="button" onClick={() => router.push("/scenarios")}>
-            처음부터 다시 고르기
-          </Button>
-        </div>
-      </main>
+      <Drill className="s-level">
+        <main>
+          <DrillBar onBack={() => router.back()} />
+          <DrillState kind="error" title={SCENARIO_MISSING.title} body={SCENARIO_MISSING.body}>
+            <button type="button" className="txt" onClick={() => router.push("/scenarios")}>
+              {SCENARIO_MISSING.action}
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
@@ -393,328 +405,275 @@ export default function DifficultySelectPage() {
   const opening = scenarioOpening(scenarioId, scenario);
   const pen = LIST_PREVIEW[scenarioId]?.pen;
 
-  // UX D-141 (5) — 진입 경계 판. 판을 누르면 기다리지 않고 바로 간다.
-  if (entryBoardTo) {
-    const copy = entryBoardCopy(isMessenger ? "messenger" : "voice");
-    return (
-      <main>
-        {/* 리뷰 Major/Minor — 판으로 포커스를 옮겨 바로 읽히게 하고, 넘기기는 판 아래 버튼(버튼 안에 제목을 넣지 않는다). */}
-        <BoundaryPanel
-          tone="enter"
-          title={copy.title}
-          focusOnMount
-          footer={
-            <button
-              type="button"
-              onClick={() => enterTraining(entryBoardTo)}
-              className="mx-auto mb-[calc(env(safe-area-inset-bottom)+16px)] min-h-[56px] w-[calc(100%-32px)] max-w-md rounded-[8px] border-[1.5px] border-dusk-line px-5 text-[19px] font-semibold text-white hover:bg-dusk-panel"
-            >
-              바로 시작
-            </button>
-          }
-        >
-          {copy.lines.map((line) => (
-            <span key={line} className="block">
-              {line}
-            </span>
-          ))}
-        </BoundaryPanel>
-      </main>
-    );
-  }
-
   // UX D-141 (5) · D-143(§100) — 셀프 세션을 만드는 동안 준비 화면을 화면 전체에 그린다. 서버가 실제로 끝낸 준비 단계만
   // 체크한다(경과 초 · 예상 시간 · 진행률 0 — D-134). 보내기 · 목소리 선택으로 가는 메신저는 곧바로 다음 화면으로 가므로 그리지 않는다.
-  if (state === "starting" && !isSendMode && !goesToVoiceSelect) {
+  // 다 되면 같은 방에서 진입 경계 판("지금부터 훈련")으로 바뀐다(D-178). 판의 "바로 시작"을 누르면 기다리지 않고 바로 간다.
+  if (entryBoardTo || (state === "starting" && !isSendMode && !goesToVoiceSelect)) {
     return (
       <TrainingPrepScreen
         meta={`${typeLabel} · ${shortTitle} · ${DIFFICULTY_LABEL[selected]}`}
         scenarioId={scenarioId}
         channel={isMessenger ? "messenger" : "voice"}
         doneCount={prepDone}
+        // 리뷰 Major/Minor — 판으로 포커스를 옮겨 바로 읽히게 한다.
+        board={
+          entryBoardTo
+            ? { ...entryBoardCopy(isMessenger ? "messenger" : "voice"), onEnter: () => enterTraining(entryBoardTo), focusOnMount: true }
+            : undefined
+        }
       />
     );
   }
 
-  // UX D-175(확정 시안) — 통화 첫마디에 그은 붉은 펜이 난이도에 따라 짙어지고 사라진다. 난이도는 이름 + 한 줄(요약)인 세 칸 중 하나.
-  // 시작 칸은 문서 흐름 끝에 붙는다(sticky) — 아래로 내리면 고급 고지 · 내 정보 칸 · 미리 보기가 가리지 않고 모두 보인다.
+  const [before, marked, after] = splitAtPen(opening ? (isMessenger ? opening : penSentence(opening, pen)) : "", pen);
+  const levels = selectableDifficultyLevels(scenario);
+
+  // UX D-178(확정 시안) — 첫마디에 그은 노란 표시가 난이도에 따라 옅어지고 사라진다. 그 아래 무대에서 문이 열린 만큼 사람이 나간다.
+  // 난이도는 이름 + 한 줄(요약)인 세 문 중 하나. 시작 칸은 문서 흐름 끝에 붙는다(sticky).
   return (
-    // 실기 신고(2026-10-21) — `w-full`: body가 flex 열이라 `mx-auto`만 있으면 폭이 내용 길이를 따라간다. 난이도와
-    // 펼침 블록(고급 고지 · 내 정보)에 상관없이 max-w 안에서 늘 같은 폭이 되게 고정한다(스크롤바 폭은 globals.css).
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
-      {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 텍스트로 안내한다. */}
-      <SelectScreenHeader
-        step={<>{typeLabel} › {modeLabel} › {scenario.title} › 난이도</>}
-        name={shortTitle}
-        title={isSendMode ? <>상대가 어느 정도로<br />겪을까요?</> : <>어느 정도로<br />연습해 볼까요?</>}
-      />
+    <Drill className="s-level">
+      <main>
+        {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 텍스트로 안내한다(낭독). */}
+        <SelectScreenHeader
+          step={<>{typeLabel} › {modeLabel} › {scenario.title} › 난이도</>}
+          name={shortTitle}
+          title={isSendMode ? <>상대가 어느 정도로<br /> 겪을까요?</> : <>어느 정도로<br /> 연습해 볼까요?</>}
+        />
 
-      {opening && (
-        <div data-level={selected} className="px-[22px] pb-4 [word-break:keep-all]">
-          <p className="text-[16px] text-ink-sub">{isMessenger ? "첫 메시지 예시" : "통화 첫마디 예시"}</p>
-          {isMessenger ? (
-            <p className="mt-1.5 w-fit rounded-[4px_16px_16px_16px] border border-panel-line bg-surface px-4 pt-2.5 pb-3 text-[19px] font-medium leading-[1.5]">
-              <PenText text={opening} pen={pen} className="pen-grade motion-reduce:transition-none" />
-            </p>
-          ) : (
-            <p className="mt-0.5 max-w-[10.4em] text-[clamp(24px,7.2vw,28px)] font-bold leading-[1.42] tracking-[-0.03em] lg:max-w-none [@media(max-height:740px)]:max-w-none [@media(max-height:740px)]:text-[22px]">
-              “<PenText text={penSentence(opening, pen)} pen={pen} className="pen-grade motion-reduce:transition-none" />”
-            </p>
-          )}
-          <p className="mt-2.5 text-[17px] font-semibold text-danger">{PEN_LEVEL_NOTE[isMessenger ? "messenger" : "voice"][selected]}</p>
-        </div>
-      )}
+        <div className="wrap duo">
+          <div data-level={selected} className="say first">
+            {opening && (
+              <>
+                <span className="cap">{isMessenger ? "첫 메시지 예시" : "통화 첫마디 예시"}</span>
+                <span className="q">
+                  {!isMessenger && "“"}
+                  {before}
+                  {marked && <mark>{marked}</mark>}
+                  {after}
+                  {!isMessenger && "”"}
+                </span>
+                <span className="n">{PEN_LEVEL_NOTE[isMessenger ? "messenger" : "voice"][selected]}</span>
+              </>
+            )}
+            <LevelStage level={selected} />
+          </div>
 
-      {/* T191 S5(UX-029 v1.34 (3)) — 고급 전용: 판 위 1줄 · 고급 1장만(초급 · 중급 판은 비활성 표시도 0). */}
-      {isAdvancedOnly && <p className="px-[22px] pb-3 text-lg font-semibold text-ink [word-break:keep-all]">{ADVANCED_ONLY_LINE}</p>}
-      {/* T-EL2 판정표 VO — 유료 사용자만 · 음성 통화 · 복제 아님. 난이도 카드 위 켬/끔 토글(난이도를 고르기 전에도 보인다). */}
-      {showVoiceEngine && (
-        <div data-voice-engine className="px-[22px] pb-3">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={voiceEngine === "elevenlabs"}
-            disabled={state === "starting"}
-            onClick={() => setVoiceEngine((v) => (v === "elevenlabs" ? "chirp" : "elevenlabs"))}
-            className={`flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[8px] border-2 p-4 text-left ${
-              voiceEngine === "elevenlabs" ? "border-brand bg-brand-tint" : "border-line bg-white"
-            }`}
-          >
-            <span>
-              <span className="block text-[20px] font-bold text-ink">{VOICE_ENGINE_COPY.label}</span>
-              <span className="block text-[16px] text-ink-sub">{VOICE_ENGINE_COPY.hint}</span>
-            </span>
-            {/* 색 단독 표기 금지 — 켬/끔 글자를 함께 쓴다. */}
-            <span className={`shrink-0 rounded-full px-3 py-1 text-[17px] font-bold ${voiceEngine === "elevenlabs" ? "bg-brand text-white" : "bg-line text-ink"}`}>
-              {voiceEngine === "elevenlabs" ? "켬" : "끔"}
-            </span>
-          </button>
-        </div>
-      )}
-      {/* 색 단독 표기 금지(P-22) — 고른 칸은 남색 채움 + 체크 + 라디오 상태, 추천은 글자. */}
-      <fieldset data-difficulty-options className="mx-4 overflow-hidden rounded-[8px] border-[1.5px] border-line-strong bg-surface [word-break:keep-all] lg:mx-[22px] lg:flex">
-        <legend className="sr-only">난이도</legend>
-        {selectableDifficultyLevels(scenario).map((level) => (
-          <label
-            key={level}
-            data-panel-key={level}
-            className={`relative flex flex-1 cursor-pointer items-center gap-3.5 border-panel-line px-4 py-[13px] transition-colors duration-150 not-first-of-type:border-t-[1.5px] has-focus-visible:outline-[3px] has-focus-visible:-outline-offset-[6px] lg:not-first-of-type:border-t-0 lg:not-first-of-type:border-l-[1.5px] [@media(max-height:740px)]:py-2 ${
-              selected === level ? "bg-brand text-white has-focus-visible:outline-white" : "hover:bg-brand-tint has-focus-visible:outline-brand"
-            }`}
-          >
-            <input
-              type="radio"
-              name="difficulty"
-              value={level}
-              checked={selected === level}
-              disabled={state === "starting"}
-              onChange={() => handleSelect(level)}
-              className="absolute inset-0 cursor-pointer opacity-0"
-            />
-            <span className="flex-1">
-              <span className="block text-[21px] font-bold leading-[1.3] tracking-[-0.02em]">
-                {DIFFICULTY_LABEL[level]}
-                {level === RECOMMENDED_DIFFICULTY_LEVEL && (
-                  <span className={`ml-2 text-[16px] font-semibold tracking-normal ${selected === level ? "" : "text-brand"}`}> 추천</span>
-                )}
-              </span>
-              <span className={`block text-[17px] leading-[1.45] ${selected === level ? "" : "text-ink-sub"}`}>{DIFFICULTY_SUMMARY[level]}</span>
-            </span>
-            <span
-              aria-hidden="true"
-              className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 ${selected === level ? "border-white" : "border-line-strong"}`}
-            >
-              {selected === level && <LineIcon name="check" size={18} />}
-            </span>
-          </label>
-        ))}
-      </fieldset>
-
-      <div className="flex flex-col gap-4 px-[22px] pt-3.5 pb-6 [word-break:keep-all]">
-        {/* 고급 고지(UX-029 States) — 확인 다이얼로그를 띄우지 않고(D-2/P-9) 선택 직후 인라인으로
-            알린다. aria-live로 스크린리더에도 즉시 전달된다. 고지가 늘어날 뿐 안전 컨트롤은 그대로다. */}
-        <p aria-live="polite" className="sr-only">
-          {/* 라디오가 고른 이름을 읽은 뒤 — 설명 · 시작 버튼 위치를 알린다. */}
-          {`${description(selected)} 화면 아래${familyAddressOptions ? `에서 ${FAMILY_ADDRESS_LABEL}을 고른 뒤` : ""} '${startLabel}'를 누르세요. `}
-          {selected === "advanced" ? advancedNotice : ""}
-          {showBurdenNotice ? ` ${PRE_SESSION_BURDEN_NOTICE}` : ""}
-        </p>
-        <div className="flex flex-col gap-2 text-[16px] leading-[1.5] text-ink-sub">
-          <p data-difficulty-detail="">{description(selected)}</p>
-          {/* AC-067 — 시나리오의 기존 고정 문자열은 "성향"으로 라벨을 바꿔 유지한다("난이도"는 위 3단계에만 쓴다). */}
-          <p>
+          {/* AC-067 — 시나리오의 기존 고정 문자열은 "성향"으로 라벨을 바꿔 유지한다("난이도"는 아래 3단계에만 쓴다). */}
+          <p className="about">
+            <b>{scenario.fraudType}</b>
             {SCENARIO_TRAIT_LABEL}: {scenario.difficulty}
           </p>
-          <p>
-            어떤 난이도를 골라도 사전 고지·동의·언제든 훈련 종료·끝난 뒤 &apos;훈련이었습니다&apos; 안내는 똑같이 적용됩니다.
-          </p>
-        </div>
-        {selected === "advanced" && (
-          <div className="rounded-[8px] border-[1.5px] border-caution/40 bg-caution-tint p-4">
-            <p className="text-[17px] font-semibold leading-relaxed text-caution">
-              <span aria-hidden="true">⚠ </span>
-              {advancedNotice}
-            </p>
-          </div>
-        )}
-        {/* T191 S5(UX-029 v1.34 (5) · D-106) — 셀프 감금 부담 고지. 고급 고지와 같은 인라인 형식 · 다이얼로그 ·
-            체크 · 추가 탭 0 · 경고 아이콘 · 경고색 0(안내다 — P-36). 낭독은 위 aria-live가 고급 고지에 이어 읽는다. */}
-        {showBurdenNotice && (
-          <p className="rounded-[8px] border-[1.5px] border-line bg-white p-4 text-[17px] leading-relaxed text-ink">
-            {PRE_SESSION_BURDEN_NOTICE}
-          </p>
-        )}
-
-        {/* §88(UX D-131 (1)) — 고급 고지 · 부담 고지 아래. 처음부터 펼침 · 세 칸 모두 비움(선택).
-            이 블록이 나타나면 블록으로 스크롤한다(D-133) — 바로 위 설명 · 고지가 잘려 나가지 않게 그 높이만큼 위에 남긴다.
-            높이가 넉넉한 PC 화면은 고른 난이도 판까지 남긴다. */}
-        {showPersonaInput && (
-          <div
-            className={`@container [@media(min-width:1024px)_and_(min-height:900px)]:[&>section]:scroll-mt-[560px] ${showBurdenNotice ? "[&>section]:scroll-mt-[min(400px,50dvh)]" : "[&>section]:scroll-mt-[260px]"}`}>
-            <PersonaCardInputFields
-              mode="self"
-              kind={personaKind ?? undefined}
-              value={personaForm}
-              onChange={setPersonaForm}
-              disabled={state === "starting"}
-              extra={<CardAccountFields value={cardAccountForm} onChange={setCardAccountForm} disabled={state === "starting"} known={personaKind === "identity"} />}
-            />
-          </div>
-        )}
-
-        {/* 초급 사전 브리핑(D-43/AC-066) — "이 대화에서 나올 수 있는 위험 신호 미리 보기". */}
-        {/* T191 S5(UX 계약 C-3 · OQ-U72) — 서버가 공통 신호 0개(빈 배열)를 주면 진입 자체를 그리지 않는다. */}
-        {selected === "beginner" && !(briefingSignals && briefingSignals.length === 0) && (
-          <div className="rounded-[8px] border-[1.5px] border-line bg-white p-4">
-            <button
-              type="button"
-              onClick={() => void handleToggleBriefing()}
-              aria-expanded={briefingOpen}
-              className="flex min-h-[48px] w-full items-center justify-between gap-2 text-left text-[17px] font-semibold text-brand"
-            >
-              <span>이 대화에서 나올 수 있는 위험 신호 미리 보기</span>
-              {/* UX D-134 — 화살표 하나를 돌린다(펼침 = 위). reduced-motion이면 즉시 바뀐다. */}
-              <span
-                aria-hidden="true"
-                className={`inline-block transition-transform duration-200 motion-reduce:transition-none ${briefingOpen ? "rotate-180" : ""}`}
+          {/* T191 S5(UX-029 v1.34 (3)) — 고급 전용: 판 위 1줄 · 고급 1장만(초급 · 중급 판은 비활성 표시도 0). */}
+          {isAdvancedOnly && <p className="only">{ADVANCED_ONLY_LINE}</p>}
+          {/* T-EL2 판정표 VO — 유료 사용자만 · 음성 통화 · 복제 아님. 난이도 카드 위 켬/끔 토글(난이도를 고르기 전에도 보인다). */}
+          {showVoiceEngine && (
+            <div data-voice-engine>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={voiceEngine === "elevenlabs"}
+                disabled={state === "starting"}
+                onClick={() => setVoiceEngine((v) => (v === "elevenlabs" ? "chirp" : "elevenlabs"))}
+                className="sw"
               >
-                ▼
-              </span>
-            </button>
-            {briefingOpen && (
-              <div className="motion-reveal mt-2">
-                {briefingError ? (
-                  <p role="alert" className="text-[16px] text-danger">
-                    위험 신호를 불러오지 못했습니다. 훈련은 그대로 시작할 수 있어요.
-                  </p>
-                ) : briefingSignals ? (
-                  <>
-                    <p className="text-[16px] leading-relaxed text-ink">
-                      이 대화에서는 아래와 같은 신호가 나옵니다. 대화 중에는 따로 알려주지 않으니
-                      직접 알아채 보세요.
-                    </p>
-                    <ul className="mt-2 flex flex-wrap gap-2">
-                      {briefingSignals.map((signal) => (
-                        <li key={signal}>
-                          <Badge variant="caution">{signal}</Badge>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <p role="status" className="flex items-center gap-2.5 text-[16px] text-ink-sub">
-                    <LoadingDots className="text-brand" />
-                    불러오는 중입니다
-                  </p>
+                <span>
+                  {VOICE_ENGINE_COPY.label}
+                  <small>{VOICE_ENGINE_COPY.hint}</small>
+                </span>
+                {/* 색 단독 표기 금지 — 켬/끔 글자를 함께 쓴다. */}
+                <b>{voiceEngine === "elevenlabs" ? "켬" : "끔"}</b>
+              </button>
+            </div>
+          )}
+          {/* 색 단독 표기 금지(P-22) — 고른 칸은 초록 채움 + 체크 + 라디오 상태, 추천은 글자와 표지판. */}
+          <fieldset data-difficulty-options className={`lvs ${levels.length < 2 ? "one" : ""}`}>
+            <legend className="sr-only">난이도</legend>
+            {selectableDifficultyLevels(scenario).map((level) => (
+              <label key={level} data-panel-key={level} className="lv">
+                <input
+                  type="radio"
+                  name="difficulty"
+                  value={level}
+                  checked={selected === level}
+                  disabled={state === "starting"}
+                  onChange={() => handleSelect(level)}
+                />
+                <LevelDoor level={level} on={selected === level} />
+                <span>
+                  <b>{DIFFICULTY_LABEL[level]}</b>
+                  <small>{DIFFICULTY_SUMMARY[level]}</small>
+                </span>
+                <i aria-hidden="true" />
+                {level === RECOMMENDED_DIFFICULTY_LEVEL && levels.length > 1 && (
+                  <span className="rec">
+                    <Man viewBox="-4.4 .2 9.5 10.7" />
+                    추천
+                  </span>
+                )}
+              </label>
+            ))}
+          </fieldset>
+
+          <div className="more">
+            {/* 고급 고지(UX-029 States) — 확인 다이얼로그를 띄우지 않고(D-2/P-9) 선택 직후 인라인으로
+                알린다. aria-live로 스크린리더에도 즉시 전달된다. 고지가 늘어날 뿐 안전 컨트롤은 그대로다. */}
+            <p aria-live="polite" className="sr-only">
+              {/* 라디오가 고른 이름을 읽은 뒤 — 설명 · 시작 버튼 위치를 알린다. */}
+              {`${description(selected)} 화면 아래${familyAddressOptions ? `에서 ${FAMILY_ADDRESS_LABEL}을 고른 뒤` : ""} '${startLabel}'를 누르세요. `}
+              {selected === "advanced" ? advancedNotice : ""}
+              {showBurdenNotice ? ` ${PRE_SESSION_BURDEN_NOTICE}` : ""}
+            </p>
+            {/* 좁은 화면의 칸에는 이름만 있어, 고른 단계의 한 줄을 여기 보인다(칸의 `<small>`이 이미 읽히므로 낭독에는 숨긴다). */}
+            <p className="sum" aria-hidden="true">
+              {DIFFICULTY_SUMMARY[selected]}
+            </p>
+            <p data-difficulty-detail="" className="d">{description(selected)}</p>
+            {selected === "advanced" && <p className="box">{advancedNotice}</p>}
+            {/* T191 S5(UX-029 v1.34 (5) · D-106) — 셀프 감금 부담 고지. 고급 고지와 같은 인라인 형식 · 다이얼로그 ·
+                체크 · 추가 탭 0 · 경고 아이콘 · 경고색 0(안내다 — P-36). 낭독은 위 aria-live가 고급 고지에 이어 읽는다. */}
+            {showBurdenNotice && (
+              <p className="box soft">
+                {PRE_SESSION_BURDEN_NOTICE}
+              </p>
+            )}
+            <p className="sub">
+              어떤 난이도를 골라도 사전 고지·동의·언제든 훈련 종료·끝난 뒤 &apos;훈련이었습니다&apos; 안내는 똑같이 적용됩니다.
+            </p>
+
+            {/* 초급 사전 브리핑(D-43/AC-066) — "이 대화에서 나올 수 있는 위험 신호 미리 보기". */}
+            {/* T191 S5(UX 계약 C-3 · OQ-U72) — 서버가 공통 신호 0개(빈 배열)를 주면 진입 자체를 그리지 않는다. */}
+            {selected === "beginner" && !(briefingSignals && briefingSignals.length === 0) && (
+              <div className="rows">
+                <button
+                  type="button"
+                  onClick={() => void handleToggleBriefing()}
+                  aria-expanded={briefingOpen}
+                  className="row"
+                >
+                  <span>이 대화에서 나올 수 있는 위험 신호 미리 보기</span>
+                </button>
+                {briefingOpen && (
+                  <div className="sig">
+                    {briefingError ? (
+                      <p role="alert" className="err">
+                        위험 신호를 불러오지 못했습니다. 훈련은 그대로 시작할 수 있어요.
+                      </p>
+                    ) : briefingSignals ? (
+                      <>
+                        <p>
+                          이 대화에서는 아래와 같은 신호가 나옵니다. 대화 중에는 따로 알려주지 않으니
+                          직접 알아채 보세요.
+                        </p>
+                        <ul>
+                          {briefingSignals.map((signal) => (
+                            <li key={signal}>{signal}</li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p role="status" className="load">
+                        <Wait />
+                        불러오는 중입니다
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             )}
           </div>
-        )}
 
-        {/* 난이도 전달 실패 폴백 고지(AC-064 "침묵 실패 금지") — 조용히 다른 난이도로 넘어가지 않는다. */}
-        {state === "difficulty-fallback" && appliedLevel && (
-          <div className="rounded-[8px] border-[1.5px] border-caution/40 bg-caution-tint p-4">
-            <p role="alert" className="text-[17px] leading-relaxed text-caution">
-              난이도가 제대로 전달되지 않아 <strong>{DIFFICULTY_LABEL[appliedLevel]}</strong>으로
-              진행합니다.
-            </p>
-            <div className="mt-3">
-              <Button
-                type="button"
-                onClick={() => pendingDestination && setEntryBoardTo(pendingDestination)}
-              >
-                이대로 계속하기
-              </Button>
+          {/* §88(UX D-131 (1)) — 고급 고지 · 부담 고지 아래. 처음부터 펼침 · 세 칸 모두 비움(선택).
+              이 블록이 나타나면 블록으로 스크롤한다(D-133) — 바로 위 설명 · 고지가 잘려 나가지 않게 그 높이만큼 위에 남긴다.
+              높이가 넉넉한 PC 화면은 고른 난이도 판까지 남긴다. */}
+          {showPersonaInput && (
+            <div
+              className={`mine @container [@media(min-width:1024px)_and_(min-height:900px)]:[&>section]:scroll-mt-[560px] ${showBurdenNotice ? "[&>section]:scroll-mt-[min(400px,50dvh)]" : "[&>section]:scroll-mt-[260px]"}`}>
+              <PersonaCardInputFields
+                mode="self"
+                kind={personaKind ?? undefined}
+                value={personaForm}
+                onChange={setPersonaForm}
+                disabled={state === "starting"}
+                extra={<CardAccountFields value={cardAccountForm} onChange={setCardAccountForm} disabled={state === "starting"} known={personaKind === "identity"} />}
+              />
             </div>
-          </div>
-        )}
-      </div>
-
-      <div
-        data-start-bar
-        className="sticky bottom-0 z-40 mt-auto flex flex-col gap-2 bg-page pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-[0_-1px_0_var(--panel-line)] lg:px-1.5 [@media(max-height:740px)]:pt-2.5 [@media(max-height:740px)]:pb-[calc(env(safe-area-inset-bottom)+10px)]"
-      >
-        {/* §110.5(UX D-150 (5)) — 가족 사칭 시나리오의 호칭. 둘 중 하나(기본 선택 0 — 성별을 짐작하지 않는다).
-            꼭 골라야 시작되므로 버튼 바로 위 · 줄어드는 이름 줄 밖에 둔다 — 화면을 어디로 올려도 가려지지 않는다. */}
-        {familyAddressOptions && (
-          <div
-            data-family-address
-            role="radiogroup"
-            aria-label={FAMILY_ADDRESS_LABEL}
-            className="flex items-center justify-between gap-3 px-[22px] lg:justify-start lg:gap-5"
-          >
-            <span aria-hidden="true" className="min-w-0 text-[17px] font-bold leading-[1.35] text-ink [word-break:keep-all]">
-              {FAMILY_ADDRESS_LABEL}
-            </span>
-            <div className="flex shrink-0 gap-2">
-              {familyAddressOptions.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  role="radio"
-                  aria-checked={familyAddress === term}
-                  disabled={state === "starting"}
-                  onClick={() => {
-                    setFamilyAddress(term);
-                    setStartError((current) => (current === FAMILY_ADDRESS_REQUIRED_LINE ? null : current));
-                  }}
-                  className={`flex min-h-[52px] min-w-[84px] items-center justify-center gap-1 rounded-[8px] border-2 px-2.5 text-[18px] font-bold ${
-                    familyAddress === term ? "border-brand bg-brand text-white" : "border-line-strong bg-white text-ink hover:bg-brand-tint"
-                  }`}
-                >
-                  {familyAddress === term && <LineIcon name="check" size={18} />}
-                  {term}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {startError && (
-          <p role="alert" className="flex items-center gap-2 px-[22px] text-[17px] text-danger [word-break:keep-all]">
-            <span aria-hidden="true">⚠</span>
-            <span>{startError}</span>
-          </p>
-        )}
-        <CtaPanel
-          variant="light"
-          className={familyAddressPending ? "[&>button]:bg-neutral-tint [&>button]:text-ink [&_svg]:hidden" : ""}
-          onClick={() => void handleStart()}
-          disabled={state === "starting" || state === "difficulty-fallback"}
-          /* UX D-134 대기 문구(SESSION_PREP_HINTS)는 셀프 세션이면 준비 화면(TrainingPrepScreen)이 그린다(§97.7). */
-        >
-          {state === "starting" ? (
-            <span className="flex items-center gap-2.5">
-              <LoadingDots />
-              준비하는 중
-            </span>
-          ) : familyAddressPending ? (
-            <span className="text-[19px]">{familyAddressPickLine(familyAddressOptions!)}</span>
-          ) : (
-            startLabel
           )}
-        </CtaPanel>
-      </div>
-    </main>
+        </div>
+
+        <div data-start-bar className="foot">
+          <div className="wrap">
+            {/* §110.5(UX D-150 (5)) — 가족 사칭 시나리오의 호칭. 둘 중 하나(기본 선택 0 — 성별을 짐작하지 않는다).
+                꼭 골라야 시작되므로 버튼 바로 위에 둔다 — 화면을 어디로 올려도 가려지지 않는다. */}
+            {familyAddressOptions && (
+              <div
+                data-family-address
+                role="radiogroup"
+                aria-label={FAMILY_ADDRESS_LABEL}
+                className="fam"
+              >
+                <span aria-hidden="true">{FAMILY_ADDRESS_LABEL}</span>
+                <div>
+                  {familyAddressOptions.map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      role="radio"
+                      aria-checked={familyAddress === term}
+                      disabled={state === "starting"}
+                      onClick={() => {
+                        setFamilyAddress(term);
+                        setStartError((current) => (current === FAMILY_ADDRESS_REQUIRED_LINE ? null : current));
+                      }}
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {startError && (
+              <p role="alert" className="err">
+                {startError}
+              </p>
+            )}
+            {/* 난이도 전달 실패 폴백 고지(AC-064 "침묵 실패 금지") — 조용히 다른 난이도로 넘어가지 않는다. 누른 단추 자리에서 바로 잇는다. */}
+            {state === "difficulty-fallback" && appliedLevel ? (
+              <>
+                <p role="alert" className="err">
+                  난이도가 제대로 전달되지 않아 <strong>{DIFFICULTY_LABEL[appliedLevel]}</strong>으로
+                  진행합니다.
+                </p>
+                <button
+                  type="button"
+                  className="go"
+                  onClick={() => pendingDestination && setEntryBoardTo(pendingDestination)}
+                >
+                  이대로 계속하기
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={`go ${familyAddressPending ? "yet" : ""}`}
+                onClick={() => void handleStart()}
+                disabled={state === "starting" || state === "difficulty-fallback"}
+                /* UX D-134 대기 문구(SESSION_PREP_HINTS)는 셀프 세션이면 준비 화면(TrainingPrepScreen)이 그린다(§97.7). */
+              >
+                {state === "starting" ? (
+                  <span className="load">
+                    <Wait />
+                    준비하는 중
+                  </span>
+                ) : familyAddressPending ? (
+                  familyAddressPickLine(familyAddressOptions!)
+                ) : (
+                  startLabel
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </main>
+    </Drill>
   );
 }

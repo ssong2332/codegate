@@ -6,11 +6,15 @@
 // 정답 · 오답은 색이 아니라 아이콘 + 글자로 말한다. 세션 화면이 아니라 세션 밖 화면이다(통화 · 메신저 화면 추가 0).
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Button, Card, LineIcon } from "@/components/ui";
+import { LineIcon } from "@/components/ui";
+import { Door } from "@/components/ui/drill/art";
+import Drill from "@/components/ui/drill/Drill";
 import LegalLinks from "@/components/LegalLinks";
 import { pickTasteItem, type DrillItem } from "@/content/drills/items";
 import { AGE_BLOCKED_BODY, AGE_BLOCKED_TITLE, resolveAgeGateDecision } from "@/lib/age/resolveAgeGateDecision";
-import { SERVICE_NAME, TASTE_COPY as C } from "@/lib/design/designCopy";
+import { TASTE_COPY as C } from "@/lib/design/designCopy";
+import SiteLogo from "../SiteLogo";
+import "../reading.css";
 
 type Step = "age" | "blocked" | "preparing" | "question" | "explain" | "cta";
 
@@ -46,111 +50,111 @@ export default function TastePage() {
   };
 
   const correct = item !== null && guess === item.answer;
-  const h2 = "text-[26px] font-bold leading-[1.35] text-ink [word-break:keep-all] outline-none";
   const homeLink = (
-    <Link
-      href="/"
-      className="flex min-h-[56px] items-center justify-center rounded-[8px] border-[1.5px] border-line-strong bg-surface px-6 text-[17px] font-semibold text-ink hover:bg-brand-tint"
-    >
+    <Link href="/" className="alt">
       {C.home}
     </Link>
   );
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page">
-      <header className="flex min-h-[56px] items-center gap-2 border-b border-line bg-surface px-4">
-        <Link href="/" className="flex min-h-[48px] items-center gap-2 text-ink" aria-label="처음 화면으로">
-          <LineIcon name="shield" className="text-brand" />
-          <span className="text-[18px] font-bold">{SERVICE_NAME}</span>
-        </Link>
-      </header>
-      <div className="flex flex-1 flex-col gap-5 px-5 pb-8 pt-6" aria-live="polite">
-        {step === "age" && (
-          <>
-            <h1 ref={headingRef} tabIndex={-1} className={h2}>{C.ageTitle}</h1>
-            <p className="text-[18px] leading-[1.7] text-ink-sub">{C.ageBody}</p>
-            <div className="flex flex-col gap-3">
-              <Button type="button" variant="primary" onClick={() => answerAge(true)}>{C.ageYes}</Button>
-              <Button type="button" variant="secondary" onClick={() => answerAge(false)}>{C.ageNo}</Button>
-            </div>
-          </>
-        )}
+    <Drill className="s-reading" themeColor="#FFFFFF">
+      <main className="taste">
+        <SiteLogo />
+        <div className="wrap flex flex-1 flex-col" aria-live="polite">
+          {step === "age" && (
+            <>
+              <div className="q">
+                <h1 ref={headingRef} tabIndex={-1}>{C.ageTitle}</h1>
+                <p>{C.ageBody}</p>
+              </div>
+              <div className="acts">
+                <button type="button" className="go" onClick={() => answerAge(true)}>{C.ageYes}</button>
+                <button type="button" className="alt" onClick={() => answerAge(false)}>{C.ageNo}</button>
+              </div>
+            </>
+          )}
 
-        {step === "blocked" && (
-          <>
-            <h1 ref={headingRef} tabIndex={-1} className="flex items-start gap-2 text-[22px] font-bold leading-[1.4] text-danger outline-none">
-              <span aria-hidden="true">⚠</span>
-              <span>{AGE_BLOCKED_TITLE}</span>
-            </h1>
-            <p className="text-[18px] leading-[1.7] text-ink-sub">{AGE_BLOCKED_BODY}</p>
-            {homeLink}
-          </>
-        )}
+          {step === "blocked" && (
+            <>
+              <div className="q">
+                <h1 ref={headingRef} tabIndex={-1} className="bad">{AGE_BLOCKED_TITLE}</h1>
+                <p>{AGE_BLOCKED_BODY}</p>
+              </div>
+              <div className="acts">{homeLink}</div>
+            </>
+          )}
 
-        {step === "preparing" && (
-          <>
-            <h1 ref={headingRef} tabIndex={-1} className={h2}>{C.preparing}</h1>
-            {homeLink}
-          </>
-        )}
+          {step === "preparing" && (
+            <>
+              <div className="state">
+                <Door open />
+                <h1 ref={headingRef} tabIndex={-1}>{C.preparing}</h1>
+              </div>
+              <div className="acts">{homeLink}</div>
+            </>
+          )}
 
-        {step === "question" && item && (
-          <>
-            <h1 ref={headingRef} tabIndex={-1} className={h2}>{C.question}</h1>
-            {/* 문항의 문자 · 화면은 텍스트로만 그린다 — 링크는 누를 수 없는 글자(외부 이동 0). */}
-            <div role="group" aria-label={item.kind === "sms" ? C.messageLabel : C.screenLabel}>
-              <Card title={item.sender}>
-                <p className="whitespace-pre-line break-words text-[18px] leading-[1.7]">{item.body}</p>
-              </Card>
-            </div>
-            <div className="flex flex-col gap-3">
-              <Button type="button" variant="secondary" onClick={() => answer("scam")}>{C.guessScam}</Button>
-              <Button type="button" variant="secondary" onClick={() => answer("safe")}>{C.guessSafe}</Button>
-            </div>
-          </>
-        )}
+          {step === "question" && item && (
+            <>
+              <div className="q">
+                <h1 ref={headingRef} tabIndex={-1}>{C.question}</h1>
+              </div>
+              {/* 문항의 문자 · 화면은 텍스트로만 그린다 — 링크는 누를 수 없는 글자(외부 이동 0). ⛔ 위험한 말 노랑(`Say`)을 쓰지 않는다 — 답을 미리 알려 준다. */}
+              <div role="group" aria-label={item.kind === "sms" ? C.messageLabel : C.screenLabel}>
+                <span className="who">{item.sender}</span>
+                <p className="say">{item.body}</p>
+              </div>
+              <div className="acts">
+                <button type="button" className="alt" onClick={() => answer("scam")}>{C.guessScam}</button>
+                <button type="button" className="alt" onClick={() => answer("safe")}>{C.guessSafe}</button>
+              </div>
+            </>
+          )}
 
-        {step === "explain" && item && (
-          <>
-            <h1 ref={headingRef} tabIndex={-1} className={`${h2} flex items-start gap-2`}>
-              <LineIcon name={correct ? "check" : "alert"} size={28} className={`mt-1 shrink-0 ${correct ? "text-success" : "text-caution"}`} />
-              <span>{correct ? C.right : C.wrong}</span>
-            </h1>
-            <Card title={C.signalsTitle}>
-              <ol className="flex list-decimal flex-col gap-1.5 pl-6 text-[18px] leading-[1.6]">
+          {step === "explain" && item && (
+            <>
+              <div className="q">
+                <h1 ref={headingRef} tabIndex={-1} className="mark">
+                  <LineIcon name={correct ? "check" : "alert"} size={32} />
+                  <span>{correct ? C.right : C.wrong}</span>
+                </h1>
+              </div>
+              <h2>{C.signalsTitle}</h2>
+              <ol className="sig">
                 {item.signals.map((signal) => (
                   <li key={signal}>{signal}</li>
                 ))}
               </ol>
-            </Card>
-            <p className="text-[18px] leading-[1.7] text-ink-sub [word-break:keep-all]">{item.explanation}</p>
-            {item.source.kind === "real" && (
-              <p className="text-[16px] leading-[1.6] text-ink-sub">
-                {C.sourcePrefix}
-                {item.source.org} · {item.source.date}
-              </p>
-            )}
-            <Button type="button" variant="primary" onClick={() => setStep("cta")}>{C.next}</Button>
-          </>
-        )}
+              <p className="ex">{item.explanation}</p>
+              {item.source.kind === "real" && (
+                <p className="sub">
+                  {C.sourcePrefix}
+                  {item.source.org} · {item.source.date}
+                </p>
+              )}
+              <div className="acts">
+                <button type="button" className="go" onClick={() => setStep("cta")}>{C.next}</button>
+              </div>
+            </>
+          )}
 
-        {step === "cta" && (
-          <>
-            <h1 ref={headingRef} tabIndex={-1} className={h2}>{C.ctaTitle}</h1>
-            <p className="text-[18px] leading-[1.7] text-ink-sub [word-break:keep-all]">{C.ctaBody}</p>
-            <div className="flex flex-col gap-3">
-              <Link
-                href="/login"
-                className="flex min-h-[56px] items-center justify-center rounded-[8px] bg-brand px-6 text-[18px] font-semibold text-white hover:bg-brand-hover"
-              >
-                {C.ctaLogin}
-              </Link>
-              {homeLink}
-            </div>
-          </>
-        )}
-      </div>
-      <LegalLinks className="pb-6" />
-    </main>
+          {step === "cta" && (
+            <>
+              <div className="q">
+                <h1 ref={headingRef} tabIndex={-1}>{C.ctaTitle}</h1>
+                <p>{C.ctaBody}</p>
+              </div>
+              <div className="acts">
+                <Link href="/login" className="go">
+                  {C.ctaLogin}
+                </Link>
+                {homeLink}
+              </div>
+            </>
+          )}
+        </div>
+        <LegalLinks className="legal wrap" />
+      </main>
+    </Drill>
   );
 }
