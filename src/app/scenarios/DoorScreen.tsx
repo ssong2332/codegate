@@ -2,11 +2,11 @@
 
 // 문으로 고르는 화면의 틀(UX D-178) — 유형(UX-015) · 체험(UX-026) · 목소리 방식(UX-016)이 함께 쓴다.
 // 문을 누르면 ① 고른 값을 바로 저장하고(`onEnter`) ② 문을 지나 들어가고 ③ 도착한 화면을 덮개로 남긴 채 이동한다(screenHold).
-// 뒤로(머리줄 단추 · 휴대폰의 뒤로 가기)로 돌아오면 들어갔던 문으로 거꾸로 나온다. 새로고침 · 주소로 바로 들어오면 멈춘 화면이다.
+// 뒤로(머리줄 단추 · 휴대폰의 뒤로 가기)로 돌아오면 들어갔던 문으로 나온다. 새로고침 · 주소로 바로 들어오거나 가장자리를 밀어 돌아오면(브라우저가 제 움직임을 보여 준다) 멈춘 화면이다.
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Drill from "@/components/ui/drill/Drill";
-import { usePassage, type PickStep } from "@/lib/drill/passage";
+import { popNow, usePassage, type PickStep } from "@/lib/drill/passage";
 import { holdScreen } from "@/lib/motion/screenHold";
 import { DoorRoom, type Step } from "./doorSteps";
 import { holes, mountDoorScene, type DoorKey } from "./doorScene";
@@ -33,6 +33,7 @@ export default function DoorScreen({
   const app = useRef<HTMLElement>(null);
   const templates = useRef<HTMLDivElement>(null);
   const from = usePassage(step.name);
+  const pop = useRef<ReturnType<typeof popNow> | null>(null);
   const latest = useRef({ router, onEnter, backFrom });
   useLayoutEffect(() => {
     latest.current = { router, onEnter, backFrom };
@@ -64,10 +65,11 @@ export default function DoorScreen({
       },
     });
     const focus = () => root.querySelector("h1")?.focus({ preventScroll: true });
-    const door = from.current && latest.current.backFrom(from.current);
+    pop.current ??= popNow();
+    const door = from.current && !pop.current.swiped && latest.current.backFrom(from.current);
     if (door) {
-      scene.back(door, () => {
-        from.current = null;
+      scene.back(door, pop.current.still, () => {
+        from.current = pop.current = null;
         focus();
       });
     } else if (from.current) focus();

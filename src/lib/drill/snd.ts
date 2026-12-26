@@ -73,6 +73,16 @@ export function sndWarm(): void {
   );
 }
 
+/** 소리 장치를 미리 만든다(소리는 나지 않는다) — 처음 누른 순간에 만들면 그동안(0.1 ~ 0.3초) 화면이 멎어 장면이 늦게 시작한다. */
+export function sndOpen(): void {
+  if (!allowed()) return;
+  try {
+    context ??= new AudioContext();
+  } catch {
+    // 못 만들면 누를 때 다시 해 본다.
+  }
+}
+
 /** 누른 그 순간에 깨운다(iOS는 누름 밖에서 깨우지 못한다). 못 열면 false. */
 function wake(): boolean {
   if (!allowed()) return false;
