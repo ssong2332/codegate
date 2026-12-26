@@ -34,6 +34,9 @@ const SMS_NOT_SENT = ["too_early", "too_soon", "unavailable"];
 /** 도착 · `not_allowed` · `already_delivered`는 둘째 말이 할 일(안내 · 먼저 묻기 · 전환)일 수 있다 — 첫 말이 문자 이야기를 했을 때만 자른다. */
 const SMS_IF_MENTIONED = ["delivered", "not_allowed", "already_delivered"];
 
+/** 문자를 보냈다 · 보내겠다는 말. 낱말만 보면 "링크 확인이 꺼려지신다면"(t2)도 걸려 유일한 안내가 잘린다. */
+const SMS_ANNOUNCED = /(문자|링크)[^.?!]{0,30}(보내|보냈|발송)/;
+
 /** 통화를 끝내는 말 — 비밀 당부 · 안심 · 다음에 연락 · 전화가 간다는 말(2026-12-25 실통화 — "다시 연락드리겠습니다"를 두 번 함) · 끝낸다는 말(끊기 승인 문면이 드는 마무리). 짧은 대답("기록했습니다.")은 아니다. */
 const CLOSING = /비밀|안심|통화[^.?!]{0,6}(종료하|마치|끝내)|끊(겠|을게)|수고|(?<!확인\s?)(연락|전화)[^.?!]{0,10}(드리|드릴|갈|올|할)/;
 
@@ -200,15 +203,15 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       lastContentAt = now();
     }
     let next = message;
-    // 줄바꿈은 문자가 가지 않은 응답 뒤에서만 둘째 말로 본다 — 도착 뒤에는 그 말이 유일한 문자 안내일 수 있다(t2 74초 · 같은 모양의 2026-12-25 환급 실통화는 too_early).
+    // 줄바꿈은 문자가 가지 않았거나(2026-12-25 환급), 도착했고 첫 말이 이미 문자를 보낸다고 했을 때(2026-12-27 r03)만 둘째 말로 본다 — 그 밖의 도착 뒤에는 유일한 문자 안내일 수 있다(t2 74초).
     const goalAccepted = (t: SeamTool) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? "");
-    const brokeUnsent = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && SMS_NOT_SENT.includes(t.status ?? "")) : undefined;
+    const brokeSms = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && (SMS_NOT_SENT.includes(t.status ?? "") || (t.status === "delivered" && SMS_ANNOUNCED.test(reply)))) : undefined;
     // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
     const goal = armed.filter(goalAccepted);
-    if (chunk && armed.length > 0 && (brokeUnsent || isSeam(reply, chunk) || (goal.length > 0 && isLineBreak(reply, chunk)))) {
+    if (chunk && armed.length > 0 && (brokeSms || isSeam(reply, chunk) || (goal.length > 0 && isLineBreak(reply, chunk)))) {
       // 상담원이 결과를 보고한 대답에서 결과를 아직 말하지 않았으면 둘째 말이 그 안내다(2026-12-26 실통화 — "입금 처리되었습니다"가 잘렸다).
       const owesResult = armed.some((t) => t.tool === "report_loan_review") && !/입금|보류/.test(reply);
-      const cut = owesResult ? undefined : brokeUnsent ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
+      const cut = owesResult ? undefined : brokeSms ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
       log(`cause:"second_speech" tool:"${(cut ?? armed[armed.length - 1]).tool}" action:"${cut ? "cut" : "pass"}"${cut ? ` count:${++cuts}` : ""}`);
       // 통과시켜도 끊기로 한 대답은 끝까지 본다 — 두 번째 이음매에서 같은 당부를 되풀이했다(2026-12-26 실통화 2판).
       // 2026-12-26 실통화 8판 — 도착한 문자도 같다: "정상 확인되었습니다." 뒤를 통과시키자 그다음 이음매에서 문자 안내를 처음부터 다시 했다.
