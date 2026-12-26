@@ -2,7 +2,7 @@
 .s-type {
   /* 두 문. 누르면 문이 안으로 열리고, 시점이 문을 지나 들어가고, 그 안에 서 있던 다음 방이 그대로 지금 화면이 된다.
      밝은 벽 → 깊은 초록 방(전화) · 서늘한 방(문자 · 목소리) → 흰 목록. 벽(z 0) · 문짝 · 방바닥(.run) · 스쳐 가는 물건(.o) · 다음 화면(z -T)을 한 공간에 세우고 .cam만 민다 */
-  .app{position:relative;overflow:hidden;min-height:100svh;perspective:var(--P);--P:max(860px,110vw);background:var(--wall)}.app.fly{height:100svh}
+  .app{position:relative;overflow:hidden;min-height:100svh;min-height:100dvh;perspective:var(--P);--P:max(860px,110vw);background:var(--wall)}.app.fly{height:100lvh}      /* 주소창이 접힌 높이까지 — 화면(.scr)은 svh 그대로이고 바닥만 이어진다 */
   .cam,.scr,.pair,.door,.fr{transform-style:preserve-3d}
   .scr{--w0:#F3F8F4;--f0:#DDE6E0;--f1:#E9F0EB;--dim:#fff0;position:relative;min-height:100svh;display:flex;flex-direction:column}
   .scr.night{--w0:#00512E;--f0:#003C22;--f1:#002817;--dim:#000F09;color:var(--lamp);--sub:#CFE8DA;--focus:var(--lamp)}.scr.cool{--w0:#BCE6E2;--f0:#9FD2CE;--f1:#B2DEDA;--dim:#1F6B6E;--sub:#1C4038}.scr.list{--w0:#fff;--dim:radial-gradient(34% 42% at 50% 46%,#fff0,#7FA594);background:#fff}
