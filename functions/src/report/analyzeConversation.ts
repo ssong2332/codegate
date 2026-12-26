@@ -1290,7 +1290,8 @@ export function analyzeConversation(
   };
   // 2026-12-26 실통화(fv-c5fj) — "말씀해 주시면 바로 다음 절차로 넘어가겠습니다"처럼 무엇을 달라는지 없이 되묻는 말은 이름이 비었다. 같은 통화 바로 앞 사기범 말의 요구를 물려받는다.
   const resolveReaskTactic = (source: AnalysisMessage, tactics: readonly string[]): string | undefined => {
-    if (!/(?:말씀해|불러|알려)\s*주/.test(source.textMasked)) return undefined;
+    // 스스로 인증번호를 물었으면 되물은 말이 아니다 — 앞 질문(은행)의 이름을 물려받았다(2026-12-26 실통화 fv-q7cn).
+    if (!/(?:말씀해|불러|알려)\s*주/.test(source.textMasked) || ASKED_FOR_OTP.test(source.textMasked)) return undefined;
     const prev = sorted.slice(0, sorted.indexOf(source)).reverse().find((m) => m.role === "scammer" && m.legIndex === source.legIndex);
     if (!prev || isGenuineLegMessage(prev)) return undefined;
     return (ASKED_FOR_OTP.test(prev.textMasked) ? resolveSecretCodeLabel("인증번호를 불러", tactics) : undefined) ?? resolveDemandFallbackTactic(prev.textMasked, tactics);
