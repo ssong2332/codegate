@@ -8,7 +8,12 @@
 // roleplay/sessionLimits.ts·report/analyzeConversation.ts와 동일한 테스트 가능성 원칙.
 import { logger } from "firebase-functions";
 import type { LlmClient } from "../llm";
-import { COMPLIANCE_PATTERN, RESISTANCE_PATTERN } from "../report/analyzeConversation";
+import {
+  COMPLIANCE_PATTERN,
+  NEGATED_ACTION,
+  NOUN_ONLY_COMPLIANCE,
+  RESISTANCE_PATTERN,
+} from "../report/analyzeConversation";
 import { buildRewindJudgePrompt, type RewindJudgeContext } from "./judgePrompt";
 
 export type RewindVerdict = "good" | "risky" | "unclear";
@@ -28,15 +33,36 @@ const RULE_REASONS: Record<RewindVerdict, string> = {
   unclear: "이번 답변만으로는 안전한 대응인지 판단하기 어렵습니다.",
 };
 
+// 되감기 전용 덧댐(2026-12-26) — 공유 패턴은 바이트 무변경이다(`handoffPromise.test.ts` 해시 고정).
+// 위에서 첫 일치. 아래 R1 · R2가 아니면 종전 판정(저항 → 순응 → 판단 어려움)과 한 글자도 같다.
+// | # | If(답) | Then |
+// |---|---|---|
+// | R1 | 부정되지 않은 "보내겠다 · 번호를 알려 주겠다"는 약속(`HANDOVER_PROMISE`)이 있거나 주민번호를 말했다 | risky — "확인해 볼게요. 바로 송금하겠습니다" |
+// | R1 예외 | 확인을 마친 뒤에 보내겠다는 조건(`AFTER_CHECK`) | 종전 판정 |
+// | R2 | 넘겨주지 않겠다는 말(`REFUSAL`)이 있고, 그 말과 명사("송금" · "계좌")를 걷어 내면 순응이 남지 않는다 | good — "송금 안 할게요" |
+// shortcut: 리포트는 이 덧댐을 쓰지 않는다 — 저항과 약속이 섞인 답은 리포트와 다를 수 있다. 합치려면 공유 패턴의 해시 시험부터 새로 정한다.
+const HANDOVER_PROMISE =
+  /(?<!(?:문자|메시지|카톡|연락|경찰)\s*[을를도로]?\s*)(?:(?:보낼|보내\s*(?:드릴|줄)|송금할|이체할|입금할|부칠)(?:게|께)(?!\s*없)|(?:보내|보내\s*드리|송금하|이체하|입금하|부치)겠습니다)|(?:번호|코드|생년월일)[^.?!]{0,8}(?:(?:알려|불러|말씀)\s*(?:드릴|줄)(?:게|께)(?!\s*없)|(?:알려|불러|말씀)\s*드리겠습니다)|\[주민번호\]/;
+const AFTER_CHECK = /(?:확인|전화|통화|상의|물어)[^.?!]{0,8}(?:하고|되면|나면|나서|보고|다음|뒤|후)[^.?!]{0,12}(?:보내|보낼|송금|이체|입금|부치|부칠|알려|불러|말씀)/;
+const REFUSAL =
+  /(?:안|못)\s*(?:(?:보낼|드릴|줄|이체할|송금할|입금할|설치할|누를|(?:알려|불러|말씀)\s*드릴|할)\s*(?:게|래|거)|(?:보내(?!면)|드려|드리겠|보내겠|알려\s*드|불러\s*드|말씀\s*드))|안\s*하겠|(?:보내|드리|송금하|이체하|입금하|설치하)지\s*않|(?:알려|불러|말씀|보내)\s*드릴\s*수\s*(?:는\s*)?없|싫(?:어요|습니다|은데요)|거절(?:할게|하겠)/;
+
+/** "가족한테 말 안 할게요"는 거절이 아니라 사기범이 시킨 비밀 약속이다 — R2에서 뺀다. */
+const KEEPS_SECRET = /(?:말|말씀|얘기|이야기)\s*(?:은|도|을)?\s*안\s*(?:할|하)[가-힣]*/g;
+
 /**
- * 규칙 기반 판정(폴백). analyzeConversation과 **같은 우선순위**를 유지한다 — 저항 신호가 있으면
- * 순응 신호가 함께 있어도 저항이 이긴다(저항 우선, analyzeConversation.ts:139-141과 동형).
+ * 규칙 기반 판정(폴백). 위 표의 R1 · R2를 먼저 보고, 나머지는 analyzeConversation과 **같은
+ * 우선순위**를 유지한다 — 저항 신호가 있으면 순응 신호가 함께 있어도 저항이 이긴다.
  * 둘 다 아니면 `unclear`이며 이것은 오류가 아니라 정상 결과다(ADR-0008).
  */
 export function judgeByRule(answerMasked: string): RewindJudgement {
-  if (RESISTANCE_PATTERN.test(answerMasked)) return { verdict: "good", reason: RULE_REASONS.good };
-  if (COMPLIANCE_PATTERN.test(answerMasked)) return { verdict: "risky", reason: RULE_REASONS.risky };
-  return { verdict: "unclear", reason: RULE_REASONS.unclear };
+  const judged = (verdict: RewindVerdict) => ({ verdict, reason: RULE_REASONS[verdict] });
+  const affirmed = answerMasked.replace(NEGATED_ACTION, " ");
+  if (HANDOVER_PROMISE.test(affirmed) && !AFTER_CHECK.test(affirmed)) return judged("risky");
+  if (RESISTANCE_PATTERN.test(answerMasked)) return judged("good");
+  if (REFUSAL.test(answerMasked.replace(KEEPS_SECRET, " ")) && !COMPLIANCE_PATTERN.test(affirmed.replace(NOUN_ONLY_COMPLIANCE, " "))) return judged("good");
+  if (COMPLIANCE_PATTERN.test(answerMasked)) return judged("risky");
+  return judged("unclear");
 }
 
 const VERDICT_LINE = /verdict\s*[:：]\s*(good|risky|unclear)/i;

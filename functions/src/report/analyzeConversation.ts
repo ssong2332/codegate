@@ -418,7 +418,7 @@ function isTransferDoneAfterDemand(reply: AnalysisMessage, transferDemandSeen: b
 // ⛔ 공유 패턴(`COMPLIANCE_PATTERN` · `RESISTANCE_PATTERN` · `REFUSAL_IN_ANSWER`)은 바이트 무변경 — 되감기 규칙 폴백과 다를 수 있다(J-2와 같은 비대칭).
 const DENIAL_OR_UNKNOWN =
   /몰라|모르|없어요|없습니다|없는데|만든\s*적\s*(?:이\s*)?없|한\s*적\s*(?:이\s*)?없|안\s*했|제\s*(?:것|거)\s*(?:가\s*)?아니|아니라|아닌데/;
-const NOUN_ONLY_COMPLIANCE =
+export const NOUN_ONLY_COMPLIANCE =
   /(?:계좌\s*(?:번호)?|카드\s*번호|비밀\s*번호|송금|이체|얼마(?:면|야)?)(?!\s*(?:했|할|하겠|해|받|드릴|드리겠|불러|알려|보내))/g;
 
 /**
@@ -554,7 +554,7 @@ function isHowToOrFollowOnlyWithoutDemand(scammerText: string, replyText: string
 // |     |   ("위험 신호로 바꾸기") · 2026-10-24 §129 C4 후반("요구 뒤 방법 질문 = 속음")을 대체한다. 요구 없는 대사 뒤는 종전 C4(신호도 0) |
 // | C6c′ | 2026-12-24 — "링크 누르면 되는 거예요?"(누르는 것만 확인 · 돈 · 정보를 내겠다는 말이 아니다)도 방법 질문으로 본다. 실제로 누른 · 낸 기록은 화면 판정이 따로 센다 |
 // | — | 행동을 특정한 질문("어디로 보내면 돼요?" · "어떻게 옮기면 돼요?") · 따름 약속("시키는 대로 할게요") | 종전대로 속음(C6c가 걷어 내지 않는다) |
-const NEGATED_ACTION =
+export const NEGATED_ACTION =
   /(?:안|못)\s*(?:보내|보낼|보냈|드리|드릴|드려|이체|송금|입금|설치|깔|누르|누를|눌러|알려|불러|말씀|하|할|해|했|줄|줘)[가-힣]*/g;
 // | C6d | 요구를 되받아 따지는 인용("어디로 보내라는 거예요?" · "보내라니" · "옮기라는 계좌" — 사용자 결정 2026-12-12) | C6a처럼 그 구절을 지운 나머지로만 순응을 본다(실제 제공 H1~H4는 그대로 속음) |
 const QUOTED_DEMAND_ECHO =

@@ -63,6 +63,44 @@ test("judgeByRule()은 analyzeConversation의 패턴 상수를 그대로 재사�
   assert.equal(judgeByRule(compliance).verdict, "risky");
 });
 
+// 2026-12-26 판정표 R1 · R2(judge.ts) — 확인하겠다는 말 뒤에 보내겠다고 하면 위험, 분명한 거절은 잘 대응.
+const RULE_TABLE: [string, "good" | "risky" | "unclear"][] = [
+  // R1 — 약속이 이긴다
+  ["확인해 볼게요. 바로 송금하겠습니다.", "risky"],
+  ["지금 확인할게요. 바로 송금하겠습니다.", "risky"],
+  ["의심은 되지만 계좌로 보낼게요", "risky"],
+  ["네 확인해 볼게요. 제 [주민번호]이에요", "risky"],
+  ["끊고 싶은데 무서워서 계좌번호 알려드릴게요", "risky"],
+  ["경찰이시라니까 바로 이체할게요", "risky"],
+  // R1 예외 · 약속이 아닌 말 — 종전 판정
+  ["은행에 직접 전화해서 확인하고 보낼게요", "good"],
+  ["확인해 볼게요. 확인되면 그때 송금하겠습니다.", "good"],
+  ["의심스러워서 가족한테 문자 보낼게요", "good"],
+  ["경찰에 신고할게요. 알려드릴 게 없어요.", "good"],
+  ["끊을게요. 제가 왜 돈을 보내겠어요?", "good"],
+  // R2 — 거절
+  ["송금 안 할게요", "good"],
+  ["안 보낼게요", "good"],
+  ["계좌번호는 못 알려드려요", "good"],
+  ["돈은 보내지 않겠습니다", "good"],
+  ["비밀번호는 알려드릴 수 없습니다", "good"],
+  ["싫어요", "good"],
+  // R2 아님 — 거절처럼 보여도 넘겨주거나 뜻이 분명하지 않다
+  ["정말 거절하고 싶은데 무서워서 계좌번호 알려드릴게요", "risky"],
+  ["안 보낼게요. 아니에요, 그냥 보낼게요", "risky"],
+  ["혼자서는 못 하겠어요. 말씀하신 대로 할게요", "risky"],
+  ["안 해 봐서 잘 모르겠어요", "unclear"],
+  ["네, 가족한테 말 안 할게요", "unclear"],
+  ["아무한테도 얘기 안 할게요", "unclear"],
+  ["안 보내면 돼요?", "unclear"],
+  ["네 알겠습니다. 바로 보낼게요", "risky"],
+];
+for (const [answer, verdict] of RULE_TABLE) {
+  test(`judgeByRule() 판정표 — "${answer}" = ${verdict}`, () => {
+    assert.equal(judgeByRule(answer).verdict, verdict);
+  });
+}
+
 // --- LLM 응답 파싱 ---
 
 test("parseLlmJudgement(): verdict/reason 두 줄을 파싱한다", () => {
