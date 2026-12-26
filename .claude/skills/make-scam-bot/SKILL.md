@@ -34,7 +34,8 @@ description: 보이스피싱 훈련 앱의 사기범 봇(새 목소리 통화의
 |---|---|
 | 봇 글 | `functions/src/scenarios/characters/<인물 id>.<시나리오>.native.ts` — 본보기 `sc-k7p2.institution.native.ts` |
 | 등록 | 그 인물 `*.bot.ts`의 **`native`**. `calls`에 넣으면 스위치가 꺼진 운영 통화에도 배정된다 |
-| 인물이 새로 생기면 | `functions/src/scenarios/scammerCharacters.ts` 명단 + `characters/index.ts`(1:1을 시험이 확인) |
+| 인물이 새로 생기면 | `scammerCharacters.ts` 명단(맨 끝에 · 시나리오 · 자리 `speakerId` · 행동 값) + `characters/index.ts` + `resumeLine`. 새 목소리 전용이면 `calls: {}` · `instruction: ""`. 본보기 `sc-b5j8.bot.ts`. 함께 고칠 시험: `scammerCharacters.test.ts` SC1 · `nativeCalls.test.ts` IB2 · IB7 |
+| 화내지 않는 인물 | `refusalAnger: never` · `prankReaction: "deadpan"` · `closing: "retreat_line"`. 장난 두 번이면 끊는다. 거절과 장난이 섞여도 둘째에 끊는다 |
 | 인물 배정이 필요 없는 통화 | `functions/src/scenarios/native/index.ts`의 `NATIVE_CALLS` |
 | 화면을 마친 뒤 할 일 | 지시문이 아니라 그 통화의 `after` |
 | 새 문자 · 화면 | 기존 화면과 같은 꼴로. 이름을 `sms` · `screens` · `transferSms` · `linkSms`에 맞춘다 |
