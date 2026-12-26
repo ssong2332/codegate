@@ -2,7 +2,7 @@
 // 통계 원문 일치 · 다른 수치 0 · 실제 시나리오만 · 금지 문구 · reduced-motion · 히어로 시작 버튼 · 로그인 이동 유지 · 예고편과 붉은 펜(UX D-171).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { DAMAGE_STAT_TEXT } from "./designCopy.ts";
 import { SITE_TOKENS } from "./siteTokens.ts";
 import {
@@ -92,10 +92,12 @@ test("[LP6] 움직임 — 스크롤 등장 · 숫자 세기 0 · 예고편과 �
 
 test("[LP7] 히어로 — 시작 버튼 · 앱 안 고지가 첫 섹션 안 · 3단계 목록은 히어로 밖 · 로그인 이동 그대로", () => {
   const hero = page.slice(page.indexOf('<section aria-labelledby="landing-hero-title"'), page.indexOf('<section aria-labelledby="landing-stat-title"'));
-  assert.ok(hero.includes('<CtaPanel className="mt-4" href="/login"'));
+  // UX D-178 — 시작 단추는 공통 큰 단추(.go).
+  assert.match(hero, /<Link href="\/login" className="go">\s*훈련 시작하기\s*<\/Link>/);
+  assert.ok(hero.includes("실제 돈은 오가지 않습니다"));
   assert.ok(hero.includes("진짜 전화 · 문자는 오지 않습니다"));
   assert.ok(!hero.includes("<ol"), "히어로에 목록이 늘면 360×640에서 시작 버튼이 밀린다");
-  assert.equal((page.match(/<CtaPanel[^>]*href="\/login"/g) ?? []).length, 2, "히어로 · 마지막 두 곳");
+  assert.equal((page.match(/<Link href="\/login" className="go">/g) ?? []).length, 2, "히어로 · 마지막 두 곳");
   assert.ok(page.includes("if (loading || user) return null;"));
   assert.ok(page.includes('router.replace(ageVerified ? "/scenarios" : "/onboarding/age-gate");'));
   assert.ok(page.includes('if (!granted) {\n          router.replace("/onboarding/consent");'.replace(/\n/g, "\r\n")) || page.includes('if (!granted) {\n          router.replace("/onboarding/consent");'));
@@ -114,4 +116,18 @@ test("[LP8] 예고편 — 거절 · 받기 그림 0 · 붉은 펜은 수상한 �
   const fill = (cls: string) => css.slice(css.indexOf(`  .${cls} {`)).match(/fill='%23([0-9A-F]{6})'/)?.[1];
   assert.equal(`#${fill("pen")}`, SITE_TOKENS.pen);
   assert.equal(`#${fill("pen-on-dark")}`, SITE_TOKENS["pen-on-dark"]);
+});
+
+// UX D-178 — 새 첫 화면의 장면(HeroScene). 글자가 아니라 지켜야 할 성질만 본다.
+test("[LP9] 장면 — 되풀이 0 · 움직임 줄이기에서 돌지 않음 · 떠날 때 걷기 · 멈추기 단추 · 그림 합계 500KB 이하", () => {
+  const scene = codeOnly("src/app/HeroScene.tsx");
+  assert.ok(!/infinite|iterations|setInterval/.test(scene), "한 번 돌고 멈춘다");
+  assert.match(scene, /if \(calm\) return set\("calm"\);/);
+  for (const label of ["멈추기", "이어 보기", "끊는 장면 다시 보기"]) assert.ok(scene.includes(label), label);
+  const cleanup = scene.slice(scene.indexOf("return () => {\n    gone = true;".replace(/\n/g, scene.includes("\r\n") ? "\r\n" : "\n")));
+  for (const needle of ["drop();", "clearTimeout(limit)", "sndStop();"]) assert.ok(cleanup.includes(needle), needle);
+  const size = (name: string) => statSync(`src/assets/drill/${name}.webp`).size;
+  const frames = [...Array.from({ length: 21 }, (_, i) => `turn${i}`), ...Array.from({ length: 7 }, (_, i) => `run${i + 1}`)].reduce((sum, n) => sum + size(n), 0);
+  assert.ok(frames + size("room") + size("dark") <= 500 * 1024, "휴대폰");
+  assert.ok(frames + size("room-wide") + size("dark-wide") <= 500 * 1024, "넓은 화면");
 });

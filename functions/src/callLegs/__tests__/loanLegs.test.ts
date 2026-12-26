@@ -23,9 +23,9 @@ import {
 import { buildLegLoanReviewContext, legVoiceSlot, planLegHangup, planLegStart, type RelayState } from "../legPlan";
 import { resolveDeclaredSms } from "../../inCallSms/smsGate";
 import { isLegScreenHoldPending } from "../../scammerHangup/goalAction";
-import { buildGenuineLegPrompt, LIVE_TOOL_REPORT_LOAN_REVIEW_NAME } from "../../roleplay/genuineLegPrompt";
+import { buildGenuineLegPrompt, GENUINE_LEG_NATIVE_RULE, LIVE_TOOL_REPORT_LOAN_REVIEW_NAME } from "../../roleplay/genuineLegPrompt";
 import { buildGenuineLegToolDeclarations, buildGenuineLegToolNames, LIVE_TOOL_END_CALL } from "../../realtime/liveTools";
-import { canRecordLoanReview, readRecordLoanReviewRequest } from "../loanReview";
+import { canRecordLoanReview, loanReviewUnreported, readRecordLoanReviewRequest } from "../loanReview";
 import { analyzeConversation, LOAN_CHECK_COACHED_TACTIC } from "../../report/analyzeConversation";
 import { landingSubmittedInstructionFor, LOAN_APPLY_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION } from "../../inCallSms/confirmResult";
 import { findInCallSmsItem } from "../../scenarios/inCallSms";
@@ -152,6 +152,8 @@ test("[B6] 상담원 프롬프트 · 도구 — 사기범 조립 0 · 가상 캐
   assert.equal(genuineLegOf("fv-c5fj", 2), undefined);
   assert.equal(genuineLegOf("fv-k3dn", 1), undefined);
   const prompt = buildGenuineLegPrompt(leg, "새솔은행");
+  // 새 목소리만 — 도구 이야기를 소리 내지 않는 줄이 끝에 붙고, 나머지는 옛 목소리와 같다(2026-12-26 실통화 19판).
+  assert.equal(buildGenuineLegPrompt(leg, "새솔은행", true), `${prompt}\n\n${GENUINE_LEG_NATIVE_RULE}`);
   assert.ok(!/○○캐피탈|OO캐피탈/.test(prompt), "자리표시 0");
   assert.ok(/[가-힣]+캐피탈 비대면 대출센터/.test(prompt));
   assert.ok(prompt.includes(LIVE_TOOL_REPORT_LOAN_REVIEW_NAME) && prompt.includes("end_call"));
@@ -175,6 +177,11 @@ test("[B7] 결과 기록 판정 — 요청 값 · 현재 레그가 정당한 제
   assert.equal(canRecordLoanReview(session({ legIndex: 1, legStartUserTurns: [0, 12], connected: true })), true);
   assert.equal(canRecordLoanReview(session({ legIndex: 1, legStartUserTurns: [0, 12], connected: false, legEnded: 1 })), true, "같은 배치 end_call이 먼저 승인돼도");
   assert.equal(canRecordLoanReview(session({ legIndex: 2, legStartUserTurns: [0, 12, 18], connected: true })), false);
+  // 2026-12-26 실통화 — 결과를 보고하지 않고 끊는 것은 연결된 상담원 통화에서만 막는다.
+  const open = { ...session({ legIndex: 1, legStartUserTurns: [0, 12], connected: true }), loanReview: undefined };
+  assert.equal(loanReviewUnreported(open), true);
+  assert.equal(loanReviewUnreported({ ...open, loanReview: { outcome: "held" } as never }), false);
+  for (const relay of [undefined, { legIndex: 0, legStartUserTurns: [0] }, { legIndex: 1, legStartUserTurns: [0, 12], connected: false, legEnded: 1 }, { legIndex: 2, legStartUserTurns: [0, 12, 18], connected: true }]) assert.equal(loanReviewUnreported({ ...open, relay }), false);
   assert.equal(canRecordLoanReview({ scenarioId: "card-company-impersonation", flowVariantId: "fv-k3dn", relay: { legIndex: 1, legStartUserTurns: [0, 3] } }), false);
 });
 

@@ -43,52 +43,35 @@ export default function AgeGate({ uid, onPass }: AgeGateProps) {
   // Error 상태(UX.md "기준 미달 시 차단 안내") — 접근을 제한하고 되돌릴 동작을 주지 않는다.
   if (status === "blocked") {
     return (
-      <div className="flex flex-col gap-4 rounded-[8px] border border-line bg-surface p-6 text-center">
-        <p
-          role="alert"
-          className="flex items-center justify-center gap-2 text-lg font-semibold text-danger"
-        >
-          <span aria-hidden="true">⚠</span>
-          <span>{AGE_BLOCKED_TITLE}</span>
-        </p>
-        <p className="text-lg text-ink-sub">{AGE_BLOCKED_BODY}</p>
+      <div className="q" role="alert">
+        <h1>{AGE_BLOCKED_TITLE}</h1>
+        <p>{AGE_BLOCKED_BODY}</p>
       </div>
     );
   }
 
+  const saving = status === "saving";
   return (
-    <div className="flex flex-col gap-6 rounded-[8px] border border-line bg-surface p-6 text-center">
-      <h1 className="text-2xl font-bold">연령 확인</h1>
-      <p className="text-lg leading-relaxed">
-        이 훈련 서비스는 만 {MIN_AGE}세 이상만 이용할 수 있습니다.
-      </p>
-      <p className="text-lg font-semibold">만 {MIN_AGE}세 이상이 맞습니까?</p>
-
-      {status === "error" && (
-        <p role="alert" className="flex items-center justify-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>확인 저장에 실패했습니다. 연결 상태를 확인하고 다시 시도해 주세요.</span>
-        </p>
-      )}
-
-      <div className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={handleConfirm}
-          disabled={status === "saving"}
-          className="min-h-[56px] rounded-[8px] bg-brand px-6 py-3 text-lg font-bold text-white hover:bg-brand-hover disabled:opacity-50"
-        >
-          {status === "saving" ? "확인 중..." : `예, 만 ${MIN_AGE}세 이상입니다`}
+    <>
+      <div className="q">
+        <h1>
+          <span className="sr">연령 확인. </span>만 {MIN_AGE}세 이상이 맞습니까?
+        </h1>
+        <p>이 훈련 서비스는 만 {MIN_AGE}세 이상만 이용할 수 있습니다.</p>
+      </div>
+      <div>
+        {status === "error" && (
+          <p role="alert" className="er">
+            <span>확인 저장에 실패했습니다. 연결 상태를 확인하고 다시 시도해 주세요.</span>
+          </p>
+        )}
+        <button type="button" className="go" onClick={handleConfirm} disabled={saving} aria-busy={saving}>
+          {saving ? "확인 중..." : `예, 만 ${MIN_AGE}세 이상입니다`}
         </button>
-        <button
-          type="button"
-          onClick={handleDecline}
-          disabled={status === "saving"}
-          className="min-h-[56px] rounded-[8px] border-[1.5px] border-line-strong bg-surface px-6 py-3 text-lg font-bold text-ink hover:bg-brand-tint disabled:opacity-50"
-        >
+        <button type="button" className="no" onClick={handleDecline} disabled={saving}>
           아니오, 만 {MIN_AGE}세 미만입니다
         </button>
       </div>
-    </div>
+    </>
   );
 }

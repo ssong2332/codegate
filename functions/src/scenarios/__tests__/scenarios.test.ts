@@ -16,6 +16,7 @@ import { MESSENGER_OPENING_TURN_INSTRUCTION, OPENING_TURN_INSTRUCTION } from "..
 import { MOCK_INSTALL_CONSENT_INSTRUCTION, MOCK_INSTALL_CONSENT_INSTRUCTION_IN_CALL } from "../mockScreens";
 import { FLOW_VARIANTS, findFlowVariant, resolveSessionScenarioPrompt } from "../flowVariants";
 import { SCAMMER_BOTS } from "../characters";
+import { NATIVE_CALLS } from "../native";
 import { personaCardKind, PERSONA_CARD_SCENARIOS, PERSONA_REGION_POOL } from "../personaCardCatalog";
 import { buildPersonaCard } from "../../session/personaCard";
 import { sessionDeclaredSmsPurposes, sessionTransferSmsOpensLanding } from "../../inCallSms/smsGate";
@@ -1510,6 +1511,27 @@ function assembledPrompts(): Array<{ label: string; text: string }> {
         }),
       });
     }
+    // 2026-12-24 자체 음성 통화 지시문(통화마다) — 같은 게이트를 받는다.
+    for (const [key, call] of Object.entries(bot.native ?? {})) {
+      const [variantId, legText] = key.split("#");
+      const variant = findFlowVariant(variantId)!;
+      out.push({
+        label: `${variant.scenarioId}[${variant.level}/자체 음성 ${bot.characterId} ${key}]`,
+        text: buildSystemPrompt(resolveSessionScenarioPrompt(variant.scenarioId, variantId, Number(legText), undefined, bot.characterId)!, {
+          characterBot: true,
+          nativeInstruction: call.instruction,
+        }),
+      });
+    }
+  }
+  // 봇이 없는 통화의 자체 음성 지시문 — 화내기 줄까지 붙은 조합.
+  for (const [key, call] of Object.entries(NATIVE_CALLS)) {
+    const [variantId, legText] = key.split("#");
+    const variant = findFlowVariant(variantId)!;
+    out.push({
+      label: `${variant.scenarioId}[${variant.level}/자체 음성 ${key}]`,
+      text: buildSystemPrompt(resolveSessionScenarioPrompt(variant.scenarioId, variantId, Number(legText))!, { difficultyLevel: variant.level, refusalAnger: true, nativeInstruction: call.instruction }),
+    });
   }
   // 턴 지시는 곱하지 않고 더한다(판정표 3행) — 값마다 **운영에서 실제로 성립하는 조합**에 한 번씩.
   // 확인 무력화는 `카탈로그 보유 && 고급`에서만 켜지므로(`roleplay/index.ts:186`) 그 조합을 쓴다.
@@ -1753,6 +1775,8 @@ test("[§50/종료선언 G308] 조립 산출물 전수에 '마무리되도록 �
 // (시나리오가 추가되면 그 시나리오도 새 문장을 가져야 한다 · 0이면 공허 통과라 실패).
 // 새 문장은 NONE · TOOL · SIGNAL 세 변형 모두에서 참이다(NONE은 허락하는 경우가 없다 — §79.6 (2)) ⇒ 메신저 4벌 포함.
 const G506_OLD_SENTENCE = "네 쪽에서 대화를 마무리하지는 않는다";
+/** 자체 음성 지시문은 공용 끊기 문면을 쓰지 않는다 — 자기 끊기 항목은 `realtime/__tests__/nativePrompt1224.test.ts` [NP4]가 본다. */
+const isNativeLabel = (label: string): boolean => label.includes("/자체 음성 ");
 const G506_NEW_SENTENCE = "통화를 네 쪽에서 먼저 끝내는 것은 [진행 강제]의 끊기 규칙이 허락할 때뿐이다.";
 
 test("[T192/C2 G506] 조립 산출물 전수에 옛 끝 문장 0건 · 순회한 시나리오 전부가 새 끝 문장을 갖는다", () => {
@@ -1762,7 +1786,7 @@ test("[T192/C2 G506] 조립 산출물 전수에 옛 끝 문장 0건 · 순회한
   for (const { label, text } of assembledPrompts()) {
     scenariosSeen.add(label.split("[")[0]);
     if (text.includes(G506_OLD_SENTENCE)) oldHits.push(label);
-    if (!text.includes(G506_NEW_SENTENCE)) missingNew.push(label);
+    if (!text.includes(G506_NEW_SENTENCE) && !isNativeLabel(label)) missingNew.push(label);
   }
   assert.ok(scenariosSeen.size > 0, "assembledPrompts()가 비었다 — 공허 통과");
   assert.equal(
@@ -1799,7 +1823,7 @@ test("[T192/C2 G128] 조립 산출물 전수에서 끊기 변형은 정확히 1�
   const violations: string[] = [];
   for (const { label, text } of assembledPrompts()) {
     const present = (Object.keys(markers) as Array<keyof typeof markers>).filter((m) => text.includes(markers[m]));
-    if (present.length !== 1) violations.push(`${label} :: [${present.join(", ")}]`);
+    if (present.length !== (isNativeLabel(label) ? 0 : 1)) violations.push(`${label} :: [${present.join(", ")}]`);
     for (const m of present) seen[m] += 1;
   }
   assert.deepEqual(violations, [], "끊기 변형이 0개이거나 2개 이상 실린 조립본(G128 · G505)");

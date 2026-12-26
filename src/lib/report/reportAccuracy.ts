@@ -256,6 +256,10 @@ export function deceivedExchange(
   const line = lines[hits[0]];
   if (line.role !== "user" || line.photo || callLegs?.[line.legIndex]?.genuine) return null;
   const exchange = exchangeOf(lines, hits[0]);
-  // 서버는 8자리 생년월일도 "[계좌]"로 가린다(`maskPII`) — 무슨 번호였는지는 말하지 않는다.
-  return exchange && { ...exchange, answer: exchange.answer.replace(/\[이메일\]/g, "(가린 이메일)").replace(/\[(?:주민번호|전화|계좌|비밀번호)\]/g, "(가린 번호)") };
+  return exchange && { ...exchange, answer: readableMask(exchange.answer) };
+}
+
+/** 저장할 때 가린 자리를 읽히는 말로. 서버는 8자리 생년월일도 "[계좌]"로 가린다(`maskPII`) — 무슨 번호였는지는 말하지 않는다. */
+export function readableMask(text: string): string {
+  return text.replace(/\[이메일\]/g, "(가린 이메일)").replace(/\[(?:주민번호|전화|계좌|비밀번호)\]/g, "(가린 번호)");
 }

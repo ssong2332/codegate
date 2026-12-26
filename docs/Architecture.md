@@ -17105,7 +17105,7 @@ export async function markChallengeInProgressIfConsented(db: Firestore, challeng
 | 모듈(신설) | 내용(⛔ UX 정본을 글자 그대로 — 의역 금지) | 소비처 |
 |---|---|---|
 | `src/lib/sessionboundary/preSessionCopy.ts` | `PREROLL_NOTICE` = `play/page.tsx:105-106`의 문자열 **바이트 그대로 이동** · `MESSENGER_START_NOTICE = { title: "메시지 훈련을 시작합니다", notice: "지금부터 받는 메시지는 실제 연락이 아니라 AI 훈련 프로그램이 보내는 훈련용 메시지입니다.", kakaoDisclaimer: "카카오톡 실제 서비스와 무관한 훈련용 재현입니다.", stopHint: "언제든 '훈련 종료'로 멈출 수 있습니다.", confirmLabel: "메시지 보기" } as const`(UX-022 v1.29 노트 (2)) | `play/page.tsx`(incoming 분기) · `MessengerStartNotice.tsx` |
-| `src/lib/sessionboundary/postSessionCopy.ts` | `POST_SESSION_FACT_DISCLOSURE` = *"훈련 중 화면에서 무엇을 입력하거나 누르셨더라도 실제로는 어떤 정보도 전송되지 않았고, 돈도 오가지 않았으며, 아무것도 설치되거나 허용되지 않았고, 실제 전화도 걸리지 않았습니다."*(UX-007 v1.29 노트 (1)) | `src/app/session/end/page.tsx` |
+| `src/lib/sessionboundary/postSessionCopy.ts` | `POST_SESSION_FACT_DISCLOSURE`(= `POST_SESSION_FACT_LEAD` + `POST_SESSION_FACTS`) = *"훈련 중 가짜 사이트나 은행 앱에서 무엇을 입력하거나 누르셨더라도 실제로는 가짜 화면에 적은 번호는 전송되지 않았습니다. 돈도 오가지 않았습니다. 아무것도 설치되거나 허용되지 않았습니다. 실제 전화도 걸리지 않았습니다."*(UX-007 v1.29 노트 (1) · 2026-12-26 UX D-182로 교체) | `src/app/session/end/page.tsx` |
 
 ⇒ **세션 중 화면을 그리는 파일에는 표식 낱말을 담은 리터럴이 하나도 남지 않는다** — 그래서 G437(리터럴 낱말 0)은 **파일 단위로 정확**하고, 세션 전 식별자가 *세션 중 상태*로 새는 것은 **G438(AST 사용처 가드)**이 막는다. ⭐ 부수 이득: 법무 결론(OQ-49)으로 고지 문면이 바뀌면 **두 모듈만** 고친다.
 

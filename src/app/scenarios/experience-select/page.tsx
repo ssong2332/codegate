@@ -20,71 +20,69 @@
 // - 메신저 + 지인에게 보내기 → `/scenarios/messenger`(그 화면이 experienceMode 힌트로 비에스컬레이션만 필터)
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSelectedTrainingType, setExperienceMode, type TrainingType } from "@/lib/recording";
-import { Button, PanelList } from "@/components/ui";
-import SelectScreenHeader from "@/components/SelectScreenHeader";
-
-type SelectedOption = "self" | "send" | null;
+import {
+  getExperienceMode,
+  getSelectedTrainingType,
+  getSelectedVoiceModeChoice,
+  setExperienceMode,
+  type TrainingType,
+} from "@/lib/recording";
+import Drill from "@/components/ui/drill/Drill";
+import { DrillBar, DrillState } from "@/components/ui/drill/parts";
+import { TYPE_MISSING } from "@/lib/design/scenarioSelectCopy";
+import DoorScreen from "../DoorScreen";
+import { DoorRoom, ListRoom, voiceStep, whoStep } from "../doorSteps";
 
 export default function ExperienceSelectPage() {
   const router = useRouter();
   // sessionStorage 조회는 클라 전용이라 lazy 초기값으로 한 번만 읽는다(다른 드릴다운 화면과 동일
   // 관례). 유형 미확정(직접 URL 접근 등 방어적 상황)이면 invalid로 처리한다.
   const [trainingType] = useState<TrainingType | null>(() => getSelectedTrainingType());
-  // UX D-141 — 판을 누르면 바로 다음 화면으로 가므로 선택 표시는 그리지 않는다(기록만 남긴다).
-  const [, setSelectedOption] = useState<SelectedOption>(null);
+  // 문 안에 미리 보이는 방식 화면에도 그 화면과 같은 "지난번 선택" 표를 단다(들어간 뒤 튀어나오지 않게).
+  const [lastVoice] = useState(() => getSelectedVoiceModeChoice());
 
   if (!trainingType) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>훈련 유형을 먼저 선택해 주세요.</span>
-        </p>
-        <div className="w-full max-w-xs">
-          <Button type="button" onClick={() => router.push("/scenarios")}>
-            유형 선택으로
-          </Button>
-        </div>
-      </main>
+      <Drill className="s-type">
+        <main>
+          <DrillBar onBack={() => router.back()} />
+          <DrillState kind="error" title={TYPE_MISSING.title}>
+            <button type="button" className="txt" onClick={() => router.push("/scenarios")}>
+              {TYPE_MISSING.action}
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
   const isMessenger = trainingType === "messenger";
-  const typeLabel = isMessenger ? "메신저피싱" : "보이스피싱";
 
   const handleSelfExperience = () => {
-    setSelectedOption("self");
     setExperienceMode("self");
     // 보이스 self는 UX-016(방식 선택)을 건너뛰고 generic으로 강제한다(AC-057, D-32) — clone
     // 시나리오는 자기 체험에서 완전히 배제된다. 메신저 self는 UX-024가 전체 시나리오(에스컬레이션
     // 포함)를 노출하고 세션 생성까지 담당한다(D-31로 이 화면에서 messenger/page.tsx로 이관).
-    router.push(isMessenger ? "/scenarios/messenger" : "/scenarios/voice/generic");
+    return isMessenger ? "/scenarios/messenger" : "/scenarios/voice/generic";
   };
 
   const handleSendToFriend = () => {
-    setSelectedOption("send");
     setExperienceMode("send");
     // 보이스 send는 UX-016(clone/generic 방식 선택)을 노출한다(AC-058, D-33). 메신저 send는
     // UX-024가 비에스컬레이션 시나리오만 노출한다(AC-051, 무변경).
-    router.push(isMessenger ? "/scenarios/messenger" : "/scenarios/voice");
+    return isMessenger ? "/scenarios/messenger" : "/scenarios/voice";
   };
 
-  // UX D-141(시안 E2) — 카드 2장 → 큰 판 2장(누르면 판 확장 전환 + 즉시 이동).
+  // UX D-178 — 두 문. 시나리오는 아직 미확정이라(v1.10) 낭독의 단계 표시에는 유형만 맥락으로 넣는다.
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
-      {/* 단계 표시(P-12 #2, 드릴다운 관례 계승) — 스크린리더가 현재 위치(유형)를 읽는다(UX-026
-          Accessibility). 시나리오는 아직 미확정이라(v1.10) 유형만 맥락으로 표시한다. */}
-      <SelectScreenHeader step={<>{typeLabel} › ② 체험 선택</>} title={<>이 유형,<br />어떻게 체험할까요?</>}>
-        <p>직접 훈련해볼지, 지인에게 링크로 보내 테스트해볼지 골라주세요.</p>
-      </SelectScreenHeader>
-      <PanelList
-        onSelect={(key) => (key === "self" ? handleSelfExperience() : handleSendToFriend())}
-        items={[
-          { key: "self", icon: "user", title: "본인이 체험", description: "직접 훈련해봅니다" },
-          { key: "send", icon: "gift", title: "지인에게 보내기", description: "지인에게 링크로 보내 테스트합니다" },
-        ]}
-      />
-    </main>
+    <DoorScreen
+      step={whoStep(trainingType)}
+      rooms={{
+        self: <ListRoom type={trainingType} />,
+        send: isMessenger ? <ListRoom type="messenger" /> : <DoorRoom step={voiceStep(lastVoice)} />,
+      }}
+      onEnter={(key) => (key === "self" ? handleSelfExperience() : handleSendToFriend())}
+      backFrom={(from) => (from === "voice" ? "send" : from === "list" ? getExperienceMode() : null)}
+    />
   );
 }

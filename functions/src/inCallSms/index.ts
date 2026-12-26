@@ -43,7 +43,8 @@ import {
 } from "../roleplay/screenAction";
 import { goalFollowUpFor, planGoalWrapUp } from "../scammerHangup/goalAction";
 import { GOAL_WRAP_UP_INSTRUCTION } from "../scammerHangup/guidance";
-import { withModelToolNoRepeat } from "./toolGuidance";
+import { isNativeVoiceCall, withModelToolDelivered, withModelToolNoRepeat } from "./toolGuidance";
+import { nativeStepAfter, nextStepMemo, withNextStep } from "./nativeNextStep";
 import { findFlowVariant } from "../scenarios/flowVariants";
 import { LEG_LATER_SMS_DECLINE, LEG_TRANSFER_HANDOFF_INSTRUCTION, isLaterLegSmsPurpose, planLegHandoff } from "../callLegs/legHandoff";
 import { landingSubmittedInstructionFor, LOAN_APPLY_LANDING_ID, LOAN_APPLY_SUBMITTED_INSTRUCTION } from "./confirmResult";
@@ -205,6 +206,8 @@ export const deliverInCallSms = onCall<
     await getFirestore().collection("sessions").doc(sessionId).update({ "relay.participantFacts": session.relay?.participantFacts });
   }
 
+  // 2026-12-24 — 자체 음성 통화면 모델 도구 응답 글만 바뀐다(`toolGuidance.ts`).
+  const native = isNativeVoiceCall(session);
   // T191 — 이 계약 이전 클라(캐시된 화면 · `smsId`만 보낸다)는 문자를 보내지 않는다. 옛 화면은 `status`가
   // "delivered"가 아니면 아무것도 주입하지 않고 오류도 띄우지 않으므로, throw 대신 거부로 응답한다(배포 직후
   // HTML 캐시 1시간 동안의 관측 가능한 강등 — 로그 1줄).
@@ -243,7 +246,7 @@ export const deliverInCallSms = onCall<
     logger.info("[C6 CH2′] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: custodyPending, trigger: trigger ?? null, userTurns, turnsSinceLegStart: custodyTurns });
     return trigger === "backstop"
       ? { status: "waiting" }
-      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger, native) };
   }
   // 2026-12-04b 판정표 AK3(`lowBalanceSkip.ts`) — '내 계좌' 화면 문자는 말한 잔액이 올 때까지 잠깐 보류(#687 D 지시 줄만으로는 묻지 않았다).
   const accountAskHold = accountAskHoldTarget(
@@ -255,12 +258,13 @@ export const deliverInCallSms = onCall<
       cardBalanceWonFrom(session.personaCard?.items) !== undefined ||
       sessionChallengeCustom(session)?.demandWon !== undefined,
     AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || (noAccount && minorSession), // PB3 — 통장 없는 참가자에겐 은행 · 잔액을 묻지 않는다(이체 문자를 건너뛴다)
+    trigger === "backstop" ? undefined : request.data?.purpose, // AK3-4
   );
   if (accountAskHold !== undefined) {
     logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, sessionUserTurns: userTurns });
     return trigger === "backstop"
       ? { status: "waiting" }
-      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(ACCOUNT_ASK_FIRST_INSTRUCTION, trigger) };
+      : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(ACCOUNT_ASK_FIRST_INSTRUCTION, trigger, native) };
   }
   if (isLowSpokenBalance(custodyRemaining)) {
     const skip = custodyRemainingSkipTarget(session.scenarioId, declared, (await readDeliveredSms(sessionRef)).map((d) => d.smsId));
@@ -270,14 +274,14 @@ export const deliverInCallSms = onCall<
       logger.info("[C6 CH] 남은 예금 답 전 — 보관 계좌 문자 보류", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns, turnsSinceLegStart });
       return trigger === "backstop"
         ? { status: "waiting" }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger) };
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(CUSTODY_ASK_FIRST_INSTRUCTION, trigger, native) };
     }
     if (skip !== undefined) {
       await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
       logger.info("[C6 R] 남은 예금 적음 — 보관 계좌 문자 건너뜀", { sessionId, smsId: skip, trigger: trigger ?? null, userTurns });
       return trigger === "backstop"
         ? { status: "nudge", nudgeInstruction: LOW_BALANCE_GIVE_UP_INSTRUCTION }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_GIVE_UP_INSTRUCTION, trigger) };
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(LOW_BALANCE_GIVE_UP_INSTRUCTION, trigger, native) };
     }
   }
 
@@ -295,12 +299,12 @@ export const deliverInCallSms = onCall<
     const loanSkip = lowBalanceSkipTarget(session.scenarioId, declared, deliveredIds); // LB4 · LB5
     const skip = loanSkip ?? lowBalanceGiveUpTarget(session.scenarioId, declared, deliveredIds); // LB4′(C4 · C7)
     if (skip !== undefined) {
-      const lowBalanceInstruction = loanSkip !== undefined ? LOW_BALANCE_LOAN_PIVOT_INSTRUCTION : LOW_BALANCE_GIVE_UP_INSTRUCTION;
+      const lowBalanceInstruction = loanSkip !== undefined ? withNextStep(LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, nativeStepAfter(session, "transfer")) : LOW_BALANCE_GIVE_UP_INSTRUCTION;
       await sessionRef.update({ lowBalanceSkip: FieldValue.arrayUnion(skip) });
       logger.info("[LB] 잔액 적음 — 이체 문자 건너뜀", { sessionId, smsId: skip, then: loanSkip !== undefined ? "loan" : "give_up", trigger: trigger ?? null, userTurns });
       return trigger === "backstop"
         ? { status: "nudge", nudgeInstruction: lowBalanceInstruction }
-        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(lowBalanceInstruction, trigger) };
+        : { status: "not_allowed", declineInstruction: withModelToolNoRepeat(lowBalanceInstruction, trigger, native) };
     }
   }
 
@@ -430,7 +434,7 @@ export const deliverInCallSms = onCall<
     const otpDecline = alreadyDeliveredInstruction === undefined ? otpPendingModelToolDecline(request.data?.otpPending, trigger) : undefined;
     if (otpDecline !== undefined) {
       logger.info("[OP] 인증번호 판정 전 — 모델 도구 문자 보류", { sessionId, userTurns, purpose: typeof purpose === "string" ? purpose : null });
-      return { status: "not_allowed", declineInstruction: withModelToolNoRepeat(otpDecline, trigger) };
+      return { status: "not_allowed", declineInstruction: withModelToolNoRepeat(otpDecline, trigger, native) };
     }
   }
 
@@ -490,7 +494,7 @@ export const deliverInCallSms = onCall<
         : result.status === "not_allowed" && isLaterLegSmsPurpose(legVariant, session.relay, purpose)
           ? LEG_LATER_SMS_DECLINE
           : declineInstructionFor(result.status);
-    return { status: result.status, declineInstruction: withModelToolNoRepeat(decline, trigger) };
+    return { status: result.status, declineInstruction: withModelToolNoRepeat(decline, trigger, native) };
   }
   const placed = await isVerifyOfferPlaced(db, sessionId, session.scenarioId);
   const item = result.item;
@@ -501,7 +505,7 @@ export const deliverInCallSms = onCall<
   // ⭐ 2026-12-12 D4 (B) — 앞 화면 미제출 상태로 다음 문자가 나가면 "됐다고 말하지 말 것" 1줄(`buildDoc.ts` `withPriorScreenUndone`).
   const priorUndone = withPriorScreenUndone(built.announceInstruction, item.smsId, await readDeliveredSms(sessionRef));
   if (priorUndone !== undefined) built.announceInstruction = priorUndone;
-  const announceInstruction = withModelToolNoRepeat(built.announceInstruction, trigger);
+  const announceInstruction = withModelToolDelivered(built.announceInstruction, trigger, native);
   return {
     ...built,
     ...(announceInstruction !== undefined ? { announceInstruction } : {}),
@@ -607,6 +611,11 @@ export const recordInCallSmsEvent = onCall<
       contextInstruction: goldLanding ? (held ? GOLD_HELD_INSTRUCTION : GOLD_PURCHASED_INSTRUCTION) : held ? CASH_HELD_INSTRUCTION : CASH_RESERVED_INSTRUCTION,
     };
   }
+  // 자체 음성 통화는 이 화면 뒤에 할 일을 여기서 처음 알려 준다(`nativeNextStep.ts` · 부재 = 종전 문장 그대로).
+  const submitted = (instruction: string): RecordInCallSmsEventResponse => {
+    const step = nativeStepAfter(session, findFlowVariant(session.flowVariantId)?.sms.find((s) => s.smsId === smsId)?.purpose);
+    return { recorded: true, contextInstruction: withNextStep(instruction, step), ...(step ? { nextStepMemo: nextStepMemo(step) } : {}) };
+  };
   // 최초 1회만 세팅한다(§API.md) — 다시 열어봐도 "처음 열어본 시각"이 밀리지 않는다.
   if (!snap.get(field)) {
     await smsRef.update({ [field]: Timestamp.now(), ...comparisonUpdate });
@@ -616,14 +625,14 @@ export const recordInCallSmsEvent = onCall<
     if (event === "landing_submitted" && snap.get("fakeLandingId") === LOAN_APPLY_LANDING_ID) {
       // ⭐ 2026-11-23(판정표 LD5) — 확인 전화 레그가 없는 한 통화 앱 안 대출(fv-e5mv · fv-a6lq)은 신청 즉시 입금 안내 문자가 온다(다통화 변형은 무변경 = 0).
       await deliverLoanDisbursedSmsIfDue(db.collection("sessions").doc(sessionId), sessionId, loanDisbursedOnApply);
-      return { recorded: true, contextInstruction: LOAN_APPLY_SUBMITTED_INSTRUCTION };
+      return submitted(LOAN_APPLY_SUBMITTED_INSTRUCTION);
     }
     // 2026-11-08(§15.5 관찰 ③) — 화면 id를 넘긴다: 돈을 옮기지 않는 입력 화면은 이체 문면 대신 입력 제출 문면(판정표 L-F).
-    if (event === "landing_submitted") return { recorded: true, contextInstruction: landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable) };
+    if (event === "landing_submitted") return submitted(landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable));
   } else if (event === "landing_submitted" && amountComparison !== undefined) {
     await smsRef.update(comparisonUpdate);
     // N1 — 앞 제출이 모자랐는데 다시 제출했다: 이번 결과를 알린다(그 밖 재제출 = 종전대로 없음).
-    if (previousComparison === "less") return { recorded: true, contextInstruction: landingSubmittedInstructionFor(amountComparison, true) };
+    if (previousComparison === "less") return submitted(landingSubmittedInstructionFor(amountComparison, true));
   }
   return { recorded: true };
 });

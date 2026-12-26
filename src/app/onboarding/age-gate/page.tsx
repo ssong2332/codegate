@@ -14,6 +14,8 @@ import { useCurrentUser } from "@/lib/auth";
 import { hasGrantedConsent } from "@/lib/consent";
 import { hasVerifiedAge } from "@/lib/age";
 import AgeGate from "@/components/AgeGate";
+import Drill from "@/components/ui/drill/Drill";
+import "./age.css";
 
 type GateState = "checking" | "ready" | "redirecting" | "check-error";
 
@@ -56,16 +58,18 @@ export default function AgeGatePage() {
   if (userLoading || gateState === "checking" || gateState === "redirecting") return null;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-8 p-8">
-      {gateState === "check-error" && (
-        <p role="alert" className="flex items-center gap-2 text-lg text-red-700">
-          <span aria-hidden="true">⚠</span>
-          <span>확인 상태를 불러오지 못했습니다. 페이지를 새로고침해 주세요.</span>
-        </p>
-      )}
-      {gateState === "ready" && user && (
-        <AgeGate uid={user.uid} onPass={() => router.push("/scenarios")} />
-      )}
-    </main>
+    <Drill className="s-age" themeColor="#FFFFFF">
+      <main className="wrap">
+        {gateState === "check-error" && (
+          <div className="q" role="alert">
+            <h1>확인 상태를 불러오지 못했습니다.</h1>
+            <p>페이지를 새로고침해 주세요.</p>
+          </div>
+        )}
+        {gateState === "ready" && user && (
+          <AgeGate uid={user.uid} onPass={() => router.push("/scenarios")} />
+        )}
+      </main>
+    </Drill>
   );
 }

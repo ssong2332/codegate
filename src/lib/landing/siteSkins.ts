@@ -303,6 +303,7 @@ export const SITE_FAMILY_BY_LANDING: Readonly<Record<string, SiteFamilyId>> = {
   "asset-cash-withdraw": "bank",
   "loan-cash-withdraw": "bank",
   "case-record-view": "agency",
+  "institution-case-record": "agency",
   "asset-check-site": "agency",
   "asset-check-wallet": "agency",
   "voucher-purchase": "gift",
@@ -343,6 +344,7 @@ export const AGENCY_SITE_FOOTERS: Readonly<Record<string, SiteFooter>> = {
   "parcel-redelivery-fee": { address: "누리달시 별무리구 물류로 12", phone: "02-0618-3140", phoneLabel: "고객센터", hours: AGENCY_PHONE_HOURS },
   "asset-custody-apply": { address: "누리달시 금빛구 너울길 23", phone: "02-0512-9152", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "case-record-view": { address: "누리달시 해오름구 윤슬로 59", phone: "031-0544-2072", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
+  "institution-case-record": { address: "누리달시 해오름구 한결로 24", phone: "02-0731-8846", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "asset-check-site": { address: "누리달시 해오름구 다솜대로 83", phone: "02-0360-6224", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "asset-check-wallet": { address: "누리달시 해오름구 가람로 31", phone: "044-0736-4616", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
   "proxy-official-letter": { address: "누리달시 금빛구 윤슬로 81", phone: "031-0796-5736", phoneLabel: "민원전화", hours: AGENCY_PHONE_HOURS },
@@ -762,6 +764,7 @@ export type AgencySiteIdentity = {
 
 export const AGENCY_SITE_IDENTITY: Readonly<Record<string, AgencySiteIdentity>> = {
   "case-record-view": { emblem: "book", accent: "#14254A", header: "icons", body: "note", section: "사건 조회" },
+  "institution-case-record": { emblem: "book", accent: "#14254A", header: "icons", body: "note", section: "사건 조회" },
   "asset-check-site": { emblem: "pillars", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
   "asset-check-wallet": { emblem: "pillars", accent: "#0B4F6C", header: "menu", menu: ["사건 조회", "자산 검수", "민원 안내"], body: "bullets", section: "자산 검수" },
   "asset-custody-apply": { emblem: "peaks", accent: "#1F5E3A", header: "center", body: "note", section: "보호 조치" },

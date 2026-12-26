@@ -16,6 +16,11 @@ export type ReportHistorySource = {
   createdAt: Date | null; // 호출부에서 Firestore Timestamp.toDate()로 미리 변환해 전달한다.
   /** 2인 챌린지 체험 리포트면 그 challengeId, 아니면 null(T186 — 목록에서 제외 판정용). */
   challengeId?: string | null;
+  /** UX D-178 — 시나리오 이름(없으면 null — 화면은 "훈련 기록") · 상대 번호 · 문자 훈련인가 · 속기 전에 먼저 끊었나. */
+  name?: string | null;
+  callerLabel?: string | null;
+  messenger?: boolean;
+  hungUpFirst?: boolean;
 };
 
 export type HistoryListItem = {
@@ -23,6 +28,12 @@ export type HistoryListItem = {
   sessionId: string;
   dateLabel: string;
   resultLabel: string;
+  createdAt: Date | null;
+  name: string | null;
+  callerLabel: string | null;
+  messenger: boolean;
+  deceived: boolean;
+  hungUpFirst: boolean;
 };
 
 export function mapReportsToHistoryItems(
@@ -33,6 +44,12 @@ export function mapReportsToHistoryItems(
     sessionId: report.sessionId,
     dateLabel: formatDateLabel(report.createdAt),
     resultLabel: report.wasDeceived ? "속음" : "안 속음",
+    createdAt: report.createdAt,
+    name: report.name ?? null,
+    callerLabel: report.callerLabel ?? null,
+    messenger: report.messenger ?? false,
+    deceived: report.wasDeceived,
+    hungUpFirst: report.hungUpFirst ?? false,
   }));
 }
 

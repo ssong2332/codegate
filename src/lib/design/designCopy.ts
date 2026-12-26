@@ -41,6 +41,11 @@ export const TASTE_COPY = {
   home: "처음으로",
 } as const;
 
-/** 로그인 화면 제목 · 되돌아가기(Q4). */
-export const LOGIN_TITLE_LINES = ["로그인하면", "훈련 기록이 남아요"] as const;
+/** 첫 화면 · 로그인 장면에 뜨는 예시 번호 — 배정될 수 없는 꼴(institutionalImpersonation.ts callerLabel과 같은 값). 앱이 거는 전화가 아니다. */
+export const SCENE_CALLER = "02-0678-2718";
+
+/** 로그인 화면 제목 · 장면 이름표 · 되돌아가기(UX D-178). */
+export const LOGIN_TITLE_LINES = ["전화 받기 전에,", "로그인부터 해 주세요"] as const;
+export const LOGIN_SCENE_TAG = "아직 울리지 않은 전화들";
+export const LOGIN_DONE = "로그인되었습니다";
 export const LOGIN_BACK_LABEL = "처음으로";

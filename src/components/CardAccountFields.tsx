@@ -7,9 +7,6 @@
 
 import { CARD_ACCOUNT_BANK_GROUPS, CARD_ACCOUNT_COPY, type CardAccountForm } from "@/lib/bankapp/withdrawAccounts";
 
-const FIELD_CLASS =
-  "min-h-[52px] rounded-[8px] border-[1.5px] border-line-strong bg-white px-4 py-3 text-[18px] text-ink focus:border-brand focus-visible:outline-[3px] focus-visible:outline-offset-1 focus-visible:outline-brand disabled:opacity-50";
-
 export default function CardAccountFields({
   value,
   onChange,
@@ -24,9 +21,9 @@ export default function CardAccountFields({
 }) {
   return (
     <>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-semibold text-ink">{CARD_ACCOUNT_COPY.bankLabel}</span>
-        <select value={value.bankName} onChange={(event) => onChange({ ...value, bankName: event.target.value })} disabled={disabled} className={FIELD_CLASS}>
+      <label className="field">
+        <b>{CARD_ACCOUNT_COPY.bankLabel}</b>
+        <select value={value.bankName} onChange={(event) => onChange({ ...value, bankName: event.target.value })} disabled={disabled}>
           <option value="">{CARD_ACCOUNT_COPY.bankNone}</option>
           {CARD_ACCOUNT_BANK_GROUPS.map((group) => (
             <optgroup key={group.label} label={group.label}>
@@ -40,8 +37,8 @@ export default function CardAccountFields({
         </select>
       </label>
 
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-semibold text-ink">{CARD_ACCOUNT_COPY.balanceLabel}</span>
+      <label className="field">
+        <b>{CARD_ACCOUNT_COPY.balanceLabel}</b>
         <input
           type="text"
           inputMode="numeric"
@@ -51,11 +48,10 @@ export default function CardAccountFields({
           onChange={(event) => onChange({ ...value, balanceManwon: event.target.value.replace(/[^\d,]/g, "") })}
           placeholder={CARD_ACCOUNT_COPY.balancePlaceholder}
           disabled={disabled}
-          className={FIELD_CLASS}
         />
       </label>
 
-      <p className="text-[15px] leading-relaxed text-ink-sub @3xl:self-center">{known ? CARD_ACCOUNT_COPY.hintKnown : CARD_ACCOUNT_COPY.hint}</p>
+      <p className="sub full">{known ? CARD_ACCOUNT_COPY.hintKnown : CARD_ACCOUNT_COPY.hint}</p>
     </>
   );
 }
