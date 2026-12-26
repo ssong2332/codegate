@@ -96,7 +96,7 @@
     // 배너는 첫 줄만, 대화방은 전문 — 한쪽이 다른 쪽의 앞부분이면 같은 문자다
     const norm = (s) => s.replace("[Web발신]", "").replace(/\s+/g, "");
     parts.forEach((p, i) => {
-      const body = p === "메시지" && parts[i + 1] === "지금" ? parts[i + 3] : /^\[[^\]]+\]/.test(p) && p.length >= 20 ? p : "";
+      const body = p === "메시지" && parts[i + 1] === "지금" ? parts[i + 3] : /^\[[^\]]+\] 인증번호 \[$/.test(p) && /^\d{6}$/.test(parts[i + 1]) ? `${p}${parts[i + 1]}]` /* 대화방은 번호를 따로 그린다 */ : /^\[[^\]]+\]/.test(p) && p.length >= 20 ? p : "";
       if (!body) return;
       const at = X.sms.findIndex((s) => norm(s).startsWith(norm(body)) || norm(body).startsWith(norm(s)));
       if (at < 0) X.sms.push(body);
