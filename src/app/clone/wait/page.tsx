@@ -316,7 +316,8 @@ export default function CloneWaitPage() {
       {(isPending || (isReady && (startState === "idle" || startState === "starting" || startState === "saving"))) && (
         <main className="make">
           <div className="top">
-            <DrillBar onBack={goBack}>
+            {/* 훈련을 시작하는 중에는 뒤로가 없다 — 떠났다 돌아오면 서버가 같은 시작을 두 번째로 본다. */}
+            <DrillBar onBack={isPending ? goBack : undefined}>
               <b>목소리 녹음</b>
             </DrillBar>
             <p className="sr">3/3 준비 완료</p>

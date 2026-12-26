@@ -70,6 +70,7 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const mountedRef = useRef(false);
   const meterRef = useRef<{ context: AudioContext; analyser: AnalyserNode; buffer: Float32Array<ArrayBuffer> } | null>(null);
 
   const clearTimer = useCallback(() => {
@@ -144,6 +145,12 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
       return;
     }
 
+    // 권한 창이 떠 있는 동안 화면을 떠났다 — 뒤늦게 열린 마이크를 바로 놓는다.
+    if (!mountedRef.current) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+
     streamRef.current = stream;
     chunksRef.current = [];
     const mimeType = pickSupportedMimeType();
@@ -209,7 +216,9 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
 
   // 언마운트 시 스트림/타이머/objectURL 정리(메모리·마이크 점유 누수 방지).
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       clearTimer();
       stopStream();
       if (audioUrlRef.current) {
