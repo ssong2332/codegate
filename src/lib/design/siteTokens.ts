@@ -52,6 +52,56 @@ export type SiteToken = keyof typeof SITE_TOKENS;
 
 const T = SITE_TOKENS;
 
+/** 대피 훈련 디자인(UX D-178)의 색 — `src/app/drill.css`의 `.drill` 안에만 있다(이름이 위 표와 겹쳐도 범위 밖에는 닿지 않는다). */
+export const DRILL_TOKENS = {
+  green: "#00784A", // 나가는 문 · 누르는 것
+  deep: "#004A2B", // 초록 방의 벽 · 표지판
+  leaf: "#00623B", // 흰 바탕 위 초록 글자
+  lamp: "#FBFFFC", // 흰 등 — 초록 방 안에서 누르는 것
+  wall: "#F3F8F4", // 흰 벽
+  paper: "#FFFFFF",
+  ink: "#0B2A1C",
+  sub: "#3C5648",
+  "room-sub": "#CDE6D8", // 초록 방의 덧붙이는 글
+  line: "#C7D7CD", // 구분선(장식)
+  edge: "#6A8476", // 입력칸 경계(비텍스트 3:1)
+  glass: "#13241B", // 전화 화면 — 상대의 말
+  stop: "#D92B20", // 끊기 하나
+  warn: "#FFD21F", // 상대의 위험한 말 하나
+} as const;
+
+/** 대피 훈련 화면이 실제로 그리는 (글자/아이콘, 바탕) 쌍. hex로 쓴 것은 drill.css 부품 안의 고정 색이다. */
+export function drillContrastPairs(): ContrastPair[] {
+  const D = DRILL_TOKENS;
+  const text = (name: string, fg: string, bg: string): ContrastPair => ({ name, fg, bg, kind: "text" });
+  const nonText = (name: string, fg: string, bg: string): ContrastPair => ({ name, fg, bg, kind: "nonText" });
+  return [
+    text("ink/paper", D.ink, D.paper),
+    text("ink/wall", D.ink, D.wall),
+    text("sub/paper", D.sub, D.paper),
+    text("sub/wall", D.sub, D.wall),
+    text("leaf/paper(글 단추)", D.leaf, D.paper),
+    text("leaf/wall", D.leaf, D.wall),
+    text("leaf/lamp(초록 방의 큰 단추 · 켜진 표지판)", D.leaf, D.lamp),
+    text("paper/green(큰 단추)", D.paper, D.green),
+    text("paper/leaf(큰 단추 hover)", D.paper, D.leaf),
+    text("lamp/deep(초록 방)", D.lamp, D.deep),
+    text("room-sub/deep", D["room-sub"], D.deep),
+    text("paper/stop(끊기)", D.paper, D.stop),
+    text("ink/warn(위험한 말)", D.ink, D.warn),
+    text("상대의 말/glass", "#F2FAF5", D.glass),
+    text("쓰인 수법/glass", "#BFD6C9", D.glass),
+    text("ink/나가는 말 칸", D.ink, "#DDF1E4"),
+    text("leaf/나가는 말 칸", D.leaf, "#DDF1E4"),
+    text("시간 줄 아래 글/deep", "#D9EFE3", D.deep),
+    text("입력칸 예시 글/paper", "#5B7467", D.paper),
+    text("못 누르는 큰 단추", "#4B6357", "#E1E9E4"),
+    nonText("edge/paper(입력칸 경계)", D.edge, D.paper),
+    nonText("green/paper(화살 · 고른 칸)", D.green, D.paper),
+    nonText("warn/glass(말 전체 두름)", D.warn, D.glass),
+  ];
+}
+
 /**
  * 사이트 화면이 실제로 그리는 (글자/아이콘, 바탕) 쌍(G630의 입력).
  * 비활성(`disabled-ink`)은 WCAG 1.4.3 예외라 넣지 않는다.

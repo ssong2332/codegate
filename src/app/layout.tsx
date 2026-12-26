@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 // UX D-134 — 사이트 모션(페이지 진입 · 로딩 점 · 펼침). globals.css와 분리해 둔다(motion.css 머리말 참고).
 import "./motion.css";
+// UX D-178 — 대피 훈련 디자인. 모든 규칙이 `.drill` 안에 있다(통화 화면에는 닿지 않는다).
+import "./drill.css";
 import { RouteGuard } from "@/lib/auth";
 import DebugFlagCapture from "@/components/DebugFlagCapture";
 import { DevRouteCapture } from "@/lib/devroute/DevRouteCapture";
