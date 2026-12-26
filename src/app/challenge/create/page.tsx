@@ -44,7 +44,10 @@ import {
   type DifficultyLevel,
 } from "@/lib/difficulty";
 import { scenarios } from "@/content/scenarios";
-import { Button, DisplayTitle, LoadingDots } from "@/components/ui";
+import Drill from "@/components/ui/drill/Drill";
+import { DrillBar, DrillState, Wait } from "@/components/ui/drill/parts";
+import { INVITE_DOUBT_LINES, INVITE_LINK_PREVIEW, inviteSentence } from "@/lib/challenge/inviteCopy";
+import { SITE_URL } from "@/lib/seo/publicPages";
 import PersonaCardInputFields from "@/components/PersonaCardInputFields";
 import ChallengeCustomFields, { CUSTOM_ADDRESS_ANCHOR_ID } from "@/components/ChallengeCustomFields";
 import VoiceProfileList from "@/components/VoiceProfileList";
@@ -55,6 +58,7 @@ import {
   customBlocksSubmit,
   customErrorFor,
   customRowFor,
+  formProblems,
   levelOrDefault,
   loadDraft,
   reconcileForm,
@@ -75,6 +79,12 @@ import {
   type PersonaCardForm,
   type PersonaCardInput,
 } from "@/lib/personacard/personaCardInput";
+import { InviteNote, InvitePic } from "../InviteScene";
+import "./create.css";
+
+const SCREEN = "s-invite s-create";
+/** 서버 상한(functions/src/shared/constants.ts CHALLENGE_DISPLAY_NAME_MAX_LENGTH)과 같다 — 넘기면 링크 만들기가 실패한다. */
+const DISPLAY_NAME_MAX_LENGTH = 50;
 
 type PageState =
   | "no-scenario"
@@ -130,6 +140,15 @@ const CHALLENGE_KIND_SEND_DESCRIPTION: Record<ChallengeKind, string> = {
   "generic-voice": "기본 AI 음성으로 걸려오는 전화를 보냅니다",
   messenger: "메시지(카톡/문자)를 보냅니다",
 };
+
+/** 아직 못 채운 칸 → 아래 단추의 말. */
+const MISSING_LABEL = {
+  name: "이름을 적어 주세요",
+  address: "부를 호칭을 골라 주세요",
+  demand: "금액을 확인해 주세요",
+  "known-name": "받는 분 이름을 확인해 주세요",
+  voice: "보낼 목소리를 골라 주세요",
+} as const;
 
 export default function ChallengeCreatePage() {
   const router = useRouter();
@@ -256,6 +275,47 @@ export default function ChallengeCreatePage() {
 
   const isSubmitting = state === "submitting";
 
+  // UX D-178 — 긴 폼의 맨 아래에서 누르므로, 링크가 만들어지면 맨 위의 제목부터 읽게 한다.
+  const nameRef = useRef<HTMLInputElement>(null);
+  const doneTitleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (state !== "success") return;
+    window.scrollTo(0, 0);
+    doneTitleRef.current?.focus({ preventScroll: true });
+  }, [state]);
+
+  // 아래 단추는 아직 못 채운 칸을 말하고, 누르면 그 칸으로 데려간다. 채워야 만들기 단추로 바뀐다(막는 조건은 그대로).
+  const problems = customRow ? formProblems(custom, customRow, readNameValue) : null;
+  const missing: keyof typeof MISSING_LABEL | null = !displayName.trim()
+    ? "name"
+    : addressMissing
+      ? "address"
+      : problems?.demand
+        ? "demand"
+        : problems?.name
+          ? "known-name"
+          : needsVoice && !voiceSlot.selectedId
+            ? "voice"
+            : null;
+  const handleShowMissing = () => {
+    if (missing === "address") setCustomErrors({ address: "받는 분을 부를 호칭을 골라 주세요." });
+    if (missing === "known-name") setCustom((c) => ({ ...c, knownOpen: true }));
+    // 펼쳐진 칸이 그려진 뒤에 찾는다.
+    window.requestAnimationFrame(() => {
+      const target =
+        missing === "name"
+          ? nameRef.current
+          : missing === "address"
+            ? document.getElementById(CUSTOM_ADDRESS_ANCHOR_ID)
+            : missing === "voice"
+              ? document.getElementById("voice-slot")
+              : document.querySelector<HTMLElement>('.cust [aria-invalid="true"]');
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+      if (target instanceof HTMLInputElement) target.focus({ preventScroll: true });
+    });
+  };
+
   const handleCreate = async () => {
     if (!scenarioId || !displayName.trim() || isSubmitting) return;
     if (needsVoice && !voiceSlot.selectedId) return;
@@ -374,328 +434,359 @@ export default function ChallengeCreatePage() {
     await handleCopy();
   };
 
+  const bar = (
+    <DrillBar onBack={() => router.back()}>
+      <b>보낼 링크 만들기</b>
+    </DrillBar>
+  );
+
   if (state === "no-scenario") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>시나리오 정보를 찾을 수 없습니다. 시나리오 선택부터 다시 시작해 주세요.</span>
-        </p>
-        <div className="w-full max-w-xs">
-          <Button type="button" variant="secondary" onClick={() => router.push("/scenarios/voice")}>
-            시나리오 선택으로
-          </Button>
-        </div>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          {bar}
+          <DrillState kind="error" title="시나리오 정보를 찾을 수 없습니다." body="시나리오 선택부터 다시 시작해 주세요.">
+            <button type="button" className="go" onClick={() => router.push("/scenarios/voice")}>
+              시나리오 선택으로
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
   if (state === "error-cap") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>
-            동시에 만들 수 있는 챌린지 수를 초과했습니다. 기존 챌린지가 끝나거나 만료되면 다시
-            만들 수 있어요.
-          </span>
-        </p>
-        <div className="flex w-full max-w-xs flex-col gap-3">
-          <Button type="button" onClick={() => router.push("/challenge/results")}>
-            내 챌린지 목록 보기
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => router.push("/")}>
-            처음으로
-          </Button>
-        </div>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          {bar}
+          <DrillState kind="error" title="동시에 만들 수 있는 훈련 수를 넘었습니다." body="보낸 훈련이 끝나거나 만료되면 다시 만들 수 있어요.">
+            <button type="button" className="go" onClick={() => router.push("/challenge/results")}>
+              보낸 훈련 목록 보기
+            </button>
+            <button type="button" className="txt" onClick={() => router.push("/")}>
+              처음으로
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
   if (state === "error-advanced-only") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{ADVANCED_ONLY_NOT_CHALLENGEABLE_LINE}</span>
-        </p>
-        <div className="w-full max-w-xs">
-          <Button type="button" onClick={() => router.push("/scenarios/voice/generic")}>
-            다른 시나리오 선택하기
-          </Button>
-        </div>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          {bar}
+          <DrillState kind="error" title={ADVANCED_ONLY_NOT_CHALLENGEABLE_LINE}>
+            <button type="button" className="go" onClick={() => router.push("/scenarios/voice/generic")}>
+              다른 시나리오 선택하기
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
   if (state === "error-escalation") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>이 시나리오는 아직 지인에게 보내는 챌린지를 지원하지 않습니다. 다른 시나리오를 선택해 주세요.</span>
-        </p>
-        <div className="w-full max-w-xs">
-          <Button type="button" onClick={() => router.push("/scenarios/messenger")}>
-            다른 시나리오 선택하기
-          </Button>
-        </div>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          {bar}
+          <DrillState kind="error" title="이 시나리오는 아직 지인에게 보낼 수 없습니다." body="다른 시나리오를 선택해 주세요.">
+            <button type="button" className="go" onClick={() => router.push("/scenarios/messenger")}>
+              다른 시나리오 선택하기
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
+
+  const messenger = challengeKind === "messenger";
+  const sender = displayName.trim();
+  /** 받는 분이 보게 될 화면 — 장식이다(이름을 적기 전에는 견본 이름이 흐리게만 보이고, 값으로도 낭독으로도 나가지 않는다). */
+  const preview = (writing: boolean) => (
+    <>
+      <InvitePic />
+      <InviteNote name={sender} messenger={messenger} writing={writing} />
+      <h3>
+        {INVITE_DOUBT_LINES.map((line) => (
+          <span key={line}>{line}</span>
+        ))}
+      </h3>
+      {sender && <p className="far">{sender}님께 먼저 전화해서 직접 보낸 게 맞는지 물어보세요.</p>}
+    </>
+  );
 
   if (state === "success" && shareUrl) {
     const canNativeShare = typeof navigator !== "undefined" && "share" in navigator;
     const isCopied = copyLabel === "복사됨";
+    const copyFailed = !isCopied && copyLabel !== "복사";
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 bg-page p-6">
-        {/* UX D-141(시안 E2) — 링크가 만들어지면 모래 판이 아래에서 위로 차오른다(motion.css `.e2-fill-up` · reduced-motion이면 0).
-            ⚠️ 앱은 링크를 만들 뿐 보내지 않는다 — 시안의 "보냈어요!" 대신 사실대로 "만들어졌습니다"를 쓴다. */}
-        <header className="e2-fill-up -mx-6 -mt-6 flex flex-col gap-3 bg-sand px-6 pb-6 pt-10 text-ink">
-          {/* 리뷰 Major — 48px에서는 "만들어졌습니다"(7음절)가 360폭 이하에서 넘친다(keep-all). 38px로 둔다. */}
-          <DisplayTitle as="h1" size="xl" className="e2-rise">
-            챌린지가 만들어졌습니다
-          </DisplayTitle>
-          <p className="e2-rise text-lg font-semibold leading-relaxed [word-break:keep-all]" style={{ ["--e2-i" as string]: 1 }}>
-            아래 링크를 카카오톡·문자로 직접 붙여넣어 지인에게 보내 주세요. 앱이 대신 전송하지
-            않습니다.
-          </p>
-        </header>
-
-        {/* 링크 카드(챌린지 플로우.dc.html "화면 1" 재현). 발급된 링크는 스크린리더가 읽을 수
-            있는 전체 텍스트로도 노출한다(아이콘 단독 금지) — 목업은 짧은 데모 id라 truncate를
-            썼지만 실제 토큰은 길어서 break-all로 전체 노출을 유지한다(의도적 이탈). */}
-        <div className="motion-reveal rounded-[8px] border-[1.5px] border-brand bg-brand-tint p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand"
-            >
-              <svg width="11" height="11" viewBox="0 0 13 13" fill="none">
-                <path
-                  d="M2.5 7L5.2 9.7L10.5 3.5"
-                  stroke="white"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-            <p className="text-base font-bold text-brand">링크가 만들어졌어요</p>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="done">
+          {bar}
+          <div className="see" aria-hidden="true">
+            <div className="scene room">{preview(true)}</div>
           </div>
-          <p
-            role="status"
-            className="break-all rounded-[10px] border border-line bg-white px-3.5 py-3 font-mono text-base text-ink"
-          >
-            {shareUrl}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => void handleCopy()}
-              className="min-h-[48px] flex-1 rounded-[8px] border-[1.5px] border-line bg-white px-4 text-[17px] font-semibold text-ink transition-colors hover:border-line-strong"
-            >
-              {copyLabel}
-              {isCopied ? " ✓" : ""}
-            </button>
-            {canNativeShare && (
-              <button
-                type="button"
-                onClick={() => void handleShare()}
-                className="min-h-[48px] flex-1 rounded-[8px] bg-brand px-4 text-[17px] font-semibold text-white transition-colors hover:bg-brand-hover"
-              >
-                공유하기
+          <div className="wrap">
+            {/* ⚠️ 앱은 링크를 만들 뿐 보내지 않는다 — 사실대로 "만들어졌습니다"를 쓴다. */}
+            <div className="t">
+              <h1 ref={doneTitleRef} tabIndex={-1} className="h2">
+                링크가 만들어졌습니다
+              </h1>
+              <p>
+                아래 링크를 카카오톡·문자로 <b>직접 붙여넣어</b> 지인에게 보내 주세요. 앱이 대신 전송하지 않습니다.
+              </p>
+            </div>
+            <p className="from">
+              보내는 사람 <b>{sender}</b>
+            </p>
+            {/* 발급된 링크는 스크린리더가 읽을 수 있는 전체 텍스트로도 노출한다(아이콘 단독 금지 · 줄이지 않는다). */}
+            <p className="say me url" role="status">
+              {shareUrl}
+            </p>
+            <div className="acts">
+              {canNativeShare && (
+                <button type="button" className="go" onClick={() => void handleShare()}>
+                  공유하기
+                </button>
+              )}
+              <button type="button" className={canNativeShare ? "btn2" : "go"} onClick={() => void handleCopy()}>
+                <span>
+                  {isCopied ? (
+                    <>
+                      복사됨 <span aria-hidden="true">✓</span>
+                    </>
+                  ) : (
+                    "링크 복사"
+                  )}
+                </span>
               </button>
-            )}
+              {copyFailed && (
+                <p role="alert" className="err">
+                  <span>{copyLabel}</span>
+                </p>
+              )}
+            </div>
+            {/* AC-048/PRD.md — 무료 티어 링크 만료는 3일 확정치(functions/src/shared/constants.ts
+                CHALLENGE_FREE_LINK_EXPIRY_MS). */}
+            <div className="say2">
+              {confirmLine && <p className="confirm">{confirmLine}</p>}
+              <p>
+                링크는 <b>3일 뒤 자동 만료</b>돼요. 상대가 동의하기 전에는 아무 일도 일어나지 않아요.
+              </p>
+            </div>
+            <nav className="rows" aria-label="다음에 볼 곳">
+              <button type="button" className="row" onClick={() => router.push("/challenge/results")}>
+                <span>보낸 훈련 결과 보기</span>
+              </button>
+              <button type="button" className="row" onClick={() => router.push("/me")}>
+                <span>내 기록 · 목소리</span>
+              </button>
+              <button type="button" className="row" onClick={() => router.push("/")}>
+                <span>처음으로</span>
+              </button>
+            </nav>
           </div>
-          {/* AC-048/PRD.md — 무료 티어 링크 만료는 3일 확정치(functions/src/shared/constants.ts
-              CHALLENGE_FREE_LINK_EXPIRY_MS). 목업 초안의 "7일"은 PRD 확정 전 값이라 반영하지 않음. */}
-          {confirmLine && (
-            <p className="mt-3 rounded-[8px] bg-neutral-tint px-3 py-2 text-[15px] leading-relaxed text-ink">{confirmLine}</p>
-          )}
-          <p className="mt-3 text-sm leading-relaxed text-ink-sub">
-            링크는 3일 뒤 자동 만료돼요. 상대가 동의하기 전에는 아무 일도 일어나지 않아요.
-          </p>
-        </div>
-
-        <div className="mt-2 flex flex-col gap-3">
-          <Button type="button" variant="secondary" onClick={() => router.push("/challenge/results")}>
-            내 챌린지 결과 보기
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => router.push("/me")}>
-            내 기록 · 목소리
-          </Button>
-          <button
-            type="button"
-            onClick={() => router.push("/")}
-            className="min-h-[48px] rounded-[8px] px-6 py-3 text-lg font-semibold text-ink-sub"
-          >
-            처음으로
-          </button>
-        </div>
-      </main>
+        </main>
+      </Drill>
     );
   }
 
-  // "form"·"submitting"·"error-issue" 공통 화면 — 입력 폼은 항상 보여주고, 발급 실패는 폼 위에
+  // "form"·"submitting"·"error-issue" 공통 화면 — 입력 폼은 항상 보여주고, 발급 실패는 폼 아래에
   // 재시도 안내로 얹는다(P-4, ScenarioListView의 sticky CTA + 에러 문구 패턴과 동일).
-  // `w-full` — 난이도 화면과 같은 폭 규칙(내용 길이에 따라 폭이 바뀌지 않게, 2026-10-21 실기 신고).
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 bg-page p-6">
-      <header className="flex flex-col gap-2 pt-2">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="flex min-h-[48px] w-fit items-center gap-1 rounded-lg px-2 -ml-2 text-lg font-medium text-ink-sub hover:bg-neutral-tint"
-        >
-          <span aria-hidden="true">←</span> 뒤로
-        </button>
-        <DisplayTitle as="h1" size="lg" className="e2-rise text-ink">
-          챌린지 만들기
-        </DisplayTitle>
-        <p className="text-lg leading-relaxed text-ink-sub">
-          지인에게 보일 표시 이름을 입력해 주세요. 「OOO님이 준비한{" "}
-          {CHALLENGE_KIND_LABEL[challengeKind]}」 형태로 보이게 됩니다. 상대에게{" "}
-          {CHALLENGE_KIND_SEND_DESCRIPTION[challengeKind]}.
-        </p>
-        {/* T72(UX-019 v1.11) — 발신자가 고른 난이도를 요약에 명시한다(P-22 동일 라벨). */}
-        {difficultyLevel && (
-          <p className="text-lg leading-relaxed text-ink">
-            {scenario?.title ? `${scenario.title} · ` : ""}
-            <strong className="font-bold">{DIFFICULTY_LABEL[difficultyLevel]}</strong> —{" "}
-            {DIFFICULTY_SEND_DESCRIPTION[difficultyLevel]}
-          </p>
-        )}
-      </header>
-
-      {/* 고급 사전 고지 — "만들기" 전에 알린다. 난이도가 안전장치를 바꾸지 않는다는 사실도 함께
-          적어 발신자가 오해하지 않게 한다(D-42/AC-065). */}
-      {difficultyLevel === "advanced" && (
-        <div className="rounded-[8px] border-[1.5px] border-caution/40 bg-caution-tint p-4">
-          <p role="status" className="text-[17px] font-semibold leading-relaxed text-caution">
-            <span aria-hidden="true">⚠ </span>
-            {ADVANCED_SEND_NOTICE}
-          </p>
+    <Drill className={SCREEN} themeColor="#FFFFFF">
+      <main className="make">
+        <div className="left">
+          <DrillBar onBack={() => router.back()}>
+            <h1 className="h3">보낼 링크 만들기</h1>
+          </DrillBar>
+          <div className="ph" aria-hidden="true">
+            <div className="wrap">
+              <p className="cap">받는 분에게는 이 링크가 도착하고</p>
+              <div className="linkmsg">
+                <div className="og">{INVITE_LINK_PREVIEW.image}</div>
+                <div className="meta">
+                  <b>{INVITE_LINK_PREVIEW.title}</b>
+                  <span>{new URL(SITE_URL).host}</span>
+                </div>
+              </div>
+              <p className="cap">열면 이 화면이 나와요</p>
+            </div>
+            <div className="wrap hold">
+              <div className="see">
+                <div className="scene room" onClick={() => nameRef.current?.focus()}>
+                  {preview(false)}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      )}
 
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[15px] font-semibold text-ink">표시 이름</span>
-        <input
-          type="text"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          placeholder="예: 민수"
-          disabled={isSubmitting}
-          className="min-h-[52px] rounded-[8px] border-[1.5px] border-line-strong bg-white px-4 py-3 text-[18px] text-ink focus:border-brand focus-visible:outline-[3px] focus-visible:outline-offset-1 focus-visible:outline-brand disabled:opacity-50"
-        />
-      </label>
-
-      {/* W6+c — 통화 내용 맞추기(가족 사고 · 손주 · 자녀 납치). 표시 이름 바로 아래 · 받는 분 카드 · 목소리 칸보다 위. */}
-      {customRow && (
-        <ChallengeCustomFields
-          scenarioId={scenarioId as string}
-          level={customLevel}
-          value={custom}
-          onChange={changeCustom}
-          readName={readNameValue}
-          errors={customErrors}
-          purposeResetNote={purposeResetNote}
-          disabled={isSubmitting}
-        />
-      )}
-
-      {/* §88(UX D-131 (1)) — 표시 이름 칸 아래. 처음부터 펼침 · 세 칸 모두 비움(선택). */}
-      {showPersonaInput && (
-        <PersonaCardInputFields
-          mode="send"
-          kind={personaKind ?? undefined}
-          value={personaForm}
-          onChange={setPersonaForm}
-          disabled={isSubmitting}
-        />
-      )}
-
-      {/* §144 VP-UI — 보낼 목소리(보이스 clone만). VI1 없음 = 새로 녹음만 · VI2 목록 + 새로 녹음 · VI3 3개 = 새로 녹음 막힘. */}
-      {needsVoice && (
-        <fieldset className="flex flex-col gap-3" aria-describedby="voice-slot-help">
-          <legend className="mb-1 text-[15px] font-semibold text-ink">보낼 목소리</legend>
-          <p id="voice-slot-help" className="text-[15px] leading-relaxed text-ink-sub">
-            저장한 목소리 중 하나를 고르거나 새로 녹음해 주세요. 목소리는 {VOICE_PROFILE_CAP}개까지 저장할 수 있어요.
-          </p>
-          {voiceProfiles === null && !voiceSlotError && (
-            <p role="status" className="flex items-center gap-2 text-base text-ink-sub">
-              <LoadingDots /> 저장한 목소리를 불러오는 중
+        <div className="right">
+          <div className="wrap form">
+            <label className="field big">
+              <b>받는 분에게 보일 내 이름</b>
+              <input
+                ref={nameRef}
+                type="text"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder="예: 민수"
+                autoComplete="off"
+                maxLength={DISPLAY_NAME_MAX_LENGTH}
+                aria-describedby="challenge-name-help"
+                disabled={isSubmitting}
+              />
+            </label>
+            <p id="challenge-name-help" className="sr-only">
+              「OOO님이 {inviteSentence(messenger)}」 형태로 보이게 됩니다.
             </p>
-          )}
-          <VoiceProfileList
-            profiles={voiceSlot.profiles}
-            nowMs={profileNowMs}
-            onDelete={(profile) => void handleDeleteProfile(profile)}
-            deletingId={deletingProfileId}
-            disabled={isSubmitting}
-            select={{
-              selectedId: voiceSlot.selectedId,
-              onSelect: (profileId) => {
-                setWantedProfileId(profileId);
-                setVoiceSlotError(null);
-              },
-            }}
-          />
-          {voiceProfiles !== null && (
-            <Button type="button" variant="secondary" onClick={handleRecordNew} disabled={!voiceSlot.canRecordNew || isSubmitting}>
-              새로 녹음
-            </Button>
-          )}
-          {voiceProfiles !== null && !voiceSlot.canRecordNew && (
-            <p className="text-base text-ink-sub">하나를 지워야 새로 저장할 수 있어요.</p>
-          )}
-          {voiceSlotError && (
-            <p role="alert" className="flex items-center gap-2 text-base text-danger">
-              <span aria-hidden="true">⚠</span>
-              <span>{voiceSlotError}</span>
-            </p>
-          )}
-        </fieldset>
-      )}
+            {/* T72(UX-019 v1.11) — 발신자가 고른 난이도를 요약에 명시한다(P-22 동일 라벨). */}
+            <div className="what">
+              <p>
+                <b>
+                  {[scenario?.title, difficultyLevel && DIFFICULTY_LABEL[difficultyLevel]].filter(Boolean).join(" · ")}
+                </b>
+                {difficultyLevel && ` — ${DIFFICULTY_SEND_DESCRIPTION[difficultyLevel]}`}
+              </p>
+              <p>상대에게 {CHALLENGE_KIND_SEND_DESCRIPTION[challengeKind]}.</p>
+              {/* 고급 사전 고지 — "만들기" 전에 알린다. 난이도가 안전장치를 바꾸지 않는다는 사실도 함께
+                  적어 발신자가 오해하지 않게 한다(D-42/AC-065). */}
+              {difficultyLevel === "advanced" && (
+                <p role="status" className="err">
+                  <span>{ADVANCED_SEND_NOTICE}</span>
+                </p>
+              )}
+            </div>
 
-      {state === "error-persona" && personaError && (
-        <p role="alert" className="flex items-center gap-2 text-base text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{personaError}</span>
-        </p>
-      )}
+            {/* W6+c — 통화 내용 맞추기(가족 사고 · 손주 · 자녀 납치). 표시 이름 바로 아래 · 받는 분 카드 · 목소리 칸보다 위. */}
+            {customRow && (
+              <div className="cust">
+                <ChallengeCustomFields
+                  scenarioId={scenarioId as string}
+                  level={customLevel}
+                  value={custom}
+                  onChange={changeCustom}
+                  readName={readNameValue}
+                  errors={customErrors}
+                  purposeResetNote={purposeResetNote}
+                  disabled={isSubmitting}
+                />
+              </div>
+            )}
 
-      {state === "error-issue" && (
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>링크 발급에 실패했습니다. 다시 시도해 주세요.</span>
-        </p>
-      )}
+            {/* §88(UX D-131 (1)) — 표시 이름 칸 아래. 처음부터 펼침 · 세 칸 모두 비움(선택). */}
+            {showPersonaInput && (
+              <PersonaCardInputFields
+                mode="send"
+                kind={personaKind ?? undefined}
+                value={personaForm}
+                onChange={setPersonaForm}
+                disabled={isSubmitting}
+              />
+            )}
 
-      {customErrors.form && (
-        <p role="alert" className="flex items-center gap-2 text-base text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{customErrors.form}</span>
-        </p>
-      )}
+            {/* §144 VP-UI — 보낼 목소리(보이스 clone만). VI1 없음 = 새로 녹음만 · VI2 목록 + 새로 녹음 · VI3 3개 = 새로 녹음 막힘. */}
+            {needsVoice && (
+              <div id="voice-slot" className="blk" role="group" aria-labelledby="voice-slot-title" aria-describedby="voice-slot-help">
+                <h2 id="voice-slot-title">보낼 목소리</h2>
+                <p id="voice-slot-help" className="sub">
+                  저장한 목소리 중 하나를 고르거나 새로 녹음해 주세요. 목소리는 {VOICE_PROFILE_CAP}개까지 저장할 수 있어요.
+                </p>
+                {voiceProfiles === null && !voiceSlotError && (
+                  <p role="status" className="load">
+                    <Wait />
+                    저장한 목소리를 불러오는 중
+                  </p>
+                )}
+                <VoiceProfileList
+                  profiles={voiceSlot.profiles}
+                  nowMs={profileNowMs}
+                  onDelete={(profile) => void handleDeleteProfile(profile)}
+                  deletingId={deletingProfileId}
+                  disabled={isSubmitting}
+                  select={{
+                    selectedId: voiceSlot.selectedId,
+                    onSelect: (profileId) => {
+                      setWantedProfileId(profileId);
+                      setVoiceSlotError(null);
+                    },
+                  }}
+                />
+                {voiceSlotError && (
+                  <p role="alert" className="err">
+                    <span>{voiceSlotError}</span>
+                  </p>
+                )}
+                {voiceProfiles !== null && (
+                  <button
+                    type="button"
+                    className="btn2"
+                    style={{ marginTop: 16 }}
+                    onClick={handleRecordNew}
+                    disabled={!voiceSlot.canRecordNew || isSubmitting}
+                  >
+                    새로 녹음
+                  </button>
+                )}
+                {voiceProfiles !== null && !voiceSlot.canRecordNew && (
+                  <p className="sub" style={{ marginTop: 10 }}>
+                    하나를 지워야 새로 저장할 수 있어요.
+                  </p>
+                )}
+              </div>
+            )}
 
-      {addressMissing && <p className="text-base text-ink-sub">받는 분을 부를 호칭을 골라 주세요.</p>}
+            {state === "error-persona" && personaError && (
+              <p role="alert" className="err">
+                <span>{personaError}</span>
+              </p>
+            )}
 
-      <Button
-        type="button"
-        onClick={() => void handleCreate()}
-        disabled={!displayName.trim() || isSubmitting || (needsVoice && !voiceSlot.selectedId) || customBlocked}
-      >
-        {isSubmitting ? (
-          <span className="flex items-center justify-center gap-2" role="status">
-            <LoadingDots />
-            챌린지를 만드는 중
-          </span>
-        ) : (
-          "챌린지 만들기"
-        )}
-      </Button>
-    </main>
+            {state === "error-issue" && (
+              <p role="alert" className="err">
+                <span>링크 발급에 실패했습니다. 다시 시도해 주세요.</span>
+              </p>
+            )}
+
+            {customErrors.form && (
+              <p role="alert" className="err">
+                <span>{customErrors.form}</span>
+              </p>
+            )}
+          </div>
+
+          <div className="foot">
+            <div className="wrap">
+              {missing && !isSubmitting ? (
+                <button type="button" className="go" aria-disabled="true" onClick={handleShowMissing}>
+                  {MISSING_LABEL[missing]}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="go"
+                  onClick={() => void handleCreate()}
+                  disabled={!displayName.trim() || isSubmitting || (needsVoice && !voiceSlot.selectedId) || customBlocked}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <span role="status">링크를 만드는 중</span>
+                      <Wait />
+                    </>
+                  ) : (
+                    "링크 만들기"
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
+    </Drill>
   );
 }

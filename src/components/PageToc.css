@@ -1,0 +1,28 @@
+/* 화면 안 목록(UX D-178) — 단추와 떠 있는 판만. 놓는 자리는 화면 CSS가 정한다(머리줄 · 초록 방 · 접는 줄).
+   ⛔ `:where`로 우선순위를 낮춘다 — 화면 CSS가 `.menu` · `.toc ul` 한 줄로 바꿀 수 있게. */
+:where(.drill .toc) .menu {
+  position: absolute;
+  z-index: 9;
+  right: calc(var(--pad) - 6px);
+  top: 54px;
+  min-width: 260px;
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 16px;
+  border-radius: var(--r);
+  background: var(--paper);
+  color: var(--ink);
+  --focus: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--line), 0 12px 30px #0b2a1c40;
+}
+:where(.drill .toc .menu) li + li {
+  border-top: 1px solid var(--line);
+}
+:where(.drill .toc .menu li) button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 50px;
+  font-weight: 700;
+}

@@ -71,12 +71,14 @@ test("[§133] 없는 주소 판정 — 있는 라우트 · 끝 빗금은 앎, �
   assert.match(guard, /user !== null && !isUnknownPath && isAnonymousOutsideRecipientFlow\(user\.isAnonymous, pathname\)/);
 });
 
-test("[§133] 한국어 404 — 탭 제목 · canonical 제거 · 처음으로 버튼(56px · 18px) · 영문 0", () => {
+test("[§133] 한국어 404 — 탭 제목 · canonical 제거 · 처음으로 버튼(48px · 16px 이상) · 영문 0", () => {
   const nf = codeOnly("src/app/not-found.tsx");
   assert.match(nf, /title: NOT_FOUND_TITLE/);
   assert.match(nf, /alternates: \{ canonical: null \}/);
   assert.equal(/robots:/.test(nf), false, "noindex는 Next가 붙인다 — 직접 넣으면 메타가 두 번");
-  assert.match(nf, /<Link\s+href="\/"\s+className="[^"]*min-h-\[56px\][^"]*text-\[18px\][^"]*"\s*>\s*처음으로\s*<\/Link>/);
+  // UX D-178 — 크기는 공통 큰 단추(.go)가 정한다: 높이 64px · 글자 22px.
+  assert.match(nf, /<Link href="\/" className="go">\s*<span>처음으로<\/span>\s*<\/Link>/);
+  assert.match(read("src/app/drill.css"), /\n  \.go\{[^}]*min-height:64px[^}]*font-size:22px/);
   assert.equal(/could not be found/i.test(nf), false);
   assert.match(NOT_FOUND_TITLE, /^페이지를 찾을 수 없습니다/);
 });

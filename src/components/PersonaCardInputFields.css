@@ -1,0 +1,14 @@
+/* "이번 훈련 속 내 정보" · "받는 분 정보" 묶음(UX D-178) — 난이도(self)와 지인에게 보내기(send)가 함께 쓴다. 확정 원본 level.html의 `.me-info`.
+   우선순위를 낮춰 둔다(`:where`) — 바깥 여백은 화면 CSS가 바꿀 수 있다. 두 열은 `@container`로 감싼 넓은 자리에서만. */
+:where(.drill) .me-info{padding-top:24px;border-top:1px solid var(--line)}
+:where(.drill .me-info)>*+*{margin-top:14px}:where(.drill .me-info) h2{margin-top:0}:where(.drill .me-info) h2+*{margin-top:8px}
+:where(.drill .me-info) .sub{font-size:16px}
+:where(.drill .me-info) .box{padding:13px 16px 14px;border:2px solid var(--ink);border-radius:var(--r);font-weight:500;font-size:17px;line-height:1.55}:where(.drill .me-info .box) strong{display:block}
+:where(.drill .me-info) .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+:where(.drill .me-info) legend{margin-bottom:7px;padding:0;font-weight:800;font-size:18px;letter-spacing:-.025em}
+.drill .me-info .field :is(input,select){min-height:56px}
+.drill .me-info .field select{appearance:none;padding-right:40px;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 7l6 6 6-6' fill='none' stroke='%2300784A' stroke-width='3'/%3E%3C/svg%3E") right 13px center/18px no-repeat;font-size:19px}
+.drill .me-info .field :disabled{opacity:.5}
+@container (min-width: 48rem) {
+  .drill .me-info{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}.drill .me-info>*{margin-top:0}.drill .me-info>.full{grid-column:1/-1}
+}

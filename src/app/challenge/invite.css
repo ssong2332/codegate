@@ -1,0 +1,16 @@
+/* 받은 초대의 장면(UX D-178) — 문 높이 --d 하나로 그림 · 등의 글 · 문 안의 글이 같이 맞는다. 받는 화면과 만들기의 미리보기가 함께 쓴다(`InviteNote`). */
+.s-invite {
+  /* ── 장면 ── 문 높이 --d 하나로 그림 · 등의 글 · 문 안의 글이 같이 맞는다. create.html의 미리보기도 이 구역을 그대로 쓴다 */
+  .scene{position:relative;isolation:isolate;overflow:hidden;background:#00462B;color:var(--lamp);--d:105.5vw;--x:calc(50% - var(--d)*.18);--y:calc(56px + var(--d)*.464)}
+  .scene .pic{position:absolute;z-index:-1;left:calc(var(--x) - var(--d)*.85897);top:calc(var(--y) - var(--d)*.6301);width:calc(var(--d)*1.71793);height:auto;display:block}
+  /* 켜진 비상등 위에 보낸 사람이 붙이고 간 쪽지 — 급히 쓴 글씨. 이 글꼴은 여기에만 쓴다(한글 11,172자가 다 있어 드문 이름도 섞이지 않는다) */
+  .lit{position:absolute;left:calc(var(--x) - var(--d)*.192);top:calc(var(--y) - var(--d)*.452);width:calc(var(--d)*.738);height:calc(var(--d)*.338);padding:calc(var(--d)*.022) calc(var(--d)*.034) calc(var(--d)*.014);display:flex;flex-direction:column;justify-content:center;gap:calc(var(--d)*.006);transform:rotate(-1.8deg);font:400 calc(var(--d)*.094)/1.12 var(--hand);color:var(--ink);-webkit-text-stroke:.02em currentColor;text-align:center;--hand:"Nanum Pen Script",var(--text)}
+  .scene:not(.seen) .lit{background:#EDE7DA}   /* 그림이 늦거나 못 와도 글은 종이 위에서 읽힌다 */
+  .lit .nm{display:block;font-size:calc(var(--d)*.115);line-height:1;white-space:nowrap}
+  .lit .nm b{font-weight:400;font-size:calc(var(--d)*var(--n,.215));line-height:.86;letter-spacing:.01em}
+  .lit .nm.many{white-space:normal;text-wrap:balance;font-size:max(18px,calc(var(--d)*var(--n,.215)));line-height:1.06;overflow-wrap:anywhere}.lit .nm.many b{font-size:1em;line-height:inherit;letter-spacing:0}
+  /* 쪽지의 글씨 — 이름은 눌러 써서 느리게, 뒷말은 한달음에 쓰고 끝에서 느려진다. 0.9초 안에 끝난다 */
+  @media(prefers-reduced-motion:no-preference){.lit.wr .nm{animation:s-invite-wr .46s cubic-bezier(.3,.1,.55,1) .12s both}.lit.wr .w{animation:s-invite-wr .5s cubic-bezier(.45,0,.15,1) .52s both}}
+  .lit .j{white-space:nowrap}.lit .w{display:block;white-space:nowrap;transform:rotate(.7deg)}
+}
+@keyframes s-invite-wr{0%{clip-path:inset(-20% 100% -20% -4%)}100%{clip-path:inset(-20% -6% -20% -4%)}}

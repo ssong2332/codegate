@@ -1,0 +1,52 @@
+/* 난이도 · 통화용 목소리(UX D-178) — 확정 원본 `level.html` 그대로. 무대 그림은 `difficulty/levelScene.ts`, 내 정보 묶음은 `PersonaCardInputFields.css`. */
+.s-level {
+  &{display:flex;flex-direction:column}main{flex:1;display:flex;flex-direction:column}main>.wrap{flex:1}.head{width:100%;max-width:600px;margin-inline:auto;padding-inline:var(--pad)}
+  .bar{width:100%;padding-top:4px}.bar b{font-size:18px}h1{font:800 clamp(20px,6.3vw,28px)/1.3 var(--text);letter-spacing:-.045em;margin-bottom:10px;white-space:nowrap}h1 br{display:none}h1:focus{outline:0}
+  /* 첫마디 — 단계가 오를수록 노란 표시가 옅어진다. 글자는 늘 읽힌다 */
+  .first{position:relative;width:auto;max-width:none;padding:14px 17px 0;overflow:hidden;display:flex;flex-direction:column}
+  /* 무대 — 문이 열린 만큼 방이 밝다. 초급은 노란 말이 튀어 바로 나가고, 중급은 말이 따라붙어 멈칫하고, 고급은 노란 말이 안 보여 문 쪽을 보지 않는다 */
+  .stage{position:relative;margin:4px -17px 0;height:clamp(100px,calc(100svh - 649px),255px)}.stage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .fig{position:absolute;inset:0;pointer-events:none}.fig>*{position:absolute;left:0;top:0;transform-origin:47.2% 97.5%;will-change:transform}.fig img{width:100%;height:100%;visibility:hidden}.fig>i{border-radius:50%;background:radial-gradient(closest-side,#00140BCC,#00140B66 45%,#00140B00)}.fig>div>img{position:absolute;inset:0;transform-origin:47.2% 97.5%}
+  .again{position:absolute;right:6px;top:0;z-index:1;min-height:48px;padding:11px 10px 0;display:inline-flex;align-items:flex-start;line-height:1.4;gap:6px;font-weight:700;font-size:16px;color:#E4F2EA;opacity:0;transition:opacity var(--t2)}.again.on{opacity:1}.again:disabled{cursor:default}.first .cap{display:block;font-size:16px;line-height:1.4;color:#BFD6C9}.first .q{display:block;margin-top:4px;font-weight:800;font-size:20px;line-height:1.55;letter-spacing:-.035em}
+  .first mark{padding:.16em .16em .02em;border-radius:3px;font-weight:inherit;background:linear-gradient(var(--warn),var(--warn)) 0 100%/100% var(--mk,100%) no-repeat;color:var(--mc,var(--ink));transition:background-size var(--t2) var(--out)}
+  .first[data-level=beginner] mark{background-color:var(--warn)}.first[data-level=intermediate]{--mk:3px;--mc:#fff}.first[data-level=intermediate] mark{padding-bottom:.16em;border-radius:0}.first[data-level=advanced]{--mk:0%;--mc:#fff}.first[data-level=advanced] mark{padding-inline:0}
+  .first .n{display:block;margin-top:5px;font-weight:500;font-size:16px;line-height:1.4;color:#D9EBE1}
+  /* 유형과 성향 — 목록에서 덜어 낸 것을 시작 전에 꼭 보인다(AC-002 · AC-030) */
+  .about{margin-top:11px;font-size:17px;line-height:1.45;letter-spacing:-.03em;color:var(--sub)}.about b{display:block;font-weight:700;color:var(--ink)}
+  /* 세 문 — 나오기 쉬운 만큼 열려 있다 */
+  fieldset{margin:14px 0 0;padding:0;border:0}
+  .lvs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lvs.one{grid-template-columns:1fr}
+  .lv{position:relative;display:grid;justify-items:center;align-content:center;gap:5px;min-height:92px;padding:9px 4px 8px;border:2px solid var(--line);border-radius:var(--r);cursor:pointer;text-align:center;transition:transform var(--t2) var(--settle)}.lv:active{transform:scale(.965);transition-duration:80ms}
+  .lv input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}.lv svg{height:46px;width:44px;overflow:visible}.lv b{display:block;font-weight:800;font-size:20px;line-height:1.25;letter-spacing:-.03em;white-space:nowrap}.lv small{font-size:16px;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.lv i{display:none}
+  .lv:has(:checked){background:var(--green);border-color:var(--green);color:#fff}.lv:has(:focus-visible){outline:3px solid var(--focus);outline-offset:3px}
+  .lv:has(:checked) b::before{content:"";display:inline-block;width:15px;height:15px;margin-right:4px;background:currentColor;clip-path:polygon(0 52%,15% 37%,38% 60%,85% 10%,100% 25%,38% 90%)}
+  /* 추천 — 중급 칸 위에 매달린 유도등. 고른 칸은 칸 전체가 칠해지고, 이 표지판은 무엇을 골라도 제자리에 켜져 있다 */
+  .lvs:not(.one){padding-top:21px}.rec{position:absolute;left:50%;top:-22px;z-index:1;display:flex;align-items:center;gap:3px;height:35px;padding:0 9px 7px 7px;transform:translateX(-50%);background:var(--green);color:#fff;font:800 17px/1 var(--text);letter-spacing:-.02em;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% 28px,calc(50% + 8px) 28px,50% 100%,calc(50% - 8px) 28px,0 28px);pointer-events:none}.lv .rec svg{width:17px;height:19px}
+  .lv:has(.rec){border-color:var(--green);padding-top:15px}.lv:has(:checked) .rec{color:var(--green)}.lv:has(:checked) .rec::before{content:"";position:absolute;z-index:-1;inset:2.500px 2.500px 3px;background:#fff;clip-path:polygon(0 0,100% 0,100% 23px,calc(50% + 7px) 23px,50% 100%,calc(50% - 7px) 23px,0 23px)}
+  .sum{font-weight:800;font-size:20px;line-height:1.4;letter-spacing:-.04em}
+  .more{padding:13px 0 26px}.more>*+*{margin-top:10px}.more .d{font-size:18px;line-height:1.55}.more .sub{font-size:16px}
+  .box{padding:13px 16px 14px;border:2px solid var(--ink);border-radius:var(--r);font-weight:700;font-size:17px;line-height:1.55}.box.soft{border-color:var(--line);font-weight:500}
+  .rows{margin-top:16px!important}.sig{padding:2px 2px 20px}.sig ul{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.sig li{padding:2px 11px;border-radius:4px;box-shadow:inset 0 0 0 2px var(--ink);font-weight:700;font-size:17px;line-height:1.6}
+  .mine .me-info{margin-top:26px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .foot{position:sticky;bottom:0;z-index:4;background:var(--paper);box-shadow:0 -1px 0 var(--line);padding:12px 0 max(14px,env(safe-area-inset-bottom))}.foot>.wrap>*+*{margin-top:10px}
+  .fam{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;font-size:17px;line-height:1.35;letter-spacing:-.03em}.fam div{display:flex;gap:8px;flex:none}
+  .fam button,.vo button{min-height:52px;min-width:76px;padding:0 11px;border:2px solid var(--edge);border-radius:var(--r);font-weight:800;font-size:18px;text-align:center;letter-spacing:-.03em;transition:background-color var(--t)}.fam button[aria-checked=true]{background:var(--green);border-color:var(--green);color:#fff}
+  .err{padding-left:31px;position:relative;font-weight:700;font-size:17px;line-height:1.5}.err::before{content:"!";position:absolute;left:0;top:1px;display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:var(--ink);color:#fff;font:800 16px/1 var(--text)}
+  .vo{border-top:1px solid var(--line);padding:20px 0 22px}.vo h2{font-size:20px}.vo p{margin-top:3px;color:var(--sub);font-size:17px}.vo .two,.vo .go{margin-top:14px}.vo button{width:100%}.vo .go{border:0}.vo .two button[disabled]{background:#E1E9E4;border-color:#E1E9E4;color:#4B6357}.vo .pick{margin-top:4px}
+  .load{display:flex;align-items:center;gap:12px;font-weight:700}
+  /* 낮은 화면 — 첫마디를 줄이고 칸의 설명을 한 줄로. 세 칸이 시작 단추 위에 다 보인다 */
+  @media(max-height:700px) and (max-width:899px){.bar{min-height:48px;padding-top:0}h1{margin-bottom:8px;line-height:28px}.first{padding:9px 14px 0}.first .cap{line-height:1.3}.again{padding-top:7px}.first .q{margin-top:1px;font-size:17px;line-height:1.5}.first .n{margin-top:2px}.stage{margin-inline:-14px;height:clamp(96px,calc(100svh - 496px),170px)}.about{margin-top:7px;font-size:16px;line-height:1.35;letter-spacing:-.045em}.about b{display:inline;margin-right:6px}fieldset.lvs{margin-top:6px}.lv{min-height:76px;padding-block:6px 5px;gap:3px}.lv:has(.rec){padding-top:14px}.lv:has(.rec) svg:not(.rec svg){height:32px}.lv svg{height:38px}.lv b{font-size:18px}.more{padding-top:8px}.sum{font-size:18px}.foot{padding:9px 0 max(10px,env(safe-area-inset-bottom))}.foot .go{min-height:56px}}
+  @media(max-width:380px){.foot .go{font-size:20px;letter-spacing:-.045em}.foot .go::after{width:38px;height:25px}}
+  @media(max-width:350px){.fam span{max-width:7em}}
+  @media(min-width:900px){.wrap,.head{max-width:1000px}.bar{max-width:1000px;margin-inline:auto}h1{font-size:28px;margin-bottom:13px}.first .q{font-size:24px}
+   .duo{display:grid;grid-template-columns:510px minmax(0,1fr);column-gap:44px;align-items:start}.duo>.first{grid-row:1/9;margin:0}.duo>.first,.duo>.stand{min-height:min(476px,calc(100svh - 300px))}.stage{flex:1;height:auto;min-height:220px}.about{margin-top:2px}
+   .lvs{grid-template-columns:1fr;gap:10px;margin-top:18px}.lvs:not(.one){padding-top:0}.lv:has(.rec){margin-top:14px;padding-top:12px}.rec{left:auto;right:62px;top:-18px;transform:none}.lv{grid-template-columns:52px 1fr 30px;justify-items:start;align-items:center;column-gap:16px;min-height:86px;padding:10px 16px;text-align:left}.lv svg{height:58px;width:52px}.lv b{font-size:22px}.lv small{position:static;width:auto;height:auto;clip-path:none;font:500 17px/1.42 var(--text);letter-spacing:-.03em;color:var(--sub)}.lv:has(:checked) small{color:#fff}
+   .lv i{display:block;width:28px;height:28px;border:2px solid var(--edge);border-radius:50%}.lv:has(:checked) i{border-color:#fff;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.500l4 4L16 6' fill='none' stroke='%2300784A' stroke-width='3.200'/%3E%3C/svg%3E") center/18px no-repeat}
+   .lv:has(:checked) b::before{display:none}.sum{display:none}.more{padding-top:14px}.mine{grid-column:1/-1;grid-row:9}
+   .foot .go{max-width:480px;margin-left:auto}.fam{justify-content:flex-end;gap:20px}}
+  /* 앱에만 있는 것 — 프리미엄 목소리 켬/끔(자격이 있을 때만) · 불러오는 중 */
+  .sw{width:100%;min-height:60px;margin-top:12px;padding:9px 12px 10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border:2px solid var(--line);border-radius:var(--r);font-weight:800;font-size:18px;line-height:1.35;letter-spacing:-.03em}.sw small{display:block;font:500 16px/1.4 var(--text);letter-spacing:-.03em;color:var(--sub)}.sw>b{flex:none;min-width:52px;padding:4px 12px;border-radius:99px;background:#E1E9E4;color:#4B6357;text-align:center}.sw[aria-checked=true]{border-color:var(--green)}.sw[aria-checked=true]>b{background:var(--green);color:#fff}
+  .only{margin-top:12px;font-weight:700}.go.yet{background:#E1E9E4;color:#4B6357}.go.yet:hover{background:#D5E0DA}.go.yet::after{display:none}
+  .fam button[aria-checked=true]::before{content:"";display:inline-block;width:15px;height:15px;margin-right:4px;background:currentColor;clip-path:polygon(0 52%,15% 37%,38% 60%,85% 10%,100% 25%,38% 90%)}
+  .box.call{margin:14px 0 20px}.box.call>span{display:block;font-weight:500}.first-vo{border-top:0}
+}

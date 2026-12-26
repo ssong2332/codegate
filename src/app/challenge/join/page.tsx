@@ -43,11 +43,18 @@ import {
   resolveChallengeLandingView,
   resolveConsentFailureView,
 } from "@/lib/challenge";
-import { Banner, Button, LoadingDots, LoadingStatus } from "@/components/ui";
+import { INVITE_LINK_LIFE, blockedParts, inviteLead } from "@/lib/challenge/inviteCopy";
+import Drill from "@/components/ui/drill/Drill";
+import { Sign } from "@/components/ui/drill/art";
+import { DrillState, Wait } from "@/components/ui/drill/parts";
 import CollectionNoticeBox from "@/components/CollectionNoticeBox";
 import { RECIPIENT_COLLECTION_NOTICE } from "@/lib/consent/collectionNotice";
 import { AGE_BLOCKED_BODY, AGE_BLOCKED_TITLE, MIN_AGE, resolveAgeGateDecision } from "@/lib/age/resolveAgeGateDecision";
 import { CHALLENGE_INVALID_LINK_MESSAGE, classifyLoadError } from "@/lib/loaderror/loadErrorView";
+import InviteRoom, { InviteLogo } from "./InviteRoom";
+import "./join.css";
+
+const SCREEN = "s-invite s-join";
 
 // T181 C5(UX v1.27 D-75) — "completed" = UX-021 Error (c) 완료 안내(체험이 끝난 훈련의 링크 재진입).
 type PageState = "no-token" | "loading" | "blocked" | "load-error" | "ready" | "completed";
@@ -97,6 +104,10 @@ export default function ChallengeJoinPage() {
       : null,
   );
   const [voiceWait, setVoiceWait] = useState(false);
+  // UX D-178 — 아래에 붙은 단추는 지금 할 일을 말한다: 아직 나이 확인까지 안 내려왔나, 보고 있나.
+  const [ageSeen, setAgeSeen] = useState(false);
+  const agePickRef = useRef<HTMLLabelElement>(null);
+  const footRef = useRef<HTMLDivElement>(null);
 
   const loadLanding = async (t: string) => {
     const result = await getChallengeLanding({ token: t });
@@ -162,6 +173,29 @@ export default function ChallengeJoinPage() {
   useEffect(() => {
     if (state === "completed") completedHeadingRef.current?.focus();
   }, [state]);
+
+  useEffect(() => {
+    const pick = agePickRef.current;
+    if (state !== "ready" || !pick) return;
+    const observer = new IntersectionObserver(([entry]) => setAgeSeen(entry.isIntersecting || entry.boundingClientRect.top < 0), {
+      rootMargin: "0px 0px -170px 0px",
+    });
+    observer.observe(pick);
+    return () => observer.disconnect();
+  }, [state]);
+
+  /** 동의 단추가 아니다 — 아직 안 읽은 안내로, 다 읽었으면 나이 확인으로 데려간다. */
+  const handleShowNext = () => {
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (ageSeen) {
+      agePickRef.current?.scrollIntoView({ behavior, block: "center" });
+      agePickRef.current?.querySelector("input")?.focus({ preventScroll: true });
+      return;
+    }
+    const tops = Array.from(document.querySelectorAll("[data-stop]"), (el) => el.getBoundingClientRect().top);
+    const next = tops.find((top) => top > 60) ?? tops[tops.length - 1];
+    window.scrollBy({ top: Math.min(next - 4, window.innerHeight - 240), behavior });
+  };
 
   const handleRetryLoad = () => {
     if (!token) return;
@@ -231,117 +265,103 @@ export default function ChallengeJoinPage() {
 
   if (voiceWait && warmup) {
     return (
-      <CloneWarmWait
-        warmup={warmup}
-        displayName={displayName}
-        onReady={() => router.push("/session/play")}
-        onExit={() => router.push("/")}
-      />
+      <Drill className={SCREEN} themeColor="#003A22">
+        <CloneWarmWait
+          warmup={warmup}
+          displayName={displayName}
+          onReady={() => router.push("/session/play")}
+          onExit={() => router.push("/")}
+        />
+      </Drill>
     );
   }
 
   if (ageBlocked) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg font-semibold text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{AGE_BLOCKED_TITLE}</span>
-        </p>
-        <p className="text-lg text-ink-sub">{AGE_BLOCKED_BODY}</p>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          <InviteLogo />
+          <DrillState kind="error" title={AGE_BLOCKED_TITLE} body={AGE_BLOCKED_BODY} />
+        </main>
+      </Drill>
     );
   }
 
   if (state === "no-token") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>유효한 링크가 아닙니다. 받은 링크를 다시 확인해 주세요.</span>
-        </p>
-        {/* 시안 A 8번(UX D-132 (4)) — 오류 화면에 "다음에 할 일" 한 줄. */}
-        <p className="text-[17px] leading-[1.6] text-ink-sub">링크가 열리지 않으면 보낸 분께 새 링크를 부탁하세요.</p>
-        <Button type="button" variant="secondary" onClick={() => router.push("/")}>
-          처음으로
-        </Button>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          <InviteLogo />
+          <DrillState kind="error" title="유효한 링크가 아닙니다." body="받은 링크를 다시 확인해 주세요.">
+            {/* 시안 A 8번(UX D-132 (4)) — 오류 화면에 "다음에 할 일" 한 줄. */}
+            <p>링크가 열리지 않으면 보낸 분께 새 링크를 부탁하세요.</p>
+            <button type="button" className="go" onClick={() => router.push("/")}>
+              처음으로
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
   if (state === "loading") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <LoadingStatus label="링크를 확인하는 중입니다" />
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          <InviteLogo />
+          <DrillState kind="loading" title="링크를 확인하는 중입니다" />
+        </main>
+      </Drill>
     );
   }
 
   if (state === "blocked") {
+    const { title, body } = blockedParts(blockedMessage);
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{blockedMessage}</span>
-        </p>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          <InviteLogo />
+          <DrillState kind="error" title={title} body={body} />
+        </main>
+      </Drill>
     );
   }
 
   // T181 C5 — UX-021 Error (c) "이미 끝난 훈련"(UX v1.27 D-75 · 노트 (1)(2)(8)). 차단은 그대로다 —
   // 동의 · 신고 · 다시 시도 · 처음으로 버튼이 하나도 없다. 경고가 아니라 완료 안내라 ⚠ · 경고색 ·
-  // role="alert"를 쓰지 않고, UX-007 종료 고지(src/app/session/end/page.tsx)의 체크 표식 + 제목 → 본문
-  // 위계를 잇는다. 상시 배너 · 난이도 · 표시 이름은 동의 화면의 요소라 두지 않는다. 배치는 위 차단
-  // 화면과 같은 가운데 정렬 단일 컬럼이다.
+  // role="alert"를 쓰지 않고, 이미 나온 사람의 표식 + 제목 → 본문으로 말한다(UX D-178). 상시 고지 · 난이도 ·
+  // 표시 이름은 동의 화면의 요소라 두지 않고, 서비스 이름도 여기서는 누르는 것이 아니다.
   if (state === "completed") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <div
-          aria-hidden="true"
-          className="flex h-[88px] w-[88px] items-center justify-center rounded-full bg-brand-tint"
-        >
-          <svg className="text-brand" width="40" height="40" viewBox="0 0 13 13" fill="none">
-            <path
-              d="M2.5 7L5.2 9.7L10.5 3.5"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-        <h1
-          ref={completedHeadingRef}
-          tabIndex={-1}
-          className="text-[26px] font-bold leading-[1.35] text-ink outline-none"
-        >
-          {COMPLETED_LANDING_TITLE}
-        </h1>
-        <div className="flex flex-col gap-1">
-          {COMPLETED_LANDING_BODY.map((sentence) => (
-            <p key={sentence} className="text-lg leading-[1.7] text-ink-sub">
-              {sentence}
-            </p>
-          ))}
-        </div>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          <InviteLogo link={false} />
+          <div className="state">
+            <Sign aria-hidden="true" />
+            <h1 ref={completedHeadingRef} tabIndex={-1} className="h2">
+              {COMPLETED_LANDING_TITLE}
+            </h1>
+            {COMPLETED_LANDING_BODY.map((sentence) => (
+              <p key={sentence}>{sentence}</p>
+            ))}
+          </div>
+        </main>
+      </Drill>
     );
   }
 
   if (state === "load-error") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>링크 정보를 불러오지 못했습니다. 다시 시도해 주세요.</span>
-        </p>
-        <button
-          type="button"
-          onClick={handleRetryLoad}
-          className="min-h-[48px] rounded-[8px] bg-brand px-6 py-3 text-lg font-bold text-white"
-        >
-          다시 시도
-        </button>
-      </main>
+      <Drill className={SCREEN} themeColor="#FFFFFF">
+        <main className="post">
+          <InviteLogo />
+          <DrillState kind="error" title="링크 정보를 불러오지 못했습니다." body="다시 시도해 주세요.">
+            <button type="button" className="go" onClick={handleRetryLoad}>
+              다시 시도
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
@@ -352,183 +372,159 @@ export default function ChallengeJoinPage() {
   // T49(#20, D-28 채널 인지 문구) — 메신저 챌린지는 음성/전화 프레이밍·"복제 음성" 표현을 빼고
   // "메시지(카톡/문자)"로 바꾼다(재생할 복제 음성 자체가 없음, AC-051/054). 게이트 로직(AC-040)은
   // 채널 무관으로 완전히 동일 — 문구만 다르다.
-  const consentPoints =
+  // UX D-178 — 문장은 그대로 두고 핵심 말만 굵게 한다([문장, 굵게 할 부분]).
+  const consentPoints: [string, string][] = [
     channel === "messenger"
-      ? [
-          "지금부터 받는 메시지(카톡·문자)는 실제가 아닌 훈련입니다.",
-          "실제로 돈이 오가지 않습니다. 실제 계좌번호·비밀번호는 말하거나 입력하지 마세요.",
-          "대화 중 언제든 끊을 수 있습니다.",
-        ]
-      : [
-          "지금부터 받는 전화·문자는 실제가 아닌 훈련입니다.",
-          "실제로 돈이 오가지 않습니다. 실제 계좌번호·비밀번호는 말하거나 입력하지 마세요.",
-          "통화 중 언제든 끊을 수 있습니다.",
-        ];
+      ? ["지금부터 받는 메시지(카톡·문자)는 실제가 아닌 훈련입니다.", "실제가 아닌 훈련입니다."]
+      : ["지금부터 받는 전화·문자는 실제가 아닌 훈련입니다.", "실제가 아닌 훈련입니다."],
+    ["실제로 돈이 오가지 않습니다. 실제 계좌번호·비밀번호는 말하거나 입력하지 마세요.", "실제로 돈이 오가지 않습니다."],
+    [channel === "messenger" ? "대화 중 언제든 끊을 수 있습니다." : "통화 중 언제든 끊을 수 있습니다.", "언제든 끊을 수 있습니다."],
+  ];
 
+  const messenger = channel === "messenger";
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-6 bg-page p-6">
-      {/* 상시 노출 훈련 초대 배너 — 닫기 불가(Banner 컴포넌트 계약, README "Interactions &
-          Behavior"). 동의 전 무동의 재생 없음(AC-040)을 화면 진입 즉시 재확인시킨다. */}
-      <Banner variant="caution">
-        <span className="font-semibold text-caution">훈련 초대입니다.</span> 동의 전에는 전화가 오지
-        않고, 어떤 목소리도 재생되지 않아요.
-      </Banner>
-
-      <header className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold leading-relaxed text-ink">
-          <span className="text-brand">{displayName}</span>님이 보이스피싱 인식 테스트를
-          준비했어요
-        </h1>
-
-        {/* T72(UX-021 v1.11, AC-040/064) — 발신자가 고른 강도를 동의 전에 알린다. 고급이면 "강한
-            압박이 이어질 수 있습니다"를 **동의 전에 명시**한다(정보량 증가 방향). 난이도는 동의
-            게이트를 우회·완화·게이팅하지 않는다(D-42) — 아래 안내 3개·신고·차단은 전부 무변경. */}
-        {difficultyLevel && (
-          <p className="text-[17px] leading-relaxed text-ink">
-            훈련 강도: <strong className="font-bold">{DIFFICULTY_LABEL[difficultyLevel]}</strong>
-            {difficultyLevel === "advanced" && (
-              <span className="font-semibold text-caution">
-                {" "}
-                — 실제와 가깝게 강한 압박이 이어질 수 있습니다.
-              </span>
+    <Drill className={SCREEN} themeColor="#003A22">
+      <main>
+        <InviteRoom displayName={displayName} messenger={messenger} footRef={footRef} />
+        <div className="wrap big">
+          <section className="sec" data-stop>
+            <h2 className="sr-only">시작하기 전에 알아 두실 것</h2>
+            <p className="after3">{INVITE_LINK_LIFE}</p>
+            <p className="lead off">{inviteLead(messenger)}</p>
+            <ul className="vow">
+              {consentPoints.map(([text, strong]) => {
+                const at = text.indexOf(strong);
+                return (
+                  <li key={text}>
+                    {text.slice(0, at)}
+                    <b>{strong}</b>
+                    {text.slice(at + strong.length)}
+                  </li>
+                );
+              })}
+            </ul>
+            {/* T72(UX-021 v1.11, AC-040/064) — 발신자가 고른 강도를 동의 전에 알린다. 고급이면 "강한
+                압박이 이어질 수 있습니다"를 **동의 전에 명시**한다(정보량 증가 방향). 난이도는 동의
+                게이트를 우회·완화·게이팅하지 않는다(D-42) — 위 안내 3개·신고·차단은 전부 무변경. */}
+            {difficultyLevel && (
+              <p className="lv">
+                훈련 강도: <b>{DIFFICULTY_LABEL[difficultyLevel]}</b>
+                {difficultyLevel === "advanced" && (
+                  <>
+                    {" "}
+                    — <b>실제와 가깝게 강한 압박이 이어질 수 있습니다.</b>
+                  </>
+                )}
+              </p>
             )}
-          </p>
-        )}
+          </section>
 
-        <div className="flex flex-col gap-3 rounded-[8px] border-[1.5px] border-line bg-white p-4">
-          {consentPoints.map((point) => (
-            <div key={point} className="flex items-start gap-2.5">
-              <svg
-                className="mt-[3px] shrink-0 text-brand"
-                width="14"
-                height="14"
-                viewBox="0 0 13 13"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M2.5 7L5.2 9.7L10.5 3.5"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <p className="text-[16px] leading-[1.55] text-ink">{point}</p>
+          <section className="sec agree" data-stop aria-label="동의">
+            <CollectionNoticeBox notice={RECIPIENT_COLLECTION_NOTICE} />
+            <div>
+              <div className="age" data-stop>
+                <label className="pick" ref={agePickRef}>
+                  <input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
+                  <span>만 {MIN_AGE}세 이상입니다.</span>
+                </label>
+                <button type="button" className="txt ink" onClick={() => setAgeBlocked(resolveAgeGateDecision(false) === "blocked")}>
+                  만 {MIN_AGE}세 미만이에요
+                </button>
+              </div>
+
+              {/* AC-049 — 신고 버튼 위치(이 랜딩). 정책·데이터 모델은 architect(§14.5), 이 화면은 UI만. */}
+              <div className="rep">
+                {!showReportForm ? (
+                  <button type="button" className="txt ink" onClick={() => setShowReportForm(true)}>
+                    원치 않는 챌린지인가요? 신고하기
+                  </button>
+                ) : reportState === "submitted" ? (
+                  <p role="status" className="done">
+                    신고가 접수되었습니다. 이 챌린지는 더 이상 재생되지 않습니다.
+                  </p>
+                ) : (
+                  <>
+                    <fieldset>
+                      <legend>신고 사유를 선택해 주세요</legend>
+                      {REPORT_REASON_LABELS.map((option) => (
+                        <label key={option.value} className="pick">
+                          <input
+                            type="radio"
+                            name="report-reason"
+                            value={option.value}
+                            checked={reportReason === option.value}
+                            onChange={() => setReportReason(option.value)}
+                            disabled={reportState === "submitting"}
+                          />
+                          <span>{option.label}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    <label className="field">
+                      <b>추가 메모(선택)</b>
+                      <textarea
+                        value={reportNote}
+                        onChange={(event) => setReportNote(event.target.value)}
+                        disabled={reportState === "submitting"}
+                        rows={3}
+                      />
+                    </label>
+                    {reportState === "error" && (
+                      <p role="alert" className="err">
+                        <span>신고 접수에 실패했습니다. 다시 시도해 주세요.</span>
+                      </p>
+                    )}
+                    <div className="two">
+                      <button
+                        type="button"
+                        className="btn2 on"
+                        onClick={() => void handleSubmitReport()}
+                        disabled={reportState === "submitting"}
+                      >
+                        {reportState === "submitting" ? "접수하는 중..." : "신고하기"}
+                      </button>
+                      <button type="button" className="btn2" onClick={() => setShowReportForm(false)} disabled={reportState === "submitting"}>
+                        취소
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-          ))}
+          </section>
         </div>
-      </header>
 
-      <CollectionNoticeBox notice={RECIPIENT_COLLECTION_NOTICE} />
-
-      <div className="flex flex-col gap-2">
-        <label className="flex cursor-pointer select-none items-start gap-3 py-1">
-          <input
-            type="checkbox"
-            checked={ageConfirmed}
-            onChange={(event) => setAgeConfirmed(event.target.checked)}
-            className="mt-0.5 h-8 w-8 shrink-0 rounded-[10px] accent-brand"
-          />
-          <span className="text-[18px] font-semibold leading-[1.5] text-ink">만 {MIN_AGE}세 이상입니다.</span>
-        </label>
-        <button
-          type="button"
-          onClick={() => setAgeBlocked(resolveAgeGateDecision(false) === "blocked")}
-          className="min-h-[48px] w-fit rounded-lg px-2 text-left text-[15px] font-semibold text-ink-sub underline hover:bg-neutral-tint"
-        >
-          만 {MIN_AGE}세 미만이에요
-        </button>
-      </div>
-
-      {consentError && (
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{consentError}</span>
-        </p>
-      )}
-
-      {/* AC-040 — 무동의로 체험(통화)에 진입하는 버튼/경로는 이 화면에 존재하지 않는다. */}
-      <Button type="button" onClick={() => void handleConsent()} disabled={consenting || !ageConfirmed}>
-        {consenting ? (
-          <span className="flex items-center justify-center gap-2" role="status">
-            <LoadingDots />
-            시작하는 중
-          </span>
-        ) : (
-          "동의하고 시작"
-        )}
-      </Button>
-
-      {/* AC-049 — 신고 버튼 위치(이 랜딩). 정책·데이터 모델은 architect(§14.5), 이 화면은 UI만.
-          경고색(#C6392F)으로 스타일해 신고 경로를 기존보다 더 눈에 띄게 한다(제약 #2 — 덜 눈에
-          띄게 만들지 않는다는 요건과 상충하지 않음, 오히려 강화). */}
-      {!showReportForm ? (
-        <button
-          type="button"
-          onClick={() => setShowReportForm(true)}
-          className="min-h-[48px] w-fit rounded-lg px-2 text-center text-[15px] font-semibold text-danger underline hover:bg-neutral-tint"
-        >
-          원치 않는 챌린지인가요? 신고하기
-        </button>
-      ) : reportState === "submitted" ? (
-        <p role="status" className="text-lg text-brand">
-          신고가 접수되었습니다. 이 챌린지는 더 이상 재생되지 않습니다.
-        </p>
-      ) : (
-        <div className="motion-reveal flex flex-col gap-3 rounded-[8px] border-[1.5px] border-line bg-white p-4">
-          <p className="text-lg font-semibold text-ink">신고 사유를 선택해 주세요</p>
-          <div className="flex flex-col gap-2">
-            {REPORT_REASON_LABELS.map((option) => (
-              <label key={option.value} className="flex items-center gap-2 text-lg text-ink">
-                <input
-                  type="radio"
-                  name="report-reason"
-                  value={option.value}
-                  checked={reportReason === option.value}
-                  onChange={() => setReportReason(option.value)}
-                  disabled={reportState === "submitting"}
-                />
-                {option.label}
-              </label>
-            ))}
-          </div>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-base font-semibold text-ink-sub">추가 메모(선택)</span>
-            <textarea
-              value={reportNote}
-              onChange={(event) => setReportNote(event.target.value)}
-              disabled={reportState === "submitting"}
-              rows={3}
-              className="rounded-[8px] border-[1.5px] border-line-strong bg-white p-3 text-lg text-ink focus:border-brand focus-visible:outline-[3px] focus-visible:outline-offset-1 focus-visible:outline-brand"
-            />
-          </label>
-          {reportState === "error" && (
-            <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-              <span aria-hidden="true">⚠</span>
-              <span>신고 접수에 실패했습니다. 다시 시도해 주세요.</span>
+        <div className="foot room" ref={footRef}>
+          {consentError && (
+            <p role="alert" className="err">
+              <span>{consentError}</span>
             </p>
           )}
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => void handleSubmitReport()}
-              disabled={reportState === "submitting"}
-              className="min-h-[48px] flex-1 rounded-[8px] bg-danger px-4 py-2 text-lg font-bold text-white transition-colors hover:bg-danger-hover disabled:opacity-50"
-            >
-              {reportState === "submitting" ? "접수하는 중..." : "신고하기"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowReportForm(false)}
-              disabled={reportState === "submitting"}
-              className="min-h-[48px] flex-1 rounded-[8px] border-[1.5px] border-line px-4 py-2 text-lg font-semibold text-ink transition-colors hover:border-line-strong disabled:opacity-50"
-            >
-              취소
-            </button>
+          <div className="in2">
+            {/* AC-040 — 무동의로 체험(통화)에 진입하는 버튼/경로는 이 화면에 존재하지 않는다. 나이를 확인하기 전의 단추는 안내로 데려갈 뿐이다. */}
+            {ageConfirmed || consenting ? (
+              <button type="button" className="go" onClick={() => void handleConsent()} disabled={consenting || !ageConfirmed}>
+                {consenting ? (
+                  <>
+                    <span role="status">시작하는 중</span>
+                    <Wait />
+                  </>
+                ) : (
+                  <span>동의하고 시작</span>
+                )}
+              </button>
+            ) : (
+              <button type="button" className="go down" onClick={handleShowNext} aria-disabled={ageSeen}>
+                <span>{ageSeen ? `만 ${MIN_AGE}세 이상인지 확인해 주세요` : "아래 안내 읽기"}</span>
+              </button>
+            )}
+            {/* 상시 노출 훈련 초대 고지 — 닫을 수 없다. 동의 전 무동의 재생 없음(AC-040)을 화면 진입 즉시 재확인시킨다. */}
+            <p className="said">
+              <b>훈련 초대입니다.</b> 동의 전에는 전화가 오지 않고, 어떤 목소리도 재생되지 않아요.
+            </p>
           </div>
         </div>
-      )}
-    </main>
+      </main>
+    </Drill>
   );
 }

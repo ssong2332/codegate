@@ -21,6 +21,13 @@ export const SELF_COLLECTION_NOTICE: CollectionNotice = {
   ],
 };
 
+/** 본인 동의 화면의 체크칸 위 요약 셋(UX D-178) — 위 표와 EXTERNAL_TRANSFER_NOTICE에서만 뽑는다. 표를 고치면 여기도 고친다. 누르면 표로 내려간다. */
+export const SELF_COLLECTION_GIST: readonly { label: string; text: string }[] = [
+  { label: "모으는 것", text: "이름·이메일, 통화·대화 기록" },
+  { label: "AI 처리", text: "외부 업체(국외 포함)로 전달" },
+  { label: "지우는 때", text: "녹음은 훈련 끝, 기록은 요청 때" },
+];
+
 /** 가족 링크로 들어온 받는 분 동의 화면. */
 export const RECIPIENT_COLLECTION_NOTICE: CollectionNotice = {
   heading: "개인정보 수집 · 이용 안내",

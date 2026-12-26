@@ -14,25 +14,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseTsx, type ParsedSource } from "../sourcescan/scanSource.ts";
 
-// P-30 (7) 적용 대상 표 — **변경 대상은 2건**이다. UX-001(동의)은 "이미 계약을 만족 → 변경 0건"
-// 으로 판정됐다(D-62 Decision · P-30 (7) 3행). ⚠️ P-30 (6) ①은 *"적용 대상 3화면에 전부"* 라고
-// 적지만 그것은 (7) 표·D-62 Decision과 어긋난다 — 좁은 쪽(2화면)을 따르고 UX-001은 **상한이
-// 없어야 한다**는 반대 방향 단언으로 고정한다(아래 G-VC4).
 const CAP = "max-h-[256px]";
 
-const TARGETS = [
-  // 디자인 개선 1차(Q4) — 로그인(UX-013)은 D-141 "큰 제목 + CTA 판" 흐름 배치로 바뀌어 탄성 상한 구조 자체를 걷었다(아래 G-VC5가 대신 고정).
-  {
-    screen: "UX-003 클론 생성 대기",
-    file: "src/app/clone/wait/page.tsx",
-    frozen: ["max-w-xl", "px-6", "pt-10", "pb-10", "gap-7"],
-  },
+// UX D-178(2026-12-26) — 로그인 · 동의 · 클론 대기를 새 디자인으로 옮기며 **탄성 상한 구조 자체를 걷었다**(여백은 화면마다의 CSS가 정한다).
+// 종전 G-VC1 · G-VC2(상한 1건 · 폭 토큰 동결)는 그 구조의 게이트라 함께 없앴다. 남기는 뜻은 둘이다: 옛 상한이 되살아나지 않는다 ·
+// 세로 여백을 화면 폭마다 Tailwind로 두 벌 적지 않는다. "글이 위아래로 벌어지지 않는다"는 사진(320 · 390 · 1280)으로 본다.
+const SCREENS = [
+  { screen: "UX-013 로그인", file: "src/app/(auth)/login/page.tsx" },
+  { screen: "UX-001 사전 고지·동의", file: "src/app/onboarding/consent/page.tsx" },
+  { screen: "UX-003 클론 생성 대기", file: "src/app/clone/wait/page.tsx" },
 ];
-
-const UNTOUCHED_SCREEN = {
-  screen: "UX-001 사전 고지·동의",
-  file: "src/app/onboarding/consent/page.tsx",
-};
 
 /** 세로 축 여백 유틸 — D-57 ㄹ이 금지하는 "브레이크포인트별 두 벌 규칙"의 검사 대상. */
 const VERTICAL_UTILITY = /^(?:max-h|min-h|h|pt|pb|py|mt|mb|my|gap|gap-y|space-y)-/;
@@ -66,62 +57,13 @@ function parseTarget(file: string): ParsedSource {
   return parseTsx(file, readFileSync(file, "utf8"));
 }
 
-// ── G-VC1 상한 토큰이 두 대상 화면에 정확히 1개씩 있다 ─────────────────────────────
-for (const target of TARGETS) {
-  test(`[P-30/G-VC1] ${target.screen} — 상단 탄성 여백 상한 \`${CAP}\`가 정확히 1건 존재한다`, () => {
-    const count = countCap(parseTarget(target.file));
-    assert.equal(
-      count,
-      1,
-      `${target.file}: 상한 클래스가 ${count}건이다. 탄성 영역은 콘텐츠 위 1곳뿐이며(P-30 (1)(2)) ` +
-        `상한은 그 한 곳에만 건다 — 0건이면 긴 화면 여백이 다시 비례 증가하고, 2건 이상이면 ` +
-        `남는 높이가 어디로 갈지 예측할 수 없다.`,
-    );
-  });
-
-  test(`[P-30/G-VC2] ${target.screen} — 폭·패딩 토큰이 그대로다(이번 패스는 여백만 손댄다)`, () => {
-    const values = classNameValues(parseTarget(target.file))
-      .map((entry) => entry.value)
-      .join(" ");
-    for (const token of target.frozen) {
-      assert.ok(
-        values.split(/\s+/).includes(token),
-        `${target.file}: \`${token}\` 가 사라졌다. 폭(\`max-w-xl\`)은 src/app/** 22개 파일이 ` +
-          `공유하고(OQ-U33) 패딩은 L-4·L-6의 회귀 기준이다 — 이번 범위 밖이다.`,
-      );
-    }
-  });
-
-  test(`[P-30/G-VC3] ${target.screen} — 세로 여백에 sm:/md:/lg: 분기가 0건이다(D-57 ㄹ 계승)`, () => {
-    const violations = breakpointVerticalClasses(parseTarget(target.file));
-    assert.deepEqual(
-      violations,
-      [],
-      `${target.file}: 브레이크포인트별 세로 여백 규칙이 발견됐다 — ${violations.join(", ")}. ` +
-        `상한은 뷰포트 **높이**에 대한 단일 규칙이며, 분기 구현은 reviewer 반려 사유다(D-62 Impact).`,
-    );
+for (const { screen, file } of SCREENS) {
+  test(`[P-30/G-VC3~5] ${screen} — 옛 상한 스페이서 0건 · 세로 여백의 sm:/md:/lg: 분기 0건`, () => {
+    const parsed = parseTarget(file);
+    assert.equal(countCap(parsed), 0, `${file}: 걷어 낸 상한 스페이서가 되살아났다.`);
+    assert.deepEqual(breakpointVerticalClasses(parsed), [], `${file}: 브레이크포인트별 세로 여백 규칙(D-57 ㄹ 위반)`);
   });
 }
-
-// ── G-VC5 로그인은 탄성 여백 구조가 없다(디자인 개선 1차 Q4 — 360×640 넘침 24px의 원인이던 pt-16 · 상한 스페이서 제거) ──
-test("[P-30/G-VC5] UX-013 로그인 — 상한 스페이서 · 큰 위쪽 여백 0건 · 세로 브레이크포인트 분기 0건", () => {
-  const parsed = parseTarget("src/app/(auth)/login/page.tsx");
-  assert.equal(countCap(parsed), 0);
-  const tokens = classNameValues(parsed).flatMap((e) => e.value.split(/\s+/));
-  assert.ok(!tokens.includes("pt-16"));
-  assert.deepEqual(breakpointVerticalClasses(parsed), []);
-});
-
-// ── G-VC4 UX-001은 변경 0건 판정이다 — 상한을 얹으면 안 된다 ─────────────────────
-test(`[P-30/G-VC4] ${UNTOUCHED_SCREEN.screen} — 상한 클래스가 0건이다(D-62 "이미 계약 만족, 변경 0건")`, () => {
-  const count = countCap(parseTarget(UNTOUCHED_SCREEN.file));
-  assert.equal(
-    count,
-    0,
-    `${UNTOUCHED_SCREEN.file}: 이 화면은 탄성 영역이 **이미 허용 위치(중간)** 라 P-30 (7) 표가 ` +
-      `"변경 0건"으로 판정했다 — 상한을 얹으면 오히려 모바일 배치가 바뀐다.`,
-  );
-});
 
 // ── 역검증: 게이트가 실제로 잡는지(조작 소스를 넣어 확인) ──────────────────────────
 test("[P-30/G-VC 역검증] 상한을 지운 소스 · 폭을 바꾼 소스 · 세로 분기를 넣은 소스를 각각 잡는다", () => {

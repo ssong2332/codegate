@@ -1,0 +1,57 @@
+/* 훈련 준비 · 지금부터 훈련 · 시작 전 안내(UX D-178) — 확정 원본 `ready.html` 그대로. 방과 도는 전화는 `ui/drill/ReadyRoom.tsx`. */
+.s-ready {
+  &{display:flex;flex-direction:column;background:var(--paper)}
+  .r{position:relative;flex:none;overflow:hidden;isolation:isolate;background-color:#00311C;--top-c:#00311C;height:clamp(290px,49svh,520px);transition:height var(--t2) var(--out)}
+  .r .bar{justify-content:flex-end;padding:8px var(--pad) 0;min-height:60px}
+  .r h1{padding:2px var(--pad) 0;font-size:clamp(29px,9.2vw,46px);outline:none;max-width:12em}
+  /* 그림 — 전화기 높이 --d 하나로 사진 · 화면 불빛 · 바닥 등이 같이 맞는다 */
+  .sc{position:absolute;inset:0;z-index:-1;container-type:size;pointer-events:none}
+  .sc>div{--d:calc((100cqh - var(--top,166px))*.8);--x:50cqw;--y:calc(100cqh - var(--d)*1.240);position:absolute;inset:0}
+  .sc img{position:absolute;left:calc(var(--x) - var(--d)*2.05);top:calc(var(--y) - var(--d)*.2698);width:calc(var(--d)*4.1);height:auto;max-width:none;transition:opacity var(--t2)}
+  .sc>div::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--top-c) calc(var(--y) - var(--d)*.268),#0000 calc(var(--y) - var(--d)*.01))}
+  .lock{position:absolute;left:0;top:0;width:120px;height:240px;transform-origin:0 0;opacity:0;transition:opacity .34s .1s;color:#123526;text-align:center;font:700 8.6px/1.2 var(--text);letter-spacing:-.02em;padding-top:33px}.lock b{display:block;font-weight:800;font-size:34px;line-height:1.08;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.lock[data-k=ui]{padding-top:30px}.lock[data-k=ui] b{font-size:43px;line-height:.92;margin-bottom:7px}.lock span{display:block}@media(max-width:899px){.lock span{visibility:hidden}}&.board .lock,&.notice .lock{opacity:.92}
+  .seg label:active{transform:scale(.97);transition-duration:.08s}
+  .tn{opacity:0;transition:none!important}.lamp,.lit{opacity:0}.lamp.on{opacity:1}.lamp.now{animation:s-breathe 1.1s ease-in-out infinite alternate}
+  .l0{-webkit-mask:linear-gradient(90deg,#000 45.200%,#0000 48.100%);mask:linear-gradient(90deg,#000 45.200%,#0000 48.100%)}.l1{-webkit-mask:linear-gradient(90deg,#0000 45.200%,#000 48.100% 51.900%,#0000 54.800%);mask:linear-gradient(90deg,#0000 45.200%,#000 48.100% 51.900%,#0000 54.800%)}.l2{-webkit-mask:linear-gradient(90deg,#0000 51.900%,#000 54.800%);mask:linear-gradient(90deg,#0000 51.900%,#000 54.800%)}
+  &.board .lit,&.notice .lit{opacity:1}
+  @media(prefers-reduced-motion:reduce){.lamp.now{animation:none;opacity:.35}}
+  /* 흰 화면 */
+  .p{flex:1;display:flex;flex-direction:column}.p .wrap{padding-block:20px 22px}.p .wrap>*+*{margin-top:12px}
+  .meta{font-size:17px;font-weight:700;line-height:1.45;color:var(--sub)}
+  .steps li{display:flex;align-items:center;gap:13px;min-height:48px;font-size:19px;line-height:1.35;letter-spacing:-.03em;color:var(--sub)}.steps li+li{border-top:1px solid var(--line)}
+  .steps i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--edge)}.steps .now{color:var(--ink);font-weight:800}.steps .now i{border-width:7px;border-color:var(--ink)}
+  .steps .done{color:var(--ink);font-weight:700}.steps .done i{border-color:var(--ink);background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.500l4 4L16 6' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E") center/16px no-repeat}
+  .tip{padding-top:14px}.tip b{display:block;font-weight:800;font-size:18px;letter-spacing:-.03em}.tip p{margin-top:3px;min-height:4.8em;font-size:18px;line-height:1.6}
+  .big{font-weight:800;font-size:clamp(23px,6.6vw,30px);line-height:1.45;letter-spacing:-.045em}
+  .role{font-weight:800;font-size:20px;line-height:1.45;letter-spacing:-.035em}
+  .nt li{padding:11px 0;border-top:1px solid var(--line);font-size:18px;line-height:1.55}.nt li:first-child{border-top:0;padding-top:0}
+  .card{margin-top:18px!important;border:2px solid var(--ink);border-radius:var(--r);padding:15px 17px 16px}.card h2{font-size:20px}.card>p{margin-top:3px;font-size:17px;line-height:1.55}
+  .card dl{margin:12px 0;border-bottom:1px solid var(--line)}.card dl div{display:flex;gap:14px;padding:8px 0;border-top:1px solid var(--line)}.card dt{flex:none;width:6.2em;color:var(--sub);font-size:17px}.card dd{margin:0;font-weight:800;font-size:19px;letter-spacing:-.02em;min-width:0}
+  /* 두 모양 단추는 전화 바로 아래 — 고르는 손과 도는 기기가 한 화면에 있다 */
+  .skin p{font-size:17px;line-height:1.45;letter-spacing:-.03em}.seg{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}.seg label{position:relative;display:flex;align-items:center;justify-content:center;gap:11px;min-height:58px;transition:transform .42s var(--settle),background-color var(--t),color var(--t);border:2px solid var(--edge);border-radius:var(--r);font-weight:800;cursor:pointer}.seg i{position:relative;width:22px;height:38px;border:2.5px solid currentColor;border-radius:7px}.seg i::before{content:"";position:absolute;left:50%;top:3px;width:8px;height:3px;margin-left:-4px;border-radius:9px;background:currentColor}.seg .samsung{border-width:2px;border-radius:3.5px}.seg .samsung::before{width:4px;height:4px;margin-left:-2px}.seg input{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}.seg label:has(:checked){background:var(--green);border-color:var(--green);color:#fff}.seg label:has(:focus-visible){outline:3px solid var(--focus);outline-offset:3px}
+  .dk{padding:14px 17px 16px;border:2px solid var(--line);border-radius:var(--r)}.dk h2{font-size:19px}.dk ol{margin:8px 0 12px;padding-left:1.4em;list-style:decimal}.dk p,.dk li{font-size:17px;line-height:1.6}.dk button{width:100%;min-height:50px;border:2px solid var(--edge);border-radius:var(--r);text-align:center;font-weight:800}
+  .foot{position:sticky;bottom:0;z-index:4;margin-top:auto;background:var(--paper);box-shadow:0 -1px 0 var(--line)}.foot .wrap{padding-block:13px max(15px,env(safe-area-inset-bottom))}.foot p{font-weight:700;font-size:17px;line-height:1.5}
+  &.notice .r{height:clamp(250px,37svh,400px)}
+  @media(min-height:740px){&.notice:not(:has(.card,.dk,.role)) .r{height:44svh}}
+  @media(max-height:700px){.steps li{min-height:42px}.r{height:44svh}.sc>div{--top:138px}&.notice .sc>div{--top:104px}&.notice .r{height:238px!important}&.notice .p .wrap{padding-top:13px}.skin p{font-size:16px;line-height:1.4}.seg{margin-top:7px}.seg label{min-height:52px}.nt li{padding:8px 0}.foot p{font-size:16px}}
+  @media(min-width:900px){
+   &{display:grid;grid-template-columns:minmax(0,1fr) minmax(480px,44%);height:100svh;overflow:hidden}
+   .r,&.notice.notice .r,&.notice:not(:has(.card,.dk,.role)) .r{height:100svh}.r .bar{padding:26px 40px 0}.r h1{padding:12px 48px 0;font-size:clamp(46px,4.6vw,70px)}
+   .sc>div{--d:calc((100cqh - 300px)*.8)}
+   .p{overflow:auto;height:100svh}.p .wrap{max-width:620px;padding-inline:48px}.p>.wrap{margin-block:auto}.foot{margin:0}.foot .wrap{padding-block:18px 26px}
+  }
+  /* 앱에만 있는 것 — 오래 걸릴 때의 안심 문구 자리 · 훈련 종료(공용 단추)를 흰 등으로 · 화면 모양을 이미 아는 기기의 접힌 줄.
+     화면 모양은 읽는 순서로는 고지 뒤지만(UX-014), 눈으로는 돌아가는 전화 바로 아래에 둔다 */
+  .slow{min-height:3.1em}
+  .r .bar button{min-height:48px;display:inline-flex;align-items:center;gap:9px;padding:0 17px;border-radius:var(--r);background:var(--lamp);color:var(--ink);font-weight:800;font-size:18px;letter-spacing:-.03em;text-decoration:none}.r .bar button::before{content:"";width:13px;height:13px;border-radius:3px;background:currentColor}
+  &.notice .p>.wrap:first-child{display:flex;flex-direction:column}&.notice .p>.wrap:first-child>*{order:1}&.notice .p .wrap>.skin{order:0;margin-top:0}
+  .skin{padding:0;border:0}.skin.shut{display:flex;align-items:center;gap:12px;min-height:48px;padding:3px 15px;border:2px solid var(--line);border-radius:var(--r)}.skin.shut p{flex:1;font-weight:700}.skin.shut i{position:relative;flex:none;width:17px;height:29px;border:2.5px solid currentColor;border-radius:6px}.skin.shut i.samsung{border-width:2px;border-radius:3px}.skin.shut i::before{content:"";position:absolute;left:50%;top:3px;width:5px;height:3px;margin-left:-2.5px;border-radius:9px;background:currentColor}
+}
+@keyframes s-breathe {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 0.6;
+  }
+}

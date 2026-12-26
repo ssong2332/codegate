@@ -1,0 +1,50 @@
+/* 유형 · 체험 · 목소리 방식(UX D-178) — 확정 원본 `type.html` 그대로(#app → .app, vh → dvh). 움직임은 `doorScene.ts`. */
+.s-type {
+  /* 두 문. 누르면 문이 안으로 열리고, 시점이 문을 지나 들어가고, 그 안에 서 있던 다음 방이 그대로 지금 화면이 된다.
+     밝은 벽 → 깊은 초록 방(전화) · 서늘한 방(문자 · 목소리) → 흰 목록. 벽(z 0) · 문짝 · 방바닥(.run) · 스쳐 가는 물건(.o) · 다음 화면(z -T)을 한 공간에 세우고 .cam만 민다 */
+  .app{position:relative;overflow:hidden;min-height:100svh;perspective:var(--P);--P:max(860px,110vw);background:var(--wall)}.app.fly{height:100svh}
+  .cam,.scr,.pair,.door,.fr{transform-style:preserve-3d}
+  .scr{--w0:#F3F8F4;--f0:#DDE6E0;--f1:#E9F0EB;--dim:#fff0;position:relative;min-height:100svh;display:flex;flex-direction:column}
+  .scr.night{--w0:#00512E;--f0:#003C22;--f1:#002817;--dim:#000F09;color:var(--lamp);--sub:#CFE8DA;--focus:var(--lamp)}.scr.cool{--w0:#BCE6E2;--f0:#9FD2CE;--f1:#B2DEDA;--dim:#1F6B6E;--sub:#1C4038}.scr.list{--w0:#fff;--dim:radial-gradient(34% 42% at 50% 46%,#fff0,#7FA594);background:#fff}
+  .fly .scr{position:absolute;inset:0 0 auto}.fly{touch-action:none}.fly .scr *{pointer-events:none}
+  .bg,.dim{position:absolute;inset:-60svh -60vw}.bg{background:linear-gradient(#0000 var(--fl),var(--f0) var(--fl),var(--f1) calc(var(--fl) + 190px)) var(--w0)}.dim{background:var(--dim);opacity:0;transform:translateZ(1.4px);pointer-events:none}      /* 벽과 바닥 — 문 자리는 스크립트가 뚫는다 · 먼 방은 어둡다 */
+  .scr.list h1{font-size:28px;line-height:1.32}.scr.list .head{padding-top:2px}.scr.list .bar,.scr.list .head{width:100%;margin-inline:auto}
+  .bar{padding-top:4px}.bar,.head,.pair,.low{position:relative}.head{padding:2px var(--pad) 6px}h1{font:800 clamp(28px,8.4vw,36px)/1.3 var(--text);letter-spacing:-.04em}h1:focus{outline:0}.head .sub{margin-top:6px}
+  .pair{--w:max(84px,min((100vw - 46px)/2.26,(100svh - var(--used,350px))/2.29,190px));--c:max(var(--w)*1.13,min((100vw - 46px)/2,190px));flex:1;display:flex;justify-content:center;gap:clamp(14px,calc((100vw - var(--c)*2)*.34),60px);padding:var(--pt) 0 18px;--pt:clamp(16px,calc((100svh - 700px)*.36),58px)}
+  .door{position:relative;width:var(--c);display:flex;flex-direction:column}
+  .fr{position:relative;display:block;width:var(--w);height:calc(var(--w)*2.255);margin-inline:auto}
+  .gate,.leak{position:absolute;left:-90%;top:calc(var(--w)*-.495);width:280%;height:calc(var(--w)*3.65);max-width:none;transform:translateZ(.4px)}.r .gate,.r .leak{transform:translateZ(.4px) scaleX(-1)}
+  .leak{transform:translateZ(1.6px)}.r .leak{transform:translateZ(1.6px) scaleX(-1)}.leak.lit{opacity:0}
+  .spill{position:absolute;left:50%;top:calc(var(--w)*.5);width:calc(var(--w)*5);height:calc(var(--w)*3);margin-left:calc(var(--w)*-2.5);background:radial-gradient(closest-side,var(--leak),#fff0);opacity:0;transform:translateZ(1.7px)}
+  .d-night{--leak:#8FF0BC}.d-cool{--leak:#B4F1EE}.d-list{--leak:#fff}
+  /* 문 자리(구멍) = 폭 --w · 높이 2.16w */
+  .glow,.leaf{position:absolute;left:0;top:calc(var(--w)*.065);width:100%;height:calc(var(--w)*2.16)}
+  .glow{background:var(--leak);transform:translateZ(calc(var(--w)*-.36)) scale(1.1);transition:opacity .04s .32s}
+  /* 닫히면 문짝이 문틀까지 덮는다 — 테 한 겹, 휴대폰 한 대. 열리면 문틀 그림(z .4px) 뒤로 들어가며 얇은 문틀이 드러난다. 첫 화면의 문(work/doors.py)과 같은 방식 */
+  .leaf{left:-3%;top:calc(var(--w)*.035);width:106%;height:calc(var(--w)*2.22);translate:0 0 1.2px;box-shadow:inset 0 0 0 max(2px,calc(var(--w)*.013)) #43524A,inset 0 1px 0 max(2px,calc(var(--w)*.013)) #7F9186;transform-origin:0 50%;transition:transform .32s cubic-bezier(.5,0,.75,.7),translate 0s .32s;background:#0A100D linear-gradient(158deg,#27322C,#0A100D 30%,#040706 60%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px calc(var(--w)*.05);text-align:center;font-size:16px;line-height:1.45;border-radius:calc(var(--w)*.2);overflow:hidden}
+  .leaf{padding-left:calc(var(--w)*.115)}.r .leaf{padding-left:calc(var(--w)*.07);padding-right:calc(var(--w)*.115)}      /* 경첩 쪽은 문틀이 살짝 덮는다 — 말풍선이 그 안에 남게 */
+  .r .leaf{transform-origin:100% 50%}
+  .leaf .pic{position:absolute;--e:max(2px,calc(var(--w)*.013));left:var(--e);top:var(--e);width:calc(100% - var(--e)*2);height:calc(100% - var(--e)*2);object-fit:cover;border-radius:calc(var(--w)*.187)}.leaf .pill{position:absolute;top:4%;left:36%;width:28%;height:2.9%;border-radius:9px;background:#000;box-shadow:0 0 0 1px #FFFFFF14}
+  .leaf .no{font-weight:800;font-size:clamp(16px,calc(var(--w)*.116),25px);line-height:1.3;letter-spacing:-.055em;white-space:nowrap}.leaf .st{color:#C4DACE}.leaf .bell{height:auto;width:34px;margin-bottom:4px}
+  .leaf .m{align-self:stretch;padding:9px 10px 10px;border-radius:4px 15px 15px;background:#fff;color:var(--ink);text-align:left;font-weight:500;line-height:1.42;letter-spacing:-.02em}.leaf .m-no{align-self:flex-start;white-space:nowrap;font-weight:700;letter-spacing:-.055em}
+  .alt,.tight .full{display:none}.tight .alt{display:inline}.tight .leaf .no{white-space:normal}      /* 번호가 화면 폭에 안 들어가면(좁은 폭 · 넓은 글꼴) 짧은 말로 바꾼다 */
+  .sign{position:relative;margin-top:calc(var(--w)*.13);min-height:72px;padding:10px 12px 11px;border-radius:var(--r);background:var(--green);color:#fff;font-weight:800;font-size:clamp(18px,5.200vw,21px);line-height:1.3;letter-spacing:-.04em;display:block;transform:translateZ(2px);transition:background-color var(--t),transform var(--t2) var(--settle)}.night .sign{background:var(--lamp);color:var(--leaf)}
+  .sign::after{content:"";position:absolute;right:11px;bottom:14px;width:28px;height:19px;background:currentColor;clip-path:polygon(0 34%,54% 34%,54% 0,100% 50%,54% 100%,54% 66%,0 66%);transition:transform var(--t2) var(--settle)}
+  .door small,.low,.head,.bar{transform:translateZ(2px)}.door small{display:block;text-wrap:pretty;margin-top:8px;font:500 16px/1.45 var(--text);letter-spacing:-.03em;color:var(--sub)}.last{position:absolute;left:0;top:-14px;transform:translateZ(2px);padding:1px 9px;border-radius:4px;background:var(--ink);color:#fff;font-size:16px;font-weight:700}
+  .door:active .sign{transform:translateZ(2px) scale(.96);transition-duration:var(--t),.08s}
+  /* 들여다보기 — 마우스를 올리거나, 손가락으로 누르거나, 초점이 가면 문이 열리고 들어갈 방이 그대로 보인다 */
+  .peek .leaf{transform:rotateY(48deg);translate:0 0 0;transition:transform var(--t2) var(--settle)}.peek.r .leaf{transform:rotateY(-48deg)}.peek .glow{opacity:0;transform:translateZ(calc(var(--w)*-1.15)) scale(1.5);transition-delay:0s}      /* 빛 판을 문짝이 닿지 않는 데로 물린다 — 가까이 두면 문짝이 그 뒤로 숨어 글자가 잘린다 */
+  .leaf::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 45%,var(--leak));opacity:0;transition:opacity var(--t2)}.r .leaf::after{transform:scaleX(-1)}.peek .leaf::after{opacity:.2}.leak.lit{transition:opacity var(--t2)}.peek .leak.lit{opacity:.85}
+  /* 들여다보는 방은 문마다 제 창(.win)을 갖는다 — 창은 그 문의 구멍만큼만 뚫려 있고 눈도 따로다. 한 공간에 같이 세우면 닫히는 문의 방이 여는 문 안에 겹쳐 보인다 */
+  .win{position:absolute;left:0;width:100%;height:100dvh;overflow:hidden;perspective:var(--P);pointer-events:none}
+  .far{position:absolute;left:0;top:0;width:100%;transform-style:preserve-3d;pointer-events:none}.far .scr{position:absolute;inset:0 0 auto}.far .scr{pointer-events:none}.look :is(.bar,.head,.sign,small,.low,.gate,.leaf,.glow){opacity:0}      /* 문틈으로 다음 화면의 글과 문이 조각나 보이지 않게 — 들어가면서 켜진다 */
+  @media(hover:hover) and (pointer:fine){.scr:not(.night) .door:hover .sign{background:var(--leaf)}.door:hover .sign::after{transform:translateX(4px)}}
+  .door:focus-visible{outline-offset:6px}
+  .o,.run{position:absolute}.o,.run,.fr *{pointer-events:none}      /* 빛과 문틀 그림은 옆 문까지 넓다 — 옆 문의 누름을 가로채지 않게 */
+  .o{height:auto}.run{transform-origin:50% 0}
+  .kinds{display:none}.low{display:flex;justify-content:center;gap:0 26px;flex-wrap:wrap;padding:4px var(--pad) max(12px,env(safe-area-inset-bottom))}
+  @media(max-width:350px){.leaf .m{padding:7px 5px 8px 7px;letter-spacing:-.045em}.sign{padding-inline:10px}.sign::after{width:22px;height:16px;right:8px}}
+  @media(max-height:700px) and (max-width:699px){.head .sub{font-size:16px;line-height:1.45}.pair{--pt:14px;padding-bottom:10px}.low{padding:0 var(--pad) 4px}.sign{min-height:64px;padding-block:7px 8px;margin-top:10px}.at-voice .pair{--used:350px!important}.at-who .pair{--used:335px!important}.at-voice .head .sub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}   /* 목소리 방식의 머리글은 문 아래 설명과 같은 말이라 낮은 화면에서는 낭독에만 남긴다 */
+  @media(min-width:700px){.pair{gap:110px}.head,.bar{max-width:900px;width:100%;margin-inline:auto}h1 br{display:none}}
+  @media(min-width:900px){.leaf{padding-inline:calc(var(--w)*.145) calc(var(--w)*.1)}.r .leaf{padding-inline:calc(var(--w)*.1) calc(var(--w)*.145)}.leaf .m-no{padding-left:3px}.pair{--w:min(226px,(100svh - 290px)/2.29);gap:52px}.head,.bar{max-width:1080px}.scr.list .bar,.scr.list .head{max-width:1080px}.door{width:calc(var(--w)*1.13 + 256px);display:grid;grid-template-columns:calc(var(--w)*1.13) 1fr;column-gap:24px;grid-template-rows:auto 1fr;align-content:start}.fr{grid-row:1/3}.sign{margin:calc(var(--w)*.72) 0 0}.door small{grid-column:2;align-self:start}.kinds{display:block;margin-top:10px}.last{left:auto;right:0;top:calc(var(--w)*.72 - 40px)}}
+}

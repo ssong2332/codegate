@@ -26,16 +26,10 @@ export default function LogoutButton({ className = "" }: { className?: string })
   };
 
   return (
-    <div className={`flex flex-wrap items-center justify-center gap-x-2 px-5 text-[15px] text-ink-sub ${className}`}>
-      {user.email && <span className="truncate">{user.email}</span>}
-      <button
-        type="button"
-        onClick={handleLogout}
-        disabled={busy}
-        className="inline-flex min-h-[44px] items-center px-1 font-semibold text-ink underline-offset-2 hover:underline disabled:opacity-50"
-      >
-        {busy ? "로그아웃 중…" : "로그아웃"}
-      </button>
-    </div>
+    <button type="button" onClick={handleLogout} disabled={busy} className={`txt ${className}`}>
+      {busy ? "로그아웃 중…" : "로그아웃"}
+      {/* 어느 계정인지는 낭독에만 둔다(UX D-178) */}
+      {user.email && <span className="sr-only"> {user.email}</span>}
+    </button>
   );
 }

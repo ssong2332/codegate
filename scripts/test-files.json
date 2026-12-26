@@ -1,5 +1,6 @@
 [
   "src/lib/history/mapHistoryItems.test.ts",
+  "src/lib/history/recentDrills.test.ts",
   "src/lib/voiceEngine/voiceEngine.test.ts",
   "src/lib/age/resolveAgeGateDecision.test.ts",
   "src/lib/realtime/pcm.test.ts",
@@ -22,6 +23,7 @@
   "src/lib/replay/notSpokenOpening.test.ts",
   "src/lib/replay/replayCaller.test.ts",
   "src/lib/rewind/buildRewindContext.test.ts",
+  "src/lib/rewind/rewindCopy.test.ts",
   "src/lib/rewind/rewindEntry.test.ts",
   "src/lib/challenge/mapChallengeItems.test.ts",
   "src/lib/challenge/customization.test.ts",

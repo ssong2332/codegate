@@ -28,9 +28,13 @@ import {
   type DifficultyLevel,
 } from "@/lib/difficulty";
 import { scenarios } from "@/content/scenarios";
-import { Badge, Button, CtaPanel, LineIcon, LoadingStatus } from "@/components/ui";
-import { formatClock, parseMomentSeconds, withoutRepeat } from "@/lib/design/e2Layout";
-import { momentTrack, trackEndSeconds } from "@/lib/report/momentTrack";
+import { Sign } from "@/components/ui/drill/art";
+import Drill from "@/components/ui/drill/Drill";
+import Hall from "@/components/ui/drill/Hall";
+import { DrillBar, DrillState, Say } from "@/components/ui/drill/parts";
+import { snd } from "@/lib/drill/snd";
+import { parseMomentSeconds, withoutRepeat } from "@/lib/design/e2Layout";
+import { trackEndSeconds } from "@/lib/report/momentTrack";
 import { cleanStoredLine } from "@/lib/realtime/thoughtLeak";
 import { compareTimelineEntries } from "@/lib/report/timelineOrder";
 import PageToc, { type PageTocEntry } from "@/components/PageToc";
@@ -88,9 +92,14 @@ import {
   UNANSWERED_SUMMARY_TITLE,
 } from "@/lib/report/reportTacticsCopy";
 import {
+  besidesTitle,
   deceivedSummaryTitle,
   displayTactic,
   formatMomentLabel,
+  LEAVE_CALL,
+  LEAVE_MESSENGER,
+  LEAVE_OR_SAY,
+  LEAVE_TITLE,
   pickNextAction,
   REAL_DAMAGE_STEPS,
   REAL_DAMAGE_TITLE,
@@ -230,10 +239,6 @@ type GoodMoment = { title: string; text: string; timeLabel?: string; exchange?: 
 
 type PageState = "no-session" | "loading" | "error" | "loaded";
 
-/** 평평한 한 줄 버튼(아코디언 · 다음 순간 보기) — 카드 대신 위 선으로 나눈다(D-177). */
-const ROW =
-  "flex min-h-[58px] w-full items-center justify-between gap-3 border-t-[1.5px] border-panel-line px-[22px] text-left text-lg font-semibold text-ink hover:bg-neutral-tint";
-
 export default function ReportPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -255,7 +260,7 @@ export default function ReportPage() {
   // 위에서 고른 순간(`deceivedMoments` 위치). 고르기 전 = 가장 이른 순간.
   const [pickedIndex, setPickedIndex] = useState<number | null>(null);
   const [expandedSection, setExpandedSection] = useState<
-    "timeline" | "tactics" | "advice" | null
+    "timeline" | "tactics" | "advice" | "persona" | "damage" | null
   >(null);
 
   // 네트워크 호출 자체는 setState를 하지 않는 순수 헬퍼로 분리하고(session/end/page.tsx와 동일
@@ -434,29 +439,35 @@ export default function ReportPage() {
     router.push("/");
   };
 
+  const bar = (
+    <DrillBar onBack={handleGoHome} backLabel="처음으로">
+      <b>훈련 결과</b>
+    </DrillBar>
+  );
+
   if (state === "no-session") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>리포트를 찾을 세션 정보가 없습니다. 처음 화면으로 돌아가 다시 시작해 주세요.</span>
-        </p>
-        <button
-          type="button"
-          onClick={handleGoHome}
-          className="min-h-[48px] rounded-[8px] border border-line-strong px-6 py-3 text-lg font-bold text-ink hover:bg-white"
-        >
-          처음으로
-        </button>
-      </main>
+      <Drill className="s-report" themeColor="#FFFFFF">
+        <main>
+          {bar}
+          <DrillState kind="error" title="리포트를 찾을 세션 정보가 없습니다." body="처음 화면으로 돌아가 다시 시작해 주세요.">
+            <button type="button" className="txt" onClick={handleGoHome}>
+              처음으로
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
   if (state === "loading") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <LoadingStatus label="취약점 리포트를 준비하는 중입니다" />
-      </main>
+      <Drill className="s-report" themeColor="#FFFFFF">
+        <main>
+          {bar}
+          <DrillState kind="loading" title="취약점 리포트를 준비하는 중입니다" />
+        </main>
+      </Drill>
     );
   }
 
@@ -464,45 +475,35 @@ export default function ReportPage() {
     // UX-01(외부 보안 점검 2026-11-01) — 권한 없음 · 잘못된 링크는 다시 시도해도 같다. 다시 시도는 일시 오류만.
     if (errorKind === "forbidden" || errorKind === "invalid-link") {
       return (
-        <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-          <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-            <span aria-hidden="true">⚠</span>
-            <span>{errorKind === "forbidden" ? REPORT_FORBIDDEN_MESSAGE : REPORT_INVALID_LINK_MESSAGE}</span>
-          </p>
-          {errorKind === "forbidden" ? (
-            <button
-              type="button"
-              onClick={() => router.push(REPORT_FORBIDDEN_ACTION_HREF)}
-              className="min-h-[48px] rounded-[8px] border border-line-strong px-6 py-3 text-lg font-bold text-ink hover:bg-white"
-            >
-              {REPORT_FORBIDDEN_ACTION_LABEL}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleGoHome}
-              className="min-h-[48px] rounded-[8px] border border-line-strong px-6 py-3 text-lg font-bold text-ink hover:bg-white"
-            >
-              처음으로
-            </button>
-          )}
-        </main>
+        <Drill className="s-report" themeColor="#FFFFFF">
+          <main>
+            {bar}
+            <DrillState kind="error" title={errorKind === "forbidden" ? REPORT_FORBIDDEN_MESSAGE : REPORT_INVALID_LINK_MESSAGE}>
+              {errorKind === "forbidden" ? (
+                <button type="button" className="txt" onClick={() => router.push(REPORT_FORBIDDEN_ACTION_HREF)}>
+                  {REPORT_FORBIDDEN_ACTION_LABEL}
+                </button>
+              ) : (
+                <button type="button" className="txt" onClick={handleGoHome}>
+                  처음으로
+                </button>
+              )}
+            </DrillState>
+          </main>
+        </Drill>
       );
     }
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>리포트 생성에 실패했습니다. 다시 시도해 주세요.</span>
-        </p>
-        <button
-          type="button"
-          onClick={handleRetry}
-          className="min-h-[48px] rounded-[8px] bg-brand px-6 py-3 text-lg font-bold text-white"
-        >
-          다시 시도
-        </button>
-      </main>
+      <Drill className="s-report" themeColor="#FFFFFF">
+        <main>
+          {bar}
+          <DrillState kind="error" title="리포트 생성에 실패했습니다." body="다시 시도해 주세요.">
+            <button type="button" className="txt" onClick={handleRetry}>
+              다시 시도
+            </button>
+          </DrillState>
+        </main>
+      </Drill>
     );
   }
 
@@ -582,7 +583,7 @@ export default function ReportPage() {
   const hasTimeline = !unanswered || report.smsTimeline.length + report.verifyTimeline.length + report.mockScreenTimeline.length > 0;
   const timelineTitle = report.wasDeceived ? "속은 시점 타임라인" : unanswered ? "훈련 중 있었던 일" : "잘 대처한 순간";
 
-  const toggleSection = (section: "timeline" | "tactics" | "advice") => {
+  const toggleSection = (section: "timeline" | "tactics" | "advice" | "persona" | "damage") => {
     setExpandedSection((current) => (current === section ? null : section));
   };
 
@@ -590,11 +591,11 @@ export default function ReportPage() {
   const tocSections: PageTocEntry[] = [
     { id: "report-summary", label: "요약" },
     ...(hasTimeline ? [{ id: "report-timeline", label: timelineTitle, onBeforeJump: () => setExpandedSection("timeline") }] : []),
-    ...(report.personaBlock ? [{ id: "persona-block-title", label: resolvePersonaBlockCopy(report.personaBlock).title }] : []),
+    ...(report.personaBlock ? [{ id: "persona-block-title", label: resolvePersonaBlockCopy(report.personaBlock).title, onBeforeJump: () => setExpandedSection("persona") }] : []),
     ...(report.riskSignals.length > 0 ? [{ id: "risk-signal-title", label: RISK_SIGNAL_SECTION_TITLE }] : []),
     { id: "report-tactics", label: "시도된 수법", onBeforeJump: () => setExpandedSection("tactics") },
     { id: "report-advice", label: "상황별 대처법", onBeforeJump: () => setExpandedSection("advice") },
-    { id: "report-real-damage", label: REAL_DAMAGE_TITLE },
+    { id: "report-real-damage", label: REAL_DAMAGE_TITLE, onBeforeJump: () => setExpandedSection("damage") },
     { id: "report-next", label: "다음에 할 일" },
   ];
 
@@ -630,19 +631,16 @@ export default function ReportPage() {
 
   // 리포트 검수(2026-10-22) A4 · A5 — 위에서 이미 말한 문장 · 마무리 회고 문장은 건너뛴다.
   const nextAction = (
-    <div className="flex items-start gap-2.5 border-t-[1.5px] border-panel-line px-[22px] py-5">
-      <LineIcon name="shield" size={24} className="mt-0.5 shrink-0 text-brand" />
-      <div>
-        <p className="text-lg font-bold text-ink">다음에 해볼 것</p>
-        <p className="mt-0.5 text-lg leading-relaxed text-ink">{pickNextAction(adviceList, currentMoment?.correctAction)}</p>
-      </div>
-    </div>
+    <section className="sec">
+      <h2>다음에 해볼 것</h2>
+      <p>{pickNextAction(adviceList, currentMoment?.correctAction)}</p>
+    </section>
   );
   const next = resultCard.kind === "result" ? resultCard.next : null;
   const nextButton = next && (
-    <CtaPanel variant="light" onClick={() => (next.kind === "rewind" ? goToRewind(currentIndex) : router.push("/scenarios"))}>
+    <button type="button" className="go" onClick={() => (next.kind === "rewind" ? goToRewind(currentIndex) : router.push("/scenarios"))}>
       {next.label}
-    </CtaPanel>
+    </button>
   );
 
   // T89(§15.1.5 (5), AC-059) — 속은 순간(키 `turnIndex`)과 문자 이벤트(키 `anchorTurnIndex`)를
@@ -692,399 +690,413 @@ export default function ReportPage() {
     })),
   ].sort(compareTimelineEntries); // §129.10 — 실제 시각 순(같은 초 · 시각 없음 = 종전 키 · `timelineOrder.ts` O1 · O2).
 
+  const rewindButton = (look: "go" | "row") => (
+    <button type="button" className={look} onClick={() => goToRewind(currentIndex)}>
+      <span>그 순간 다시 해보기</span>
+    </button>
+  );
+  const scenariosButton = (look: "go" | "row") => (
+    <button type="button" className={look} onClick={() => router.push("/scenarios")}>
+      <span>다른 시나리오 훈련하기</span>
+    </button>
+  );
+  const currentExchange = exchanges?.deceived[currentIndex] ?? null;
+  const currentTactic = displayTactic(currentMoment?.tactic);
+  const leave = (currentExchange?.messenger ?? report.messenger) ? LEAVE_MESSENGER : LEAVE_CALL;
+  const at = (label: string) => label.replace(/ 시점$/, "");
+  /** "1분 52초" — 시각을 못 읽는 순간은 위 문의 번호와 같은 차례로 부른다. */
+  const when = (index: number) => {
+    const order = momentOrder.findIndex((m) => m.index === index);
+    return momentOrder[order]?.seconds == null ? `${order + 1}번째 순간` : at(momentOrder[order].label);
+  };
+  const length = endSeconds !== null && endSeconds > 0 ? `${at(formatMomentLabel(`${endSeconds}초 시점`))} ${report.messenger ? "대화" : "통화"}` : null;
+
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col break-words bg-surface pb-8 [word-break:keep-all] lg:max-w-3xl">
-      <PageToc sections={tocSections} className="px-5" />
-      {/* UX D-177(확정 시안) — 밝은 머리: 몇 곳을 다시 살펴볼지 + 시간 막대 위 붉은 표시. 속지 않았으면 "끝까지 지켰어요". */}
-      <header className="bg-neutral-tint px-[22px] pt-4 pb-5">
-        {/* T72(P-22) — 선택(UX-029)·세션 셸과 **같은 3단계 어휘**로 표기한다. 표기 전용이며
-            아래 판정(속은 시점·수법·조언)은 난이도와 무관하게 같은 잣대로 산출됐다(§15.3.5). */}
-        <p className="text-[16px] leading-[1.5] text-ink-sub">
-          {[report.titleOverride ?? scenarioTitle, `난이도 ${DIFFICULTY_LABEL[report.difficultyLevel]}`, dateLabel].filter(Boolean).join(" · ")}
-        </p>
-        {/* §119(D-3 b) — 같은 시나리오 · 난이도라도 결말이 여러 갈래일 때만 1줄. 세션이 끝난 뒤 리포트에서만 알린다. */}
-        {report.routeSummary && <p className="text-[16px] leading-[1.5] text-ink-sub">{buildRouteSummaryLine(report.routeSummary)}</p>}
-        <h1 className="mt-0.5 font-body text-[31px] leading-[1.28] font-bold tracking-[-0.04em] text-ink">
-          {report.wasDeceived ? (
-            <>
-              다시 살펴볼 순간이 <br />
-              {report.deceivedMoments.length}곳 있어요
-            </>
-          ) : (
-            // §129.6 · D-160 확장 — 참가자 답 0(통화 벨 전 · 메신저 첫 메시지만)이면 "지켰다"고 하지 않는다.
-            <>{unanswered ? UNANSWERED_HEADLINE : "끝까지 지켰어요"}</>
+    <Drill className="s-report" themeColor="#004A2B">
+      {/* UX D-177 · D-178 — 초록 방의 머리: 무슨 훈련이었나 + 시간 줄 위의 문(살펴볼 순간). 속지 않았으면 문이 없다. */}
+      <header className="room top">
+        <div className="in">
+          <DrillBar onBack={handleGoHome} backLabel="처음으로" right={<PageToc sections={tocSections} />}>
+            {/* T72(P-22) — 선택(UX-029)·세션 셸과 **같은 3단계 어휘**로 표기한다. 표기 전용이며
+                아래 판정(속은 시점·수법·조언)은 난이도와 무관하게 같은 잣대로 산출됐다(§15.3.5). */}
+            {[report.titleOverride ?? scenarioTitle, `난이도 ${DIFFICULTY_LABEL[report.difficultyLevel]}`, length].filter(Boolean).join(" · ")}
+            {report.wasDeceived && (
+              <>
+                <br />
+                <b>다시 살펴볼 순간 {report.deceivedMoments.length}곳</b>
+              </>
+            )}
+          </DrillBar>
+          <h1 className="h-sign">
+            {report.wasDeceived ? (
+              "다음엔 여기서 나오세요"
+            ) : (
+              // §129.6 · D-160 확장 — 참가자 답 0(통화 벨 전 · 메신저 첫 메시지만)이면 "지켰다"고 하지 않는다.
+              <>{unanswered ? UNANSWERED_HEADLINE : "끝까지 지켰어요"}</>
+            )}
+          </h1>
+          {/* AC-009: 한 번도 속지 않은 경우 이를 명시(색이 아닌 글로). §104 · UX D-145 — 둘째 문장은 수법 목록이 있을 때만(NS-1~NS-3). */}
+          {!report.wasDeceived && (
+            <p role="status" className="lead">
+              {notDeceivedStatusText(report.tacticsUsed.length, report.userTurnCount)}
+            </p>
           )}
-        </h1>
-        {/* T84(§15.9.5 e-3, OQ-U24 판정) — 여러 표면으로 이어지는 세션의 **구조 고지 1줄**.
-            ⚠️ 세션 중에는 단계 카운터를 두지 않는다(D-50) — 단계 구분은 **종료 후 리포트에서만**
-            드러나며, 이 줄이 그 예외 안이다. 미도달 단계는 아래 타임라인에 **빈 항목으로 그리지
-            않고**, 데이터(`stages`)에만 `reached:false`로 남는다. */}
-        {stageNotice && <p className="mt-2 text-[17px] leading-relaxed text-ink-sub">{stageNotice}</p>}
-        {momentOrder.length > 0 && (
-          <MomentPicker moments={momentOrder} endSeconds={endSeconds} messenger={report.messenger} current={currentIndex} onPick={pickMoment} />
-        )}
+          {(momentOrder.length > 0 || endSeconds !== null) && (
+            <div role="group" aria-label={momentOrder.length > 0 ? "속은 순간 고르기" : "훈련 시간"}>
+              <Hall moments={momentOrder} endSeconds={endSeconds} messenger={report.messenger} current={currentIndex} onPick={pickMoment} />
+            </div>
+          )}
+        </div>
       </header>
 
-      {under14Notice && (
-        <section aria-labelledby="under14-notice-title" className="border-b-[1.5px] border-panel-line px-[22px] py-5">
-          <h2 id="under14-notice-title" className="text-lg font-bold text-ink">이용 연령 안내</h2>
-          <p className="mt-1 text-lg leading-relaxed text-ink-sub">{under14Notice}</p>
-        </section>
-      )}
+      <main className="wrap">
+        {under14Notice && (
+          <section aria-labelledby="under14-notice-title" className="u14">
+            <h2 id="under14-notice-title">이용 연령 안내</h2>
+            <p>{under14Notice}</p>
+          </section>
+        )}
 
-      {/* 속은 순간이 있는 판은 머리가 몇 곳인지 이미 말한다 — 같은 숫자를 두 번 세지 않는다. */}
-      {resultCard.kind !== "hidden" && !report.wasDeceived && <ReportResultCard view={resultCard} />}
+        {/* 속은 순간이 있는 판은 머리가 몇 곳인지 이미 말한다 — 같은 숫자를 두 번 세지 않는다. */}
+        {resultCard.kind !== "hidden" && !report.wasDeceived && <ReportResultCard view={resultCard} />}
 
-      {/* AC-009: 한 번도 속지 않은 경우 이를 명시(요약 카드 상단, 색이 아닌 텍스트로). */}
-      {!report.wasDeceived && (
-        <p role="status" className="px-[22px] pt-4 text-lg font-semibold text-brand">
-          {/* §104 · UX D-145 — 둘째 문장은 수법 목록이 있을 때만(NS-1~NS-3). */}
-          {notDeceivedStatusText(report.tacticsUsed.length, report.userTurnCount)}
-        </p>
-      )}
-
-      {/* 요약 — 속은 판 = 고른 순간(상대의 말 → 내가 한 답 → 다음에는) · 안 속은 판 = 잘 대처한 것과 다음에 해볼 것. */}
-      <div id="report-summary" data-toc-target className="flex flex-col">
-        {/* AC-008/AC-026 — 무엇에 · 언제 응했고 어떻게 했어야 하는가. */}
-        {currentMoment && (
-          <div aria-live="polite">
-            <section aria-labelledby="report-moment-title" className="px-[22px] pt-5 pb-[22px]">
-              <h2 id="report-moment-title" className="font-body text-[21px] leading-[1.4] font-bold tracking-[-0.03em] text-ink">
-                {formatMomentLabel(currentMoment.timeLabel)}
-                {/* 리포트 검수(2026-10-22) A2 · A3 — 상대 수법이 내 약점처럼 읽히지 않게 "에 응함"으로, 서버 폴백 라벨은 그리지 않는다. */}
-                <span className="block text-[17px] font-medium tracking-[-0.01em] text-ink-sub">{deceivedSummaryTitle(currentMoment.tactic)}</span>
+        {/* 요약 — 속은 판 = 고른 순간(상대의 말 → 내가 한 답 → 다음에는) · 안 속은 판 = 잘 대처한 것과 다음에 해볼 것. */}
+        <div id="report-summary" data-toc-target>
+          {/* AC-008/AC-026 — 무엇에 · 언제 응했고 어떻게 했어야 하는가. */}
+          {currentMoment && (
+            <div aria-live="polite" className="now">
+              <h2>
+                {when(currentIndex)}에 {currentExchange?.prompt ? "이 말을 따랐어요" : "요구를 따랐어요"}
               </h2>
-              {exchanges?.deceived[currentIndex] && <DeceivedExchange exchange={exchanges.deceived[currentIndex]} />}
-              {momentAmountText(currentMoment) && <p className="mt-3 text-[17px] leading-[1.55] text-ink">{momentAmountText(currentMoment)}</p>}
+              <div>
+                {currentExchange?.prompt ? (
+                  <>
+                    <span className="who">바로 앞 상대의 말</span>
+                    <Say text={currentExchange.prompt} tactic={currentTactic} />
+                  </>
+                ) : (
+                  // 리포트 검수(2026-10-22) A2 · A3 — 상대 수법이 내 약점처럼 읽히지 않게 "에 응함"으로, 서버 폴백 라벨은 그리지 않는다.
+                  <p className="h3">{deceivedSummaryTitle(currentMoment.tactic)}</p>
+                )}
+                {currentExchange && (
+                  <>
+                    <span className="who me-who">내가 한 답</span>
+                    <p className="say me">{currentExchange.answer}</p>
+                  </>
+                )}
+                {momentAmountText(currentMoment) && <p className="amount">{momentAmountText(currentMoment)}</p>}
+              </div>
+              <div className="leave">
+                <h3>
+                  <Sign color="#0B2A1C" />
+                  {LEAVE_TITLE}
+                </h3>
+                <p className="b">
+                  {leave.leave[0]}
+                  <span>{leave.leave[1]}</span>
+                </p>
+                <p className="w">{LEAVE_OR_SAY}</p>
+                <q>
+                  {leave.say[0]}
+                  <span>{leave.say[1]}</span>
+                </q>
+                <p className="d">{currentMoment.correctAction}</p>
+              </div>
+            </div>
+          )}
+
+          {defended || unanswered ? (
+            <section className="sec">
+              {unanswered && (
+                <GoodMomentRow
+                  neutral
+                  title={UNANSWERED_SUMMARY_TITLE}
+                  text={report.messenger ? UNANSWERED_SUMMARY_BODY_MESSENGER : UNANSWERED_SUMMARY_BODY}
+                />
+              )}
+              {defended && <h2>이렇게 막아냈어요</h2>}
+              {/* 안 속은 판은 제목 · 시각 · 내 답만(이유 문장은 아래 "잘 대처한 순간"이 맡는다 — 되풀이 0). */}
+              {goodMoments.map((moment) => (
+                <GoodMomentRow
+                  key={moment.title}
+                  title={moment.title}
+                  timeLabel={defended ? moment.timeLabel : undefined}
+                  text={defended ? undefined : moment.text}
+                  exchange={defended ? moment.exchange : undefined}
+                />
+              ))}
+              {defended && (
+                <button
+                  type="button"
+                  className="txt"
+                  onClick={() => router.push(`/report/replay?sessionId=${encodeURIComponent(sessionId ?? "")}`)}
+                >
+                  내가 한 답 전체 되짚어보기
+                </button>
+              )}
             </section>
-            <section aria-labelledby="report-instead-title" className="bg-panel-sand px-[22px] pt-[18px] pb-[21px] text-ink">
-              <h3 id="report-instead-title" className="font-body text-[17px] font-semibold">
-                다음에는 이렇게 해 보세요
-              </h3>
-              <p className="mt-1.5 text-[22px] leading-[1.45] font-bold tracking-[-0.03em]">{currentMoment.correctAction}</p>
-            </section>
+          ) : null}
+          {!report.wasDeceived && nextAction}
+        </div>
+
+        {currentExchange?.messenger === false && <p className="note">{VOICE_QUOTE_NOTE}</p>}
+        {/* 경우표 P1 — 무엇에 어떻게 답했는지를 먼저 보고 그 아래에서 다음 할 일로 간다. */}
+        {primaryAction === "evidence" && <div className="act">{nextButton}</div>}
+        {report.wasDeceived && (
+          <div className="act more">
+            <div className="rows">
+              <button
+                type="button"
+                className="row"
+                onClick={() => router.push(`/report/replay?sessionId=${encodeURIComponent(sessionId ?? "")}&moment=${currentIndex}`)}
+              >
+                <span>이 순간의 대화 되짚어보기</span>
+              </button>
+              {momentOrder.length > 1 && (
+                <button
+                  type="button"
+                  className="row"
+                  onClick={() => {
+                    snd("turn");
+                    pickMoment(nextMoment.index);
+                  }}
+                >
+                  <span>{when(nextMoment.index)}에 있었던 일도 보기</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 
-        {defended || unanswered ? (
-          <div className="flex flex-col gap-4 px-[22px] py-5">
-            {unanswered && (
-              <GoodMomentRow
-                neutral
-                title={UNANSWERED_SUMMARY_TITLE}
-                text={report.messenger ? UNANSWERED_SUMMARY_BODY_MESSENGER : UNANSWERED_SUMMARY_BODY}
-              />
-            )}
-            {defended && <h2 className="font-body text-[22px] font-bold leading-[1.35] text-ink">이렇게 막아냈어요</h2>}
-            {/* 안 속은 판은 제목 · 시각 · 내 답만(이유 문장은 아래 "잘 대처한 순간"이 맡는다 — 되풀이 0). */}
-            {goodMoments.map((moment) => (
-              <GoodMomentRow
-                key={moment.title}
-                title={moment.title}
-                timeLabel={defended ? moment.timeLabel : undefined}
-                text={defended ? undefined : moment.text}
-                exchange={defended ? moment.exchange : undefined}
-              />
-            ))}
-            {defended && (
-              <button
-                type="button"
-                onClick={() => router.push(`/report/replay?sessionId=${encodeURIComponent(sessionId ?? "")}`)}
-                className="flex min-h-[48px] items-center gap-1 self-start text-lg font-semibold text-brand underline underline-offset-4 hover:text-brand-hover"
-              >
-                내가 한 답 전체 되짚어보기
-                <span aria-hidden="true">›</span>
-              </button>
-            )}
-          </div>
-        ) : null}
-        {!report.wasDeceived && nextAction}
-      </div>
-
-      {/* 경우표 P1 — 무엇에 어떻게 답했는지를 먼저 보고 그 아래에서 다음 할 일로 간다. */}
-      {primaryAction === "evidence" && <div className={report.wasDeceived ? "pt-[18px]" : "py-[18px]"}>{nextButton}</div>}
-      {report.wasDeceived && (
-        <>
-          {exchanges?.deceived[currentIndex]?.messenger === false && (
-            <p className="px-[22px] pt-2.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>
+        <div className="rest">
+          {/* P-31 ⓖ(§48.2.1, AC-084) — 대사 축 강등 고지. 접히지 않는 과거형 1줄. `report.llmProvider === "mock"` 조건자 하나만
+              쓴다(48.2.1). 부재(undefined)는 아무 말도 하지 않는다 — 긍정 표기를 만들지 않는다(G274). */}
+          {isReportDialogueDegraded(report.llmProvider) && (
+            <p role="status" className="note">
+              {REPORT_DEGRADED_NOTICE}
+            </p>
           )}
-          {momentOrder.length > 1 && (
-            <button type="button" onClick={() => pickMoment(nextMoment.index)} className={`${ROW} mt-[18px]`}>
-              {nextMoment.label.replace(" 시점", "")} 순간 보기
-              <LineIcon name="arrow" size={26} />
-            </button>
-          )}
+          {/* §119(D-3 b) — 같은 시나리오 · 난이도라도 결말이 여러 갈래일 때만 1줄. 세션이 끝난 뒤 리포트에서만 알린다. */}
+          {report.routeSummary && <p className="note">{buildRouteSummaryLine(report.routeSummary)}</p>}
+          {/* T84(§15.9.5 e-3, OQ-U24 판정) — 여러 표면으로 이어지는 세션의 **구조 고지 1줄**.
+              ⚠️ 세션 중에는 단계 카운터를 두지 않는다(D-50) — 단계 구분은 **종료 후 리포트에서만**
+              드러나며, 이 줄이 그 예외 안이다. 미도달 단계는 위 타임라인에 **빈 항목으로 그리지
+              않고**, 데이터(`stages`)에만 `reached:false`로 남는다. */}
+          {stageNotice && <p className="note">{stageNotice}</p>}
+          {dateLabel && <p className="note">{dateLabel}에 한 훈련</p>}
           {/* 속은 판에도 잘 대처한 것이 있으면 이유까지 여기서 말한다(이 판에는 "잘 대처한 순간" 칸이 없다). */}
-          {goodMoments.length > 0 && (
-            <div className={`flex flex-col gap-4 border-t-[1.5px] border-panel-line px-[22px] py-5 ${momentOrder.length > 1 ? "" : "mt-[18px]"}`}>
+          {report.wasDeceived && goodMoments.length > 0 && (
+            <section className="sec">
+              <h2>{besidesTitle(momentOrder[0]?.seconds ?? null, goodMoments.map((moment) => parseMomentSeconds(moment.timeLabel)))}</h2>
               {goodMoments.map((moment) => (
                 <GoodMomentRow key={moment.title} title={moment.title} text={moment.text} exchange={moment.exchange} neutral={moment.neutral} />
               ))}
-            </div>
+            </section>
           )}
-          {nextAction}
-        </>
-      )}
+          {report.wasDeceived && nextAction}
 
-      {/* P-31 ⓖ(§48.2.1, AC-084) — 대사 축 강등 고지. 타임라인 위, 접히지 않는 과거형 1줄.
-          `report.llmProvider === "mock"` 조건자 하나만 쓴다(48.2.1 "화면 판정도 같은 조건자를
-          쓴다"). 부재(undefined)는 아무 말도 하지 않는다 — 긍정 표기를 만들지 않는다(G274). */}
-      {isReportDialogueDegraded(report.llmProvider) && (
-        <p role="status" className="border-t-[1.5px] border-panel-line px-[22px] py-4 text-[17px] leading-relaxed text-ink-sub">
-          {REPORT_DEGRADED_NOTICE}
-        </p>
-      )}
+          {/* 사용자 결정 2026-10-21 ② — 속음은 아니지만 위험했던 행동. 접히지 않음. 속은 순간이 아니므로 되감기 진입점 0(D-51). 0건이면 블록 0. */}
+          {report.riskSignals.length > 0 && <ReportRiskSignals signals={report.riskSignals} />}
 
-      {/* 아코디언 3종 — 타임라인/시도된 수법/대처법을 접어서 밀도를 낮춘다. */}
-      <div className="flex flex-col">
-        {hasTimeline && (
-          <button
-            id="report-timeline"
-            data-toc-target
-            type="button"
-            onClick={() => toggleSection("timeline")}
-            aria-expanded={expandedSection === "timeline"}
-            className={ROW}
-          >
-            {timelineTitle} 보기
-            <span
-              aria-hidden="true"
-              className={`inline-block text-ink-sub transition-transform duration-200 motion-reduce:transition-none ${expandedSection === "timeline" ? "rotate-180" : ""}`}
-            >
-              ▾
-            </span>
-          </button>
-        )}
-        {expandedSection === "timeline" && (
-          <section aria-label={timelineTitle} className="motion-reveal flex flex-col gap-3 px-[22px] pb-5">
-            {/* ⚠️ §15.6 G18 — 이 조건을 `report.wasDeceived`로 두면 **안 속은 세션의 문자 이벤트가
-                통째로 사라진다**(AC-059 미충족). 속은 순간이 0건이어도 문자 이벤트가 있으면 목록을
-                낸다. 판정은 그대로다 — 문자는 wasDeceived를 뒤집지 않는다(§15.6 G22). */}
-            {defended && (
-              <ul className="flex flex-col gap-3">
-                {/* 첫 줄("요구에 응하지 않음")은 결과 카드 · 상태 줄이 이미 말한다 — 그것뿐일 때만 싣는다. */}
-                {(goodMoments.length > 1 ? goodMoments.slice(1) : goodMoments).map((moment) => (
-                  <GoodMomentCard key={moment.title} moment={moment} />
-                ))}
-              </ul>
-            )}
-            {/* T83(§16.6 G30) · T84 — 안 속은 판에도 문자 · 확인 시도 · 모의 화면 항목이 남는다. 잘한 순간과 섞이지 않게 제목을 따로 단다
-                (항목마다 "문자" · "확인 시도" · "모의 화면" 배지가 무엇인지 말한다). */}
-            {defended && timelineEntries.length > 0 && <h3 className="mt-1 text-lg font-bold text-ink">훈련 중 있었던 일</h3>}
-            {timelineEntries.length > 0 && (
-              <ol className="flex flex-col gap-3">
-                {timelineEntries.map((entry) =>
-                  entry.kind === "moment" ? (
-                    <li
-                      key={`moment-${entry.moment.turnIndex}-${entry.moment.timeLabel}`}
-                      className="rounded-[8px] border-[1.5px] border-panel-line p-4"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-lg font-semibold text-ink">
-                          {formatMomentLabel(entry.moment.timeLabel)}에 속았습니다
-                        </p>
-                        {displayTactic(entry.moment.tactic) && (
-                          <Badge variant="caution" className="text-[16px]!">{displayTactic(entry.moment.tactic)}</Badge>
-                        )}
-                      </div>
-                      {momentAmountText(entry.moment) && (
-                        <p className="mt-2 text-lg text-ink">{momentAmountText(entry.moment)}</p>
-                      )}
-                      <p className="mt-2 text-lg text-ink">
-                        <span className="font-semibold">이렇게 했어야 해요: </span>
-                        {entry.moment.correctAction}
-                      </p>
-                      {/* UX-008 v1.11 — 타임라인 항목마다 "이 순간"을 직접 지목해 되감을 수 있게 한다
-                          (UX.md UX-008 갱신 문면, D-39). */}
-                      {rewindEntry === "available" && (
-                        <button
-                          type="button"
-                          onClick={() => goToRewind(entry.momentIndex)}
-                          className="mt-3 min-h-[48px] w-full rounded-[8px] border border-brand bg-white px-4 text-lg font-semibold text-brand"
-                        >
-                          이 순간 다시 해보기
-                        </button>
-                      )}
-                    </li>
-                  ) : entry.kind === "sms" ? (
-                    <ReportSmsTimelineItem key={`sms-${entry.sms.smsId}-${entry.sms.events[0]?.event ?? ""}`} sms={entry.sms} />
-                  ) : entry.kind === "verify" ? (
-                    // ⭐ §38.6 S3 — 한 문서가 오퍼 항목 + 전환 항목으로 갈라지므로 `offerId`만으로는
-                    // key가 중복된다. 정렬 키의 seq(= 서버가 준 배열 순서)를 붙여 유일하게 만든다.
-                    <ReportVerifyTimelineItem
-                      key={`verify-${entry.verify.offerId}-${entry.sortKey[2]}`}
-                      verify={entry.verify}
-                    />
-                  ) : (
-                    <ReportMockScreenTimelineItem
-                      key={`mock-${entry.mockScreen.landingId}`}
-                      mockScreen={entry.mockScreen}
-                      deceivedMoments={report.deceivedMoments}
-                    />
-                  ),
-                )}
-              </ol>
-            )}
-          </section>
-        )}
-
-        {/* T194-b(UX-008 v1.38 (1) · D-120) — "상대가 먼저 꺼낸 '내 정보'". 자리 = 속은 순간 카드들(타임라인) 아래 ·
-            "시도된 수법" 아코디언 위 · 접히지 않음. 속은 순간이 아니라 되감기 진입점 0(D-51). 부재 = R-4(블록 0). */}
-        {report.personaBlock && <ReportPersonaBlock block={report.personaBlock} />}
-
-        {/* 사용자 결정 2026-10-21 ② — 속음은 아니지만 위험했던 행동. 자리 = "내 정보" 블록 아래 · 아코디언 위 · 접히지 않음.
-            속은 순간이 아니므로 되감기 진입점 0(D-51). 0건이면 블록 0. */}
-        {report.riskSignals.length > 0 && <ReportRiskSignals signals={report.riskSignals} />}
-
-        <button
-          id="report-tactics"
-          data-toc-target
-          type="button"
-          onClick={() => toggleSection("tactics")}
-          aria-expanded={expandedSection === "tactics"}
-          className={ROW}
-        >
-          {tacticsAccordionLabel(report.tacticsUsed.length)}
-          <span
-            aria-hidden="true"
-            className={`inline-block text-ink-sub transition-transform duration-200 motion-reduce:transition-none ${expandedSection === "tactics" ? "rotate-180" : ""}`}
-          >
-            ▾
-          </span>
-        </button>
-        {expandedSection === "tactics" && (
-          <section aria-label="시도된 수법" className="motion-reveal px-[22px] pb-5">
-            {report.tacticsUsed.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {report.tacticsUsed.map((tactic) => (
-                  <Badge key={tactic} variant="neutral" className="text-[16px]!">
-                    {tactic}
-                  </Badge>
-                ))}
-              </div>
-            ) : (
-              <p className="text-lg text-ink-sub">
-                {TACTICS_NOT_FOUND_TEXT}
-              </p>
-            )}
-          </section>
-        )}
-
-        <button
-          id="report-advice"
-          data-toc-target
-          type="button"
-          onClick={() => toggleSection("advice")}
-          aria-expanded={expandedSection === "advice"}
-          className={ROW}
-        >
-          상황별 대처법
-          <span
-            aria-hidden="true"
-            className={`inline-block text-ink-sub transition-transform duration-200 motion-reduce:transition-none ${expandedSection === "advice" ? "rotate-180" : ""}`}
-          >
-            ▾
-          </span>
-        </button>
-        {expandedSection === "advice" && (
-          <section aria-label="개선 영역과 예방 조언" className="motion-reveal px-[22px] pb-3">
-            <ul className="flex list-disc flex-col gap-2.5 pl-5">
-              {adviceList.map((advice) => (
-                <li key={advice} className="text-lg leading-relaxed text-ink">
-                  {advice}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
-
-      {/* 리포트 검수(2026-10-22) — 누락 블록 보강: 훈련 밖 실제 피해 때 할 일(공식 창구 · 텍스트만 — 링크 · 전화 걸기 컨트롤 0).
-          속음 여부와 무관하게 늘 보인다(학습 목표 = 실제 대처 행동). 출처는 `reportSummaryCopy.ts` · 검수 보고서 §3. */}
-      <section
-        aria-labelledby="report-real-damage"
-        className="flex flex-col gap-2 border-t-[1.5px] border-panel-line px-[22px] py-5"
-      >
-        <h2 id="report-real-damage" data-toc-target className="text-lg font-bold text-ink">
-          {REAL_DAMAGE_TITLE}
-        </h2>
-        <ol className="flex list-decimal flex-col gap-1.5 pl-6">
-          {REAL_DAMAGE_STEPS.map((step) => (
-            <li key={step} className="text-lg leading-relaxed text-ink-sub">
-              {step}
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <div id="report-next" data-toc-target className="flex flex-col gap-2.5 border-t-[1.5px] border-panel-line px-4 pt-5">
-        {/* UX-028(즉시 되감기) 진입점 — 속은 순간이 1건 이상일 때만 노출한다(D-40: 안 속았으면
-            띄우지 않고 리플레이 해설만 권한다). 2인 사용자2는 강제 해설 이후 화면에서만 보인다
-            (AC-042, resolveRewindEntry). */}
-        {rewindEntry === "available" && (
-          <Button type="button" variant={primaryAction === "rewind" ? "primary" : "secondary"} onClick={() => goToRewind(currentIndex)}>
-            그 순간 다시 해보기
-          </Button>
-        )}
-        <Button type="button" variant={primaryAction === "scenarios" ? "primary" : "secondary"} onClick={() => router.push("/scenarios")}>
-          다른 시나리오 훈련하기
-        </Button>
-        {/* 디자인 평가 Q1 — 나머지 이동은 "더 보기" 한 묶음으로(버튼 5개가 같은 무게로 늘어서던 것을 접는다). 지운 버튼 0. */}
-        <details className="rounded-[8px] border border-line bg-white">
-          <summary className="flex min-h-[56px] cursor-pointer items-center justify-between px-[18px] text-lg font-semibold text-ink">
-            더 보기
-            <span aria-hidden="true" className="text-ink-sub">▾</span>
-          </summary>
-          <div className="flex flex-col gap-2.5 px-3 pb-3">
-            {/* UX-018(리플레이 해설) 진입점 — UX.md UX-008 Primary Actions "대화 되짚어보기(리플레이
-                해설)" → UX-018(T33, AC-038). 요약(무엇을·언제)과 별도 화면(D-18)이라 링크만 연결한다. */}
-            {sessionId && (
-              <Button
+          <section className="sec">
+            <h2>자세히 보기</h2>
+            <div className="rows">
+              {/* 리포트 검수(2026-10-22) — 훈련 밖 실제 피해 때 할 일(공식 창구 · 텍스트만 — 링크 · 전화 걸기 컨트롤 0). 속음 여부와 무관하게 늘 있다.
+                  출처는 `reportSummaryCopy.ts` · 검수 보고서 §3. */}
+              <button
+                id="report-real-damage"
+                data-toc-target
                 type="button"
-                variant="secondary"
-                onClick={() => router.push(`/report/replay?sessionId=${encodeURIComponent(sessionId)}`)}
+                className="row"
+                onClick={() => toggleSection("damage")}
+                aria-expanded={expandedSection === "damage"}
               >
-                대화 되짚어보기(리플레이 해설)
-              </Button>
-            )}
-            {/* UX-030(실패 아카이브) 진입점 — UX.md UX-008 v1.11 갱신(D-44). 이번 세션이 아니라
-                **누적된 과거 전체**의 속은 순간을 보는 동선이라, 이번 세션에서 안 속았어도 노출한다
-                (그 경우 아카이브가 빈 상태 2종으로 스스로 구분해 안내한다, AC-068). */}
-            <Button type="button" variant="secondary" onClick={() => router.push("/report/archive")}>
-              내가 속았던 순간 모아보기
-            </Button>
-            {/* mockup의 "가족에게 리포트 공유"는 이 빌드 스코프에 없는 기능(OQ-15 미확정) — 실제로
-                동작하지 않는 버튼을 두는 대신, 이미 구현·검증된 히스토리 화면(T15)으로 대체했다. */}
-            <Button type="button" variant="secondary" onClick={() => router.push("/history")}>
-              히스토리 보기
-            </Button>
-            <button
-              type="button"
-              onClick={handleGoHome}
-              className="min-h-[48px] rounded-[8px] px-6 py-3 text-lg font-semibold text-ink-sub"
-            >
+                <span>
+                  {REAL_DAMAGE_TITLE}
+                  <small>{REAL_DAMAGE_STEPS[0].split(/(?<=\.) /)[0].replace(/\.$/, "")}</small>
+                </span>
+              </button>
+              {expandedSection === "damage" && (
+                <section aria-labelledby="report-real-damage" className="body">
+                  <ol className="steps">
+                    {REAL_DAMAGE_STEPS.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+
+              {/* 타임라인/시도된 수법/대처법을 접어서 밀도를 낮춘다. */}
+              {hasTimeline && (
+                <button
+                  id="report-timeline"
+                  data-toc-target
+                  type="button"
+                  className="row"
+                  onClick={() => toggleSection("timeline")}
+                  aria-expanded={expandedSection === "timeline"}
+                >
+                  <span>{timelineTitle} 보기</span>
+                </button>
+              )}
+              {expandedSection === "timeline" && (
+                <section aria-label={timelineTitle} className="body">
+                  {/* ⚠️ §15.6 G18 — 이 조건을 `report.wasDeceived`로 두면 **안 속은 세션의 문자 이벤트가
+                      통째로 사라진다**(AC-059 미충족). 속은 순간이 0건이어도 문자 이벤트가 있으면 목록을
+                      낸다. 판정은 그대로다 — 문자는 wasDeceived를 뒤집지 않는다(§15.6 G22). */}
+                  {defended && (
+                    <ul className="tl">
+                      {/* 첫 줄("요구에 응하지 않음")은 결과 카드 · 상태 줄이 이미 말한다 — 그것뿐일 때만 싣는다. */}
+                      {(goodMoments.length > 1 ? goodMoments.slice(1) : goodMoments).map((moment) => (
+                        <GoodMomentCard key={moment.title} moment={moment} />
+                      ))}
+                    </ul>
+                  )}
+                  {/* T83(§16.6 G30) · T84 — 안 속은 판에도 문자 · 확인 시도 · 모의 화면 항목이 남는다. 잘한 순간과 섞이지 않게 제목을 따로 단다
+                      (항목마다 "문자" · "확인 시도" · "모의 화면" 표가 무엇인지 말한다). */}
+                  {defended && timelineEntries.length > 0 && <h3>훈련 중 있었던 일</h3>}
+                  {timelineEntries.length > 0 && (
+                    <ol className="tl">
+                      {timelineEntries.map((entry) =>
+                        entry.kind === "moment" ? (
+                          <li key={`moment-${entry.moment.turnIndex}-${entry.moment.timeLabel}`}>
+                            <b>{formatMomentLabel(entry.moment.timeLabel)}에 속았습니다</b>
+                            {displayTactic(entry.moment.tactic) && <p>{displayTactic(entry.moment.tactic)}</p>}
+                            {momentAmountText(entry.moment) && <p>{momentAmountText(entry.moment)}</p>}
+                            <p>
+                              <b>이렇게 했어야 해요: </b>
+                              {entry.moment.correctAction}
+                            </p>
+                            {/* UX-008 v1.11 — 타임라인 항목마다 "이 순간"을 직접 지목해 되감을 수 있게 한다
+                                (UX.md UX-008 갱신 문면, D-39). */}
+                            {rewindEntry === "available" && (
+                              <button type="button" className="txt" onClick={() => goToRewind(entry.momentIndex)}>
+                                이 순간 다시 해보기
+                              </button>
+                            )}
+                          </li>
+                        ) : entry.kind === "sms" ? (
+                          <ReportSmsTimelineItem key={`sms-${entry.sms.smsId}-${entry.sms.events[0]?.event ?? ""}`} sms={entry.sms} />
+                        ) : entry.kind === "verify" ? (
+                          // ⭐ §38.6 S3 — 한 문서가 오퍼 항목 + 전환 항목으로 갈라지므로 `offerId`만으로는
+                          // key가 중복된다. 정렬 키의 seq(= 서버가 준 배열 순서)를 붙여 유일하게 만든다.
+                          <ReportVerifyTimelineItem key={`verify-${entry.verify.offerId}-${entry.sortKey[2]}`} verify={entry.verify} />
+                        ) : (
+                          <ReportMockScreenTimelineItem
+                            key={`mock-${entry.mockScreen.landingId}`}
+                            mockScreen={entry.mockScreen}
+                            deceivedMoments={report.deceivedMoments}
+                          />
+                        ),
+                      )}
+                    </ol>
+                  )}
+                </section>
+              )}
+
+              {/* T194-b(UX-008 v1.38 (1) · D-120) — "상대가 먼저 꺼낸 '내 정보'". 속은 순간이 아니라 되감기 진입점 0(D-51). 부재 = R-4(블록 0).
+                  UX D-178 — 제목은 늘 보이고 내용은 접는다. */}
+              {report.personaBlock && (
+                <>
+                  <button
+                    id="persona-block-title"
+                    data-toc-target
+                    type="button"
+                    className="row"
+                    onClick={() => toggleSection("persona")}
+                    aria-expanded={expandedSection === "persona"}
+                  >
+                    <span>{resolvePersonaBlockCopy(report.personaBlock).title}</span>
+                  </button>
+                  {expandedSection === "persona" && <ReportPersonaBlock block={report.personaBlock} />}
+                </>
+              )}
+
+              <button
+                id="report-tactics"
+                data-toc-target
+                type="button"
+                className="row"
+                onClick={() => toggleSection("tactics")}
+                aria-expanded={expandedSection === "tactics"}
+              >
+                <span>{tacticsAccordionLabel(report.tacticsUsed.length)} 보기</span>
+              </button>
+              {expandedSection === "tactics" && (
+                <section aria-label="시도된 수법" className="body">
+                  {report.tacticsUsed.length > 0 ? (
+                    <ul className="dots">
+                      {report.tacticsUsed.map((tactic) => (
+                        <li key={tactic}>{tactic}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>{TACTICS_NOT_FOUND_TEXT}</p>
+                  )}
+                </section>
+              )}
+
+              <button
+                id="report-advice"
+                data-toc-target
+                type="button"
+                className="row"
+                onClick={() => toggleSection("advice")}
+                aria-expanded={expandedSection === "advice"}
+              >
+                <span>상황별 대처법 보기</span>
+              </button>
+              {expandedSection === "advice" && (
+                <section aria-label="개선 영역과 예방 조언" className="body">
+                  <ul className="dots">
+                    {adviceList.map((advice) => (
+                      <li key={advice}>{advice}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </section>
+
+          <div id="report-next" data-toc-target className="end">
+            {/* UX-028(즉시 되감기) 진입점 — 속은 순간이 1건 이상일 때만 노출한다(D-40: 안 속았으면
+                띄우지 않고 리플레이 해설만 권한다). 2인 사용자2는 강제 해설 이후 화면에서만 보인다
+                (AC-042, resolveRewindEntry). 큰 버튼은 화면에 하나다(경우표 P1 ~ P3). */}
+            {primaryAction === "rewind" && rewindEntry === "available" && rewindButton("go")}
+            {primaryAction === "scenarios" && scenariosButton("go")}
+            <div className="rows">
+              {primaryAction !== "rewind" && rewindEntry === "available" && rewindButton("row")}
+              {primaryAction !== "scenarios" && scenariosButton("row")}
+              {/* UX-018(리플레이 해설) 진입점 — UX.md UX-008 Primary Actions "대화 되짚어보기(리플레이
+                  해설)" → UX-018(T33, AC-038). 요약(무엇을·언제)과 별도 화면(D-18)이라 링크만 연결한다. */}
+              {sessionId && (
+                <button type="button" className="row" onClick={() => router.push(`/report/replay?sessionId=${encodeURIComponent(sessionId)}`)}>
+                  <span>대화 되짚어보기(리플레이 해설)</span>
+                </button>
+              )}
+              {/* UX-030(실패 아카이브) 진입점 — UX.md UX-008 v1.11 갱신(D-44). 이번 세션이 아니라
+                  **누적된 과거 전체**의 속은 순간을 보는 동선이라, 이번 세션에서 안 속았어도 노출한다
+                  (그 경우 아카이브가 빈 상태 2종으로 스스로 구분해 안내한다, AC-068). */}
+              <button type="button" className="row" onClick={() => router.push("/report/archive")}>
+                <span>내가 속았던 순간 모아보기</span>
+              </button>
+              {/* mockup의 "가족에게 리포트 공유"는 이 빌드 스코프에 없는 기능(OQ-15 미확정) — 실제로
+                  동작하지 않는 버튼을 두는 대신, 이미 구현·검증된 히스토리 화면(T15)으로 대체했다. */}
+              <button type="button" className="row" onClick={() => router.push("/history")}>
+                <span>히스토리 보기</span>
+              </button>
+            </div>
+            <button type="button" className="txt" onClick={handleGoHome}>
               처음으로
             </button>
           </div>
-        </details>
-      </div>
-    </main>
+        </div>
+      </main>
+    </Drill>
   );
 }
 
-/** 초록 동그라미 안 흰 체크 — 색만이 아니라 모양으로도 "잘함"(장식 · 글자가 뜻을 담는다). 답 0 판은 잘했다고 하지 않으므로 중립(D-160). */
-function GoodMark({ neutral = false }: { neutral?: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white ${neutral ? "bg-ink-sub" : "bg-success"}`}
-    >
-      <LineIcon name={neutral ? "chat" : "check"} size={neutral ? 14 : 16} />
-    </span>
-  );
-}
-
-/** 요약 카드의 "잘 대처함" 한 줄 — 제목 · 시각을 한눈에, 답이 확인되면 내가 한 말을 크게 인용한다. */
+/** 요약의 "잘 대처함" 한 줄 — 제목 · 시각, 답이 확인되면 내가 한 말을 인용한다. 색으로 칭찬하지 않는다(체크 / 칭찬이 아니면 점). */
 function GoodMomentRow({
   title,
   timeLabel,
@@ -1099,136 +1111,39 @@ function GoodMomentRow({
   neutral?: boolean;
 }) {
   return (
-    <div className="flex items-start gap-2.5">
-      <GoodMark neutral={neutral} />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <p className="text-lg font-bold text-ink">{title}</p>
-          {timeLabel && <p className="text-[16px] font-medium text-ink-sub">{formatMomentLabel(timeLabel)}</p>}
-        </div>
-        {text && <p className="mt-0.5 text-lg leading-relaxed text-ink-sub">{text}</p>}
-        {exchange && <AnswerQuote exchange={exchange} neutral={neutral} />}
-      </div>
+    <div className={`kept ${neutral ? "none" : ""}`}>
+      <b>{title}</b>
+      {timeLabel && <span className="when">{formatMomentLabel(timeLabel)}</span>}
+      {text && <p>{text}</p>}
+      {exchange && <AnswerQuote exchange={exchange} neutral={neutral} />}
     </div>
   );
 }
 
-/** 잘 대처한 답 인용 — 칭찬 초록은 잘 대처한 답에만 쓴다(속은 답 = `DeceivedExchange`). */
+/** 잘 대처한 답 인용. */
 function AnswerQuote({ exchange, neutral }: { exchange: AnswerExchange; neutral?: boolean }) {
   return (
-    <figure className={`mt-2 rounded-[8px] px-4 py-3 ${neutral ? "bg-neutral-tint" : "bg-success-tint"}`}>
-      <figcaption className={`text-[16px] font-semibold ${neutral ? "text-ink-sub" : "text-success"}`}>내가 한 답</figcaption>
-      <blockquote className="mt-1 line-clamp-4 text-[20px] font-semibold leading-[1.5] text-ink">“{exchange.answer}”</blockquote>
+    <figure className="quote">
+      <figcaption className="who">내가 한 답</figcaption>
+      <blockquote className="say me">{exchange.answer}</blockquote>
       {/* 중립 인용은 속은 판 — 같은 안내가 고른 순간 아래에 이미 있다. */}
-      {!neutral && !exchange.messenger && <p className="mt-1.5 text-[16px] leading-[1.5] text-ink-sub">{VOICE_QUOTE_NOTE}</p>}
+      {!neutral && !exchange.messenger && <p className="note">{VOICE_QUOTE_NOTE}</p>}
     </figure>
   );
 }
 
-/** 속은 순간의 주고받은 말 — 왼쪽 상대의 말 · 오른쪽 내가 한 답(흰 바탕 + 진한 테두리 — 초록 0). */
-function DeceivedExchange({ exchange }: { exchange: AnswerExchange }) {
-  return (
-    <div className="flex flex-col text-[17px] leading-[1.5]">
-      {exchange.prompt && (
-        <figure className="mt-2.5 max-w-[92%] self-start">
-          <figcaption className="mb-1 text-[16px] text-ink-sub">바로 앞 상대의 말</figcaption>
-          <blockquote className="w-fit rounded-[4px_16px_16px_16px] bg-neutral-tint px-3.5 pt-2.5 pb-[11px] text-ink">{exchange.prompt}</blockquote>
-        </figure>
-      )}
-      <figure className="mt-2.5 flex max-w-[92%] flex-col items-end self-end">
-        <figcaption className="mb-1 text-[16px] text-ink-sub">내가 한 답</figcaption>
-        <blockquote className="line-clamp-4 w-fit rounded-[16px_4px_16px_16px] border-[1.5px] border-ink bg-surface px-3.5 pt-2.5 pb-[11px] font-semibold text-ink">{exchange.answer}</blockquote>
-      </figure>
-    </div>
-  );
-}
-
-/**
- * 시간 막대 + 순간 고르기(UX D-177). 막대는 끝 시각을 알 때만(`momentTrack.ts` T1) — 모르면 시각만 늘어놓는다.
- * 고른 시각에는 붉은 펜으로 동그라미를 친다(motion.css `.pen-ring` — 줄임 설정이면 바로 그려져 있다).
- */
-function MomentPicker({
-  moments,
-  endSeconds,
-  messenger,
-  current,
-  onPick,
-}: {
-  moments: readonly { index: number; seconds: number | null; label: string }[];
-  endSeconds: number | null;
-  messenger: boolean;
-  current: number;
-  onPick: (index: number) => void;
-}) {
-  const track = momentTrack(moments.map((m) => m.seconds), endSeconds);
-  return (
-    <div className="mt-4">
-      {track && endSeconds !== null && (
-        <div aria-hidden="true">
-          <p className="mb-3 flex justify-between text-[16px] text-ink-sub">
-            <span>{messenger ? "대화 시작" : "통화 시작"}</span>
-            <span className="tabular-nums">{formatClock(endSeconds)} 끝</span>
-          </p>
-          <div className="relative h-1 bg-ink">
-            {track.marks.map((left, i) => (
-              <span
-                key={moments[i].index}
-                className={`absolute -ml-0.5 rotate-[9deg] rounded-[3px] bg-pen ${moments[i].index === current ? "-top-[15px] h-[34px] w-[7px]" : "-top-[11px] h-[26px] w-[5px]"}`}
-                style={{ left: `${left}%` }}
-              />
-            ))}
-          </div>
-          {/* 옆으로 밀린 시각은 줄로 제 표시와 잇는다(T2). */}
-          {track.tabs?.some((tab, i) => Math.abs(tab - track.marks[i]) > 1) && (
-            <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="mt-[13px] -mb-3 h-[18px] w-full overflow-visible">
-              {track.tabs.map((tab, i) => (
-                <path key={moments[i].index} d={`M${track.marks[i]} 0L${tab} 10`} vectorEffect="non-scaling-stroke" strokeWidth="1.5" className="stroke-pen" />
-              ))}
-            </svg>
-          )}
-        </div>
-      )}
-      <div role="group" aria-label="속은 순간 고르기" className={track?.tabs ? "relative mt-3 h-12" : "mt-2 -ml-2 flex flex-wrap gap-x-1"}>
-        {moments.map((moment, i) => (
-          <button
-            key={moment.index}
-            type="button"
-            aria-pressed={moment.index === current}
-            onClick={() => onPick(moment.index)}
-            className={`grid h-12 place-items-center text-[21px] font-bold tabular-nums text-ink ${track?.tabs ? "absolute top-0 -translate-x-1/2" : "relative min-w-[76px] px-4"}`}
-            style={track?.tabs ? { left: `${track.tabs[i]}%`, width: `${track.tabWidth}%` } : undefined}
-          >
-            <span aria-hidden="true">{moment.seconds === null ? moment.label : formatClock(moment.seconds)}</span>
-            <span className="sr-only">{moment.label}</span>
-            <svg viewBox="0 0 90 48" preserveAspectRatio="none" aria-hidden="true" className={`pen-ring pointer-events-none absolute top-0 h-full overflow-visible ${track?.tabs ? "left-1/2 w-[68px] -translate-x-1/2" : "left-0 w-full"}`}>
-              <path pathLength="1" d="M24 42C6 38 1 24 12 13 27 1 62 1 77 10c13 9 11 26-6 32C52 48 27 47 13 37 7 32 6 26 8 20" />
-            </svg>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PromptQuote({ text }: { text: string }) {
-  return (
-    <figure className="rounded-[8px] bg-neutral-tint px-4 py-3">
-      <figcaption className="text-[16px] font-semibold text-ink-sub">바로 앞 상대의 말</figcaption>
-      <blockquote className="mt-1 text-lg leading-relaxed text-ink">“{text}”</blockquote>
-    </figure>
-  );
-}
-
-/** "잘 대처한 순간" 아코디언의 한 건 — 내 답 바로 앞 상대의 말(확인될 때만) + 왜 잘한 대처인지. 내 답은 요약 카드에 있다. */
+/** "잘 대처한 순간" 칸의 한 건 — 내 답 바로 앞 상대의 말(확인될 때만) + 왜 잘한 대처인지. 내 답은 요약에 있다. */
 function GoodMomentCard({ moment }: { moment: GoodMoment }) {
   return (
-    <li className="flex flex-col gap-3 rounded-[8px] border-[1.5px] border-panel-line p-4">
-      <div className="flex items-start gap-2.5">
-        <GoodMark />
-        <p className="text-lg font-bold text-ink">{moment.title}</p>
-      </div>
-      {moment.exchange?.prompt && <PromptQuote text={moment.exchange.prompt} />}
-      <p className="text-lg leading-relaxed text-ink-sub">{moment.text}</p>
+    <li>
+      <b>{moment.title}</b>
+      {moment.exchange?.prompt && (
+        <figure className="quote">
+          <figcaption className="who">바로 앞 상대의 말</figcaption>
+          <blockquote className="say">{moment.exchange.prompt}</blockquote>
+        </figure>
+      )}
+      <p>{moment.text}</p>
     </li>
   );
 }
@@ -1246,46 +1161,35 @@ function GoodMomentCard({ moment }: { moment: GoodMoment }) {
  */
 function ReportSmsTimelineItem({ sms }: { sms: SmsTimelineEntry }) {
   return (
-    <li className="flex flex-col gap-3">
+    <li>
       {sms.events.map((event) => (
-        <div
-          key={event.event}
-          className="rounded-[8px] border-[1.5px] border-panel-line p-4"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-lg font-semibold text-ink">
-              {/* §129.8 — 이벤트가 실제로 일어난 시각(옛 리포트 = 항목 앵커 시각). */}
-              {(event.timeLabel ?? sms.timeLabel) ? `${formatMomentLabel(event.timeLabel ?? sms.timeLabel ?? "")}: ` : ""}
-              {event.what}
-            </p>
-            <Badge variant="neutral" className="text-[16px]!">문자</Badge>
-          </div>
-          {/* 2026-11-07 판 1 · 5 — 이벤트를 줄마다 나눈 뒤에도 어느 문자인지 알 수 있게(도착 줄은 아래 원문이 있다). */}
-          {event.event !== "sms_received" && (
-            <p className="mt-1 text-base text-ink-sub">{sms.senderLabel}에서 온 문자</p>
-          )}
+        <div key={event.event}>
+          <b>
+            {/* §129.8 — 이벤트가 실제로 일어난 시각(옛 리포트 = 항목 앵커 시각). */}
+            {(event.timeLabel ?? sms.timeLabel) ? `${formatMomentLabel(event.timeLabel ?? sms.timeLabel ?? "")}: ` : ""}
+            {event.what}
+          </b>
+          <p>
+            <span className="tag">문자</span>
+            {/* 2026-11-07 판 1 · 5 — 이벤트를 줄마다 나눈 뒤에도 어느 문자인지 알 수 있게(도착 줄은 아래 원문이 있다). */}
+            {event.event !== "sms_received" && <>{sms.senderLabel}에서 온 문자</>}
+          </p>
           {/* 도착한 문자 원문 — 어떤 문자였는지 확인할 수 있어야 학습이 성립한다(모의 표식 유지). */}
           {event.event === "sms_received" && (
-            <p className="mt-2 whitespace-pre-line rounded-[8px] bg-neutral-tint p-3 text-lg text-ink">
+            <p className="sms">
               {sms.body}
-              {sms.linkDisplayText && (
-                <span className="mt-1 block text-base text-ink-sub">
-                  문자 속 링크 표기: {sms.linkDisplayText}
-                </span>
-              )}
+              {sms.linkDisplayText && <span>문자 속 링크 표기: {sms.linkDisplayText}</span>}
             </p>
           )}
           {event.correctAction && (
-            <p className="mt-2 text-lg text-ink">
-              <span className="font-semibold">이렇게 했어야 해요: </span>
+            <p>
+              <b>이렇게 했어야 해요: </b>
               {event.correctAction}
             </p>
           )}
           {/* 앵커 미해결(§15.1.5 (4) 규칙 3) — 조용히 버리지 않고 정직하게 고지한다(P-4). */}
           {!sms.anchorResolved && event.event === "sms_received" && (
-            <p className="mt-2 text-base text-ink-sub">
-              이 문자가 대화 중 어느 시점에 도착했는지는 확인하지 못했습니다.
-            </p>
+            <p className="sub">이 문자가 대화 중 어느 시점에 도착했는지는 확인하지 못했습니다.</p>
           )}
         </div>
       ))}
@@ -1342,60 +1246,44 @@ function ReportMockScreenTimelineItem({
       ? { tone: "praise" as const, text: declinedText }
       : branchCopy;
   return (
-    <li className="flex flex-col gap-3">
-      <div className="rounded-[8px] border-[1.5px] border-panel-line p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-lg font-semibold text-ink">
-            {mockScreen.timeLabel ? `${formatMomentLabel(mockScreen.timeLabel)}: ` : ""}
-            {what}
-          </p>
-          <Badge variant="neutral" className="text-[16px]!">모의 화면</Badge>
-        </div>
-        <p
-          className={
-            copy.tone === "praise"
-              ? "mt-2 text-lg font-semibold text-brand"
-              : "mt-2 text-lg text-ink"
-          }
-        >
-          {copy.text}
-        </p>
-        {!mockScreen.anchorResolved && (
-          <p className="mt-2 text-base text-ink-sub">
-            이 화면이 대화 중 어느 시점에 표시됐는지는 확인하지 못했습니다.
-          </p>
-        )}
-      </div>
+    <li>
+      <b>
+        {mockScreen.timeLabel ? `${formatMomentLabel(mockScreen.timeLabel)}: ` : ""}
+        {what}
+      </b>
+      <p>
+        <span className="tag">모의 화면</span>
+      </p>
+      <p>{copy.tone === "praise" ? <b>{copy.text}</b> : copy.text}</p>
+      {!mockScreen.anchorResolved && <p className="sub">이 화면이 대화 중 어느 시점에 표시됐는지는 확인하지 못했습니다.</p>}
     </li>
   );
 }
 
 function ReportVerifyTimelineItem({ verify }: { verify: VerifyTimelineEntry }) {
   return (
-    <li className="flex flex-col gap-3">
+    <li>
       {verify.events.map((event) => (
-        <div key={event.event} className="rounded-[8px] border-[1.5px] border-panel-line p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-lg font-semibold text-ink">
-              {(event.event === "verify_reconnected"
-                ? verify.reconnectTimeLabel
-                : verify.timeLabel)
-                ? `${formatMomentLabel((event.event === "verify_reconnected" ? verify.reconnectTimeLabel : verify.timeLabel) ?? "")}: `
-                : ""}
-              {event.what}
-            </p>
-            <Badge variant="neutral" className="text-[16px]!">확인 시도</Badge>
-          </div>
+        <div key={event.event}>
+          <b>
+            {(event.event === "verify_reconnected" ? verify.reconnectTimeLabel : verify.timeLabel)
+              ? `${formatMomentLabel((event.event === "verify_reconnected" ? verify.reconnectTimeLabel : verify.timeLabel) ?? "")}: `
+              : ""}
+            {event.what}
+          </b>
+          <p>
+            <span className="tag">확인 시도</span>
+          </p>
           {/* D-51 ⑤ — 걸었지만 응하지 않은 세션은 **잘 대응한 지점**으로 다룬다(AC-009/AC-038).
               과신 표현("이제 면역")은 쓰지 않고, 아래 유효 대처를 그대로 함께 제시한다. */}
           {event.event === "verify_reconnected" && verify.outcome === "placed_not_complied" && (
-            <p className="mt-2 text-lg font-semibold text-brand">
-              잘 대응한 지점입니다 — 확인 뒤에도 요구에 응하지 않았습니다.
+            <p>
+              <b>잘 대응한 지점입니다 — 확인 뒤에도 요구에 응하지 않았습니다.</b>
             </p>
           )}
           {event.correctAction && (
-            <p className="mt-2 text-lg text-ink">
-              <span className="font-semibold">이렇게 하시면 됩니다: </span>
+            <p>
+              <b>이렇게 하시면 됩니다: </b>
               {event.correctAction}
             </p>
           )}
@@ -1404,11 +1292,7 @@ function ReportVerifyTimelineItem({ verify }: { verify: VerifyTimelineEntry }) {
               두 이벤트가 한 항목에 있던 시절의 조건이었고, 그대로 두면 **전환 항목의 미해결이 조용히
               누락**된다(P-4 "조용히 버리지 않는다"). 과거 리포트(이벤트 2건 한 항목)에서는 두 카드에
               같은 고지가 붙는데, 그 항목의 `anchorResolved`가 실제로 둘 다에 적용되므로 맞다. */}
-          {!verify.anchorResolved && (
-            <p className="mt-2 text-base text-ink-sub">
-              이 안내가 대화 중 어느 시점에 있었는지는 확인하지 못했습니다.
-            </p>
-          )}
+          {!verify.anchorResolved && <p className="sub">이 안내가 대화 중 어느 시점에 있었는지는 확인하지 못했습니다.</p>}
         </div>
       ))}
     </li>
@@ -1418,23 +1302,20 @@ function ReportVerifyTimelineItem({ verify }: { verify: VerifyTimelineEntry }) {
 /** 사용자 결정 2026-10-21 ② — "속지는 않았지만 위험했던 행동" 블록(문면 = `riskSignalCopy` · 새 색 0 · 되감기 버튼 0). */
 function ReportRiskSignals({ signals }: { signals: RiskSignalView[] }) {
   return (
-    <section
-      aria-labelledby="risk-signal-title"
-      className="flex flex-col gap-2.5 border-t-[1.5px] border-panel-line px-[22px] py-5"
-    >
-      <h2 id="risk-signal-title" data-toc-target className="text-lg font-bold text-ink">
+    <section aria-labelledby="risk-signal-title" className="sec">
+      <h2 id="risk-signal-title" data-toc-target>
         {RISK_SIGNAL_SECTION_TITLE}
       </h2>
-      <ul className="flex flex-col gap-3">
+      <ul>
         {signals.map((signal) => {
           const copy = riskSignalCopy(signal.kind);
           return (
-            <li key={`${signal.turnIndex}-${signal.kind}`} className="flex flex-col gap-1">
-              <p className="text-[16px] font-bold text-caution">{RISK_SIGNAL_HEADING}</p>
-              <p className="text-lg font-semibold text-ink">
+            <li key={`${signal.turnIndex}-${signal.kind}`} className="risk">
+              <p className="who">{RISK_SIGNAL_HEADING}</p>
+              <h3>
                 {formatMomentLabel(signal.timeLabel)} · {copy.title}
-              </p>
-              <p className="text-lg leading-relaxed text-ink-sub">{copy.explanation}</p>
+              </h3>
+              <p>{copy.explanation}</p>
             </li>
           );
         })}
@@ -1451,19 +1332,13 @@ function ReportRiskSignals({ signals }: { signals: RiskSignalView[] }) {
 function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
   const copy = resolvePersonaBlockCopy(block);
   return (
-    <section
-      aria-labelledby="persona-block-title"
-      className="flex flex-col gap-2.5 border-t-[1.5px] border-panel-line px-[22px] py-5"
-    >
-      <h2 id="persona-block-title" data-toc-target className="text-lg font-bold text-ink">
-        {copy.title}
-      </h2>
-      <p className="text-lg leading-relaxed text-ink">{copy.fact}</p>
-      <dl className="flex flex-col gap-1.5 rounded-[8px] bg-page p-3">
+    <section aria-labelledby="persona-block-title" className="body">
+      <p>{copy.fact}</p>
+      <dl className="facts">
         {block.items.map((item) => (
-          <div key={item.label} className="flex flex-wrap gap-x-2">
-            <dt className="text-lg text-ink-sub">{item.label}</dt>
-            <dd className="break-words text-lg font-semibold text-ink">
+          <div key={item.label}>
+            <dt>{item.label}</dt>
+            <dd>
               {splitMaskedValue(item.value).map((segment, i) =>
                 segment.masked ? (
                   <span key={i}>
@@ -1478,9 +1353,11 @@ function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
           </div>
         ))}
       </dl>
-      <p className="text-lg font-bold leading-relaxed text-brand">{copy.action}</p>
-      <p className="text-lg leading-relaxed text-ink-sub">{copy.explanation}</p>
-      <p className="text-base leading-relaxed text-ink-sub">{copy.tail}</p>
+      <p>
+        <b>{copy.action}</b>
+      </p>
+      <p className="sub">{copy.explanation}</p>
+      <p className="sub">{copy.tail}</p>
     </section>
   );
 }
@@ -1493,24 +1370,24 @@ function ReportPersonaBlock({ block }: { block: PersonaBlockView }) {
 function ReportResultCard({ view }: { view: Exclude<ResultCardView, { kind: "hidden" }> }) {
   if (view.kind === "pending") {
     return (
-      <section aria-labelledby="report-result-title" aria-busy="true" className="border-b-[1.5px] border-panel-line px-[22px] py-5">
-        <h2 id="report-result-title" className="text-lg font-bold text-ink">{RESULT_CARD_TITLE}</h2>
-        <LoadingStatus label={view.label} />
+      <section aria-labelledby="report-result-title" aria-busy="true" className="sec">
+        <h2 id="report-result-title">{RESULT_CARD_TITLE}</h2>
+        <p role="status">{view.label}</p>
       </section>
     );
   }
   return (
-    <section aria-labelledby="report-result-title" className="border-b-[1.5px] border-panel-line px-[22px] py-5">
-      <h2 id="report-result-title" className="text-lg font-bold text-ink">{RESULT_CARD_TITLE}</h2>
-      <p className="mt-2 text-[28px] font-bold leading-[1.2] text-ink">
+    <section aria-labelledby="report-result-title" className="sec">
+      <h2 id="report-result-title">{RESULT_CARD_TITLE}</h2>
+      <p className="score">
         <span aria-hidden="true">{view.headline}</span>
         <span className="sr-only">{view.spokenHeadline}</span>
       </p>
       {/* 막대 = 막아낸 비율 — 속은 순간이 있으면 막아낸 수를 말하지 않으므로 그리지 않는다. */}
       {view.moments === 0 && (
-        <div aria-hidden="true" className="mt-2 h-2 w-full overflow-hidden rounded-full bg-success" />
+        <div aria-hidden="true" className="full" />
       )}
-      <p className="mt-2 text-lg leading-relaxed text-ink-sub">{view.detail}</p>
+      <p>{view.detail}</p>
     </section>
   );
 }

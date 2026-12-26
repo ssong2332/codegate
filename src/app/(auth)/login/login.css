@@ -1,0 +1,38 @@
+/* 로그인(UX D-178) — 첫 화면의 문 앞 복도. 꺼진 전화들이 늘어서 있고, 로그인하면 가장 가까운 전화가 울린다. 그 화면 속으로 들어가면 다음 화면이다(`ring.ts`). 확정 원본 `login.html`. */
+.s-login {
+  main{min-height:100svh;display:flex;flex-direction:column}
+  .top{background:#00311C linear-gradient(#003F25,#00311C 260px);position:relative;isolation:isolate;overflow:hidden;flex:1 0 auto;display:flex;flex-direction:column;min-height:300px}
+  .home{align-self:flex-start;display:inline-flex;align-items:center;min-height:48px;margin:4px 0 0 calc(var(--pad) - 12px);padding-right:12px;font-weight:700;text-decoration:none}.home::before{content:"";width:12px;height:12px;margin:0 9px 0 17px;border:solid;border-width:3px 0 0 3px;transform:rotate(-45deg)}
+  .top h1{padding:4px var(--pad) 0;font-size:clamp(32px,10vw,46px)}.top h1 span{display:block}
+  .scene{position:relative;flex:1;min-height:150px;z-index:-1;container-type:size}
+  /* 방 그림 1240×960(전화 그림은 1240×760), 그 가운데 1000×700이 보이는 틀이다(왼쪽 240 · 아래 나머지는 고개를 돌릴 때 나온다). 한 칸 = --u. 카메라 값은 ring.ts와 같다: 초점 665 · 눈높이 1.5 · 벽 쪽으로 42도 */
+  .world{--u:max(100cqw/1000*1.3,100cqh/720);position:absolute;left:calc(var(--u)*var(--ox,-80));bottom:0;width:calc(var(--u)*1000);height:calc(var(--u)*700);perspective:calc(var(--u)*665);perspective-origin:50% 47%}
+  .world>*{position:absolute;left:0;top:0;transform-origin:0 0}
+  .pl{width:100%;height:100%}.pl img{position:absolute;left:-24%;top:0;width:124%;height:108.571%;max-width:none}.pl:not(.ph) img{height:137.143%;-webkit-mask:linear-gradient(#0000,#000 13% 88%,#0000),linear-gradient(90deg,#0000,#000 17%);-webkit-mask-composite:source-in;mask:linear-gradient(#0000,#000 13% 88%,#0000),linear-gradient(90deg,#0000,#000 17%);mask-composite:intersect}
+  .pl img+img{opacity:0}.fl{clip-path:polygon(-81.938% 156.288%,102.236% 58.481%,140% 138%,-30% 138%)}   /* 바닥선 아래 — 카메라 값에서 나온 자리 */
+  /* 첫 전화의 화면 — 1m = 300px. 켜지면 흰빛이고, 그 흰빛이 그대로 다음 화면의 종이가 된다 */
+  .scr{width:369.6px;height:705.6px;border-radius:53px;background:linear-gradient(#E9F6EF,#C9E3D5);color:var(--ink);text-align:center;letter-spacing:-.04em;visibility:hidden;display:flex;flex-direction:column;align-items:center;padding:92px 0 52px;backface-visibility:hidden}
+  .scr em{font:800 27px/44px var(--text);padding:0 17px;border:3px solid var(--ink);border-radius:7px}.scr b{margin-top:34px;font-weight:800;font-size:45px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}.scr p{margin-top:9px;font-weight:700;font-size:32px;line-height:1.4;color:var(--sub)}
+  .scr div{display:flex;justify-content:space-between;width:264px;margin-top:auto}.scr i{display:grid;place-items:center;width:88px;height:88px;border-radius:50%;background:var(--stop)}.scr i+i{background:var(--green)}.scr svg{width:50px}.scr i+i svg{transform:rotate(-135deg)}
+  /* 동의 화면의 첫머리 — 켜진 화면 속에 먼저 보이고, 다 들어가면 진짜 동의 화면의 같은 자리에 겹친다(ring.ts가 그려진 화면을 복제해 넣는다) */
+  .next{overflow:hidden;visibility:hidden}.next .s-consent :is(.know li:nth-child(n+3),.doc,.foot){visibility:hidden}
+  /* 울리는 동안 — 방이 화면 전체로 나온다 */
+  .fly{position:fixed;inset:0;z-index:20;overflow:hidden;background:#002015}
+  .tag{position:absolute;right:var(--pad);bottom:12px;font-size:16px;font-weight:700;color:#E3F4EA;text-shadow:0 1px 6px #00301C}
+  /* 임시 접속 안내가 붙어 자리가 모자라면(휴대폰) 그림은 제목 아래에서만 보인다 */
+  @media(max-width:899px){&[data-anon] .scene{overflow:hidden}&[data-anon] .scene::before{content:"";position:absolute;inset:0 0 auto;height:36px;z-index:1;background:linear-gradient(#003822,#00382200)}}
+  .low{width:100%;padding-block:18px max(8px,env(safe-area-inset-bottom))}
+  .low .b{font-weight:700;line-height:1.5;letter-spacing:-.02em}.low .sub{margin-top:6px;font-size:16px;line-height:1.5}
+  .an{margin-bottom:12px;line-height:1.5}.an b{display:block;margin-top:4px;font-weight:800}
+  .er{display:flex;gap:9px;margin-top:12px;font-weight:700;line-height:1.5}.er:focus{outline:0}.er::before{content:"!";flex:none;display:grid;place-items:center;width:24px;height:24px;margin-top:1px;border-radius:50%;background:var(--ink);color:#fff;font:800 16px/1 var(--text)}
+  .low .go{margin-top:16px}.go>span{display:flex;align-items:center;gap:13px}.g{display:grid;place-items:center;width:38px;height:38px;border-radius:4px;background:#fff}
+  .go[disabled]::after{display:none}.go .wait i{background:var(--ink)}
+  .dev{margin-top:14px;padding:12px;border:1px dashed var(--edge);border-radius:var(--r);font-size:16px}.dev button{width:100%;min-height:48px;font-weight:700;text-decoration:underline;text-underline-offset:5px}
+  .lg{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}.lg .txt{font-size:16px;color:var(--sub);white-space:nowrap}
+  @media(max-height:700px) and (max-width:899px){.top{min-height:0}.top h1{font-size:clamp(29px,9vw,34px);padding-top:0}.scene{min-height:118px}.world{--u:max(100cqw/1000*1.2,100cqh/690);--ox:-62}&[data-anon][data-s=error] .scene{min-height:64px}.low{padding-top:12px}.low .b{font-size:17px;line-height:1.45}.low .sub{margin-top:4px;line-height:1.42}.low .go{margin-top:11px;min-height:58px}.lg{margin-top:0}.tag{bottom:8px}}
+  @media(max-width:350px){.lg{gap:0 14px}.low .go{font-size:20px;padding-inline:14px}.go>span{gap:10px}}
+  @media(min-width:900px){
+    main{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(440px,1fr)}.top{min-height:100svh}.scene{position:absolute;inset:0}.world{--u:max(100cqw/1000,100cqh/850);--ox:-10}.home{margin:14px 0 0 36px}.top h1{padding:10px 48px 0;font-size:clamp(46px,4.6vw,66px)}.tag{right:auto;left:48px;bottom:30px;font-size:18px}
+    .low{align-self:center;max-width:560px;padding:32px 56px}.low .b{font-size:22px;letter-spacing:-.035em}.low .sub{font-size:17px;margin-top:12px;line-height:1.6}.low .go{margin-top:26px;min-height:72px}.an{font-size:18px}
+  }
+}

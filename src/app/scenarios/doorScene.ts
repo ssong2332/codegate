@@ -1,0 +1,395 @@
+// 유형 화면의 움직임(UX D-178) — 확정 원본 `type.html`의 스크립트를 그대로 옮겼다.
+// 벽(z 0) · 문짝 · 방바닥(.run) · 스쳐 가는 물건(.o) · 다음 화면(z -T)을 한 공간에 세우고 .cam만 민다.
+// ⛔ React가 그린 화면(.cam>.scr)은 옮기거나 떼지 않는다 — 스크립트가 만든 방만 앞에 끼웠다가 걷는다.
+import obj0 from "@/assets/drill/obj0.webp";
+import obj1 from "@/assets/drill/obj1.webp";
+import obj2 from "@/assets/drill/obj2.webp";
+import obj3 from "@/assets/drill/obj3.webp";
+import obj4 from "@/assets/drill/obj4.webp";
+import obj5 from "@/assets/drill/obj5.webp";
+import obj6 from "@/assets/drill/obj6.webp";
+import { snd, sndStop } from "@/lib/drill/snd";
+
+export type DoorKey = "voice" | "messenger" | "self" | "send" | "clone" | "generic";
+
+const OBJ_SRC = [obj0, obj1, obj2, obj3, obj4, obj5, obj6].map((x) => x.src);
+// 스쳐 가는 물건: [그림, 키(w 배), 깊이(T 배), 왼쪽 -1 · 오른쪽 1, 위로]
+const OBJ: Record<DoorKey, [number, number, number, number, number?][]> = {
+  voice: [[0, 1.5, 0.56, -1], [0, 1.5, 0.47, 1], [0, 1.5, 0.36, -1], [0, 1.5, 0.25, 1], [0, 1.5, 0.14, -1]],
+  messenger: [[1, 1.05, 0.56, 1, 0.5], [2, 1.05, 0.5, -1, 0.1], [3, 0.9, 0.42, 1, -0.25], [1, 1.05, 0.34, -1, 0.45], [2, 1.05, 0.24, 1, 0.15], [3, 0.9, 0.14, -1, -0.1]],
+  send: [[4, 1.55, 0.56, 1], [4, 1.55, 0.44, -1], [4, 1.55, 0.32, 1], [4, 1.55, 0.18, -1]],
+  clone: [[5, 1.5, 0.55, -1], [5, 1.5, 0.48, 1], [5, 1.5, 0.3, -1], [5, 1.5, 0.22, 1]],
+  generic: [[6, 1.35, 0.55, -1], [6, 1.35, 0.48, 1], [6, 1.35, 0.3, -1], [6, 1.35, 0.22, 1]],
+  self: [[0, 1.5, 0.54, 1], [0, 1.5, 0.42, -1], [0, 1.5, 0.3, 1], [0, 1.5, 0.17, -1]],
+};
+const AR = [0.6486, 1.1316, 1.1316, 1.1316, 0.5455, 0.7826, 0.6538]; // 물건 그림의 폭/높이
+const FOOT = [0.0991, 0.1316, 0.1316, 0.1316, 0.0909, 0.087, 0.1058]; // 바닥선(아래에서)
+
+type Eye = { x: number; y: number };
+type Room = {
+  win: HTMLElement | null; far: HTMLElement; nx: HTMLElement; d: HTMLElement; sy: number;
+  w: number; P: number; T: number; r: number; dx: number; dy: number; cx: number;
+  run: HTMLElement; O: [HTMLElement, string, string][]; dm: HTMLElement | null; eye?: Eye; off?: number;
+};
+
+const seen = new Set<string>(); // 지나 본 문 — 두 번째부터는 빠르게(이 탭에서만)
+
+const all = <T extends HTMLElement = HTMLElement>(root: Element, s: string) => [...root.querySelectorAll<T>(s)];
+const div = (cls: string) => Object.assign(document.createElement("div"), { className: cls });
+const cssVar = (e: Element, name: string) => getComputedStyle(e).getPropertyValue(name);
+const off = (e: HTMLElement, top: HTMLElement): [number, number] => {
+  let x = 0, y = 0;
+  for (let n: HTMLElement | null = e; n && n !== top; n = n.offsetParent as HTMLElement | null) {
+    x += n.offsetLeft;
+    y += n.offsetTop;
+  }
+  return [x, y];
+};
+// --pass와 같은 곡선(.55,0,.12,1): 망설이듯 떠나 문턱에서 가장 빠르고, 도착하며 가라앉는다
+const pass = (x: number) => {
+  let a = 0, b = 1;
+  for (let i = 0; i < 22; i++) {
+    const u = (a + b) / 2;
+    if (3 * (1 - u) ** 2 * u * 0.55 + 3 * (1 - u) * u * u * 0.12 + u ** 3 < x) a = u;
+    else b = u;
+  }
+  return 3 * (1 - a) * a * a + a ** 3;
+};
+const turned = (d: HTMLElement) => {
+  const m = new DOMMatrix(getComputedStyle(d.querySelector(".leaf")!).transform);
+  return (Math.abs(Math.atan2(-m.m13, m.m11)) * 180) / Math.PI;
+};
+
+/** 화면에 앉힌 뒤 한 번에 맞춘다: 휴대폰 안의 글 → 높이 → 벽에 뚫을 문 자리와 바닥선. 바닥선 y를 돌려준다. */
+export function holes(s: HTMLElement): number {
+  const g = s.querySelector<HTMLElement>(".bg")!, pr = s.querySelector<HTMLElement>(".pair");
+  const mx = innerWidth * 0.6, my = innerHeight * 0.6;
+  let fl = 0, p = "";
+  if (pr) {
+    pr.style.removeProperty("--w");
+    s.classList.remove("tight");
+    const f = () => s.querySelector<HTMLElement>(".fr")!.offsetWidth;
+    for (let i = 0; i < 3 && s.offsetHeight > innerHeight + 1 && innerWidth < 900; i++)
+      pr.style.setProperty("--w", Math.max(84, f() - (s.offsetHeight - innerHeight) / 2.29 - 0.5) + "px");
+    const room = s.querySelector<HTMLElement>(".leaf")!.offsetWidth * 0.77;
+    if (all(s, ".no .full,.m-no .full").some((e) => e.offsetWidth > room) || all(s, ".m .full").some((e) => e.offsetHeight > 104)) s.classList.add("tight");
+  }
+  for (const f of all(s, ".fr")) {
+    const [x0, y0] = off(f, s), w = f.offsetWidth, h = w * 2.16, x = x0 + mx, t = y0 + my + w * 0.065, r = w * 0.17;
+    fl = y0 + f.offsetHeight;
+    p += `M${x + r} ${t}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+  }
+  if (p) g.style.clipPath = `path(evenodd,"M0 0H${s.offsetWidth + 2 * mx}V${s.offsetHeight + 2 * my}H0Z${p}")`;
+  g.style.setProperty("--fl", (fl ? fl + my : 9e3) + "px");
+  return fl;
+}
+
+/**
+ * @param app `.app` — 그 안에 React가 그린 `.cam>.scr`이 있다.
+ * @param make 그 문 안의 화면(복제본)을 만든다.
+ * @param enter 문을 눌렀다 — 고른 값을 저장할 때. @param arrive 문을 다 지났다 — 도착한 화면의 멈춘 모습을 받아 덮개로 덮고 이동한다.
+ */
+export function mountDoorScene(
+  app: HTMLElement,
+  { make, enter, arrive }: { make: (k: DoorKey) => HTMLElement; enter: (k: DoorKey) => void; arrive: (still: HTMLElement) => void },
+) {
+  const calm = matchMedia("(prefers-reduced-motion:reduce)");
+  const cam = app.querySelector<HTMLElement>(".cam")!, cur = cam.querySelector<HTMLElement>(":scope>.scr")!;
+  const gone = new AbortController(), { signal } = gone;
+  let busy: Animation[] | null = null, pk: Room | null = null, stopSkip = () => {};
+
+  const eye = () => (app.style.perspectiveOrigin = `50% ${scrollY + innerHeight / 2}px`);
+
+  // 문 안의 방을 문 뒤에 세운다: 다음 화면(z -T) · 이어지는 바닥 · 스쳐 갈 물건. look = 문틈으로 들여다볼 때(물건이 문틈에 보이게 가운데로 모여 있다가, 들어가면 옆으로 비켜선다)
+  function room(d: HTMLElement, nx: HTMLElement, sy: number, look = false): Room {
+    const far = div(`far${look ? " look" : ""}`);
+    far.inert = true;
+    far.append(nx);
+    const win = look ? div("win") : null;
+    if (win) {
+      win.inert = true;
+      win.append(far);
+      win.style.top = sy + "px";
+      app.prepend(win);
+    } else cam.prepend(far);
+    const vw = app.clientWidth, vh = innerHeight, P = parseFloat(getComputedStyle(app).perspective), fc = holes(cur) - sy, fn = holes(nx) || vh * 1.03;
+    const f = d.querySelector<HTMLElement>(".fr")!, [x, y] = off(f, cur), w = f.offsetWidth, cx = x + w / 2, cy = y - sy + w * 1.145, dx = vw / 2 - cx, dy = vh / 2 - cy;
+    if (win) {
+      const h = y - sy + w * 0.065;
+      win.style.background = cssVar(nx, "--w0");
+      win.style.clipPath = `path("M${x + w * 0.17} ${h}h${w * 0.66}a${w * 0.17} ${w * 0.17} 0 0 1 ${w * 0.17} ${w * 0.17}v${w * 1.82}a${w * 0.17} ${w * 0.17} 0 0 1 ${-w * 0.17} ${w * 0.17}h${-w * 0.66}a${w * 0.17} ${w * 0.17} 0 0 1 ${-w * 0.17} ${-w * 0.17}v${-w * 1.82}a${w * 0.17} ${w * 0.17} 0 0 1 ${w * 0.17} ${-w * 0.17}Z")`;
+    }
+    const T = P * 1.6, r = d.classList.contains("r") ? -1 : 1, O: Room["O"] = [];
+    nx.style.cssText = `left:${-dx}px;width:${vw}px;top:${-dy}px;transform:translateZ(${-T}px)`;
+    // 방바닥 — 이쪽 바닥선에서 저쪽 바닥선까지. 문으로 들어온 빛이 가까운 데만 비춘다
+    const fy = fn - dy - fc, L = Math.hypot(T, fy), run = div("run"), W = vw * 3;
+    const lit = nx.classList.contains("list") ? "#fff" : cssVar(cur, cur.classList.contains("night") ? "--leak" : "--f1") || "#E9F0EB";
+    run.style.cssText = `left:${cx - W / 2}px;top:${fc}px;width:${W}px;height:${L}px;transform:rotateX(${(-Math.atan2(T, fy) * 180) / Math.PI}deg);background:radial-gradient(${w * 1.1}px ${L * 0.42}px at 50% 0,${lit},#fff0),linear-gradient(${cssVar(nx, "--f1")},${cssVar(nx, "--f0") || "#fff"})`;
+    far.append(run);
+    for (const [n, hh, p, sd, up = 0] of OBJ[d.dataset.k as DoorKey]) {
+      // X: 도착한 순간(시점이 T만큼 들어간 뒤) 화면 밖에 있는 자리
+      const i = new Image(), H = hh * w, B = H * AR[n], X = Math.max(w * 1.02, vw / 7.1 + w * 0.42, (vw / 2) * (1 - 1.6 * (1 - p)) + B / 2 + 10), floats = n > 0 && n < 4;
+      i.className = "o";
+      i.alt = "";
+      i.src = OBJ_SRC[n];
+      const top = floats ? cy + up * w - H / 2 : fc + fy * p - H * (1 - FOOT[n]);
+      i.style.cssText = `width:${B}px;left:${cx + sd * X - B / 2}px;top:${top}px;`;
+      const s = 1 / (1 + 1.6 * p), tr = (q: number) => `translate3d(${q}px,0,${-T * p}px) scaleX(${sd > 0 ? -1 : 1})`, near = sd * Math.min(X, (w * (0.05 + 0.24 * s)) / s + B / 2);
+      const from = tr(look ? near - sd * X : 0);
+      i.style.transform = from;
+      O.push([i, from, tr(0)]);
+      if (nx.classList.contains("list")) i.style.filter = "brightness(.84) contrast(1.2)"; // 흰 방에서는 석고도 그늘져 보여야 읽힌다
+      far.append(i);
+    }
+    const dm = nx.querySelector<HTMLElement>(".dim");
+    if (dm) dm.style.opacity = String((nx.classList.contains("night") ? [0.72, 0.4] : nx.classList.contains("cool") ? [0.42, 0.2] : [0, 0.8])[+look]);
+    return { win, far, nx, d, sy, w, P, T, r, dx, dy, cx, run, O, dm };
+  }
+
+  // 들여다보기. 눈(원근의 중심)이 마우스를 따라 조금씩 움직인다 — 벽은 그대로인데 방 안의 가까운 것과 먼 것이 다르게 움직인다.
+  // 눈은 문이 아직 닫혀 있을 때 그 문 앞에 가 있는다: 열면서 옮기면 다음 화면의 물건이 문틈을 쓸고 지나간다. 닫을 때도 다 닫힌 뒤에 돌아온다
+  const shut = new Map<HTMLElement, Room>(); // 닫히는 중인 문과 그 방
+  const look = { x: 0, y: 0 }; // 문짝을 보는 눈 · rm.eye = 그 방을 보는 눈
+  let raf = 0;
+  function lookTo(x: number, y: number, rm?: Room) {
+    cancelAnimationFrame(raf);
+    const go = (e: Eye) => {
+      e.x += (x - e.x) * 0.14;
+      e.y += (y - e.y) * 0.14;
+      return Math.abs(x - e.x) + Math.abs(y - e.y) > 0.4;
+    };
+    const f = () => {
+      let on = go(look);
+      if (rm?.eye) on = go(rm.eye) || on;
+      app.style.perspectiveOrigin = `${look.x}px ${look.y + scrollY}px`;
+      if (rm?.eye && rm.win) rm.win.style.perspectiveOrigin = `${rm.eye.x}px ${rm.eye.y}px`;
+      if (on) raf = requestAnimationFrame(f);
+    };
+    f();
+  }
+  function aim(d: HTMLElement, e?: PointerEvent) {
+    if (!pk) return;
+    const b = d.querySelector(".fr")!.getBoundingClientRect(), c = b.left + b.width / 2;
+    const x = c - pk.r * b.width * 0.5 + (e ? Math.max(-1, Math.min(1, (e.clientX - c) / b.width / 1.4)) * b.width * 0.6 : 0);
+    const y = b.top + b.height * 0.42 + (e ? (e.clientY - b.top - b.height / 2) * 0.5 : 0);
+    if (!pk.eye) {
+      pk.eye = { x, y };
+      if (!shut.size) Object.assign(look, { x, y });
+    }
+    lookTo(x, y, pk);
+  }
+  function peek(d: HTMLElement, e?: PointerEvent) {
+    if (busy || calm.matches || pk?.d === d) return;
+    unpeek();
+    let rm = shut.get(d);
+    if (rm) {
+      clearTimeout(rm.off);
+      shut.delete(d);
+    } else rm = room(d, make(d.dataset.k as DoorKey), scrollY, true);
+    pk = rm;
+    d.classList.add("peek");
+    aim(d, e);
+  }
+  const clear = () => {
+    shut.forEach((rm) => {
+      clearTimeout(rm.off);
+      rm.win?.remove();
+    });
+    shut.clear();
+  };
+  function unpeek(now = false) {
+    if (pk) {
+      const rm = pk;
+      pk = null;
+      cancelAnimationFrame(raf);
+      rm.d.classList.remove("peek");
+      shut.set(rm.d, rm);
+      rm.off = window.setTimeout(() => {
+        rm.win?.remove();
+        shut.delete(rm.d);
+        if (!pk && !shut.size && !busy) lookTo(app.clientWidth / 2, innerHeight / 2);
+      }, 360);
+    }
+    if (now) clear();
+  }
+
+  /** 멈춘 모습으로 되돌린다 — 스크립트가 끼운 방을 걷고 React의 화면만 남긴다. */
+  function settle() {
+    busy?.forEach((a) => a.cancel());
+    busy = null;
+    stopSkip();
+    cancelAnimationFrame(raf);
+    clear();
+    pk?.win?.remove();
+    pk?.d.classList.remove("peek");
+    pk = null;
+    for (const e of [...app.children, ...cam.children]) if (e !== cam && e !== cur) e.remove();
+    app.classList.remove("fly");
+    cur.removeAttribute("inert");
+    cur.style.top = "";
+    app.style.background = cssVar(cur, "--w0");
+    holes(cur);
+    eye();
+  }
+
+  // 문 하나를 지난다. d = 그 문, nx = 문 안의 화면. back이면 같은 길을 거꾸로
+  function fly(d: HTMLElement, nx: HTMLElement, back: boolean, done: () => void) {
+    const sy = back ? 0 : scrollY, k = d.dataset.k as DoorKey, quick = back || seen.has(k);
+    seen.add(k);
+    const end = () => {
+      if (!busy) return;
+      settle();
+      done();
+    };
+    const skip = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      sndStop();
+      end();
+    };
+    app.classList.add("fly");
+    cur.setAttribute("inert", "");
+    if (calm.matches) {
+      if (back) cam.prepend(nx);
+      else cam.append(nx);
+      [cur, nx].forEach(holes);
+      app.style.background = cssVar(nx, "--w0");
+      const fade = (back ? cur : nx).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: "both" });
+      busy = [fade];
+      fade.onfinish = end;
+      return;
+    }
+    const ang = turned(d), lit0 = +getComputedStyle(d.querySelector(".leak.lit")!).opacity, glow0 = +getComputedStyle(d.querySelector(".glow")!).opacity;
+    const was = pk?.nx === nx ? pk : null, eye0 = was?.eye ? `${was.eye.x}px ${was.eye.y}px` : "";
+    clear();
+    cancelAnimationFrame(raf);
+    pk = null;
+    d.classList.remove("peek");
+    if (was) {
+      cam.prepend(was.far);
+      was.far.style.top = "0";
+      was.win?.remove();
+    }
+    cur.style.top = -sy + "px";
+    scrollTo(0, 0);
+    const { w, P, T, r, dx, dy, run, O, dm } = was ?? room(d, nx, sy), D = 1200, A: Animation[] = [];
+    app.style.background = cssVar(nx, "--w0");
+    const a = (e: Element, kf: Keyframe[], o: KeyframeAnimationOptions) => {
+      const q = e.animate(kf, { fill: "both", ...o });
+      q.pause();
+      A.push(q);
+    };
+    const Q = (s: string) => d.querySelector(s)!;
+    if (was) {
+      a(app, [{ perspectiveOrigin: eye0 }, { perspectiveOrigin: "50% 50%" }], { duration: 420, easing: "ease-in-out" });
+      O.forEach(([i, p, q]) => a(i, [{ transform: p }, { transform: q }], { duration: 380, easing: "cubic-bezier(.3,0,.2,1)" }));
+      for (const e of all(nx, ".bar,.head,.sign,small,.low,.gate,.leaf,.glow"))
+        a(e, [{ opacity: 0 }, { opacity: 1 }], e.className === "glow" ? { delay: 360, duration: 1 } : { delay: 120, duration: 240 });
+    } else O.forEach(([i]) => a(i, [{ opacity: 0 }, { opacity: 1 }], { delay: 60, duration: 160 }));
+    app.style.perspectiveOrigin = "50% 50%";
+    a(run, [{ opacity: 1 }, { opacity: 0 }], { delay: 640, duration: 260, easing: "ease-in-out" }); // 도착 직전에 녹아 저쪽 방의 바닥과 단추가 드러난다
+
+    // 시점: 살짝 물러났다가(0~210) 들어간다. 옆으로 맞추는 것은 문을 지나기 전에 끝난다
+    const N = 40;
+    const zt = (t: number) => {
+      if (t < 160) return -P * 0.05 * Math.sin(((t / 160) * Math.PI) / 2);
+      const s = (t - 160) / (D - 190);
+      return s >= 1 ? T : -P * 0.05 + (T + P * 0.05) * pass(s);
+    };
+    const xt = (t: number) => {
+      const s = Math.min(1, Math.max(0, (t - 150) / 420));
+      return s * s * (3 - 2 * s);
+    };
+    a(cam, Array.from({ length: N + 1 }, (_, i) => ({ transform: `translate3d(${dx * xt((D * i) / N)}px,${dy * xt((D * i) / N)}px,${zt((D * i) / N)}px)` })), { duration: D });
+    let tv = 0;
+    while (zt(tv) < P * 0.985) tv += 4;
+    a(cur, [{ visibility: "visible" }, { visibility: "hidden" }], { delay: tv, duration: 1, easing: "step-end" }); // 벽이 시점 뒤로 완전히 넘어간 다음에만 지운다 — 바쁜 기기에서는 이 줄이 시점보다 조금 앞서 돈다
+    const R = (g: number) => `rotateY(${r * Math.max(0, g)}deg)`, gz = `translateZ(${-w * 1.15}px) scale(1.5)`;
+    a(Q(".leaf"), [{ transform: R(ang), translate: "0 0 0" }, { transform: R(124), translate: "0 0 0" }], { duration: 480, easing: "cubic-bezier(.45,0,.25,1)" }); // 누르자마자 밀린다. 옆날과 겹치는 순간 문틀 뒤로 숨어 뒷면이 보이지 않는다
+    a(Q(".glow"), [{ transform: gz, opacity: glow0 }, { transform: gz, opacity: 0 }], { delay: 60, duration: 260, easing: "ease-out" });
+    a(Q(".leak.lit"), [{ opacity: lit0 }, { opacity: 1 }], { delay: 50, duration: 300, easing: "ease-out" });
+    a(Q(".spill"), [{ opacity: 0 }, { opacity: 0.55, offset: 0.45 }, { opacity: 0 }], { delay: 50, duration: 420 });
+    if (dm) {
+      a(dm, [{ opacity: dm.style.opacity }, { opacity: 0 }], { delay: 420, duration: 520, easing: "ease-in-out" });
+      dm.style.opacity = "";
+    }
+    busy = A;
+    const rate = quick ? 2.2 : 1;
+    // 거꾸로 나올 때의 소리는 뒤로 단추를 누른 앞 화면(Drill)이 이미 냈다
+    if (!back) {
+      snd("door");
+      snd("pass", { at: 430 / rate });
+    }
+    for (const q of A) {
+      q.playbackRate = back ? -rate : rate;
+      if (back) q.currentTime = D;
+      q.play();
+    }
+    addEventListener("pointerdown", skip, true);
+    addEventListener("keydown", skip, true);
+    stopSkip = () => {
+      removeEventListener("pointerdown", skip, true);
+      removeEventListener("keydown", skip, true);
+      stopSkip = () => {};
+    };
+    Promise.all(A.map((q) => q.finished)).then(
+      () => busy === A && end(),
+      () => {},
+    );
+  }
+
+  for (const d of all(cur, ".door")) {
+    const on = <K extends keyof HTMLElementEventMap>(type: K, f: (e: HTMLElementEventMap[K]) => void) => d.addEventListener(type, f, { signal });
+    const mouse = (e: PointerEvent) => e.pointerType === "mouse";
+    on("click", () => {
+      if (busy) return;
+      const k = d.dataset.k as DoorKey, nx = pk?.d === d && pk.sy === scrollY ? pk.nx : make(k);
+      enter(k);
+      fly(d, nx, false, () => {
+        nx.removeAttribute("style");
+        arrive(nx);
+      });
+    });
+    on("pointerenter", (e) => mouse(e) && peek(d, e));
+    on("pointermove", (e) => mouse(e) && pk?.d === d && aim(d, e));
+    on("pointerdown", () => peek(d));
+    on("pointercancel", () => unpeek());
+    on("pointerleave", (e) => mouse(e) && unpeek());
+    on("focus", () => d.matches(":focus-visible") && peek(d));
+    on("blur", () => unpeek());
+  }
+  addEventListener("resize", () => {
+    if (busy) return;
+    unpeek(true);
+    holes(cur);
+    eye();
+  }, { signal });
+  addEventListener("scroll", () => {
+    if (busy) return;
+    unpeek(true);
+    cancelAnimationFrame(raf);
+    eye();
+  }, { signal, passive: true });
+  void document.fonts?.ready.then(() => {
+    if (!signal.aborted && !busy) holes(cur);
+  });
+  settle();
+  // 문 앞에 섰을 때 두 문 안의 물건을 미리 받는다(다음 화면의 그림은 React가 숨겨 그린 방이 받는다)
+  const warm = window.setTimeout(() => {
+    new Set(all(cur, ".door").flatMap((d) => OBJ[d.dataset.k as DoorKey].map(([n]) => OBJ_SRC[n]))).forEach((src) => (new Image().src = src));
+  }, 60);
+
+  return {
+    /** 들어갔던 문으로 거꾸로 나온다. */
+    back(k: DoorKey, done: () => void) {
+      const d = cur.querySelector<HTMLElement>(`[data-k="${k}"]`);
+      if (d) fly(d, make(k), true, done);
+      else done();
+    },
+    stop() {
+      gone.abort();
+      clearTimeout(warm);
+      settle();
+    },
+  };
+}

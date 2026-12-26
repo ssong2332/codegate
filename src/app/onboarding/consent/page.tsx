@@ -7,16 +7,11 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/auth";
 import { grantConsent, hasGrantedConsent } from "@/lib/consent";
-import { Banner, Button } from "@/components/ui";
+import Drill from "@/components/ui/drill/Drill";
 import CollectionNoticeBox from "@/components/CollectionNoticeBox";
-import { SELF_COLLECTION_NOTICE } from "@/lib/consent/collectionNotice";
-
-// AC-012 필수 3요소: (1) 시뮬레이션임 (2) 실제 금전·자격증명 미관여 (3) 언제든 종료 가능.
-const NOTICE_POINTS = [
-  "이것은 실제 사기가 아니라, 미리 겪어보고 대처법을 익히는 훈련용 시뮬레이션입니다.",
-  "실제 돈이 오가지 않습니다. 훈련 중에는 실제 계좌번호·비밀번호를 말하거나 입력하지 마세요.",
-  "훈련 중 언제든지 화면의 \"훈련 종료\" 버튼을 누르면 그 자리에서 바로 멈출 수 있습니다.",
-];
+import { SELF_COLLECTION_GIST, SELF_COLLECTION_NOTICE } from "@/lib/consent/collectionNotice";
+import { isHolding } from "@/lib/motion/screenHold";
+import "./consent.css";
 
 // checking: 기존 동의 여부 조회 중 / ready: 미동의 — 폼 노출 / redirecting: 이미 동의 — 다음
 // 화면으로 넘어가는 중이라 폼을 그리지 않음. age-gate/page.tsx의 hasVerifiedAge 스킵 패턴과 동일.
@@ -30,10 +25,28 @@ export default function ConsentPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  // 로그인의 전화 속으로 들어와 도착했나(UX D-180) — 덮개가 이 화면의 머리를 미리 비추고 있다(`login/ring.ts`).
+  const [fromRing] = useState(isHolding);
+  const footRef = useRef<HTMLDivElement>(null);
+  const docRef = useRef<HTMLDivElement>(null);
+  const readRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
+
+  // 안내의 제목이 동의 칸 위로 올라오면 '읽기' 표시를 치운다(위로 돌아가면 다시 나온다).
+  useEffect(() => {
+    const doc = docRef.current;
+    const foot = footRef.current;
+    if (gateState !== "ready" || !doc || !foot) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => readRef.current?.classList.toggle("off", entry.isIntersecting || entry.boundingClientRect.top < 0),
+      { rootMargin: `0px 0px -${foot.offsetHeight + 10}px` },
+    );
+    observer.observe(doc);
+    return () => observer.disconnect();
+  }, [gateState]);
 
   useEffect(() => {
     if (userLoading || !user) return;
@@ -80,80 +93,92 @@ export default function ConsentPage() {
   if (userLoading || gateState === "checking" || gateState === "redirecting") return null;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col bg-page px-6 pt-6">
-      {/* AC-012 사전 고지 배너 — 상시 노출(닫기 불가), 아래 3개 포인트 카드를 보강하는 상단 요약. */}
-      <Banner variant="caution" sticky>
-        <span className="font-semibold text-caution">모의 훈련입니다.</span>{" "}
-        지금 보시는 내용은 실제 상황이 아닙니다.
-      </Banner>
-
-      {/* §130(UX D-161 (9)) — 간격만 줄인다(글자 크기 · 문면 무변경): 빈 칸 div를 지워 간격 한 칸을 덜고(체크 줄 `mt-auto`),
-          간격 32→24px · 위아래 여백을 줄였다(412×780 실측 94px 넘침). */}
-      <div className="flex flex-1 flex-col gap-6 pt-6">
-        <h1 className="text-[24px] font-bold leading-[1.35] text-ink">
-          시작하기 전에
-          <br />
-          꼭 알아두세요
-        </h1>
-
-        <div className="flex flex-col gap-3">
-          {NOTICE_POINTS.map((point, index) => (
-            <div
-              key={point}
-              className="flex items-start gap-3 rounded-[8px] border-[1.5px] border-line bg-white px-4 py-3.5"
-            >
-              <div
-                aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-[17px] font-bold text-brand"
-              >
-                {index + 1}
+    <Drill className={`s-consent ${fromRing ? "from" : ""}`} themeColor="#F3F8F4">
+      {/* AC-012 사전 고지 — 상시 노출(닫기 불가). */}
+      <div className="drill-note" role="status">
+        <p className="wrap">
+          <b>모의 훈련입니다.</b> 지금 보시는 내용은 실제 상황이 아닙니다.
+        </p>
+      </div>
+      <main className="wrap">
+        <section className="know">
+          <h1>
+            시작하기 전에
+            <br />
+            꼭 알아두세요
+          </h1>
+          {/* AC-012 필수 3요소: (1) 시뮬레이션임 (2) 실제 금전·자격증명 미관여 (3) 언제든 종료 가능. ⛔ 글을 줄이거나 바꾸지 않는다. */}
+          <ul>
+            <li>
+              <b>이것은 실제 사기가 아니라,</b> 미리 겪어보고 대처법을 익히는 훈련용 시뮬레이션입니다.
+            </li>
+            <li>
+              <b>실제 돈이 오가지 않습니다.</b> 훈련 중에는{" "}
+              <u>
+                <span>실제 계좌번호·비밀번호를</span> 말하거나 입력하지 마세요.
+              </u>
+            </li>
+            <li>
+              훈련 중 언제든지 화면의 &quot;훈련 종료&quot; 버튼을 누르면 <b>그 자리에서 바로 멈출 수 있습니다.</b>
+              <div className="top-of-call" aria-hidden="true">
+                <i>
+                  곧 훈련 전화가
+                  <br />
+                  걸려 옵니다
+                </i>
+                <span>훈련 종료</span>
               </div>
-              <p className="text-[18px] leading-[1.55] text-ink">{point}</p>
-            </div>
-          ))}
+            </li>
+          </ul>
+        </section>
+        <div className="doc" id="privacy" ref={docRef} tabIndex={-1}>
+          <CollectionNoticeBox notice={SELF_COLLECTION_NOTICE} />
         </div>
-
-        <CollectionNoticeBox notice={SELF_COLLECTION_NOTICE} />
-
-        {/* §130.6(D16 남은 부분 · UX D-161 (17) — 재측정: 360 · 375에서 체크 · 버튼이 첫 화면 밖) — 동의 묶음(체크 · 오류 · 버튼)은 화면 아래에
-            붙는다(`sticky`). 넘치지 않는 화면에서는 종전처럼 맨 아래에 놓인다(`mt-auto`). 위 그림자는 "위에 내용이 더 있다"는 표시다. */}
-        <div className="sticky bottom-0 -mx-6 mt-auto flex flex-col gap-3 bg-page px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-2 shadow-[0_-10px_16px_-12px_rgba(0,0,0,0.25)]">
-        <label className="flex cursor-pointer select-none items-start gap-3 py-2">
-          {/* 체크박스 크기 확대(2026-07-23 모바일 UX 개선) — 32px, 디자인 시스템 토큰과 일치.
-              접근성 보존을 위해 커스텀 div 대신 네이티브 checkbox를 그대로 유지(키보드/스크린리더
-              시맨틱스). accent-color + rounded로 디자인 토큰에 최대한 근접시켰다. */}
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(event) => setChecked(event.target.checked)}
-            className="mt-0.5 h-8 w-8 shrink-0 rounded-[10px] accent-brand"
-            aria-describedby="consent-checkbox-label"
-          />
-          <span
-            id="consent-checkbox-label"
-            className="text-[18px] font-semibold leading-[1.5] text-ink"
-          >
-            위 내용과 개인정보 수집·이용 안내를 모두 확인했으며, 이 훈련 시뮬레이션에 참여하는 것에 동의합니다.
-          </span>
-        </label>
-
-        {error && (
-          <p
-            ref={errorRef}
-            role="alert"
-            tabIndex={-1}
-            className="flex items-center gap-2 text-[17px] text-danger outline-none"
-          >
-            <span aria-hidden="true">⚠</span>
-            <span>{error}</span>
-          </p>
-        )}
-
-        <Button type="button" onClick={handleSubmit} disabled={!checked || submitting || !user}>
-          {submitting ? "저장 중..." : "동의하고 시작"}
-        </Button>
+      </main>
+      <div className="foot" ref={footRef}>
+        <div className="wrap">
+          <a className="gist" href="#privacy">
+            <span className="g1">개인정보 수집·이용 안내</span>
+            <span className="g3">
+              {SELF_COLLECTION_GIST.map((row) => (
+                <span key={row.label}>
+                  <b>{row.label}</b> {row.text}{" "}
+                </span>
+              ))}
+            </span>
+            <span className="rd" ref={readRef}>
+              읽기<span className="sr"> — 개인정보 수집·이용 안내로 내려가기</span>
+            </span>
+          </a>
+          <label className="pick">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(event) => setChecked(event.target.checked)}
+              aria-describedby="consent-checkbox-label"
+            />
+            <span id="consent-checkbox-label">
+              위 내용과 개인정보 수집·이용 안내를 모두 확인했으며, 이 훈련 시뮬레이션에 참여하는 것에 동의합니다.
+            </span>
+          </label>
+          <div>
+            {error && (
+              <p ref={errorRef} role="alert" tabIndex={-1} className="er">
+                <span>{error}</span>
+              </p>
+            )}
+            <button
+              type="button"
+              className="go"
+              onClick={handleSubmit}
+              disabled={!checked || submitting || !user}
+              aria-busy={submitting}
+            >
+              {submitting ? "저장 중..." : "동의하고 시작"}
+            </button>
+          </div>
         </div>
       </div>
-    </main>
+    </Drill>
   );
 }
