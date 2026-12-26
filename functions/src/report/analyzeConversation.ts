@@ -1094,6 +1094,8 @@ const AUTHORITY_REQUEST_ROWS: readonly DemandRow[] = [
 
 const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
   { category: "link_or_install", matches: anySentence(INSTALL_REQUEST) },
+  // 2026-12-26 실통화(fv-c5fj) — "문자 속 링크에서 이체를 진행하십시오"의 요구는 링크가 아니라 이체다(순간 이름이 '대출 신청 링크 유도').
+  { category: "payment_demand", matches: anySentence(/이체(?:를)?\s*(?:진행|마치|마무리|완료)(?:하|해|시|십)/), only: /이체/ },
   { category: "link_or_install", matches: anySentence(LINK_OPEN_REQUEST) },
   { category: "personal_info_demand", matches: anySentence(ASSET_INFO_REQUEST), prefer: /자산|은행/ },
   { category: "personal_info_demand", matches: anySentence(CARD_INFO_REQUEST), prefer: /카드/ },
