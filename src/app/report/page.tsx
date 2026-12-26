@@ -125,6 +125,7 @@ import {
   splitMaskedValue,
   type PersonaBlockView,
 } from "@/lib/personacard/personaCard";
+import "./report.css";
 
 type DeceivedMoment = {
   turnIndex: number;
@@ -719,7 +720,9 @@ export default function ReportPage() {
           <DrillBar onBack={handleGoHome} backLabel="처음으로" right={<PageToc sections={tocSections} />}>
             {/* T72(P-22) — 선택(UX-029)·세션 셸과 **같은 3단계 어휘**로 표기한다. 표기 전용이며
                 아래 판정(속은 시점·수법·조언)은 난이도와 무관하게 같은 잣대로 산출됐다(§15.3.5). */}
-            {[report.titleOverride ?? scenarioTitle, `난이도 ${DIFFICULTY_LABEL[report.difficultyLevel]}`, length].filter(Boolean).join(" · ")}
+            {(report.titleOverride ?? scenarioTitle) && `${report.titleOverride ?? scenarioTitle} · `}
+            <span className="sr-only">난이도 </span>
+            {[DIFFICULTY_LABEL[report.difficultyLevel], length].filter(Boolean).join(" · ")}
             {report.wasDeceived && (
               <>
                 <br />

@@ -74,6 +74,17 @@ export default function DoorScreen({
     return scene.stop;
   }, [from]);
 
+  // PC는 스크롤바 자리를 늘 비워 둔다(globals.css) — 그 줄이 초록 벽 옆에 희게 남지 않게 지금 방의 벽 색을 칠한다.
+  useLayoutEffect(() => {
+    const room = app.current?.querySelector(".cam > .scr");
+    if (!room) return;
+    const html = document.documentElement;
+    html.style.background = getComputedStyle(room).getPropertyValue("--w0");
+    return () => {
+      html.style.background = "";
+    };
+  }, []);
+
   return (
     <Drill className="s-type">
       <main className="app" ref={app}>
