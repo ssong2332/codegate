@@ -207,7 +207,8 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       const cut = brokeUnsent ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
       log(`cause:"second_speech" tool:"${(cut ?? armed[armed.length - 1]).tool}" action:"${cut ? "cut" : "pass"}"${cut ? ` count:${++cuts}` : ""}`);
       // 통과시켜도 끊기로 한 대답은 끝까지 본다 — 두 번째 이음매에서 같은 당부를 되풀이했다(2026-12-26 실통화 2판).
-      armed = cut ? [] : goal;
+      // 2026-12-26 실통화 8판 — 도착한 문자도 같다: "정상 확인되었습니다." 뒤를 통과시키자 그다음 이음매에서 문자 안내를 처음부터 다시 했다.
+      armed = cut ? [] : goal.length > 0 ? goal : armed.filter((t) => t.tool === "send_prepared_sms");
       if (cut) {
         phase = "dropping";
         expecting = false;

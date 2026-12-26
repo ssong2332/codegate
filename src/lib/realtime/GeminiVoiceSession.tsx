@@ -66,7 +66,7 @@ import { INITIAL_LOUDNESS_STATE, normalizeChunk, type LoudnessState } from "./lo
 import { createEarlyMessageGate } from "./earlyMessageGate";
 import { createCharacterPreempt } from "./characterPreempt";
 import { ASKED_FOR_OTP, nextUserTurnsSinceMiss, otpAskedText, otpTurnDecision, otpVerdict, otpVerdictPending } from "./otpVerdict";
-import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_CANCEL_TEXT, UNHEARD_REPLY_TEXT, stepUnheardReply, unheardLateAsrAction } from "./unheardReply";
+import { INITIAL_UNHEARD_REPLY_STATE, UNHEARD_CANCEL_TEXT, UNHEARD_REPLY_TEXT, UNHEARD_WAIT_NATIVE_MS, stepUnheardReply, unheardLateAsrAction } from "./unheardReply";
 import { appendScammerChunk, claimedScammerTranscriptTurns, dropUnsentTail, shouldMarkToolBoundary } from "./toolTurnTranscript";
 import { INITIAL_THOUGHT_LEAK_GATE_STATE, pickLiveAudioData, stepThoughtLeakGate, stripLeakedThought, type LiveContentPart } from "./thoughtLeak";
 import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
@@ -3160,7 +3160,7 @@ export default function GeminiVoiceSession({
               clientTurnState.awaitingSince !== null ||
               clientTurnState.toolPending ||
               (typeof document !== "undefined" && document.visibilityState === "hidden"),
-          });
+          }, nativeVoice ? UNHEARD_WAIT_NATIVE_MS : undefined);
           unheardReplyState = unheard.state;
           if (unheard.fire) {
             noteUnheardReplyFired();

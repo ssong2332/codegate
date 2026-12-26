@@ -497,3 +497,11 @@ test("[실통화 8판] 자른 곳 16 · 도구 응답 없는 대답 변화 0 · 
   assert.equal(longest.t2, "36.7->20.2");
   assert.equal(longest.n2, "29.5->20.0");
 });
+
+test("[두 번째 이음매 · 문자 도착] 첫 이음매를 통과시켜도 그 뒤 말이 문자를 안내했으면 다음 이음매의 되풀이를 자른다(2026-12-26 실통화 8판)", () => {
+  const h = harness();
+  h.handle(out("정상 확인되었습니다."));
+  h.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+  [out("수사가 끝날 때까지 안전계좌 안내 문자를 보내 드렸습니다. 문자 속 링크에서 이체해 주십시오."), out("저희 쪽 번호로"), out(" 안전계좌 안내 문자를 보냈으니"), done].forEach(h.handle);
+  assert.equal(h.text(), "정상 확인되었습니다. 수사가 끝날 때까지 안전계좌 안내 문자를 보내 드렸습니다. 문자 속 링크에서 이체해 주십시오.");
+});

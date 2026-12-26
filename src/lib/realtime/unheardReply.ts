@@ -33,6 +33,11 @@ export const UNHEARD_MIN_PEAK_LEVEL = 14;
 export const UNHEARD_SERVER_SILENCE_MS = 1000;
 export const UNHEARD_RESPONSE_MARGIN_MS = 1500;
 export const UNHEARD_WAIT_MS = UNHEARD_SERVER_SILENCE_MS + UNHEARD_RESPONSE_MARGIN_MS;
+/**
+ * 자체 음성(gemini-4-live) 통화의 대기 — 이 모델은 입력 인식이 답과 같은 순간에 온다(말 끝 → 첫 소리 중앙값 2.0초 · 늦으면 2.8초). 2.5초면 들은 말에도
+ * 발동한다: 2026-12-26 실통화 3판에서 8번 발동 · 8번 모두 취소(잘 들은 답에 "잘 안 들렸다"고 함). **판단값**.
+ */
+export const UNHEARD_WAIT_NATIVE_MS = 5000;
 /** 발동 뒤 다시 발동하지 않는 시간(판단값). */
 export const UNHEARD_COOLDOWN_MS = 20_000;
 /** 한 통화 상한(판단값). */
@@ -116,7 +121,7 @@ const dropBurst = (s: UnheardReplyState, nowMs: number | null): UnheardReplyStat
   lastFrameAt: nowMs,
 });
 
-export function stepUnheardReply(state: UnheardReplyState, event: UnheardReplyEvent): UnheardReplyStep {
+export function stepUnheardReply(state: UnheardReplyState, event: UnheardReplyEvent, waitMs: number = UNHEARD_WAIT_MS): UnheardReplyStep {
   if (event.type === "asr") {
     if (state.burstStartAt === null) return { state, fire: false, skipped: null };
     return { state: { ...state, heardByServer: true }, fire: false, skipped: null };
@@ -149,7 +154,7 @@ export function stepUnheardReply(state: UnheardReplyState, event: UnheardReplyEv
     return { state: { ...state, lastFrameAt: nowMs }, fire: false, skipped: null };
   }
   // 3행
-  if (nowMs - state.lastLoudAt < UNHEARD_WAIT_MS) {
+  if (nowMs - state.lastLoudAt < waitMs) {
     return { state: { ...state, lastFrameAt: nowMs }, fire: false, skipped: null };
   }
   // 4 ~ 7행
