@@ -474,3 +474,17 @@ test("[M3 배선] sendMessage는 도착 기록을 읽었을 때만 deliveredReco
   const src = readFileSync(path.resolve(__dirname, "../../../src/roleplay/index.ts"), "utf8");
   assert.match(src, /\.\.\.\(smsDeliveredLoaded \? \{ deliveredRecords: smsDelivered \} : \{\}\),/);
 });
+
+test("[OA] 2026-12-25 실통화 — 인증번호를 물은 뒤 되물은 말에 '인증번호'가 없어도 물음이 이어진다 · 번호를 부른 뒤 · 다른 번호를 물은 뒤에는 아니다", () => {
+  const ask = { role: "scammer", textMasked: "인증번호 문자를 보내드렸으니 도착한 번호를 불러 주십시오." };
+  const wait = { role: "user", textMasked: "네, 해볼게요." };
+  const last = (...more: { role: string; textMasked: string }[]) => otpCheckInputsFromHistory([ask, wait, ...more]).lastScammerText;
+  const reask = { role: "scammer", textMasked: "도착한 번호를 말씀해 주시면 바로 확인해 드리겠습니다." };
+  assert.equal(last(reask), `${ask.textMasked} ${reask.textMasked}`);
+  const birth = { role: "scammer", textMasked: "생년월일을 다시 말씀해 주십시오." };
+  assert.equal(last(birth), birth.textMasked);
+  const money = { role: "scammer", textMasked: "거래 은행과 예금이 대략 얼마입니까?" };
+  assert.equal(last(money), money.textMasked);
+  const next = { role: "scammer", textMasked: "네, 확인되셨습니다. 다음 안내드리겠습니다." };
+  assert.equal(last(reask, { role: "user", textMasked: "122514요." }, next), next.textMasked);
+});

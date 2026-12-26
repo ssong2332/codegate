@@ -15,6 +15,20 @@ export function createCaptionPacer(deps: { show: (text: string) => void }) {
     replyStarted() {
       reply++;
     },
+    /** Live 자체 음성 — 조각이 낱말 중간에서 갈려 누적 글을 통째로 바꿔 보인다. `delaySec` 뒤에 소리가 나는 지점까지. */
+    upTo(text: string, delaySec: number) {
+      const id = reply;
+      const timer = setTimeout(
+        () => {
+          timers.delete(timer);
+          shown = text;
+          shownReply = id;
+          deps.show(shown);
+        },
+        Math.max(0, delaySec) * 1000,
+      );
+      timers.add(timer);
+    },
     /** `delaySec` 뒤에 소리가 나는 문장. */
     at(text: string, delaySec: number) {
       const id = reply;

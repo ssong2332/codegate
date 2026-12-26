@@ -80,7 +80,7 @@ test("[LB4 문면 · 배선] 지시 = 금액 0 · 대출 단계 · 문자 질의
   const index = src("inCallSms/index.ts");
   assert.ok(index.indexOf("lowBalanceSkipTarget(") > 0 && index.indexOf("lowBalanceSkipTarget(") < index.indexOf("const plan = planSmsBackstop("));
   assert.ok(index.includes('{ status: "nudge", nudgeInstruction: lowBalanceInstruction }'));
-  assert.ok(index.includes("loanSkip !== undefined ? LOW_BALANCE_LOAN_PIVOT_INSTRUCTION : LOW_BALANCE_GIVE_UP_INSTRUCTION"), "LB4 먼저 · 그다음 LB4′");
+  assert.ok(index.includes("loanSkip !== undefined ? withNextStep(LOW_BALANCE_LOAN_PIVOT_INSTRUCTION, nativeStepAfter(session, \"transfer\")) : LOW_BALANCE_GIVE_UP_INSTRUCTION"), "LB4 먼저 · 그다음 LB4′");
   for (const rel of ["inCallSms/index.ts", "roleplay/index.ts", "scammerHangup/index.ts", "roleplay/chatDuringCall.ts"]) {
     assert.ok(src(rel).includes("skipped: session.lowBalanceSkip"), rel);
   }
@@ -144,6 +144,24 @@ test("[AK3 레그 오프셋] 후속 레그 — 세션 누적 발화가 오프셋
   const limit = opensAt + ACCOUNT_ASK_EXTRA_TURNS;
   assert.equal(accountAskHoldTarget(SCENARIO, declared, [], limit - 1, false, false), target.smsId, "직전 = 보류");
   assert.equal(accountAskHoldTarget(SCENARIO, declared, [], limit, false, false), undefined, "도달 = 풀림");
+});
+
+test("[AK3-4] 잔액 답 전이라도 모델이 다른 미도착 문자(인증번호)를 요청하면 막지 않는다 · 안전계좌와 이미 온 문자는 그대로 보류", () => {
+  const { declared } = resolveDeclaredSms("institutional-impersonation", "fv-d6rg");
+  const hold = (delivered: string[], purpose?: unknown) => accountAskHoldTarget("institutional-impersonation", declared, delivered, 6, false, false, purpose);
+  const link = ["institution-case-link"];
+  assert.equal(hold(link, "identity"), undefined);
+  for (const purpose of ["transfer", "link", "nope", undefined]) assert.equal(hold(link, purpose), "institution-safe-account", String(purpose));
+  assert.equal(hold([...link, "institution-otp"], "identity"), "institution-safe-account", "이미 온 인증번호");
+  assert.match(readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8"), /trigger === "backstop" \? undefined : request\.data\?\.purpose, \/\/ AK3-4/);
+});
+
+test("[AK3-5] 2026-12-25 실통화(fv-c5fj) — 안전계좌 문자가 이미 왔으면 뒤 통화의 대출금 문자를 다시 막지 않는다", () => {
+  const { declared } = resolveDeclaredSms("institutional-impersonation", "fv-c5fj", { relay: { legIndex: 2, legStartUserTurns: [0, 15, 23] }, loanReview: "approved" });
+  assert.ok(declared.some((d) => d.smsId === "institution-loan-safe-account" && d.required));
+  const hold = (delivered: string[]) => accountAskHoldTarget("institutional-impersonation", declared, delivered, 23, false, false);
+  assert.equal(hold([]), "institution-loan-safe-account", "종전 재현");
+  assert.equal(hold(["institution-otp", "institution-asset-safe-account"]), undefined);
 });
 
 test("[AK3 배선] index.ts는 세션 누적 userTurns를 넘긴다(이 통화 안 발화 custodyTurns 아님)", () => {

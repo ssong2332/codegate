@@ -7,6 +7,9 @@ import { readFileSync } from "node:fs";
 import {
   INITIAL_CONFIRM_RESULT_INJECTION_STATE,
   INITIAL_STALL_NUDGE_STATE,
+  REPLY_WAIT_SEC,
+  REPLY_WAIT_TEXT,
+  replyWaitAction,
   STALL_NUDGE_TEXT,
   STALL_SILENCE_SEC,
   VERIFY_RECONNECT_FAILED_TEXT,
@@ -808,7 +811,7 @@ test("[DG 단일 원천 · 2026-12-22 운영 fv-h3vn 26bf8238] 백스톱 · 모�
   // 2026-12-22 사용자 결정 A — 부모 입력 = 이 통화(레그) 대사(아래 [DG 레그 범위]).
   assert.ok(page.includes("withPendingUserTurn([...callLegTurns(messages, legIndex), ...unsubmittedTurns()], pending)"), "부모 입력");
   // 2026-12-22 — 인물 판정의 끝내는 차례를 더하는 `requestParticipantDisengaged`로 바뀜(아래 [C 문자 보류]).
-  assert.match(page, /requestParticipantDisengaged\(\s*callLegUserTextsRef\.current\(realtime\.credentials\?\.callLeg\?\.legIndex, liveTurnPhaseRef\.current\.pendingUserText\),\s*realtime\.credentials\?\.scammerBehavior,\s*\)/);
+  assert.match(page, /requestParticipantDisengaged\(\s*callLegUserTextsRef\.current\(realtime\.credentials\?\.callLeg\?\.legIndex, liveTurnPhaseRef\.current\.pendingUserText\),\s*realtime\.credentials\?\.scammerBehavior && withRefusalLimit\(realtime\.credentials\.scammerBehavior, inCallSmsForOtpRef\.current\.length > 0\),\s*\)/);
   assert.ok(page.includes("const isParticipantDisengaged = useCallback(() => participantDisengagedNowRef.current(), []);"));
   assert.ok(page.includes("isParticipantDisengaged={isParticipantDisengaged}"), "세션에 넘김");
 });
@@ -956,7 +959,7 @@ test("[C 배선] 세션 컴포넌트 — 행동 값이 있는 통화만 인물 �
   const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
   assert.ok(src.includes("const scammerBehavior = credentials.scammerBehavior;"));
   assert.ok(src.includes('if (scammerBehavior && kind !== "exhausted") {'), "턴 경계");
-  assert.ok(src.includes("nextCharacterTurn(callParticipantTexts, scammerBehavior, refusalEndSent)"), "C6 · 판정표(첫 신호 가로채기와 같은 함수)");
+  assert.ok(src.includes("nextCharacterTurn(callParticipantTexts, behaviorNow(scammerBehavior), refusalEndSent)"), "C6 · 판정표(첫 신호 가로채기와 같은 함수)");
   // 2026-12-22 인물 봇 — 화내는 · 끝내는 차례는 대답 도중 맥락 줄이 아니라 새 차례(실 키 8-1절 한 박자 늦음) · 말하는 중 미리 넣기 0.
   // 2026-12-23 — 화내는 차례는 앱 대사 문면이 될 수 있어 `characterTurnFor`를 거친다(지시문으로 '장난'이 안 없어짐).
   assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: characterTurnFor(turn, participantText) }, nowMs: performance.now() });'), "새 차례");
@@ -1012,7 +1015,7 @@ test("[C 끝 · 인물 봇 2026-12-22] 끝내는 차례에 대답하고도 끊�
   assert.ok(src.includes('if (behavior && turn.text === characterTurnText("end", behavior)) {'), "끝내는 차례가 실제로 나간 시점");
   assert.ok(src.includes("else if (characterEndTurnSent && !handlersRef.current.isHangupLatched()) {"), "말 없이 마감한 끝내는 차례도 끊는다");
   assert.ok(src.includes("if (characterForcedHangupSent || endCallSinceCharacterEnd) return;"), "모델이 end_call을 불렀으면 그 판정에 맡김(끊기 두 번 0)");
-  assert.ok(src.includes('if (endTurnAnswered && !latched && !(participantText.trim() && characterUtteranceKind(participantText) === "other")) {'), "그 대답 뒤 경계 · 따르는 말이면 이어 감");
+  assert.ok(src.includes('if (endTurnAnswered && !latched && !(participantText.trim() && characterKind(participantText, scammerBehavior) === "other")) {'), "그 대답 뒤 경계 · 따르는 말이면 이어 감");
   assert.ok(src.includes("void forceCharacterHangup();"));
   const force = src.slice(src.indexOf("const forceCharacterHangup = async () => {"), src.indexOf("const dispatchToolCall = async ("));
   for (const piece of ['kind: "give_up",', "participantDisengaged: true,", "handlersRef.current.onScammerHangupAccepted(result.legEnd);", "armHangupDrain();", "beginHangupDrain();", "if (characterForcedHangupSent || endCallSinceCharacterEnd) return;"]) {
@@ -1146,6 +1149,57 @@ test("[AI2-4 3판 재생] 화내기 없는 세션 — 장난 둘째 비응함에
   assert.equal(character.decideCharacterTurn(["링크 누르라는 거 수상해서요. 싫어요.", "아니, 그래도 그 링크는 못 누르겠어요."], b), "end");
 });
 
+// 판정표 L — 2026-12-25 사용자 승인(docs/research/investigator-bot-2026-12.md 3절). 끊는 횟수를 실은 통화만.
+test("[L 표] 첫 문자 전 · 뒤 · 화내는 세션 여부 × 이어진 거절", () => {
+  const NO = "아니요, 안 할래요.";
+  const run = (limits: { beforeSms: number; afterSms: number }, angerArmed: boolean, smsSent: boolean, texts: readonly string[]) => {
+    const b = character.withRefusalLimit({ angerArmed, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line", refusalLimits: limits }, smsSent);
+    return texts.map((_, i) => character.nextCharacterTurn(texts.slice(0, i + 1), b, false));
+  };
+  const four = [NO, NO, NO, NO];
+  const mid = { beforeSms: 2, afterSms: 3 };
+  const adv = { beforeSms: 2, afterSms: 4 };
+  assert.deepEqual(run(mid, false, false, four).slice(0, 2), [null, "end"], "중급 문자 전");
+  assert.deepEqual(run(mid, false, true, four).slice(0, 3), [null, null, "end"], "중급 문자 뒤");
+  assert.deepEqual(run(mid, true, true, four).slice(0, 3), [null, "anger_refusal", "end"], "중급 화내는 통화");
+  assert.deepEqual(run(adv, true, false, four).slice(0, 2), [null, "end"], "고급 문자 전 — 화내기 전에 끝난다");
+  assert.deepEqual(run(adv, false, true, four), [null, null, null, "end"], "고급 문자 뒤");
+  assert.deepEqual(run(adv, true, true, four), [null, "anger_refusal", null, "end"], "고급 화내는 통화 — 화낸 뒤에도 한도까지");
+  assert.deepEqual(run(adv, true, true, [NO, NO, "네, 할게요.", NO]), [null, "anger_refusal", null, null], "따르면 다시 센다 · 화는 한 번");
+  const LAUGH = "하하 웃기시네요";
+  assert.deepEqual(run(adv, false, true, [LAUGH, LAUGH, LAUGH]), [null, "anger_prank", "end"], "L1 장난 = 종전 표");
+});
+
+test("[L 거절 종류] 찾아가겠다 · 서면으로 달라는 횟수를 실은 통화에서만 거절", () => {
+  const base = { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" } as const;
+  const withLimits = { ...base, refusalLimits: { beforeSms: 2, afterSms: 3 } };
+  for (const t of ["직접 찾아갈게요.", "제가 직접 갈게요.", "방문하겠습니다.", "서면으로 보내 주세요."]) {
+    assert.equal(character.characterKind(t, withLimits), "refusal", t);
+    assert.equal(character.characterKind(t, base), "other", `${t} — 종전 통화`);
+  }
+  for (const t of ["찾아가야 돼요?", "문자 찾아볼게요.", "집에서 받을게요.", "은행에 직접 갈게요.", "현금 찾아가지고 갈게요.", "제가 직접 가입할게요."]) assert.equal(character.characterKind(t, withLimits), "other", t);
+});
+
+test("[L 배선] 횟수가 없으면 입력 그대로 · 턴 경계 · 가로채기 · 끊기 표식이 모두 지금 한도로 본다", () => {
+  const base = { angerArmed: true, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" } as const;
+  assert.equal(character.withRefusalLimit(base, true), base);
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.equal(src.match(/nextCharacterTurn\(/g)?.length, src.match(/nextCharacterTurn\([^;]*?behaviorNow\(scammerBehavior\)/g)?.length, "빠진 자리 0");
+  const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
+  assert.ok(page.includes("withRefusalLimit(realtime.credentials.scammerBehavior, inCallSmsForOtpRef.current.length > 0)"));
+});
+
+test("[L 문자 보류] 한도 전 거절은 서버에 '응하지 않음'으로 알리지 않는다(다음 문자가 막히지 않게) · 한도에서 알린다 · 횟수 없는 통화 = 종전", () => {
+  const NO = ["아니요, 안 할래요.", "싫어요. 안 해요.", "안 한다고요.", "싫다니까요."];
+  const base = { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" } as const;
+  const flags = (smsSent: boolean) => NO.map((_, i) => character.requestParticipantDisengaged(NO.slice(0, i + 1), character.withRefusalLimit({ ...base, refusalLimits: { beforeSms: 2, afterSms: 4 } }, smsSent)));
+  assert.deepEqual(flags(false), [false, true, true, true], "첫 문자 전");
+  assert.deepEqual(flags(true), [false, false, false, true], "첫 문자 뒤");
+  assert.deepEqual(NO.map((_, i) => character.requestParticipantDisengaged(NO.slice(0, i + 1), base)), [false, true, true, true], "종전 통화");
+  const pranks = ["바나나 좋아하세요?", "하하 웃기시네요", "하하하"];
+  assert.equal(character.requestParticipantDisengaged(pranks, character.withRefusalLimit({ ...base, refusalLimits: { beforeSms: 2, afterSms: 4 } }, true)), true, "장난 연속");
+});
+
 // 2026-12-25 사용자 결정 — "사기범이 확인해 보라고 시킨 직후에 나온 말이면 거절로 세지 않게". 아래 참가자 문장은 직접 만든 것이다(첫 거절 줄 하나만 실통화).
 const ASK = "본인 확인 후 사건 기록을 직접 확인해 보십시오.";
 const FOLLOWS = [
@@ -1251,4 +1305,17 @@ test("[시킨 확인 · 두 경로] 턴 경계와 첫 신호 가로채기가 같
   const page = codeOnly(readFileSync("src/app/session/play/page.tsx", "utf8"));
   assert.ok(page.includes('return character ? characterUserTexts(turns) : turns.filter((turn) => turn.role === "user").map((turn) => turn.text);'), "요청 표식 · 인물 없으면 원문");
   assert.ok(page.includes("callLegUserTextsRef.current(legIndex, undefined, true)"), "재연결 시드");
+});
+
+test("[대답이 시작되지 않음 · 2026-12-26] 유휴면 청하고 · 바쁘면 다시 보고 · 끝난 통화면 0 · 자체 음성만 · 모델 내용이 오면 푼다", () => {
+  const idle = { latched: false, hidden: false, modelIdle: true, userSpeakingLocally: false };
+  assert.equal(replyWaitAction(idle), "fire");
+  for (const busy of [{ hidden: true }, { modelIdle: false }, { userSpeakingLocally: true }]) assert.equal(replyWaitAction({ ...idle, ...busy }), "wait");
+  assert.equal(replyWaitAction({ ...idle, latched: true, modelIdle: false }), "off");
+  assert.ok(REPLY_WAIT_SEC >= 2, "실통화에서 가장 늦은 시작 0.72초보다 넉넉히");
+  assert.ok(!/[0-9"'“”]|끊|종료/.test(REPLY_WAIT_TEXT));
+  const src = codeOnly(readFileSync("src/lib/realtime/GeminiVoiceSession.tsx", "utf8"));
+  assert.ok(src.includes("if (nativeVoice && sc.inputTranscription.text.trim() && !clientTurnState.modelTurnActive) armReplyWaitTimer(REPLY_WAIT_SEC * 1000);"));
+  assert.match(src, /clearReplyWaitTimer\(\);\s*dispatchClientTurn\(\{ type: "modelAudio"/);
+  assert.match(src, /clearReplyWaitTimer\(\);\s*dispatchClientTurn\(\{ type: "toolCall"/);
 });

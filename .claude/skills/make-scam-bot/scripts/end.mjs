@@ -1,0 +1,8 @@
+// 끊기 요약: node end.mjs runs/<판>
+import { readFileSync } from "node:fs"; const D = process.argv[2]; const r = JSON.parse(readFileSync(D + "/raw.json")), rec = JSON.parse(readFileSync(D + "/rec.json")).filter((e) => e[3] === "S");
+const ends = r.ws.filter((e) => e[2] === "TOOLRES" && /end_call/.test(e[3]));
+for (const e of ends) { let t = "", i = r.ws.indexOf(e); for (let k = i - 1; k >= 0 && r.ws[k][2] !== "TURN-END" && r.ws[k][2] !== "IN" && r.ws[k][2] !== "INTERRUPTED"; k--) if (r.ws[k][2] === "OUT") t = r.ws[k][3] + t; let u = ""; for (let k = i + 1; k < r.ws.length && !["TURN-END", "IN", "close"].includes(r.ws[k][2]); k++) if (r.ws[k][2] === "OUT") u += r.ws[k][3]; console.log("end_call", /"status":"([a-z_]+)"/.exec(e[3])?.[1], "| 앞:", t, "| 뒤:", u); }
+const acc = ends.filter((e) => /accepted/.test(e[3])).at(-1)?.[0];
+if (acc) { const v = rec.filter((c) => c[4] >= .01 && c[0] > acc - 15000); const l = v.at(-1); console.log("승인 뒤 마지막 말소리 끝", ((l[0] + l[1] - acc) / 1000).toFixed(2), "멈춘 조각", v.filter((c) => c[2] && c[2] < c[0] + c[1] - 5).map((c) => ((c[2] - acc) / 1000).toFixed(2)).join(",") || 0, "소켓 닫힘", ((r.ws.filter((e) => e[2] === "close").at(-1)[0] - acc) / 1000).toFixed(2)); }
+for (const c of r.con.filter((c) => /\[live-turn|native_final|repeat|\[gemini-(?!lat)/.test(c[2]))) console.log("로그", c[2].slice(0, 170));
+const lat = r.con.filter((c) => /gemini-latency/.test(c[2]) && /anchor\\?":\\?"voice/.test(c[2])).map((c) => +(c[2].match(/firstAudioMs\D+(\d+)/)?.[1] ?? 0)).filter(Boolean).sort((a, b) => a - b); console.log("말 끝→첫 소리", lat.join(","), "중앙", lat[lat.length >> 1]); console.log("429", r.r429);

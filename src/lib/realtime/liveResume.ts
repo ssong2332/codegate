@@ -167,6 +167,8 @@ export function buildSilentResumeContext(input: {
   turns: readonly SilentResumeTurn[];
   covered: { start: number; end: number };
   droppedMidTurn: boolean;
+  /** 앞 화면을 마친 뒤 할 일(서버 `nextStepMemo`) — 새 세션은 지시문만 알아 이것을 모른다. 부재 = 종전 문장. */
+  nextStepMemo?: string;
 }): { context: string | null; continueTrigger: string | null } {
   const picked = input.turns
     .map((t, i) => ({ i, role: t.role, text: t.text.replace(/\s+/g, " ").trim() }))
@@ -192,6 +194,7 @@ export function buildSilentResumeContext(input: {
     "대화:",
     ...lines,
     ")",
+    ...(input.nextStepMemo ? [input.nextStepMemo] : []),
   ].join("\n");
   return { context, continueTrigger: input.droppedMidTurn ? RESUME_CONTINUE_TRIGGER : null }; // S3 · S4
 }

@@ -16,6 +16,10 @@ import {
 import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue } from "./clientTurnQueue.ts";
 import {
   ASKED_FOR_OTP,
+  ASKED_OTHER_NUMBER,
+  otpAskedText,
+  otpTurnDecision,
+  otpVerdictPending,
   OTP_MATCH_TEXT,
   OTP_MISMATCH_REPEAT_TEXT,
   OTP_FINAL_QUIET_MS,
@@ -150,15 +154,39 @@ test("[C 드리프트] 숫자 뽑기 · 후보 · 물음 · 결과 문면 = 서�
   }
   const otpCheck = read("functions/src/roleplay/otpCheck.ts");
   assert.ok(otpCheck.includes(ASKED_FOR_OTP.source), "ASKED_FOR_OTP 드리프트");
+  assert.ok(otpCheck.includes(ASKED_OTHER_NUMBER.source), "ASKED_OTHER_NUMBER 드리프트");
   const inCallSms = read("functions/src/scenarios/inCallSms.ts");
   for (const text of [OTP_MATCH_TEXT, OTP_MISMATCH_TEXT, OTP_MISMATCH_REPEAT_TEXT]) assert.ok(inCallSms.includes(text), text.slice(0, 30));
+});
+
+test("[OA] 2026-12-25 실통화(fv-d6rg) — 되물은 말에 '인증번호'가 없어도 부른 번호를 판정한다 · 번호 없는 말과 다른 번호를 물은 뒤에는 넓히지 않는다", () => {
+  const otpCode = "122514";
+  // 실통화 차례 그대로: 인증번호 요구 → "해볼게요"(대답은 막힌 지문 = 빈 글) → "도착한 번호를 말씀해 주시면…" → 번호.
+  const ask = "저희 쪽 번호로 인증번호 문자를 보내드렸으니, 도착한 번호를 불러 주십시오.";
+  const reask = "도착한 번호를 말씀해 주시면 바로 확인해 드리겠습니다.";
+  const run = (said: string, asked = reask) =>
+    otpTurnDecision({ otpCode, askedText: otpAskedText(ask, asked, said), userText: said, replyText: "네, 잠시만요. 확인해 보겠습니다.", misses: 0 })?.result;
+  assert.equal(otpTurnDecision({ otpCode, askedText: reask, userText: "122514요.", replyText: "", misses: 0 }), null, "종전 = 판정 없음");
+  assert.equal(run("네, 인증번호 여기 있어요. 122514요."), "match");
+  assert.equal(run("122515요."), "mismatch");
+  assert.equal(run("12251요."), "mismatch");
+  assert.equal(run("네, 알겠어요."), undefined, "번호를 안 불렀는데 '못 알아들었다'가 나가지 않는다");
+  assert.equal(run("900305예요.", "생년월일을 다시 말씀해 주십시오."), undefined);
+  assert.equal(run("1234567이요.", "주민등록번호 뒤 일곱 자리를 말씀해 주십시오."), undefined);
+  assert.equal(run("1500이요.", "거래 은행과 예금이 대략 얼마입니까?"), undefined, "금액을 물은 뒤의 숫자는 인증번호가 아니다");
+  assert.equal(run("9800000이요.", "이체하신 금액을 말씀해 주십시오."), undefined);
+  // 보류(OP2) — 틀린 번호를 부르는 중이면 다음 문자를 보류하고, 번호 없는 거절은 보류하지 않는다.
+  const pending = (userText?: string) => otpVerdictPending({ otpCode, matchedCode: undefined, userTurnsSinceMiss: undefined, askedText: otpAskedText(ask, reask, userText), userText });
+  assert.deepEqual([pending("122515요."), pending("122514요."), pending("그건 못 불러 드려요."), pending()], [true, false, false, false]);
 });
 
 test("[C 배선] 2026-12-04b 판정표 OT — 사기범 대답이 끝난 경계(flush)에서 판정해 클라 턴(silence)으로 · 화면이 대조 번호를 넘긴다", () => {
   const src = read("src/lib/realtime/GeminiVoiceSession.tsx");
   assert.ok(src.includes("const otpCode = handlersRef.current.readOtpCompareCode?.();"));
-  assert.ok(src.includes("otpTurnDecision({ otpCode, askedText: scammerSinceUser, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses })"));
+  assert.ok(src.includes("otpTurnDecision({ otpCode, askedText, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses, countUnclear: nativeVoice })"));
   assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: decision.text }, nowMs: performance.now() });'));
+  assert.ok(src.includes("const askedText = otpAskedText(otpOpenAsk, scammerSinceUser, u);"));
+  assert.ok(src.includes('if (otpCode && otpMatchedCode === otpCode) otpOpenAsk = "";\n        else if (ASKED_FOR_OTP.test(scammerSinceUser)) otpOpenAsk = scammerSinceUser;'));
   // 참가자 발화 도중(입력 인식 조각) 맥락 주입은 걷어 냈다 — 모델이 이미 대답을 시작한 뒤 닿을 수 있다.
   assert.ok(!src.includes('"otpCompare")'), "조각 시점 주입 0");
   const page = read("src/app/session/play/page.tsx");

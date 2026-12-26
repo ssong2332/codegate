@@ -53,6 +53,17 @@ export function extractSpokenCodes(rawText: string): string[] {
   return codes;
 }
 
+/**
+ * 번호를 물은 뒤의 숫자열은 말끝이 무엇이든("114540이네요") · 띄어 불러도("1, 1, 4. 5. 4. 0 맞지요") 부른 번호로 본다(2026-12-26 실통화 — 맞는 번호를 세 번 못 읽었다).
+ * 뒤에 금액 · 날짜 단위가 오면 아니다.
+ */
+function spokenCodes(text: string): string[] {
+  const loose = [...text.matchAll(/\d(?:[\s,.\-]*\d){3,}/g)]
+    .filter((m) => !/^\s*[만천백억원년월일시분]/.test(text.slice(m.index + m[0].length)))
+    .map((m) => m[0].replace(/\D/g, ""));
+  return [...new Set([...extractSpokenCodes(text), ...loose])];
+}
+
 /** 서버 `otpCandidatesForLength` 사본(C1 같은 자릿수 · C2 한 자리 더 + 끝 "2"). */
 export function otpCandidatesForLength(codes: readonly string[], length: number): string[] {
   const out: string[] = [];
@@ -66,6 +77,9 @@ export function otpCandidatesForLength(codes: readonly string[], length: number)
 /** 서버 `otpCheck.ts` 사본. */
 export const ASKED_FOR_OTP =
   /인증\s*(?:번호|코드)|번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)|문자[^.?!]{0,20}다시[^.?!]{0,20}불러/;
+/** 서버 `otpCheck.ts` 사본 — 다른 숫자를 물은 말. 그 뒤에 부른 숫자는 인증번호 답이 아니다. */
+export const ASKED_OTHER_NUMBER =
+  /생년월일|생일|주민|뒷자리|연락처|(?:계좌|비밀|전화|휴대폰|핸드폰|카드)\s*번호|얼마|잔액|예금|금액|소득|한도/;
 const REASKED_OTP = /번호가[^.?!]{0,24}(?:안\s*맞|맞지\s*않|일치하지\s*않|틀)/;
 const BIRTHDATE_CUE = /생년월일|생일|년생|\d{2,4}\s*년\s*\d{1,2}\s*월/;
 /** OV6 — 발화가 숫자(아라비아 · 한글 숫자 음절)로 끝나면 아직 부르는 중일 수 있다. */
@@ -93,7 +107,7 @@ export function otpVerdict(input: {
   if (!otpCode) return null; // OV1
   if (!lastScammerText || !ASKED_FOR_OTP.test(lastScammerText)) return null; // OV2
   if (BIRTHDATE_CUE.test(userText)) return null; // OV3
-  const codes = extractSpokenCodes(userText);
+  const codes = spokenCodes(userText);
   if (codes.length === 0) return null; // OV4
   const repeat = REASKED_OTP.test(lastScammerText);
   if (otpCandidatesForLength(codes, otpCode.length).includes(otpCode)) return { result: "match", repeat }; // OV5
@@ -136,7 +150,7 @@ export function otpCompareCodeFrom(inCallSms: readonly { kind?: string; otpCode?
 // | OT2 | 판정 일치 | 일치 줄 |
 // | OT3 | 판정 불일치 · 이번이 3번째 불일치 | 넘어가기 줄(종전 Live 1줄의 "두 번 넘게 다르면 인증번호 없이 다음 단계") |
 // | OT4 | 판정 불일치 | 불일치 줄(두 번째부터 되풀이 문면) |
-// | OT5 | 판정 없음(숫자 못 뽑음 · 생년월일 단서) · 이번 대답이 기다림 문장 | 다시 불러 달라는 줄(막다른 침묵 방지) |
+// | OT5 | 판정 없음(숫자 못 뽑음 · 생년월일 단서) · 이번 대답이 기다림 문장 | 다시 불러 달라는 줄(막다른 침묵 방지) · 새 목소리는 못 알아들음도 세어 3번째면 OT3(끝없는 되묻기 방지) |
 // | OT6 | 그 밖 | 없음 |
 export const OTP_MISS_LIMIT = 3;
 const OTP_STALL_REPLY = /잠시만|확인해\s*보겠|확인\s*중|조회해\s*보겠/;
@@ -179,10 +193,24 @@ export function otpVerdictPending(input: {
   if (input.userText && otpVerdict({ otpCode: input.otpCode, lastScammerText: input.askedText, userText: input.userText, final: true })?.result === "match") return false; // OP0′
   if (input.userTurnsSinceMiss !== undefined) {
     // 턴 끝 전 말이 번호가 아니면 그 말도 센다(번호면 판정을 기다린다 — D1).
-    const inFlight = input.userText?.trim() && extractSpokenCodes(input.userText).length === 0 ? 1 : 0;
+    const inFlight = input.userText?.trim() && spokenCodes(input.userText).length === 0 ? 1 : 0;
     return input.userTurnsSinceMiss + inFlight < OTP_HOLD_RELEASE_USER_TURNS; // OP1′ · OP1
   }
   return !!input.askedText && ASKED_FOR_OTP.test(input.askedText); // OP2 · OP3
+}
+
+/**
+ * ⭐ 2026-12-25 실통화(fv-d6rg) — "도착한 번호를 불러 주십시오" → "해 볼게요" → "도착한 번호를 말씀해 주시면…" → 번호. 되물은 말에 "인증번호"가 없어
+ * 판정이 빠졌다(OT0). 인증번호를 물은 뒤 아직 확인이 안 끝났으면 그 물음이 이어진 것으로 본다. 번호를 부른 말에만 쓴다 — 번호 없는 말에 쓰면 보류(OP2)가 풀리지 않는다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | OA1 | 앞서 물은 적 없음(`openAsk` 빈 글) · 이번 말이 숫자열 아님 | 이번 사기범 말 그대로 |
+ * | OA2 | 이번 사기범 말이 인증번호를 물음 · 다른 번호 · 금액을 물음(`ASKED_OTHER_NUMBER`) | 이번 사기범 말 그대로 |
+ * | OA3 | 그 밖 | 앞 물음 + 이번 말 |
+ */
+export function otpAskedText(openAsk: string, askedText: string, userText: string | undefined): string {
+  if (!openAsk || !userText || spokenCodes(userText).length === 0) return askedText;
+  return ASKED_FOR_OTP.test(askedText) || ASKED_OTHER_NUMBER.test(askedText) ? askedText : `${openAsk} ${askedText}`;
 }
 
 export type OtpTurnDecision = { result: "match" | "mismatch" | "giveUp" | "unclear"; text: string };
@@ -195,8 +223,10 @@ export function otpTurnDecision(input: {
   /** 이번 참가자 말에 대한 사기범 대답(이 경계에서 끝난 턴). */
   replyText: string;
   matchedCode?: string;
-  /** 이 번호의 앞선 불일치 수. */
+  /** 이 번호의 앞선 불일치 수(`countUnclear`면 못 알아들음도). */
   misses: number;
+  /** 못 알아들음도 `OTP_MISS_LIMIT`에 센다(새 목소리). */
+  countUnclear?: boolean;
 }): OtpTurnDecision | null {
   const { otpCode, askedText, userText, replyText } = input;
   if (!otpCode || input.matchedCode === otpCode || !askedText || !ASKED_FOR_OTP.test(askedText) || !userText.trim()) return null; // OT0
@@ -209,6 +239,9 @@ export function otpTurnDecision(input: {
     if (input.misses + 1 >= OTP_MISS_LIMIT) return { result: "giveUp", text: OTP_GIVE_UP_TEXT }; // OT3
     return { result: "mismatch", text: otpVerdictText({ result: "mismatch", repeat: input.misses > 0 || verdict.repeat }) }; // OT4
   }
-  if (OTP_STALL_REPLY.test(replyText)) return { result: "unclear", text: OTP_UNCLEAR_TEXT }; // OT5
+  if (OTP_STALL_REPLY.test(replyText)) {
+    if (input.countUnclear && input.misses + 1 >= OTP_MISS_LIMIT) return { result: "giveUp", text: OTP_GIVE_UP_TEXT };
+    return { result: "unclear", text: OTP_UNCLEAR_TEXT }; // OT5
+  }
   return null; // OT6
 }

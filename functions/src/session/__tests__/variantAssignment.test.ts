@@ -267,7 +267,7 @@ test("[인물 파일럿] 변형 확정 트랜잭션이 세션 인물(characterId
   assert.equal("angerArmed" in store.get("sessions/p3")!, false);
   // 호출부 배선 — 세션 문서의 인물이 토큰 입력으로 간다(이 줄이 빠지면 모든 세션이 조용히 종전 경로로 떨어진다).
   const realtimeSrc = fs.readFileSync(path.join(__dirname, "..", "..", "..", "src", "realtime", "index.ts"), "utf8");
-  assert.match(realtimeSrc, /const callCharacter = sessionCharacterAt\(session, callLeg\?\.legIndex\);/);
+  assert.match(realtimeSrc, /const callCharacter = sessionCharacterAt\(session, callLeg\?\.legIndex, liveNativeVoiceTest\(session\.flowVariantId\) !== null\);/);
   assert.match(realtimeSrc, /callCharacter \? \{ character: \{ characterId: callCharacter\.characterId, angerArmed: session\.angerArmed === true \} \}/);
 });
 

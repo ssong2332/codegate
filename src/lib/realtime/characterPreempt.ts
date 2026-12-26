@@ -85,6 +85,10 @@ export type CharacterPreemptDeps = {
   /** 끝 지시를 거두고 차례를 바로 보낸다 — `line`이 있으면 "그대로 말하라", 없으면 이어 가라. */
   resume: (line: string | null) => void;
   declineTools: (calls: PreemptToolCall[]) => void;
+  /** Live 자체 음성(`nativeVoice.ts`) — 있으면 앱 대사를 자막 자리에 넣지 않고 모델이 말하는 소리 · 자막을 대조하며 그대로 통과시킨다. */
+  verbatim?: (line: string) => { push: (chunk: string) => { text: string; mismatch: boolean; extra: boolean }; said: () => boolean };
+  /** 모델이 지정 문장과 다르게 갔거나 말하지 않았다 — 호출부가 소리를 끊고 종전 지시를 한 번 보낸다. */
+  unspoken?: () => void;
 };
 
 const BACKCHANNEL_ONLY = /^(?:[\s.,!?~…]|네|예|넵|응|음|어|아|그)*$/;
@@ -111,6 +115,9 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
   let say: string | null = null;
   let swapping = false;
   let lineUsed = false;
+  /** 자체 음성 — 지금 대조 중인 대사 · 문장 뒤 덧붙임을 버리는 중. */
+  let check: ReturnType<NonNullable<CharacterPreemptDeps["verbatim"]>> | null = null;
+  let trailing = false;
   /** X2 — 취소한 끝 대답의 첫 신호를 기다린다. */
   let cutNext = false;
 
@@ -169,9 +176,52 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     ownTurn = true;
     say = !lineUsed && deps.follows(added) ? deps.appLine() : null;
     if (say !== null) lineUsed = true;
+    check = null;
+    trailing = false;
     deps.resume(say);
   };
+  const endVerbatim = () => {
+    say = null;
+    check = null;
+    trailing = false;
+  };
+  const speak = (m: PreemptMessage) => {
+    check ??= deps.verbatim!(say!);
+    const calls = m.toolCall?.functionCalls ?? [];
+    if (calls.length > 0) deps.declineTools(calls);
+    const sc = m.serverContent;
+    if (!sc) return;
+    const chunk = sc.outputTranscription?.text;
+    let text = "";
+    let drop = trailing;
+    if (chunk && !trailing) {
+      const step = check.push(chunk);
+      if (step.mismatch) {
+        endVerbatim();
+        phase = "discarding";
+        ownTurn = true;
+        deps.unspoken?.();
+        return discard(m);
+      }
+      text = step.text;
+      trailing = step.extra;
+      drop = step.extra && !text.trim(); // 문장 끝과 덧붙임이 한 조각이면 그 조각의 소리는 둔다(추정: 문장 꼬리가 실려 있다)
+    }
+    const ended = Boolean(sc.turnComplete || sc.interrupted);
+    const silent = ended && !check.said();
+    if (ended) endVerbatim();
+    const rest = { ...sc, outputTranscription: text ? { text } : undefined, ...(drop ? { modelTurn: undefined } : {}) };
+    if (Object.values(rest).some((v) => v !== undefined)) forward({ serverContent: rest });
+    if (silent) {
+      ownTurn = true;
+      deps.unspoken?.();
+    }
+  };
   const swap = (m: PreemptMessage) => {
+    if (deps.verbatim) {
+      if (!hasContent(m) && !m.serverContent?.turnComplete) return forward(m);
+      return speak(m);
+    }
     if (say !== null) {
       // 대답이 빈 마감이어도 대사는 넣는다(침묵 0). 그 밖의 신호(취소 통보 등)는 그대로.
       if (!hasContent(m) && !m.serverContent?.turnComplete) return forward(m);
@@ -290,6 +340,8 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
     /** R3 — 다음 대답의 자막 · 도구를 버리고 이 대사를 넣는다. */
     sayNext(line: string) {
       say = line;
+      check = null;
+      trailing = false;
     },
     /** 턴 경계가 연 끝 차례(안전망) — 같은 취소 규칙을 쓴다. */
     endStarted(base: string) {
@@ -329,6 +381,8 @@ export function createCharacterPreempt(deps: CharacterPreemptDeps) {
       say = null;
       swapping = false;
       cutNext = false;
+      check = null;
+      trailing = false;
     },
   };
 }

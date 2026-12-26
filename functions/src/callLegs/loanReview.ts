@@ -62,6 +62,14 @@ export function canRecordLoanReview(session: Pick<SessionDoc, "flowVariantId" | 
   return legIndex > 0 && genuineLegOf(session.flowVariantId, legIndex) !== undefined;
 }
 
+/** 상담원이 결과를 보고하지 않고 정상으로 끊으려 할 때 — 2026-12-26 실통화에서 "입금됐다"고 말만 하고 끊어 앱이 보류로 알았고, 다음 통화가 다른 갈래로 갔다. */
+export const LOAN_REVIEW_UNREPORTED_GUIDANCE =
+  "(아직 끊을 수 없다. 확인 결과가 기록되지 않았다. 고객에게 말한 결과 그대로 지금 `report_loan_review`를 부르고, 기록되면 이미 한 안내는 되풀이하지 말고 `end_call`을 다시 부르라.)";
+/** 지금 연결된 통화가 결과를 아직 보고하지 않은 상담원 통화인가. */
+export function loanReviewUnreported(session: Pick<SessionDoc, "flowVariantId" | "scenarioId" | "relay" | "loanReview">): boolean {
+  return session.loanReview === undefined && session.relay?.connected !== false && canRecordLoanReview(session);
+}
+
 export const recordLoanReview = onCall<RecordLoanReviewRequest, Promise<RecordLoanReviewResponse>>(async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   const { sessionId, outcome, userTurns } = readRecordLoanReviewRequest(request.data);

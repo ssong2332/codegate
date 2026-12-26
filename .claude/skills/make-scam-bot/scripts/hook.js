@@ -1,0 +1,1 @@
+return await page.evaluate(() => { if (!window.__sipHook) { window.__sipHook = 1; window.__sip = []; const f = window.fetch; window.fetch = (u, o) => { const s = String(u?.url ?? u); if (/deliverInCallSms|requestScammerHangup|Hangup/i.test(s)) window.__sip.push([Date.now(), s.split("/").pop(), String(o?.body ?? "").slice(0, 900)]); return f(u, o); }; } return "hook"; });

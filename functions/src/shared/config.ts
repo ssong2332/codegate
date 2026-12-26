@@ -121,6 +121,24 @@ export function isDevRouteOverrideEnabled(): boolean {
 }
 
 /**
+ * 시험용(2026-12-24) — `남성들;여성들;변형들`(각각 쉼표로 1개 이상 · 앞 둘은 한국인 Live 목소리 id · 셋째는 `fv-xxxx`)를 넣으면
+ * 셋째 칸에 적은 변형의 일반 통화만 `gemini-4-live` 자체 음성으로 말한다. "전부 켜기" 표기는 없다
+ * (고른 목록 = `functions/.env.example` · Chirp 합성 끔). 기본 빈 값 = 종전. ⛔ 운영에서 켜지 않는다 — 대사 가드가 자막 · 저장 글에만 걸리고 소리에는 걸리지 않는다.
+ */
+export const LIVE_NATIVE_VOICE_TEST = defineString("LIVE_NATIVE_VOICE_TEST", { default: "" });
+
+/** 이 변형이 켜졌으면 목소리 id들, 빈 값 · 형식이 다른 값 · 목록 밖 · 변형 없음 · 바인딩 안 된 컨텍스트(단위 테스트)면 null. */
+export function liveNativeVoiceTest(flowVariantId: string | undefined): { male: string[]; female: string[] } | null {
+  try {
+    const [male, female, variants, ...rest] = LIVE_NATIVE_VOICE_TEST.value().split(";").map((g) => g.split(",").map((v) => v.trim()));
+    const ok = variants && !rest.length && [...male, ...female].every((v) => /^ko-kr-[a-z]+-\d+$/.test(v)) && variants.every((v) => /^fv-[a-z0-9]{4}$/.test(v));
+    return ok && variants.includes(flowVariantId ?? "") ? { male, female } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 복제 목소리 합성 서비스(Modal GPT-SoVITS · Architecture.md §143.8). 둘 다 있어야 복제 통화 · 실제 클론 생성이 켜진다.
  * `GSV_ENDPOINT_URL` = Modal 웹 엔드포인트 기본 주소(`https://…modal.run` · 끝 `/` 없이). 빈 값 = 꺼짐(종전 Mock).
  * `GSV_TOKEN_KEY` = 32바이트 base64 — Modal Secret `gsv-token`과 같은 값. ⛔ 선언만으로도 배포가 값을 요구한다(위 LLM_API_KEY 주석) —

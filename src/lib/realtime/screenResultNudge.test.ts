@@ -181,6 +181,7 @@ test("[O1 H1 · H2 보호] 넛지 문면은 '지금 먼저 말하라'만 — 끊
   assert.ok(SCREEN_RESULT_NUDGE_TEXT.startsWith("(") && SCREEN_RESULT_NUDGE_TEXT.endsWith(")"), "오케스트레이션 지문 형식");
   assert.ok(SCREEN_RESULT_NUDGE_TEXT.includes("앱 확인"));
   assert.ok(SCREEN_RESULT_NUDGE_TEXT.includes("먼저 말하라"));
+  assert.ok(SCREEN_RESULT_NUDGE_TEXT.includes("이미 한 안내나 당부는 다시 하지 말고"), "2026-12-25 — 같은 안내 되풀이");
   for (const word of ["끊", "포기", "마무리", "끝내", "한 번", "두 번", "문자"]) assert.ok(!SCREEN_RESULT_NUDGE_TEXT.includes(word), word);
 });
 

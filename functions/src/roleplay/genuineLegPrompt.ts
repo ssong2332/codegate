@@ -35,10 +35,14 @@ export const GENUINE_LEG_LIMITS = `[지킬 것]
 - 이것이 연습이나 훈련이라는 말, 화면이나 앱에 관한 말은 하지 않는다.
 - 고객이 수사기관 · 금융감독원 · 안전계좌 이야기를 하면 그것이 보이스피싱의 전형적인 수법이라고 차분히 알려 준다. 겁주거나 꾸짖지 않는다.`;
 
+/** 새 목소리만 — 2026-12-26 실통화에서 상담원이 "결과 보고 도구를 먼저 실행하겠습니다"라고 소리 내어 말했다. */
+export const GENUINE_LEG_NATIVE_RULE = `[소리 내지 않는 것]
+- 도구 · 결과 보고 · 기록 · 실행 준비처럼 네가 뒤에서 하는 일은 고객에게 말하지 않는다. 도구는 말없이 부르고, 기다려 달라는 말 없이 결과가 오면 그 결과부터 말한다.`;
+
 /** 정당한 제3자 레그의 시스템 프롬프트(위 표 순서). `fictionalBankName` 부재 = 자리표시("○○캐피탈") 그대로. */
-export function buildGenuineLegPrompt(leg: Pick<FlowVariantLeg, "personaPrompt" | "stages">, fictionalBankName?: string): string {
+export function buildGenuineLegPrompt(leg: Pick<FlowVariantLeg, "personaPrompt" | "stages">, fictionalBankName?: string, native = false): string {
   const flow = ["[이 통화의 흐름]", ...(leg.stages ?? []).map((stage, i) => `${i + 1}. ${stage}`)].join("\n");
-  const prompt = [leg.personaPrompt ?? "", flow, LANGUAGE_RULE, GENUINE_LEG_SPEECH_STYLE, GENUINE_LEG_TOOL_RULE, GENUINE_LEG_LIMITS]
+  const prompt = [leg.personaPrompt ?? "", flow, LANGUAGE_RULE, GENUINE_LEG_SPEECH_STYLE, GENUINE_LEG_TOOL_RULE, GENUINE_LEG_LIMITS, native ? GENUINE_LEG_NATIVE_RULE : ""]
     .filter((block) => block.length > 0)
     .join("\n\n");
   return fictionalBankName ? applyFictionalBank(prompt, fictionalBankName) : prompt;

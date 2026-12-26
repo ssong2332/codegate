@@ -175,6 +175,9 @@ test("[§140 판정표 4] S1 — 넣을 전사가 없으면 맥락 · 트리거 
   );
   // 전부 핸들 범위.
   assert.equal(buildSilentResumeContext({ turns: [T("user", "a"), T("scammer", "b")], covered: { start: 0, end: 2 }, droppedMidTurn: false }).context, null);
+  // 자체 음성 통화 — 마친 화면 뒤 할 일은 지시문에 없어 새 세션에 다시 알려 준다.
+  const resumed = buildSilentResumeContext({ turns: [T("user", "a")], covered: { start: 0, end: 0 }, droppedMidTurn: false, nextStepMemo: "(할 일)" });
+  assert.match(resumed.context ?? "", /상대: a\n\)\n\(할 일\)$/);
 });
 
 test("[§140 판정표 4] S2 · S4 — 실측 프로브 모양(0초 · 540초 암호)이 시간 순으로 모두 실리고 이어 말하기는 없다", () => {
@@ -264,4 +267,13 @@ test("[§140 후속 배선] 다시 연결도 첫 연결과 같은 config(목소�
   assert.match(s, /const silentResume = buildSilentResumeContext\(\{\n\s*turns: resumeTurns,\n\s*covered: \{ start: 0, end: 0 \},/);
   // speechConfig 재전송용 서버 필드(geminiVoice)는 지웠다 — 계약 타입에 남지 않는다.
   for (const src of [read("../api/types.ts"), read("../../../functions/src/realtime/callTypes.ts")]) assert.ok(!src.includes("geminiVoice"));
+});
+
+test("[배선] 버려진 연결의 늦은 정리는 새 연결이 쓰는 공유 ref를 비우지 않는다(2026-12-26 — 화면을 마쳤다는 알림이 통화 내내 나가지 못했다)", () => {
+  const s = read("./GeminiVoiceSession.tsx");
+  const body = s.slice(s.indexOf("const cleanup = () => {"), s.indexOf("cleanupRef.current = cleanup;"));
+  assert.match(body, /const lateCleanup = torndown;\n\s*torndown = true;/);
+  const guard = body.indexOf("if (lateCleanup) return;");
+  assert.ok(guard > 0);
+  for (const ref of ["liveSessionRef", "requestClientTurnRef", "injectContextRef", "outputGainNodeRef"]) assert.ok(body.indexOf(`${ref}.current = null`) > guard, ref);
 });

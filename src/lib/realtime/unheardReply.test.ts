@@ -8,6 +8,7 @@ import {
   UNHEARD_MAX_PER_CALL,
   UNHEARD_REPLY_TEXT,
   UNHEARD_WAIT_MS,
+  UNHEARD_WAIT_NATIVE_MS,
   stepUnheardReply,
   type UnheardReplyEvent,
   type UnheardReplyState,
@@ -143,4 +144,20 @@ test("[§105.2.6 배선] 세션: 레벨 프레임마다 판정 · 막힘 조건 
   assert.ok(sampler.includes("noteUnheardReplyFired()"), "진단 횟수가 없다");
   const asrAt = src.indexOf('unheardReplyState = stepUnheardReply(unheardReplyState, { type: "asr" }).state;');
   assert.ok(asrAt > src.indexOf("if (sc?.inputTranscription?.text) {"), "서버 인식 이벤트 배선이 없다");
+});
+
+test("[자체 음성] 답이 늦는 모델은 12초까지 기다린다 — 먼저 끼어들어 잘 들은 말에 '잘 안 들렸다'고 했다(2026-12-26 실통화 9번 모두)", () => {
+  const run = (quietMs: number) => {
+    let s = feed(INITIAL_UNHEARD_REPLY_STATE, 0, 300, 30).state;
+    let fired = 0;
+    for (let t = 300; t < 300 + quietMs; t += FRAME_MS) {
+      const step = stepUnheardReply(s, { type: "frame", nowMs: t, level: 2, blocked: false }, UNHEARD_WAIT_NATIVE_MS);
+      s = step.state;
+      if (step.fire) fired += 1;
+    }
+    return fired;
+  };
+  assert.equal(run(UNHEARD_WAIT_MS + 500), 0);
+  assert.equal(run(UNHEARD_WAIT_NATIVE_MS + 200), 1);
+  assert.match(readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8"), /nativeVoice \? UNHEARD_WAIT_NATIVE_MS : undefined\)/);
 });
