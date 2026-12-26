@@ -109,6 +109,7 @@ test("[설계 4-2 · 자를까 통과시킬까] 문자 도구(문자 이야기�
   for (const said of ["알겠습니다.", "기록했습니다.", "공삼구이, 육일오사 번입니다.", "가족에게도 비밀입니다. 이체 확인되었습니다.", "통화는 끊지 마십시오."]) assert.equal(act("end_call", "accepted", said, "goal"), "pass", said);
   assert.equal(act("end_call", "blocked_decision", "절대 비밀을 유지하십시오.", "goal"), "pass");
   assert.equal(act("end_call", "blocked_pending", "알겠습니다.", "give_up"), "pass");
+  assert.equal(act("end_call", "blocked_pending", "우선 거래하시는 은행과 대략적인 잔액이 정말 그 정도뿐인지 확인해 주십시오.", "give_up"), "cut");
   assert.equal(act("offer_verification_desk", "announced", "문자 보냈습니다."), "pass");
   assert.equal(act("report_loan_review", "recorded", "문자 보냈습니다."), "pass");
 });

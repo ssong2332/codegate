@@ -56,6 +56,8 @@ export function secondSpeechAction({ tool, status = "", reason, saidSoFar }: Sea
     if (SMS_NOT_SENT.includes(status)) return "cut";
     return SMS_IF_MENTIONED.includes(status) && /문자|링크/.test(saidSoFar) ? "cut" : "pass";
   }
+  // 막힌 끊기 — 이미 요구 · 질문으로 끝낸 대답이면 둘째 말은 같은 요구다(2026-12-26 실통화 22판). 마무리하던 말이면 이어 갈 말이 필요하니 통과.
+  if (tool === "end_call" && /^blocked/.test(status)) return /(주십시오|주세요|습니까|까요|나요)[.?!…]*\s*$/.test(saidSoFar) ? "cut" : "pass";
   if (tool !== "end_call" || (status !== "accepted" && status !== "already_accepted")) return "pass";
   return reason === "give_up" || (reason === "goal" && saidEnough(saidSoFar)) ? "cut" : "pass";
 }

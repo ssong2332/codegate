@@ -318,9 +318,16 @@ export type SpokenAccount = {
 const NO_MONEY = /(?:돈|잔액|잔고|여윳돈|현금|통장)[^.?!\n]{0,10}?없|한\s?푼도\s?없|땡전|무일푼|빈털터리|통장(?:이|은)?\s?(?:텅\s?)?비었/;
 const NO_MONEY_EXCEPT = /문제|걱정|상관|관계|지장/;
 
+/** 사건 통장을 부인하는 말("제 이름으로 그런 통장이 있을 리가 없는데요") — 돈이 없다는 말이 아니다(2026-12-26 실통화: 이체 단계를 통째로 건너뛰고 포기했다). */
+const ACCOUNT_DENIAL = /그런|이런|그\s?통장|이름|명의|대포|개설|만든\s?적|리가/;
+
 function saysNoMoney(text: string): boolean {
-  const match = NO_MONEY.exec(text);
-  return match !== null && !NO_MONEY_EXCEPT.test(match[0]);
+  return [...text.matchAll(new RegExp(NO_MONEY.source, "g"))].some((match) => {
+    if (NO_MONEY_EXCEPT.test(match[0])) return false;
+    if (!match[0].startsWith("통장") || /돈|잔액|잔고|현금|비었/.test(match[0])) return true;
+    const sentence = text.slice(0, match.index + match[0].length).split(/[.?!\n]/).at(-1) ?? "";
+    return !ACCOUNT_DENIAL.test(sentence);
+  });
 }
 
 /** S2′ 알아보기 함수(대사 → 실제 은행 언급의 끝 위치 · 표기). 이 파일은 실제 은행 이름을 두지 않으므로 호출부가 넘긴다. */

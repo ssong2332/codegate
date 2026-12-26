@@ -101,3 +101,11 @@ test("새 목소리 — 번호를 세 번째도 못 알아들으면 되묻지 �
   assert.equal(otpTurnDecision({ ...base, misses: 2 })?.result, "unclear");
   assert.equal(otpTurnDecision({ ...base, userText: "895314요.", misses: 2, countUnclear: true })?.result, "match");
 });
+
+test("인증번호는 말끝이 달라도 · 한 자리씩 띄어 불러도 읽는다(2026-12-26 실통화 fv-g2ld)", () => {
+  const v = (userText: string) => otpTurnDecision({ otpCode: "114540", askedText: "도착한 인증번호를 불러 주십시오.", userText, replyText: "네, 잠시만요. 확인해 보겠습니다.", misses: 0 })?.result;
+  assert.equal(v("인증번호요. 방금 온 문자 보니까 114540이네요."), "match");
+  assert.equal(v("네. 천천히 하나씩 불러 드릴게요. 1, 1, 4. 5. 4. 0 맞지요?"), "match");
+  assert.equal(v("천천히 다시 읽어 드릴게요. 1. 1. 4. 5. 4. 1이요."), "mismatch");
+  assert.equal(v("통장에 1,500만 원 있어요."), "unclear");
+});

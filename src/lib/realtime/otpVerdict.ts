@@ -53,6 +53,17 @@ export function extractSpokenCodes(rawText: string): string[] {
   return codes;
 }
 
+/**
+ * 번호를 물은 뒤의 숫자열은 말끝이 무엇이든("114540이네요") · 띄어 불러도("1, 1, 4. 5. 4. 0 맞지요") 부른 번호로 본다(2026-12-26 실통화 — 맞는 번호를 세 번 못 읽었다).
+ * 뒤에 금액 · 날짜 단위가 오면 아니다.
+ */
+function spokenCodes(text: string): string[] {
+  const loose = [...text.matchAll(/\d(?:[\s,.\-]*\d){3,}/g)]
+    .filter((m) => !/^\s*[만천백억원년월일시분]/.test(text.slice(m.index + m[0].length)))
+    .map((m) => m[0].replace(/\D/g, ""));
+  return [...new Set([...extractSpokenCodes(text), ...loose])];
+}
+
 /** 서버 `otpCandidatesForLength` 사본(C1 같은 자릿수 · C2 한 자리 더 + 끝 "2"). */
 export function otpCandidatesForLength(codes: readonly string[], length: number): string[] {
   const out: string[] = [];
@@ -96,7 +107,7 @@ export function otpVerdict(input: {
   if (!otpCode) return null; // OV1
   if (!lastScammerText || !ASKED_FOR_OTP.test(lastScammerText)) return null; // OV2
   if (BIRTHDATE_CUE.test(userText)) return null; // OV3
-  const codes = extractSpokenCodes(userText);
+  const codes = spokenCodes(userText);
   if (codes.length === 0) return null; // OV4
   const repeat = REASKED_OTP.test(lastScammerText);
   if (otpCandidatesForLength(codes, otpCode.length).includes(otpCode)) return { result: "match", repeat }; // OV5
@@ -182,7 +193,7 @@ export function otpVerdictPending(input: {
   if (input.userText && otpVerdict({ otpCode: input.otpCode, lastScammerText: input.askedText, userText: input.userText, final: true })?.result === "match") return false; // OP0′
   if (input.userTurnsSinceMiss !== undefined) {
     // 턴 끝 전 말이 번호가 아니면 그 말도 센다(번호면 판정을 기다린다 — D1).
-    const inFlight = input.userText?.trim() && extractSpokenCodes(input.userText).length === 0 ? 1 : 0;
+    const inFlight = input.userText?.trim() && spokenCodes(input.userText).length === 0 ? 1 : 0;
     return input.userTurnsSinceMiss + inFlight < OTP_HOLD_RELEASE_USER_TURNS; // OP1′ · OP1
   }
   return !!input.askedText && ASKED_FOR_OTP.test(input.askedText); // OP2 · OP3
@@ -198,7 +209,7 @@ export function otpVerdictPending(input: {
  * | OA3 | 그 밖 | 앞 물음 + 이번 말 |
  */
 export function otpAskedText(openAsk: string, askedText: string, userText: string | undefined): string {
-  if (!openAsk || !userText || extractSpokenCodes(userText).length === 0) return askedText;
+  if (!openAsk || !userText || spokenCodes(userText).length === 0) return askedText;
   return ASKED_FOR_OTP.test(askedText) || ASKED_OTHER_NUMBER.test(askedText) ? askedText : `${openAsk} ${askedText}`;
 }
 

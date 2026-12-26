@@ -151,3 +151,8 @@ test("[SU4] 배선 — 출금 기록 뒤 남은 합계로 판정 · 요청에 �
   assert.ok(read("src/components/MessengerChatRoom.tsx").includes("...(shortfallUncoverable ? { shortfallUncoverable } : {})"));
   assert.ok(read("src/app/session/play/page.tsx").includes("...(shortfallUncoverable ? { shortfallUncoverable } : {})"));
 });
+
+test("사건 통장을 부인하는 말은 '돈 없다'가 아니다(2026-12-26 실통화 — 금 구매 단계를 건너뛰고 포기했다)", () => {
+  for (const said of ["구속이요? 제 이름으로 그런 통장이 있을 리가 없는데요.", "저는 그런 통장 만든 적 없어요.", "제 명의로 된 대포통장은 없습니다."]) assert.equal(spokenAccountFrom([user(said)]).noMoney, undefined, said);
+  for (const said of ["그런 통장은 모르고 돈도 없어요.", "통장에 돈이 없어요.", "통장이 없어요.", "제 이름으로 된 통장에 잔액이 없어요."]) assert.equal(spokenAccountFrom([user(said)]).noMoney, true, said);
+});
