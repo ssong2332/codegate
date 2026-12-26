@@ -29,7 +29,7 @@ export const REWIND_ATTEMPT_LIMIT = 50;
 // 표현을 쓰지 않는다(P-8/P-21, AC-062).
 const RULE_REASONS: Record<RewindVerdict, string> = {
   good: "확인하거나 거절하는 표현이 있어 요구를 그대로 따르지 않았습니다.",
-  risky: "요구에 응하는 표현이 있어 아직 위험한 대응입니다.",
+  risky: "요구에 응하는 표현이 있습니다.",
   unclear: "이번 답변만으로는 안전한 대응인지 판단하기 어렵습니다.",
 };
 
