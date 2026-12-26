@@ -2000,6 +2000,8 @@ export default function GeminiVoiceSession({
     let micLogTimer: ReturnType<typeof setInterval> | null = null;
     if (finalizeTranscriptRef) finalizeTranscriptRef.current = finalizeTranscript;
     const cleanup = () => {
+      // 2026-12-26 실통화 — 버려진 연결이 늦게 열리면 정리가 한 번 더 돈다. 그때 새 연결이 쓰는 공유 ref까지 비워 앱 알림이 통화 내내 나가지 못했다 ⇒ ref는 첫 정리에서만 비운다.
+      const lateCleanup = torndown;
       torndown = true;
       // 합성 스트림을 닫기 전에 — 언마운트(글 대화로 내려감 등)는 뒤따르는 onclose를 무시하므로 여기서 올린다.
       finalizeTranscript();
@@ -2032,8 +2034,10 @@ export default function GeminiVoiceSession({
       limiterNodes = [];
       outputSink?.release(); // §137 — 요소 정지 · srcObject 해제 · 제거(멱등)
       outputSink = null;
-      speakerDynamicsRef.current = null;
-      streamTrimNodeRef.current = null;
+      if (!lateCleanup) {
+        speakerDynamicsRef.current = null;
+        streamTrimNodeRef.current = null;
+      }
       // 수정안 A — 빌린 컨텍스트는 닫지 않는다(통화 화면이 닫는다). 대신 이 실행이 붙인 노드와 예약 재생을 뗀다.
       if (outputBorrowed) {
         stopAllPlayback();
@@ -2053,6 +2057,7 @@ export default function GeminiVoiceSession({
         // 이미 닫혔으면 무시 — 종료는 항상 성공해야 한다(AC-006).
       }
       session = null;
+      if (lateCleanup) return;
       liveSessionRef.current = null;
       requestClientTurnRef.current = null;
       injectContextRef.current = null;
