@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_IDENTITY_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_IDENTITY_TEXT, NATIVE_OTP_RETRY_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { createSeamGate, type SeamMessage } from "./native/secondSpeech";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
@@ -1280,6 +1280,7 @@ export default function GeminiVoiceSession({
           if (decision.result === "match") otpMatchedCode = otpCode;
           if (decision.result === "mismatch") otpMisses += 1;
           if (decision.result === "giveUp") otpMatchedCode = otpCode; // 넘어갔다 — 뒤 숫자를 다시 대조하지 않는다.
+          if (nativeVoice && (decision.result === "mismatch" || decision.result === "unclear")) decision.text += ` ${NATIVE_OTP_RETRY_TEXT}`;
           dispatchClientTurn({ type: "request", turn: { kind: "silence", text: decision.text }, nowMs: performance.now() });
           console.info(LIVE_TURN_LOG_PREFIX, `[OT] 인증번호 판정 ${decision.result}`);
         }

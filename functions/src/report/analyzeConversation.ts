@@ -642,6 +642,14 @@ function isOtpCodeAnswer(reply: AnalysisMessage): boolean {
   return OTP_CODE_IN_ANSWER.test(reply.textMasked) || extractSpokenCodes(reply.textMasked).length > 0;
 }
 
+/** 2026-12-26 실통화(fv-d6rg) — 인증번호를 일부만 부른 답("인증번호 … 772. 그다음 2")도 그 요구에 응한 것이다('등기 반송 …'이나 빈 이름이 됐다). */
+function isPartialOtpAnswer(reply: AnalysisMessage): boolean {
+  return (
+    reply.photo !== true && /\d/.test(reply.textMasked) && /인증\s*번호|불러\s*드/.test(reply.textMasked) &&
+    !hasIdentityValue(reply) && !BALANCE_DISCLOSURE.test(reply.textMasked)
+  );
+}
+
 /** 판정표 ID(2026-11-18 재시험 25) — 속은 순간 라벨이 신원 수법인가('신원정보 직접 요구' · '본인확인 정보 직접 요구'). */
 const IDENTITY_LABEL = /신원\s*정보|본인\s*확인\s*정보/;
 /** 판정표 ID2 — 이름 진술("홍길동이고요" · "제 이름은 …"). 금액 · 은행 구절은 지운 뒤 본다("천만 원 정도예요"의 '정도예요'가 이름으로 잡히지 않게). */
@@ -1426,7 +1434,7 @@ export function analyzeConversation(
     // 2026-11-07 Edge 시험 판 1 · 3 — 인증번호 · 비밀번호를 불러 준 순간은 그 이름이 든 목록 라벨이 L3(개인정보 범주 첫 라벨)보다 앞선다.
     // 목록에 그런 라벨이 없으면 종전 L3 그대로(`attemptedTactics.ts` `resolveSecretCodeLabel`).
     const secretGiven =
-      userReply.photo !== true && (OTP_DIGIT_RUN.test(userReply.textMasked) || extractSpokenCodes(userReply.textMasked).length > 0);
+      userReply.photo !== true && (OTP_DIGIT_RUN.test(userReply.textMasked) || extractSpokenCodes(userReply.textMasked).length > 0 || isPartialOtpAnswer(userReply));
     // 2026-12-25 실통화(fv-q7cn) — 되물은 말("번호를 말씀해 주시면 됩니다")에 "인증번호"가 없어 이름이 비었다. 앞선 인증번호 물음을 이어 붙여 본다(판정표 OA와 같은 함수).
     const secretAsk = secretGiven
       ? (otpCheckInputsFromHistory(sorted.slice(0, i + 1).filter((m) => m.legIndex === msg.legIndex)).lastScammerText ?? labelSource.textMasked)
@@ -1476,7 +1484,7 @@ export function analyzeConversation(
     // | O2 | 라벨에 '인증번호'가 있고 답에 그런 내용이 없다 | 인증번호 라벨을 뺀 후보로 다시 고른다: (잔액 공개 답이면) 목록의 자산 · 잔액 · 거래 은행 라벨 → 답 내용 범주(L2) → 키 라벨 → 요구 어형 표 |
     // | O3 | O2에서 후보가 없다 | 이 답은 속은 순간이 아니다(인증번호 요구에 응함 불인정) |
     // ⚠️ 신원정보 · 거래 은행 · 자산 정보 라벨에는 이 표를 쓰지 않는다(범위 밖).
-    const otpLabelWithoutCode = OTP_LABEL.test(chosenTactic) && !isOtpCodeAnswer(userReply);
+    const otpLabelWithoutCode = OTP_LABEL.test(chosenTactic) && !isOtpCodeAnswer(userReply) && !isPartialOtpAnswer(userReply);
     const nonOtpTactics = otpLabelWithoutCode ? scopeTactics.filter((t) => !OTP_LABEL.test(extractTacticLabel(t))) : [];
     const nonOtpKey = otpLabelWithoutCode ? keyTactics.find((t) => !OTP_LABEL.test(extractTacticLabel(t))) : undefined;
     const reLabel = otpLabelWithoutCode

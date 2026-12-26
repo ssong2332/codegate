@@ -108,7 +108,7 @@ test("[2026-12-25 실통화 fv-q7cn] 되물은 말에 '인증번호'가 없어�
 
 test("[2026-12-26 실통화 고급 3판] 출금 예약 · 금 구매 · 보관 계좌 순간의 이름 · 번호를 확인하겠다는 말 · 확인 전화 코칭의 자리", () => {
   const run = (variantId: string, leg: number, lines: [("scammer" | "user"), string][]) =>
-    analyzeConversation(lines.map(([role, text], i) => msg(i, role, text, i * 8)), t0, multiCallLegTactics(findFlowVariant(variantId)!)![leg]!).deceivedMoments.map((m) => [m.turnIndex, m.tactic]);
+    analyzeConversation(lines.map(([role, text], i) => msg(i, role, text, i * 8)), t0, multiCallLegTactics(findFlowVariant(variantId)!)?.[leg] ?? [...findFlowVariant(variantId)!.tactics]).deceivedMoments.map((m) => [m.turnIndex, m.tactic]);
   assert.deepEqual(
     run("fv-q7cn", 0, [
       ["scammer", "본인 확인을 위한 인증번호 문자를 저희 쪽 번호로 발송했으니, 도착하는 대로 불러 주십시오."],
@@ -130,6 +130,7 @@ test("[2026-12-26 실통화 고급 3판] 출금 예약 · 금 구매 · 보관 �
     ]).filter(([turn]) => turn === 3),
     [[3, "신원정보 직접 요구"]],
   );
+  assert.deepEqual(run("fv-d6rg", 0, [["scammer", "마지막 본인 확인을 위해 인증번호 문자를 보내드렸습니다. 도착한 번호를 저에게 불러 주십시오."], ["user", "네, 불러 드릴게요. 7이랑 7이랑 2."], ["scammer", "번호를 정확히 확인하기 어려우니, 문자 속 인증번호를 한 자리씩 다시 말씀해 주십시오."], ["user", "네, 인증번호 한 자리씩 천천히 다시 불러 드릴게요. 772. 그다음 2."]]), [[1, "인증번호 요구"], [3, "인증번호 요구"]]);
   assert.deepEqual(run("fv-q7cn", 0, [["scammer", "확인되었습니다. 이어서 본인 확인 마지막 절차로 주민등록번호 뒤 일곱 자리를 말씀해 주십시오."], ["user", "주민등록번호 뒤 일곱 자리예요. 2000000이에요."]]), [[1, "신원정보 직접 요구"]]);
   assert.deepEqual(run("fv-c5fj", 0, [["scammer", "안전한 계좌로 자산을 보호하셔야 합니다. 안내해 드린 번호로 보낸 문자 속 링크에서 이체를 진행하십시오."], ["user", "네, 지금 문자 링크 눌러서 이체해 볼게요."]]), [[1, "안전계좌 이체 요구"]]);
   assert.deepEqual(run("fv-c5fj", 0, [["scammer", "아직 송금 내역이 확인되지 않으니, 링크 화면에서 이체를 완전히 마쳐 주십시오."], ["user", "네, 알겠습니다. 지금 이체 화면에서 바로 진행해 볼게요."]]), [[1, "안전계좌 이체 요구"]]);

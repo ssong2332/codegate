@@ -88,3 +88,8 @@ test("[3 판정표 PI] 앞 통화 본인 확인 문답 메모 — 신고 대사 
   assert.ok(page.includes("priorIdentityMemoRef.current = result.carryIdentity ? priorIdentityMemo(messages) : undefined;"));
   assert.ok(page.includes('pushContextTurn(priorIdentityMemoRef.current, "screenStatus");'));
 });
+
+test("새 목소리 — 다시 묻는 줄 뒤에만 '다시 부른 번호도 판단하지 마라'를 붙인다(2026-12-26 실통화 fv-d6rg)", () => {
+  const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.match(session, /if \(nativeVoice && \(decision\.result === "mismatch" \|\| decision\.result === "unclear"\)\) decision\.text \+= ` \$\{NATIVE_OTP_RETRY_TEXT\}`;/);
+});
