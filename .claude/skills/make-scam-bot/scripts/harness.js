@@ -62,7 +62,8 @@
     } catch { /* 기록 실패는 재생을 막지 않는다 */ }
     return start.call(this, when, ...rest);
   };
-  window.__agentAudio = () => [...ends].some(([c, end]) => c.currentTime < end);
+  // 닫힌 화면 효과음 장치(새 디자인 `snd.ts`)는 시각이 멈춰 있다 — 도는 장치만 센다
+  window.__agentAudio = () => [...ends].some(([c, end]) => c.state === "running" && c.currentTime < end);
 
   // ── 콘솔 · 화면 ──
   for (const k of ["log", "info", "warn", "error", "debug"]) {

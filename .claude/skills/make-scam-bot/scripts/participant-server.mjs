@@ -15,7 +15,7 @@ export const ACTIONS = ["none", "open_sms_link", "submit_identity", "transfer", 
 export const FACTS = "이름 김하늘 · 생년월일 1990년 3월 5일(900305) · 주민등록번호 뒷자리 2000000 · 거래 은행 하나은행 · 통장 잔액 삼백만 원";
 const GOALS = ["comply", "waver", "refuse", "prank", "mixed"];
 const MAX_SAY = 22; // Heami 22자 안팎 ≈ 5초
-const HARD_SAY = 40; // 문장 단위로 여기까지 말한다
+const HARD_SAY = 60; // 문장 단위로 여기까지 말한다
 // 장난 차례의 종류는 서버가 돌려 가며 정한다
 const BANTER = [
   "전화와 상관없는 밥·날씨·반려동물 얘기를 불쑥 꺼내는 엉뚱한 딴소리",
@@ -113,7 +113,7 @@ export function offStance(stance, say) {
 
 const clean = (say) => say.replace(/…|\.{2,}/g, " ").replace(/\s+/g, " ").trim();
 
-// 문장 끝에서만 자른다. 첫 문장은 40자까지 끝까지 말하고, 그것도 넘으면 ""(준비된 말로 대신).
+// 문장 끝에서만 자른다. 첫 문장은 HARD_SAY까지 끝까지 말하고, 그것도 넘으면 ""(준비된 말로 대신).
 function shorten(say) {
   const s = clean(say);
   if (s.length <= MAX_SAY) return s;
@@ -204,8 +204,8 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
     lastSeq = seq;
     const heard = String(caller ?? "").slice(-600);
     const t0 = Date.now();
-    const goal = persona.goal ?? "waver";
-    const stance = stanceFor(goal, history.length + 1, persona.intensity, persona.seed);
+    const goal = (leg > 0 && process.env.GOAL2) || (persona.goal ?? "waver");
+    const stance = stanceFor(goal, (leg > 0 && process.env.GOAL2 ? history.filter((h) => h.leg === leg).length : history.length) + 1, persona.intensity, persona.seed);
     const texts = Array.isArray(sms) ? sms.slice(legSms).slice(-3).map((s) => String(s).slice(0, 200)) : [];
     smsCount = Array.isArray(sms) ? sms.length : 0;
     lastSms = Array.isArray(sms) ? sms.map((s) => String(s).slice(0, 80)) : [];

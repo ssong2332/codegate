@@ -16,8 +16,8 @@
       if (j.toolResponse) { M.sent.push(["TOOLRES", performance.now(), JSON.stringify(j.toolResponse).slice(0, 900)]); this.toolRes?.(j.toolResponse); return; }
       if (j.clientContent) {
         const t = (j.clientContent.turns || []).flatMap((q) => q.parts || []).map((q) => q.text || "").join(" ");
-        M.sent.push([j.clientContent.turnComplete ? "TURN" : "CTX", performance.now(), t.slice(0, 300)]);
-        if (j.clientContent.turnComplete) { if (M.speaking) M.cut = true; setTimeout(() => (M.i === 0 || /문자 속 인증번호와 일치한다/.test(t) ? this.next() : this.say([[/인증번호와 다르다/.test(t) ? "번호가 맞지 않습니다. 문자를 다시 보시고 불러 주십시오." : /중간에서 끊겨/.test(t) ? "도착한 번호를 말씀해 주시면 바로 확인해 드리겠습니다." : "네, 듣고 계십니까?"]])), M.speaking ? 400 : 0); }
+        M.sent.push([j.clientContent.turnComplete ? "TURN" : "CTX", performance.now(), t.slice(0, 1500)]);
+        if (j.clientContent.turnComplete) { if (M.speaking) M.cut = true; setTimeout(async () => { while (M.speaking) await sleep(50); return (/말하기 전에 도구부터 부르지 마라/.test(t) ? this.say([["네, 알겠습니다. 더 말씀드리지 않겠습니다. ", "end_call", { reason: "give_up" }]]) : M.i === 0 || /문자 속 인증번호와 일치한다/.test(t) ? this.next() : this.say([[/인증번호와 다르다/.test(t) ? "번호가 맞지 않습니다. 문자를 다시 보시고 불러 주십시오." : /중간에서 끊겨/.test(t) ? "도착한 번호를 말씀해 주시면 바로 확인해 드리겠습니다." : "네, 듣고 계십니까?"]])); }, 0); }
       }
     }
     async next() {
