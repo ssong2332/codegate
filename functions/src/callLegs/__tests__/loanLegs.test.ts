@@ -25,7 +25,7 @@ import { resolveDeclaredSms } from "../../inCallSms/smsGate";
 import { isLegScreenHoldPending } from "../../scammerHangup/goalAction";
 import { buildGenuineLegPrompt, LIVE_TOOL_REPORT_LOAN_REVIEW_NAME } from "../../roleplay/genuineLegPrompt";
 import { buildGenuineLegToolDeclarations, buildGenuineLegToolNames, LIVE_TOOL_END_CALL } from "../../realtime/liveTools";
-import { canRecordLoanReview, readRecordLoanReviewRequest } from "../loanReview";
+import { canRecordLoanReview, loanReviewUnreported, readRecordLoanReviewRequest } from "../loanReview";
 import { analyzeConversation, LOAN_CHECK_COACHED_TACTIC } from "../../report/analyzeConversation";
 import { landingSubmittedInstructionFor, LOAN_APPLY_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION } from "../../inCallSms/confirmResult";
 import { findInCallSmsItem } from "../../scenarios/inCallSms";
@@ -175,6 +175,11 @@ test("[B7] 결과 기록 판정 — 요청 값 · 현재 레그가 정당한 제
   assert.equal(canRecordLoanReview(session({ legIndex: 1, legStartUserTurns: [0, 12], connected: true })), true);
   assert.equal(canRecordLoanReview(session({ legIndex: 1, legStartUserTurns: [0, 12], connected: false, legEnded: 1 })), true, "같은 배치 end_call이 먼저 승인돼도");
   assert.equal(canRecordLoanReview(session({ legIndex: 2, legStartUserTurns: [0, 12, 18], connected: true })), false);
+  // 2026-12-26 실통화 — 결과를 보고하지 않고 끊는 것은 연결된 상담원 통화에서만 막는다.
+  const open = { ...session({ legIndex: 1, legStartUserTurns: [0, 12], connected: true }), loanReview: undefined };
+  assert.equal(loanReviewUnreported(open), true);
+  assert.equal(loanReviewUnreported({ ...open, loanReview: { outcome: "held" } as never }), false);
+  for (const relay of [undefined, { legIndex: 0, legStartUserTurns: [0] }, { legIndex: 1, legStartUserTurns: [0, 12], connected: false, legEnded: 1 }, { legIndex: 2, legStartUserTurns: [0, 12, 18], connected: true }]) assert.equal(loanReviewUnreported({ ...open, relay }), false);
   assert.equal(canRecordLoanReview({ scenarioId: "card-company-impersonation", flowVariantId: "fv-k3dn", relay: { legIndex: 1, legStartUserTurns: [0, 3] } }), false);
 });
 

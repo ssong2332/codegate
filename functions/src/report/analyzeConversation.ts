@@ -1120,13 +1120,12 @@ const DEMAND_FALLBACK_ROWS: readonly DemandRow[] = [
 
 /**
  * 2026-12-26 실통화(금 구매 · 보관 계좌) — 화면을 하는 동안의 재촉("화면 안내대로 구매를 마치시면 됩니다")에는 요구 어형이 없어 이름이 비었다.
- * 그 통화의 돈 요구가 하나뿐이고 그 요구의 행동이 대사에 나오면 그 이름이다. 둘 이상이면 종전대로 비운다.
+ * 대사에 나온 행동(이체 · 구매 · 출금)이 하나뿐이면 그 행동의 돈 요구 이름(목록 첫째)이다. 둘 이상이면 종전대로 비운다.
  */
 function resolveOnlyMoneyDemand(text: string, tactics: readonly string[]): string | undefined {
-  const labels = tactics.map(extractTacticLabel).filter((label) => resolveTacticCategory(label) === "payment_demand");
-  if (labels.length !== 1) return undefined;
-  const action = [/이체|송금/, /구매/, /출금|인출/].find((kind) => kind.test(labels[0]));
-  return action?.test(text) ? labels[0] : undefined;
+  const said = [/이체|송금/, /구매/, /출금|인출/].filter((kind) => kind.test(text));
+  if (said.length !== 1) return undefined;
+  return tactics.map(extractTacticLabel).find((label) => resolveTacticCategory(label) === "payment_demand" && said[0].test(label));
 }
 
 /** 보정 후보에서 빼는 라벨 — 부인 대응 수법 · 분위기 암시(요구가 아니다). */
@@ -1278,6 +1277,13 @@ export function analyzeConversation(
     const prev = index > 0 ? sorted[index - 1] : undefined;
     if (!prev || prev.role !== "scammer" || isGenuineLegMessage(prev) || prev.legIndex !== source.legIndex) return undefined;
     return resolveDemandFallbackTactic(`${prev.textMasked} ${source.textMasked}`, tactics);
+  };
+  // 2026-12-26 실통화(fv-c5fj) — "말씀해 주시면 바로 다음 절차로 넘어가겠습니다"처럼 무엇을 달라는지 없이 되묻는 말은 이름이 비었다. 같은 통화 바로 앞 사기범 말의 요구를 물려받는다.
+  const resolveReaskTactic = (source: AnalysisMessage, tactics: readonly string[]): string | undefined => {
+    if (!/(?:말씀해|불러|알려)\s*주/.test(source.textMasked)) return undefined;
+    const prev = sorted.slice(0, sorted.indexOf(source)).reverse().find((m) => m.role === "scammer" && m.legIndex === source.legIndex);
+    if (!prev || isGenuineLegMessage(prev)) return undefined;
+    return (ASKED_FOR_OTP.test(prev.textMasked) ? resolveSecretCodeLabel("인증번호를 불러", tactics) : undefined) ?? resolveDemandFallbackTactic(prev.textMasked, tactics);
   };
   for (let i = 0; i < sorted.length; i += 1) {
     const msg = sorted[i];
@@ -1446,7 +1452,8 @@ export function analyzeConversation(
         resolveAnswerCategoryTactic(labelSource.textMasked, userReply, scopeTactics) ??
         // 2026-12-24 — 위가 모두 비면 시도된 수법 표(그 대사에 실제로 있는 말)로 고른다.
         resolveAttemptedTacticLabels(labelSource.textMasked, scopeTactics)[0] ??
-        resolveOnlyMoneyDemand(labelSource.textMasked, scopeTactics));
+        resolveOnlyMoneyDemand(labelSource.textMasked, scopeTactics) ??
+        resolveReaskTactic(labelSource, scopeTactics));
     if (fallbackTactic) tacticLabelsUsed.add(fallbackTactic);
     // 2026-12-24 — 셋이 모두 비면 수법 이름을 붙이지 않는다(폴백 "약화된 사기 수법" = 화면이 라벨을 그리지 않는다 · `reportSummaryCopy` A1). 종전의
     // 세션 대표 라벨 폴백(§129.10)은 근거 없는 이름이었다(운영 fv-h3vn — 이체에 응한 말이 '본인확인 정보 직접 요구').

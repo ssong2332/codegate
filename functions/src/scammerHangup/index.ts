@@ -22,6 +22,7 @@ import { findFlowVariant } from "../scenarios/flowVariants";
 import { currentLegHoldsScreens, currentLegIndex, giveUpEndsTraining, legHangupAdjustments } from "../callLegs/legPlan";
 import { LEG_DIAL_SMS_PENDING_GUIDANCE, isLegDialSmsPending } from "../callLegs/legHandoff";
 import { deliverLoanDisbursedSmsIfDue } from "../callLegs/loanReviewOrder";
+import { LOAN_REVIEW_UNREPORTED_GUIDANCE, loanReviewUnreported } from "../callLegs/loanReview";
 import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, type MockScreenCompletion } from "./goalAction";
 import { scammerHangupGuidance } from "./guidance";
 import { readScammerHangupRequest } from "./readRequest";
@@ -54,6 +55,12 @@ export const requestScammerHangup = onCall<
 
   const session = await loadOwnedSession(sessionId, request.auth.uid);
   assertAnonymousChallengeScope(request.auth, session);
+
+  // 대출 상담원 통화 — 결과를 보고하기 전에는 정상 종료를 받지 않는다(포기 끊기 · 끝난 세션은 아래 판정 그대로).
+  if (kind === "goal" && session.status === "active" && loanReviewUnreported(session)) {
+    logger.info("사기범 끊기 판정", { sessionId, path: "realtime", status: "blocked_pending", row: "LR", kind, userTurns });
+    return { status: "blocked_pending", guidance: LOAN_REVIEW_UNREPORTED_GUIDANCE };
+  }
 
   // T192 C3(§79.19 (4)) — 6행 서버 항(문자 대기)의 입력. 문자를 선언한 세션에서만 트랜잭션 **밖**에서 읽는다
   // (밖 읽기의 경합은 같은 배치의 문자 호출뿐이고 클라 배치 항이 막는다 — §79.19 (3)). 읽기 실패는 throw →

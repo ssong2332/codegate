@@ -1579,6 +1579,8 @@ export default function SessionCallPage() {
     smsClaimPendingRef.current = true;
     smsClaimPurposesRef.current = mergeClaimPurposes(smsClaimPurposesRef.current, purposes);
     smsClaimUserTurnsRef.current = Math.max(smsClaimUserTurnsRef.current, claimedUserTurns);
+    // 2026-12-26 실통화 — 앞 문자를 가리킨 남은 주장이 이 발화 수의 질의를 이미 써 버려, 새 "보냈다"의 문자가 20초 뒤에 왔다. 새 주장은 같은 발화 수라도 한 번 묻는다.
+    smsBackstopRef.current.lastClaimRequestedUserTurns = -1;
     setSmsClaimTick((n) => n + 1);
   }, []);
 
