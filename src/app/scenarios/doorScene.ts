@@ -51,27 +51,39 @@ const turned = (d: HTMLElement) => {
   return (Math.abs(Math.atan2(-m.m13, m.m11)) * 180) / Math.PI;
 };
 
-/** 흐린 판(바닥 · 번지는 빛)은 손톱만 한 그림을 늘려 쓴다 — 크게 그리면 휴대폰에서 이 한 장이 화면 석 장만큼 메모리를 먹는다. */
-function soft(w: number, h: number, light: string, rx: number, ry: number, y: number, floor?: [string, string]): HTMLImageElement {
-  const c = document.createElement("canvas"), g = c.getContext("2d")!, i = new Image();
-  c.width = w;
-  c.height = h;
-  const fill = (paint: CanvasGradient, stops: string[]) => {
-    stops.forEach((s, k) => paint.addColorStop(k, s));
-    g.fillStyle = paint;
-  };
+// 휴대폰에서 큰 판(벽 · 바닥 · 번지는 빛)은 작은 캔버스를 늘려 쓴다 — 판의 크기와 상관없이 캔버스만큼만 메모리를 쓴다.
+const canvas = (w: number, h: number, cls: string): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+  const c = Object.assign(document.createElement("canvas"), { width: w, height: h, className: cls });
+  return [c, c.getContext("2d")!];
+};
+const shade = (g: CanvasRenderingContext2D, paint: CanvasGradient, from: string, to: string) => {
+  paint.addColorStop(0, from);
+  paint.addColorStop(1, to);
+  g.fillStyle = paint;
+};
+/** 가운데(50% y)에서 번지는 빛. floor가 있으면 그 바닥 위에. 반지름은 판의 폭 · 높이에 대한 비율이다. */
+function soft(cls: string, w: number, h: number, light: string, rx: number, ry: number, y: number, floor?: [string, string]) {
+  const [c, g] = canvas(w, h, cls);
   if (floor) {
-    fill(g.createLinearGradient(0, 0, 0, h), floor);
+    shade(g, g.createLinearGradient(0, 0, 0, h), ...floor);
     g.fillRect(0, 0, w, h);
   }
-  fill(g.createRadialGradient(0, 0, 0, 0, 0, 1), [light, light + (light.length > 4 ? "00" : "0")]);
+  shade(g, g.createRadialGradient(0, 0, 0, 0, 0, 1), light, light + (light.length > 4 ? "00" : "0"));
   g.translate(w / 2, y * h);
   g.scale(rx * w, ry * h);
   g.fillRect(-9, -9, 18, 18);
-  i.alt = "";
-  i.decoding = "sync";
-  i.src = c.toDataURL();
-  return i;
+  return c;
+}
+/** type.css .bg와 같은 벽과 바닥. hole = 뚫을 문 자리. */
+function wall(s: HTMLElement, W: number, H: number, fl: number, hole: string) {
+  const [c, g] = canvas(W, H, "");
+  g.fillStyle = cssVar(s, "--w0").trim();
+  g.fill(new Path2D(`M0 0H${W}V${H}H0Z${hole}`), "evenodd");
+  if (fl) {
+    shade(g, g.createLinearGradient(0, fl, 0, fl + 190), cssVar(s, "--f0").trim(), cssVar(s, "--f1").trim());
+    g.fillRect(0, fl, W, H - fl);
+  }
+  return c;
 }
 
 /** 화면에 앉힌 뒤 한 번에 맞춘다: 휴대폰 안의 글 → 높이 → 벽에 뚫을 문 자리와 바닥선. 바닥선 y를 돌려준다. */
@@ -97,9 +109,8 @@ export function holes(s: HTMLElement): number {
     p += `M${x + r} ${t}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
   }
   const W = s.offsetWidth + 2 * mx, H = s.offsetHeight + 2 * my;
-  // clip-path는 벽만 한 가림판을 한 장 더 만든다 — 휴대폰에서는 구멍 난 벽을 그림으로 그린다(지나는 동안만)
-  if (flat)
-    g.innerHTML = p && `<svg width="${W}" height="${H}" style="display:block;max-width:none"><linearGradient id="door-floor" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${fl + my}" y2="${fl + my + 190}"><stop stop-color="${cssVar(s, "--f0")}"/><stop offset="1" stop-color="${cssVar(s, "--f1")}"/></linearGradient><path fill="${cssVar(s, "--w0")}" fill-rule="evenodd" d="M0 0H${W}V${fl + my}H0Z${p}"/><path fill="url(#door-floor)" d="M0 ${fl + my}H${W}V${H}H0Z"/></svg>`;
+  // 휴대폰: 멈춘 화면은 CSS의 벽 그대로, 지나는 동안에는 캔버스에 그린 벽(clip-path는 벽만 한 가림판을 한 장 더 만든다)
+  if (flat) g.replaceChildren(...(s.matches(".lift,.far>*") ? [wall(s, W, H, fl && fl + my, p)] : []));
   else if (p) g.style.clipPath = `path(evenodd,"M0 0H${W}V${H}H0Z${p}")`;
   g.style.setProperty("--fl", (fl ? fl + my : 9e3) + "px");
   return fl;
@@ -153,8 +164,7 @@ export function mountDoorScene(
     // 방바닥 — 이쪽 바닥선에서 저쪽 바닥선까지. 문으로 들어온 빛이 가까운 데만 비춘다
     const fy = fn - dy - fc, L = Math.hypot(T, fy), W = vw * (phone ? 1.8 : 3);
     const lit = nx.classList.contains("list") ? "#fff" : cssVar(cur, cur.classList.contains("night") ? "--leak" : "--f1") || "#E9F0EB", f1 = cssVar(nx, "--f1"), f0 = cssVar(nx, "--f0") || "#fff";
-    const run = phone ? soft(64, 128, lit.trim(), (w * 1.1) / W, 0.42, 0, [f1, f0]) : div("run");
-    run.className = "run";
+    const run = phone ? soft("run", 64, 128, lit.trim(), (w * 1.1) / W, 0.42, 0, [f1.trim(), f0.trim()]) : div("run");
     run.style.cssText = `left:${cx - W / 2}px;top:${fc}px;width:${W}px;height:${L}px;transform:rotateX(${(-Math.atan2(T, fy) * 180) / Math.PI}deg);max-width:none`;
     if (!phone) run.style.background = `radial-gradient(${w * 1.1}px ${L * 0.42}px at 50% 0,${lit},#fff0),linear-gradient(${f1},${f0})`;
     far.append(run);
@@ -174,7 +184,7 @@ export function mountDoorScene(
       far.append(i);
     }
     const dm = nx.querySelector<HTMLElement>(".dim");
-    if (dm) dm.style.opacity = String((nx.classList.contains("night") ? [0.72, 0.4] : nx.classList.contains("cool") ? [0.42, 0.2] : [0, 0.8])[+look]);
+    if (dm) dm.style.opacity = String((nx.classList.contains("night") ? [0.72, 0.4] : nx.classList.contains("cool") ? [0.42, 0.2] : [0, 0.8])[+(look || (phone && !nx.classList.contains("list")))]); // 들여다보기가 없는 휴대폰은 처음부터 그 밝기로
     return { win, far, nx, d, sy, w, P, r, dx, dy, cx, run, O, dm };
   }
 
@@ -259,7 +269,7 @@ export function mountDoorScene(
     pk = null;
     for (const e of [...app.children, ...cam.children]) if (e !== cam && e !== cur) e.remove();
     app.classList.remove("fly");
-    all(cur, "img.spill").forEach((e) => e.remove());
+    all(cur, "canvas").forEach((e) => e.remove());
     all(cam, ".lift").forEach((e) => e.classList.remove("lift"));
     cur.classList.toggle("flat", phone);
     cur.removeAttribute("inert");
@@ -363,11 +373,8 @@ export function mountDoorScene(
       for (const e of words) play(e, (p) => ({ opacity: p.words }));
     } else {
       a(Q(".leak.lit"), [{ opacity: lit0 }, { opacity: 1 }], { duration: ms(260), easing: "ease-out" });
-      const spill = phone ? soft(40, 24, cssVar(d, "--leak").trim(), 0.5, 0.5, 0.5) : Q(".spill");
-      if (phone) {
-        spill.className = "spill";
-        d.querySelector(".fr")!.append(spill);
-      }
+      const spill = phone ? soft("spill", 40, 24, cssVar(d, "--leak").trim(), 0.5, 0.5, 0.5) : Q(".spill");
+      if (phone) d.querySelector(".fr")!.append(spill);
       a(spill, [{ opacity: 0 }, { opacity: 0.55, offset: 0.45 }, { opacity: 0 }], { delay: ms(50), duration: ms(420) });
       a(cur, [{ visibility: "visible" }, { visibility: "hidden" }], { delay: timeAt(pace, 0.985), duration: 1, easing: "step-end" }); // 벽이 시점 뒤로 완전히 넘어간 다음에만 지운다 — 바쁜 기기에서는 이 줄이 시점보다 조금 앞서 돈다
       // 뒤로 나올 때의 소리는 뒤로 단추를 누른 앞 화면(Drill)이 이미 냈다. pass는 시작하고 0.46초쯤이 가장 커서, 그 순간이 문턱에 오게 앞당긴다

@@ -43,10 +43,11 @@
   .o,.run{position:absolute}.o,.run,.fr *{pointer-events:none}      /* 빛과 문틀 그림은 옆 문까지 넓다 — 옆 문의 누름을 가로채지 않게 */
   .o{height:auto}.run{transform-origin:50% 0}
   /* 휴대폰(doorScene.ts가 .flat을 붙인다) — 멈춘 화면과 저쪽 방은 판 한 장이다. 입체 자리(translateZ)를 없애고 앞뒤는 z-index로 세운다. 지나는 동안에는 누른 문만 .go로 다시 선다 */
-  .flat{--m:.06}.far .flat{--m:.4}
-  .lift>.bg{background:none}.flat span.spill{display:none}img.spill{max-width:none;background:none}
+  .flat{--m:.06}.far .flat{--m:.5}
+  .lift>.bg,.far .flat>.bg{background:none}.far .flat>.bg{transform:translateZ(0)}.bg canvas{width:100%;height:100%}.flat span.spill{display:none}canvas.spill{background:none}
   .flat:not(.lift),.flat:not(.lift) .pair,.flat .door:not(.lift),.flat .door:not(.lift) .fr{transform-style:flat}
-  .flat{.bar,.head,.low,.dim{transform:none}.dim{z-index:1}.bar,.head,.low,.sign,small,.last{z-index:2}small{position:relative}.leaf{transition:none}}
+  .flat:not(.lift){.bar,.head,.low{transform:none}}
+  .flat{.dim{transform:none;z-index:1}.bar,.head,.low,.sign,small,.last{z-index:2}small{position:relative}.leaf{transition:none}}
   .flat .door:not(.lift){.fr{isolation:isolate}.leaf{translate:none;z-index:1}.glow,.leak{display:none}.gate,.sign,small,.last{transform:none}&.r .gate{transform:scaleX(-1)}&:active .sign{transform:scale(.96)}}
   .kinds{display:none}.low{display:flex;justify-content:center;gap:0 26px;flex-wrap:wrap;padding:4px var(--pad) max(12px,env(safe-area-inset-bottom))}
   @media(max-width:350px){.leaf .m{padding:7px 5px 8px 7px;letter-spacing:-.045em}.sign{padding-inline:10px}.sign::after{width:22px;height:16px;right:8px}}
