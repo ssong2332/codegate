@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { TONE } from "../../app/onboarding/record/tone.ts";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PAGE = fs.readFileSync(path.join(REPO_ROOT, "src/app/onboarding/record/page.tsx"), "utf8");
@@ -42,4 +43,8 @@ test("[UX-002 1분] ⛔ 본인 목소리로 돈 · 이체 · 계좌 · 인증 �
   for (const l of LINES) {
     assert.doesNotMatch(l.text, /(송금|이체|입금|계좌|돈|비밀번호|인증번호|카드번호|보내 ?줘|보내 ?줄)/, l.text);
   }
+});
+
+test("[UX D-178] 말투대로 크기를 준 글자를 이으면 대본과 글자 하나까지 같다", () => {
+  assert.deepEqual(TONE.map((words) => words.map(([, text]) => text).join(" ")), LINES.map((l) => l.text));
 });

@@ -37,7 +37,11 @@ import {
   peekPendingVoiceProfileSave,
 } from "@/lib/voices/voiceProfileConsent";
 import { familyAddressRequestField } from "@/lib/familyAddress";
-import { Button, LoadingDots, ProgressSteps, type ProgressStep } from "@/components/ui";
+import Drill from "@/components/ui/drill/Drill";
+import { DrillBar, Wait } from "@/components/ui/drill/parts";
+import { Broken } from "../../onboarding/record/screens";
+import { flow, sampleWave } from "../../onboarding/record/wave";
+import "../../onboarding/record/record.css";
 import {
   isVoiceDegraded,
   VOICE_DEGRADED_NOTICE,
@@ -47,12 +51,30 @@ import {
 type CloneState = "checking" | "pending" | "ready" | "failed" | "no-session" | "read-error";
 type StartState = "idle" | "starting" | "start-error" | "no-scenario" | "no-voice" | "saving" | "save-error";
 
-// record/page.tsx와 동일한 온보딩 진행 표시(3단계 중 마지막).
-const ONBOARDING_STEPS: ProgressStep[] = [
-  { label: "1/3 동의" },
-  { label: "2/3 목소리 등록" },
-  { label: "3/3 준비 완료" },
-];
+/** 목소리를 만드는 동안 쉬지 않고 흐르는 파형(장식 — 내 녹음도 진행률도 아니다). 준비되면 느려진다. 움직임을 줄이면 서 있는다. */
+function MakingWave({ slow }: { slow: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const wave = sampleWave(), t0 = performance.now(), calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame = 0;
+    const draw = () => {
+      const T = calm ? 0 : (performance.now() - t0) / 1000;
+      flow(ref.current, wave, (slow ? 0.35 : 0.6) * (T + 0.42 * Math.sin(1.1 * T) + 0.1 * Math.sin(2.7 * T)) + 8, { loop: true });
+      if (!calm) frame = requestAnimationFrame(draw);
+    };
+    draw();
+    if (calm) window.addEventListener("resize", draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", draw);
+    };
+  }, [slow]);
+  return (
+    <div className="wave">
+      <canvas ref={ref} aria-hidden="true" />
+    </div>
+  );
+}
 
 export default function CloneWaitPage() {
   const router = useRouter();
@@ -218,7 +240,6 @@ export default function CloneWaitPage() {
 
   const isPending = cloneState === "checking" || cloneState === "pending";
   const isReady = cloneState === "ready";
-  const showProgressCard = isPending || isReady;
   // 실제 서버 신호는 pending/ready 이진값뿐이라(Mock VoiceProvider, T19), 목업의 3단계
   // "분석 중 → 생성 중 → 준비 완료" 타이머는 재현하지 않는다(가짜 진행률 조작 금지). 대신 이 화면에
   // 도달했다는 사실 자체가 이미 참인 "목소리 확인 완료" 단계 + 실제 cloneStatus를 반영하는
@@ -236,167 +257,112 @@ export default function CloneWaitPage() {
     },
   ];
 
+  const heading = cloneWaitHeading(cloneState, startState);
+  const goBack = () => router.back();
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-7 bg-page px-6 pb-10 pt-10">
-      <ProgressSteps steps={ONBOARDING_STEPS} currentIndex={2} />
-
-      <div className="flex flex-col gap-3">
-        <h1 className="text-[24px] font-bold leading-[1.35] text-ink">
-          {cloneWaitHeading(cloneState, startState)}
-        </h1>
-        {/* U02 — 기다림 문구는 만드는 중에만(준비 뒤 오류 화면에 "잠시만 기다려 주세요"가 남지 않게). */}
-        {isPending && (
-          <p className="text-[17px] leading-[1.6] text-ink-sub">
-            잠시만 기다려 주세요. 훈련용 가상 음성을 준비하고 있어요.
-          </p>
-        )}
-        {/* P-31 ⓕ(§48.3, AC-084) — 목소리 축 강등 고지. "준비 완료" 상태(isReady)에만 붙는다.
-            부재/elevenlabs면 아무 말도 하지 않는다(긍정 표기 금지, G274와 같은 원칙). */}
-        {isReady && isVoiceDegraded(voiceProvider) && (
-          <p role="status" className="text-[17px] leading-[1.6] text-ink-sub">
-            {VOICE_DEGRADED_NOTICE}
-          </p>
-        )}
-      </div>
-
-      {showProgressCard && (
-        /* UX.md v1.18 P-30(세로 여백 상한) · D-62 · D-63 — login/page.tsx와 같은 형태.
-           `justify-center` 를 위·아래 두 탄성 스페이서로 분해하고 **카드 위**에만 상한을 건다
-           (D-62 = max(375×812 실측 132.55px, 256px) = 256px). 남는 높이는 카드 아래(= 카드 ↔
-           하단 상태 문구 사이)에 쌓인다(D-63). 짧은 화면 배치는 산술적으로 무변경.
-           ⛔ 카드 폭·내부 여백·gap-7·pt-10/pb-10·로딩/오류 분기는 손대지 않았다. */
-        <div className="flex flex-1 flex-col">
-          <div aria-hidden="true" className="max-h-[256px] flex-1" />
-          <div className="flex flex-col gap-6 rounded-[8px] border-[1.5px] border-line bg-white p-6">
-            {steps.map((step) => (
-              <div key={step.label} className="flex items-center gap-4">
-                <div
-                  aria-hidden="true"
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                    step.done ? "bg-brand" : "bg-brand-tint"
-                  }`}
-                >
-                  {step.done ? (
-                    <svg width="16" height="16" viewBox="0 0 13 13" fill="none">
-                      <path
-                        d="M2.5 7L5.2 9.7L10.5 3.5"
-                        stroke="white"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  ) : (
-                    <span className="h-5 w-5 animate-spin rounded-full border-[2.5px] border-brand-tint border-t-brand" />
-                  )}
-                </div>
-                <div className="flex-1">
-                  <p className="text-[18px] font-semibold text-ink">{step.label}</p>
-                  <p className="mt-0.5 text-[15px] text-ink-sub">{step.sub}</p>
-                </div>
-              </div>
-            ))}
-            <div className="h-[6px] overflow-hidden rounded-full bg-neutral-tint">
-              <div
-                className={`h-full rounded-full transition-all duration-700 ${!isReady ? "animate-pulse" : ""}`}
-                style={{
-                  width: isReady ? "100%" : "55%",
-                  background: "linear-gradient(90deg, var(--brand), #5C86C2, var(--brand))",
-                }}
-              />
-            </div>
-          </div>
-          <div aria-hidden="true" className="flex-1" />
-        </div>
-      )}
-
-      {isPending && (
-        <p className="flex items-center justify-center gap-2.5 text-[17px] text-ink-sub" role="status">
-          <LoadingDots className="text-brand" />
-          잠시만 기다려 주세요. 내 목소리로 클론을 만들고 있습니다
-        </p>
-      )}
-
-      {isReady && startState === "starting" && (
-        <p className="flex items-center justify-center gap-2.5 text-[17px] text-ink-sub" role="status">
-          <LoadingDots className="text-brand" />
-          목소리 클론이 준비됐습니다. 훈련을 시작하는 중입니다
-        </p>
-      )}
-
-      {isReady && startState === "saving" && (
-        <p className="flex items-center justify-center gap-2.5 text-[17px] text-ink-sub" role="status">
-          <LoadingDots className="text-brand" />
-          목소리를 저장하는 중입니다
-        </p>
-      )}
-
+    <Drill className="s-record" themeColor="#FFFFFF">
       {isReady && startState === "save-error" && saveBack && (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p role="alert" className="flex items-center gap-2 text-[17px] text-danger">
-            <span aria-hidden="true">⚠</span>
-            <span>{saveBack.message}</span>
-          </p>
-          <Button type="button" onClick={handleRetryStart}>
-            다시 시도
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => router.push(saveBack.href)}>
-            챌린지 만들기로 돌아가기
-          </Button>
-        </div>
+        <Broken title={heading} text={saveBack.message} onBack={goBack}>
+          <button type="button" className="go" onClick={handleRetryStart}>
+            <span>다시 시도</span>
+          </button>
+          <button type="button" className="txt ink" onClick={() => router.push(saveBack.href)}>
+            보낼 링크 만들기로 돌아가기
+          </button>
+        </Broken>
       )}
 
       {isReady && startState === "start-error" && (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p role="alert" className="flex items-center gap-2 text-[17px] text-danger">
-            <span aria-hidden="true">⚠</span>
-            <span>훈련을 시작하지 못했습니다. 다시 시도해 주세요.</span>
-          </p>
-          <Button type="button" onClick={handleRetryStart}>
-            다시 시도
-          </Button>
-        </div>
+        <Broken title={heading} text="훈련을 시작하지 못했습니다. 다시 시도해 주세요." onBack={goBack}>
+          <button type="button" className="go" onClick={handleRetryStart}>
+            <span>다시 시도</span>
+          </button>
+        </Broken>
       )}
 
       {isReady && startState === "no-scenario" && (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p role="alert" className="flex items-center gap-2 text-[17px] text-danger">
-            <span aria-hidden="true">⚠</span>
-            <span>선택한 시나리오 정보를 찾을 수 없습니다. 시나리오를 다시 선택해 주세요.</span>
-          </p>
-          <Button type="button" variant="secondary" onClick={handleRetryScenarios}>
-            시나리오 선택으로
-          </Button>
-        </div>
+        <Broken title={heading} text="선택한 시나리오 정보를 찾을 수 없습니다. 시나리오를 다시 선택해 주세요." onBack={goBack}>
+          <button type="button" className="go" onClick={handleRetryScenarios}>
+            <span>시나리오 선택으로</span>
+          </button>
+        </Broken>
       )}
 
       {isReady && startState === "no-voice" && (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p role="alert" className="flex items-center gap-2 text-[17px] text-danger">
-            <span aria-hidden="true">⚠</span>
-            <span>녹음한 목소리 정보를 찾을 수 없습니다. 다시 녹음해 주세요.</span>
-          </p>
-          <Button type="button" variant="secondary" onClick={handleRetryRecord}>
-            재녹음으로 돌아가기
-          </Button>
-        </div>
+        <Broken title={heading} text="녹음한 목소리 정보를 찾을 수 없습니다. 다시 녹음해 주세요." onBack={goBack}>
+          <button type="button" className="go" onClick={handleRetryRecord}>
+            <span>재녹음으로 돌아가기</span>
+          </button>
+        </Broken>
       )}
 
       {(cloneState === "failed" || cloneState === "read-error" || cloneState === "no-session") && (
-        <div className="flex flex-col items-center gap-3 text-center">
-          <p role="alert" className="flex items-center gap-2 text-[17px] text-danger">
-            <span aria-hidden="true">⚠</span>
-            <span>
-              {cloneState === "no-session"
-                ? "진행 중인 녹음 정보를 찾을 수 없습니다. 다시 녹음해 주세요."
-                : "목소리 클론 생성에 실패했습니다. 다시 시도해 주세요."}
-            </span>
-          </p>
-          <Button type="button" variant="secondary" onClick={handleRetryRecord}>
-            재녹음으로 돌아가기
-          </Button>
-        </div>
+        <Broken
+          title={heading}
+          text={
+            cloneState === "no-session"
+              ? "진행 중인 녹음 정보를 찾을 수 없습니다. 다시 녹음해 주세요."
+              : "목소리 클론 생성에 실패했습니다. 다시 시도해 주세요."
+          }
+          onBack={goBack}
+        >
+          <button type="button" className="go" onClick={handleRetryRecord}>
+            <span>재녹음으로 돌아가기</span>
+          </button>
+        </Broken>
       )}
-    </main>
+
+      {(isPending || (isReady && (startState === "idle" || startState === "starting" || startState === "saving"))) && (
+        <main className="make">
+          <div className="top">
+            {/* 훈련을 시작하는 중에는 뒤로가 없다 — 떠났다 돌아오면 서버가 같은 시작을 두 번째로 본다. */}
+            <DrillBar onBack={isPending ? goBack : undefined}>
+              <b>목소리 녹음</b>
+            </DrillBar>
+            <p className="sr">3/3 준비 완료</p>
+            <div className="wrap">
+              <h1 className="h2">
+                {/* "가상 음성을 / 만들고 있어요" — 둘째 낱말 뒤에서 줄을 바꾼다. */}
+                {heading.split(" ").slice(0, 2).join(" ")}
+                <br />
+                {heading.split(" ").slice(2).join(" ")}
+              </h1>
+              {/* U02 — 기다림 문구는 만드는 중에만(준비 뒤 오류 화면에 "잠시만 기다려 주세요"가 남지 않게). */}
+              {isPending && <p>잠시만 기다려 주세요. 훈련용 가상 음성을 준비하고 있어요.</p>}
+              {/* P-31 ⓕ(§48.3, AC-084) — 목소리 축 강등 고지. "준비 완료" 상태(isReady)에만 붙는다.
+                  부재/elevenlabs면 아무 말도 하지 않는다(긍정 표기 금지, G274와 같은 원칙). */}
+              {isReady && isVoiceDegraded(voiceProvider) && <p role="status">{VOICE_DEGRADED_NOTICE}</p>}
+            </div>
+          </div>
+          <div className="wrap">
+            <MakingWave slow={isReady} />
+          </div>
+          <ol className="steps wrap">
+            {steps.map((step) => (
+              <li key={step.label} className={step.done ? "ok" : undefined}>
+                <b>{step.label}</b>
+                <small>{step.sub}</small>
+              </li>
+            ))}
+          </ol>
+          <div className="grow" />
+          {(isPending || startState !== "idle") && (
+            <div className="wrap">
+              <p className="stat" role="status">
+                <Wait />
+                <span>
+                  {isPending
+                    ? "내 목소리로 클론을 만들고 있습니다"
+                    : startState === "saving"
+                      ? "목소리를 저장하는 중입니다"
+                      : "목소리 클론이 준비됐습니다. 훈련을 시작하는 중입니다"}
+                </span>
+              </p>
+            </div>
+          )}
+        </main>
+      )}
+    </Drill>
   );
 }

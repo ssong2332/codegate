@@ -10,33 +10,57 @@
 // 원 리포트를 읽기 전용으로만 참조한다. 사용자가 다시 답한 문장은 `judgeRewindAnswer` 콜러블이
 // 판정하고 `reports/{rid}/rewindAttempts`에만 append된다(AC-007 불변식은 서버가 구조적으로 보장).
 // 표시되는 대화는 저장 시점에 이미 마스킹된 텍스트뿐이다(AC-024).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { collection, doc, getDoc, getDocs, orderBy, query } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, orderBy, query, type Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { judgeRewindAnswer } from "@/lib/api";
 import type { JudgeRewindAnswerResponse, RewindVerdict } from "@/lib/api";
 import { scenarios } from "@/content/scenarios";
 import { readTitleOverride } from "@/lib/report/routeSummaryCopy";
 import { cleanStoredLine } from "@/lib/realtime/thoughtLeak";
-import { Badge, Button, LoadingStatus } from "@/components/ui";
+import { formatClock, parseMomentSeconds, withoutRepeat, withoutSurface } from "@/lib/design/e2Layout";
+import { snd } from "@/lib/drill/snd";
+import { trackEndSeconds } from "@/lib/report/momentTrack";
+import { readableMask, reportTimeBaseMs } from "@/lib/report/reportAccuracy";
+import { displayTactic, formatMomentLabel } from "@/lib/report/reportSummaryCopy";
+import { Sign } from "@/components/ui/drill/art";
+import Drill from "@/components/ui/drill/Drill";
+import { useFitLines } from "@/components/ui/drill/fitLines";
+import { DrillBar, DrillState, Say, Wait } from "@/components/ui/drill/parts";
+import {
+  hungUpRestText,
+  REWIND_ASK_CALL,
+  REWIND_ASK_MESSENGER,
+  REWIND_CALM,
+  REWIND_FAILED,
+  REWIND_HANG_UP,
+  REWIND_HUNG_UP,
+  REWIND_HUNG_UP_REASON,
+  REWIND_JUDGED_BY,
+  REWIND_NEXT_TIME,
+  REWIND_ONE_TURN,
+} from "@/lib/rewind/rewindCopy";
 import {
   buildRewindContext,
+  type RewindContextTurn,
   type RewindMessageSource,
   type RewindMomentSource,
 } from "@/lib/rewind/buildRewindContext";
+import DoorScene, { preloadDoor } from "./DoorScene";
+import "./rewind.css";
 
 // API.md judgeRewindAnswer Request "answerText ≤500자" — 서버가 invalid-argument로 거부하기 전에
 // 입력 단계에서 먼저 막는다(P-5 "실패를 미리 막는다"). 서버 상수와 값이 갈라지면 사용자가 서버
 // 에러를 먼저 보게 되므로 같은 값을 유지한다(functions/src/rewind/judge.ts).
 const ANSWER_MAX_LENGTH = 500;
 
-// 3단계 판정 라벨(고정 매핑, Architecture.md §15.2.3). 색이 아니라 텍스트+아이콘으로 표기한다
-// (UX-028 Accessibility — 색 단독 금지).
-const VERDICT_LABEL: Record<RewindVerdict, { text: string; icon: string; tone: string }> = {
-  good: { text: "잘 대응했습니다", icon: "✓", tone: "text-brand" },
-  risky: { text: "아직 위험합니다", icon: "⚠", tone: "text-caution" },
-  unclear: { text: "판단하기 어렵습니다", icon: "?", tone: "text-ink-sub" },
+// 3단계 판정 라벨(고정 매핑, Architecture.md §15.2.3) — 색이 아니라 글로 말한다(UX-028 Accessibility). 표시는 잘 답한 것만 체크다.
+const VERDICT_LABEL: Record<RewindVerdict, string> = {
+  good: "잘 대응했습니다",
+  risky: "아직 위험합니다",
+  unclear: "판단하기 어렵습니다",
 };
 
 type ReportContext = {
@@ -46,6 +70,10 @@ type ReportContext = {
   messages: RewindMessageSource[];
   scenarioTitle: string | null;
   callerLabel: string;
+  /** 대화방에서 있었던 순간의 turnIndex — 끊을 전화가 없어 "말없이 끊기"를 두지 않는다. */
+  messengerTurns: ReadonlySet<number>;
+  /** 통화가 끝난 시각(초). 통화가 하나인 판에서만 알고, 그 밖은 null(지어내지 않는다). */
+  endSeconds: number | null;
 };
 
 type PageState = "no-report" | "loading" | "error" | "loaded";
@@ -65,6 +93,8 @@ export default function RewindPage() {
   const [judgement, setJudgement] = useState<JudgeRewindAnswerResponse | null>(null);
   const [modelAnswerShown, setModelAnswerShown] = useState(false);
   const [expandedContext, setExpandedContext] = useState(false);
+  // 말없이 끊기 — 화면에서만 처리한다. 서버를 부르지 않으므로 판정도, 시도 기록도 없다.
+  const [hungUp, setHungUp] = useState(false);
   const answerLabelRef = useRef<HTMLLabelElement>(null);
 
   // 네트워크 호출은 setState를 하지 않는 순수 헬퍼로 분리한다(report/page.tsx·replay/page.tsx와
@@ -95,21 +125,34 @@ export default function RewindPage() {
       };
     });
 
+    const messengerTurns = new Set(
+      messagesSnap.docs.filter((d) => d.data().channel === "messenger").map((d) => d.data().turnIndex as number),
+    );
+
     // 시나리오 제목·발신자 라벨은 장식용이라 조회 실패해도 드릴 자체를 막지 않는다(비차단, P-4).
     let scenarioTitle: string | null = null;
     let callerLabel = "상대방";
+    let endSeconds: number | null = null;
     try {
       const sessionSnap = await getDoc(doc(db, "sessions", sessionId));
-      const scenarioId = sessionSnap.data()?.scenarioId as string | undefined;
+      const session = sessionSnap.data();
+      const scenarioId = session?.scenarioId as string | undefined;
       const scenario = scenarioId ? scenarios[scenarioId] : undefined;
       // 2026-12-17 — 소재가 다른 변형이면 리포트 문서의 머리 제목이 먼저(부재 = 시나리오 제목).
-      scenarioTitle = readTitleOverride(reportData.titleOverride) ?? scenario?.title ?? null;
+      scenarioTitle = readTitleOverride(reportData.titleOverride) ?? (scenario ? withoutSurface(withoutRepeat(scenario.title, scenario.fraudType)) : null);
       callerLabel = scenario?.callerLabel ?? "상대방";
+      if (session && messengerTurns.size === 0 && !Array.isArray(reportData.callLegs)) {
+        endSeconds = trackEndSeconds(
+          (session.endedAt as Timestamp | undefined)?.toMillis(),
+          (messagesSnap.docs.at(-1)?.data().createdAt as Timestamp | undefined)?.toMillis(),
+          reportTimeBaseMs(session as Parameters<typeof reportTimeBaseMs>[0]),
+        );
+      }
     } catch {
       // 무시 — 되감기 본체와 무관하다.
     }
 
-    return { reportId: rid, sessionId, moments, messages, scenarioTitle, callerLabel };
+    return { reportId: rid, sessionId, moments, messages, scenarioTitle, callerLabel, messengerTurns, endSeconds };
   }, []);
 
   useEffect(() => {
@@ -138,6 +181,32 @@ export default function RewindPage() {
     if (state === "loaded") answerLabelRef.current?.focus();
   }, [state]);
 
+  // 화면이 이어지며 바뀌는 움직임(상대의 말이 뜬 전화 → 문). 못 하는 브라우저 · 움직임 줄이기는 바로 바뀐다.
+  const mountedRef = useRef(false);
+  const morphRef = useRef<Promise<unknown> | null>(null);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const swap = (update: () => void) => {
+    if (!mountedRef.current) return; // 판정을 기다리는 동안 화면을 떠났다
+    const run = () => {
+      flushSync(update);
+      window.scrollTo(0, 0);
+      answerLabelRef.current?.focus({ preventScroll: true });
+    };
+    morphRef.current = null;
+    if (isStill() || !document.startViewTransition) return run();
+    const morph = document.startViewTransition(run);
+    morph.ready.catch(() => {});
+    morphRef.current = morph.finished.catch(() => {});
+  };
+  useEffect(() => {
+    if (state === "loaded") preloadDoor(isStill());
+  }, [state]);
+
   const moment = context?.moments[momentIndex] ?? null;
   const rewindContext = useMemo(
     () =>
@@ -163,6 +232,7 @@ export default function RewindPage() {
     setAnswerState("idle");
     setJudgement(null);
     setModelAnswerShown(false);
+    setHungUp(false);
   };
 
   const handleSubmit = async () => {
@@ -174,13 +244,17 @@ export default function RewindPage() {
         momentIndex,
         answerText: answer.trim().slice(0, ANSWER_MAX_LENGTH),
       });
-      setJudgement(result);
-      setAnswerState("judged");
+      swap(() => {
+        setJudgement(result);
+        setAnswerState("judged");
+      });
     } catch {
       // Judge-failed(UX-028 States) — 조용히 넘기지 않고 실패를 명시한 뒤 모범 대처는 반드시
       // 보여준다(학습 가치 보존, P-4/AC-062).
-      setJudgement(null);
-      setAnswerState("judge-failed");
+      swap(() => {
+        setJudgement(null);
+        setAnswerState("judge-failed");
+      });
     }
   };
 
@@ -204,39 +278,50 @@ export default function RewindPage() {
   // 컨텍스트를 넘기지 않는다(아카이브가 본인 uid 전체를 스스로 조회한다).
   const handleGoToArchive = () => router.push("/report/archive");
 
+  const title = <h1>그 순간 다시 답해보기</h1>;
+  const backToReport = () =>
+    router.push(`/report?sessionId=${encodeURIComponent(context?.sessionId ?? reportId ?? "")}`);
+
   if (state === "no-report") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>되감을 리포트 정보가 없습니다. 처음 화면으로 돌아가 다시 시작해 주세요.</span>
-        </p>
-        <Button type="button" variant="secondary" onClick={handleGoHome}>
-          처음으로
-        </Button>
-      </main>
+      <Drill className="s-rewind" themeColor="#FFFFFF">
+        <DrillBar>{title}</DrillBar>
+        <main className="wrap">
+          <DrillState kind="error" title="되감을 리포트 정보가 없습니다." body="처음 화면으로 돌아가 다시 시작해 주세요." />
+          <button type="button" className="go" onClick={handleGoHome}>
+            처음으로
+          </button>
+        </main>
+      </Drill>
     );
   }
 
   if (state === "loading") {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <LoadingStatus label="그 순간의 대화를 불러오는 중입니다" />
-      </main>
+      <Drill className="s-rewind" themeColor="#FFFFFF">
+        <DrillBar onBack={backToReport} backLabel="리포트로 돌아가기">
+          {title}
+        </DrillBar>
+        <main className="wrap">
+          <DrillState kind="loading" title="그 순간의 대화를 불러오는 중입니다" />
+        </main>
+      </Drill>
     );
   }
 
   if (state === "error" || !context) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>그 순간의 대화를 불러오지 못했습니다. 다시 시도해 주세요.</span>
-        </p>
-        <Button type="button" variant="primary" onClick={handleRetryLoad}>
-          다시 시도
-        </Button>
-      </main>
+      <Drill className="s-rewind" themeColor="#FFFFFF">
+        <DrillBar onBack={backToReport} backLabel="리포트로 돌아가기">
+          {title}
+        </DrillBar>
+        <main className="wrap">
+          <DrillState kind="error" title="그 순간의 대화를 불러오지 못했습니다." body="다시 시도해 주세요." />
+          <button type="button" className="go" onClick={handleRetryLoad}>
+            다시 시도
+          </button>
+        </main>
+      </Drill>
     );
   }
 
@@ -244,228 +329,418 @@ export default function RewindPage() {
   // 대비한다. 없는 순간(near-miss)을 발명하지 않고 리플레이 해설로 안내한다.
   if (!moment) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 bg-page p-8 text-center">
-        <p role="status" className="text-lg font-semibold text-ink">
-          이번 대화에서는 되감을 순간이 없습니다.
-        </p>
-        <p className="text-lg leading-relaxed text-ink-sub">
-          상대의 요구에 응한 순간이 없었습니다. 대신 대화를 처음부터 되짚어보며 잘 대응한 지점을
-          확인해 보세요.
-        </p>
-        <div className="flex w-full flex-col gap-2.5">
-          <Button type="button" variant="primary" onClick={handleGoToReplay}>
+      <Drill className="s-rewind" themeColor="#FFFFFF">
+        <DrillBar onBack={handleGoToReport} backLabel="리포트로 돌아가기">
+          {title}
+        </DrillBar>
+        <main className="wrap">
+          <DrillState
+            kind="empty"
+            title={<span role="status">이번 대화에서는 되감을 순간이 없습니다.</span>}
+            body="상대의 요구에 응한 순간이 없었습니다. 대신 대화를 처음부터 되짚어보며 잘 대응한 지점을 확인해 보세요."
+          />
+          <button type="button" className="go" onClick={handleGoToReplay}>
             잘 대응한 지점 되짚어보기
-          </Button>
-          <Button type="button" variant="secondary" onClick={handleGoToReport}>
-            리포트로 돌아가기
-          </Button>
-        </div>
-      </main>
+          </button>
+          <button type="button" className="row" style={{ marginTop: 12 }} onClick={handleGoToReport}>
+            <span>리포트로 돌아가기</span>
+          </button>
+        </main>
+      </Drill>
     );
   }
 
-  const verdictLabel = judgement ? VERDICT_LABEL[judgement.verdict] : null;
   const answerTooLong = answer.length > ANSWER_MAX_LENGTH;
+  const hasNext = momentIndex + 1 < context.moments.length;
+  const again = () => swap(resetAnswer);
+  const next = () => {
+    snd("next");
+    swap(() => goToMoment(momentIndex + 1));
+  };
+  const turns = rewindContext?.turns ?? [];
+  const missing = turns.length === 0; // 전사 누락 등으로 그 순간의 대화를 못 찾았다
+  const line = rewindContext?.scammerLine?.textMasked ?? null;
+  const original = rewindContext?.originalAnswer ? readableMask(rewindContext.originalAnswer.textMasked) : null;
 
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col bg-page pb-8 lg:max-w-3xl">
-      <div className="px-5 pt-[22px]">
-        <p className="text-[15px] font-semibold text-ink-sub">
-          {[context.scenarioTitle, moment.timeLabel].filter(Boolean).join(" · ")}
-        </p>
-        <h1 className="mt-1.5 text-[24px] font-bold leading-[1.35] text-ink">
-          그 순간 다시 답해보기
-        </h1>
-        <p className="mt-1 text-lg leading-relaxed text-ink-sub">
-          이 한 턴만 다시 해봅니다. 대화가 이어지지는 않아요.{" "}
-          {context.moments.length > 1 && `속은 순간 ${momentIndex + 1} / ${context.moments.length}`}
-        </p>
-        <div className="mt-2">
-          <Badge variant="caution">{moment.tactic}</Badge>
-        </div>
-      </div>
-
-      {/* Context — 앞뒤 몇 턴(읽기 전용, 마스킹) + 문제의 그 대사 강조 + 그때 내 답변. */}
-      <section aria-label="속은 순간의 대화" className="mx-5 mt-4 flex flex-col gap-2.5">
-        {rewindContext && rewindContext.turns.length > 0 ? (
-          <>
-            {rewindContext.hasMoreBefore && !expandedContext && (
-              <button
-                type="button"
-                onClick={() => setExpandedContext(true)}
-                className="min-h-[44px] rounded-[8px] border border-line bg-white px-4 text-base font-semibold text-ink-sub"
-              >
-                앞의 대화 더 보기
-              </button>
-            )}
-            <ol className="flex flex-col gap-2.5">
-              {rewindContext.turns.map((turn) => (
-                <li key={turn.id}>
-                  <p className="mb-1 text-[13px] text-ink-sub">
-                    {turn.role === "user" ? "나" : context.callerLabel}
-                    {turn.kind === "scammer-focus" && (
-                      <span className="ml-1.5 font-bold text-caution">
-                        <span aria-hidden="true">⚠ </span>문제의 그 대사
-                      </span>
-                    )}
-                    {turn.kind === "original-answer" && (
-                      <span className="ml-1.5 font-semibold text-ink">
-                        이때 당신은 이렇게 답했습니다
-                      </span>
-                    )}
-                  </p>
-                  <div
-                    className={`whitespace-pre-line rounded-[8px] px-4 py-3 text-[17px] leading-[1.55] ${
-                      turn.kind === "scammer-focus"
-                        ? "border-[1.5px] border-caution/50 bg-caution-tint text-ink"
-                        : turn.role === "user"
-                          ? "bg-brand text-white"
-                          : "border border-line bg-white text-ink"
-                    }`}
-                  >
-                    {turn.textMasked}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </>
-        ) : (
-          // 전사 누락 등으로 그 순간의 대화를 못 찾은 경우 — 침묵하지 않고 명시한 뒤, 수법·모범
-          // 대처만으로 드릴은 계속한다(학습 가치 보존).
-          <p role="status" className="rounded-[8px] border border-line bg-white p-4 text-lg text-ink-sub">
-            그때의 대화 내용을 불러오지 못했지만, 이 수법에 대해 다시 답해볼 수 있습니다.
-          </p>
-        )}
-      </section>
-
-      {/* 다시 답하기(텍스트 전용 — 음성 입력은 v1 미제공, §15.2.4).
-          reviewer Minor m1(2026-07-25) — UX.md UX-028이 "모바일은 입력창 하단 고정"을 명시하는데
-          일반 문서 흐름에 있어 스크롤해야 입력할 수 있었다. session/messenger가 이미 쓰는
-          `sticky bottom-0 + env(safe-area-inset-bottom)` 패턴을 그대로 재사용한다. */}
-      <section className="sticky bottom-0 z-10 mx-5 mt-5 flex flex-col gap-2 border-t border-line bg-page pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-        <label
-          ref={answerLabelRef}
-          tabIndex={-1}
-          htmlFor="rewind-answer"
-          className="text-lg font-bold text-ink outline-none"
-        >
-          여기서 다시 답해보기
-        </label>
-        <p className="text-base text-ink-sub">
-          이 순간으로 돌아갔다면 뭐라고 답하시겠어요? 답하지 않고 모범 대처만 볼 수도 있습니다.
-        </p>
-        <textarea
-          id="rewind-answer"
-          value={answer}
-          onChange={(event) => setAnswer(event.target.value)}
-          maxLength={ANSWER_MAX_LENGTH}
-          rows={3}
-          disabled={answerState === "judging"}
-          className="w-full rounded-[8px] border border-line-strong bg-white p-4 text-lg leading-relaxed text-ink focus:border-brand focus-visible:outline-[3px] focus-visible:outline-offset-1 focus-visible:outline-brand"
-          placeholder="예: 확인해 볼 테니 제가 아는 번호로 다시 걸겠습니다."
-        />
-        <p className="text-right text-sm text-ink-sub">
-          {answer.length} / {ANSWER_MAX_LENGTH}자
-        </p>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={() => void handleSubmit()}
-          disabled={!answer.trim() || answerTooLong || answerState === "judging"}
-        >
-          {answerState === "judging" ? "판정하는 중입니다..." : "이렇게 답해보기"}
-        </Button>
-        {!modelAnswerShown && answerState === "idle" && (
-          <Button type="button" variant="secondary" onClick={() => setModelAnswerShown(true)}>
-            모범 대처만 보기
-          </Button>
-        )}
-      </section>
-
-      {/* 판정 결과 — aria-live로 알린다(UX-028 Accessibility). 색 단독 표기 금지. */}
-      <div aria-live="polite" className="mx-5 mt-4 flex flex-col gap-3">
-        {answerState === "judging" && (
-          <LoadingStatus label="답변을 살펴보는 중입니다" />
-        )}
-
-        {answerState === "judged" && judgement && verdictLabel && (
-          <div className="rounded-[8px] border border-line bg-white p-[18px]">
-            <p className={`text-lg font-bold ${verdictLabel.tone}`}>
-              <span aria-hidden="true">{verdictLabel.icon} </span>
-              {verdictLabel.text}
-            </p>
-            <p className="mt-1 text-lg leading-relaxed text-ink-sub">{judgement.reason}</p>
-            <div className="my-3 h-px bg-neutral-tint" />
-            <p className="text-base font-bold text-brand">이 순간의 모범 대처</p>
-            <p className="mt-1 text-lg leading-relaxed text-ink">{judgement.correctAction}</p>
-            {/* 어느 경로가 판정했는지 숨기지 않는다(ADR-0008 — 판정 품질이 두 종류로 갈린다). */}
-            <p className="mt-2 text-sm text-ink-sub">
-              {judgement.judgedBy === "llm"
-                ? "이 판정은 AI가 답변 내용을 보고 매겼습니다."
-                : "이 판정은 키워드 규칙으로 매겼습니다 — 표현에 따라 다르게 볼 수 있습니다."}
-            </p>
-          </div>
-        )}
-
-        {answerState === "judge-failed" && (
-          <div className="rounded-[8px] border border-line bg-white p-[18px]">
-            <p role="alert" className="text-lg font-semibold text-danger">
-              <span aria-hidden="true">⚠ </span>이번 답변은 판정하지 못했습니다.
-            </p>
-            <p className="mt-1 text-lg leading-relaxed text-ink-sub">
-              판정을 불러오지 못했지만, 이 순간의 모범 대처는 그대로 확인하실 수 있습니다.
-            </p>
-            <div className="my-3 h-px bg-neutral-tint" />
-            <p className="text-base font-bold text-brand">이 순간의 모범 대처</p>
-            <p className="mt-1 text-lg leading-relaxed text-ink">{moment.correctAction}</p>
-          </div>
-        )}
-
-        {modelAnswerShown && answerState === "idle" && (
-          <div className="rounded-[8px] border border-line bg-white p-[18px]">
-            <p className="text-base font-bold text-brand">이 순간의 모범 대처</p>
-            <p className="mt-1 text-lg leading-relaxed text-ink">{moment.correctAction}</p>
-          </div>
-        )}
-      </div>
-
-      <div className="mx-5 mt-5 flex flex-col gap-2.5">
-        {(answerState === "judged" || answerState === "judge-failed") && (
-          <Button type="button" variant="secondary" onClick={resetAnswer}>
-            같은 순간 한 번 더 답해보기
-          </Button>
-        )}
-        {momentIndex + 1 < context.moments.length && (
-          <Button type="button" variant="primary" onClick={() => goToMoment(momentIndex + 1)}>
+  const links = (rows: ReactNode, options: { nextLink?: boolean; report?: boolean } = {}) => (
+    <div className="links">
+      {rows && <div className="rows">{rows}</div>}
+      <nav className="etc" aria-label="다른 화면으로 가기">
+        {options.nextLink && (
+          <button type="button" className="txt" onClick={next}>
             다음 순간 다시 해보기
-          </Button>
+          </button>
         )}
-        <Button type="button" variant="secondary" onClick={handleGoToReport}>
-          리포트로 돌아가기
-        </Button>
-        <Button type="button" variant="secondary" onClick={handleGoToReplay}>
+        {options.report !== false && (
+          <button type="button" className="txt" onClick={handleGoToReport}>
+            리포트로 돌아가기
+          </button>
+        )}
+        <button type="button" className="txt" onClick={handleGoToReplay}>
           대화 전체 되짚어보기
-        </Button>
+        </button>
         {/* UX-028 Exit "속았던 순간 모아보기" → UX-030(실패 아카이브, T74/UF-010). */}
-        <Button type="button" variant="secondary" onClick={handleGoToArchive}>
+        <button type="button" className="txt" onClick={handleGoToArchive}>
           속았던 순간 모아보기
-        </Button>
-        <button
-          type="button"
-          onClick={handleGoHome}
-          className="min-h-[48px] rounded-[8px] px-6 py-3 text-lg font-semibold text-ink-sub"
-        >
+        </button>
+        <button type="button" className="txt" onClick={handleGoHome}>
           처음으로
         </button>
-      </div>
+      </nav>
+    </div>
+  );
 
-      {/* 톤(P-8/P-21) — 과신("이제 안전")·질책("또 틀렸습니다") 표현을 쓰지 않는다. */}
-      <div className="mx-5 mt-4 rounded-[8px] bg-neutral-tint px-4 py-3">
-        <p className="text-[15px] leading-[1.6] text-ink-sub">
-          한 번 잘 답했다고 끝이 아니고, 한 번 놓쳤다고 잘못한 것도 아닙니다. 이런 순간을 여러 번
-          연습해 두면 실제 상황에서 조금 더 빨리 알아챌 수 있습니다.
+  if (hungUp || answerState === "judged" || answerState === "judge-failed") {
+    const verdict = hungUp ? "good" : (judgement?.verdict ?? null); // null = 판정하지 못했다
+    const good = verdict === "good";
+    // 규칙이 "판단하기 어렵다"고 한 이유 문장은 바로 위 판정과 같은 말이라 그리지 않는다(UX D-181).
+    const reason = hungUp
+      ? REWIND_HUNG_UP_REASON
+      : judgement && !(judgement.verdict === "unclear" && judgement.judgedBy === "rule")
+        ? judgement.reason
+        : null;
+    const againRow = (
+      <button type="button" className="row" onClick={again}>
+        <span>같은 순간 한 번 더 답해보기</span>
+      </button>
+    );
+    const momentSeconds = parseMomentSeconds(moment.timeLabel);
+    return (
+      <Drill className="s-rewind" themeColor="#004726">
+        <style>{VIEW_TRANSITION}</style>
+        <Result
+          kind={hungUp ? "hung" : (verdict ?? "failed")}
+          good={good}
+          answer={hungUp ? null : answer.trim()}
+          original={original}
+          caller={context.callerLabel}
+          line={line}
+          before={morphRef}
+          bar={
+            <DrillBar onBack={handleGoToReport} backLabel="리포트로 돌아가기">
+              {title}
+            </DrillBar>
+          }
+        >
+          {hungUp && context.endSeconds !== null && momentSeconds !== null && momentSeconds < context.endSeconds && (
+            <CutLine at={momentSeconds} end={context.endSeconds} />
+          )}
+          <div id="rewind-verdict" className="verdict">
+            <div className={`kept ${good ? "" : verdict ? "none" : "bang"}`} role={verdict ? "status" : "alert"}>
+              <b>{verdict ? VERDICT_LABEL[verdict] : REWIND_FAILED}</b>
+            </div>
+            {reason && <p className="why-t">{reason}</p>}
+          </div>
+          {!good && <NextTime text={judgement?.correctAction ?? moment.correctAction} />}
+          {!good ? (
+            <button type="button" className="go" onClick={again}>
+              같은 순간 한 번 더 답해보기
+            </button>
+          ) : hasNext ? (
+            <button type="button" className="go" onClick={next}>
+              다음 순간 다시 해보기
+            </button>
+          ) : (
+            <button type="button" className="go" onClick={handleGoToReport}>
+              리포트로 돌아가기
+            </button>
+          )}
+          {/* 어느 경로가 판정했는지 숨기지 않는다(ADR-0008 — 판정 품질이 두 종류로 갈린다). */}
+          {hungUp ? (
+            <p className="by">{REWIND_JUDGED_BY.none}</p>
+          ) : (
+            judgement && <p className="by">{REWIND_JUDGED_BY[judgement.judgedBy === "llm" ? "llm" : "rule"]}</p>
+          )}
+          {links(good ? againRow : null, { nextLink: !good && hasNext, report: !good || hasNext })}
+          {/* 톤(P-8/P-21) — 과신("이제 안전")·질책("또 틀렸습니다") 표현을 쓰지 않는다. */}
+          {!good && <p className="calm">{REWIND_CALM}</p>}
+        </Result>
+      </Drill>
+    );
+  }
+
+  const judging = answerState === "judging";
+  const messenger = context.messengerTurns.has(moment.turnIndex);
+  const focusAt = turns.findIndex((turn) => turn.kind === "scammer-focus");
+  const answerAt = turns.findIndex((turn) => turn.kind === "original-answer");
+  const bubble = (turn: RewindContextTurn) => (
+    <div key={turn.id}>
+      <span className={`who ${turn.role === "user" ? "me-who" : ""}`}>{turn.role === "user" ? "나" : context.callerLabel}</span>
+      <p className={`say ${turn.role === "user" ? "me" : ""}`}>{turn.role === "user" ? readableMask(turn.textMasked) : turn.textMasked}</p>
+    </div>
+  );
+  const around = (list: RewindContextTurn[]) => list.length > 0 && <div className="ctx">{list.map(bubble)}</div>;
+  const canOpen = !expandedContext && !missing && (rewindContext?.hasMoreBefore || focusAt > 0);
+
+  return (
+    <Drill className="s-rewind" themeColor="#FFFFFF">
+      <style>{VIEW_TRANSITION}</style>
+      <DrillBar
+        onBack={handleGoToReport}
+        backLabel="리포트로 돌아가기"
+        right={
+          canOpen && (
+            <button type="button" className="txt" onClick={() => setExpandedContext(true)}>
+              앞의 대화 더 보기
+            </button>
+          )
+        }
+      >
+        {title}
+      </DrillBar>
+      <main className="wrap">
+        <p className="meta">
+          {[
+            context.scenarioTitle,
+            moment.timeLabel && formatMomentLabel(moment.timeLabel),
+            context.moments.length > 1 && `속은 순간 ${momentIndex + 1} / ${context.moments.length}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
+        <div className="cols">
+          {/* 문제의 그 대사가 전화 화면에 떠 있고, 끊기는 그 화면 안에 있다. 앞뒤 대화는 펼쳤을 때만(읽기 전용 · 마스킹된 글). */}
+          <section aria-label="속은 순간의 대화">
+            {expandedContext && around(turns.slice(0, Math.max(0, focusAt)))}
+            <div className="phone">
+              <p className="no">{context.callerLabel}</p>
+              {line !== null ? (
+                <>
+                  <span className="sr-only">문제의 그 대사: </span>
+                  <Say
+                    text={line}
+                    tactic={displayTactic(moment.tactic)}
+                    style={{ "--q": `${lineSize(line.length)}px` } as CSSProperties}
+                  />
+                </>
+              ) : (
+                <p className="say">{moment.tactic}</p>
+              )}
+              {missing && (
+                <p role="status" className="lost">
+                  그때의 대화 내용을 불러오지 못했지만, 이 수법에 대해 다시 답해볼 수 있습니다.
+                </p>
+              )}
+              {!messenger && (
+                <button
+                  type="button"
+                  className="hang"
+                  disabled={judging}
+                  onClick={() => {
+                    snd("hang");
+                    swap(() => setHungUp(true));
+                  }}
+                >
+                  {REWIND_HANG_UP}
+                </button>
+              )}
+            </div>
+            {answerAt >= 0 && around(turns.slice(focusAt + 1, answerAt))}
+            {original !== null && (
+              <div className="did">
+                <span className="who me-who">이때 당신은 이렇게 답했습니다</span>
+                <p className="say me">{original}</p>
+              </div>
+            )}
+            {expandedContext && answerAt >= 0 && around(turns.slice(answerAt + 1))}
+          </section>
+          {/* 다시 답하기(텍스트 전용 — 음성 입력은 v1 미제공, §15.2.4). */}
+          <section className="form">
+            <label ref={answerLabelRef} tabIndex={-1} htmlFor="rewind-answer" className="ask">
+              여기서 다시 답해보기
+            </label>
+            <p className="hint">{messenger ? REWIND_ASK_MESSENGER : REWIND_ASK_CALL}</p>
+            {modelAnswerShown && <NextTime text={moment.correctAction} role="status" />}
+            <div className="seat">
+              <textarea
+                id="rewind-answer"
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+                maxLength={ANSWER_MAX_LENGTH}
+                rows={2}
+                disabled={judging}
+                aria-describedby="rewind-count"
+                placeholder="예: 확인해 볼 테니 제가 아는 번호로 다시 걸겠습니다."
+              />
+              <p id="rewind-count" className="count">
+                {answer.length} / {ANSWER_MAX_LENGTH}자
+              </p>
+            </div>
+            <p className="once">{REWIND_ONE_TURN}</p>
+            {judging ? (
+              <button type="button" className="go busy" disabled>
+                <span role="status">답변을 살펴보는 중입니다</span>
+                <Wait />
+              </button>
+            ) : (
+              <>
+                <button type="button" className="go" onClick={() => void handleSubmit()} disabled={!answer.trim() || answerTooLong}>
+                  이렇게 답해보기
+                </button>
+                {links(
+                  !modelAnswerShown && (
+                    <button type="button" className="row" onClick={() => setModelAnswerShown(true)}>
+                      <span>답하지 않고 모범 대처만 보기</span>
+                    </button>
+                  ),
+                  { nextLink: hasNext },
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+    </Drill>
+  );
+}
+
+const isStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const isWide = () => window.innerWidth >= 900;
+const isShort = () => window.innerHeight <= 720 && !isWide();
+
+/** 긴 말도 화면을 넘지 않게 글자 크기를 길이로 고른다. */
+const bySize = (length: number, sizes: readonly [number, number, number, number]) =>
+  sizes[length <= 26 ? 0 : length <= 48 ? 1 : length <= 100 ? 2 : 3];
+const lineSize = (length: number) => bySize(length - 22, isWide() ? [30, 27, 24, 22] : isShort() ? [21, 19, 18, 18] : [24, 22, 20, 19]);
+const doorQuoteSize = (length: number) => Math.min(window.innerWidth * 0.066, bySize(length, isShort() ? [24, 21, 19, 17] : [27, 24, 21, 18]));
+/** 내가 한 답 — 아직 위험한 답은 상대의 말보다 작다. */
+const mineSize = (length: number, good: boolean) =>
+  good
+    ? Math.min(isWide() ? 99 : window.innerWidth * 0.106, bySize(length, isWide() ? [76, 60, 40, 26] : isShort() ? [38, 31, 25, 19] : [44, 37, 27, 20]))
+    : bySize(length, isWide() ? [48, 42, 32, 24] : isShort() ? [25, 23, 20, 18] : [28, 25, 22, 18]);
+
+// 화면이 이어지는 움직임은 문서 뿌리(::view-transition-*)에만 걸 수 있어 rewind.css의 이름표 안에 두지 못한다. 이 화면이 떠 있는 동안만 넣는다.
+const VIEW_TRANSITION = `
+:root:has(.s-rewind)::view-transition-group(*){animation-duration:.5s;animation-timing-function:cubic-bezier(.55,0,.12,1)}
+:root:has(.s-rewind)::view-transition-old(root){animation:s-rewind-fadeout .2s cubic-bezier(.5,0,.9,.4) both}
+:root:has(.s-rewind)::view-transition-new(root){animation:s-rewind-fadein2 .34s cubic-bezier(.16,1,.3,1) .08s both}
+:root:has(.s-rewind)::view-transition-old(door){animation:s-rewind-fadeout .15s cubic-bezier(.5,0,.9,.4) both}
+:root:has(.s-rewind)::view-transition-new(door){animation:s-rewind-fadein2 .3s cubic-bezier(.16,1,.3,1) .1s both}
+:root:has(.s-rewind)::view-transition-old(door),:root:has(.s-rewind)::view-transition-new(door){height:100%;width:100%;object-fit:cover;overflow:clip;border-radius:22px}
+`;
+
+function NextTime({ text, role }: { text: string; role?: "status" }) {
+  return (
+    <div className="out-say fix" role={role}>
+      <h3>
+        <Sign />
+        {REWIND_NEXT_TIME}
+      </h3>
+      <q>{text}</q>
+    </div>
+  );
+}
+
+/** 끊은 자리 — 통화는 여기서 끝났고, 뒤는 점선으로만 남는다. */
+function CutLine({ at, end }: { at: number; end: number }) {
+  const left = Math.min(93, Math.max(7, (at / end) * 100));
+  return (
+    <div className="life" style={{ "--at": left.toFixed(1) } as CSSProperties}>
+      <div className="t" aria-hidden="true">
+        <i>
+          <svg viewBox="0 0 24 24" fill="#fff">
+            <path d="M12 8.6c-3.9 0-7.5 1-10 2.9-.9.7-1.2 1.9-.8 2.9l.7 1.7c.4.9 1.3 1.3 2.2 1l3-1c.8-.3 1.3-1 1.3-1.800v-1.500c2.300-.6 4.900-.6 7.200 0v1.500c0 .8.500 1.500 1.300 1.800l3 1c.9.300 1.800-.1 2.200-1l.7-1.700c.4-1 .1-2.200-.8-2.900-2.500-1.900-6.100-2.900-10-2.900z" />
+          </svg>
+        </i>
       </div>
-    </main>
+      <p className="n" aria-hidden="true">
+        <b className="clock">{formatClock(at)}</b>
+        <span>{left < 80 ? formatClock(end) : ""}</span>
+      </p>
+      <p className="gone">{hungUpRestText(end - at)}</p>
+    </div>
+  );
+}
+
+/** 결과(크게) — 다시 한 답이 화면을 채우고, 그 뒤에서 문이 열리거나(잘 답함 · 끊음) 닫힌 채로 있다. 판정은 문이 다 열린 뒤에 찍힌다. */
+function Result({
+  kind,
+  good,
+  answer,
+  original,
+  caller,
+  line,
+  before,
+  bar,
+  children,
+}: {
+  kind: "hung" | "failed" | RewindVerdict;
+  good: boolean;
+  /** 다시 한 답. 말없이 끊었으면 null. */
+  answer: string | null;
+  original: string | null;
+  caller: string;
+  line: string | null;
+  before: RefObject<Promise<unknown> | null>;
+  bar: ReactNode;
+  children: ReactNode;
+}) {
+  const [still] = useState(isStill);
+  const [open, setOpen] = useState(!good || still);
+  const mineRef = useRef<HTMLParagraphElement>(null);
+  const hungRef = useRef<HTMLParagraphElement>(null);
+  const bodyRef = useRef<HTMLElement>(null);
+  useFitLines(hungRef);
+
+  useLayoutEffect(() => {
+    (mineRef.current ?? hungRef.current)?.focus({ preventScroll: true });
+  }, []);
+
+  // 내 말은 "다음에는 이렇게 해 보세요"(없으면 단추)가 첫 장에 온전히 들어올 때까지만 크다(답이 길든 화면이 낮든).
+  useLayoutEffect(() => {
+    const mine = mineRef.current;
+    const settle = () => {
+      const foot = bodyRef.current?.querySelector(".fix") ?? bodyRef.current?.querySelector(".go");
+      if (!mine || !foot || !answer || isWide()) return;
+      for (let size = mineSize(answer.length, good); size > 22 && foot.getBoundingClientRect().bottom + window.scrollY > window.innerHeight - 6; )
+        mine.style.setProperty("--m", `${(size -= 1)}px`);
+    };
+    settle();
+    void document.fonts?.ready.then(settle);
+  }, [answer, good]);
+
+  return (
+    <>
+      <section className={`room res ${kind} ${good ? "" : "shut"} ${!still && "startViewTransition" in document ? "vt" : ""}`} aria-label="다시 한 답">
+        {bar}
+        {original !== null && (
+          <p className="first">
+            <b>처음에 한 답</b>
+            <span className={good ? "x" : ""}>“{original}”</span>
+          </p>
+        )}
+        {answer === null ? (
+          <p ref={hungRef} className="mine" tabIndex={-1} aria-describedby="rewind-verdict">
+            {REWIND_HUNG_UP.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </p>
+        ) : (
+          <p
+            ref={mineRef}
+            className={`mine ${answer.length > 100 ? "cl" : ""}`}
+            tabIndex={-1}
+            aria-describedby="rewind-verdict"
+            style={{ "--m": `${mineSize(answer.length, good)}px` } as CSSProperties}
+          >
+            “{answer}”
+          </p>
+        )}
+        <DoorScene
+          opens={good}
+          still={still}
+          caller={caller}
+          line={line}
+          quoteSize={doorQuoteSize}
+          holdMs={kind === "hung" ? 60 : 620}
+          sound={good ? "good" : kind === "failed" ? "fail" : "again"}
+          before={before}
+          onOpen={() => setOpen(true)}
+        />
+      </section>
+      <main ref={bodyRef} className={`wrap body ${open ? "" : "wait4"}`}>
+        {children}
+      </main>
+    </>
   );
 }

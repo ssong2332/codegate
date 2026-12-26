@@ -35,6 +35,8 @@ export type VoiceRecorderControls = {
   start: () => Promise<void>;
   stop: () => void;
   reset: () => void;
+  /** 지금 마이크의 [위, 아래] 봉우리(0~1) — 화면의 파형에만 쓴다(저장 · 전송 0). 재지 못하면 null. */
+  readLevel: () => readonly [up: number, down: number] | null;
 };
 
 const CANDIDATE_MIME_TYPES = [
@@ -68,6 +70,8 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const mountedRef = useRef(false);
+  const meterRef = useRef<{ context: AudioContext; analyser: AnalyserNode; buffer: Float32Array<ArrayBuffer> } | null>(null);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -76,7 +80,35 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
     }
   }, []);
 
+  // UX D-178(메인 결정 Q10) — 같은 stream을 엿듣기만 한다. 실패해도 녹음은 그대로다.
+  const startMeter = useCallback((stream: MediaStream) => {
+    try {
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      context.createMediaStreamSource(stream).connect(analyser);
+      meterRef.current = { context, analyser, buffer: new Float32Array(analyser.fftSize) };
+      if (context.state !== "running") void context.resume().catch(() => {});
+    } catch {
+      meterRef.current = null;
+    }
+  }, []);
+
+  const readLevel = useCallback((): readonly [number, number] | null => {
+    const meter = meterRef.current;
+    if (!meter || meter.context.state !== "running") return null;
+    meter.analyser.getFloatTimeDomainData(meter.buffer);
+    let up = 0;
+    let down = 0;
+    for (const v of meter.buffer) {
+      if (v > up) up = v;
+      else if (-v > down) down = -v;
+    }
+    return [up, down];
+  }, []);
+
   const stopStream = useCallback(() => {
+    void meterRef.current?.context.close().catch(() => {});
+    meterRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
   }, []);
@@ -110,6 +142,12 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
         status: "permission-denied",
         errorMessage: "마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용한 뒤 다시 시도해 주세요.",
       }));
+      return;
+    }
+
+    // 권한 창이 떠 있는 동안 화면을 떠났다 — 뒤늦게 열린 마이크를 바로 놓는다.
+    if (!mountedRef.current) {
+      stream.getTracks().forEach((track) => track.stop());
       return;
     }
 
@@ -152,6 +190,7 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
     };
 
     recorder.start();
+    startMeter(stream);
     setState((prev) => ({ ...prev, status: "recording", elapsedSeconds: 0 }));
 
     let seconds = 0;
@@ -162,7 +201,7 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
         stop();
       }
     }, 1000);
-  }, [stop, stopStream]);
+  }, [stop, stopStream, startMeter]);
 
   const reset = useCallback(() => {
     clearTimer();
@@ -177,7 +216,9 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
 
   // 언마운트 시 스트림/타이머/objectURL 정리(메모리·마이크 점유 누수 방지).
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       clearTimer();
       stopStream();
       if (audioUrlRef.current) {
@@ -188,5 +229,5 @@ export function useVoiceRecorder(): VoiceRecorderState & VoiceRecorderControls {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { ...state, start, stop, reset };
+  return { ...state, start, stop, reset, readLevel };
 }

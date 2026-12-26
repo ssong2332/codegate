@@ -1,0 +1,48 @@
+/* 시나리오 목록 — 보이스 둘 · 메신저(UX D-178). 확정 원본 `list.html` 그대로. */
+.s-list {
+  /* 첫마디 색인 — 시집 뒤의 '첫 줄 찾아보기'처럼, 사람은 제목이 아니라 첫마디로 알아본다. 들리는 말은 흰 종이 위의 글, 휴대폰에 뜨는 것은 검은 유리 */
+  .bar{position:sticky;top:0;z-index:5;padding-top:4px;background:var(--paper)}
+  /* 제목 자리는 type.html의 도착 장면과 같다 — 어느 폭에서나 위에서 58px, 28px */
+  .head{width:100%;max-width:600px;margin-inline:auto;padding:2px var(--pad) 0}h1{font:800 28px/1.32 var(--text);letter-spacing:-.04em}.head .sub{margin-top:4px}
+  .grp h2{padding:20px 0 8px;font-size:17px;font-weight:700;line-height:1.4;letter-spacing:-.02em;color:var(--sub);scroll-margin-top:46px;outline:none}
+  .it{display:flex;flex-direction:column;width:100%;position:relative;text-decoration:none}      /* 단추는 글을 가운데에 놓으므로 세로 줄로 위에서부터 쌓는다 */
+  .q{display:block;font-weight:500;font-size:20px;line-height:1.4;letter-spacing:-.045em;text-wrap:pretty}
+  /* 그 사기에 쓰이는 물건 — 줄마다 종이의 모양과 빛깔이 달라서 글을 읽기 전에 갈린다. 글자 · 마크는 그려 넣지 않는다(기관 서식 흉내 금지) */
+  .v li+li{margin-top:10px}.v .it{--top:13px;padding:var(--top) 17px 13px;background:#fff;box-shadow:0 0 0 1px #0B2A1C26,0 1px 2px #0B2A1C14;transition:transform var(--t2) var(--settle),box-shadow var(--t2) var(--out)}.v .it:active{transform:scale(.97)!important;transition-duration:80ms}
+  /* 글이 시작하는 자리는 모두 같다(왼쪽 17px). 물건을 알리는 것은 위 · 아래 가장자리와 빛깔뿐이다 */
+  .v .notice{--top:25px;box-shadow:none;background:linear-gradient(var(--ink),var(--ink)) 17px 11px/calc(100% - 56px) 3px no-repeat,linear-gradient(var(--ink),var(--ink)) 17px 16px/calc(100% - 56px) 1px no-repeat,#fff;clip-path:polygon(0 0,calc(100% - 23px) 0,100% 23px,100% 100%,0 100%)}.notice::after{content:"";position:absolute;right:0;top:0;width:23px;height:23px;background:#C9D7CF;clip-path:polygon(0 0,100% 100%,0 100%)}   /* 통지서 */
+  .v .screen{--top:30px;border-radius:18px;background:radial-gradient(#fff,#fff) 50% 8px/50px 4px no-repeat,linear-gradient(var(--glass),var(--glass)) 0 0/100% 20px no-repeat,#EAF0EC;overflow:hidden}   /* 은행 앱 화면 */
+  .v .order{--top:29px;background:radial-gradient(circle,#8FA99B 3.500px,#0000 4px) 5px 4px/20px 14px repeat-x,linear-gradient(#0B2A1C38,#0B2A1C38) 0 21px/100% 1px no-repeat,#fff}   /* 위로 넘기는 주문 장부 */
+  .v .env{--top:35px;background:#F3EFE7}.env::before{content:"";position:absolute;inset:0 0 auto;height:28px;background:linear-gradient(to top right,#0000 calc(50% - 1px),#0B2A1C66 50%,#E6E0D3 calc(50% + 1px)) 0 0/50% 100% no-repeat,linear-gradient(to top left,#0000 calc(50% - 1px),#0B2A1C66 50%,#E6E0D3 calc(50% + 1px)) 100% 0/50% 100% no-repeat}   /* 환급 안내 봉투 */
+  li:has(.flyer,.notice){filter:drop-shadow(0 0 .5px #0B2A1C99) drop-shadow(0 1px 1px #0B2A1C1f)}.v .flyer{padding-bottom:37px;box-shadow:none;background:repeating-linear-gradient(90deg,#0000 0 calc(12.5% - 1px),#0B2A1C59 0 12.5%) 0 100%/100% 26px no-repeat,linear-gradient(#0B2A1C40,#0B2A1C40) 0 calc(100% - 26px)/100% 1px no-repeat,#DFE9EE;clip-path:polygon(0 0,100% 0,100% 100%,62.5% 100%,62.5% calc(100% - 26px),50% calc(100% - 26px),50% 100%,25% 100%,25% calc(100% - 26px),12.5% calc(100% - 26px),12.5% 100%,0 100%)}   /* 떼어 가는 전단지 */
+  .v .card{--top:39px;border-radius:15px;background:linear-gradient(#22342A,#22342A) 0 9px/100% 20px no-repeat,#D6E1DB}   /* 카드 뒷면 */
+  .v .dark{--top:12px;background:var(--glass);color:#F2FAF5;border-radius:20px}.dark .f{display:flex;align-items:center;gap:8px;margin-bottom:6px;padding-bottom:7px;border-bottom:1px solid #FFFFFF2e;font-size:16px;line-height:1.4;color:#BFD6C9}.dark .f svg{width:17px;height:17px}.dark :is(.c,.m>:last-child){color:#BFD6C9}   /* 울리는 휴대폰 */
+  .v .box{--top:32px;background:linear-gradient(#C9B995,#C9B995) 50% 0/46px 25px no-repeat,linear-gradient(#0B2A1C26,#0B2A1C26) 0 0/100% 2px no-repeat,#E4D8BF}.box::after{content:"";position:absolute;right:17px;top:10px;width:58px;height:14px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,#0000 2px 5px,var(--ink) 5px 9px,#0000 9px 11px)}   /* 택배 상자 */
+  .v li:has(.file){margin-top:13px}.v .file{background:#EEE6D2}.file::before{content:"";position:absolute;left:0;top:-12px;width:112px;height:12px;background:#EEE6D2;border-radius:7px 7px 0 0;box-shadow:0 -1px 0 1px #0B2A1C1f}   /* 서류철 */
+  .v .seal{--top:38px;background:radial-gradient(circle at 50% 23px,var(--ink) 2px,#fff 2.500px 8px,var(--ink) 8.500px 9.500px,#0000 10px),linear-gradient(#0B2A1C55,#0B2A1C55) 0 22px/100% 1px no-repeat,linear-gradient(#CBD8D1,#CBD8D1) 0 0/100% 22px no-repeat,#DDE7E1}   /* 단추로 묶은 서류 봉투 */
+  .v .wave{--top:42px;border-radius:20px;background:#fff}.wave::before{content:"";position:absolute;left:17px;right:17px;top:12px;height:22px;background:repeating-linear-gradient(90deg,var(--ink) 0 3px,#0000 3px 8px);clip-path:polygon(0 40%,8% 15%,14% 38%,22% 0,30% 36%,38% 20%,46% 44%,60% 5%,68% 40%,80% 25%,90% 44%,100% 46%,100% 54%,90% 56%,80% 75%,68% 60%,60% 95%,46% 56%,38% 80%,30% 64%,22% 100%,14% 62%,8% 85%,0 60%)}   /* 목소리 */
+  .v .photo{--top:25px;padding-bottom:20px;background:linear-gradient(#DCE5E0,#DCE5E0) 8px 8px/calc(100% - 16px) calc(100% - 16px) no-repeat,#fff}.photo::before{content:"";position:absolute;left:50%;top:-9px;width:78px;height:24px;margin-left:-39px;background:#E6DBC5E6;transform:rotate(-3deg)}   /* 붙여 둔 가족 사진 */
+  /* 여기서는 굵기만 — 노랑은 고른 말 하나에, 난이도로 가는 동안 처음 그어진다 */
+  .v .q mark{font-size:1.13em;line-height:1.1;letter-spacing:-.055em}.q mark,.say mark{color:inherit;font-weight:800;padding:0;border-radius:0;background:none}
+  .q.t{font-weight:800}
+  .m{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:5px;font-weight:700;font-size:17px;line-height:1.4;letter-spacing:-.03em}.m>:last-child{flex:none;font-weight:500;font-size:16px;color:var(--sub)}
+  .c{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;margin-top:1px;font-size:16px;line-height:1.5;letter-spacing:-.035em;color:var(--sub)}
+  .c b{color:var(--ink);font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tag{display:inline-block;padding:0 7px;border-radius:4px;background:var(--ink);color:#fff;font:700 16px/1.6 var(--text);letter-spacing:-.03em;white-space:nowrap}
+  /* 메신저 — 말이 아니라 휴대폰에 뜬 글이다. 카카오톡은 보낸 사람 얼굴 옆 말풍선, 문자는 번호가 먼저 온 검은 칸 */
+  .ms li+li{margin-top:12px}.ms .it{padding:16px 15px 15px;background:#D3DEE3}.ms .it.s{background:#EFEBE1}
+  .ch{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:11px}.ch>i{width:44px;height:44px;border-radius:16px;background:#DCE7E0;overflow:hidden}.ch>i svg{display:block;width:100%;height:100%}
+  .it .say{display:block;width:auto;max-width:none;padding:12px 16px 14px;font-size:20px;line-height:1.5;letter-spacing:-.035em}
+  .say.sms{border-radius:14px}.say .f{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:16px;line-height:1.4;color:#BFD6C9}.say .f svg{width:17px;height:19px;flex:none}
+  @media(hover:hover) and (prefers-reduced-motion:no-preference){.v .it:hover{transform:translateY(-3px)}.v .it:hover:not(.flyer,.notice){box-shadow:0 0 0 1px #0B2A1C33,0 2px 2px #0B2A1C1a,0 10px 14px -10px #0B2A1C52}}
+  @media(hover:hover){.it:hover .m>:first-child{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}}
+  .it{transition:opacity var(--t)}.it:active{opacity:.6}
+  main{padding-bottom:56px}
+  /* 고른 줄이 다음 화면의 첫마디 칸으로 간다 — 자리와 크기는 level.html의 .first와 같다 */
+  .fly{position:fixed;z-index:20;margin:0;color:#F2FAF5;background:var(--glass);border-radius:4px 18px 18px 18px;padding:14px 17px 15px;overflow:hidden}
+  .fly .cap{display:block;font-size:16px;line-height:1.4;color:#BFD6C9}.fly .q{margin-top:8px;font-weight:800;font-size:20px;line-height:1.55;letter-spacing:-.035em}.fly .q mark{padding-inline:.16em;background:linear-gradient(var(--warn),var(--warn)) 0 100%/100% 3px no-repeat}
+  main{transition:opacity var(--t)}&.off>main{opacity:0}&.now>main{transition:none}
+  @media(max-height:700px) and (max-width:899px){.head .sub{margin-top:0;font-size:16px}.grp h2{padding-top:14px;padding-bottom:7px}.fly{padding:9px 14px 10px}.fly .q{margin-top:3px;font-size:17px;line-height:1.5}}
+  @media(max-width:350px){.q{font-size:19px}.it .say{font-size:18px}}
+  @media(min-width:900px){.wrap,.head,.bar{width:100%;max-width:1080px;margin-inline:auto}.grp h2{padding-top:36px;font-size:18px}.grp ul{display:grid;grid-template-columns:1fr 1fr;gap:22px 32px}.grp li{display:grid}.v li+li,.ms li+li{margin-top:0}.v li:has(.file){margin-top:14px}.q{font-size:22px}.it .say{font-size:21px}.m{font-size:18px}.fly .q{font-size:24px}}
+}

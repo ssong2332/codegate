@@ -21,15 +21,19 @@ export function trackEndSeconds(endedAtMs: number | undefined, lastLineMs: numbe
   return Math.floor((endedAtMs - baseMs) / 1000);
 }
 
-/** `seconds` = 시간순으로 놓인 순간들의 시각(초). */
-export function momentTrack(seconds: readonly (number | null)[], endSeconds: number | null): MomentTrack | null {
+/** `seconds` = 시간순으로 놓인 순간들의 시각(초). `measuredTabPct` = 화면에서 잰 칸 폭(% — 복도 `Hall`), 없으면 360px 기준값. */
+export function momentTrack(
+  seconds: readonly (number | null)[],
+  endSeconds: number | null,
+  measuredTabPct?: number,
+): MomentTrack | null {
   if (endSeconds === null || endSeconds <= 0 || seconds.length === 0) return null; // T1
   const marks: number[] = [];
   for (const s of seconds) {
     if (s === null || s > endSeconds) return null; // T1
     marks.push((s / endSeconds) * 100);
   }
-  const tabWidth = seconds.some((s) => s !== null && s >= 600) ? LONG_TAB_PCT : TAB_PCT;
+  const tabWidth = measuredTabPct ?? (seconds.some((s) => s !== null && s >= 600) ? LONG_TAB_PCT : TAB_PCT);
   if (marks.length * tabWidth > 100) return { marks, tabs: null, tabWidth }; // T3
   // T2 — 칸 폭만큼 미리 뺀 자리(m - i × 폭)가 뒤로 가면 겹친 것이다. 겹친 이웃은 평균 자리로 묶는다.
   const groups: { sum: number; count: number }[] = [];

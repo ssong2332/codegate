@@ -94,3 +94,24 @@ export function replayMomentNote(timeLabel: string, tactic: string | null | unde
     ? `${time}: 여기서 상대의 '${label}' 수법에 응했습니다.`
     : `${time}: 여기서 상대의 요구에 응했습니다.`;
 }
+
+/**
+ * UX D-178 — 고른 순간 아래의 "다음에는 이렇게 나오세요" 칸. 말없이 나가는 것이 먼저, 한마디는 고를 수 있는 것이다. 대화방에는 끊을 전화가 없다.
+ * 두 조각은 줄이 바뀌어도 뒤 조각이 갈라지지 않게 나눈 것이다. 그 아래 문장은 서버의 `correctAction` 그대로.
+ */
+export const LEAVE_TITLE = "다음에는 이렇게 나오세요";
+export const LEAVE_OR_SAY = "한마디 하고 싶다면";
+export const LEAVE_CALL = {
+  leave: ["말없이 바로 ", "끊어도 됩니다."],
+  say: ["“제가 직접 확인하겠습니다. ", "전화 끊겠습니다.”"],
+} as const;
+export const LEAVE_MESSENGER = {
+  leave: ["답하지 말고 대화방을 ", "나가도 됩니다."],
+  say: ["“내가 직접 전화해서 ", "확인할게.”"],
+} as const;
+
+/** 속은 판에 함께 있는 확인된 사실의 묶음 제목 — 모두 처음 속은 순간보다 뒤일 때만 "그 뒤"라고 말한다. */
+export function besidesTitle(firstMomentSeconds: number | null, factSeconds: readonly (number | null)[]): string {
+  const after = firstMomentSeconds !== null && factSeconds.every((s) => s !== null && s > firstMomentSeconds);
+  return after ? "그 뒤에 있었던 일" : "훈련 중 있었던 일";
+}

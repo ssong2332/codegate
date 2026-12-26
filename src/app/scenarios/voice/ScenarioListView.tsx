@@ -25,6 +25,7 @@
 // 단계로 삽입되면서 그 분기 전체가 src/app/scenarios/difficulty/page.tsx로 이관됐다(판정 규칙은
 // 동일). 이 화면은 이제 시나리오를 확정해 sessionStorage에 남기고 UX-029로 넘기기만 한다.
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getExperienceMode, setSelectedScenarioId as persistSelectedScenarioId } from "@/lib/recording";
 import {
@@ -34,12 +35,16 @@ import {
   resolveListedScenarioId,
 } from "@/lib/difficulty";
 import { scenarios, type ScenarioDoc, type VoiceMode } from "@/content/scenarios";
+import Drill from "@/components/ui/drill/Drill";
+import { DrillState } from "@/components/ui/drill/parts";
 import SelectScreenHeader from "@/components/SelectScreenHeader";
 import ScenarioPanelGroups, { type ScenarioBand, type ScenarioPanelGroup } from "@/components/ScenarioPanelGroups";
 import PageToc from "@/components/PageToc";
 import { withoutRepeat } from "@/lib/design/e2Layout";
 import { scenarioOpening } from "@/lib/design/scenarioOpening";
+import { LIST_TITLE, TYPE_MISSING } from "@/lib/design/scenarioSelectCopy";
 import { groupInOrder, voiceScenarioCategory } from "@/lib/pagetoc/pageToc";
+import "../list.css";
 
 const MODE_LABEL: Record<VoiceMode, string> = {
   clone: "내 목소리 복제",
@@ -94,10 +99,10 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
       : []),
   ];
 
-  // UX D-141 · D-174 — 띠를 누르면 그 시나리오로 확정하고 바로 난이도 선택(UX-029)으로 간다(종전 "고르고 → 아래 '다음'" 2탭 → 1탭).
+  // UX D-141 · D-178 — 줄을 누르면 그 시나리오로 확정하고 바로 난이도 선택(UX-029)으로 간다(종전 "고르고 → 아래 '다음'" 2탭 → 1탭).
   // (T72, v1.11 D-41) — 이 화면은 **시나리오만 확정**하고 넘긴다. 세션/챌린지 생성 분기(send → UX-019, self·generic →
   // createSession)는 난이도 화면이 그대로 넘겨받아 수행한다(판정 규칙 자체는 이관 전과 동일).
-  // 리뷰 Minor — 이동하지 않으면 false(판 확장 덮개 0 — panelExpand.ts 계약). 지목 표("다시 훈련")는 프리셋에만 붙인다.
+  // 리뷰 Minor — 이동하지 않으면 false(덮개 0). 지목 표("다시 훈련")는 프리셋에만 붙인다.
   const handleSelectScenario = (scenarioId: string) => {
     if (!scenarios[scenarioId]) return false;
     // UX 계약 C-10 — 이벤트는 종류만(시나리오 ID · 수법 0).
@@ -108,7 +113,7 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
     router.push("/scenarios/difficulty");
   };
 
-  // 띠 하나 — 이름 · 표(고급 전용 · 다시 훈련) · 통화 첫마디 예시 · 소요 시간 · 유형 · 성향.
+  // 줄 하나 — 이름 · 표(고급 전용 · 다시 훈련) · 통화 첫마디 예시 · 소요 시간 · 유형 · 성향.
   // T72/AC-067 — "난이도"라는 단어는 사용자가 고르는 3단계(UX-029)에만 쓰고, 여기서는 "이 시나리오의 성향"이다(말머리는 낭독에만 — D-170).
   // 발신 번호는 뺐다 — 흐름에 따라 실제로 걸려 오는 번호가 이 값과 다르다(카드사 사칭 고급 첫 통화 등).
   const toItem = ([scenarioId, scenario]: [string, ScenarioDoc]): ScenarioBand => {
@@ -137,27 +142,29 @@ export function ScenarioListView({ mode }: { mode: VoiceMode }) {
   ];
 
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl pb-[env(safe-area-inset-bottom)]">
-      <PageToc sections={tocSections} className="px-[22px]" />
-      {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 맥락으로 표시(스크린리더가 현재 위치로 읽음). */}
-      <SelectScreenHeader
-        step={<>보이스피싱 › {MODE_LABEL[mode]} › {experienceModeHint === "send" ? "④" : "③"} 시나리오</>}
-        title="어떤 전화를 받아볼까요?"
-      >
-        <p>
+    <Drill className="s-list">
+      <main>
+        {/* 단계 표시(P-12 #2) — 지금까지의 선택 경로를 맥락으로 표시(스크린리더가 현재 위치로 읽음). */}
+        <SelectScreenHeader
+          step={<>보이스피싱 › {MODE_LABEL[mode]} › {experienceModeHint === "send" ? "④" : "③"} 시나리오</>}
+          title={LIST_TITLE.voice}
+          right={<PageToc sections={tocSections} />}
+        >
           실제 사기가 아니라 훈련입니다.
           {experienceModeHint === "send" && " 난이도를 고르면 보낼 링크를 만듭니다."}
-        </p>
-      </SelectScreenHeader>
+        </SelectScreenHeader>
 
-      {regularEntries.length + advancedOnlyEntries.length === 0 ? (
-        // Empty 상태(UX-017 States) — 현재 데이터상 clone 2종·generic 7종 다 있어 실질 발생 안 함.
-        <p className="mx-[22px] rounded-[8px] border border-line bg-white p-4 text-lg text-ink-sub">
-          이 방식의 시나리오가 아직 없습니다.
-        </p>
-      ) : (
-        <ScenarioPanelGroups groups={panelGroups} onSelect={handleSelectScenario} presetId={selectedScenarioId} />
-      )}
-    </main>
+        {regularEntries.length + advancedOnlyEntries.length === 0 ? (
+          // Empty 상태(UX-017 States) — 현재 데이터상 clone 2종·generic 7종 다 있어 실질 발생 안 함.
+          <DrillState kind="empty" title="이 방식의 시나리오가 아직 없습니다.">
+            <Link className="txt" href="/scenarios">
+              {TYPE_MISSING.action}
+            </Link>
+          </DrillState>
+        ) : (
+          <ScenarioPanelGroups groups={panelGroups} onSelect={handleSelectScenario} presetId={selectedScenarioId} />
+        )}
+      </main>
+    </Drill>
   );
 }

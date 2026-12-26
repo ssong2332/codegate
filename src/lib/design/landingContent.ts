@@ -20,6 +20,13 @@ export function formatCases(cases: number): string {
 }
 
 export const LANDING_COPY = {
+  heroTitle: ["사기 전화,", "끊고 나오는 연습"],
+  /** 넓은 화면의 제목 아래에만. */
+  heroBody: "AI가 사기범 역할을 맡아 앱 화면 안에서 전화와 문자를 재현합니다. 끝나면 막아낸 수법과 속을 뻔한 순간을 짚어 드려요.",
+  /** 장면의 낭독 설명(그림은 모두 장식). */
+  heroScene:
+    "예시 장면: 02-0678-2718에서 온 전화가 “지금 통화를 끊지 말고 계속 진행해 주십시오.”라고 말합니다. 끊으면 휴대폰이 문짝처럼 열리고, 문짝 안쪽은 누름대가 달린 비상문입니다. 문 위 표지판에 통화 종료라고 뜹니다. 비상구 표지의 사람이 그 문으로 뛰어나옵니다.",
+  heroFact: "AI가 사기범 역할을 맡습니다",
   statHeading: "피해는 지금도 이어지고 있습니다",
   statAmountLabel: "보이스피싱 피해액",
   statCasesLabel: "피해 건수",
@@ -29,7 +36,7 @@ export const LANDING_COPY = {
   typesHeading: "이런 수법을 체험합니다",
   typesNote: "실제 피해 사례에서 자주 쓰이는 흐름을 바탕으로 만들었습니다.",
   safeHeading: "안심하고 해 보세요",
-  finalHeading: "사기 전화, 미리 한 번 받아 보세요",
+  finalHeading: ["사기 전화,", "미리 한 번 받아 보세요"],
   finalCta: "훈련 시작하기",
   faqLink: "자주 묻는 질문",
 } as const;

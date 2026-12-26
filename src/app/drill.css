@@ -1,0 +1,259 @@
+/* 대피 훈련 디자인(UX D-178) — 공통 토대. 확정 원본 `base.css`를 그대로 옮기고 `.drill` 안에 가뒀다. 쓰는 법 = `src/components/ui/drill/`.
+   ⛔ 모든 규칙은 `.drill` 안에서만 닿는다(통화 화면 · 아직 옮기지 않은 화면 0) — `src/lib/drill/drill.test.ts` [DR1]이 막는다.
+   ⭐ 색의 원천은 `src/lib/design/siteTokens.ts`의 DRILL_TOKENS. 아래 값은 사본이고 [G630 · drill]이 같은지 · 대비를 본다.
+   층: 초기화와 h2 · h3은 `@layer base`(Tailwind 유틸리티가 이긴다), 부품은 층 없음(화면 CSS와의 우열이 원본과 같다). */
+
+/* 글꼴이 없거나 늦게 올 때 — 기기의 글꼴을 웹 글꼴의 폭과 자리에 맞춰 대신 세운다(줄바꿈이 거의 같다). 애플 · 삼성 값은 잴 기기가 없어 넘치지 않는 쪽으로 잡은 추정값.
+   웹 글꼴 자체(Do Hyeon · Gothic A1 · Nanum Pen Script)는 globals.css 맨 위 @import가 받는다. */
+@font-face{font-family:"제목 대신 노토";src:local("NotoSansCJKkr-Bold"),local("Noto Sans CJK KR Bold"),local("Noto Sans KR Bold"),local("NotoSansKR-Bold"),local("NotoSansCJKkr-Regular"),local("Noto Sans CJK KR Regular"),local("Noto Sans CJK KR"),local("Noto Sans KR");size-adjust:83.5%;ascent-override:91.4%;descent-override:28.3%;line-gap-override:0%}
+@font-face{font-family:"제목 대신 애플";src:local("AppleSDGothicNeo-Bold"),local("Apple SD Gothic Neo Bold"),local("Apple SD Gothic Neo");size-adjust:82%;ascent-override:92%;descent-override:29%;line-gap-override:0%}
+@font-face{font-family:"제목 대신 삼성";src:local("One UI Sans KR VF"),local("OneUISansKRVF"),local("SEC CJK KR Bold"),local("SEC CJK KR"),local("SamsungKorean_v2.0");size-adjust:80%;ascent-override:94%;descent-override:30%;line-gap-override:0%}
+@font-face{font-family:"제목 대신 맑은";src:local("Malgun Gothic Bold"),local("MalgunGothicBold"),local("맑은 고딕 Bold"),local("Malgun Gothic");size-adjust:76.8%;ascent-override:96.6%;descent-override:33.6%;line-gap-override:0%}
+@font-face{font-family:"본문 대신 노토";font-weight:500;src:local("Noto Sans KR Medium"),local("NotoSansKR-Medium"),local("NotoSansCJKkr-Regular"),local("Noto Sans CJK KR Regular"),local("Noto Sans CJK KR"),local("Noto Sans KR");size-adjust:104%;ascent-override:77.5%;descent-override:17.7%;line-gap-override:0%}
+@font-face{font-family:"본문 대신 노토";font-weight:700 800;src:local("NotoSansCJKkr-Bold"),local("Noto Sans CJK KR Bold"),local("Noto Sans KR Bold"),local("NotoSansKR-Bold"),local("NotoSansCJKkr-Regular"),local("Noto Sans CJK KR Regular"),local("Noto Sans CJK KR"),local("Noto Sans KR");size-adjust:106%;ascent-override:77.5%;descent-override:17.7%;line-gap-override:0%}
+@font-face{font-family:"본문 대신 맑은";font-weight:500;src:local("Malgun Gothic"),local("MalgunGothic");size-adjust:96%;ascent-override:81.3%;descent-override:21.7%;line-gap-override:0%}
+@font-face{font-family:"본문 대신 맑은";font-weight:700 800;src:local("Malgun Gothic Bold"),local("MalgunGothicBold"),local("Malgun Gothic");size-adjust:97.6%;ascent-override:81.3%;descent-override:21.7%;line-gap-override:0%}
+
+.drill {
+  /* 초록 = 나가는 문과 누르는 것 · leaf = 흰 바탕 위 초록 글자 */
+  --green: #00784a;
+  --deep: #004a2b;
+  --leaf: #00623b;
+  --lamp: #fbfffc; /* 흰 등 */
+  --wall: #f3f8f4;
+  --paper: #ffffff;
+  --ink: #0b2a1c;
+  --sub: #3c5648;
+  --room-sub: #cde6d8; /* 초록 방의 덧붙이는 글 */
+  --line: #c7d7cd;
+  --edge: #6a8476;
+  --glass: #13241b; /* 전화기 화면 — 상대의 말은 여기에 뜬다 */
+  --stop: #d92b20; /* 붉은색 = 끊기 하나 */
+  --warn: #ffd21f; /* 노랑 = 상대의 위험한 말 하나 */
+  --focus: var(--ink);
+  --sign: "Do Hyeon", "제목 대신 애플", "제목 대신 삼성", "제목 대신 맑은", "제목 대신 노토", "Gothic A1", sans-serif; /* 큰 제목(.h-sign)과 시각 숫자(.clock)에만 */
+  --text: "Gothic A1", "Apple SD Gothic Neo", "본문 대신 노토", "본문 대신 맑은", "Malgun Gothic", sans-serif;
+  --hand: "Nanum Pen Script", var(--text); /* 초대 편지의 손글씨에만 */
+  --pad: 20px;
+  --r: 6px;
+  /* 움직이는 부품은 길이를 꼭 --t(누름) · --t2(열림)로 쓴다 — 움직임을 줄이면 둘 다 0초가 된다 */
+  --t: 0.16s;
+  --t2: 0.42s;
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --heavy: linear(0, 0.002, 0.008, 0.017, 0.035, 0.06, 0.093, 0.141, 0.202, 0.271, 0.34, 0.416, 0.502, 0.589, 0.667, 0.73, 0.786, 0.838, 0.881, 0.915, 0.941, 0.963, 0.98, 0.989, 0.997, 1);
+  --settle: linear(0, 0.08, 0.262, 0.475, 0.676, 0.84, 0.958, 1.033, 1.072, 1.083, 1.078, 1.063, 1.046, 1.029, 1.015, 1.004, 0.998, 0.994, 0.993, 0.993, 0.995, 0.996, 0.997, 0.999, 1, 1);
+  --pass: cubic-bezier(0.55, 0, 0.12, 1);
+  --leave: cubic-bezier(0.5, 0, 0.9, 0.4);
+  /* 앱의 옛 이름(Tailwind `bg-brand` · `text-ink-sub` …)도 이 안에서는 새 색을 가리킨다 — 남아 있는 공용 부품이 남색으로 튀지 않게 */
+  --page: var(--paper);
+  --surface: var(--paper);
+  --ink-sub: var(--sub);
+  --brand: var(--green);
+  --brand-hover: var(--leaf);
+  --brand-tint: var(--wall);
+  --line-strong: var(--edge);
+  --panel-line: var(--line);
+  --neutral-tint: var(--wall);
+  --danger: var(--ink);
+  --danger-hover: var(--ink);
+  --danger-tint: var(--wall);
+  --success: var(--ink);
+  --success-tint: var(--wall);
+  --caution: var(--ink);
+  --caution-tint: var(--wall);
+
+  flex: 1;
+  width: 100%;
+  min-height: 100svh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 18px/1.6 var(--text);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 350px) {
+  .drill {
+    --pad: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drill {
+    --t: 0s;
+    --t2: 0s;
+  }
+}
+/* 화면 끝을 당겼을 때 드러나는 바탕 */
+:root:has(.drill) body {
+  background: #ffffff;
+}
+
+@layer base {
+  .drill {
+    & :where(h1, h2, h3) {
+      font-family: inherit;
+    }
+    h2,
+    .h2 {
+      font: 800 23px/1.36 var(--text);
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+    h3,
+    .h3 {
+      font: 800 19px/1.45 var(--text);
+      letter-spacing: -0.03em;
+    }
+    /* Tailwind 초기화가 바꾼 것을 원본의 기본값으로 — 그림이 칸보다 클 수 있고(장면), 링크에는 밑줄이 있다 */
+    & :where(img, svg, canvas) {
+      display: inline;
+      max-width: none;
+      vertical-align: baseline;
+    }
+    & :where(a) {
+      text-decoration: underline;
+    }
+    & :where(button) {
+      text-align: left;
+      cursor: pointer;
+    }
+    & :where(:focus-visible) {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+  }
+}
+
+.drill {
+  ::selection {
+    background: var(--green);
+    color: #fff;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 600px;
+    margin-inline: auto;
+    padding-inline: var(--pad);
+  }
+  /* 초록 방 — 이 안에서는 글이 희고, 큰 단추는 흰 등이 된다 */
+  .room{background:var(--deep);color:var(--lamp);--focus:var(--lamp)}.room ::selection{background:var(--lamp);color:var(--green)}
+
+  /* 글 */
+  .h-sign{font:400 clamp(31px,8.8vw,46px)/1.16 var(--sign);letter-spacing:-.005em;text-wrap:balance}
+  .clock{font-family:var(--sign);font-weight:400;font-variant-numeric:tabular-nums;letter-spacing:0}
+  .sub{color:var(--sub);font-size:17px;line-height:1.55}.room .sub{color:var(--room-sub)}
+
+  /* 큰 단추 — 화면에 하나. 흰 화면에서는 초록 문, 초록 방에서는 흰 등 */
+  .go{width:100%;min-height:64px;padding:8px 18px 8px 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:var(--r);background:var(--green);color:#fff;font-weight:800;font-size:22px;line-height:1.25;letter-spacing:-.035em;text-decoration:none;transition:background-color var(--t),transform var(--t) var(--out)}
+  .go::after{content:"";flex:none;width:46px;height:30px;background:currentColor;clip-path:polygon(0 34%,58% 34%,58% 0,100% 50%,58% 100%,58% 66%,0 66%);transition:transform var(--t2) var(--out)}
+  .go:active{transform:scale(.985)}.go[disabled],.go[aria-disabled=true]{background:#E1E9E4;color:#4B6357;cursor:default}
+  .room .go:not([disabled]){background:var(--lamp);color:var(--leaf);box-shadow:inset 0 0 0 3px #fff,inset 0 0 26px #CFF3DD}
+  @media(hover:hover){.go:not([disabled]):hover{background:var(--leaf)}.go:hover::after{transform:translateX(5px)}}
+  /* 끊기 — 붉은색은 여기뿐 */
+  .hang{min-height:56px;padding:8px 26px;display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:99px;background:var(--stop);color:#fff;font-weight:800;font-size:21px;letter-spacing:-.02em;transition:transform var(--t) var(--out)}
+  .hang::before{content:"";width:27px;height:27px;background:currentColor;-webkit-mask:var(--ph) center/contain no-repeat;mask:var(--ph) center/contain no-repeat;--ph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 8.600c-3.900 0-7.500 1-10 2.900-.9.700-1.200 1.900-.8 2.900l.7 1.700c.4.900 1.300 1.300 2.200 1l3-1c.8-.300 1.300-1 1.300-1.800v-1.500c2.300-.6 4.900-.6 7.200 0v1.500c0 .8.500 1.500 1.300 1.800l3 1c.9.300 1.800-.1 2.200-1l.7-1.700c.4-1 .1-2.200-.8-2.900-2.500-1.900-6.100-2.900-10-2.900z'/%3E%3C/svg%3E")}
+  .hang:active{transform:scale(.97)}
+  /* 줄 단추 — 다른 화면으로 가거나(기본) 아래로 펼친다(aria-expanded) */
+  .row{width:100%;min-height:60px;padding:10px 2px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line);font-weight:700;font-size:18px;line-height:1.4;letter-spacing:-.025em;text-decoration:none}
+  .row::after{content:"";flex:none;width:11px;height:11px;margin-right:5px;border:solid var(--green);border-width:3px 3px 0 0;transform:rotate(45deg);transition:transform var(--t)}
+  .row[aria-expanded]::after{transform:translateY(-3px) rotate(135deg)}.row[aria-expanded=true]::after{transform:translateY(3px) rotate(-45deg)}
+  .row>span:first-child{min-width:0}.row small{display:block;font:500 16px/1.5 var(--text);letter-spacing:-.01em;color:var(--sub)}
+  .rows{border-bottom:1px solid var(--line)}
+  /* 글 단추 */
+  .txt{min-height:48px;display:inline-flex;align-items:center;gap:7px;font-weight:700;color:var(--leaf);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:6px}.room .txt{color:var(--lamp)}
+
+  /* 머리줄 — 뒤로 · 지금 무엇 · 오른쪽 하나 */
+  .bar{display:flex;align-items:center;gap:4px;min-height:52px;padding-inline:calc(var(--pad) - 12px) calc(var(--pad) - 10px);font-size:16px;line-height:1.35}
+  .back{flex:none;width:48px;height:48px;display:grid;place-items:center}.back::before{content:"";width:13px;height:13px;border:solid;border-width:3px 0 0 3px;transform:translateX(3px) rotate(-45deg)}
+  .bar b{font-weight:800;font-size:17px;letter-spacing:-.02em}.bar>:nth-child(2){flex:1;min-width:0}.bar .txt{padding-inline:10px;font-size:16px;color:inherit}
+
+  /* 입력칸 */
+  .field{display:block}.field>b{display:block;margin-bottom:7px;font-weight:800;font-size:18px;letter-spacing:-.025em}
+  .field input,.field textarea,.field select{width:100%;min-height:58px;padding:12px 15px;border:2px solid var(--edge);border-radius:var(--r);background:var(--paper);color:var(--ink);font-weight:700;font-size:20px}
+  .field ::placeholder{color:#5B7467;font-weight:500;opacity:1}.field :focus{outline:3px solid var(--green);outline-offset:0;border-color:var(--green)}
+  .field .help{display:block;margin-top:7px;font-size:16px;line-height:1.5;color:var(--sub)}
+  .field.bad input,.field.bad textarea{border-color:var(--ink);border-width:3px}.field.bad .help{color:var(--ink);font-weight:700}
+  .field.bad .help::before,.state.bad h2::before{content:"!";display:inline-grid;place-items:center;width:22px;height:22px;margin-right:7px;border-radius:50%;background:var(--ink);color:#fff;font:800 16px/1 var(--text)}
+  /* 고르기 — 체크 · 라디오 */
+  .pick{display:flex;align-items:flex-start;gap:13px;min-height:56px;padding:13px 2px;cursor:pointer;font-weight:700;line-height:1.5}
+  .pick input{appearance:none;flex:none;width:30px;height:30px;margin-top:-1px;border:2px solid var(--edge);border-radius:var(--r);background:var(--paper) center/20px no-repeat;cursor:pointer;transition:background-color var(--t)}
+  .pick input[type=radio]{border-radius:50%}
+  .pick input:checked{border-color:var(--green);background-color:var(--green);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.500 10.500l4.500 4.500L16.500 5.500' fill='none' stroke='%23fff' stroke-width='3.200'/%3E%3C/svg%3E")}
+  .pick small{display:block;font:500 16px/1.5 var(--text);color:var(--sub)}
+
+  /* 말 — 상대의 말은 검은 전화 화면에, 내 답은 흰 칸에 */
+  .who{display:block;margin-bottom:6px;font-size:16px;line-height:1.4;font-weight:700;color:var(--sub)}
+  .say{width:fit-content;max-width:94%;padding:13px 16px 14px;border-radius:4px 18px 18px 18px;background:var(--glass);color:#F2FAF5;font-size:18px;line-height:1.55}
+  .say.me{margin-left:auto;border-radius:18px 4px 18px 18px;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);font-weight:700}.me-who{text-align:right}
+  .say mark,.warn{background:var(--warn);color:var(--ink);font-weight:800;padding:.2em .22em .02em;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .say.all{box-shadow:0 0 0 4px var(--warn)}             /* 위험한 말을 한 군데로 못 고를 때 — 말 전체를 노랑으로 두른다 */
+  .why{display:flex;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid #FFFFFF38;font-size:16px;line-height:1.45;font-weight:700}.why span{flex:none;font-weight:500;color:#BFD6C9}
+
+  /* 나가는 말 — 다음에 할 말. 초록 방의 옅은 빛 + 표식(누르는 것이 아니라서 진한 초록을 쓰지 않는다) */
+  .out-say{padding:15px 18px 17px;border-radius:var(--r);background:#DDF1E4;color:var(--ink)}.out-say h3{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700;color:var(--leaf)}.out-say q{display:block;margin-top:5px;font:800 24px/1.36 var(--text);letter-spacing:-.04em;quotes:none}.out-say q span{white-space:nowrap}.out-say p{margin-top:8px;font-size:17px;line-height:1.5}
+  .out-say svg{flex:none;height:32px;margin:-3px 0}
+  .out-say .b{margin-top:5px;font-weight:800;font-size:25px;line-height:1.36;letter-spacing:-.045em}.out-say .b span{white-space:nowrap}.out-say .w{margin-top:13px;padding-top:12px;border-top:1px solid #0B2A1C2E;font-size:16px;line-height:1.4}.out-say .w+q{margin-top:2px;font-weight:700;font-size:19px;line-height:1.45}   /* 말없이 끊기가 먼저, 한마디는 그다음 — 리포트와 같은 순서 */
+
+  /* 지켜낸 것 — 색으로 칭찬하지 않는다. 먹색 칸 + 흰 체크, 답이 없던 판과 칭찬이 아닌 사실은 점 하나 */
+  .kept{position:relative;padding-left:38px;line-height:1.55}.kept::before{content:"";position:absolute;left:0;top:2px;width:25px;height:25px;border-radius:var(--r);background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.500l4 4L16 6' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E") center/19px no-repeat}
+  .kept.none::before{left:8px;top:.55em;width:9px;height:9px;border-radius:50%;background:var(--ink)}.kept b{display:block;font-weight:800;letter-spacing:-.025em}
+
+  /* 매달린 표지판 — 때와 곳을 알린다. 켜진 것(.on)은 지금 보고 있는 곳 */
+  .plate{position:relative;display:inline-grid;place-items:center;min-width:54px;height:36px;padding:0 9px;border-radius:5px;background:var(--deep);color:var(--lamp);box-shadow:inset 0 0 0 1.5px #FFFFFF59;font-size:25px;line-height:1;white-space:nowrap}
+  .plate::before{content:"";position:absolute;left:24%;right:24%;bottom:100%;height:var(--rod,12px);border:solid #FFFFFF73;border-width:0 1.5px}
+  .plate.on{background:var(--lamp);color:var(--leaf);box-shadow:0 0 22px #B9F7D27D}
+  .plate.day{background:var(--green);box-shadow:none}.plate.day::before{border-color:var(--edge)}   /* 흰 벽에 달 때 */
+
+  /* 시간 줄 — man.js의 Hall()이 만든다. 문의 수와 자리는 자료가 정한다 */
+  .hall{position:relative;overflow:hidden;--h:158px}
+  .hall-r{position:relative;overflow:hidden;height:var(--h);background:linear-gradient(var(--deep),#004A2B00 52px),url(../assets/drill/hall.webp) 50% 100%/auto 158px repeat-x #00663D}
+  .hall-t{position:absolute;inset:0 calc(var(--pad) + 52px) 0 var(--pad)}
+  .hall button{position:absolute;top:0;bottom:12px;width:var(--w,56px);transform:translateX(-50%);display:flex;justify-content:center;align-items:flex-start;padding-top:9px;z-index:1}
+  .hall button[aria-pressed=true]{z-index:2}.hall button .plate{z-index:1;--rod:10px;min-width:0;width:calc(100% - 2px);max-width:66px;padding:0;font-size:24px;letter-spacing:-.02em}
+  .hall button i{position:absolute;left:50%;bottom:-12px;width:126px;height:126px;margin-left:-63px;background:url(../assets/drill/door-shut.webp) center/contain no-repeat;pointer-events:none}
+  .hall button i::after{content:"";position:absolute;inset:0;background:url(../assets/drill/door-open.webp) center/contain no-repeat;opacity:0;transition:opacity var(--t2)}
+  .hall button[aria-pressed=true] i::after{opacity:1}
+  .hall svg{position:absolute;left:0;bottom:0;width:100%;height:33px;overflow:visible;z-index:3;pointer-events:none}
+  .hall .out{position:absolute;right:calc(var(--pad) - 39px);bottom:0;width:126px;height:126px;background:url(../assets/drill/walker.webp) center/contain no-repeat}
+  .hall-e{display:flex;justify-content:space-between;gap:12px;padding:3px var(--pad) 7px;font-size:16px;line-height:1.4;font-weight:700;color:#D9EFE3}
+  .hall.list{--h:140px}.hall.list .hall-r{background-position:0 0,50% calc(100% + 18px)}.hall.list button i{bottom:-24px}.hall.list .hall-r{display:flex;justify-content:flex-start;gap:6px;padding-inline:var(--pad)}.hall.list button{position:relative;transform:none;width:66px;height:134px}
+
+  /* 상태 — 불러오는 중 · 빈 화면 · 오류 */
+  .state{display:grid;justify-items:center;align-content:center;gap:12px;min-height:300px;padding:36px var(--pad);text-align:center}.state svg{height:112px;width:auto}
+  .state .go{width:100%;max-width:420px}.state p{color:var(--sub);max-width:22em}.state .txt{margin-top:2px}
+  .wait{display:flex;gap:9px;height:26px;align-items:center}.wait i{width:18px;height:22px;background:var(--green);clip-path:polygon(0 0,45% 0,100% 50%,45% 100%,0 100%,55% 50%);opacity:.25;animation:drill-lead 1.2s infinite}.wait i:nth-child(2){animation-delay:.2s}.wait i:nth-child(3){animation-delay:.4s}
+  @media(prefers-reduced-motion:reduce){.wait i{animation:none;opacity:1}}   /* 멈춰 있어도 '가는 길' 화살로 읽힌다 */
+}
+@keyframes drill-lead {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  20% {
+    opacity: 1;
+  }
+}
+
+/* 앞 화면을 다음 화면이 준비될 때까지 남기는 덮개(`src/lib/motion/screenHold.ts`) */
+.drill.drill-hold {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  min-height: 0;
+  overflow: hidden;
+}
+/* 복제한 화면의 등장 움직임이 다시 돌지 않게 — 이미 끝난 모습으로 서 있는다 */
+.drill-hold.drill-still * {
+  animation: none !important;
+  transition: none !important;
+}

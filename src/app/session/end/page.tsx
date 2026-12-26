@@ -26,19 +26,32 @@ import {
   peekPendingHangupButton,
 } from "@/lib/recording";
 import { clearPendingCallDiag, peekPendingCallDiag } from "@/lib/realtime/callDiagSummary";
-import { Button, LoadingStatus } from "@/components/ui";
+import Drill from "@/components/ui/drill/Drill";
+import { useFitLines } from "@/components/ui/drill/fitLines";
+import { Wait } from "@/components/ui/drill/parts";
 import { EXIT_BOARD } from "@/lib/design/e2Prep";
 import { pickFirstDeceivedIndex } from "@/lib/report/reportAccuracy";
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
 import { awaitTranscriptFlush } from "@/lib/session/transcriptFlushHandoff";
 import { releaseSessionPhotos } from "@/lib/messenger/sessionPhotos";
-import { POST_SESSION_FACT_DISCLOSURE } from "@/lib/sessionboundary/postSessionCopy";
+import {
+  POST_SESSION_AI_CHALLENGE,
+  POST_SESSION_AI_SOLO,
+  POST_SESSION_ENCOURAGE,
+  POST_SESSION_FACT_LEAD,
+  POST_SESSION_FACTS,
+  POST_SESSION_NO_MONEY,
+  POST_SESSION_SAFE,
+  POST_SESSION_SPOKEN_DISCLOSURE,
+} from "@/lib/sessionboundary/postSessionCopy";
 import {
   isZeroTurnEnd,
   ZERO_TURN_CHALLENGE_TAIL,
   ZERO_TURN_DISPOSAL_STATUS,
   ZERO_TURN_REASSURANCE,
 } from "@/lib/sessionboundary/zeroTurnEndCopy";
+import EndScene from "./EndScene";
+import "./end.css";
 
 type PageState = "no-session" | "ending" | "ended" | "error";
 
@@ -238,156 +251,123 @@ export default function SessionEndPage() {
     router.push(`/report/rewind?reportId=${encodeURIComponent(sessionId)}&moment=${rewindMoment}`);
   };
 
-  let body: React.ReactNode;
-  if (state === "no-session") {
-    body = (
-      <>
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>
-            진행 중인 훈련 세션 정보를 찾을 수 없습니다. 처음 화면으로 돌아가 다시 시작해
-            주세요.
-          </span>
-        </p>
-        <Button type="button" variant="secondary" onClick={handleGoHome}>
-          처음으로
-        </Button>
-      </>
-    );
-  } else if (state === "ending") {
-    body = (
-      <LoadingStatus label="훈련 자료를 정리하고 리포트를 준비하는 중입니다" />
-    );
-  } else if (state === "error") {
-    body = (
-      <>
-        <p role="alert" className="flex items-center gap-2 text-lg text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>훈련 종료 처리 중 문제가 발생했습니다. 다시 시도해 주세요.</span>
-        </p>
-        <Button type="button" variant="primary" onClick={handleRetry}>
-          다시 시도
-        </Button>
-      </>
-    );
-  } else {
-    body = (
-      <>
-        <p className="text-base text-ink-sub" role="status">
-          {zeroTurn ? ZERO_TURN_DISPOSAL_STATUS : "훈련 중 사용된 음성·합성 파일은 폐기 절차가 시작되었습니다."}
-        </p>
-        <div className="flex flex-col gap-3">
-          {challenge ? (
-            // T37(UF-005 step4, AC-042 "강제") — 2인 사용자2는 리포트(UX-008)가 아니라 리플레이
-            // 해설(UX-018)로 곧장 인계된다. 이 화면에는 "리포트 보기" 버튼을 아예 두지 않는다.
-            <Button type="button" variant="primary" onClick={handleViewReplay}>
-              대화 되짚어보기
-            </Button>
-          ) : (
-            <Button type="button" variant="primary" onClick={handleViewReport}>
-              리포트 보기
-            </Button>
-          )}
-          {/* UX-028(즉시 되감기) 진입점 — 리포트 준비 중에는 비활성 + 준비 중 안내 1줄, 속은
-              순간이 0건이면 아예 노출하지 않는다(D-40 near-miss 미발명). */}
-          {rewindEntry === "pending" && (
-            <>
-              <Button type="button" variant="secondary" disabled>
-                그 순간 다시 해보기
-              </Button>
-              <p role="status" className="text-base text-ink-sub">
-                리포트를 준비하고 있어요.
-              </p>
-            </>
-          )}
-          {rewindEntry === "available" && (
-            <Button type="button" variant="secondary" onClick={handleRewind}>
-              그 순간 다시 해보기
-            </Button>
-          )}
-          <Button type="button" variant="secondary" onClick={handleGoHome}>
-            처음으로
-          </Button>
-        </div>
-      </>
-    );
-  }
+  useFitLines(headingRef, "end");
+
+  // 제목 바로 아래(문장마다 한 줄) · 사실 목록 아래. AC-015 안심 · AC-042 정체 공개 문장은 어느 상태에서도 둘 중 하나에 있다.
+  // 지인이 보낸 훈련의 "합성한 목소리" 고지는 아는 사람의 목소리였을 수 있어 다음 단추보다 위에 둔다(시안은 아래).
+  const lead: readonly string[] = challenge
+    ? [`${challenge.displayName}님이 준비한 훈련이었습니다.`, "실제 상황이 아니었습니다.", zeroTurn ? ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE]
+    : zeroTurn
+      ? ZERO_TURN_REASSURANCE
+      : [EXIT_BOARD.line, POST_SESSION_AI_SOLO];
+  const tail: readonly string[] = challenge
+    ? [EXIT_BOARD.line, POST_SESSION_SAFE]
+    : zeroTurn
+      ? [EXIT_BOARD.line, POST_SESSION_SAFE]
+      : [POST_SESSION_SAFE, POST_SESSION_ENCOURAGE];
+  const problem =
+    state === "no-session"
+      ? "진행 중인 훈련 세션 정보를 찾을 수 없습니다. 처음 화면으로 돌아가 다시 시작해 주세요."
+      : state === "error"
+        ? "훈련 종료 처리 중 문제가 발생했습니다. 다시 시도해 주세요."
+        : null;
 
   return (
-    // UX D-140 (2) — 높이 700px 이하(주소창이 보이는 작은 폰)에서는 `end-compact`(globals.css)가 여백 · 간격 · 아이콘 · 행간만
-    // 줄여 한 화면에 든다(글자 크기 · 문면 무변경). 360×650 실측: 넘침 75 → 0.
-    <main className="end-compact mx-auto flex min-h-dvh max-w-xl flex-col items-center gap-6 bg-page px-6 py-10 text-center">
-      {/* UX D-141 (5)(시안 E2) — 종료 경계 판(모래 "끝."). 여기부터 실제 화면임을 화면 가로 판 한 장으로 먼저 알린다.
-          아래 제목 · 안심 문단 · 사실 공개 문장(G445)은 그대로다. ⚠️ section이라 `.end-compact > div:first-of-type`
-          (작은 화면 아이콘 축소)은 아래 아이콘 div에 그대로 걸린다. */}
-      {/* 리뷰 Major — 높이 700px 이하에서는 판이 한 줄 띠로 줄고(아이콘 원 대신 띠 안의 체크), 종료 화면이 한 화면에 그대로
-          든다(D-140 (2) · globals.css `.end-board`). 리뷰 Minor — 판 제목은 heading이 아니다(이 화면의 첫 제목은 아래 h1). */}
-      <section className="end-board -mx-6 -mt-10 flex w-[calc(100%+3rem)] flex-col gap-2 bg-sand px-[26px] pb-6 pt-10 text-left text-ink">
-        <p className="e2-rise flex items-center gap-3 font-display text-[48px] font-bold leading-[1.15] tracking-[-0.02em]">
-          <svg aria-hidden="true" className="end-board-check hidden shrink-0" width="26" height="26" viewBox="0 0 13 13" fill="none">
-            <path d="M2.5 7L5.2 9.7L10.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {EXIT_BOARD.title}
-        </p>
-        <p className="e2-rise text-[19px] font-bold leading-[1.55] [word-break:keep-all]" style={{ ["--e2-i" as string]: 1 }}>
-          {EXIT_BOARD.line}
-        </p>
-      </section>
-      {/* AC-023: "이것은 훈련이었습니다" 명시 고지. 색이 아닌 아이콘+텍스트로 강조, 항상 노출. */}
-      <div
-        aria-hidden="true"
-        className="flex h-[88px] w-[88px] items-center justify-center rounded-full bg-brand-tint"
-      >
-        <svg className="text-brand" width="40" height="40" viewBox="0 0 13 13" fill="none">
-          <path
-            d="M2.5 7L5.2 9.7L10.5 3.5"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </div>
-      <h1
-        ref={headingRef}
-        tabIndex={-1}
-        className="text-[26px] font-bold leading-[1.35] text-ink outline-none"
-      >
-        이것은 훈련이었습니다
-      </h1>
-
-      {/* AC-015 디스컬레이션(안심) 메시지 — 완화 톤·큰 글씨. 2인(UF-005) 재사용 시 강제 정체
-          공개 문구로 교체한다(Architecture.md §14 Business Rules "○○님이 준비한 훈련이었습니다.
-          실제 상황이 아니었습니다" 문구를 그대로 쓴다, AC-042). */}
-      <p className="text-lg leading-[1.7] text-ink-sub">
-        {challenge && zeroTurn ? (
-          <>
-            {challenge.displayName}님이 준비한 훈련이었습니다. 실제 상황이 아니었습니다. {ZERO_TURN_CHALLENGE_TAIL}
-          </>
-        ) : challenge ? (
-          <>
-            {challenge.displayName}님이 준비한 훈련이었습니다. 실제 상황이 아니었습니다. 지금까지
-            대화한 상대는 실제 사기범이 아니라 AI로 합성한 목소리였습니다. 실제로 돈이나
-            개인정보가 오간 것은 없으니 안심하셔도 됩니다.
-          </>
-        ) : zeroTurn ? (
-          <>{ZERO_TURN_REASSURANCE}</>
-        ) : (
-          <>
-            지금까지 대화한 상대는 실제 사기범이 아니라 AI 훈련 프로그램이었습니다. 실제로 돈이나
-            개인정보가 오간 것은 없으니 안심하셔도 됩니다. 오늘 연습한 경험을 잘 기억해 두시면,
-            실제 상황에서도 도움이 될 거예요.
-          </>
-        )}
-      </p>
-
-      {/* T187(docs/Architecture.md §72.5 D4 · PRD v1.18 AC-089 (c) · UX-007 v1.29 노트 · D-83) —
-          세션 후 사실 공개 문장. 세션 중 화면에서 지운 부정 고지의 정본 자리다. ⛔ 페이지 상태·세션
-          내용(채널·난이도·제출/설치 여부)으로 가르거나 숨기지 않는다 — 제목과 같은 조건(무조건)으로
-          렌더한다(G445). 디스컬레이션 문단과 같은 크기·색 · 경고 표현 0. */}
-      <p className="text-lg leading-[1.7] text-ink-sub">{POST_SESSION_FACT_DISCLOSURE}</p>
-
-      <div className="flex w-full flex-col items-stretch gap-3">{body}</div>
-    </main>
+    <Drill className="s-end" themeColor="#F3F8F4">
+      <main>
+        <section className={`hero ${problem ? "more" : ""}`}>
+          {/* AC-023 — "이것은 훈련이었습니다" 고지. 상태와 무관하게 항상 먼저 · 초점도 여기서 시작한다. */}
+          <h1 ref={headingRef} tabIndex={-1}>
+            <span>이것은 </span>
+            <span>훈련이었습니다</span>
+          </h1>
+          <p className={`lead ${challenge ? "gift" : ""}`}>
+            {lead.map((line) => (
+              <span key={line}>{line} </span>
+            ))}
+            {state !== "no-session" && <span className="won">{POST_SESSION_NO_MONEY}</span>}
+          </p>
+          <EndScene sessionId={sessionId} />
+          <div className="act">
+            {problem && (
+              <p className="say-bad" role="alert">
+                <span>{problem}</span>
+              </p>
+            )}
+            {state === "ending" && (
+              <p className="ready" role="status">
+                <Wait />
+                <span>훈련 자료를 정리하고 리포트를 준비하는 중입니다</span>
+              </p>
+            )}
+            {state === "no-session" && (
+              <button type="button" className="go" onClick={handleGoHome}>
+                처음으로
+              </button>
+            )}
+            {state === "error" && (
+              <button type="button" className="go" onClick={handleRetry}>
+                다시 시도
+              </button>
+            )}
+            {/* T37(UF-005 step4, AC-042 "강제") — 2인 사용자2는 리포트(UX-008)가 아니라 리플레이 해설(UX-018)로 곧장 인계된다.
+                "리포트 보기" 버튼 자체를 두지 않는다. */}
+            {state === "ended" &&
+              (challenge ? (
+                <button type="button" className="go" onClick={handleViewReplay}>
+                  대화 되짚어보기
+                </button>
+              ) : (
+                <button type="button" className="go" onClick={handleViewReport}>
+                  리포트 보기
+                </button>
+              ))}
+          </div>
+        </section>
+        <div className="wrap low">
+          {/* T187 · UX D-182(AC-089 (c)) — 세션 후 사실 공개. 세션 중 화면에서 지운 부정 고지의 정본 자리다. ⛔ 페이지 상태 · 세션
+              내용(채널 · 난이도 · 제출/설치 여부)으로 가르거나 숨기지 않는다 — 제목과 같은 조건(무조건)으로 그린다(G445). */}
+          <section className="facts">
+            <p>{POST_SESSION_FACT_LEAD}</p>
+            <ul>
+              {POST_SESSION_FACTS.map((fact) => (
+                <li key={fact}>{fact}</li>
+              ))}
+            </ul>
+          </section>
+          <div className="tail">
+            <p>{tail.join(" ")}</p>
+            {state !== "no-session" && !zeroTurn && <p>{POST_SESSION_SPOKEN_DISCLOSURE}</p>}
+            {state === "ended" && (
+              <p role="status">
+                {zeroTurn ? ZERO_TURN_DISPOSAL_STATUS : "훈련 중 사용된 음성·합성 파일은 폐기 절차가 시작되었습니다."}
+              </p>
+            )}
+          </div>
+          <div className={state === "ended" ? "rows next" : "next"}>
+            {/* UX-028(즉시 되감기) 진입점 — 리포트 준비 중에는 비활성 + 준비 중 안내 1줄, 속은 순간이 0건이면 아예 노출하지
+                않는다(D-40 near-miss 미발명). */}
+            {state === "ended" && rewindEntry === "pending" && (
+              <button type="button" className="row" disabled>
+                <span>
+                  그 순간 다시 해보기
+                  <small role="status">리포트를 준비하고 있어요.</small>
+                </span>
+              </button>
+            )}
+            {state === "ended" && rewindEntry === "available" && (
+              <button type="button" className="row" onClick={handleRewind}>
+                <span>그 순간 다시 해보기</span>
+              </button>
+            )}
+            {state === "ended" && (
+              <button type="button" className="row" onClick={handleGoHome}>
+                <span>처음으로</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </main>
+    </Drill>
   );
 }

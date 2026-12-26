@@ -18,50 +18,28 @@
 // 갱신한다(D-33). generic도 이제 유효한 챌린지 방식이라는 점(AC-058, 신규)도 반영.
 // 뒤로가기는 UX-026(체험/발송 선택)으로 돌아간다(router.back(), 무변경).
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { PanelBadge, PanelList } from "@/components/ui";
-import SelectScreenHeader from "@/components/SelectScreenHeader";
 import { getSelectedVoiceModeChoice, setSelectedVoiceModeChoice } from "@/lib/recording";
 import type { VoiceMode } from "@/content/scenarios";
+import DoorScreen from "../DoorScreen";
+import { ListRoom, voiceStep } from "../doorSteps";
+
+const LIST = <ListRoom type="voice" />;
+const ROOMS = { clone: LIST, generic: LIST };
 
 export default function ScenarioVoiceModeSelectPage() {
-  const router = useRouter();
-  // 뒤로가기(P-12 "이전 선택 유지")로 복귀 시 직전 방식 선택을 강조 표시. lazy initializer로
+  // 뒤로가기(P-12 "이전 선택 유지")로 복귀 시 직전 방식 선택을 "지난번 선택"으로 표시. lazy initializer로
   // 마운트 시 1회만 읽는다(clone/wait/page.tsx·scenarios/page.tsx와 동일 패턴).
-  const [selected, setSelected] = useState<VoiceMode | null>(() => getSelectedVoiceModeChoice());
+  const [selected] = useState<VoiceMode | null>(() => getSelectedVoiceModeChoice());
 
-  const handleSelect = (mode: VoiceMode) => {
-    setSelected(mode);
-    setSelectedVoiceModeChoice(mode);
-    router.push(`/scenarios/voice/${mode}`);
-  };
-
-  // UX D-141(시안 E2) — 카드 2장 → 큰 판 2장. 직전 선택은 "지난번 선택" 표.
-  const lastPick = (mode: VoiceMode) => (selected === mode ? <PanelBadge>지난번 선택</PanelBadge> : undefined);
   return (
-    <main className="drilldown-step mx-auto flex min-h-dvh w-full max-w-xl flex-col bg-page lg:max-w-5xl">
-      <SelectScreenHeader step="보이스피싱 › ③ 방식" title={<>지인에게 어떤<br />목소리로 보낼까요?</>}>
-        <p>내 목소리(딥보이스)로 보낼지, 기본 AI 음성으로 보낼지 골라주세요. 고르면 바로 다음 단계로 넘어갑니다.</p>
-      </SelectScreenHeader>
-      <PanelList
-        onSelect={(key) => handleSelect(key as VoiceMode)}
-        items={[
-          {
-            key: "clone",
-            icon: "mic",
-            title: "내 목소리 복제",
-            description: "내 목소리 1분 녹음 후, 지인에게 그 목소리(딥보이스)로 걸려오는 전화를 보냅니다",
-            badge: lastPick("clone"),
-          },
-          {
-            key: "generic",
-            icon: "speaker",
-            title: "기본 AI 음성",
-            description: "녹음 없이, 지인에게 기본 AI 음성으로 걸려오는 전화를 보냅니다",
-            badge: lastPick("generic"),
-          },
-        ]}
-      />
-    </main>
+    <DoorScreen
+      step={voiceStep(selected)}
+      rooms={ROOMS}
+      onEnter={(mode) => {
+        setSelectedVoiceModeChoice(mode as VoiceMode);
+        return `/scenarios/voice/${mode}`;
+      }}
+      backFrom={(from) => (from === "list" ? getSelectedVoiceModeChoice() : null)}
+    />
   );
 }

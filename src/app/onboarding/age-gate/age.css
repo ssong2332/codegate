@@ -1,0 +1,10 @@
+/* 연령 확인(UX D-178) — 아주 조용히: 질문 한 줄, 답 두 개. 그림도 큰 글씨도 없다. 확정 원본 `age.html`의 배치 그대로(vh만 dvh로). */
+.s-age {
+  main{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding-block:24px max(24px,env(safe-area-inset-bottom))}
+  .q{margin-block:auto}.q h1{font:800 clamp(24px,7.1vw,30px)/1.38 var(--text);letter-spacing:-.045em;text-wrap:balance}.q p{margin-top:12px;font-size:19px;line-height:1.55;color:var(--sub);text-wrap:balance}
+  .er{display:flex;gap:9px;margin-bottom:16px;font-weight:700;line-height:1.5}.er::before{content:"!";flex:none;display:grid;place-items:center;width:24px;height:24px;margin-top:1px;border-radius:50%;background:var(--ink);color:#fff;font:800 16px/1 var(--text)}
+  .no{width:100%;min-height:64px;margin-top:12px;padding:8px 22px;border:2px solid var(--edge);border-radius:var(--r);background:var(--paper);font-weight:800;font-size:20px;line-height:1.25;letter-spacing:-.035em;transition:background-color var(--t),transform var(--t) var(--out)}.no:active{transform:scale(.985)}.no[disabled]{border-color:var(--line);color:#4B6357;cursor:default}
+  @media(hover:hover){.no:not([disabled]):hover{background:var(--wall)}}
+  @media(max-width:350px){.go,.no{font-size:19px;padding-inline:16px;gap:6px}}
+  @media(min-width:900px){main{justify-content:center;padding-bottom:9dvh}.q{margin-block:0 40px}.q h1{font-size:34px}}
+}

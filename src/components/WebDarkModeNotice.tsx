@@ -48,24 +48,15 @@ export default function WebDarkModeNotice() {
     setClosed(true);
   };
   return (
-    <section
-      aria-labelledby="web-dark-notice-title"
-      className="w-full rounded-[12px] border-2 border-brand bg-brand-tint px-4 py-3 text-left"
-    >
-      <h2 id="web-dark-notice-title" className="text-[17px] font-bold leading-snug text-ink">
-        {rule.title}
-      </h2>
-      <p className="mt-1 text-[16px] leading-[1.6] text-ink">{rule.body}</p>
-      <ol className="mt-2 list-decimal pl-5 text-[16px] leading-[1.6] text-ink">
+    <section aria-labelledby="web-dark-notice-title" className="dk">
+      <h2 id="web-dark-notice-title">{rule.title}</h2>
+      <p>{rule.body}</p>
+      <ol>
         {rule.settingsPath.map((step) => (
           <li key={step}>{step}</li>
         ))}
       </ol>
-      <button
-        type="button"
-        onClick={dismiss}
-        className="mt-3 min-h-[48px] w-full rounded-[8px] border-2 border-brand bg-white text-[16px] font-semibold text-brand"
-      >
+      <button type="button" onClick={dismiss}>
         확인했어요
       </button>
     </section>

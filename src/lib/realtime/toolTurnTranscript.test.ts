@@ -61,11 +61,19 @@ test("[§117 배선] GeminiVoiceSession — 도구 호출에서 표시 · 출력
   );
   assert.equal(src.split("scammerBuffer += ").length - 1, 0, "판정 함수를 거치지 않는 직접 적립 0");
   assert.equal((src.match(/^\s+scammerToolBoundary = false;$/gm) ?? []).length, 2, "flushTranscript · flushScammerTurn 두 곳에서 초기화(선언 제외)");
-  // 문단이 화면에서 보이도록 — 되짚어보기 · 그 순간 다시 해보기 사기범 말풍선
+  // 문단이 화면에서 보이도록 — 되짚어보기 · 그 순간 다시 해보기에서 상대의 말은 줄바꿈을 지킨다(UX D-178 — 규칙은 화면 CSS에 있다)
   const replay = readFileSync("src/app/report/replay/page.tsx", "utf8");
-  assert.ok(replay.includes('<p className="whitespace-pre-line text-[17px] leading-[1.55] text-ink">{item.textMasked}</p>'));
+  const replayCss = readFileSync("src/app/report/replay/replay.css", "utf8");
+  assert.match(replay, /<p className="they">\s*<Lines text=\{text\} \/>/);
+  assert.match(replayCss, /\n {2}\.they\{[^}]*white-space:pre-line/);
+  assert.ok(replay.includes("<Say text={text} />"));
+  assert.match(replayCss, /\n {2}\.sig \.say\{[^}]*white-space:pre-line/, "신호가 된 말");
   const rewind = readFileSync("src/app/report/rewind/page.tsx", "utf8");
-  assert.ok(rewind.includes("className={`whitespace-pre-line rounded-[8px] px-4 py-3 text-[17px] leading-[1.55] ${"));
+  assert.match(rewind, /<Say\s+text=\{line\}/);
+  assert.match(rewind, /<p className=\{`say \$\{turn\.role === "user" \? "me" : ""\}`\}>/);
+  const rewindCss = readFileSync("src/app/report/rewind/rewind.css", "utf8");
+  assert.match(rewindCss, /\n {2}\.say\{white-space:pre-line\}/);
+  for (const css of [replayCss, rewindCss]) assert.doesNotMatch(css, /(?:\.they|\.say)(?:\.\w+)*\{[^}]*white-space:(?:normal|nowrap)/, "말 칸의 줄바꿈을 없앤다");
 });
 
 // ── 2026-12-23 운영 1판 — 끊기 승인 뒤 `turnComplete`가 안 온 채 전사를 제출해 마지막 두 줄이 빠졌다 ──
