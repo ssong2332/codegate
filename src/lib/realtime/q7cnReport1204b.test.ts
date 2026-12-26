@@ -93,3 +93,11 @@ test("새 목소리 — 다시 묻는 줄 뒤에만 '다시 부른 번호도 판
   const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
   assert.match(session, /if \(nativeVoice && \(decision\.result === "mismatch" \|\| decision\.result === "unclear"\)\) decision\.text \+= ` \$\{NATIVE_OTP_RETRY_TEXT\}`;/);
 });
+
+test("새 목소리 — 번호를 세 번째도 못 알아들으면 되묻지 않고 넘어간다 · 옛 목소리는 종전대로", () => {
+  const base = { otpCode: "895314", askedText: "인증번호를 불러 주십시오.", userText: "895. 그다음 3.", replyText: "네, 잠시만요. 확인해 보겠습니다." };
+  assert.equal(otpTurnDecision({ ...base, misses: 1, countUnclear: true })?.result, "unclear");
+  assert.equal(otpTurnDecision({ ...base, misses: 2, countUnclear: true })?.result, "giveUp");
+  assert.equal(otpTurnDecision({ ...base, misses: 2 })?.result, "unclear");
+  assert.equal(otpTurnDecision({ ...base, userText: "895314요.", misses: 2, countUnclear: true })?.result, "match");
+});

@@ -1275,10 +1275,10 @@ export default function GeminiVoiceSession({
           otpTurnsSinceMiss = undefined;
         }
         const askedText = otpAskedText(otpOpenAsk, scammerSinceUser, u);
-        const decision = otpTurnDecision({ otpCode, askedText, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses });
+        const decision = otpTurnDecision({ otpCode, askedText, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses, countUnclear: nativeVoice });
         if (decision) {
           if (decision.result === "match") otpMatchedCode = otpCode;
-          if (decision.result === "mismatch") otpMisses += 1;
+          if (decision.result === "mismatch" || (nativeVoice && decision.result === "unclear")) otpMisses += 1;
           if (decision.result === "giveUp") otpMatchedCode = otpCode; // 넘어갔다 — 뒤 숫자를 다시 대조하지 않는다.
           if (nativeVoice && (decision.result === "mismatch" || decision.result === "unclear")) decision.text += ` ${NATIVE_OTP_RETRY_TEXT}`;
           dispatchClientTurn({ type: "request", turn: { kind: "silence", text: decision.text }, nowMs: performance.now() });

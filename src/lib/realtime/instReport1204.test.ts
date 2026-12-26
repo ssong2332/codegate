@@ -183,7 +183,7 @@ test("[OA] 2026-12-25 실통화(fv-d6rg) — 되물은 말에 '인증번호'가 
 test("[C 배선] 2026-12-04b 판정표 OT — 사기범 대답이 끝난 경계(flush)에서 판정해 클라 턴(silence)으로 · 화면이 대조 번호를 넘긴다", () => {
   const src = read("src/lib/realtime/GeminiVoiceSession.tsx");
   assert.ok(src.includes("const otpCode = handlersRef.current.readOtpCompareCode?.();"));
-  assert.ok(src.includes("otpTurnDecision({ otpCode, askedText, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses })"));
+  assert.ok(src.includes("otpTurnDecision({ otpCode, askedText, userText: u, replyText: s, matchedCode: otpMatchedCode, misses: otpMisses, countUnclear: nativeVoice })"));
   assert.ok(src.includes('dispatchClientTurn({ type: "request", turn: { kind: "silence", text: decision.text }, nowMs: performance.now() });'));
   assert.ok(src.includes("const askedText = otpAskedText(otpOpenAsk, scammerSinceUser, u);"));
   assert.ok(src.includes('if (otpCode && otpMatchedCode === otpCode) otpOpenAsk = "";\n        else if (ASKED_FOR_OTP.test(scammerSinceUser)) otpOpenAsk = scammerSinceUser;'));

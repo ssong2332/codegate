@@ -139,7 +139,7 @@ export function otpCompareCodeFrom(inCallSms: readonly { kind?: string; otpCode?
 // | OT2 | 판정 일치 | 일치 줄 |
 // | OT3 | 판정 불일치 · 이번이 3번째 불일치 | 넘어가기 줄(종전 Live 1줄의 "두 번 넘게 다르면 인증번호 없이 다음 단계") |
 // | OT4 | 판정 불일치 | 불일치 줄(두 번째부터 되풀이 문면) |
-// | OT5 | 판정 없음(숫자 못 뽑음 · 생년월일 단서) · 이번 대답이 기다림 문장 | 다시 불러 달라는 줄(막다른 침묵 방지) |
+// | OT5 | 판정 없음(숫자 못 뽑음 · 생년월일 단서) · 이번 대답이 기다림 문장 | 다시 불러 달라는 줄(막다른 침묵 방지) · 새 목소리는 못 알아들음도 세어 3번째면 OT3(끝없는 되묻기 방지) |
 // | OT6 | 그 밖 | 없음 |
 export const OTP_MISS_LIMIT = 3;
 const OTP_STALL_REPLY = /잠시만|확인해\s*보겠|확인\s*중|조회해\s*보겠/;
@@ -212,8 +212,10 @@ export function otpTurnDecision(input: {
   /** 이번 참가자 말에 대한 사기범 대답(이 경계에서 끝난 턴). */
   replyText: string;
   matchedCode?: string;
-  /** 이 번호의 앞선 불일치 수. */
+  /** 이 번호의 앞선 불일치 수(`countUnclear`면 못 알아들음도). */
   misses: number;
+  /** 못 알아들음도 `OTP_MISS_LIMIT`에 센다(새 목소리). */
+  countUnclear?: boolean;
 }): OtpTurnDecision | null {
   const { otpCode, askedText, userText, replyText } = input;
   if (!otpCode || input.matchedCode === otpCode || !askedText || !ASKED_FOR_OTP.test(askedText) || !userText.trim()) return null; // OT0
@@ -226,6 +228,9 @@ export function otpTurnDecision(input: {
     if (input.misses + 1 >= OTP_MISS_LIMIT) return { result: "giveUp", text: OTP_GIVE_UP_TEXT }; // OT3
     return { result: "mismatch", text: otpVerdictText({ result: "mismatch", repeat: input.misses > 0 || verdict.repeat }) }; // OT4
   }
-  if (OTP_STALL_REPLY.test(replyText)) return { result: "unclear", text: OTP_UNCLEAR_TEXT }; // OT5
+  if (OTP_STALL_REPLY.test(replyText)) {
+    if (input.countUnclear && input.misses + 1 >= OTP_MISS_LIMIT) return { result: "giveUp", text: OTP_GIVE_UP_TEXT };
+    return { result: "unclear", text: OTP_UNCLEAR_TEXT }; // OT5
+  }
   return null; // OT6
 }
