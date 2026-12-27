@@ -46,7 +46,7 @@ import {
   type MockScreenMessage,
   type MockScreenSource,
 } from "./mockScreenTimeline";
-import { settleNativeTactics } from "./nativeTactics";
+import { settleNativeTactics, withHeardOtp } from "./nativeTactics";
 import type { GenerateReportResponse } from "./types";
 import { buildPersonaBlock } from "./personaBlock";
 import { resolveReportTitleOverride, resolveRouteSummary } from "./routeSummary";
@@ -181,12 +181,13 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
   // 누적 비교("이 수법에 3번 넘어갔습니다")가 서로 다른 잣대의 합이 되어 무의미해지기 때문이다.
   // 난이도는 아래 리포트 문서에 **표기 전용**으로만 역정규화된다(P-22).
   // 사용자 결정 2026-10-21 — 인증번호 오답은 속음이 아니라 위험 신호(analyzeConversation W0~W4). 정답은 카탈로그 값(추가 read 0).
+  const otpAnswers = listOtpItems(session.scenarioId).map((item) => withSessionOtp(item, sessionId).otpCode!);
   const analyzed = analyzeConversation(
     messages,
     reportTimeBaseMs,
     weakenedTactics,
     // §114 — 정답은 이 세션의 번호(문자에 보인 값과 같은 해시).
-    listOtpItems(session.scenarioId).map((item) => withSessionOtp(item, sessionId).otpCode!),
+    isNativeVoiceCall(session) ? withHeardOtp(otpAnswers, messages) : otpAnswers,
     // §142 N3 — 다통화 변형은 대사의 수법을 그 통화 목록에서만 고른다(통화 번호 = 메시지 `legIndex`).
     // P3b — 청소년 상황값이면 마지막 통화의 안전계좌 요구 수법을 상품권 핀 요구로(통화 프롬프트와 같은 치환 · 성인 = 종전).
     multiCallLegTactics(multiCallVariant, reportMinorBand({ flowVariantId: session.flowVariantId, cardItems: session.personaCard?.items, messages })),

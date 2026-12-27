@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { findFlowVariant, withOtpTactic } from "../../scenarios/flowVariants";
 import type { AnalysisMessage, ConversationAnalysis } from "../analyzeConversation";
-import { settleNativeTactics } from "../nativeTactics";
+import { settleNativeTactics, withHeardOtp } from "../nativeTactics";
 
 const settle = (variantId: string, scammer: string, user: string, tactic: string) => {
   const variant = findFlowVariant(variantId)!;
@@ -29,6 +29,15 @@ test("[수법 이름 · 답 대조] 어긋난 이름은 맞는 이름으로, 없
   assert.equal(nameOf("fv-k3dn", "링크를 눌러 설치하세요.", "네, 설치할게요.", "보안 점검 앱 설치 요구"), "보안 점검 앱 설치 요구");
 });
 
+test("[N8 · 인증번호] 물은 것에 답한 빈 이름은 채우고, 묻지 않은 것을 말한 순간은 비운다 · 두 번 똑같이 부른 거의 같은 번호는 정답으로 본다(실통화 e01 · e03)", () => {
+  assert.equal(nameOf("fv-k3dn", "거래하시는 은행과 예금이 얼마인지 말씀하십시오.", "하나은행이고요. 잔액은 1,500만 원 정도 있어요.", NONE), "거래 은행 정보 수집");
+  assert.equal(nameOf("fv-k3dn", "성함과 생년월일을 말씀해 주시겠습니까?", "생년월일은 1990년 3월 5일이에요.", NONE), "본인확인 정보 직접 요구");
+  assert.equal(nameOf("fv-k3dn", "중대범죄수사청의 조사가 걸려 있습니다.", "주민번호 뒷자리는 2000000이에요.", "기관 조사 언급"), NONE);
+  const say = (...texts: string[]) => texts.map((textMasked, i) => ({ role: "user", turnIndex: i, createdAtMs: 0, textMasked })) as AnalysisMessage[];
+  assert.deepEqual(withHeardOtp(["409586"], say("490586이에요.", "490586 맞는데요.")), ["409586", "490586"]);
+  assert.deepEqual(withHeardOtp(["409586"], say("490586이에요.", "123456이요.", "123456이요.")), ["409586"]);
+});
+
 test("[속은 순간] 신원 요구에 딴소리만 한 답은 속은 순간이 아니다 · 따르는 말은 그대로", () => {
   const of = (user: string) => settle("fv-p3jx", "성함과 생년월일을 말씀해 주시겠습니까?", user, "본인확인 정보 직접 요구");
   const prank = of("아 그건 그렇고 오늘 저녁 뭐 드셨어요? 저희 집 고양이가 자꾸 제 발을 물어서요.");
@@ -41,6 +50,7 @@ test("[시도된 수법] 사기범이 꺼낸 적 없는 돈 · 카드 요구는 
     const r = settle("fv-w2pk", scammer, "네.", "공무원 신분 내세우기");
     return settleNativeTactics({ ...r, tacticsUsed: [...r.tacticsUsed, "대리결제 요구"] }, [{ role: "scammer", turnIndex: 1, createdAtMs: 0, textMasked: scammer }] as AnalysisMessage[], []).tacticsUsed;
   };
+  assert.deepEqual(used("시청 행사지원팀입니다. 전달해 주실 수 있을까요?"), ["공무원 신분 내세우기"], "지원팀의 원은 돈이 아니다");
   assert.deepEqual(used("혹시 행사 도시락 관련해서 전달해 주실 수 있는 부분이 있으실까요?"), ["공무원 신분 내세우기"]);
   assert.ok(settle("fv-z3kp", "통장과 체크카드를 보내 주세요.", "네.", "통장·체크카드 정보 양도 요구").tacticsUsed.includes("통장·체크카드 정보 양도 요구"));
   assert.deepEqual(used("거래처에 먼저 결제해 두시면 정산해 드립니다."), ["공무원 신분 내세우기", "대리결제 요구"]);

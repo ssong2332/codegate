@@ -105,3 +105,10 @@ test("[1 판정표 OP1′ 재현 — 사용자 결정 B] 불일치 뒤 번호 �
   assert.equal(nextUserTurnsSinceMiss(undefined, undefined), undefined);
   assert.equal(nextUserTurnsSinceMiss(undefined, "match"), undefined);
 });
+
+test("[OT2b] 새 목소리 — 다시 부른 번호가 한 자리 다르거나 이웃 두 자리가 바뀐 것이면 받는다 · 처음 · 크게 다름 · 종전 통화는 그대로(실통화 e01)", () => {
+  const at = (said: string, misses: number, countUnclear = true) => otpTurnDecision({ otpCode: "409586", askedText: ASK, userText: said, replyText: "네, 잠시만요.", misses, countUnclear })?.result;
+  assert.deepEqual([at("490586이에요.", 0), at("490586 맞는데요.", 1), at("409587이요.", 1)], ["mismatch", "match", "match"]);
+  assert.deepEqual([at("123456이요.", 1), at("409856이요.", 1), at("123456이요.", 2)], ["mismatch", "match", "giveUp"]);
+  assert.equal(at("490586 맞는데요.", 1, false), "mismatch", "종전 통화");
+});
