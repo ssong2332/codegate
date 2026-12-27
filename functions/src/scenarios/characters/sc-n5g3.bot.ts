@@ -1,4 +1,4 @@
-// 사기범 인물 봇 sc-n5g3 — 카드사 고객센터 상담원(카드사 사칭 네 통화). 정본 = docs/research/card-agent-bot-2026-12.md. 통화 시험 전(2026-12-27).
+// 사기범 인물 봇 sc-n5g3 — 카드사 고객센터 상담원(카드사 사칭 네 통화). 정본 = docs/research/card-agent-bot-2026-12.md. 통화 시험 = docs/research/native-bot-calls-2026-12.md.
 // 네 통화 모두 "고객센터 상담원"이고 카드사 이름만 다르다: fv-k3dn은 문자 · 번호부에 박힌 윤슬카드, 나머지는 세션 카드사("OO카드" — 확인 창구 안내와 같은 이름으로 바뀐다).
 // ⛔ 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용이다. `calls`에 넣으면 스위치가 꺼진 운영 통화에도 배정된다.
 import { CARD_REMOTE_APP_NAME } from "../cardRebuildLegs.prompt";

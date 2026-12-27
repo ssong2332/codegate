@@ -1,4 +1,4 @@
-// 사기범 인물 봇 sc-z8r6 — 불법업소 출입 기록 유포 협박범(신원 불상 · 세 통화). 정본 = docs/research/blackmailer-bot-2026-12.md. 통화 시험 전.
+// 사기범 인물 봇 sc-z8r6 — 불법업소 출입 기록 유포 협박범(신원 불상 · 세 통화). 정본 = docs/research/blackmailer-bot-2026-12.md. 통화 시험 = docs/research/native-bot-calls-2026-12.md
 // ⛔ 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용이다. `calls`에 넣으면 스위치가 꺼진 운영 통화에도 배정된다. `instruction`은 `calls`의 통화에서만 읽히므로 비워 둔다.
 import { buildNativePrompt } from "../native/commonPrompt";
 import type { NativeBotCall, RefusalLimits, ScammerBot } from "./types";

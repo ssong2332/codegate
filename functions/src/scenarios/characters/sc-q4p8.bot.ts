@@ -1,4 +1,4 @@
-// 사기범 인물 봇 sc-q4p8 — 카드 배송원(카드사 고급 fv-k3dn 첫 통화). 정본 = docs/research/card-courier-bot-2026-12.md. 통화 시험 전(2026-12-27).
+// 사기범 인물 봇 sc-q4p8 — 카드 배송원(카드사 고급 fv-k3dn 첫 통화). 정본 = docs/research/card-courier-bot-2026-12.md. 통화 시험 = docs/research/native-bot-calls-2026-12.md.
 // ⛔ 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용이다. `calls`에 넣으면 스위치가 꺼진 운영 통화에도 배정된다.
 import { CARD_REBUILD_NAMES as N } from "../fictionalNames";
 import { buildNativePrompt } from "../native/commonPrompt";

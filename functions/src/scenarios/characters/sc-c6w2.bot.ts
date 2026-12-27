@@ -1,4 +1,4 @@
-// 사기범 인물 봇 sc-c6w2 — 캐피탈 대출 상담원(저금리 대출 여섯 통화). 정본 = docs/research/loan-agent-bot-2026-12.md. 통화 시험 전(2026-12-27).
+// 사기범 인물 봇 sc-c6w2 — 캐피탈 대출 상담원(저금리 대출 여섯 통화). 정본 = docs/research/loan-agent-bot-2026-12.md. 통화 시험 = docs/research/native-bot-calls-2026-12.md.
 // 회사 이름 "OO캐피탈"은 조립 때 세션 캐피탈 이름으로 바뀐다(문자 발신 이름과 같다). 사람(who · tone · refusal · never)은 난이도가 달라도 같다.
 // ⛔ 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용이다. `calls`에 넣으면 스위치가 꺼진 운영 통화에도 배정된다. 현금 상환 통화(fv-r4hc)는 sc-j9m4다.
 import { buildNativePrompt, type NativePromptSpec } from "../native/commonPrompt";

@@ -1,4 +1,4 @@
-// 사기범 인물 봇 sc-j9m4 — 대환 상담원(대환 대출 고급 fv-r4hc 첫 통화 · 현금 상환). 정본 = docs/research/refinance-agent-bot-2026-12.md. 통화 시험 전(2026-12-27).
+// 사기범 인물 봇 sc-j9m4 — 대환 상담원(대환 대출 고급 fv-r4hc 첫 통화 · 현금 상환). 정본 = docs/research/refinance-agent-bot-2026-12.md. 통화 시험 = docs/research/native-bot-calls-2026-12.md.
 // 뒤에 걸려 오는 보관 담당 통화(fv-r4hc#1)는 `sc-b5j8.loan.native.ts`다. 출금 예약을 마친 뒤 할 일은 앱의 공통 지시(`CASH_RESERVED_INSTRUCTION`)가 전부 말한다.
 // ⛔ 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용이다. `calls`에 넣으면 스위치가 꺼진 운영 통화에도 배정된다.
 import { buildNativePrompt } from "../native/commonPrompt";

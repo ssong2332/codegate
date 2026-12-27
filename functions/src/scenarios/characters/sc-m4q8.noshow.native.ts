@@ -1,4 +1,4 @@
-// 사기범 인물 sc-m4q8(시청 행사지원팀 강태민 주무관)의 대리구매 통화 — 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용. 정본 = docs/research/city-official-bot-2026-12.md. 통화 시험 전.
+// 사기범 인물 sc-m4q8(시청 행사지원팀 강태민 주무관)의 대리구매 통화 — 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용. 정본 = docs/research/city-official-bot-2026-12.md. 통화 시험 = docs/research/native-bot-calls-2026-12.md
 // 정체 · 말투 · 행동 규칙은 `sc-m4q8.bot.ts`(옛 목소리 글)에서 옮겼다. 그 파일은 한 덩어리 글이라 나눠 쓸 상수가 없다 — 사람을 고치면 두 곳을 함께 고친다.
 import { PROXY_SUPPLIER_FAKE_NUMBER_ID, dialNumberOf, spokenDialNumber } from "../dialDirectory";
 import { PROXY_PURCHASE_NAMES as N } from "../fictionalNames";

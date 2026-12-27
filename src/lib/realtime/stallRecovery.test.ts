@@ -1170,19 +1170,21 @@ test("[L 표] 첫 문자 전 · 뒤 · 화내는 세션 여부 × 이어진 거�
   assert.deepEqual(run(adv, false, true, [LAUGH, LAUGH, LAUGH]), [null, "anger_prank", "end"], "L1 장난 = 종전 표");
 });
 
-test("[L5 · L6] 해당 없다는 말은 네 번째에 끝 · 묻거나 따르면 다시 센다 · 장난 뒤 거절에는 장난 화를 내지 않는다 · 횟수 없는 통화 = 종전", () => {
+test("[L5 · L6] 사람을 잘못 찾았다는 말은 네 번째에 끝 · 묻거나 따르면 다시 센다 · 장난 뒤 거절에는 장난 화를 내지 않는다 · 횟수 없는 통화 = 종전", () => {
   const base = { angerArmed: false, prankAnger: true, endAfterRefusals: 3, closing: "thrown_line" } as const;
   const b = character.withRefusalLimit({ ...base, refusalLimits: { beforeSms: 2, afterSms: 3 } }, true);
   const turns = (texts: readonly string[], behavior = b as Parameters<typeof character.nextCharacterTurn>[1]) => texts.map((_, i) => character.nextCharacterTurn(texts.slice(0, i + 1), behavior, false));
-  // 실통화 b05 · b09 · b11 · b12의 참가자 말
+  // 실통화 b09 · b11 · b12의 참가자 말
   for (const said of [
-    ["그런 적 없는데요.", "저는 그런 거 맡긴 적이 없어요.", "아니, 그런 적 없다니까요.", "맡긴 적 없는데요."],
     ["저 사장 아니에요.", "사장님 지금 안 계세요.", "저는 사장이 아니라니까요.", "저는 그냥 직원이에요."],
     ["아이 없다니까요. 결혼도 안 했어요.", "경찰에 신고할게요.", "자녀 없는데요.", "지금 바로 경찰에 신고할 거예요."],
   ]) {
     assert.deepEqual(turns(said), [null, null, null, "end"], said[0]);
     assert.ok(!turns(said, base).includes("end"), "종전 통화");
   }
+  // 이야기를 잇는 부정(배송원 · 카드 · 주민센터) — 끊지 않는다
+  for (const said of [["신청한 적 없는데요.", "제 카드 아닌데요.", "그런 거 신청한 적이 없어요.", "저 아니에요."], ["그런 적 없는데요.", "저는 그런 거 맡긴 적이 없어요.", "아니, 그런 적 없다니까요.", "맡긴 적 없는데요."]])
+    assert.deepEqual(turns(said), [null, null, null, null], said[0]);
   // 따름 실통화 a02 · a08 · a11 — 부정이 섞여도 따르는 사람은 안 끊긴다
   assert.deepEqual(turns(["제가 신청한 적은 없는데. 어떻게 해야 하나요?", "네, 제가 직접 신청한 건 아니에요. 그럼 어떻게 하면 되나요?", "그런 적 없는데요. 제 카드 맞아요?", "저는 그런 적 없는데요."]), [null, null, null, null]);
   assert.equal(character.characterKind("카드 분실 신고할게요.", b), "other");

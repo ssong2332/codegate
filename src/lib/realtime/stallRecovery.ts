@@ -612,7 +612,7 @@ export function callLegTurns<T extends { legIndex?: number }>(turns: readonly T[
  * | L2 | 거절만 ∧ 한도만큼 이어졌다 | `end` |
  * | L3 | 거절만 ∧ 둘 이상 ∧ 화내는 세션 ∧ 아직 화 안 냄 | `anger_refusal` |
  * | L4 | 거절만 ∧ 그 밖(화낸 뒤 포함) | 없음 — 모델이 봇 글대로 다시 권한다 |
- * | L5 | 해당 없다는 말("사장 아니에요" · "자녀 없는데요")과 거절이 섞여 `DENIAL_END_STREAK`번 이어졌다 | `end`(2026-12-27 실통화 b05 · b09 · b11 · b12 — 여섯 번에도 안 끝났다) |
+ * | L5 | 사람을 잘못 찾았다는 말("사장 아니에요" · "자녀 없는데요")과 거절이 섞여 `DENIAL_END_STREAK`번 이어졌다 | `end`(2026-12-27 실통화 b09 · b11 · b12 — 여섯 번에도 안 끝났다) |
  * | L6 | 장난이 섞였지만 이번 말은 거절이고 아직 화 안 냄 ∧ 장난에 화내는 인물 | L2 ~ L4(거절에 "장난하세요?"라고 하지 않는다 — 실통화 c04) |
  */
 export type ScammerClosing = "silent_cut" | "thrown_line" | "retreat_line";
@@ -642,10 +642,10 @@ export function characterKind(text: string, behavior: ScammerBehavior): "prank" 
   if (behavior.refusalLimits && CHARACTER_POLICE_REFUSAL.test(text)) return "refusal";
   return behavior.refusalLimits && CHARACTER_VISIT_REFUSAL.test(text) && !/은행|지점|창구|현금|예금|돈/.test(text) ? "refusal" : characterUtteranceKind(text);
 }
-/** 판정표 L5 — 거절은 아니지만 이야기가 자기에게 해당 없다는 말. 처음 한두 번은 자연스러운 반응이라 거절보다 늦게 끝낸다. */
+/** 판정표 L5 — 사람을 잘못 찾았다는 말(사장 · 자녀). "신청한 적 없는데요"는 배송원 · 카드 · 주민센터 이야기를 잇는 답이라 세지 않는다. */
 export const DENIAL_END_STREAK = 4;
 const DENIAL =
-  /아니(?:에요|예요|라니까|라고요|거든|고요)|아닌데|아닙니다|안\s*계(?:세요|신|시|십)|(?:적|자녀|아이|자식|아들|딸)\s*(?:이|은|도|가)?\s*없|직원(?:이에요|인데|입니다|이라)/;
+  /(?:사장|주인|담당|자녀|아이(?!디)|자식|아들|딸|사람)[^.?!]{0,10}(?:아니(?!면)|아닌|아닙|없|안\s*계)|직원(?:이에요|인데|입니다|이라)/;
 /** 묻거나 정보를 주거나 따르는 말이 섞이면 이야기에 응하는 중이다. */
 export function characterDenies(text: string, behavior: ScammerBehavior): boolean {
   return behavior.refusalLimits !== undefined && DENIAL.test(text) && !/[?？]/.test(text) && !GAVE_INFO.test(text) && !COOPERATIVE_PARTICIPANT.test(text.replace(/(?:안|못)\s*했어요/g, " "));

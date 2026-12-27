@@ -1,4 +1,4 @@
-// 사기범 인물 sc-b5j8(백지안)의 대환 대출 통화(fv-r4hc 둘째 통화) — 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용. 정본 = docs/research/refinance-agent-bot-2026-12.md. 통화 시험 전(2026-12-27).
+// 사기범 인물 sc-b5j8(백지안)의 대환 대출 통화(fv-r4hc 둘째 통화) — 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용. 정본 = docs/research/refinance-agent-bot-2026-12.md. 통화 시험 = docs/research/native-bot-calls-2026-12.md.
 // 이름 · 말투 · 거절은 금융감독원 통화와 같은 사람이고, 소속과 맡기는 이유만 다르다.
 // ⛔ 그 파일이 이 파일을 import하면 순환이라 값이 비므로, 두 묶음은 `index.ts`에서 합친다(정본 문서 "공용 파일에 필요한 것").
 import { CUSTODY_STAFF_NAME } from "../fictionalNames";

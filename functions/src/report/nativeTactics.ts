@@ -90,8 +90,8 @@ function isNearOtp(code: string, answer: string): boolean {
   const at = [...code].flatMap((digit, i) => (digit === answer[i] ? [] : [i]));
   return at.length === 1 || (at.length === 2 && at[1] === at[0]! + 1 && code[at[0]!] === answer[at[1]!] && code[at[1]!] === answer[at[0]!]);
 }
-/** 대조할 정답에, 참가자가 두 번 이상 똑같이 부른 "거의 같은" 번호를 더한다 — 앱이 잘못 들은 번호를 가짜 정보로 적지 않는다(클라 OT2b와 같은 기준). */
+/** 대조할 정답에, 참가자가 부른 "거의 같은" 번호를 더한다 — 앱이 잘못 듣고도 받아 준 번호(클라 OT2b)를 가짜 정보로 적지 않는다. */
 export function withHeardOtp(otpCodes: readonly string[], messages: readonly AnalysisMessage[]): string[] {
   const said = messages.filter((m) => m.role === "user").flatMap((m) => extractSpokenCodes(m.textMasked));
-  return [...new Set([...otpCodes, ...said.filter((c, i) => said.indexOf(c) !== i && otpCodes.some((answer) => isNearOtp(c, answer)))])];
+  return [...new Set([...otpCodes, ...said.filter((c) => otpCodes.some((answer) => isNearOtp(c, answer)))])];
 }
