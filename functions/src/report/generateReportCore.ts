@@ -46,6 +46,7 @@ import {
   type MockScreenMessage,
   type MockScreenSource,
 } from "./mockScreenTimeline";
+import { settleNativeTactics } from "./nativeTactics";
 import type { GenerateReportResponse } from "./types";
 import { buildPersonaBlock } from "./personaBlock";
 import { resolveReportTitleOverride, resolveRouteSummary } from "./routeSummary";
@@ -180,7 +181,7 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
   // 누적 비교("이 수법에 3번 넘어갔습니다")가 서로 다른 잣대의 합이 되어 무의미해지기 때문이다.
   // 난이도는 아래 리포트 문서에 **표기 전용**으로만 역정규화된다(P-22).
   // 사용자 결정 2026-10-21 — 인증번호 오답은 속음이 아니라 위험 신호(analyzeConversation W0~W4). 정답은 카탈로그 값(추가 read 0).
-  const analysis = analyzeConversation(
+  const analyzed = analyzeConversation(
     messages,
     reportTimeBaseMs,
     weakenedTactics,
@@ -199,6 +200,8 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
         }
       : undefined,
   );
+  // 자체 음성 통화만 — 수법 이름을 참가자의 답과 맞춘다(`nativeTactics.ts` 표 N).
+  const analysis = isNativeVoiceCall(session) ? settleNativeTactics(analyzed, messages, weakenedTactics) : analyzed;
 
   // ②-b 통화 중 문자 이벤트 스냅샷(T89, §15.1.5, AC-059) — `sessions/{sid}/inCallSms`를 **1회 추가
   // read**해 표시 전용 배열로 역정규화한다. 이 화면 데이터가 리포트 문서 안에 있으면 리플레이·리포트

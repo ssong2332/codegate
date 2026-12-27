@@ -197,7 +197,7 @@ const ACTION_THEN_OK =
 // (D3)·(D4) 정규식은 `shared/spokenDigits.ts`로 옮겼다(2026-10-18, §78 — 인증번호 대조와 같은 규칙을 공유). 원문 무변경.
 const BIRTH_DATE =
   /\d{2,4}\s*년\s*(?:\d{1,2}\s*월\s*\d{1,2}\s*일\s*)?생(?=$|[\s.!?~,…]|이|인|입|예요|요)|생년월일[은는이]?\s*\d/;
-const BALANCE_DISCLOSURE =
+export const BALANCE_DISCLOSURE =
   /(?:\d[\d,]*\s*(?:억|천만|백만|만|천)\s*원?|\d[\d,]*\s*원|[일이삼사오육칠팔구십백천]+\s*(?:억|만)\s*원?)\s*(?:정도|쯤|가량|조금|좀)?\s*(?:은|는|이|가)?\s*(?:들어\s*|남아\s*)?(?:있어(?!도|야)|있습니다|있는데|있고|있죠|있네)/;
 
 // ⚠️ export 이유는 RESISTANCE_PATTERN과 동일(T70, §15.6 G7 — 되감기 규칙 폴백이 재사용).
@@ -629,9 +629,9 @@ function asksForOtp(sorted: readonly AnalysisMessage[], source: AnalysisMessage,
 }
 
 /** 판정표 O(2026-11-08 재시험 12) — 속은 순간 라벨이 인증번호 수법인가. */
-const OTP_LABEL = /인증\s*번호/;
+export const OTP_LABEL = /인증\s*번호/;
 /** 판정표 O2 — 잔액을 밝힌 답의 대체 라벨(목록 안 자산 정보 수집류 · 예: '거래 은행·자산 정보 수집'). */
-const ASSET_INFO_LABEL = /자산|잔액|거래\s*은행/;
+export const ASSET_INFO_LABEL = /자산|잔액|거래\s*은행/;
 /**
  * 판정표 O — 답에 인증번호로 볼 내용이 있는가: 4~8자리 숫자열(뒤에 금액 · 날짜 · 시각 단위가 없을 때 — "1200만 원"은 코드가 아니다)
  * 또는 `extractSpokenCodes`(숫자 띄어 읽기 · 한글 숫자 낭독). 사진 턴은 아니다.
@@ -651,14 +651,14 @@ function isPartialOtpAnswer(reply: AnalysisMessage): boolean {
 }
 
 /** 판정표 ID(2026-11-18 재시험 25) — 속은 순간 라벨이 신원 수법인가('신원정보 직접 요구' · '본인확인 정보 직접 요구'). */
-const IDENTITY_LABEL = /신원\s*정보|본인\s*확인\s*정보/;
+export const IDENTITY_LABEL = /신원\s*정보|본인\s*확인\s*정보/;
 /** 판정표 ID2 — 이름 진술("홍길동이고요" · "제 이름은 …"). 금액 · 은행 구절은 지운 뒤 본다("천만 원 정도예요"의 '정도예요'가 이름으로 잡히지 않게). */
 const NAME_IN_ANSWER = /(?:이름|성함)\s*(?:은|는|이)?\s*[가-힣]{2,4}|(?:^|[\s.,!?])(?:저는\s*)?[가-힣]{2,4}\s*(?:입니다|이고요?|이에요|예요|이요)(?=$|[\s.,!?])/;
 const AMOUNT_OR_BANK_PHRASE =
   /(?:\d[\d,]*|[일이삼사오육칠팔구십백천]+)\s*(?:억|천만|백만|만|천)?\s*원\s*(?:정도|쯤|가량)?|[가-힣]{0,6}\s*은행|농협|우체국|새마을\s*금고|신협|수협/g;
 const BIRTH_IN_WORDS = /년\s*생|생년월일|[일이삼사오육칠팔구십\d]+\s*월\s*[일이삼사오육칠팔구십\d]+\s*일/;
 /** 판정표 ID2 — 답에 신원 값이 있는가. 사진 턴(신분증)은 있다고 본다. */
-function hasIdentityValue(reply: AnalysisMessage): boolean {
+export function hasIdentityValue(reply: AnalysisMessage): boolean {
   if (reply.photo === true) return true;
   const text = reply.textMasked;
   return (
@@ -773,7 +773,7 @@ const FAKE_INFO_MARKER = /가짜로|가짜\s*(?:번호|정보|이름|계좌)|거
 const SECRECY_PROMISE =
   /(?:아무|누구)\s*(?:한테|에게)?\s*도[^.?!]{0,8}?(?:말|얘기|이야기|알리)[^.?!]{0,3}?(?:안|않|하지\s*않)|비밀로\s*(?:할게|하겠|해\s*드릴|둘게|두겠)|비밀\s*(?:지킬게|지키겠|유지할게|유지하겠)|(?:가족|은행|남편|아내|아들|딸|자녀)[^.?!]{0,8}?(?:말|얘기|알리)[^.?!]{0,3}?안\s*(?:할|하겠|해)/;
 const BANK_CONTEXT = /은행|거래/;
-const BANK_NAME = /[가-힣]{1,6}은행|농협|우체국|새마을\s*금고|신협|수협|[가-힣]{1,4}\s*뱅크/;
+export const BANK_NAME = /[가-힣]{1,6}은행|농협|우체국|새마을\s*금고|신협|수협|[가-힣]{1,4}\s*뱅크/;
 // ⭐ 2026-12-02 장난 참가자 결정 D2 (나) — RS3는 **아는 은행**을 말했을 때만. "○○은행" 꼴인데 서비스 가상 은행(`FICTIONAL_BANK_NAMES`)도
 // 실존 금융명 규칙(`replaceRealFinancialNames` — 실존 회사명 규칙 포함)도 아니면(예: 지어낸 은행 · 음성 오인식) 신호를 달지 않는다.
 // shortcut: 실존 판정 = 텍스트 경로 치환 규칙표 — 표에 없는 실존 은행(일부 저축은행 등)도 신호 0으로 떨어진다(꾸짖지 않는 쪽). 놓친 이름은 그 표에 더한다.
@@ -1139,7 +1139,7 @@ function resolveOnlyMoneyDemand(text: string, tactics: readonly string[]): strin
 }
 
 /** 보정 후보에서 빼는 라벨 — 부인 대응 수법 · 분위기 암시(요구가 아니다). */
-const NON_DEMAND_LABEL = /부인\s*시|암시/;
+export const NON_DEMAND_LABEL = /부인\s*시|암시/;
 
 /**
  * 문구 키가 빈 사기범 대사의 **요구 어형**으로 세션 목록 안의 라벨을 고른다(위 표). 없으면 `undefined`(= 종전 폴백).
@@ -1667,7 +1667,7 @@ export const OTP_CORRECT_ACTION: Record<AdviceChannel, string> = {
 };
 
 /** 수법 이름으로 고른 문장이 맨 끝 일반 문장뿐이고 그 대사가 인증번호를 물었으면 인증번호 대처로 바꾼다. */
-function momentCorrectAction(tactic: string, channel: AdviceChannel, otpAsked: boolean): string {
+export function momentCorrectAction(tactic: string, channel: AdviceChannel, otpAsked: boolean): string {
   const byLabel = pickCorrectAction(tactic, channel);
   return otpAsked && byLabel === pickCorrectAction("", channel) ? OTP_CORRECT_ACTION[channel] : byLabel;
 }
