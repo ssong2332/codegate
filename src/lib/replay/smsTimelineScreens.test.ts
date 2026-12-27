@@ -44,19 +44,20 @@ test("[G16 동류] 되감기 딥링크는 병합 목록 위치가 아니라 dece
     "진입 조건에 문자 건수가 섞이면 안 속은 세션에 되감기 진입점이 뜬다(AC-062)",
   );
   assert.ok(
-    replayPage.includes("deceivedMomentCount: annotatedTurnIndexes.length"),
+    replayPage.includes("deceivedMomentCount: steps.length"),
     "리플레이도 주석(=속은 순간) 목록 길이로만 판정한다",
   );
 });
 
-test("[G16] getAnnotatedTurnIndexes는 메시지 항목만 통과시킨다(되감기 인덱스 1:1 전제)", () => {
-  const fnStart = timelineLib.indexOf("export function getAnnotatedTurnIndexes");
+test("[G16] getAnnotatedItems는 속은 순간(말 · 화면에서 한 일)만 통과시키고, 되감기 번호는 deceivedMoments에서 찾는다", () => {
+  const fnStart = timelineLib.indexOf("export function getAnnotatedItems");
   const fn = timelineLib.slice(fnStart);
   assert.ok(fnStart > 0);
   assert.ok(
-    fn.includes('item.kind === "message"'),
-    "문자 항목이 이 목록에 섞이면 되감기가 엉뚱한 순간을 연다(§15.6 G16)",
+    fn.includes('(item.kind === "message" || item.kind === "moment") && item.annotation !== null'),
+    "문자 항목이 이 목록에 섞이면 속은 순간 수가 틀어진다(§15.6 G16)",
   );
+  assert.ok(replayPage.includes("goToRewind(deceivedMoments.indexOf(annotation))"), "화면에 놓인 차례를 넘기면 되감기가 엉뚱한 순간을 연다");
 });
 
 test("[G19] 사후 화면 어디에도 가짜 랜딩 재진입 컨트롤·인증번호 필드 참조가 없다", () => {

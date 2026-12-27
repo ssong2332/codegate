@@ -120,7 +120,7 @@ const COPY: Record<MockScreenCopySurface, Record<MockScreenCopyBranch, MockScree
       branch: "consented",
       tone: "caution",
       heading: "⚠️ 여기가 신호였어요",
-      text: "이 화면에서 권한 허용에 응했습니다 — 대처 방법은 위 말풍선의 주석에 있습니다.",
+      text: "이 화면에서 권한 허용에 응했습니다 — 대처 방법은 위에 있습니다.",
     },
     submitted: {
       branch: "submitted",
