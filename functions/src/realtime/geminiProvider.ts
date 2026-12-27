@@ -259,7 +259,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     };
     const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest(input.flowVariantId);
     const legIndex = input.callLeg?.legIndex ?? 0;
-    const nativeCall = nativeVoice ? (characterNativeCall(character?.characterId, input.flowVariantId, legIndex) ?? NATIVE_CALLS[`${input.flowVariantId}#${legIndex}`]) : undefined;
+    const nativeCall = nativeVoice ? (characterNativeCall(character?.characterId, input.flowVariantId, legIndex, input.callLeg?.participantFacts?.ageBand) ?? NATIVE_CALLS[`${input.flowVariantId}#${legIndex}`]) : undefined;
     const liveToolDeclarations = genuineLeg
       ? buildGenuineLegToolDeclarations()
       : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope, nativeCall);

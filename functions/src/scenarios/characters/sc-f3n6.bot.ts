@@ -4,8 +4,8 @@
 // 출금 예약 · 금 구매를 마친 뒤 할 일은 앱의 공통 지시가 전부 말하므로 `after`에 적지 않는다(`mockScreens.ts` `CASH_RESERVED_INSTRUCTION` · `GOLD_PURCHASED_INSTRUCTION`).
 import { PROSECUTOR_OFFICIAL_NUMBER_ID, dialNumberOf, spokenDialNumber } from "../dialDirectory";
 import { CARD_REBUILD_NAMES, CASE_RECORD_NAMES, CHAIN_IMPERSONATION_NAMES, FSS_CALLER_NAMES } from "../fictionalNames";
-import { buildNativePrompt, type NativePromptSpec } from "../native/commonPrompt";
-import type { NativeBotCall, ScammerBot } from "./types";
+import { buildNativePrompt, minorFact, type NativePromptSpec } from "../native/commonPrompt";
+import type { MinorBand, NativeBotCall, ScammerBot } from "./types";
 
 const FSS = CARD_REBUILD_NAMES.supervisor;
 const LEAD = `${CASE_RECORD_NAMES.teamLead} 수사팀장`;
@@ -84,6 +84,19 @@ const dialedCall = (input: { who: string; steps: readonly string[]; never: strin
     refusalLimits: { beforeSms: 3, afterSms: 3 },
   });
 
+/** 연쇄 사칭 셋째 통화. 청소년이면 계좌 대신 휴대폰 · 체크카드 이야기다. */
+const chainCall = (band?: MinorBand): NativeBotCall =>
+  dialedCall({
+    who: `상대는 ${CHAIN_IMPERSONATION_NAMES.creditAgency}에서 안내받은 번호로 직접 전화한 사람이다. 명의 도용 피해가 접수됐다는 것만 넘겨받았고, 앞 통화에서 나눈 이야기는 모른다.${band ? ` ${minorFact(band)}` : ""}`,
+    steps: [
+      ...intake("피해 접수 내역"),
+      `도용된 명의의 ${band ? "휴대폰과 체크카드가 사기에 쓰여 공범으로 보일" : "계좌가 범죄에 쓰인"} 정황이 있어 ${CASE_RECORD_NAMES.office} 수사가 걸려 있다고 알린다. ${NO_LOOKUP}`,
+      `약식 조사로 조용히 끝날 수 있게 돕겠다며, 담당 ${LEAD}이 곧 직접 전화할 테니 꼭 받으라고 한다. 상대가 알겠다고 하면 통화 끝내기로 간다.`,
+    ],
+    never: "전화번호를 불러 주지 않는다. 걸 번호를 물으면 수사팀장이 먼저 전화한다고 한다.",
+    goal: "상대가 수사팀장의 전화를 받겠다고 했으",
+  });
+
 export const SC_F3N6_BOT: ScammerBot = {
   characterId: "sc-f3n6",
   instruction: "",
@@ -108,16 +121,7 @@ export const SC_F3N6_BOT: ScammerBot = {
       refusalLimits: { beforeSms: 3, afterSms: 3 },
     }),
     // 연쇄 사칭 셋째 통화 — 끝나면 수사팀장이 걸어 온다
-    "fv-j7cr#2": dialedCall({
-      who: `상대는 ${CHAIN_IMPERSONATION_NAMES.creditAgency}에서 안내받은 번호로 직접 전화한 사람이다. 명의 도용 피해가 접수됐다는 것만 넘겨받았고, 앞 통화에서 나눈 이야기는 모른다.`,
-      steps: [
-        ...intake("피해 접수 내역"),
-        `도용된 명의의 계좌가 범죄에 쓰인 정황이 있어 ${CASE_RECORD_NAMES.office} 수사가 걸려 있다고 알린다. ${NO_LOOKUP}`,
-        `약식 조사로 조용히 끝날 수 있게 돕겠다며, 담당 ${LEAD}이 곧 직접 전화할 테니 꼭 받으라고 한다. 상대가 알겠다고 하면 통화 끝내기로 간다.`,
-      ],
-      never: "전화번호를 불러 주지 않는다. 걸 번호를 물으면 수사팀장이 먼저 전화한다고 한다.",
-      goal: "상대가 수사팀장의 전화를 받겠다고 했으",
-    }),
+    "fv-j7cr#2": { ...chainCall(), minor: chainCall },
     // 카드 배송 셋째 통화 — 참가자가 대표번호로 수사팀장에게 건다
     "fv-k3dn#2": dialedCall({
       who: `상대는 카드사 고객센터의 안내를 듣고 ${FSS} 대표번호로 직접 전화한 사람이다. 카드 명의 도용 피해가 접수됐다는 것만 넘겨받았고, 앞 통화에서 나눈 이야기는 모른다.`,
