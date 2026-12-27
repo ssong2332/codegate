@@ -268,6 +268,7 @@ test("[NC-청소년] fv-j7cr 네 통화 — 나이를 알면 대출 · 구속 ·
   const names = [...notYetSentSmsLabels(variant.scenarioId, sms, []), ...[...(buildLiveScreenStatusInstruction(true, facts, 0, []) ?? "").matchAll(/(\S+ 화면) — /g)].map((m) => m[1]!)];
   for (const name of names) assert.ok(last.instruction.includes(name), name);
   assert.match(flow(3, "M1"), /상품권/);
+  assert.match(last.instruction, /거절에 대한 대답에는 공범, 학교, 부모님 이야기를 넣지 않는다/);
   assert.ok(JSON.stringify(buildLiveToolDeclarations(variant.scenarioId, variant.level, variant.variantId, { channel: undefined, relay: undefined, liveAvailable: true }, last)).includes("상품권을 사는 화면"));
   assert.deepEqual([last.after, last.refusalLimits], [undefined, { beforeSms: 2, afterSms: 2 }]);
 });

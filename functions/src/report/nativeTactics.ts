@@ -25,6 +25,7 @@ const FOLLOWS = /(?:^|[\s.,])(?:네|예|응)(?=[\s.,]|$)|알겠|할게|할께|�
 /** 사기범이 이 낱말을 한 번도 안 했으면 그 요구도 없었다("전달해 주실 수 있는"을 돈을 건네라는 말로 읽었다 — 실통화 d05). */
 const SAID_FOR = [
   { label: (l: string) => resolveTacticCategory(l) === "payment_demand", said: /돈|\d\s*원|[만천백억]\s*원|이체|송금|입금|결제|계좌|현금|구매|구입|대금|금액|상품권|코인|인출|출금|금을|금으로/ },
+  { label: (l: string) => /비밀\s*유지/.test(l), said: /비밀|알리|알려지|말하지|말씀하지|말씀하시면|누설|발설/ },
   { label: (l: string) => CARD_LABEL.test(l), said: /카드\s*번호|유효\s*기간|CVC|뒷면|비밀\s*번호|카드\s*정보/i },
 ];
 
@@ -38,10 +39,11 @@ const SAID_FOR = [
  * | N5 | 확인 차단 이름 ∧ 답이 화면 · 링크를 하는 이야기("화면에서 휴대전화 번호 넣으면 되나요?") | 비움 |
  * | N6 | 링크 · 설치 이름 ∧ 답은 은행 · 잔액뿐 | 은행 · 자산 이름, 없으면 비움 |
  * | N8 | 이름이 비었거나 겁주는 말 · 권위 이름 ∧ 답이 신원 값 / 은행 · 잔액 | 바로 앞 사기범 말이 그것을 물었으면 신원 / 은행 이름, 아니면 비움 |
+ * | N9 | 이름이 비었고 답이 핀 번호를 부름 | 핀 번호 이름 |
  * | N7 | 신원 이름 ∧ 답에 신원 값 · 은행 · 잔액 · 따르는 말이 하나도 없음("오늘 저녁 뭐 드셨어요?") | 속은 순간이 아니다 |
  */
 export function settleNativeTactics(analysis: ConversationAnalysis, messages: readonly AnalysisMessage[], tactics: readonly string[]): ConversationAnalysis {
-  const labels = tactics.map(extractTacticLabel);
+  const labels = [...new Set([...tactics.map(extractTacticLabel), ...analysis.tacticsUsed])]; // 청소년 통화의 상품권 이름은 변형 목록에 없고 통화 목록에만 있다
   const pick = (matches: (label: string) => boolean) => labels.find((l) => !NON_DEMAND_LABEL.test(l) && matches(l)) ?? NO_TACTIC;
   const personal = (l: string) => resolveTacticCategory(l) === "personal_info_demand";
   const assetName = () => pick((l) => ASSET_INFO_LABEL.test(l) && personal(l));
@@ -52,7 +54,11 @@ export function settleNativeTactics(analysis: ConversationAnalysis, messages: re
     const from = before.map((m) => m.role).lastIndexOf("user") + 1;
     return before.slice(from).map((m) => m.textMasked).join(" ");
   };
+  /** 번호만 불러 가려진 답("[계좌]이요") — 바로 앞 네 마디 안에 핀 번호 이야기가 있었는가. */
+  const pinAskedBefore = (reply: AnalysisMessage): boolean =>
+    messages.filter((m) => m.turnIndex < reply.turnIndex && m.legIndex === reply.legIndex).slice(-4).some((m) => /핀\s*번호/.test(m.textMasked));
   const settled = (tactic: string, reply: AnalysisMessage): string => {
+    if (tactic === NO_TACTIC && !/[?？]/.test(reply.textMasked) && (/핀\s*번호/.test(reply.textMasked) || (/\[(?:계좌|비밀번호)\]/.test(reply.textMasked) && pinAskedBefore(reply)))) return pick((l) => /핀\s*번호/.test(l)); // N9
     const bank = BALANCE_DISCLOSURE.test(reply.textMasked) || BANK_NAME.test(reply.textMasked);
     if (NON_DEMAND_LABEL.test(tactic)) return NO_TACTIC; // N1
     if (ASSET_INFO_LABEL.test(tactic) && personal(tactic) && !bank && hasIdentityValue(reply)) return identityName(); // N2
