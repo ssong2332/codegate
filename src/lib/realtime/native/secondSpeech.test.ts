@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { createCharacterPreempt } from "../characterPreempt.ts";
 import { NATIVE_IDENTITY_TEXT } from "../nativeVoice.ts";
 import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue, type ClientTurnEvent } from "../clientTurnQueue.ts";
-import { captionMissSec, createSeamGate, isSeam, secondSpeechAction, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
+import { captionMissSec, createSeamGate, isSeam, secondSpeechAction, twinSentence, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
 
 type Msg = {
   toolCall?: { functionCalls?: { id?: string; name?: string }[] };
@@ -191,6 +191,42 @@ test("[줄바꿈 · 문자 도착] 첫 말이 문자를 보낸다고 했으면 �
     ["수사가 끝날 때까지 안전한 보관 계좌로 옮기셔야 합니다.", "문자 메시지로 안내 링크 보내드릴 테니, 확인되는 금액만큼 이체해 주십시오."],
     ["입금된 정확한 금액을 말씀해 주십시오.", "저희 쪽 번호로 보관 계좌 안내 문자 보내드리겠습니다."],
   ] as const) assert.equal(heard(["네,", ` ${first}`], ["\n\n", second]), `네, ${first}\n\n${second}`);
+});
+
+test("[띄어 이어진 되풀이] 승인된 끊기의 끝말이 앞 문장을 똑같이 다시 시작하면 자른다(2026-12-27 실통화 q02 · 조각 그대로) — 첫머리만 같은 다른 문장은 그대로", () => {
+  const goal: SeamTool = { tool: "end_call", status: "accepted", reason: "goal" };
+  const said = [" 끝나는 대로 맡긴", " 자산은 모두", " 돌려드릴 테니", " 안심하시고요.", " 보안 유지를", " 위해 이 사실은", " 가족이나 은행", " 직원에게 말씀하지", " 마세요."];
+  const run = (chunks: string[], tool = goal) => {
+    const h = harness();
+    ["네, 맞습니다. ", "정상적으로", " 처리되었네요.", " 조사가"].forEach((c) => h.handle(out(c)));
+    h.gate.arm([tool]);
+    [...said, ...chunks].forEach((c) => [out(c), sound()].forEach(h.handle));
+    h.handle(done);
+    return h;
+  };
+  const first = `네, 맞습니다. 정상적으로 처리되었네요. 조사가${said.join("")}`;
+  const twin = run([" 보안", " 유지를 위해", " 이 사실은 가족이나", " 은행 직원에게", " 말씀하지 마세요."]);
+  assert.equal(twin.text(), first, "되풀이한 문장이 한 글자도 안 나온다");
+  assert.equal(twin.sounds(), said.length, "되풀이한 문장의 소리도 안 나온다");
+  assert.equal(twin.ends(), 1);
+  assert.deepEqual(twin.realEnds, ["turnComplete"]);
+  // 다른 문장 — 붙잡았던 글 · 소리를 순서대로 모두 내보낸다.
+  for (const other of [[" 보안", " 문제로 이 번호는", " 곧 정지됩니다."], [" 조사가 끝나는", " 대로 연락드리겠습니다."], [" 보안"]]) {
+    const h = run(other);
+    assert.equal(h.text(), first + other.join(""), other.join(""));
+    assert.equal(h.sounds(), said.length + other.length);
+    assert.equal(h.ends(), 1);
+  }
+  assert.equal(twinSentence("네. 확인됐습니다.", " 네트워크"), "new", "짧은 대답은 되풀이로 세지 않는다");
+  assert.equal(twinSentence("수사가 끝나는 대로 돌려드립니다.", " 수사가 끝나는 대로"), "wait");
+  // 끊기로 한 대답이 아니면 보지 않는다.
+  assert.ok(run([" 보안", " 유지를 위해", " 이 사실은 가족이나"], { tool: "send_prepared_sms", status: "delivered" }).text().endsWith("가족이나"));
+  // 붙잡는 동안 참가자 말은 바로 넘기고, 끼어들면 붙잡은 것을 내보낸 뒤 끝낸다.
+  const barge = harness();
+  barge.handle(out("확인됐습니다. 보안 유지를 위해 말씀하지 마세요."));
+  barge.gate.arm([goal]);
+  [out(" 보안"), hear("네"), cutIn].forEach(barge.handle);
+  assert.deepEqual(barge.handled.slice(1), [hear("네"), out(" 보안"), cutIn]);
 });
 
 test("[자름] 그 자리에서 턴 끝 1 · 진짜 턴 끝까지 글 · 소리 0 · 진짜 턴 끝은 다시 세지 않고 큐에만 알린다", () => {

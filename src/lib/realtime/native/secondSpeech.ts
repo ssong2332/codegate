@@ -65,6 +65,20 @@ export function secondSpeechAction({ tool, status = "", reason, saidSoFar }: Sea
   return reason === "give_up" || (reason === "goal" && saidEnough(saidSoFar)) ? "cut" : "pass";
 }
 
+/** 끝말 되풀이로 볼 만큼 같은 첫머리 글자 수 — "수사가 끝나는 대로"(8)까지는 다른 문장도 똑같이 시작한다. */
+export const TWIN_LETTERS = 10;
+const letters = (s: string): string => s.replace(/[^가-힣0-9A-Za-z]/g, "");
+/**
+ * 띄어 이어진 새 문장(`head` = 지금까지 온 앞부분)이 이미 한 문장을 되풀이하는가(2026-12-27 실통화 q02 — 같은 비밀 당부를 글자까지 똑같이 두 번).
+ * `wait` = 아직 같지만 짧아서 모른다.
+ */
+export function twinSentence(said: string, head: string): "twin" | "wait" | "new" {
+  const h = letters(head);
+  const same = h ? (said.match(/[^.?!…]+[.?!…]+/g) ?? []).map(letters).filter((s) => s.length >= 5 && (s.startsWith(h) || h.startsWith(s))) : [];
+  if (same.some((s) => h.length >= Math.min(TWIN_LETTERS, s.length))) return "twin";
+  return same.length > 0 ? "wait" : "new";
+}
+
 const VOICED_RMS = 250;
 /** PCM16 24kHz base64 조각의 말소리 초(20ms 창). */
 export function voicedSeconds(base64: string): number {
@@ -119,6 +133,8 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
   let misses = 0;
   let capTimer: ReturnType<typeof setTimeout> | null = null;
   const own = new WeakSet<M>();
+  /** 되풀이인지 아직 모르는 새 문장의 글 · 소리. 다른 문장으로 갈라지면 그대로 내보낸다. */
+  let held: M[] = [];
 
   const clearCap = () => {
     if (capTimer) clearTimeout(capTimer);
@@ -130,6 +146,7 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     reply = "";
     voiced = 0;
     armed = [];
+    held = [];
   };
   const dropped = (end: string) => {
     clearCap();
@@ -167,6 +184,27 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       owesEnd = false;
       realEnd("turnComplete");
     }
+  };
+
+  const count = (message: M) => {
+    const sc = message.serverContent;
+    reply += sc?.outputTranscription?.text ?? "";
+    for (const part of sc?.modelTurn?.parts ?? []) if (part.inlineData?.data && !part.thought) voiced += voicedSeconds(part.inlineData.data);
+  };
+  /** 이 메시지부터 버린다 — 앱에는 턴 끝을 먼저 알린다. */
+  const cutAtMessage = (message: M, handle: (passed: M) => void) => {
+    phase = "dropping";
+    expecting = false;
+    cutAt = lastContentAt = now();
+    clearCap();
+    capTimer = setTimeout(() => {
+      if (phase !== "dropping") return;
+      phase = "closing";
+      release("cap");
+    }, SEAM_CAP_MS);
+    endReply(true);
+    pass({ serverContent: { turnComplete: true } } as M, handle);
+    drop(message, handle);
   };
 
   /** `true` = 여기서 끝(호출부는 돌아간다). `handle`로 다시 넣은 메시지는 `false`. */
@@ -208,6 +246,26 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     const brokeSms = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && (SMS_NOT_SENT.includes(t.status ?? "") || (t.status === "delivered" && SMS_ANNOUNCED.test(reply)))) : undefined;
     // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
     const goal = armed.filter(goalAccepted);
+    // 띄어 이어진 되풀이 — 승인된 끊기로 이미 마무리한 대답에서만 본다.
+    const spaced = chunk && goal.length > 0 && /[.?!…]["'”’)]*\s*$/.test(reply) && !isSeam(reply, chunk) && !isLineBreak(reply, chunk) && saidEnough(reply);
+    if (held.length > 0 || spaced) {
+      const twin = chunk ? twinSentence(reply, held.map((m) => m.serverContent?.outputTranscription?.text ?? "").join("") + chunk) : "wait";
+      if (twin === "twin") {
+        log(`cause:"second_speech" tool:"end_call" action:"cut" twin count:${++cuts}`);
+        cutAtMessage(message, handle);
+        return true;
+      }
+      if (twin === "wait" && (chunk || sc?.modelTurn) && !sc?.turnComplete && !sc?.interrupted && !message.toolCall) {
+        held.push(message);
+        return true;
+      }
+      if (twin === "new" || sc?.turnComplete || sc?.interrupted || message.toolCall) {
+        for (const m of held.splice(0)) {
+          count(m);
+          pass(m, handle);
+        }
+      }
+    }
     if (chunk && armed.length > 0 && (brokeSms || isSeam(reply, chunk) || (goal.length > 0 && isLineBreak(reply, chunk)))) {
       // 상담원이 결과를 보고한 대답에서 결과를 아직 말하지 않았으면 둘째 말이 그 안내다(2026-12-26 실통화 — "입금 처리되었습니다"가 잘렸다).
       const owesResult = armed.some((t) => t.tool === "report_loan_review") && !/입금|보류/.test(reply);
@@ -217,24 +275,12 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       // 2026-12-26 실통화 8판 — 도착한 문자도 같다: "정상 확인되었습니다." 뒤를 통과시키자 그다음 이음매에서 문자 안내를 처음부터 다시 했다.
       armed = cut ? [] : owesResult ? armed : goal.length > 0 ? goal : armed.filter((t) => t.tool === "send_prepared_sms");
       if (cut) {
-        phase = "dropping";
-        expecting = false;
-        cutAt = lastContentAt = now();
-        clearCap();
-        capTimer = setTimeout(() => {
-          if (phase !== "dropping") return;
-          phase = "closing";
-          release("cap");
-        }, SEAM_CAP_MS);
-        endReply(true);
-        pass({ serverContent: { turnComplete: true } } as M, handle);
-        drop(message, handle);
+        cutAtMessage(message, handle);
         return true;
       }
       next = { ...message, serverContent: { ...sc, outputTranscription: { text: ` ${chunk}` } } };
     }
-    reply += chunk ?? "";
-    for (const part of sc?.modelTurn?.parts ?? []) if (part.inlineData?.data && !part.thought) voiced += voicedSeconds(part.inlineData.data);
+    count(message);
     if (sc?.turnComplete || sc?.interrupted) endReply(!sc.interrupted);
     if (next === message) return false;
     pass(next, handle);
