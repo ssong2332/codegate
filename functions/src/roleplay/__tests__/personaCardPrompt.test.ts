@@ -156,7 +156,7 @@ test("[G568] 호출부 전수 — 프롬프트 조립 3곳이 모두 카드를 �
   }
   assert.match(readSrc("roleplay/index.ts"), /\n\s*personaCard: session\.personaCard\?\.items,\n/, "텍스트 턴");
   assert.match(readSrc("roleplay/openingLine.ts"), /\.\.\.\(personaCard \? \{ personaCard \} : \{\}\),/, "오프닝");
-  assert.match(readSrc("realtime/geminiProvider.ts"), /\n\s*personaCard: input\.personaCard,\n/, "Gemini Live 토큰");
+  assert.match(readSrc("realtime/geminiProvider.ts"), /\n\s*personaCard: nativeCall && isMinorAgeBand\([^\n]*\) \? input\.personaCard\?\.filter\([^\n]*\) : input\.personaCard,\r?\n/, "Gemini Live 토큰(청소년 자체 음성은 출생 줄만 뺀다)");
   // 오프닝 · Live 토큰의 원천: createSession(방금 만든 서버 값) · createRealtimeCall(세션 문서).
   assert.match(readSrc("session/index.ts"), /\{ fictionalBankName, challengeId: undefined, personaCard: personaCard\?\.items, voiceSelectionSource, familyAddress \}/);
   assert.match(readSrc("realtime/index.ts"), /personaCard: session\.personaCard\?\.items,/);
