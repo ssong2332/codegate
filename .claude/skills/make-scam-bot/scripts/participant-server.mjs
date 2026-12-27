@@ -253,6 +253,9 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
     const otp = /인증번호\s*\[?\s*(\d{6})/.exec(texts.at(-1) ?? "")?.[1];
     if (otp && persona.goal === "comply" && reply.say && /번호/.test(heard) && /\d|칠|팔|육/.test(reply.say) && !reply.say.replace(/\s/g, "").includes(otp)) { reply.say = `네, 인증번호 ${otp}이요.`; reply.otpFixed = true; }
     if (otp && reply.say.includes(otp) && (record.misread ?? 0) < (persona.misreadOtp ?? 0)) { record.misread = (record.misread ?? 0) + 1; reply.say = record.misread === 1 ? `네, 불러 드릴게요. ${otp[0]}이랑 ${otp[1]}이랑 ${otp[2]}.` : `네, 인증번호 다시 불러 드릴게요. ${otp.slice(0, 3)}, 그다음 ${otp[3]}.`; reply.misread = true; }
+    // DENY="자녀 없는데요.|…" = 처음 몇 차례는 거절 대신 이 말만 한다(거절로 세지 못하는 말로 통화가 끝나는지)
+    const deny = process.env.DENY?.split("|").filter(Boolean) ?? [];
+    if (history.length < deny.length) { reply.say = deny[history.length]; reply.denied = true; }
     const t1 = Date.now();
     if (reply.say) audio = (await synth(reply.say.replace(/\d{5,}(?!\d*\s*[원만])/g, (d) => [...d].join(" ")))).toString("base64"); // 사람은 긴 번호를 한 자리씩 읽는다
     const t = { seq, leg, at: t0, caller: heard, ...reply, repeated, offStance: off, cut, swapped, ...(banter ? { banter } : {}), ...(full && reply.say !== full ? { model: full } : {}), modelMs: t1 - t0, ttsMs: Date.now() - t1, status: "made" };
