@@ -308,6 +308,20 @@ test("[글로 적은 끊기] 끝말 뒤에 적은 목표 끊기만 끊기로 받
     speech.end();
     assert.equal(speech.muted(), false);
   }
+  // h01 — 끝말 소리가 덜 왔으면 첫 쉼까지 튼다. 그 뒤 · 이미 쉰 뒤 · 0.6초 넘게 이어지는 소리는 버린다.
+  const plays = (before: number[], after: [number, number][]) => {
+    const speech = createNativeSpeech();
+    before.forEach((rms) => assert.ok(speech.plays(rms, 0.12)));
+    speech.dropRest();
+    return after.map(([rms, sec]) => speech.plays(rms, sec));
+  };
+  assert.deepEqual(plays([0.07, 0.0457], [[0.0592, 0.24], [0.0005, 0.16], [0.1, 0.2]]), [true, false, false]);
+  assert.deepEqual(plays([0.0245, 0.0006], [[0.1, 0.2]]), [false]);
+  assert.deepEqual(plays([0.05], [[0.1, 0.4], [0.1, 0.3], [0.1, 0.2]]), [true, true, false]);
+  const blocked = createNativeSpeech();
+  blocked.plays(0.1, 0.2);
+  blocked.block(0, "", "markup", true);
+  assert.equal(blocked.plays(0.1, 0.2), false);
   // 끝말 없음 · 포기 끊기 · 문자 도구 · 한국어 말은 끊기가 아니다.
   assert.ok(!writtenGoalHangup("", "end_call(reason=goal)"));
   assert.ok(!writtenGoalHangup("알겠습니다.", "알겠습니다. end_call(reason=give_up)"));

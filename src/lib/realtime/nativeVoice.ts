@@ -73,6 +73,9 @@ export function createNativeSpeech() {
   let base = "";
   let open = false;
   let muted = false;
+  /** `dropRest` 뒤에도 끝말을 마저 틀 남은 시간(초) · 마지막으로 튼 조각의 음량. */
+  let tailSec = 0;
+  let lastRms = 0;
   const retried = new Set<string>();
   const spoken = (nowSec: number): string => parts.filter((p) => p.at <= nowSec).at(-1)?.text ?? base;
   /**
@@ -118,18 +121,32 @@ export function createNativeSpeech() {
     /** 가드에 걸렸다 — 남은 조각을 버린다. `retry` = 연달아 같은 이유로는 한 번만. */
     block(nowSec: number, buffer: string, reason: string, allowed: boolean) {
       muted = true;
+      tailSec = 0;
       const retry = allowed && !retried.has(reason);
       if (retry) retried.add(reason);
       return { ...harvest(nowSec, buffer), retry };
     },
-    /** 이 대답의 남은 조각만 버린다 — 예약된 소리와 글은 그대로 둔다(글로 적은 끊기 앞의 끝말). */
+    /** 이 소리 조각을 틀어도 되는가. `dropRest` 뒤에는 끝말의 첫 쉼까지만. */
+    plays(rms: number, sec: number): boolean {
+      if (!muted) lastRms = rms;
+      else if (rms < PAUSE_RMS || tailSec <= 0) tailSec = 0;
+      else {
+        tailSec -= sec;
+        return true;
+      }
+      return !muted;
+    },
+    /** 이 대답의 남은 글을 버린다(글로 적은 끊기) — 예약된 소리는 두고, 아직 덜 온 끝말 소리는 첫 쉼까지 튼다(h01은 1.0초 중 0.79초만 와 있었다). */
     dropRest() {
       muted = true;
+      tailSec = lastRms < PAUSE_RMS ? 0 : TAIL_MAX_SEC;
     },
     /** 턴 끝 · 끼어들기. 막히지 않고 끝난 대답이 있으면 다시 말하기 기록을 비운다. */
     end() {
       if (open && !muted) retried.clear();
       muted = false;
+      tailSec = 0;
+      lastRms = 0;
       close();
     },
   };
@@ -174,6 +191,8 @@ export function createVerbatimCheck(line: string) {
 
 /** 이보다 작은 조각은 쉼(실측 3판 — 쉼 0.002 ~ 0.006 · 말 0.048 이상). */
 const PAUSE_RMS = 0.01;
+/** 글로 적은 끊기 뒤에 끝말 소리를 더 트는 최대 길이 — 쉼이 안 오면 적은 글을 읽는 소리일 수 있다. */
+const TAIL_MAX_SEC = 0.6;
 /** 이보다 긴 쉼이 구절 끝(낱말 사이 0.12초 틈은 아니다). */
 const PAUSE_MIN_SEC = 0.15;
 

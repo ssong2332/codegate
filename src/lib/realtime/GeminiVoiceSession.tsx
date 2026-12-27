@@ -2477,7 +2477,8 @@ export default function GeminiVoiceSession({
             GEMINI_OUTPUT_SAMPLE_RATE,
           );
           // §143 UI1 — 복제 목소리 통화는 Live 음성을 재생하지 않는다(소리는 `scheduleClonePcm`). 턴 진행 · 지연 판정은 그대로 이 청크를 따른다.
-          if (!cloneTts && !nativeSpeech.muted()) {
+          const rms = nativeVoice ? Math.sqrt(normalized.out.reduce((sum, v) => sum + v * v, 0) / samples.length) : 0;
+          if (!cloneTts && (!nativeVoice || nativeSpeech.plays(rms, buffer.duration))) {
             buffer.copyToChannel(normalized.out, 0);
             const source = outputContext.createBufferSource();
             source.buffer = buffer;
@@ -2497,7 +2498,6 @@ export default function GeminiVoiceSession({
             nextPlayTime = startAt + buffer.duration;
             if (nativeVoice) {
               lastNativeAudioAt = performance.now();
-              const rms = Math.sqrt(normalized.out.reduce((sum, v) => sum + v * v, 0) / samples.length);
               nativePauses = [...nativePauses.filter((c) => c.end > outputContext!.currentTime - 1), { at: startAt, end: nextPlayTime, rms }];
             }
             scheduledSources.add(source);
