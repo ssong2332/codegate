@@ -110,7 +110,7 @@ test("[R3b 불변] 인물 없음 · 봇 없는 통화 · 표식 없는 봇 = 방
 test("[R3b 배선] 발급 지점 — 레그 > 0 갈래에서 이 통화 인물로만 표식을 싣는다(종전 j7cr 호출 줄 그대로)", () => {
   const src = read("realtime/index.ts");
   assert.ok(src.includes("buildLegCallbackOpeningContext(legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "종전 호출");
-  assert.ok(src.includes("characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "인물 표식 호출");
+  assert.ok(src.includes("characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex, native)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin, native)"), "인물 표식 호출");
   assert.ok(src.indexOf("characterCalledFirstOpening(sessionCharacterAt") < src.indexOf("} else if (isEscalatedVoiceCall("), "레그 > 0 갈래 안");
 });
 
@@ -174,7 +174,8 @@ test("[R11 운영] 봇 통화 조립 — 되풀이된 금지 예문 인용 0 · 
 });
 
 test("[2026-12-23 화 대사] 거절에 화내는 인물만 3개 · 장난 · 방문 · 끊기 · 인사 · 단계 언급 0 · 세션마다 고르고 재연결은 같은 값", () => {
-  for (const bot of SCAMMER_BOTS) {
+  // 새 목소리 전용 봇(`calls` 없음)은 정해 둔 대사 없이 모델이 화낸다.
+  for (const bot of SCAMMER_BOTS.filter((b) => Object.keys(b.calls).length > 0)) {
     const armed = findScammerCharacter(bot.characterId)!.behavior.refusalAnger.kind === "armed";
     assert.equal((bot.angerLines?.length ?? 0) > 0, armed, bot.characterId);
     for (const line of bot.angerLines ?? []) {

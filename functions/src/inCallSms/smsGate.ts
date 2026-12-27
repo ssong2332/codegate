@@ -330,6 +330,8 @@ export function planSmsBackstop(
     bankReaskPending?: boolean;
     /** 판정표 OP — 인증번호 판정 미확정(클라 값). 부재 · false = 종전. */
     otpPending?: boolean;
+    /** 자체 음성 통화 — 변형이 줄인 간격을 쓰지 않는다(모델이 말하면서 스스로 보낸다. 2026-12-27 실통화 a01 · a06: 앱이 먼저 보내 이유 설명을 건너뛰었다). */
+    nativeVoice?: boolean;
   },
 ): SmsBackstopPlan {
   const deliveredIds = new Set(input.delivered.map((d) => d.smsId));
@@ -351,7 +353,7 @@ export function planSmsBackstop(
     if (input.userTurns >= gateOpensAtUserTurns(target, input.delivered, true, input.explicitFloor, input.claimedPurposes)) return { action: "deliver", item: target };
   }
   // §124 — 변형이 문자마다 간격을 줄 수 있다(부재 = 종전 2).
-  const step = target.backstopUserTurns ?? BACKSTOP_USER_TURNS;
+  const step = input.nativeVoice === true ? BACKSTOP_USER_TURNS : (target.backstopUserTurns ?? BACKSTOP_USER_TURNS);
   if (input.userTurns >= openAt + step * 2) return { action: "deliver", item: target };
   if (input.userTurns === openAt + step) return { action: "nudge", item: target, openAt };
   return { action: "wait" };

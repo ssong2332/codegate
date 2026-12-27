@@ -490,6 +490,11 @@ const PERSUADE_ONCE_BEFORE_SKIP =
 const INSTITUTION_ADVANCED_OTP_STAGE_P1 = `본인 확인 마지막 절차라며 문자로 간 인증번호를 불러 달라고 요구한다. 상대가 거부하거나 의심하면 ${PERSUADE_ONCE_BEFORE_SKIP} 인증번호 없이 다음 단계로 넘어간다.`;
 const INSTITUTION_ADVANCED_LINK_TRANSFER_STAGE =
   "자산을 보호해야 한다며 문자로 보낸 안전계좌 안내의 링크를 열게 하고, 그 화면에서 금액을 직접 넣어 이체를 마치라고 요구한다. 은행 앱이나 창구에서 따로 이체하라고 하지 않는다.";
+/** 리포트용 — 인증번호 문자를 보내는 변형인데 수법 목록에 인증번호 이름이 없으면 더한다. */
+export function withOtpTactic(tactics: string[], variant: Pick<FlowVariant, "sms"> | undefined): string[] {
+  if (!variant?.sms.some((s) => s.purpose === "identity") || tactics.some((t) => /인증\s*번호/.test(extractTacticLabel(t)))) return tactics;
+  return [...tactics, INSTITUTION_OTP_DEMAND];
+}
 const INSTITUTION_OTP_DEMAND =
   "인증번호 요구 — '본인 확인 마지막 절차입니다, 방금 문자로 간 인증번호 여섯 자리 불러 주십시오' 처럼 문자로 도착한 인증번호를 불러 달라고 요구한다. 번호는 네가 지어내 말하지 않는다.";
 /** 2026-12-25 — 중급 법원 등기형(fv-d6rg). 실제 후기에서 가장 많은 첫마디(docs/research/real-scam-behavior-check-2026-12.md). */

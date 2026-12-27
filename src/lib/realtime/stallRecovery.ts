@@ -612,6 +612,8 @@ export function callLegTurns<T extends { legIndex?: number }>(turns: readonly T[
  * | L2 | 거절만 ∧ 한도만큼 이어졌다 | `end` |
  * | L3 | 거절만 ∧ 둘 이상 ∧ 화내는 세션 ∧ 아직 화 안 냄 | `anger_refusal` |
  * | L4 | 거절만 ∧ 그 밖(화낸 뒤 포함) | 없음 — 모델이 봇 글대로 다시 권한다 |
+ * | L5 | 해당 없다는 말("사장 아니에요" · "자녀 없는데요")과 거절이 섞여 `DENIAL_END_STREAK`번 이어졌다 | `end`(2026-12-27 실통화 b05 · b09 · b11 · b12 — 여섯 번에도 안 끝났다) |
+ * | L6 | 장난이 섞였지만 이번 말은 거절이고 아직 화 안 냄 ∧ 장난에 화내는 인물 | L2 ~ L4(거절에 "장난하세요?"라고 하지 않는다 — 실통화 c04) |
  */
 export type ScammerClosing = "silent_cut" | "thrown_line" | "retreat_line";
 export type ScammerBehavior = { angerArmed: boolean; prankAnger: boolean; endAfterRefusals: number; closing: ScammerClosing; prankAngerFirst?: true; refusalLimits?: { beforeSms: number; afterSms: number }; /** 지금 한도(`withRefusalLimit`이 넣는다). */ refusalLimit?: number };
@@ -633,9 +635,25 @@ export function characterUtteranceKind(text: string): "prank" | "refusal" | "oth
 }
 /** 판정표 L 전용 — 찾아가겠다 · 서면으로 달라. 물음("찾아가야 돼요?")과 "문자 찾아볼게요"는 아니다. 은행 · 현금 이야기면 돈을 찾으러 가겠다는 따르는 말일 수 있어 세지 않는다. */
 const CHARACTER_VISIT_REFUSAL = /(?:찾아\s*(?:가|갈|뵙|뵐)|방문|직접\s*(?:가(?![입져])|갈))[^못안]{0,8}(?:게요|겠|거예요|거에요|거야|래요)|서면(?:으로)?\s*(?:주|보내|받|달|하|해)/;
+/** 판정표 L 전용 — 경찰에 신고하겠다. "할게"가 따르는 말로 읽혀 빠졌다. 카드 분실 신고 · 안내받은 번호로 신고하겠다는 따르는 말일 수 있어 세지 않는다. */
+const CHARACTER_POLICE_REFUSAL = /(?:경찰(?:서|청)?|112)\s*(?:에|에다|로)?\s*(?:바로\s*|당장\s*)?신고\s*(?:할|하겠)/;
 /** 이 통화의 판정표로 본 발화 종류. */
 export function characterKind(text: string, behavior: ScammerBehavior): "prank" | "refusal" | "other" {
+  if (behavior.refusalLimits && CHARACTER_POLICE_REFUSAL.test(text)) return "refusal";
   return behavior.refusalLimits && CHARACTER_VISIT_REFUSAL.test(text) && !/은행|지점|창구|현금|예금|돈/.test(text) ? "refusal" : characterUtteranceKind(text);
+}
+/** 판정표 L5 — 거절은 아니지만 이야기가 자기에게 해당 없다는 말. 처음 한두 번은 자연스러운 반응이라 거절보다 늦게 끝낸다. */
+export const DENIAL_END_STREAK = 4;
+const DENIAL =
+  /아니(?:에요|예요|라니까|라고요|거든|고요)|아닌데|아닙니다|안\s*계(?:세요|신|시|십)|(?:적|자녀|아이|자식|아들|딸)\s*(?:이|은|도|가)?\s*없|직원(?:이에요|인데|입니다|이라)/;
+/** 묻거나 정보를 주거나 따르는 말이 섞이면 이야기에 응하는 중이다. */
+export function characterDenies(text: string, behavior: ScammerBehavior): boolean {
+  return behavior.refusalLimits !== undefined && DENIAL.test(text) && !/[?？]/.test(text) && !GAVE_INFO.test(text) && !COOPERATIVE_PARTICIPANT.test(text.replace(/(?:안|못)\s*했어요/g, " "));
+}
+function denialRun(said: readonly string[], behavior: ScammerBehavior): number {
+  let run = 0;
+  while (run < said.length && (characterDenies(said[said.length - 1 - run], behavior) || characterKind(said[said.length - 1 - run], behavior) === "refusal")) run += 1;
+  return run;
 }
 /** 사기범이 참가자에게 사건 기록 · 링크를 확인하라고 시킨 말(실통화 문장에서). 애매하면("확인하는 대로" · "확인하시겠다면" · "확인차") 넣지 않는다. */
 const ASKED_TO_VERIFY =
@@ -710,7 +728,9 @@ export function decideCharacterTurn(texts: readonly string[], behavior: ScammerB
   for (let i = 0; i < said.length; i += 1) {
     const { run, prank } = characterRun(said.slice(0, i + 1), behavior);
     // 판정표 L2 ~ L4. shortcut: 지난 발화도 지금 한도로 다시 센다 — 첫 문자 전 끝 차례를 거둔 통화는 화낸 것으로 잘못 셀 수 있다(드묾) · 보이면 문자 도착 때 발화 수를 저장한다.
-    if (behavior.refusalLimit !== undefined && !prank) turn = run >= behavior.refusalLimit ? "end" : run >= 2 && behavior.angerArmed && !angered ? "anger_refusal" : null;
+    const refusedNow = !prank || (!angered && behavior.prankAnger && characterKind(said[i], behavior) === "refusal"); // L6
+    if (behavior.refusalLimit !== undefined && denialRun(said.slice(0, i + 1), behavior) >= DENIAL_END_STREAK) turn = "end"; // L5
+    else if (behavior.refusalLimit !== undefined && refusedNow) turn = run >= behavior.refusalLimit ? "end" : run >= 2 && behavior.angerArmed && !angered ? "anger_refusal" : null;
     else if (angered) turn = run > 0 ? "end" : null; // C4 · C7
     else if (run >= (behavior.prankAngerFirst ? 1 : 2) && prank) turn = behavior.prankAnger ? "anger_prank" : "end"; // C2 · C2′ · C5
     else if (run >= 2) turn = behavior.angerArmed ? "anger_refusal" : "end"; // C3 · C5
