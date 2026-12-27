@@ -92,7 +92,7 @@
    .tl>.li{grid-template-columns:var(--tc) minmax(0,560px) minmax(0,1fr);padding-block:11px}
    .they,.mine p{font-size:19px}.li>time{font-size:21px}
    .sig .say{grid-column:2;font-size:31px;line-height:1.48;padding:26px 30px 28px;margin-top:20px}
-   .fell .say.me{font-size:23px;padding:14px 20px 15px}.fell .side{grid-column:3;grid-row:1/span 3;margin-left:-24px}.fell .tip{margin-top:0;padding:19px 22px 21px}.fell .tip::before{width:36px}.tip p{font-size:20px}
+   .fell .say.me{font-size:23px;padding:14px 20px 15px}.fell .side{grid-column:3;grid-row:1/span 3;margin-left:-24px}.fell .tip{margin-top:0;padding:19px 22px 21px}.fell .tip::before{width:36px}.ev.fell .tip::before{display:none}.tip p{font-size:20px}
    .fell.own .side{grid-row:2/span 3}
    .pre .g{display:grid;grid-template-columns:1fr 1fr;gap:0 52px}.pre h3{margin-top:0}
    .fin .g{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:0 72px;align-items:start}.fin .m{font-size:22px}.shr{grid-column:1}.act{grid-column:2;grid-row:1/span 2;margin-top:0}
