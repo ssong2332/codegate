@@ -25,7 +25,7 @@
       // "@silent" 차례 = 전사만 오고 모델이 대답을 시작하지 않는다(2026-12-26 금 실통화 298초)
       if (turn[0] === "@silent") { M.i++; M.sent.push(["SILENT", performance.now(), ""]); return; }
       // "@wait" 차례는 앱이 화면을 마쳤다고 알린 뒤에만 간다(진짜 봇처럼)
-      if (turn[0] === "@wait" && !M.sent.some((s) => s[1] > (M.stepAt ?? 0) && /앱 확인: 상대가 방금 문자 링크/.test(s[2]))) return void (await this.say([["네, 화면에서 마저 진행해 주십시오."]]));
+      if (turn[0] === "@wait" && !M.sent.some((s) => s[0] !== "TOOLRES" && s[1] > (M.stepAt ?? 0) && /앱 확인: 상대가 방금 문자 링크|허용을 마쳤다/.test(s[2]))) return void (await this.say([["네, 화면에서 마저 진행해 주십시오."]]));
       M.stepAt = performance.now(); M.i++; await this.say(turn[0] === "@wait" ? turn.slice(1) : turn);
     }
     // turn = [[글] | [글, 도구 이름, 인자]] — 글 1초 7글자, 도구는 그 글을 시작할 때 부르고 기다리지 않는다

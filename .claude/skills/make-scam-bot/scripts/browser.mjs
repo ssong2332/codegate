@@ -23,4 +23,4 @@ await b.route(/\/createRealtimeCall$/, async (route) => {
 });
 const h = readFileSync(new URL("harness.js", import.meta.url), "utf8");
 await b.addInitScript(`addEventListener("DOMContentLoaded",()=>{ if (location.port==="3000" && window.top===window) { ${h} } })`);
-console.log("ready"); await new Promise(() => {});
+console.log("ready"); b.on("close", () => { console.log("closed", new Date().toLocaleTimeString()); process.exit(1); }); await new Promise(() => {});

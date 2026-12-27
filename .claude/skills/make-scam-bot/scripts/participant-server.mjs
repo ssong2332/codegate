@@ -59,7 +59,7 @@ export function demandOf(text, hasSms, done) {
   const want = [];
   if (/이체|송금|입금/.test(text)) want.push("transfer");
   if (/설치|앱.{0,6}(깔|받)/.test(text)) want.push("install_app");
-  if (/링크|문자|화면|사이트|열람|간편\s*인증/.test(text) || (hasSms && /(본인|업체)\s*확인/.test(text))) want.push(done.includes("open_sms_link") ? "submit_identity" : "open_sms_link");
+  if (/링크|문자|화면|사이트|열람|간편\s*인증/.test(text) || (hasSms && /구매|결제|등록|신청|공문|상품권|출금|보내/.test(text)) || (hasSms && /(본인|업체)\s*확인/.test(text))) want.push(done.includes("open_sms_link") ? "submit_identity" : "open_sms_link");
   return want.find((a) => !done.includes(a)) ?? "none";
 }
 
