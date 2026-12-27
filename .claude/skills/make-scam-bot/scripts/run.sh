@@ -1,5 +1,5 @@
 # 한 판 시작: TITLE="기관 사칭" [PRE="window.__balance=15000000"] bash run.sh <판 이름> <ROUTE> <LEVEL> <mock 대본 이름|real> [참가자 추가 인자…]
-N=$1; R=$2; L=$3; K=$4; shift 4; mkdir -p runs/$N
+N=$1; R=$2; L=$3; K=$4; shift 4; mkdir -p runs/$N; echo "${LEG:-0}" > leg.txt # LEG=1 = 둘째 통화부터
 P=$(netstat -ano | grep -E "127.0.0.1:47123 .*LISTENING" | awk '{print $5}' | head -1); [ -n "$P" ] && taskkill //PID $P //T //F > /dev/null 2>&1
 if [ "$K" = real ]; then A=(--secret "${SECRET:-C:/Projects/codegate/functions/.secret.local}" --key-var CLAUDE_API_KEY); T=none; else A=(--fake $K.json); T=$K.js; fi
 (node participant-server.mjs --out runs/$N "${A[@]}" --goal comply --age 42 --personality "느긋한 편" --speech "편한 존댓말, 짧게" "$@" > runs/$N/server.log 2>&1 &)
