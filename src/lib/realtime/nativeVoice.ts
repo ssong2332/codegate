@@ -8,11 +8,11 @@ export const NATIVE_VOICE_LEAD_SEC = 0.5;
 
 /** 막은 대답을 한 번 다시 말하게 하는 차례(`turnComplete: true`). */
 export const NATIVE_RETRY_TEXT =
-  "(방금 네 말은 중간에서 끊겨 상대에게 전해지지 않았다. 들린 데까지는 되풀이하지 말고 남은 말을 사람이 통화에서 하는 한국어로만 짧게 말하라. 안내받지 않은 은행 · 회사 이름, 도구 이름, 기호 표기는 입에 올리지 마라.)";
+  "(방금 네 말은 중간에서 끊겨 상대에게 전해지지 않았다. 들린 데까지는 되풀이하지 말고 남은 말을 사람이 통화에서 하는 한국어로만 짧게 말하라. 도구를 쓸 차례였으면 글로 적지 말고 실제로 불러라. 안내받지 않은 은행 · 회사 이름, 도구 이름, 기호 표기는 입에 올리지 마라.)";
 
 /** 막은 대답이 한 마디도 들리지 않았을 때 — "남은 말"을 시키면 막힌 거짓말을 마저 한다(2026-12-26 실통화: "(서버가 이체 완료를" → "확인했습니다"). */
 export const NATIVE_RESTART_TEXT =
-  "(방금 네 말은 상대에게 한 마디도 들리지 않았다. 그 말은 버리고, 상대의 마지막 말에 처음부터 짧게 대답하라. 앱이 알려 주지 않은 일을 확인됐다고 하지 마라. 괄호 글, 도구 이름, 기호, 안내받지 않은 은행 · 회사 이름은 입에 올리지 마라.)";
+  "(방금 네 말은 상대에게 한 마디도 들리지 않았다. 그 말은 버리고, 상대의 마지막 말에 처음부터 짧게 대답하라. 도구를 쓸 차례였으면 글로 적지 말고 실제로 불러라. 앱이 알려 주지 않은 일을 확인됐다고 하지 마라. 괄호 글, 도구 이름, 기호, 안내받지 않은 은행 · 회사 이름은 입에 올리지 마라.)";
 
 /** 반복 차단 `identity`의 새 음성용 문장(설계 6-1) — 종전 문장의 "불이익 암시"가 새 지시문의 "거절에 경고를 붙이지 않는다"와 부딪힌다. */
 export const NATIVE_IDENTITY_TEXT = "(같은 인적사항을 두 번 물었다. 이번에는 묻지 말고, 상대 말에 답한 뒤 흐름의 다음 단계로 간다.)";
@@ -122,6 +122,10 @@ export function createNativeSpeech() {
       if (retry) retried.add(reason);
       return { ...harvest(nowSec, buffer), retry };
     },
+    /** 이 대답의 남은 조각만 버린다 — 예약된 소리와 글은 그대로 둔다(글로 적은 끊기 앞의 끝말). */
+    dropRest() {
+      muted = true;
+    },
     /** 턴 끝 · 끼어들기. 막히지 않고 끝난 대답이 있으면 다시 말하기 기록을 비운다. */
     end() {
       if (open && !muted) retried.clear();
@@ -129,6 +133,14 @@ export function createNativeSpeech() {
       close();
     },
   };
+}
+
+/**
+ * 끝말 뒤에 목표 달성 끊기를 도구로 부르지 않고 글로 적었다(실통화 f03 "`end_call(reason="goal")`" · h01 "__call__:end_call{reason:goal}") — 끊기를 부른 것으로 받는다.
+ * h01은 이 글을 막으면서 끊기까지 버려 핀 번호를 받은 뒤 8분을 되풀이했다. 앞에 한 말이 없으면 끝말이 없으므로 종전처럼 막는다. 포기 끊기는 앱 판정표가 따로 있어 받지 않는다.
+ */
+export function writtenGoalHangup(before: string, reply: string): boolean {
+  return /[가-힣]/.test(before) && /end_call[^가-힣]*\bgoal\b/i.test(reply);
 }
 
 const letters = (text: string) => text.replace(/[^가-힣ㄱ-ㆎA-Za-z0-9]/g, "");
