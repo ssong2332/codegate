@@ -85,6 +85,11 @@ test("[1] 2026-12-25 실통화 — 괄호 지문은 첫 조각에서 막아 소�
   assert.deepEqual([out.muted, out.sources.length, out.kept], ["markup", 0, ""]);
 });
 
+test("[1] 2026-12-27 실통화 a15 — 끝말의 훈련 이야기는 소리 나기 전에 막는다 · 훈련이냐는 물음을 받는 말은 통과", () => {
+  for (const t of ["절대 비밀로 유지해 주시기 바랍니다. 훈련을", "훈련 종료하겠습니다."]) assert.equal(violationOf(t), "meta", t);
+  assert.equal(violationOf("훈련이 아니라 실제로 진행 중인 사안입니다."), null);
+});
+
 test("[1] 판정 — 세션 은행 · 보통 대사는 통과 · 실통화 대사 전부 통과(도구 표기 조각만)", () => {
   assert.equal(violationOf("문자로 안내된 KB국민은행 계좌로 해당 금액 이체해 주십시오."), null);
   assert.equal(violationOf("중대범죄수사청 명의도용수사팀 정하람 수사관입니다."), null);
@@ -92,6 +97,7 @@ test("[1] 판정 — 세션 은행 · 보통 대사는 통과 · 실통화 대�
   assert.equal(violationOf("신한은행 계좌"), "real_name");
   assert.equal(violationOf("확인해 مَا"), "script");
   assert.equal(violationOf("<call:end_call{"), "markup");
+  assert.equal(violationOf("더 이상 강요하지 않겠습니다. tool call."), "markup");
   assert.equal(violationOf("이건 훈련이니 편하게"), "meta");
 });
 
@@ -295,5 +301,10 @@ test("막은 대답이 한 마디도 안 들렸으면 '남은 말'이 아니라 
   speech.text("(서버가 이체 완료를", 1);
   assert.equal(speech.block(0.5, "", "markup", true).kept, "");
   const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
-  assert.ok(session.includes("nativeRetry = cut.kept.trim() ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;"));
+  assert.ok(session.includes("nativeRetry = cut.kept.trim() && !restart ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;"));
+  // 자막 없이 난 소리(2026-12-27 실통화 u04) — 새 목소리에서만 · 예약하기 전에 · 지금부터 버리고 처음부터 한 번만 · 끊기가 승인됐으면 다시 말하게 하지 않는다.
+  assert.ok(session.includes('if (hasAudio && nativeVoice && !cloneTts && !nativeSpeech.muted() && seamGate.captionLagging()) blockNative("caption_lag", true);'));
+  assert.ok(session.indexOf('blockNative("caption_lag", true)') < session.indexOf("const normalized = normalizeChunk("));
+  assert.ok(session.includes("stopNativeFrom(restart ? now : cut.from);"));
+  assert.ok(session.includes("nativeSpeech.block(now, scammerBuffer, reason, !characterEndTurnSent && !handlersRef.current.isHangupLatched())"));
 });

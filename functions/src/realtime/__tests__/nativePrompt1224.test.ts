@@ -10,15 +10,17 @@ import { buildLiveScreenStatusInstruction, notYetSentSmsLabels, screenKindOf } f
 import { PRANK_RETALIATION_TEXT, REFUSAL_ANGER_TEXT } from "../../roleplay/promptAssembly";
 import { NATIVE_CALLS } from "../../scenarios/native";
 import { SC_K7P2_NATIVE } from "../../scenarios/characters/sc-k7p2.native";
+import { SC_B5J8_BOT } from "../../scenarios/characters/sc-b5j8.bot";
 import { CASE_RECORD_NAMES } from "../../scenarios/fictionalNames";
 import { findFlowVariant } from "../../scenarios/flowVariants";
 import { SCENARIO_PROMPTS } from "../../scenarios";
+import { sessionCharacterAt } from "../../scenarios/scammerCharacters";
 import { IN_CALL_SMS } from "../../scenarios/inCallSms";
 import * as guidance from "../../scammerHangup/guidance";
 import type { RealtimeCallInput } from "../types";
 
 // 셋째 칸에 아래 비교 행의 변형까지 넣는다 — 켜졌는데 전용 지시문이 없는 통화가 같은 바이트인지 본다.
-const ON = "ko-kr-csagent-8;ko-kr-techagent-7;fv-h3vn,fv-b6tz,fv-v2mk,fv-aqx2,fv-uk7m";
+const ON = "ko-kr-csagent-8;ko-kr-techagent-7;fv-h3vn,fv-v2mk,fv-aqx2,fv-uk7m";
 const AQX2 = { sessionId: "sess", scenarioId: "tax-refund-scam", flowVariantId: "fv-aqx2", voiceId: "", difficultyLevel: "intermediate", channel: undefined, hangupRelay: undefined } as const;
 const H3VN = { sessionId: "sess", scenarioId: "prosecution-cooperation-call", flowVariantId: "fv-h3vn", voiceId: "", difficultyLevel: "advanced", channel: undefined, hangupRelay: undefined, character: { characterId: "sc-k7p2", angerArmed: true } } as const;
 
@@ -66,6 +68,34 @@ test("[NP1 배선] 스위치 켬 ∧ sc-k7p2 통화만 새 지시문 — 꺼짐 
   ] as const) {
     const [a, b] = [await issue(ON, input), await issue(undefined, input)];
     assert.deepEqual([a.prompt, a.tools], [b.prompt, b.tools], tag);
+  }
+});
+
+test("[NP7 배선 · 보관 담당 백지안] 켠 두 통화만 새 지시문 — 꺼지면 인물이 저장돼 있어도 같은 바이트", async () => {
+  const on = (id: string) => `ko-kr-csagent-8;ko-kr-techagent-7;${id}`;
+  // 인물은 발급 함수(`createRealtimeCall`)와 같은 자리에서 고른다 — 저장된 인물이 있어도 꺼진 통화에서는 undefined.
+  const input = (flowVariantId: string, saved: boolean, nativeVoice = false) => {
+    const scenarioId = findFlowVariant(flowVariantId)!.scenarioId;
+    const character = saved ? sessionCharacterAt({ scenarioId, flowVariantId, characterIds: ["sc-k7p2", "sc-b5j8"] }, 1, nativeVoice) : undefined;
+    return {
+      sessionId: "sess", scenarioId, flowVariantId, voiceId: "", difficultyLevel: "advanced", channel: undefined, hangupRelay: undefined,
+      callLeg: { legIndex: 1, voiceSlot: 1 }, ...(character ? { character: { characterId: character.characterId, angerArmed: false } } : {}),
+    } as unknown as RealtimeCallInput;
+  };
+  for (const id of ["fv-q7cn", "fv-g2ld"]) {
+    const call = SC_B5J8_BOT.native![`${id}#1`]!;
+    const [legacy, off, native] = [await issue(undefined, input(id, false)), await issue(undefined, input(id, true)), await issue(on(id), input(id, true, true))];
+    assert.deepEqual([off.prompt, off.tools], [legacy.prompt, legacy.tools], `${id} 꺼짐`);
+    assert.ok(legacy.prompt.includes("같은 수사팀"), `${id} 꺼진 통화의 소속은 종전`);
+    assert.ok(native.prompt.startsWith(call.instruction) && native.prompt.endsWith(SCENARIO_PROMPTS["institutional-impersonation"].guardrailPreamble), id);
+    assert.ok(!/수사팀|\n\[화를 내도 되는 경우\]\n|undefined|\$\{/.test(native.prompt), id);
+    assert.ok(native.tools.includes(`transfer = ${call.transferSms}`), id);
+    assert.deepEqual(native.creds.scammerBehavior, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line", refusalLimits: { beforeSms: 3, afterSms: 3 } });
+  }
+  // 자산 보호 · 대출도 꺼지면 저장된 인물이 있어도 종전 바이트다.
+  for (const id of ["fv-k9ra", "fv-t8ga", "fv-r4hc"]) {
+    const [a, b] = [await issue(undefined, input(id, true)), await issue(undefined, input(id, false))];
+    assert.deepEqual([a.prompt, a.tools], [b.prompt, b.tools], id);
   }
 });
 

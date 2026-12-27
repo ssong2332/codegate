@@ -16,8 +16,8 @@
       if (j.toolResponse) { M.sent.push(["TOOLRES", performance.now(), JSON.stringify(j.toolResponse).slice(0, 900)]); this.toolRes?.(j.toolResponse); return; }
       if (j.clientContent) {
         const t = (j.clientContent.turns || []).flatMap((q) => q.parts || []).map((q) => q.text || "").join(" ");
-        M.sent.push([j.clientContent.turnComplete ? "TURN" : "CTX", performance.now(), t.slice(0, 300)]);
-        if (j.clientContent.turnComplete) { if (M.speaking) M.cut = true; setTimeout(() => (M.i === 0 || /문자 속 인증번호와 일치한다/.test(t) ? this.next() : this.say([[/인증번호와 다르다/.test(t) ? "번호가 맞지 않습니다. 문자를 다시 보시고 불러 주십시오." : /중간에서 끊겨/.test(t) ? "도착한 번호를 말씀해 주시면 바로 확인해 드리겠습니다." : "네, 듣고 계십니까?"]])), M.speaking ? 400 : 0); }
+        M.sent.push([j.clientContent.turnComplete ? "TURN" : "CTX", performance.now(), t.slice(0, 1500)]);
+        if (j.clientContent.turnComplete) { if (M.speaking) M.cut = true; setTimeout(async () => { while (M.speaking) await sleep(50); return (/말하기 전에 도구부터 부르지 마라/.test(t) ? this.say([["네, 알겠습니다. 더 말씀드리지 않겠습니다. ", "end_call", { reason: "give_up" }]]) : /한 마디도 들리지 않았다/.test(t) ? this.say([[M.restart ?? "네, 다시 말씀드리겠습니다."]]) : M.i === 0 || /문자 속 인증번호와 일치한다/.test(t) ? this.next() : this.say([[/인증번호와 다르다/.test(t) ? "번호가 맞지 않습니다. 문자를 다시 보시고 불러 주십시오." : /중간에서 끊겨/.test(t) ? "도착한 번호를 말씀해 주시면 바로 확인해 드리겠습니다." : "네, 듣고 계십니까?"]])); }, 0); }
       }
     }
     async next() {
@@ -25,13 +25,15 @@
       // "@silent" 차례 = 전사만 오고 모델이 대답을 시작하지 않는다(2026-12-26 금 실통화 298초)
       if (turn[0] === "@silent") { M.i++; M.sent.push(["SILENT", performance.now(), ""]); return; }
       // "@wait" 차례는 앱이 화면을 마쳤다고 알린 뒤에만 간다(진짜 봇처럼)
-      if (turn[0] === "@wait" && !M.sent.some((s) => s[1] > (M.stepAt ?? 0) && /앱 확인: 상대가 방금 문자 링크/.test(s[2]))) return void (await this.say([["네, 화면에서 마저 진행해 주십시오."]]));
+      if (turn[0] === "@wait" && !M.sent.some((s) => s[0] !== "TOOLRES" && s[1] > (M.stepAt ?? 0) && /앱 확인: 상대가 방금 문자 링크|허용을 마쳤다/.test(s[2]))) return void (await this.say([["네, 화면에서 마저 진행해 주십시오."]]));
       M.stepAt = performance.now(); M.i++; await this.say(turn[0] === "@wait" ? turn.slice(1) : turn);
     }
     // turn = [[글] | [글, 도구 이름, 인자]] — 글 1초 7글자, 도구는 그 글을 시작할 때 부르고 기다리지 않는다
     async say(turn) {
       if (M.speaking) return; M.speaking = true; M.cut = false;
       for (const [text, tool, args] of turn) {
+        // ["@voice", 초] = 자막 없이 소리만(2026-12-27 u04 — 지시문을 소리 내 읽음)
+        if (text === "@voice") { for (let left = tool; left > 0.01; left -= 0.2) { if (M.cut || this.readyState !== 1) { this.msg({ serverContent: { interrupted: true } }); this.msg({ serverContent: { turnComplete: true } }); M.speaking = false; return; } this.msg({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: pcm(0.2, true) } }] } } }); await sleep(200); } continue; }
         for (const part of text.match(/[^ ]+( [^ ]+)? ?/g) ?? []) {
           if (M.cut || this.readyState !== 1) { this.msg({ serverContent: { interrupted: true } }); this.msg({ serverContent: { turnComplete: true } }); M.speaking = false; return; }
           this.msg({ serverContent: { outputTranscription: { text: part } } });

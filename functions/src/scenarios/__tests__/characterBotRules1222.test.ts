@@ -13,6 +13,8 @@ import { LANDING_FORM_SUBMITTED_INSTRUCTION, LANDING_SUBMITTED_INSTRUCTION } fro
 import { buildLegCallbackOpeningContext, planLegStart, type RelayState } from "../../callLegs/legPlan";
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, "../../../src", rel), "utf8").replace(/\r\n/g, "\n");
+/** 봇 문서를 쓰는 봇(자체 음성 전용 봇 = `calls`가 비어 문서가 없다). */
+const DOC_BOTS = SCAMMER_BOTS.filter((b) => Object.keys(b.calls).length > 0);
 const bot = (id: string) => SCAMMER_BOTS.find((b) => b.characterId === id)!;
 /** 봇 통화 조립(Live 토큰과 같은 옵션 꼴). */
 const assembled = (variantId: string, legIndex: number, characterId: string) => {
@@ -36,7 +38,7 @@ const BOT_CALLS = [
 ] as const;
 
 test("[R2 운영 판1] 화내는 차례 전 핀잔 · 위협 금지 — 세 봇 문서 · 봇 통화 조립에 규칙 1회 · 판1 실제 핀잔 문구를 금지 예로 · 역검증(규칙 줄 뺀 사본은 실패)", () => {
-  for (const b of SCAMMER_BOTS) assert.equal(b.instruction.split("그 지시가 오기 전에는").length - 1, 1, `${b.characterId}: 규칙 1회`);
+  for (const b of DOC_BOTS) assert.equal(b.instruction.split("그 지시가 오기 전에는").length - 1, 1, `${b.characterId}: 규칙 1회`);
   for (const [variantId, legIndex, characterId] of BOT_CALLS) {
     const prompt = assembled(variantId, legIndex, characterId);
     assert.match(prompt, PRE_ANGER_RULE, `${variantId} 레그 ${legIndex}`);
@@ -108,13 +110,13 @@ test("[R3b 불변] 인물 없음 · 봇 없는 통화 · 표식 없는 봇 = 방
 test("[R3b 배선] 발급 지점 — 레그 > 0 갈래에서 이 통화 인물로만 표식을 싣는다(종전 j7cr 호출 줄 그대로)", () => {
   const src = read("realtime/index.ts");
   assert.ok(src.includes("buildLegCallbackOpeningContext(legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "종전 호출");
-  assert.ok(src.includes("characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin)"), "인물 표식 호출");
+  assert.ok(src.includes("characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex, native)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin, native)"), "인물 표식 호출");
   assert.ok(src.indexOf("characterCalledFirstOpening(sessionCharacterAt") < src.indexOf("} else if (isEscalatedVoiceCall("), "레그 > 0 갈래 안");
 });
 
 // 2026-12-22 운영 브라우저 2판(main d500470f) — 끝말 순서 · 주무관 소개 반복 · 거래처 담당 화 · 수사관 첫 대사.
 test("[R4 끝말 순서] 세 봇 문서 — 말과 끊기의 순서는 앱 지시가 먼저, 지시에 순서가 없을 때만 [진행 강제]", () => {
-  for (const b of SCAMMER_BOTS) assert.ok(b.instruction.includes("말과 끊기의 순서는 그 앱 지시를 따르고, 지시에 순서가 없으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다."), b.characterId);
+  for (const b of DOC_BOTS) assert.ok(b.instruction.includes("말과 끊기의 순서는 그 앱 지시를 따르고, 지시에 순서가 없으면 [진행 강제]의 통화 끝내기 항목이 정한 대로 한다."), b.characterId);
 });
 
 test("[R5 주무관 소개 반복 · R6 거래처 담당 화] 해당 봇 조립에만 · 다른 봇에는 없음", () => {
@@ -172,7 +174,8 @@ test("[R11 운영] 봇 통화 조립 — 되풀이된 금지 예문 인용 0 · 
 });
 
 test("[2026-12-23 화 대사] 거절에 화내는 인물만 3개 · 장난 · 방문 · 끊기 · 인사 · 단계 언급 0 · 세션마다 고르고 재연결은 같은 값", () => {
-  for (const bot of SCAMMER_BOTS) {
+  // 새 목소리 전용 봇(`calls` 없음)은 정해 둔 대사 없이 모델이 화낸다.
+  for (const bot of SCAMMER_BOTS.filter((b) => Object.keys(b.calls).length > 0)) {
     const armed = findScammerCharacter(bot.characterId)!.behavior.refusalAnger.kind === "armed";
     assert.equal((bot.angerLines?.length ?? 0) > 0, armed, bot.characterId);
     for (const line of bot.angerLines ?? []) {

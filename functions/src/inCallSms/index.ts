@@ -373,6 +373,7 @@ export const deliverInCallSms = onCall<
       bankReaskPending: request.data?.bankReaskPending === true,
       // 판정표 OP1 — 인증번호 판정 전이면 백스톱 보류(`true`만 인정).
       otpPending: request.data?.otpPending === true,
+      nativeVoice: native,
     });
     // §132.9 — "보냈다" 주장이 하한 전에 나왔으면 정정 1줄을 함께 돌려준다(클라 1회 주입 · 하한은 그대로).
     if (plan.action === "wait") {

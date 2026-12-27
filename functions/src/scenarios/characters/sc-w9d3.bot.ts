@@ -1,6 +1,7 @@
 // 사기범 인물 봇 sc-w9d3 — 가짜 거래처 영업 담당(대리구매 노쇼 고급 `fv-b6tz` 통화 2 · 정의는 참가자가 직접 거는 통화 · 콜백으로 열리면 앱 표식으로 방향을 안다). 이 파일의 `instruction`이 이 봇의 시스템 지시 문서다.
 // 근거 · 조립 · 차례 강제는 sc-m4q8.bot.ts 머리 주석과 같다. 통화 단계는 변형 단계 그대로.
 import type { ScammerBot } from "./types";
+import { SC_W9D3_NOSHOW_CALLS } from "./sc-w9d3.noshow.native";
 import { PROXY_PURCHASE_NAMES } from "../fictionalNames";
 import { COMMON_RULES } from "../proxyPurchaseNoshow.prompt";
 
@@ -43,5 +44,6 @@ export const SC_W9D3_BOT: ScammerBot = {
   instruction,
   resumeLine: "네, 알겠습니다, 사장님. 그럼 이어서 진행할게요. 지금 통화 괜찮으시죠?",
   calls: { "fv-b6tz#1": (stages) => stages },
+  native: SC_W9D3_NOSHOW_CALLS, // 되돌리기 = 이 줄만 지운다
   calledFirstOpening: `${CALLED_FIRST_MARK} 이번 통화는 사장님이 걸어 온 것이 아니라 네가 사장님께 먼저 건 전화다.`,
 };

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { createCharacterPreempt } from "../characterPreempt.ts";
 import { NATIVE_IDENTITY_TEXT } from "../nativeVoice.ts";
 import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue, type ClientTurnEvent } from "../clientTurnQueue.ts";
-import { captionMissSec, createSeamGate, isSeam, secondSpeechAction, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
+import { CAPTION_LAG_SEC, captionMissSec, createSeamGate, isSeam, secondSpeechAction, twinSentence, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
 
 type Msg = {
   toolCall?: { functionCalls?: { id?: string; name?: string }[] };
@@ -158,7 +158,7 @@ test("[실통화 2026-12-26] 첫 이음매를 통과시켜도 끊기로 한 대�
   assert.equal(loan.text().trimEnd(), "이체 완료 알림 확인했습니다. 확인이 끝나는 대로 대출도 정상 정리될 겁니다. 이 모든 과정은 철저히 비밀로 유지하셔야 합니다.");
 });
 
-test("[줄바꿈] 문자가 가지 않은 응답 뒤면 줄바꿈 뒤 둘째 말도 자른다(2026-12-25 환급 실통화) · 도착 뒤에는 그 말이 유일한 안내일 수 있어 둔다(t2 74초)", () => {
+test("[줄바꿈] 문자가 가지 않은 응답 뒤면 줄바꿈 뒤 둘째 말도 자른다(2026-12-25 환급 실통화)", () => {
   const say = (status: string, ...rest: Msg[]) => {
     const h = harness();
     h.handle(out("네, 김하늘 고객님"));
@@ -171,10 +171,62 @@ test("[줄바꿈] 문자가 가지 않은 응답 뒤면 줄바꿈 뒤 둘째 말
     const cut = say("too_early", ...rest);
     assert.equal(cut.text().trim(), "네, 김하늘 고객님 확인되셨고요. 링크 안내문자 보내드리겠습니다.");
     assert.equal(cut.sounds(), 1);
-    const kept = say("delivered", ...rest);
-    assert.match(kept.text(), /보내드리겠습니다\.\n\n네, 김하늘 고객님$/);
-    assert.equal(kept.sounds(), 2);
   }
+});
+
+test("[줄바꿈 · 문자 도착] 첫 말이 문자를 보낸다고 했으면 둘째 안내를 자르고(2026-12-27 실통화 r03 292초), 아직 안 했으면 그 말이 유일한 안내라 둔다(t2 74초 · s12 · s8)", () => {
+  const heard = (first: string[], second: string[]) => {
+    const h = harness();
+    h.handle(out(first[0]!));
+    h.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+    [...first.slice(1), ...second].forEach((t) => [out(t), sound()].forEach(h.handle));
+    h.handle(done);
+    assert.equal(h.ends(), 1);
+    return h.text().trim();
+  };
+  const r03 = ["그 남은 예금도 같은 사건의 자금", " 흐름에 연관되어 있어서 수사가 끝날 때까지 저희 금융감독원 보관 계좌에 함께 두셔야 합니다.", " 안전하게 이동하실 수 있도록 저희 쪽 번호로", " 안내 문자", " 보내드리겠습니다.\n\n"];
+  assert.equal(heard(r03, ["안내 ", "문자는", " 저희 보관 담당 부서 번호로 발송해 드렸고요, 문자 받으시면 그 안의 링크를 통해 500만 원을 안전한 계좌로 바로 옮겨주시면 됩니다."]), r03.join("").trim());
+  for (const [first, second] of [
+    ["링크 확인이 꺼려지신다면, 절차에 따라 본인 확인부터 진행하겠습니다. 사건 기록을 직접 조회해 보셔야 해요.", "지금 저희 쪽 번호로 사건 조회 문자를 보내드렸으니, 문자 속 링크를 통해 확인해 보십시오."],
+    ["수사가 끝날 때까지 안전한 보관 계좌로 옮기셔야 합니다.", "문자 메시지로 안내 링크 보내드릴 테니, 확인되는 금액만큼 이체해 주십시오."],
+    ["입금된 정확한 금액을 말씀해 주십시오.", "저희 쪽 번호로 보관 계좌 안내 문자 보내드리겠습니다."],
+  ] as const) assert.equal(heard(["네,", ` ${first}`], ["\n\n", second]), `네, ${first}\n\n${second}`);
+});
+
+test("[띄어 이어진 되풀이] 승인된 끊기의 끝말이 앞 문장을 똑같이 다시 시작하면 자른다(2026-12-27 실통화 q02 · 조각 그대로) — 첫머리만 같은 다른 문장은 그대로", () => {
+  const goal: SeamTool = { tool: "end_call", status: "accepted", reason: "goal" };
+  const said = [" 끝나는 대로 맡긴", " 자산은 모두", " 돌려드릴 테니", " 안심하시고요.", " 보안 유지를", " 위해 이 사실은", " 가족이나 은행", " 직원에게 말씀하지", " 마세요."];
+  const run = (chunks: string[], tool = goal) => {
+    const h = harness();
+    ["네, 맞습니다. ", "정상적으로", " 처리되었네요.", " 조사가"].forEach((c) => h.handle(out(c)));
+    h.gate.arm([tool]);
+    [...said, ...chunks].forEach((c) => [out(c), sound()].forEach(h.handle));
+    h.handle(done);
+    return h;
+  };
+  const first = `네, 맞습니다. 정상적으로 처리되었네요. 조사가${said.join("")}`;
+  const twin = run([" 보안", " 유지를 위해", " 이 사실은 가족이나", " 은행 직원에게", " 말씀하지 마세요."]);
+  assert.equal(twin.text(), first, "되풀이한 문장이 한 글자도 안 나온다");
+  assert.equal(twin.sounds(), said.length, "되풀이한 문장의 소리도 안 나온다");
+  assert.equal(twin.ends(), 1);
+  assert.deepEqual(twin.realEnds, ["turnComplete"]);
+  // 다른 문장 — 붙잡았던 글 · 소리를 순서대로 모두 내보낸다.
+  for (const other of [[" 보안", " 문제로 이 번호는", " 곧 정지됩니다."], [" 조사가 끝나는", " 대로 연락드리겠습니다."], [" 보안"]]) {
+    const h = run(other);
+    assert.equal(h.text(), first + other.join(""), other.join(""));
+    assert.equal(h.sounds(), said.length + other.length);
+    assert.equal(h.ends(), 1);
+  }
+  assert.equal(twinSentence("네. 확인됐습니다.", " 네트워크"), "new", "짧은 대답은 되풀이로 세지 않는다");
+  assert.equal(twinSentence("수사가 끝나는 대로 돌려드립니다.", " 수사가 끝나는 대로"), "wait");
+  // 끊기로 한 대답이 아니면 보지 않는다.
+  assert.ok(run([" 보안", " 유지를 위해", " 이 사실은 가족이나"], { tool: "send_prepared_sms", status: "delivered" }).text().endsWith("가족이나"));
+  // 붙잡는 동안 참가자 말은 바로 넘기고, 끼어들면 붙잡은 것을 내보낸 뒤 끝낸다.
+  const barge = harness();
+  barge.handle(out("확인됐습니다. 보안 유지를 위해 말씀하지 마세요."));
+  barge.gate.arm([goal]);
+  [out(" 보안"), hear("네"), cutIn].forEach(barge.handle);
+  assert.deepEqual(barge.handled.slice(1), [hear("네"), out(" 보안"), cutIn]);
 });
 
 test("[자름] 그 자리에서 턴 끝 1 · 진짜 턴 끝까지 글 · 소리 0 · 진짜 턴 끝은 다시 세지 않고 큐에만 알린다", () => {
@@ -367,6 +419,38 @@ test("[인물 가로채기 · 보류 큐와 함께] 자른 직후의 앱 차례�
   assert.equal(handled.at(-1)?.serverContent?.outputTranscription?.text, "지시 대답입니다.", "지시 대답이 붙잡히거나 버려졌다");
   assert.equal(preempt.busy(), false);
   assert.deepEqual(unspoken, []);
+});
+
+test("[자막 없는 긴 소리] 소리가 자막보다 5초 넘게 앞서면 걸린다(2026-12-27 실통화 u04 — 지시문을 약 20초 읽음) · 자막이 조금 늦거나 빠진 정상 대답은 안 걸린다", () => {
+  const voice = (sec: number): Msg => ({ serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.from(new Int16Array(24000 * sec).fill(3000).buffer).toString("base64") } }] } } });
+  /** 걸릴 때까지 튼 자막 없는 소리(초). */
+  const untilLag = (h: ReturnType<typeof harness>, max: number) => {
+    for (let sec = 0; sec < max; sec += 0.2) {
+      if (h.gate.captionLagging()) return sec;
+      h.handle(voice(0.2));
+    }
+    return null;
+  };
+  const u04 = harness();
+  ["그 남은 ", "예금들도 범죄"].forEach((c) => u04.handle(out(c)));
+  u04.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+  const heard = untilLag(u04, 19)!;
+  assert.ok(heard > CAPTION_LAG_SEC && heard < CAPTION_LAG_SEC + 2, `걸릴 때까지 들린 소리 ${heard}초`);
+  u04.handle(cutIn); // 앱이 보낸 새 차례가 그 대답을 끊었다
+  assert.equal(u04.gate.captionLagging(), false, "다시 하는 대답은 0부터 센다");
+  // 자막이 소리를 따라오는 긴 대답 · 자막이 3초쯤 빠진 대답(s5) · 문장 사이 쉼.
+  const normal = harness();
+  for (let i = 0; i < 20; i += 1) [out(" 수사가 끝날 때까지"), voice(1.2), voice(0)].forEach(normal.handle);
+  assert.equal(normal.gate.captionLagging(), false);
+  assert.equal(untilLag(normal, 3), null);
+  // 턴 끝을 못 본 채 다음 대답이 오면(도구 응답 뒤 · 참가자 말 뒤) 앞 대답의 소리를 얹지 않는다.
+  const stale = harness();
+  [out("네, 확인했습니다"), voice(4)].forEach(stale.handle);
+  stale.gate.arm([tooEarly]);
+  stale.handle(hear("네"));
+  stale.at(5000);
+  [out("다음 말입니다"), voice(3)].forEach(stale.handle);
+  assert.equal(stale.gate.captionLagging(), false);
 });
 
 test("[자막 누락 진단] 말소리 초 − 글자 수 ÷ 6.64 · 2초 넘으면 한 줄", () => {

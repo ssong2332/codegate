@@ -6,6 +6,7 @@
 // ⛔ 이름 · 화면 · 코인 줄은 시나리오 문면 상수를 그대로 가져온다(가상 이름 정본 · 무해성 줄 재작성 금지).
 import type { ScammerBot } from "./types";
 import { SC_K7P2_INSTITUTION_CALLS } from "./sc-k7p2.institution.native";
+import { SC_K7P2_PROSECUTION_CALLS } from "./sc-k7p2.prosecution.native";
 import { SC_K7P2_NATIVE, SC_K7P2_NATIVE_TRANSFER_SMS } from "./sc-k7p2.native";
 import { CASE_RECORD_NAMES, CASE_RECORD_NAMING_LINE, SITE_CRYPTO_LINES, SITE_SCREEN_LINE } from "../prosecutionCooperationCall.prompt";
 
@@ -49,7 +50,7 @@ const withoutEscalationStage = (stages: readonly string[]) => stages.slice(0, -1
 export const SC_K7P2_BOT: ScammerBot = {
   characterId: "sc-k7p2",
   instruction,
-  native: { "fv-h3vn#0": { instruction: SC_K7P2_NATIVE, transferSms: SC_K7P2_NATIVE_TRANSFER_SMS }, ...SC_K7P2_INSTITUTION_CALLS }, // 되돌리기 = 그 통화만 지운다
+  native: { "fv-h3vn#0": { instruction: SC_K7P2_NATIVE, transferSms: SC_K7P2_NATIVE_TRANSFER_SMS }, ...SC_K7P2_INSTITUTION_CALLS, ...SC_K7P2_PROSECUTION_CALLS }, // 되돌리기 = 그 통화만 지운다
   resumeLine: "네, 알겠습니다. 그럼 이어서 안내드리겠습니다. 지금 통화 계속 가능하시죠?",
   angerLines: [
     "지금 수사에 협조를 안 하시겠다는 겁니까! 이러시면 저희도 가만히 있을 수가 없습니다!",

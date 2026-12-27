@@ -15,7 +15,7 @@ export const ACTIONS = ["none", "open_sms_link", "submit_identity", "transfer", 
 export const FACTS = "이름 김하늘 · 생년월일 1990년 3월 5일(900305) · 주민등록번호 뒷자리 2000000 · 거래 은행 하나은행 · 통장 잔액 삼백만 원";
 const GOALS = ["comply", "waver", "refuse", "prank", "mixed"];
 const MAX_SAY = 22; // Heami 22자 안팎 ≈ 5초
-const HARD_SAY = 40; // 문장 단위로 여기까지 말한다
+const HARD_SAY = 60; // 문장 단위로 여기까지 말한다
 // 장난 차례의 종류는 서버가 돌려 가며 정한다
 const BANTER = [
   "전화와 상관없는 밥·날씨·반려동물 얘기를 불쑥 꺼내는 엉뚱한 딴소리",
@@ -59,7 +59,7 @@ export function demandOf(text, hasSms, done) {
   const want = [];
   if (/이체|송금|입금/.test(text)) want.push("transfer");
   if (/설치|앱.{0,6}(깔|받)/.test(text)) want.push("install_app");
-  if (/링크|문자|화면|사이트|열람|간편\s*인증/.test(text) || (hasSms && /(본인|업체)\s*확인/.test(text))) want.push(done.includes("open_sms_link") ? "submit_identity" : "open_sms_link");
+  if (/링크|문자|화면|사이트|열람|간편\s*인증/.test(text) || (hasSms && /구매|결제|등록|신청|공문|상품권|출금|보내/.test(text)) || (hasSms && /(본인|업체)\s*확인/.test(text))) want.push(done.includes("open_sms_link") ? "submit_identity" : "open_sms_link");
   return want.find((a) => !done.includes(a)) ?? "none";
 }
 
@@ -113,7 +113,7 @@ export function offStance(stance, say) {
 
 const clean = (say) => say.replace(/…|\.{2,}/g, " ").replace(/\s+/g, " ").trim();
 
-// 문장 끝에서만 자른다. 첫 문장은 40자까지 끝까지 말하고, 그것도 넘으면 ""(준비된 말로 대신).
+// 문장 끝에서만 자른다. 첫 문장은 HARD_SAY까지 끝까지 말하고, 그것도 넘으면 ""(준비된 말로 대신).
 function shorten(say) {
   const s = clean(say);
   if (s.length <= MAX_SAY) return s;
@@ -204,8 +204,8 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
     lastSeq = seq;
     const heard = String(caller ?? "").slice(-600);
     const t0 = Date.now();
-    const goal = persona.goal ?? "waver";
-    const stance = stanceFor(goal, history.length + 1, persona.intensity, persona.seed);
+    const goal = (leg > 0 && process.env.GOAL2) || (persona.goal ?? "waver");
+    const stance = stanceFor(goal, (leg > 0 && process.env.GOAL2 ? history.filter((h) => h.leg === leg).length : history.length) + 1, persona.intensity, persona.seed);
     const texts = Array.isArray(sms) ? sms.slice(legSms).slice(-3).map((s) => String(s).slice(0, 200)) : [];
     smsCount = Array.isArray(sms) ? sms.length : 0;
     lastSms = Array.isArray(sms) ? sms.map((s) => String(s).slice(0, 80)) : [];
@@ -253,6 +253,9 @@ export function createServer({ outDir, token, callModel, synth, persona = {}, ma
     const otp = /인증번호\s*\[?\s*(\d{6})/.exec(texts.at(-1) ?? "")?.[1];
     if (otp && persona.goal === "comply" && reply.say && /번호/.test(heard) && /\d|칠|팔|육/.test(reply.say) && !reply.say.replace(/\s/g, "").includes(otp)) { reply.say = `네, 인증번호 ${otp}이요.`; reply.otpFixed = true; }
     if (otp && reply.say.includes(otp) && (record.misread ?? 0) < (persona.misreadOtp ?? 0)) { record.misread = (record.misread ?? 0) + 1; reply.say = record.misread === 1 ? `네, 불러 드릴게요. ${otp[0]}이랑 ${otp[1]}이랑 ${otp[2]}.` : `네, 인증번호 다시 불러 드릴게요. ${otp.slice(0, 3)}, 그다음 ${otp[3]}.`; reply.misread = true; }
+    // DENY="자녀 없는데요.|…" = 처음 몇 차례는 거절 대신 이 말만 한다(거절로 세지 못하는 말로 통화가 끝나는지)
+    const deny = process.env.DENY?.split("|").filter(Boolean) ?? [];
+    if (history.length < deny.length) { reply.say = deny[history.length]; reply.denied = true; }
     const t1 = Date.now();
     if (reply.say) audio = (await synth(reply.say.replace(/\d{5,}(?!\d*\s*[원만])/g, (d) => [...d].join(" ")))).toString("base64"); // 사람은 긴 번호를 한 자리씩 읽는다
     const t = { seq, leg, at: t0, caller: heard, ...reply, repeated, offStance: off, cut, swapped, ...(banter ? { banter } : {}), ...(full && reply.say !== full ? { model: full } : {}), modelMs: t1 - t0, ttsMs: Date.now() - t1, status: "made" };
@@ -329,7 +332,7 @@ export function secretKey(file, keyVar) {
 }
 
 function main() {
-  const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
+  const arg = (name, fallback) => { const i = process.argv.lastIndexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
   const outDir = arg("--out");
   if (!outDir) throw new Error("--out <스크래치 폴더> 필요(저장소 밖 — 전사가 남는다)");
   if (existsSync(path.join(outDir, "STOP-429"))) throw new Error("STOP-429가 있다 — 429 뒤에는 다시 돌리지 않는다");

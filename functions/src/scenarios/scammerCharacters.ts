@@ -82,6 +82,119 @@ export const SCAMMER_CHARACTERS: readonly ScammerCharacter[] = [
     temperament: "brisk",
     behavior: { refusalAnger: { kind: "never" }, prankReaction: "anger", endAfterRefusals: 3, closing: "silent_cut" },
   },
+  {
+    characterId: "sc-b5j8",
+    // 자체 음성 통화만 맡는다(`characters/sc-b5j8.bot.ts` · `calls`가 비어 있다).
+    scenarioIds: ["institutional-impersonation", "asset-protection-notice-call", "loan-refinance-scam"],
+    slots: ["custody-staff"],
+    role: "금융감독원 자산 보관 담당",
+    gender: "female",
+    ageBand: "30대(추정)",
+    temperament: "calm",
+    // 2026-12-27 사용자 결정 — 장난에도 화내지 않고 둘째에 물러선다. 거절 한도 세 번은 통화의 `refusalLimits`가 정한다.
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "deadpan", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  // 2026-12-27 — 아래 열 사람은 자체 음성 통화만 맡는다(`calls`가 비어 있다). 화내기를 끈 값은 근거 문서의 제안이다(각 인물 문서 '정할 것').
+  {
+    characterId: "sc-f3n6",
+    scenarioIds: ["asset-protection-notice-call", "institutional-impersonation", "card-company-impersonation"],
+    slots: ["lead", "officer", "supervisor"],
+    role: "금융감독원 조사관",
+    gender: "male",
+    ageBand: "40대(추정)",
+    temperament: "calm",
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "deadpan", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  {
+    characterId: "sc-u7d9",
+    scenarioIds: ["institutional-impersonation", "card-company-impersonation"],
+    slots: ["prosecutor"],
+    role: "중대범죄수사청 수사팀장",
+    gender: "male",
+    ageBand: "50대(추정)",
+    temperament: "authoritative",
+    behavior: { refusalAnger: { kind: "armed", rate: 0.4 }, prankReaction: "anger", endAfterRefusals: 3, closing: "thrown_line" },
+  },
+  {
+    characterId: "sc-h8c2",
+    scenarioIds: ["institutional-impersonation"],
+    slots: ["center"],
+    role: "주민센터 민원실 주무관",
+    gender: "female",
+    ageBand: "30대(추정)",
+    temperament: "calm",
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "deadpan", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  {
+    characterId: "sc-r2v5",
+    scenarioIds: ["institutional-impersonation"],
+    slots: ["credit"],
+    role: "신용정보원 명의보호상담팀 상담원",
+    gender: "female",
+    ageBand: "30대(추정)",
+    temperament: "calm",
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "deadpan", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  {
+    characterId: "sc-q4p8",
+    scenarioIds: ["card-company-impersonation"],
+    slots: ["courier"],
+    role: "카드 배송원",
+    gender: "male",
+    ageBand: "30대(추정)",
+    temperament: "brisk",
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "deadpan", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  {
+    characterId: "sc-n5g3",
+    scenarioIds: ["card-company-impersonation"],
+    slots: ["lead", "agent"],
+    role: "카드사 고객센터 상담원",
+    gender: "female",
+    ageBand: "30대(추정)",
+    temperament: "calm",
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "anger", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  {
+    characterId: "sc-c6w2",
+    scenarioIds: ["loan-refinance-scam"],
+    slots: ["lead"],
+    role: "캐피탈 대출 상담원",
+    gender: "female",
+    ageBand: "30대(추정)",
+    temperament: "brisk",
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "anger", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  {
+    characterId: "sc-j9m4",
+    scenarioIds: ["loan-refinance-scam"],
+    slots: ["officer"],
+    role: "캐피탈 대환 상담원",
+    gender: "male",
+    ageBand: "40대(추정)",
+    temperament: "calm",
+    behavior: { refusalAnger: { kind: "never" }, prankReaction: "anger", endAfterRefusals: 3, closing: "retreat_line" },
+  },
+  {
+    characterId: "sc-x3k7",
+    scenarioIds: ["kidnapping-threat"],
+    slots: ["lead"],
+    role: "자녀 납치 협박범",
+    gender: "male",
+    ageBand: "40대(추정)",
+    temperament: "cold",
+    behavior: { refusalAnger: { kind: "armed", rate: 0.4 }, prankReaction: "anger", endAfterRefusals: 3, closing: "thrown_line" },
+  },
+  {
+    characterId: "sc-z8r6",
+    scenarioIds: ["reputation-blackmail-scam"],
+    slots: ["lead"],
+    role: "출입 기록 유포 협박범",
+    gender: "male",
+    ageBand: "40대(추정)",
+    temperament: "cold",
+    behavior: { refusalAnger: { kind: "armed", rate: 0.4 }, prankReaction: "anger", endAfterRefusals: 3, closing: "thrown_line" },
+  },
 ];
 
 export function findScammerCharacter(characterId: string | undefined): ScammerCharacter | undefined {
@@ -120,7 +233,7 @@ export type SessionCharacters = { characterIds: string[]; angerArmed: boolean };
  * |---|---|---|
  * | P1 | 명단에 이 시나리오 인물이 없다 | undefined(필드 0 = 종전) |
  * | P2 | 사기범 레그(정당한 제3자 레그 `genuine` 제외)에 맞는 자리 인물 중 이 통화(변형 × 레그) 봇이 있는 인물이 없다 | undefined(일부만 인물인 세션을 만들지 않는다) |
- * | P2′ | P2 ∧ 자체 음성 통화(`nativeVoice`) | 그 레그 = ""(종전 경로) · 인물이 하나도 없으면 undefined. 보관 담당(fv-q7cn · fv-g2ld 둘째 통화)은 아직 봇이 없다 |
+ * | P2′ | P2 ∧ 자체 음성 통화(`nativeVoice`) | 그 레그 = ""(종전 경로) · 인물이 하나도 없으면 undefined |
  * | P3 | 그 밖 | 레그마다 `hash(sessionId · 자리 소금) mod 후보 수` · 정당한 제3자 레그 = "" |
  * | P4 | 고른 인물 중 armed가 있다 | angerArmed = `hash(sessionId · 분노 소금) mod 1000 < rate × 1000`(첫 armed 인물의 rate) · 없으면 false |
  */

@@ -7,10 +7,11 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { findFlowVariant, multiCallLegTactics, resolveSessionScenarioPrompt } from "../scenarios/flowVariants";
+import { findFlowVariant, multiCallLegTactics, resolveSessionScenarioPrompt, withOtpTactic } from "../scenarios/flowVariants";
 import { MOCK_SCREENS } from "../scenarios/mockScreens";
 import { listOtpItems } from "../scenarios/inCallSms";
 import { withSessionOtp } from "../scenarios/sessionOtp";
+import { isNativeVoiceCall } from "../inCallSms/toolGuidance";
 import { hasVerifyIntercept } from "../scenarios/verifyIntercept";
 import { normalizeDifficultyLevel } from "../shared/difficulty";
 import type {
@@ -45,6 +46,7 @@ import {
   type MockScreenMessage,
   type MockScreenSource,
 } from "./mockScreenTimeline";
+import { settleNativeTactics, withHeardOtp } from "./nativeTactics";
 import type { GenerateReportResponse } from "./types";
 import { buildPersonaBlock } from "./personaBlock";
 import { resolveReportTitleOverride, resolveRouteSummary } from "./routeSummary";
@@ -167,7 +169,9 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
   // §142 PR-4 — 다통화 변형은 레그마다 다른 인물 · 수법이다. 리포트는 레그 0 합성본이 아니라 변형 전체 수법으로 해석한다(통화 전부의 대화를 본다).
   const sessionVariant = findFlowVariant(session.flowVariantId);
   const multiCallVariant = sessionVariant?.multiCall && sessionVariant.scenarioId === session.scenarioId ? sessionVariant : undefined;
-  const weakenedTactics = multiCallVariant ? [...multiCallVariant.tactics] : (scenarioPrompt?.weakenedTactics ?? []);
+  const declaredTactics = multiCallVariant ? [...multiCallVariant.tactics] : (scenarioPrompt?.weakenedTactics ?? []);
+  // 자체 음성 통화는 봇이 인증번호를 묻는다 — 목록에 그 이름이 없으면 카드정보 · 신원 이름이 대신 붙는다(2026-12-27 실통화 a08). 옛 목소리는 종전 그대로.
+  const weakenedTactics = isNativeVoiceCall(session) ? withOtpTactic(declaredTactics, sessionVariant) : declaredTactics;
 
   // ② 대화 로그 규칙 기반 분석(analyzeConversation.ts 참고 — Mock 단계 한계 고지 포함) →
   // deceivedMoments/tacticsUsed/wasDeceived 산출.
@@ -177,12 +181,13 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
   // 누적 비교("이 수법에 3번 넘어갔습니다")가 서로 다른 잣대의 합이 되어 무의미해지기 때문이다.
   // 난이도는 아래 리포트 문서에 **표기 전용**으로만 역정규화된다(P-22).
   // 사용자 결정 2026-10-21 — 인증번호 오답은 속음이 아니라 위험 신호(analyzeConversation W0~W4). 정답은 카탈로그 값(추가 read 0).
-  const analysis = analyzeConversation(
+  const otpAnswers = listOtpItems(session.scenarioId).map((item) => withSessionOtp(item, sessionId).otpCode!);
+  const analyzed = analyzeConversation(
     messages,
     reportTimeBaseMs,
     weakenedTactics,
     // §114 — 정답은 이 세션의 번호(문자에 보인 값과 같은 해시).
-    listOtpItems(session.scenarioId).map((item) => withSessionOtp(item, sessionId).otpCode!),
+    isNativeVoiceCall(session) ? withHeardOtp(otpAnswers, messages) : otpAnswers,
     // §142 N3 — 다통화 변형은 대사의 수법을 그 통화 목록에서만 고른다(통화 번호 = 메시지 `legIndex`).
     // P3b — 청소년 상황값이면 마지막 통화의 안전계좌 요구 수법을 상품권 핀 요구로(통화 프롬프트와 같은 치환 · 성인 = 종전).
     multiCallLegTactics(multiCallVariant, reportMinorBand({ flowVariantId: session.flowVariantId, cardItems: session.personaCard?.items, messages })),
@@ -196,6 +201,8 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
         }
       : undefined,
   );
+  // 자체 음성 통화만 — 수법 이름을 참가자의 답과 맞춘다(`nativeTactics.ts` 표 N).
+  const analysis = isNativeVoiceCall(session) ? settleNativeTactics(analyzed, messages, weakenedTactics) : analyzed;
 
   // ②-b 통화 중 문자 이벤트 스냅샷(T89, §15.1.5, AC-059) — `sessions/{sid}/inCallSms`를 **1회 추가
   // read**해 표시 전용 배열로 역정규화한다. 이 화면 데이터가 리포트 문서 안에 있으면 리플레이·리포트

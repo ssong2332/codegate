@@ -62,7 +62,8 @@
     } catch { /* 기록 실패는 재생을 막지 않는다 */ }
     return start.call(this, when, ...rest);
   };
-  window.__agentAudio = () => [...ends].some(([c, end]) => c.currentTime < end);
+  // 닫힌 화면 효과음 장치(새 디자인 `snd.ts`)는 시각이 멈춰 있다 — 도는 장치만 센다
+  window.__agentAudio = () => [...ends].some(([c, end]) => c.state === "running" && c.currentTime < end);
 
   // ── 콘솔 · 화면 ──
   for (const k of ["log", "info", "warn", "error", "debug"]) {
@@ -95,7 +96,7 @@
     // 배너는 첫 줄만, 대화방은 전문 — 한쪽이 다른 쪽의 앞부분이면 같은 문자다
     const norm = (s) => s.replace("[Web발신]", "").replace(/\s+/g, "");
     parts.forEach((p, i) => {
-      const body = p === "메시지" && parts[i + 1] === "지금" ? parts[i + 3] : /^\[[^\]]+\]/.test(p) && p.length >= 20 ? p : "";
+      const body = p === "메시지" && parts[i + 1] === "지금" ? parts[i + 3] : /^\[[^\]]+\] 인증번호 \[$/.test(p) && /^\d{6}$/.test(parts[i + 1]) ? `${p}${parts[i + 1]}]` /* 대화방은 번호를 따로 그린다 */ : /^\[[^\]]+\]/.test(p) && p.length >= 20 ? p : "";
       if (!body) return;
       const at = X.sms.findIndex((s) => norm(s).startsWith(norm(body)) || norm(body).startsWith(norm(s)));
       if (at < 0) X.sms.push(body);

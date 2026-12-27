@@ -39,10 +39,10 @@ test("[SC1] 명단 — 파일럿 두 시나리오만 · 불투명 id · 지금 �
   assert.equal(new Set(ids).size, ids.length, "id 중복");
   for (const c of SCAMMER_CHARACTERS) {
     assert.match(c.characterId, /^sc-[a-z0-9]{4}$/);
-    for (const s of c.scenarioIds) assert.ok((PILOT.includes(s) || (c.characterId === "sc-k7p2" && s === "institutional-impersonation")) && SCENARIO_PROMPTS[s], `파일럿 밖 시나리오 ${s}`); // 2026-12-25 수사관 봇 — 기관 사칭은 자체 음성 통화만(nativeCalls.test.ts IB1)
+    for (const s of c.scenarioIds) assert.ok((PILOT.includes(s) || SCAMMER_BOTS.some((b) => b.characterId === c.characterId && b.native && !Object.keys(b.calls).some((k) => findFlowVariant(k.split("#")[0]!)!.scenarioId === s))) && SCENARIO_PROMPTS[s], `파일럿 밖 시나리오 ${s}`); // 파일럿 밖은 자체 음성 통화만(nativeCalls.test.ts IB1 · CB1 · AB1)
     if (c.behavior.refusalAnger.kind === "armed") assert.ok(c.behavior.endAfterRefusals >= 3, "화내는 차례(거절 2회째)와 끝내는 차례가 겹친다");
   }
-  assert.deepEqual(ids.sort(), ["sc-k7p2", "sc-m4q8", "sc-w9d3"].sort(), "남녀 제2 인물을 새로 만들지 않는다(D3)");
+  assert.deepEqual(ids.sort(), ["sc-b5j8", "sc-k7p2", "sc-m4q8", "sc-w9d3", "sc-c6w2", "sc-f3n6", "sc-h8c2", "sc-j9m4", "sc-n5g3", "sc-q4p8", "sc-r2v5", "sc-u7d9", "sc-x3k7", "sc-z8r6"].sort(), "같은 자리의 남녀 제2 인물을 만들지 않는다(D3)");
   // D2 — 위협 역할 40% 그대로 · 대리구매 = 거절 분노 0 · 장난 분노 유지(현행 REFUSAL_CALM_SCENARIOS) · 말없이 끊김.
   assert.deepEqual(findScammerCharacter("sc-k7p2")?.behavior.refusalAnger, { kind: "armed", rate: 0.4 });
   for (const id of ["sc-m4q8", "sc-w9d3"]) {
@@ -63,6 +63,7 @@ test("[BOT1] 봇 등록부 = 인물 명단 1:1 · 봇 통화 키는 실재하는
       assert.ok(v && character.scenarioIds.includes(v.scenarioId), key);
       assert.ok(character.slots.includes(v.legs[Number(legText)]?.speakerId ?? "lead"), `${key} 자리`);
     }
+    if (Object.keys(bot.calls).length === 0) continue; // 자체 음성 전용 — 봇 문서가 쓰이지 않는다
     assert.ok(bot.instruction.startsWith("너는 보이스피싱 예방 훈련 시뮬레이션에서"), "훈련 틀 문장으로 시작");
     for (const banned of ["다시 압박한다", "위협을 올리고", "가장 센 압박"]) assert.equal(bot.instruction.includes(banned), false, `${bot.characterId}: ${banned}`);
   }

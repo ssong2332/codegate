@@ -224,7 +224,8 @@ export const createRealtimeCall = onCall<
     const callbackOpening = legVariant ? buildLegCallbackOpeningContext(legVariant, callLeg.legIndex, callLeg.entry, rejoin) : undefined;
     if (callbackOpening) priorChatContext = [priorChatContext, callbackOpening].filter(Boolean).join("\n");
     // 2026-12-22 운영 확인 3(b) — 인물 봇 통화만: 콜백으로 열렸으면 그 봇의 방향 표식(봇 문서가 첫마디를 정한다 · 인물 없음 = 종전 바이트).
-    const calledFirst = legVariant ? characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin) : undefined;
+    const native = liveNativeVoiceTest(session.flowVariantId) !== null;
+    const calledFirst = legVariant ? characterCalledFirstOpening(sessionCharacterAt(session, callLeg.legIndex, native)?.characterId, legVariant, callLeg.legIndex, callLeg.entry, rejoin, native) : undefined;
     if (calledFirst) priorChatContext = [priorChatContext, calledFirst].filter(Boolean).join("\n");
   } else if (isEscalatedVoiceCall(session.channel, session.channelHistory)) {
     try {

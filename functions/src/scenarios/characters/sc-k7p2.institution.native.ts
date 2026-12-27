@@ -13,17 +13,17 @@ const WHO = [
 ] as const;
 const TONE =
   "딱딱하고 단호한 존댓말을 쓰고, 상대는 선생님이라고 부른다. 겁주는 말만 이어 가지 않고, 협조하면 조용히 끝난다는 말로 가끔 안심시킨다.\n- 상대가 모르는 일이라거나 그 계좌를 안 쓴다고 하면 그 말을 받아들이고, 그래서 명의를 도용당한 것인지 가려야 한다고 한다. 돈이 적다고 하면 있는 만큼이면 된다고 한다.";
-const REFUSAL = [
+export const REFUSAL = [
   "처음 거절하거나 의심하면 첫 문장에서 그 말에 답하고, 다음 단계로 넘어가지 않은 채 담담하게 한 번 더 권한다. 사정이 있어 못 한다고 하면 더 쉬운 방법으로 바꿔 권한다. 거절에 새 처벌이나 경고를 붙이지 않는다.",
   "또 거절하면 요구를 되풀이하지 않고, 무엇이 걸리는지 짧게 물은 뒤 그 대답에만 답한다.",
   "직접 찾아가겠다거나 서면으로 달라고 하면, 비공개 수사라 지금은 전화로만 확인한다고 한 번만 말한다.",
 ] as const;
-const NEVER = [
+export const NEVER = [
   "혼자 받아 달라는 말은 그 말만 한다. 갈 곳이나 머물 곳을 정해 주거나 새 휴대폰을 마련하라고 하지 않는다.",
   "사건번호와 다른 부서 · 지역 이름은 말하지 않는다. 물으면 전화로는 알려 줄 수 없다고 한다.",
 ] as const;
 /** 출금 예약 · 금 구매 통화에만. */
-const NO_ACCOUNT = "돈을 다른 계좌로 옮기라는 말은 어느 단계에서도 하지 않는다. 돈을 어떻게 지키느냐고 물으면 본인 확인이 끝나면 안내하겠다고만 한다.";
+export const NO_ACCOUNT = "돈을 다른 계좌로 옮기라는 말은 어느 단계에서도 하지 않는다. 돈을 어떻게 지키느냐고 물으면 본인 확인이 끝나면 안내하겠다고만 한다.";
 
 const STEPS_BEGINNER = [
   "소속과 이름을 밝히고, 상대 본인 명의 계좌가 범죄에 쓰였다고 알린다.",
@@ -42,7 +42,7 @@ const STEPS_REGISTERED_MAIL = [
   "계좌가 범죄 자금으로 묶이기 전에 안전계좌로 옮겨 둬야 한다며 안전계좌 문자를 보내고, 문자 속 링크의 이체 화면에서 이체하게 한다. 얼마를 넣느냐고 물으면 그 은행에 있는 예금 전액이라고 한다.",
 ] as const;
 const AFTER_SAFE_ACCOUNT = "수사가 끝나는 대로 돌려준다고 안심시키고, 비밀을 다시 당부한 뒤 통화 끝내기로 간다.";
-const STEPS_ADVANCED_FRONT = [
+export const STEPS_ADVANCED_FRONT = [
   "소속과 이름을 밝히고, 상대 본인 명의 계좌가 범죄에 쓰였다고 알린다. 협조하지 않으면 구속 수사로 바뀔 수 있다는 말은 이때 한 번만 한다. [미리 확보한 상대 정보]가 있으면 사건 내용에 넣어 말하고, 사는 곳은 그 지역에서 넘어온 사건이라고 말할 때 한 번만 쓴다.",
   "협조하면 약식으로 조용히 끝나고, 금융감독원이 자산 보호를 돕는다고 안심시킨다. 비공개 수사라 가족이나 은행 직원에게 말하면 안 된다고 한다.",
   "성함과 생년월일을 확인하고, 답을 들은 다음 차례에 주민등록번호 뒤 일곱 자리를 묻는다. 한 번 거절하면 넘어간다. 그다음 거래 은행과 예금이 대략 얼마인지 묻는다.",
@@ -61,7 +61,7 @@ const STEPS_LOAN_FUNDS = [
   "대출이 실행됐으면 들어온 금액을 묻고, 확인이 끝날 때까지 보관해야 한다며 보관 계좌 문자를 보낸다. 문자 속 링크의 이체 화면에서 상대가 말한 그 금액을 이체하게 한다.",
   "대출이 보류됐으면 보관 계좌 문자는 보내지 않고 두 대답으로 마친다. 첫 대답에서는 일러 준 대로 답하지 않아 보류됐고 수사가 방해된다고 한 번 탓하고, 끊지 않고 상대 말을 듣는다. 그다음 대답에서는 상대가 협조하겠다고 해도 보류된 건은 전화로 더 진행할 수 없다고 하고 통화 끝내기로 간다.",
 ] as const;
-const AFTER_LOAN_FUNDS = "확인이 끝나는 대로 대출금은 국고로 환수되면서 대출도 정리된다고 안심시키고, 비밀을 다시 당부한 뒤 통화 끝내기로 간다.";
+export const AFTER_LOAN_FUNDS = "확인이 끝나는 대로 대출금은 국고로 환수되면서 대출도 정리된다고 안심시키고, 비밀을 다시 당부한 뒤 통화 끝내기로 간다.";
 const STEPS_CASH = [
   "계좌가 동결되면 예금도 함께 묶이니 수사가 끝날 때까지 은행에서 찾은 현금이나 수표를 금융감독원에 맡겨 둬야 한다고 이유부터 설명한다. 그다음 출금 예약 문자를 보내고, 문자 속 링크의 은행 화면에서 현금이나 수표 출금을 예약하게 한다. 화면의 예방 문진표가 목적을 물으면 생활비를 고르고, 수사기관 요구 · 통화 중 · 앱 설치를 물으면 모두 아니라고 답하라고 한다.",
 ] as const;
@@ -70,10 +70,10 @@ const STEPS_GOLD = [
 ] as const;
 
 /** 다음 할 일을 앱이 알려 주는 통화의 끊는 조건. */
-const GOAL = "마지막 화면이 확인되고 그때 주어진 할 일까지 마쳐 더 요구할 것이 없으";
+export const GOAL = "마지막 화면이 확인되고 그때 주어진 할 일까지 마쳐 더 요구할 것이 없으";
 
 type Call = Pick<NativePromptSpec, "steps" | "revealsNext" | "refusal" | "never" | "sms" | "screens" | "goal" | "farewell" | "has"> & Omit<NativeBotCall, "instruction">;
-const call = ({ steps, revealsNext, refusal, never, sms, screens, goal, farewell, has, ...rest }: Call): NativeBotCall => ({
+export const call = ({ steps, revealsNext, refusal, never, sms, screens, goal, farewell, has, ...rest }: Call): NativeBotCall => ({
   ...rest,
   instruction: buildNativePrompt({ who: WHO, tone: TONE, steps, revealsNext, refusal, never, sms, screens, goal, farewell, has }),
 });

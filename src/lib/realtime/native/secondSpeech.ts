@@ -34,6 +34,9 @@ const SMS_NOT_SENT = ["too_early", "too_soon", "unavailable"];
 /** 도착 · `not_allowed` · `already_delivered`는 둘째 말이 할 일(안내 · 먼저 묻기 · 전환)일 수 있다 — 첫 말이 문자 이야기를 했을 때만 자른다. */
 const SMS_IF_MENTIONED = ["delivered", "not_allowed", "already_delivered"];
 
+/** 문자를 보냈다 · 보내겠다는 말. 낱말만 보면 "링크 확인이 꺼려지신다면"(t2)도 걸려 유일한 안내가 잘린다. */
+const SMS_ANNOUNCED = /(문자|링크)[^.?!]{0,30}(보내|보냈|발송)/;
+
 /** 통화를 끝내는 말 — 비밀 당부 · 안심 · 다음에 연락 · 전화가 간다는 말(2026-12-25 실통화 — "다시 연락드리겠습니다"를 두 번 함) · 끝낸다는 말(끊기 승인 문면이 드는 마무리). 짧은 대답("기록했습니다.")은 아니다. */
 const CLOSING = /비밀|안심|통화[^.?!]{0,6}(종료하|마치|끝내)|끊(겠|을게)|수고|(?<!확인\s?)(연락|전화)[^.?!]{0,10}(드리|드릴|갈|올|할)/;
 
@@ -62,6 +65,20 @@ export function secondSpeechAction({ tool, status = "", reason, saidSoFar }: Sea
   return reason === "give_up" || (reason === "goal" && saidEnough(saidSoFar)) ? "cut" : "pass";
 }
 
+/** 끝말 되풀이로 볼 만큼 같은 첫머리 글자 수 — "수사가 끝나는 대로"(8)까지는 다른 문장도 똑같이 시작한다. */
+export const TWIN_LETTERS = 10;
+const letters = (s: string): string => s.replace(/[^가-힣0-9A-Za-z]/g, "");
+/**
+ * 띄어 이어진 새 문장(`head` = 지금까지 온 앞부분)이 이미 한 문장을 되풀이하는가(2026-12-27 실통화 q02 — 같은 비밀 당부를 글자까지 똑같이 두 번).
+ * `wait` = 아직 같지만 짧아서 모른다.
+ */
+export function twinSentence(said: string, head: string): "twin" | "wait" | "new" {
+  const h = letters(head);
+  const same = h ? (said.match(/[^.?!…]+[.?!…]+/g) ?? []).map(letters).filter((s) => s.length >= 5 && (s.startsWith(h) || h.startsWith(s))) : [];
+  if (same.some((s) => h.length >= Math.min(TWIN_LETTERS, s.length))) return "twin";
+  return same.length > 0 ? "wait" : "new";
+}
+
 const VOICED_RMS = 250;
 /** PCM16 24kHz base64 조각의 말소리 초(20ms 창). */
 export function voicedSeconds(base64: string): number {
@@ -83,6 +100,11 @@ export function voicedSeconds(base64: string): number {
 export function captionMissSec(voiced: number, text: string): number {
   return voiced - (text.match(/[가-힣0-9A-Za-z]/g)?.length ?? 0) / 6.64;
 }
+/**
+ * 대답 도중 소리가 자막보다 이만큼(초) 앞서면 멈춘다 — 2026-12-27 실통화 u04: 지시문을 약 20초 소리 내 읽었는데 자막에는 없었다.
+ * 저장한 실통화 54판 1,086대답에서 5초를 넘은 것은 u04 · s10(같은 말 두 번)뿐이고, 말이 정상인 대답은 최대 3.1초였다.
+ */
+export const CAPTION_LAG_SEC = 5;
 
 export type SeamMessage = {
   toolCall?: { functionCalls?: { id?: string; name?: string; args?: unknown }[] };
@@ -116,6 +138,8 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
   let misses = 0;
   let capTimer: ReturnType<typeof setTimeout> | null = null;
   const own = new WeakSet<M>();
+  /** 되풀이인지 아직 모르는 새 문장의 글 · 소리. 다른 문장으로 갈라지면 그대로 내보낸다. */
+  let held: M[] = [];
 
   const clearCap = () => {
     if (capTimer) clearTimeout(capTimer);
@@ -127,6 +151,7 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     reply = "";
     voiced = 0;
     armed = [];
+    held = [];
   };
   const dropped = (end: string) => {
     clearCap();
@@ -166,6 +191,27 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
     }
   };
 
+  const count = (message: M) => {
+    const sc = message.serverContent;
+    reply += sc?.outputTranscription?.text ?? "";
+    for (const part of sc?.modelTurn?.parts ?? []) if (part.inlineData?.data && !part.thought) voiced += voicedSeconds(part.inlineData.data);
+  };
+  /** 이 메시지부터 버린다 — 앱에는 턴 끝을 먼저 알린다. */
+  const cutAtMessage = (message: M, handle: (passed: M) => void) => {
+    phase = "dropping";
+    expecting = false;
+    cutAt = lastContentAt = now();
+    clearCap();
+    capTimer = setTimeout(() => {
+      if (phase !== "dropping") return;
+      phase = "closing";
+      release("cap");
+    }, SEAM_CAP_MS);
+    endReply(true);
+    pass({ serverContent: { turnComplete: true } } as M, handle);
+    drop(message, handle);
+  };
+
   /** `true` = 여기서 끝(호출부는 돌아간다). `handle`로 다시 넣은 메시지는 `false`. */
   const enter = (message: M, handle: (passed: M) => void): boolean => {
     if (own.has(message)) return false;
@@ -196,42 +242,51 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       if (armed.length > 0 && expecting && now() - lastContentAt >= SEAM_QUIET_MS) {
         armed = [];
         reply = "";
+        voiced = 0;
       }
       lastContentAt = now();
     }
     let next = message;
-    // 줄바꿈은 문자가 가지 않은 응답 뒤에서만 둘째 말로 본다 — 도착 뒤에는 그 말이 유일한 문자 안내일 수 있다(t2 74초 · 같은 모양의 2026-12-25 환급 실통화는 too_early).
+    // 줄바꿈은 문자가 가지 않았거나(2026-12-25 환급), 도착했고 첫 말이 이미 문자를 보낸다고 했을 때(2026-12-27 r03)만 둘째 말로 본다 — 그 밖의 도착 뒤에는 유일한 문자 안내일 수 있다(t2 74초).
     const goalAccepted = (t: SeamTool) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? "");
-    const brokeUnsent = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && SMS_NOT_SENT.includes(t.status ?? "")) : undefined;
+    const brokeSms = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && (SMS_NOT_SENT.includes(t.status ?? "") || (t.status === "delivered" && SMS_ANNOUNCED.test(reply)))) : undefined;
     // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
     const goal = armed.filter(goalAccepted);
-    if (chunk && armed.length > 0 && (brokeUnsent || isSeam(reply, chunk) || (goal.length > 0 && isLineBreak(reply, chunk)))) {
+    // 띄어 이어진 되풀이 — 승인된 끊기로 이미 마무리한 대답에서만 본다.
+    const spaced = chunk && goal.length > 0 && /[.?!…]["'”’)]*\s*$/.test(reply) && !isSeam(reply, chunk) && !isLineBreak(reply, chunk) && saidEnough(reply);
+    if (held.length > 0 || spaced) {
+      const twin = chunk ? twinSentence(reply, held.map((m) => m.serverContent?.outputTranscription?.text ?? "").join("") + chunk) : "wait";
+      if (twin === "twin") {
+        log(`cause:"second_speech" tool:"end_call" action:"cut" twin count:${++cuts}`);
+        cutAtMessage(message, handle);
+        return true;
+      }
+      if (twin === "wait" && (chunk || sc?.modelTurn) && !sc?.turnComplete && !sc?.interrupted && !message.toolCall) {
+        held.push(message);
+        return true;
+      }
+      if (twin === "new" || sc?.turnComplete || sc?.interrupted || message.toolCall) {
+        for (const m of held.splice(0)) {
+          count(m);
+          pass(m, handle);
+        }
+      }
+    }
+    if (chunk && armed.length > 0 && (brokeSms || isSeam(reply, chunk) || (goal.length > 0 && isLineBreak(reply, chunk)))) {
       // 상담원이 결과를 보고한 대답에서 결과를 아직 말하지 않았으면 둘째 말이 그 안내다(2026-12-26 실통화 — "입금 처리되었습니다"가 잘렸다).
       const owesResult = armed.some((t) => t.tool === "report_loan_review") && !/입금|보류/.test(reply);
-      const cut = owesResult ? undefined : brokeUnsent ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
+      const cut = owesResult ? undefined : brokeSms ?? (goal.length > 0 ? goal : armed).find((t) => secondSpeechAction({ ...t, saidSoFar: reply }) === "cut");
       log(`cause:"second_speech" tool:"${(cut ?? armed[armed.length - 1]).tool}" action:"${cut ? "cut" : "pass"}"${cut ? ` count:${++cuts}` : ""}`);
       // 통과시켜도 끊기로 한 대답은 끝까지 본다 — 두 번째 이음매에서 같은 당부를 되풀이했다(2026-12-26 실통화 2판).
       // 2026-12-26 실통화 8판 — 도착한 문자도 같다: "정상 확인되었습니다." 뒤를 통과시키자 그다음 이음매에서 문자 안내를 처음부터 다시 했다.
       armed = cut ? [] : owesResult ? armed : goal.length > 0 ? goal : armed.filter((t) => t.tool === "send_prepared_sms");
       if (cut) {
-        phase = "dropping";
-        expecting = false;
-        cutAt = lastContentAt = now();
-        clearCap();
-        capTimer = setTimeout(() => {
-          if (phase !== "dropping") return;
-          phase = "closing";
-          release("cap");
-        }, SEAM_CAP_MS);
-        endReply(true);
-        pass({ serverContent: { turnComplete: true } } as M, handle);
-        drop(message, handle);
+        cutAtMessage(message, handle);
         return true;
       }
       next = { ...message, serverContent: { ...sc, outputTranscription: { text: ` ${chunk}` } } };
     }
-    reply += chunk ?? "";
-    for (const part of sc?.modelTurn?.parts ?? []) if (part.inlineData?.data && !part.thought) voiced += voicedSeconds(part.inlineData.data);
+    count(message);
     if (sc?.turnComplete || sc?.interrupted) endReply(!sc.interrupted);
     if (next === message) return false;
     pass(next, handle);
@@ -251,6 +306,8 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       armed = [];
     },
     dropping: () => phase === "dropping",
+    /** 지금 대답의 소리가 자막보다 `CAPTION_LAG_SEC` 넘게 앞섰는가. */
+    captionLagging: () => captionMissSec(voiced, reply) > CAPTION_LAG_SEC,
     /** 다시 연결 · 통화 종료. `true` = 버리던 중이었다(큐의 진행 중 표시는 호출부가 내린다). */
     reset(): boolean {
       const was = phase === "dropping";

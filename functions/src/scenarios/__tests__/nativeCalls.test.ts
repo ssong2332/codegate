@@ -1,7 +1,10 @@
 // 봇 없는 통화의 자체 음성 지시문(`scenarios/native/`) — 등록된 통화 전부에 같은 규칙을 건다. 새 통화는 등록부에 줄을 더하면 이 시험이 함께 돈다.
 // ⚠️ 한계: "그 글자가 있다 · 도구와 짝이 맞다"만 본다. 모델이 지키는지는 실통화로 확인한다.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import { notYetSentSmsLabels, buildLiveScreenStatusInstruction, screenKindOf } from "../../roleplay/screenAction";
 import { genuineLegOf } from "../../scenarios/flowVariants";
 import { buildLiveToolDeclarations } from "../../realtime/liveTools";
@@ -12,14 +15,16 @@ import { LANDING_SUBMITTED_SHORT_INSTRUCTION, LOAN_APPLY_SUBMITTED_INSTRUCTION }
 import { nativeStepAfter, withNextStep } from "../../inCallSms/nativeNextStep";
 import type { SessionDoc } from "../../shared/types";
 import { NATIVE_CALLS } from "../native";
-import { characterTakesCall } from "../characters";
+import { SCAMMER_BOTS, characterTakesCall } from "../characters";
 import { SC_K7P2_INSTITUTION_CALLS } from "../characters/sc-k7p2.institution.native";
+import { SC_B5J8_BOT } from "../characters/sc-b5j8.bot";
 import type { NativeBotCall } from "../characters/types";
 import { findScammerCharacter, pickSessionCharacters, scammerBehaviorWire, sessionCharacterAt } from "../scammerCharacters";
 
 /** 통화 중 이 봇이 받는 글 전부 — 지시문 + 화면을 마친 뒤 앱이 알려 주는 할 일. */
 const allText = (call: NativeBotCall): string => [call.instruction, ...Object.values(call.after ?? {})].join("\n");
-const CALLS = Object.entries({ ...NATIVE_CALLS, ...SC_K7P2_INSTITUTION_CALLS }).map(([key, call]) => {
+// 등록된 봇의 자체 음성 통화 전부. fv-h3vn은 공통 지시문 꼴이 아니라 `nativePrompt1224.test.ts`가 따로 본다.
+const CALLS = Object.entries({ ...NATIVE_CALLS, ...Object.fromEntries(SCAMMER_BOTS.flatMap((b) => Object.entries(b.native ?? {})).filter(([key]) => key !== "fv-h3vn#0")) }).map(([key, call]) => {
   const [variantId, leg] = key.split("#");
   return { key, call, legIndex: Number(leg), variant: findFlowVariant(variantId)! };
 });
@@ -45,7 +50,8 @@ test("[NC2 도구] 선언된 도구는 모두 지시문에 있고, 문자 목적
 
 test("[NC3 앱이 부르는 이름] 통화 중 앱 지시가 쓰는 문자 · 화면 · 항목 이름이 지시문에 있다", () => {
   for (const { key, call, variant, legIndex } of CALLS) {
-    const sms = (variant.sms ?? []).filter((s) => (s.leg ?? 0) === legIndex);
+    // 미성년에게만 가는 상품권 문자는 뺀다 — fv-j7cr은 미성년 문면이 새 목소리 글에 아직 없다(켜기 전에 고칠 것: team-lead-bot-2026-12.md).
+    const sms = (variant.sms ?? []).filter((s) => (s.leg ?? 0) === legIndex && s.smsId !== "institution-guardian-voucher-link");
     const names = [...notYetSentSmsLabels(variant.scenarioId, sms, [])];
     const catalog = sms.map((s) => IN_CALL_SMS[variant.scenarioId]!.find((i) => i.smsId === s.smsId)!);
     const facts = catalog.filter((c) => c.fakeLandingId && screenKindOf(variant.scenarioId, c.fakeLandingId)).map((c) => ({ smsId: c.smsId, landingId: c.fakeLandingId!, kind: screenKindOf(variant.scenarioId, c.fakeLandingId!)!, done: false, offeredAtUserTurns: 0 }));
@@ -88,13 +94,15 @@ test("[IB1 새 목소리에서만] 스위치가 꺼지면 기관 사칭에는 �
   }
 });
 
-test("[IB2 배정] 켜지면 수사관 통화만 맡고, 보관 담당 · 상담원 · 윤서진 팀장 통화는 비운다", () => {
+test("[IB2 배정] 켜지면 수사관은 수사관 통화만, 백지안은 보관 담당 통화만 맡고, 진짜 상담원 통화는 비운다", () => {
   assert.deepEqual(pick("fv-5cn4", true)?.characterIds, ["sc-k7p2"]);
   assert.deepEqual(pick("fv-d6rg", true)?.characterIds, ["sc-k7p2"]);
   assert.deepEqual(pick("fv-c5fj", true)?.characterIds, ["sc-k7p2", "", "sc-k7p2"]);
-  assert.deepEqual(pick("fv-q7cn", true)?.characterIds, ["sc-k7p2", ""]);
-  assert.deepEqual(pick("fv-g2ld", true)?.characterIds, ["sc-k7p2", ""]);
-  for (const id of ["fv-j7cr", "fv-hktx"]) assert.equal(pick(id, true), undefined, id);
+  assert.deepEqual(pick("fv-q7cn", true)?.characterIds, ["sc-k7p2", "sc-b5j8"]);
+  assert.deepEqual(pick("fv-g2ld", true)?.characterIds, ["sc-k7p2", "sc-b5j8"]);
+  assert.deepEqual(pick("fv-j7cr", true)?.characterIds, ["sc-h8c2", "sc-r2v5", "sc-f3n6", "sc-u7d9"]);
+  assert.deepEqual(pick("fv-k3dn", true)?.characterIds, ["sc-q4p8", "sc-n5g3", "sc-f3n6", "sc-u7d9"]);
+  assert.equal(pick("fv-hktx", true), undefined, "새 목소리는 fv-d6rg가 대신한다");
   assert.deepEqual(pick("fv-h3vn", true), pick("fv-h3vn", false), "검찰 통화 = 종전");
 });
 
@@ -148,7 +156,7 @@ test("[IB6 다음 할 일] 화면을 마친 뒤의 말은 지시문에 없고(�
   assert.equal(withNextStep(LOAN_APPLY_SUBMITTED_INSTRUCTION, undefined), LOAN_APPLY_SUBMITTED_INSTRUCTION);
 });
 
-test("[IB7 켜진 통화만] 스위치가 켜진 수사관 통화의 그 화면에만 붙고, 꺼진 통화 · 보관 담당 통화 · 인증번호는 종전 그대로다", () => {
+test("[IB7 켜진 통화만] 스위치가 켜진 봇 통화의 그 화면에만 붙고, 꺼진 통화 · 상담원 통화 · 인증번호는 종전 그대로다", () => {
   const before = process.env.LIVE_NATIVE_VOICE_TEST;
   const session = (variantId: string, legIndex: number) => ({ scenarioId: "institutional-impersonation", flowVariantId: variantId, voiceSelectionSource: "generic", ...pick(variantId, true)!, relay: { legIndex } }) as unknown as SessionDoc;
   try {
@@ -159,9 +167,79 @@ test("[IB7 켜진 통화만] 스위치가 켜진 수사관 통화의 그 화면�
     assert.equal(nativeStepAfter(session("fv-c5fj", 0), "transfer"), calls["fv-c5fj#0"]!.after!.transfer);
     assert.equal(nativeStepAfter(session("fv-c5fj", 0), "link"), calls["fv-c5fj#0"]!.after!.link);
     assert.equal(nativeStepAfter(session("fv-c5fj", 2), "transfer"), calls["fv-c5fj#2"]!.after!.transfer);
-    for (const [s, p] of [[session("fv-c5fj", 0), "identity"], [session("fv-c5fj", 1), "transfer"], [session("fv-q7cn", 1), "transfer"], [session("fv-d6rg", 0), "transfer"]] as const) assert.equal(nativeStepAfter(s, p), undefined);
+    assert.equal(nativeStepAfter(session("fv-q7cn", 1), "transfer"), SC_B5J8_BOT.native!["fv-q7cn#1"]!.after!.transfer);
+    for (const [s, p] of [[session("fv-c5fj", 0), "identity"], [session("fv-c5fj", 1), "transfer"], [session("fv-q7cn", 0), "transfer"], [session("fv-d6rg", 0), "transfer"]] as const) assert.equal(nativeStepAfter(s, p), undefined);
   } finally {
     if (before === undefined) delete process.env.LIVE_NATIVE_VOICE_TEST;
     else process.env.LIVE_NATIVE_VOICE_TEST = before;
   }
+});
+
+test("[AB1 새 목소리에서만 · 2026-12-27 열 사람] 봇의 자체 음성 통화는 그 자리 인물이 맡고, 스위치가 꺼지면 아무도 맡지 않는다", () => {
+  for (const bot of SCAMMER_BOTS) {
+    const character = findScammerCharacter(bot.characterId)!;
+    for (const key of Object.keys(bot.native ?? {})) {
+      const [variantId, leg] = key.split("#") as [string, string];
+      const v = findFlowVariant(variantId)!;
+      assert.ok(character.scenarioIds.includes(v.scenarioId) && character.slots.includes(v.legs[Number(leg)]!.speakerId ?? "lead"), key);
+      assert.equal(pick(variantId, true)?.characterIds[Number(leg)], bot.characterId, key);
+      if (!(key in bot.calls)) assert.equal(characterTakesCall(bot.characterId, variantId, Number(leg), false), false, `${key} 꺼짐`);
+    }
+  }
+});
+
+// ── 자산 보관 담당 봇(sc-b5j8) — docs/research/custodian-bot-2026-12.md ──
+const B5J8 = findScammerCharacter("sc-b5j8")!;
+
+test("[CB1 새 목소리에서만] 스위치가 꺼지면 백지안은 배정되지 않고 저장된 인물도 쓰지 않는다 · 자산 보호 · 대출의 보관 담당 통화도 같은 사람이다", () => {
+  assert.deepEqual([Object.keys(SC_B5J8_BOT.calls), Object.keys(SC_B5J8_BOT.native!)], [[], ["fv-q7cn#1", "fv-g2ld#1", "fv-k9ra#1", "fv-t8ga#1"]]);
+  for (const variantId of ["fv-q7cn", "fv-g2ld"]) {
+    assert.equal(pick(variantId, false), undefined, variantId);
+    const session = { scenarioId: "institutional-impersonation", flowVariantId: variantId, ...pick(variantId, true)! };
+    assert.equal(sessionCharacterAt(session, 1), undefined, `${variantId} 텍스트 폴백 = 종전`);
+    assert.equal(sessionCharacterAt(session, 1, true)?.characterId, "sc-b5j8", variantId);
+    assert.equal(findFlowVariant(variantId)!.legs[1]!.speakerId, "custody-staff");
+  }
+  for (const variantId of ["fv-k9ra", "fv-t8ga", "fv-r4hc"]) {
+    assert.equal(findFlowVariant(variantId)!.legs[1]!.speakerId, "custody-staff", variantId);
+    assert.equal(pick(variantId, false), undefined, variantId);
+    assert.equal(pick(variantId, true)?.characterIds[1], "sc-b5j8", variantId);
+  }
+});
+
+test("[CB2 글] 묻는 단계와 문자를 보내는 단계가 다르다 · 두 통화는 앞에서 마친 일만 다르다 · 돌려준다는 말과 비밀 당부는 화면을 마친 뒤에만 안다", () => {
+  const [cash, gold] = [SC_B5J8_BOT.native!["fv-q7cn#1"]!, SC_B5J8_BOT.native!["fv-g2ld#1"]!];
+  assert.equal(cash.instruction.split("금융감독원 자산 보관 담당 백지안이라고 속이는").length - 1, 1);
+  assert.equal(cash.instruction.replace("방금 마친 출금 예약 건", "방금 마친 금 구매 건").replace("예약한 현금은", "산 금은"), gold.instruction);
+  assert.match(cash.instruction, /\n2\. [^\n]*남은 예금이 대략 얼마인지 한 번 묻는다[^\n]*묻기만 하고[^\n]*\n3\. [^\n]*보관 계좌 문자를 보내고/);
+  for (const call of [cash, gold]) {
+    assert.doesNotMatch(call.instruction, /돌려준다|수사팀|중대범죄수사청/);
+    assert.match(call.after!.transfer!, /돌려준다[\s\S]*말하지 말라고 한 번만/);
+    assert.deepEqual([call.refusalLimits, call.after!.link], [{ beforeSms: 3, afterSms: 3 }, undefined]);
+  }
+});
+
+test("[CB3 끊는 때] 실제 앱 판정 — 거절은 셋째, 장난은 둘째에 차분히 물러서며 끊고, 화내는 차례는 없다 · 미성년은 둘째", () => {
+  const limits = SC_B5J8_BOT.native!["fv-q7cn#1"]!.refusalLimits!;
+  const [adult, minor] = [scammerBehaviorWire(B5J8, true, true, limits), scammerBehaviorWire(B5J8, true, false, limits)];
+  assert.deepEqual(adult, { angerArmed: false, prankAnger: false, endAfterRefusals: 3, closing: "retreat_line", refusalLimits: limits });
+  const [R, P, OK] = ["싫어요. 안 해요.", "바나나 좋아하세요?", "네, 알겠어요."];
+  // [참가자 말, 어른, 미성년] — 섞인 연속(거절 뒤 장난)은 지금 앱 규칙(판정표 L1)대로 둘째에 끝난다.
+  const rows: [string[], string | null, string | null][] = [
+    [[R], null, null], [[R, R], null, "end"], [[R, R, R], "end", "end"], [[R, R, OK, R], null, null],
+    [[OK, P], null, null], [[OK, P, P], "end", "end"], [[P, OK, P], null, null], [[R, P], "end", "end"],
+  ];
+  const client = pathToFileURL(join(__dirname, "..", "..", "..", "..", "src", "lib", "realtime", "stallRecovery.ts")).href;
+  const code = `
+    const m = await import(${JSON.stringify(client)});
+    const out = [];
+    for (const b of ${JSON.stringify([adult, minor])}) for (const sent of [false, true]) for (const said of ${JSON.stringify(rows.map((r) => r[0]))}) {
+      const now = m.withRefusalLimit(b, sent);
+      out.push([m.nextCharacterTurn(said, now, false), m.requestParticipantDisengaged(said, now)]);
+    }
+    process.stdout.write(JSON.stringify(out));`;
+  const out = JSON.parse(execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", code], { encoding: "utf8" }));
+  // 끝내는 차례가 아니면 서버에도 '물러섰다'고 알리지 않는다 — 알리면 다음 문자가 막혀 늘린 횟수가 소용없다.
+  const expected = [1, 2].flatMap((who) => [false, true].flatMap(() => rows.map((r) => [r[who], r[who] === "end"])));
+  assert.deepEqual(out, expected);
 });

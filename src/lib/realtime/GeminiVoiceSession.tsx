@@ -108,6 +108,7 @@ import {
   REFUSAL_END_TEXT,
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
+  characterDenies,
   characterTurnText,
   CHARACTER_ANGER_TEXT,
   asksSlowerSpeech,
@@ -1693,7 +1694,7 @@ export default function GeminiVoiceSession({
         // 끝내는 차례에 대한 대답이 끝났는데 끊지 않았으면 화면이 포기 끊기를 직접 요청한다(그 사이 참가자가 따르는 말을 했으면 이어 간다).
         const endTurnAnswered = characterEndTurnSent;
         characterEndTurnSent = false;
-        if (endTurnAnswered && !latched && !(participantText.trim() && characterKind(participantText, scammerBehavior) === "other")) {
+        if (endTurnAnswered && !latched && !(participantText.trim() && characterKind(participantText, scammerBehavior) === "other" && !characterDenies(participantText, scammerBehavior))) {
           void forceCharacterHangup();
           return;
         }
@@ -2324,6 +2325,21 @@ export default function GeminiVoiceSession({
           if (sc.inputTranscription.text.trim()) noteParticipantSpeechForRepeatBreak();
         }
         let nativeRetry: string | null = null;
+        /** 남은 소리를 버리고 한 번만 다시 말하게 한다(저장 · 자막 = 소리가 난 데까지). `restart` = 자막 없이 난 소리 — 지금부터 버리고 처음부터 다시 답하게 한다. */
+        const blockNative = (reason: string, restart = false) => {
+          noteThoughtCut();
+          const now = outputContext?.currentTime ?? 0;
+          const cut = nativeSpeech.block(now, scammerBuffer, reason, !characterEndTurnSent && !handlersRef.current.isHangupLatched());
+          stopNativeFrom(restart ? now : cut.from);
+          scammerBuffer = cut.kept;
+          scammerTextSinceBoundary = scammerBuffer !== "";
+          if (!scammerBuffer) audioSinceBoundary = false;
+          if (cut.retry) {
+            nativeRetry = cut.kept.trim() && !restart ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;
+            flushTranscript();
+          }
+          console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_guard" reason:"${reason}" retry:${nativeRetry !== null}`);
+        };
         if (nativeVoice && !nativeSpeech.muted() && sc?.outputTranscription?.text) {
           nativeSpeech.open(scammerBuffer);
           const reply = appendScammerChunk(scammerBuffer, sc.outputTranscription.text, scammerToolBoundary).buffer;
@@ -2332,20 +2348,7 @@ export default function GeminiVoiceSession({
             realNames: (t) => replaceRealFinancialNames(t, credentials.fictionalBankName).replacedCount,
             guard: guardScammer,
           });
-          if (violation) {
-            // 그 말이 소리 나기 전에 남은 소리를 버리고 한 번만 다시 말하게 한다(저장 · 자막 = 소리가 난 데까지).
-            noteThoughtCut();
-            const cut = nativeSpeech.block(outputContext?.currentTime ?? 0, scammerBuffer, violation, !characterEndTurnSent && !handlersRef.current.isHangupLatched());
-            stopNativeFrom(cut.from);
-            scammerBuffer = cut.kept;
-            scammerTextSinceBoundary = scammerBuffer !== "";
-            if (!scammerBuffer) audioSinceBoundary = false;
-            if (cut.retry) {
-              nativeRetry = cut.kept.trim() ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;
-              flushTranscript();
-            }
-            console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_guard" reason:"${violation}" retry:${nativeRetry !== null}`);
-          }
+          if (violation) blockNative(violation); // 그 말이 소리 나기 전에
         }
         if (sc?.outputTranscription?.text && !nativeSpeech.muted()) {
           // 이 대답의 첫 글 — 참가자 말이 flush되기 전이라 이 대답의 말 속도를 여기서 정한다(도구 경계 뒤 · 409 뒤에도 같은 값).
@@ -2422,6 +2425,8 @@ export default function GeminiVoiceSession({
         const audioData = pickLiveAudioData(sc?.modelTurn?.parts);
         const samples = audioData ? base64ToFloat32(audioData) : null;
         const hasAudio = samples !== null && samples.length > 0;
+        // 자막 없이 소리만 이어진다 — 무슨 말인지 앱이 검사할 수 없다(`CAPTION_LAG_SEC`).
+        if (hasAudio && nativeVoice && !cloneTts && !nativeSpeech.muted() && seamGate.captionLagging()) blockNative("caption_lag", true);
         if (hasAudio && samples && !thoughtGate.suppressing) {
           audioSinceBoundary = true;
           noteChunkReceived(samples); // 진단 — 원본 PCM 최대 진폭(`pcm.peakDb`)
