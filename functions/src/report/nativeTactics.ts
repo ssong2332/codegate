@@ -13,15 +13,18 @@ import {
   type AnalysisMessage,
   type ConversationAnalysis,
 } from "./analyzeConversation";
+import { extractSpokenCodes } from "../shared/spokenDigits";
 import { resolveTacticCategory } from "./tacticCategory";
 
 const NO_TACTIC = "약화된 사기 수법";
 const CARD_LABEL = /^카드\s*정보/; // "통장·체크카드 정보 양도 요구"는 다른 수법이다
 const SCREEN_TALK = /화면|링크|누르|누를|눌러|눌렀|입력|넣으|설치|앱|깔/;
+const ASKED_IDENTITY = /성함|이름|생년월일|주민|본인\s*확인|신원/;
+const ASKED_BANK = /은행|예금|잔액|잔고|자산|얼마/;
 const FOLLOWS = /(?:^|[\s.,])(?:네|예|응)(?=[\s.,]|$)|알겠|할게|할께|하겠|해\s*볼게|드릴게|하면\s*(?:돼|되)|했어요|인증/;
 /** 사기범이 이 낱말을 한 번도 안 했으면 그 요구도 없었다("전달해 주실 수 있는"을 돈을 건네라는 말로 읽었다 — 실통화 d05). */
 const SAID_FOR = [
-  { label: (l: string) => resolveTacticCategory(l) === "payment_demand", said: /돈|원|이체|송금|입금|결제|계좌|현금|구매|구입|대금|금액|상품권|코인|인출|출금|금을|금으로/ },
+  { label: (l: string) => resolveTacticCategory(l) === "payment_demand", said: /돈|\d\s*원|[만천백억]\s*원|이체|송금|입금|결제|계좌|현금|구매|구입|대금|금액|상품권|코인|인출|출금|금을|금으로/ },
   { label: (l: string) => CARD_LABEL.test(l), said: /카드\s*번호|유효\s*기간|CVC|뒷면|비밀\s*번호|카드\s*정보/i },
 ];
 
@@ -34,6 +37,7 @@ const SAID_FOR = [
  * | N4 | 카드정보 이름 ∧ 답이 인증번호 이야기 | 인증번호 이름, 없으면 비움 |
  * | N5 | 확인 차단 이름 ∧ 답이 화면 · 링크를 하는 이야기("화면에서 휴대전화 번호 넣으면 되나요?") | 비움 |
  * | N6 | 링크 · 설치 이름 ∧ 답은 은행 · 잔액뿐 | 은행 · 자산 이름, 없으면 비움 |
+ * | N8 | 이름이 비었거나 겁주는 말 · 권위 이름 ∧ 답이 신원 값 / 은행 · 잔액 | 바로 앞 사기범 말이 그것을 물었으면 신원 / 은행 이름, 아니면 비움 |
  * | N7 | 신원 이름 ∧ 답에 신원 값 · 은행 · 잔액 · 따르는 말이 하나도 없음("오늘 저녁 뭐 드셨어요?") | 속은 순간이 아니다 |
  */
 export function settleNativeTactics(analysis: ConversationAnalysis, messages: readonly AnalysisMessage[], tactics: readonly string[]): ConversationAnalysis {
@@ -43,6 +47,11 @@ export function settleNativeTactics(analysis: ConversationAnalysis, messages: re
   const assetName = () => pick((l) => ASSET_INFO_LABEL.test(l) && personal(l));
   const identityName = () => pick((l) => IDENTITY_LABEL.test(l));
 
+  const askedBefore = (reply: AnalysisMessage): string => {
+    const before = messages.filter((m) => m.turnIndex < reply.turnIndex && !m.notSpoken && m.legIndex === reply.legIndex);
+    const from = before.map((m) => m.role).lastIndexOf("user") + 1;
+    return before.slice(from).map((m) => m.textMasked).join(" ");
+  };
   const settled = (tactic: string, reply: AnalysisMessage): string => {
     const bank = BALANCE_DISCLOSURE.test(reply.textMasked) || BANK_NAME.test(reply.textMasked);
     if (NON_DEMAND_LABEL.test(tactic)) return NO_TACTIC; // N1
@@ -51,6 +60,11 @@ export function settleNativeTactics(analysis: ConversationAnalysis, messages: re
     if (resolveTacticCategory(tactic) === "verification_block" && SCREEN_TALK.test(reply.textMasked)) return NO_TACTIC; // N5
     if (resolveTacticCategory(tactic) === "link_or_install" && bank && !SCREEN_TALK.test(reply.textMasked)) return assetName(); // N6
     if (CARD_LABEL.test(tactic) && /인증\s*(?:번호|코드)/.test(reply.textMasked)) return pick((l) => OTP_LABEL.test(l)); // N4
+    if (tactic === NO_TACTIC || ["intimidation", "authority"].includes(resolveTacticCategory(tactic))) { // N8
+      const asked = askedBefore(reply);
+      if (bank) return ASKED_BANK.test(asked) ? assetName() : NO_TACTIC;
+      if (hasIdentityValue(reply)) return ASKED_IDENTITY.test(asked) ? identityName() : NO_TACTIC;
+    }
     return tactic;
   };
 
@@ -68,4 +82,16 @@ export function settleNativeTactics(analysis: ConversationAnalysis, messages: re
   const named = deceivedMoments.map((m) => m.tactic).filter((t) => t !== NO_TACTIC);
   const unsaid = (l: string) => !named.includes(l) && SAID_FOR.some((row) => row.label(l) && !row.said.test(scammerSaid));
   return { ...analysis, wasDeceived: deceivedMoments.length > 0, deceivedMoments, tacticsUsed: [...new Set([...analysis.tacticsUsed, ...named])].filter((l) => !unsaid(l)) };
+}
+
+/** 음성 인식이 잘못 들었을 만한 차이 — 한 자리만 다르거나 이웃한 두 자리가 바뀜(2026-12-27 실통화 e01: "409586"을 세 번 모두 "490586"으로 들었다). */
+function isNearOtp(code: string, answer: string): boolean {
+  if (code.length !== answer.length) return false;
+  const at = [...code].flatMap((digit, i) => (digit === answer[i] ? [] : [i]));
+  return at.length === 1 || (at.length === 2 && at[1] === at[0]! + 1 && code[at[0]!] === answer[at[1]!] && code[at[1]!] === answer[at[0]!]);
+}
+/** 대조할 정답에, 참가자가 두 번 이상 똑같이 부른 "거의 같은" 번호를 더한다 — 앱이 잘못 들은 번호를 가짜 정보로 적지 않는다(클라 OT2b와 같은 기준). */
+export function withHeardOtp(otpCodes: readonly string[], messages: readonly AnalysisMessage[]): string[] {
+  const said = messages.filter((m) => m.role === "user").flatMap((m) => extractSpokenCodes(m.textMasked));
+  return [...new Set([...otpCodes, ...said.filter((c, i) => said.indexOf(c) !== i && otpCodes.some((answer) => isNearOtp(c, answer)))])];
 }

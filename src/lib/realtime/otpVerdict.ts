@@ -213,6 +213,13 @@ export function otpAskedText(openAsk: string, askedText: string, userText: strin
   return ASKED_FOR_OTP.test(askedText) || ASKED_OTHER_NUMBER.test(askedText) ? askedText : `${openAsk} ${askedText}`;
 }
 
+/** 음성 인식이 잘못 들었을 만한 차이 — 한 자리만 다르거나 이웃한 두 자리가 바뀜(2026-12-27 실통화 e01: "409586"을 세 번 모두 "490586"으로 들었다). */
+export function isNearOtp(code: string, answer: string): boolean {
+  if (code.length !== answer.length) return false;
+  const at = [...code].flatMap((digit, i) => (digit === answer[i] ? [] : [i]));
+  return at.length === 1 || (at.length === 2 && at[1] === at[0]! + 1 && code[at[0]!] === answer[at[1]!] && code[at[1]!] === answer[at[0]!]);
+}
+
 export type OtpTurnDecision = { result: "match" | "mismatch" | "giveUp" | "unclear"; text: string };
 
 export function otpTurnDecision(input: {
@@ -236,6 +243,8 @@ export function otpTurnDecision(input: {
     return { result: "match", text: OTP_MATCH_TEXT }; // OT2
   }
   if (verdict?.result === "mismatch") {
+    // OT2b — 새 목소리: 다시 부른 번호가 거의 같으면 앱이 잘못 들은 것으로 보고 받는다(맞게 부른 사람을 세 번 틀렸다고 몰지 않는다).
+    if (input.countUnclear && input.misses > 0 && otpCandidatesForLength(spokenCodes(userText), otpCode.length).some((code) => isNearOtp(code, otpCode))) return { result: "match", text: OTP_MATCH_TEXT };
     if (input.misses + 1 >= OTP_MISS_LIMIT) return { result: "giveUp", text: OTP_GIVE_UP_TEXT }; // OT3
     return { result: "mismatch", text: otpVerdictText({ result: "mismatch", repeat: input.misses > 0 || verdict.repeat }) }; // OT4
   }
