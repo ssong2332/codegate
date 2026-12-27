@@ -3,6 +3,7 @@
 // 장난 · 놀림에는 앱 지시가 온 대답에서만 한 번 화낸다(사용자 결정 2026-12-21 "기본 차분 · 장난에는 화냄" · 조롱 반응의 실제 근거는 없다 — 추정).
 // 조립 · 차례 강제는 sc-k7p2.bot.ts 머리 주석과 같다. 통화 단계는 변형 단계 그대로(이 인물의 행동 규칙과 어긋나는 단계가 없다).
 import type { ScammerBot } from "./types";
+import { SC_M4Q8_NOSHOW_CALLS } from "./sc-m4q8.noshow.native";
 import { PROXY_PURCHASE_NAMES } from "../fictionalNames";
 import { COMMON_RULES, GIVE_UP_RULES } from "../proxyPurchaseNoshow.prompt";
 
@@ -48,4 +49,5 @@ export const SC_M4Q8_BOT: ScammerBot = {
   instruction,
   resumeLine: "아, 네, 감사합니다. 그럼 이어서 말씀드릴게요. 지금 통화 괜찮으시죠?",
   calls: { "fv-n7qe#0": sameStages, "fv-w2pk#0": sameStages, "fv-b6tz#0": sameStages },
+  native: SC_M4Q8_NOSHOW_CALLS, // 되돌리기 = 이 줄만 지운다
 };
