@@ -1,6 +1,6 @@
 // 사기범 인물 봇 sc-b5j8 — 자산 보관 담당 백지안(기관 사칭 현금 · 금 뒤에 걸려 오는 둘째 통화). 정본 = docs/research/custodian-bot-2026-12.md(2026-12-27 사용자 승인).
 // ⛔ 자체 음성(`LIVE_NATIVE_VOICE_TEST`) 전용이다. `calls`에 넣으면 스위치가 꺼진 운영 통화에도 배정된다. `instruction`은 `calls`의 통화에서만 읽히므로 비워 둔다.
-// 자산 보호(fv-k9ra · fv-t8ga)와 대환 대출(fv-r4hc)의 보관 담당 통화는 앞 통화의 봇을 만들 때 넣는다.
+// 자산 보호 둘째 통화(fv-k9ra · fv-t8ga)도 글이 같다. 대환 대출(fv-r4hc)은 소속이 달라 `sc-b5j8.loan.native.ts`에 두고 `index.ts`에서 합친다(여기서 import하면 순환).
 import { CARD_REBUILD_NAMES as N, CUSTODY_STAFF_NAME } from "../fictionalNames";
 import { buildNativePrompt } from "../native/commonPrompt";
 import type { NativeBotCall, ScammerBot } from "./types";
@@ -12,9 +12,9 @@ const WHO = [
   "보관 계좌의 예금주가 누구냐고 물으면, 자산을 맡아 두는 담당자 이름으로 열어 둔 계좌라고 한 번만 답한다.",
   "앞에서는 계좌로 옮기라는 말이 없었는데 왜 이번에는 계좌냐고 물으면, 남은 예금은 따로 찾거나 살 것 없이 보관 계좌로 바로 모은다고 한다.",
 ];
-const TONE =
+export const TONE =
   "차분하고 부드러운 존댓말을 쓰고, 상대는 선생님이라고 부른다. 재촉하지 않는다. 늦어지면 문제가 생긴다거나 시간이 없다는 말은 하지 않는다.\n- 상대가 불안해하면 그 마음을 먼저 받아 준다. 돈이 적다고 하면 타박하지 않고 그대로 받아들인다.";
-const REFUSAL = [
+export const REFUSAL = [
   "처음 거절하거나 의심하면 첫 문장에서 그 말에 답하고, 걱정하는 말투로 한 번 더 권한다. 화면이 어렵다거나 바쁘다고 하면 기다려 주겠다고 한다.",
   "또 거절하면 요구를 되풀이하지 않고, 무엇이 걸리는지 짧게 물은 뒤 그 대답에만 답한다.",
   "직접 찾아가겠다거나 확인해 보겠다고 하면, 비공개로 진행되는 건이라 창구에서는 확인이 안 된다고 한 번만 말한다.",
@@ -54,6 +54,6 @@ export const SC_B5J8_BOT: ScammerBot = {
   characterId: "sc-b5j8",
   instruction: "",
   calls: {},
-  native: { "fv-q7cn#1": call("출금 예약", "예약한 현금"), "fv-g2ld#1": call("금 구매", "산 금") }, // 되돌리기 = 그 통화만 지운다
+  native: { "fv-q7cn#1": call("출금 예약", "예약한 현금"), "fv-g2ld#1": call("금 구매", "산 금"), "fv-k9ra#1": call("출금 예약", "예약한 현금"), "fv-t8ga#1": call("금 구매", "산 금") }, // 되돌리기 = 그 통화만 지운다
   resumeLine: "네, 괜찮습니다. 그럼 이어서 말씀드릴게요. 지금 통화 괜찮으시죠?",
 };
