@@ -156,7 +156,7 @@ test("신호카드수: mockScreen 분기 — 가(consented)만 1장, 나(소제�
   assert.equal(countWith([mock("da", {})], []), 0);
 });
 
-test("신호카드수: 메시지 말풍선 주석(속은 순간)은 세지 않는다 — annotatedTurnIndexes의 몫", () => {
+test("신호카드수: 메시지 말풍선 주석(속은 순간)은 세지 않는다 — getAnnotatedItems의 몫", () => {
   assert.equal(countWith([message(1, true), message(2, false)], [{ turnIndex: 1 }]), 0);
 });
 

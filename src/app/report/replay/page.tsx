@@ -34,7 +34,7 @@ import { formatClock, parseMomentSeconds, withoutRepeat, withoutSurface } from "
 import { momentTrack, trackEndSeconds } from "@/lib/report/momentTrack";
 import {
   buildReplayTimeline,
-  getAnnotatedTurnIndexes,
+  getAnnotatedItems,
   hasVerifyTransfer,
   type ReplayDeceivedMomentSource,
   type ReplayMockScreenSource,
@@ -108,8 +108,8 @@ export default function ReplayPage() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("sessionId");
   // T74(UX-030 → UX-018 "그때 대화 보기") — 실패 아카이브가 특정 순간을 지목해 들어온다. 값은
-  // 리포트 `deceivedMoments` 배열의 인덱스이고, 주석이 달린 턴 목록과 순서가 같다(둘 다
-  // turnIndex 오름차순). 없거나 범위를 벗어나면 그냥 처음부터 보여준다(직접 URL 진입 대비).
+  // 리포트 `deceivedMoments` 배열의 인덱스다(화면의 신호 차례와 다를 수 있어 그 순간을 찾아 옮긴다).
+  // 없거나 범위를 벗어나면 그냥 처음부터 보여준다(직접 URL 진입 대비).
   const momentParam = searchParams.get("moment");
   const [state, setState] = useState<PageState>(sessionId ? "loading" : "no-session");
   const [errorKind, setErrorKind] = useState<LoadErrorKind>("retryable");
@@ -253,6 +253,7 @@ export default function ReplayPage() {
         smsTimeline,
         verifyTimeline,
         mockScreenTimeline,
+        clock.at,
       ),
       deceivedMoments,
       // 2026-12-17 — 소재가 다른 변형이면 리포트 문서의 머리 제목이 먼저(부재 = 시나리오 제목).
@@ -314,7 +315,7 @@ export default function ReplayPage() {
     }
   };
 
-  const annotatedTurnIndexes = getAnnotatedTurnIndexes(timeline);
+  const steps = getAnnotatedItems(timeline);
   // T189(UX-008 v1.31 (2)) — 타임라인이 말풍선 주석 밖에 그리는 "여기가 신호였어요" 카드 수.
   // 모의 화면 판정은 렌더(ReplayMockScreenItem)와 같은 함수·같은 deceivedMoments로 한다.
   // T194-b — "상대가 먼저 꺼낸 내 정보" 주석도 같은 소제목 카드라 함께 센다(렌더하는 카드 = 세는 카드 · TB 용어 정의 (2)).
@@ -331,7 +332,7 @@ export default function ReplayPage() {
   // reportId는 기존 관례대로 sessionId와 같다(이 화면이 이미 reports/{sessionId}를 읽고 있다).
   const rewindEntry = resolveRewindEntry({
     reportStatus: state === "loaded" ? "ready" : "pending",
-    deceivedMomentCount: annotatedTurnIndexes.length,
+    deceivedMomentCount: steps.length,
     isChallengeSession: challenge !== null,
     afterForcedReplay: true,
   });
@@ -340,10 +341,9 @@ export default function ReplayPage() {
     router.push(`/report/rewind?reportId=${encodeURIComponent(sessionId)}&moment=${momentIndex}`);
   };
   const goToStep = (nextPos: number) => {
-    if (nextPos < 0 || nextPos >= annotatedTurnIndexes.length) return;
+    if (nextPos < 0 || nextPos >= steps.length) return;
     setStepPos(nextPos);
-    const turnIndex = annotatedTurnIndexes[nextPos];
-    const el = itemRefs.current.get(turnIndex);
+    const el = itemRefs.current.get(nextPos);
     if (el) {
       // 신호가 시작되는 줄(상대의 그 말)이 따라오는 줄 바로 아래에 오게 한다.
       const strip = el.closest(".drill")?.querySelector<HTMLElement>(".strip")?.offsetHeight ?? 0;
@@ -351,14 +351,10 @@ export default function ReplayPage() {
       window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - strip + 6, behavior: reduced ? "auto" : "smooth" });
       el.focus({ preventScroll: true });
     }
-    // ⚠️ 문자 항목은 앵커 메시지와 turnIndex가 같으므로(§15.1.5 (4)) 반드시 메시지로 좁혀서
-    // 찾는다 — 좁히지 않으면 스텝 안내가 문자 항목을 잡아 주석 문구가 비어 버린다(G17 동류).
-    const item = timeline.find((t) => t.kind === "message" && t.turnIndex === turnIndex);
-    if (item?.kind === "message" && item.annotation) {
-      setStepAnnounce(
-        `${nextPos + 1}번째 신호 / 총 ${annotatedTurnIndexes.length}개. ${formatMomentLabel(item.annotation.timeLabel)}: ${displayTactic(item.annotation.tactic) ?? "상대의 요구"}에 응함.`,
-      );
-    }
+    const { annotation } = steps[nextPos];
+    setStepAnnounce(
+      `${nextPos + 1}번째 신호 / 총 ${steps.length}개. ${formatMomentLabel(annotation.timeLabel)}: ${displayTactic(annotation.tactic) ?? "상대의 요구"}에 응함.`,
+    );
   };
   // T74 — 아카이브에서 지목해 들어온 순간으로 한 번만 이동한다(사용자가 이후 직접 스텝을 옮기면
   // 다시 끌어당기지 않도록 ref로 1회 실행을 고정한다). 목록이 렌더된 뒤여야 itemRefs가 채워져
@@ -366,9 +362,9 @@ export default function ReplayPage() {
   // 실제 동작을 1회로 막는다(goToStep이 항상 최신 클로저라 stale 참조가 생기지 않는다).
   useEffect(() => {
     if (state !== "loaded" || deepLinkAppliedRef.current) return;
-    const index = Number(momentParam);
-    if (momentParam === null || !Number.isInteger(index)) return;
-    if (index < 0 || index >= annotatedTurnIndexes.length) return;
+    if (momentParam === null) return;
+    const index = steps.findIndex((step) => step.annotation === deceivedMoments[Number(momentParam)]);
+    if (index < 0) return;
     deepLinkAppliedRef.current = true;
     // 스크롤·포커스는 목록 노드가 실제로 배치된 다음 프레임에 해야 정확하다. 같은 콜백에서
     // 스텝 위치도 함께 옮겨 "신호 N / M" 표시와 어긋나지 않게 한다(effect 본문에서 동기 setState를
@@ -379,7 +375,7 @@ export default function ReplayPage() {
     // 의존성에 넣으면 매 렌더마다 effect가 재실행되며 cleanup이 예약된 프레임을 취소해 이동 자체가
     // 일어나지 않는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, momentParam, annotatedTurnIndexes.length]);
+  }, [state, momentParam, steps.length]);
 
   // 읽는 자리를 따라 시간 줄 · 왼쪽 길이 나아가고, 지금 신호가 바뀐다.
   useEffect(() => {
@@ -518,6 +514,14 @@ export default function ReplayPage() {
   const signals: { turnIndex: number; headId: string; seconds: number | null; label: string }[] = [];
   let spokenId: string | null = null;
   for (const item of timeline) {
+    if (item.kind === "moment") {
+      signals.push({
+        turnIndex: item.turnIndex,
+        headId: item.id,
+        seconds: parseMomentSeconds(item.annotation.timeLabel),
+        label: formatMomentLabel(item.annotation.timeLabel),
+      });
+    }
     if (item.kind !== "message") continue;
     if (caps.has(item.id)) spokenId = null;
     if (item.annotation) {
@@ -537,6 +541,39 @@ export default function ReplayPage() {
     const own = timeline.find((t) => t.kind === "message" && t.turnIndex === signal.turnIndex);
     if (own) signal.headId = own.id;
   });
+  // 신호로 가면 그 신호가 시작되는 줄(문)부터 보인다.
+  const keepStep = (head: number, el: HTMLLIElement | null) => {
+    if (head < 0) return;
+    if (el) itemRefs.current.set(head, el);
+    else itemRefs.current.delete(head);
+  };
+  const doorMark = (
+    <>
+      <i className="dr" aria-hidden="true">
+        <Door color="#0B2A1C" viewBox="-9.2 -1.4 11.8 14.2" />
+        <svg viewBox="-9.2 -1.4 11.8 14.2">
+          <rect x="-4.7" y="-.55" width="6.6" height="11.6" rx="1.15" fill="#fff" stroke="#0B2A1C" strokeWidth="1" />
+        </svg>
+      </i>
+      <p className="here">{HERE}</p>
+    </>
+  );
+  const momentNotes = (annotation: ReplayDeceivedMomentSource) => (
+    <>
+      <p className="note" role="note">
+        {replayMomentNote(annotation.timeLabel, annotation.tactic)}
+      </p>
+      <div className="side" role="note">
+        <Tip text={annotation.correctAction} />
+        {/* T70(UX-028) — "읽는 복기"에서 "다시 해보기"로 이어지는 지점(UX-018 Entry). 번호는 리포트 `deceivedMoments`의 것이다. */}
+        {rewindEntry === "available" && (
+          <button type="button" className="row redo" onClick={() => goToRewind(deceivedMoments.indexOf(annotation))}>
+            <span>이 순간 다시 해보기</span>
+          </button>
+        )}
+      </div>
+    </>
+  );
   const messengerOnly = voiceStarts.length === 0;
   /** 서버가 확인한 잘한 행동 — 시각이 같은 내 말이 하나뿐일 때만 그 말에 단다(`reportAccuracy.ts` A1). */
   const keptAt = (timeLabel: string | undefined) => {
@@ -552,9 +589,9 @@ export default function ReplayPage() {
   const noticedId = keptAt(clock.kept.noticed);
   const laterId = keptAt(clock.kept.later);
   const strip = (
-    <div className={`strip ${annotatedTurnIndexes.length > 0 ? "" : "quiet"}`}>
+    <div className={`strip ${steps.length > 0 ? "" : "quiet"}`}>
       <div className="in">
-        {annotatedTurnIndexes.length > 0 && (
+        {steps.length > 0 && (
           <div className="nav">
             <button type="button" onClick={() => goToStep(Math.max(0, stepPos - 1))} disabled={stepPos < 0}>
               <Arrow d="M12 21V4M5 11l7-7 7 7" />
@@ -562,9 +599,9 @@ export default function ReplayPage() {
             </button>
             <span className="now" aria-hidden="true">
               <strong className="clock" data-now="" />
-              <span>{stepPos < 0 ? `신호 ${annotatedTurnIndexes.length}곳` : `신호 ${stepPos + 1} / ${annotatedTurnIndexes.length}`}</span>
+              <span>{stepPos < 0 ? `신호 ${steps.length}곳` : `신호 ${stepPos + 1} / ${steps.length}`}</span>
             </span>
-            <button type="button" onClick={() => goToStep(stepPos + 1)} disabled={stepPos >= annotatedTurnIndexes.length - 1}>
+            <button type="button" onClick={() => goToStep(stepPos + 1)} disabled={stepPos >= steps.length - 1}>
               다음 신호
               <Arrow d="M12 3v17M5 13l7 7 7-7" />
             </button>
@@ -613,7 +650,7 @@ export default function ReplayPage() {
             </div>
           )}
         </header>
-        {annotatedTurnIndexes.length > 0 && strip}
+        {steps.length > 0 && strip}
         {/* aria-live: 스텝 이동 시 스크린리더에 현재 신호를 알린다(P-13). */}
         <p aria-live="polite" className="sr-only">
           {stepAnnounce}
@@ -686,7 +723,7 @@ export default function ReplayPage() {
           </section>
         )}
 
-        {annotatedTurnIndexes.length === 0 && (
+        {steps.length === 0 && (
           <>
             {/* Failure(UX-018): 이동할 속은 순간이 없으면 침묵하지 않고 명시한다 — 문면은 TB-9a~d
                 (UX-008 v1.31). 한 문단 두 문장, role="status" 유지. */}
@@ -714,9 +751,33 @@ export default function ReplayPage() {
             if (item.kind === "mockScreen") {
               return <ReplayMockScreenItem key={item.id} mockScreen={item.mockScreen} deceivedMoments={deceivedMoments} />;
             }
+            const head = signals.findIndex((signal) => signal.headId === item.id);
+            if (item.kind === "moment") {
+              // 말이 아니라 화면에서 한 일 — 권한 말이 아니라 실제로 한 시각의 자리에 선다(`buildReplayTimeline.ts` seatOf).
+              const { seconds } = signals[head];
+              return (
+                <li
+                  key={item.id}
+                  ref={(el) => keepStep(head, el)}
+                  tabIndex={-1}
+                  className={`li ev fell own ${head <= stepPos ? "on" : ""}`}
+                  data-t={seconds ?? undefined}
+                  data-head={head}
+                  data-at={seconds ?? undefined}
+                  data-fell={head}
+                >
+                  {doorMark}
+                  <When seconds={seconds} />
+                  <p className="w">
+                    <Phone color="#0B2A1C" />
+                    <span>가짜 화면에서 한 일</span>
+                  </p>
+                  {momentNotes(item.annotation)}
+                </li>
+              );
+            }
             const seconds = clock.at.get(item.id) ?? null;
             const cap = caps.get(item.id);
-            const head = signals.findIndex((signal) => signal.headId === item.id);
             const isUser = item.role === "user";
             const kept =
               item.id === noticedId
@@ -750,13 +811,7 @@ export default function ReplayPage() {
                   </li>
                 )}
                 <li
-                  ref={(el) => {
-                    // 신호로 가면 상대의 그 말(문)부터 보인다.
-                    if (head < 0) return;
-                    const target = signals[head].turnIndex;
-                    if (el) itemRefs.current.set(target, el);
-                    else itemRefs.current.delete(target);
-                  }}
+                  ref={(el) => keepStep(head, el)}
                   tabIndex={-1}
                   className={[
                     "li",
@@ -773,17 +828,7 @@ export default function ReplayPage() {
                   data-at={head >= 0 ? (signals[head].seconds ?? undefined) : undefined}
                   data-fell={item.annotation ? signals.findIndex((signal) => signal.turnIndex === item.turnIndex) : undefined}
                 >
-                  {head >= 0 && (
-                    <>
-                      <i className="dr" aria-hidden="true">
-                        <Door color="#0B2A1C" viewBox="-9.2 -1.4 11.8 14.2" />
-                        <svg viewBox="-9.2 -1.4 11.8 14.2">
-                          <rect x="-4.7" y="-.55" width="6.6" height="11.6" rx="1.15" fill="#fff" stroke="#0B2A1C" strokeWidth="1" />
-                        </svg>
-                      </i>
-                      <p className="here">{HERE}</p>
-                    </>
-                  )}
+                  {head >= 0 && doorMark}
                   {showTime && <When seconds={seconds} />}
                   {isUser ? (
                     <div className="mine">
@@ -823,27 +868,7 @@ export default function ReplayPage() {
                   )}
 
                   {/* 신호 주석 — 리포트 검수(2026-10-22): 내 말을 수법으로 부르지 않고 응한 순간으로 부른다(색이 아니라 글로, P-13). */}
-                  {item.annotation && (
-                    <>
-                      <p className="note" role="note">
-                        {replayMomentNote(item.annotation.timeLabel, item.annotation.tactic)}
-                      </p>
-                      <div className="side" role="note">
-                        <Tip text={item.annotation.correctAction} />
-                        {/* T70(UX-028) — "읽는 복기"에서 "다시 해보기"로 이어지는 지점(UX-018 Entry).
-                            순간 인덱스는 리포트 deceivedMoments 순서(=turnIndex 오름차순)와 같다. */}
-                        {rewindEntry === "available" && (
-                          <button
-                            type="button"
-                            className="row redo"
-                            onClick={() => goToRewind(annotatedTurnIndexes.indexOf(item.turnIndex))}
-                          >
-                            <span>이 순간 다시 해보기</span>
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
+                  {item.annotation && momentNotes(item.annotation)}
                   {kept && (
                     <p className={`note kept ${kept.praise ? "" : "none"}`} role="note">
                       <b>{kept.title}</b>

@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildReplayTimeline,
+  getAnnotatedItems,
   getAnnotatedTurnIndexes,
   hasVerifyTransfer,
   type ReplayTimelineItem,
@@ -385,4 +386,49 @@ test("[열람 · 링크 자리] 자리 값이 없는 옛 리포트는 종전과 
   const items = buildReplayTimeline(CONVERSATION, [], [old]).filter((i) => i.kind === "sms");
   assert.equal(items.length, 1);
   assert.deepEqual(items[0]!.kind === "sms" && items[0]!.sms, old);
+});
+
+// 2026-12-27 실통화(기관 사칭 중급) — 2:55 이체가 그 화면을 권한 1:31 말에 붙어 1:49 · 2:44보다 먼저 나왔다.
+const CALL_1227 = (
+  [
+    ["s1", "scammer", 30],
+    ["u1", "user", 43],
+    ["s2", "scammer", 91],
+    ["u2", "user", 109],
+    ["s3", "scammer", 112],
+    ["u3", "user", 164],
+    ["s4", "scammer", 166],
+    ["u4", "user", 177],
+  ] as const
+).map(([id, role, at], turnIndex) => ({ id, role, textMasked: id, turnIndex, at }));
+const SECONDS_1227 = new Map(CALL_1227.map((m) => [m.id as string, m.at as number]));
+const moment = (turnIndex: number, seconds: number, landingId?: string) => ({
+  turnIndex,
+  timeLabel: `${seconds}초 시점`,
+  tactic: "t",
+  correctAction: "c",
+  ...(landingId ? { landingId } : {}),
+});
+const MOMENTS_1227 = [moment(1, 43), moment(2, 175, "transfer"), moment(3, 109), moment(5, 164)];
+
+test("[화면에서 한 일의 자리] 이체한 순간은 권한 말이 아니라 실제로 한 시각의 자리에 놓인다", () => {
+  const timeline = buildReplayTimeline(CALL_1227, MOMENTS_1227, [], [], [], SECONDS_1227);
+  assert.deepEqual(timeline.map((i) => i.id), ["s1", "u1", "s2", "u2", "s3", "u3", "s4", "moment-transfer-1", "u4"]);
+  const items = getAnnotatedItems(timeline);
+  assert.deepEqual(items.map((i) => i.annotation.timeLabel), ["43초 시점", "109초 시점", "164초 시점", "175초 시점"], "신호는 시각 순이다");
+  assert.deepEqual(items.map((i) => MOMENTS_1227.indexOf(i.annotation as (typeof MOMENTS_1227)[number])), [0, 2, 3, 1], "되감기 번호는 리포트 배열의 것이다");
+  assert.equal(messagesOf(timeline).find((m) => m.id === "s2")!.annotation, null, "같은 순간이 두 번 나오지 않는다");
+});
+
+test("[화면에서 한 일의 자리] 모의 화면 항목도 같은 자리에, 순간 바로 뒤에 놓인다", () => {
+  const screen = mockScreenSource({ landingId: "transfer", anchorTurnIndex: 2, timeLabel: "175초 시점", consented: true });
+  const ids = buildReplayTimeline(CALL_1227, MOMENTS_1227, [], [], [screen], SECONDS_1227).map((i) => i.id);
+  assert.deepEqual(ids.slice(-4), ["s4", "moment-transfer-1", "mock-transfer", "u4"]);
+});
+
+test("[화면에서 한 일의 자리] 시각을 모르면(옛 문서 · 빈 표기) 종전 자리 그대로다", () => {
+  const annotated = (t: readonly ReplayTimelineItem[]) => messagesOf(t).filter((m) => m.annotation).map((m) => m.id);
+  assert.deepEqual(annotated(buildReplayTimeline(CALL_1227, MOMENTS_1227)), ["u1", "s2", "u2", "u3"]);
+  const unlabeled = [{ ...moment(2, 0, "transfer"), timeLabel: "" }];
+  assert.deepEqual(annotated(buildReplayTimeline(CALL_1227, unlabeled, [], [], [], SECONDS_1227)), ["s2"]);
 });

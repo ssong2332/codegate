@@ -82,7 +82,7 @@ export const UNANSWERED_REPLAY_FOOTER = "답하기 전에 끝낸 훈련이에요
  * - `verify` 항목: `verify.events` 1건당 카드 1장(`ReplayVerifyItem` 동일)
  * - `mockScreen` 항목: 렌더가 쓰는 문구 판정 결과의 `heading`이 신호 카드 소제목일 때만 1장
  *   ("잘 대응한 지점"(분기 다)·소제목 없음(분기 나)은 세지 않는다)
- * - `message` 항목의 주석(속은 순간)은 세지 않는다 — 그것은 `annotatedTurnIndexes`의 몫이다.
+ * - `message` 항목의 주석(속은 순간)은 세지 않는다 — 그것은 `getAnnotatedItems`의 몫이다.
  *
  * `resolveMockScreenHeading`은 화면이 렌더에 쓰는 것과 같은 판정 함수
  * (`resolveMockScreenCopy(mockScreen, deceivedMoments, "replay")`)를 넘긴다 — 판정이 두 벌이 되지 않게.
@@ -105,7 +105,7 @@ export function countReplaySignalCards(
 }
 
 /**
- * UX-018 스텝 내비게이션의 0건 문면(`annotatedTurnIndexes.length = 0`일 때만 호출).
+ * UX-018 스텝 내비게이션의 0건 문면(`getAnnotatedItems`가 0건일 때만 호출).
  * TB-9a~d — 첫 문장은 `wasDeceived`, 둘째 문장은 `signalCardCount`로 갈린다. 한 문단 두 문장.
  */
 export function replayNavEmptyText(wasDeceived: boolean, signalCardCount: number): string {
