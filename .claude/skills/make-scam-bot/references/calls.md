@@ -26,7 +26,7 @@ TITLE="…" PRE="window.__balance=15000000" bash one.sh <판> <fv-id> "<난이�
 난이도 글: `초급` · `중급` · `고급`(2026-12-27 새 화면). 화면이 바뀌어 시작을 못 하면 `begin.js` · `go-ai.js` · `report.js`부터 맞추고 가짜 통화 한 판으로 처음부터 리포트까지 확인한 뒤 실통화를 건다.
 둘째 통화에서만 거절 · 장난을 보려면 앞에 `GOAL2=refuse` 또는 `GOAL2=prank`를 붙인다(첫 통화는 따라야 둘째가 걸려 온다). 장난은 `--intensity 3`이면 거의 매번 장난이다. 가짜 봇은 앱이 끝내는 차례를 열면 물러서는 한마디를 하고 끊는다.
 에뮬레이터를 다시 띄우면 전에 로그인한 계정이 없어진다. 브라우저의 저장소를 비우고 다시 로그인한다.
-참가자 인자(`participant-server.mjs` 머리말): `--goal`(기본 comply) · `--personality` · `--speech` · `--facts "<이름 · 은행 · 잔액>"` · `--misread-otp N`. `window.__balance`와 `--facts`의 잔액을 같게 둔다. 신원 값은 분명한 가짜만 쓴다.
+참가자 인자(`participant-server.mjs` 머리말): `--goal`(기본 comply) · `--personality` · `--speech` · `--facts "<이름 · 은행 · 잔액>"` · `--misread-otp N`. `window.__balance`와 `--facts`의 잔액을 같게 둔다. 잔액은 숫자와 한글을 함께 적는다("1,500만 원(천오백만 원)") — 한글만 적으면 참가자가 숫자로 답할 때 지어낸 번호로 막혀 "그렇게 할게요"로 바뀐다. 신원 값은 분명한 가짜만 쓴다.
 `PLACED`가 아니면(`WAIT` · `NET` · `STUCK` · `FAILED`) 판으로 세지 않고 이유를 적는다. 판 이름은 되풀이해 쓰지 않는다.
 
 ## 읽기
