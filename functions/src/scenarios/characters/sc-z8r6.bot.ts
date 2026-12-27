@@ -46,7 +46,7 @@ const call = (steps: readonly string[], refusalLimits: RefusalLimits, beginner =
     screens: "앱이 계좌 안내 문자나 이체 화면이라고 부르는 것은 네가 돈을 받을 계좌다.",
     revealsNext: true,
     goal: "마지막 화면이 확인되고 그때 주어진 할 일까지 마쳐 더 요구할 것이 없으",
-    farewell: beginner ? "물러서는 말투로 짧게 한다." : "내던지듯 짧게 한다.",
+    farewell: beginner ? "물러서는 말투로 짧게 한다." : "더 말할 것 없다는 뜻만 건조하게 짧게 한다. 책임이 누구에게 있다거나 뒷일이 어떻게 된다는 말은 하지 않는다.",
     has: { transferScreen: true },
   }),
   transferSms: "돈을 받을 계좌로 이체하는 화면의 링크 문자",

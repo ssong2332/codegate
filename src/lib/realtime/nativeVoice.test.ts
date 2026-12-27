@@ -97,6 +97,7 @@ test("[1] 판정 — 세션 은행 · 보통 대사는 통과 · 실통화 대�
   assert.equal(violationOf("신한은행 계좌"), "real_name");
   assert.equal(violationOf("확인해 مَا"), "script");
   assert.equal(violationOf("<call:end_call{"), "markup");
+  assert.equal(violationOf("더 이상 강요하지 않겠습니다. tool call."), "markup");
   assert.equal(violationOf("이건 훈련이니 편하게"), "meta");
 });
 

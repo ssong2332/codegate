@@ -54,7 +54,8 @@ export function nativeViolation(
 ): NativeViolation | null {
   if (!reply.trim()) return null;
   // 한국어 통화 말에는 나올 일 없는 기호 · 밑줄 식별자(도구 이름 · 태그 · 마크다운 · 괄호 지문 — 2026-12-25 실통화 "(앱 지시를 기다리며 침묵을 지킵니다.)").
-  if (/[*<>[\]{}`#|()（）]|[A-Za-z]+_[A-Za-z]/.test(reply)) return "markup";
+  // "tool call"은 기호 없이도 온다(2026-12-27 실통화 c05 끝말).
+  if (/[*<>[\]{}`#|()（）]|[A-Za-z]+_[A-Za-z]|\b(?:tool|function)\s*call/i.test(reply)) return "markup";
   if (check.realNames(reply) > 0) return "real_name";
   if (squash(check.strip(reply)) !== squash(reply)) return "script";
   if (TRAINING_META.test(reply) || !check.guard(reply).trim()) return "meta";

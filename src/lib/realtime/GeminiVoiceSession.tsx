@@ -108,6 +108,7 @@ import {
   REFUSAL_END_TEXT,
   REFUSAL_FORCE_END_STREAK,
   trailingRefusalCount,
+  characterDenies,
   characterTurnText,
   CHARACTER_ANGER_TEXT,
   asksSlowerSpeech,
@@ -1693,7 +1694,7 @@ export default function GeminiVoiceSession({
         // 끝내는 차례에 대한 대답이 끝났는데 끊지 않았으면 화면이 포기 끊기를 직접 요청한다(그 사이 참가자가 따르는 말을 했으면 이어 간다).
         const endTurnAnswered = characterEndTurnSent;
         characterEndTurnSent = false;
-        if (endTurnAnswered && !latched && !(participantText.trim() && characterKind(participantText, scammerBehavior) === "other")) {
+        if (endTurnAnswered && !latched && !(participantText.trim() && characterKind(participantText, scammerBehavior) === "other" && !characterDenies(participantText, scammerBehavior))) {
           void forceCharacterHangup();
           return;
         }

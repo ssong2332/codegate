@@ -52,5 +52,6 @@ test("[§142 PR-4 리포트] 교육 포인트 4개는 마무리 문장 앞에 �
   for (const id of ["fv-k3dn", "fv-r8vb"]) assert.deepEqual(findFlowVariant(id)?.reportLessons, [...CARD_REBUILD_REPORT_LESSONS, INVESTIGATION_AGENCY_LESSON]);
   // 다통화 변형 리포트는 레그 0 합성본이 아니라 변형 전체 수법으로 해석한다.
   const core = read("report/generateReportCore.ts");
-  assert.ok(core.includes("const weakenedTactics = multiCallVariant ? [...multiCallVariant.tactics] : (scenarioPrompt?.weakenedTactics ?? []);"));
+  assert.ok(core.includes("const weakenedTactics = isNativeVoiceCall(session) ? withOtpTactic(declaredTactics, sessionVariant) : declaredTactics;"));
+  assert.ok(core.includes("const declaredTactics = multiCallVariant ? [...multiCallVariant.tactics] : (scenarioPrompt?.weakenedTactics ?? []);"));
 });
