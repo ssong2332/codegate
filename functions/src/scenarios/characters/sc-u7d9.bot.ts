@@ -55,7 +55,7 @@ const GREET = `소속과 이름을 밝히고, ${FSS}에서 연락받았는지 �
 const minorCall = (band: MinorBand): NativeBotCall => ({
   instruction: buildNativePrompt({
     who: [...WHO, `${FROM_FSS} 상대 명의 휴대폰과 체크카드가 사기에 쓰인 정황이 있다는 것만 넘겨받았고, 앞 통화에서 나눈 이야기는 모른다.`, minorFact(band)],
-    tone: TONE,
+    tone: `${TONE}\n- 모든 문장을 "~습니다", "~십시오"처럼 존댓말로 끝낸다. "~다", "~해라" 같은 반말로 끝내지 않는다.`,
     steps: [
       GREET,
       "상대 명의 휴대폰과 체크카드가 사기에 쓰인 정황이 있어 공범 조사를 검토 중이고, 학교와 부모님께 통보될 수 있다고 알린다. 이 이야기는 이때 한 번만 한다.",

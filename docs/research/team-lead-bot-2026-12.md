@@ -74,10 +74,10 @@
 ## 5. 공용 파일에 필요한 것
 1. **등록**: `characters/index.ts`에 `import { SC_U7D9_BOT } from "./sc-u7d9.bot";`와 `SCAMMER_BOTS` 항목, `scammerCharacters.ts`에 3절 덩어리.
 2. **이쪽이 먼저 건 통화로 열릴 때**: `characters/index.ts` `characterCalledFirstOpening`의 CF2 줄은 `calls`가 있는 봇만 받는다. `if (!characterTakesCall(characterId ?? "", variant.variantId, legIndex, nativeVoice)) return undefined;`로 바꾸고 `nativeVoice` 인자를 더한다. `realtime/index.ts` 227행의 `sessionCharacterAt(session, callLeg.legIndex)`에도 같은 스위치 값을 넘긴다. (카드 상담원 문서 6절 2번과 같은 수정) fv-k3dn#3에 필요하다.
-3. **청소년**: fv-j7cr에서 상대가 청소년이면 앱이 안전계좌 대신 상품권 문자를 보내는데, 말을 바꾸는 `rewriteChainTextForMinor`는 새 목소리 글에 걸리지 않는다(`flowVariants.ts` 3432행). `geminiProvider.ts`에서 `nativeInstruction`을 만들 때 청소년이면 청소년용 글을 쓰게 해야 한다. 그 전에는 말과 문자가 어긋난다. 주민센터 · 신용정보원 · 금융감독원 통화도 같다.
+3. **청소년(2026-12-28 고침)**: fv-j7cr에서 상대가 청소년인 것을 알면 네 통화 모두 청소년용 글(`NativeBotCall.minor`)을 쓴다. 이 통화는 구속 대신 공범 조사, 안전계좌 대신 상품권 구매 문자다. 나이를 모르면 성인 글 그대로다. 카드의 출생 줄은 청소년 통화에서 뺀다(`geminiProvider.ts`) — 카드 블록이 생년월일을 먼저 말하라고 해서 "나이를 말하지 않는다"와 부딪쳤다(실통화 g01).
 4. **수법 이름**: 두 통화의 `tacticLabels`에 은행 · 예금 묻기의 이름이 없고, fv-k3dn#3에는 성함 · 생년월일의 이름도 없다. 기관 사칭은 `ASSET_INFO`, 카드는 `CRT.linkedAccount` · `CRT.deliveryIdentity`를 더한다. 더하면 옛 음성의 글도 바뀐다.
 5. **시험**: `nativeCalls.test.ts`의 CALLS에 새 묶음을 넣고, `scammerCharacters.test.ts` SC1의 시나리오 허용 줄과 id 목록에 `sc-u7d9`을 넣는다. CALLS에는 `...SC_U7D9_BOT.native`를 넣는다. IB2의 "fv-j7cr는 배정 없음" 줄도 고친다.
 
 ## 6. 정할 것
-- 청소년에게 fv-j7cr 새 목소리를 켤지 → **권함: 5절 3번을 고치기 전에는 켜지 않는다.**
+- 청소년에게 fv-j7cr 새 목소리를 켤지 → 5절 3번을 고쳤다. 확인 통화는 `native-bot-calls-2026-12.md`에 있다.
 - 첫 장난에 바로 화내기(정하람에게만 있는 값)를 이 사람에게도 줄지 → **권함: 주지 않는다**(지금 값).

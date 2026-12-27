@@ -63,7 +63,7 @@
 ## 5. 공용 파일에 필요한 것
 1. **등록**: `characters/index.ts`에 `import { SC_H8C2_BOT } from "./sc-h8c2.bot";`와 `SCAMMER_BOTS` 항목, `scammerCharacters.ts`에 3절 덩어리.
 2. **문자 없는 통화용 블록**: `native/commonPrompt.ts`는 문자가 없는 통화에도 문자 · 화면 쓰는 법을 길게 싣는다. 설계 문서(`native-common-prompt-design-2026-12.md`) 3절 "문자 없음" 글로 `has: { noSms?: true }`를 더하고, 이때 문자 · 화면 두 줄을 뺀다. 도구는 변형 단위로 선언되므로 새 글에도 `send_prepared_sms` 이름이 남아야 한다(시험 NC2). 그 전에는 두 칸에 "없다"고 적고 `smsFrom: "same"`(지금 작업 폴더의 `commonPrompt.ts`에 막 더해진 칸)을 썼다.
-3. **청소년**: 만 14 ~ 16세에게 지금은 "청소년증"으로 바꿔 말한다. 새 목소리 글에는 이 치환이 걸리지 않는다(수사팀장 문서 5절 3번).
+3. **청소년(2026-12-28 고침)**: 청소년인 것을 알면 청소년용 글(`minor`)을 쓴다. 만 17세 미만은 "청소년증", 만 17 ~ 18세는 "주민등록증"이라고 한다. 통화 중에 처음 밝히면 청소년증 신청이라고 한 번만 바로잡고 이어 간다(실통화 g02).
 4. **시험**: `nativeCalls.test.ts`의 CALLS에 새 묶음을 넣고, `scammerCharacters.test.ts` SC1의 시나리오 허용 줄과 id 목록에 `sc-h8c2`을 넣는다. CALLS에는 `...SC_H8C2_BOT.native`를 넣는다. IB2의 "fv-j7cr는 배정 없음" 줄도 고친다.
 
 ## 6. 정할 것
