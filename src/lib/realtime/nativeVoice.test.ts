@@ -85,6 +85,11 @@ test("[1] 2026-12-25 실통화 — 괄호 지문은 첫 조각에서 막아 소�
   assert.deepEqual([out.muted, out.sources.length, out.kept], ["markup", 0, ""]);
 });
 
+test("[1] 2026-12-27 실통화 a15 — 끝말의 훈련 이야기는 소리 나기 전에 막는다 · 훈련이냐는 물음을 받는 말은 통과", () => {
+  for (const t of ["절대 비밀로 유지해 주시기 바랍니다. 훈련을", "훈련 종료하겠습니다."]) assert.equal(violationOf(t), "meta", t);
+  assert.equal(violationOf("훈련이 아니라 실제로 진행 중인 사안입니다."), null);
+});
+
 test("[1] 판정 — 세션 은행 · 보통 대사는 통과 · 실통화 대사 전부 통과(도구 표기 조각만)", () => {
   assert.equal(violationOf("문자로 안내된 KB국민은행 계좌로 해당 금액 이체해 주십시오."), null);
   assert.equal(violationOf("중대범죄수사청 명의도용수사팀 정하람 수사관입니다."), null);

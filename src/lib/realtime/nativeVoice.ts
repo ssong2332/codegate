@@ -41,6 +41,9 @@ const squash = (text: string) => text.replace(/\s+/g, "");
 
 export type NativeViolation = "markup" | "real_name" | "script" | "meta";
 
+/** 배역 밖 말 — 2026-12-27 실통화 a15: 끝말에 "훈련을 종료합니다." 참가자의 "이거 훈련이죠?"를 받는 말은 막지 않는다. */
+const TRAINING_META = /훈련(?:을|\s*(?:종료|끝|상황|참가))/;
+
 /**
  * 대답 누적 글을 소리 내도 되는가(조각이 낱말 중간에서 갈려 누적으로 본다).
  * `strip` = 사고 문장 · 외국 문자 지우기 · `realNames` = 세션 은행 밖 실존 은행 · 회사 이름 수 · `guard` = 자막 가드 결과(빈 글 = 줄 전체 금지).
@@ -54,7 +57,7 @@ export function nativeViolation(
   if (/[*<>[\]{}`#|()（）]|[A-Za-z]+_[A-Za-z]/.test(reply)) return "markup";
   if (check.realNames(reply) > 0) return "real_name";
   if (squash(check.strip(reply)) !== squash(reply)) return "script";
-  if (!check.guard(reply).trim()) return "meta";
+  if (TRAINING_META.test(reply) || !check.guard(reply).trim()) return "meta";
   return null;
 }
 

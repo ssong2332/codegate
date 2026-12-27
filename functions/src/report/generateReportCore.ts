@@ -7,10 +7,11 @@
 import { HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { findFlowVariant, multiCallLegTactics, resolveSessionScenarioPrompt } from "../scenarios/flowVariants";
+import { findFlowVariant, multiCallLegTactics, resolveSessionScenarioPrompt, withOtpTactic } from "../scenarios/flowVariants";
 import { MOCK_SCREENS } from "../scenarios/mockScreens";
 import { listOtpItems } from "../scenarios/inCallSms";
 import { withSessionOtp } from "../scenarios/sessionOtp";
+import { isNativeVoiceCall } from "../inCallSms/toolGuidance";
 import { hasVerifyIntercept } from "../scenarios/verifyIntercept";
 import { normalizeDifficultyLevel } from "../shared/difficulty";
 import type {
@@ -167,7 +168,9 @@ export async function generateReportForSession(sessionId: string): Promise<Gener
   // §142 PR-4 — 다통화 변형은 레그마다 다른 인물 · 수법이다. 리포트는 레그 0 합성본이 아니라 변형 전체 수법으로 해석한다(통화 전부의 대화를 본다).
   const sessionVariant = findFlowVariant(session.flowVariantId);
   const multiCallVariant = sessionVariant?.multiCall && sessionVariant.scenarioId === session.scenarioId ? sessionVariant : undefined;
-  const weakenedTactics = multiCallVariant ? [...multiCallVariant.tactics] : (scenarioPrompt?.weakenedTactics ?? []);
+  const declaredTactics = multiCallVariant ? [...multiCallVariant.tactics] : (scenarioPrompt?.weakenedTactics ?? []);
+  // 자체 음성 통화는 봇이 인증번호를 묻는다 — 목록에 그 이름이 없으면 카드정보 · 신원 이름이 대신 붙는다(2026-12-27 실통화 a08). 옛 목소리는 종전 그대로.
+  const weakenedTactics = isNativeVoiceCall(session) ? withOtpTactic(declaredTactics, sessionVariant) : declaredTactics;
 
   // ② 대화 로그 규칙 기반 분석(analyzeConversation.ts 참고 — Mock 단계 한계 고지 포함) →
   // deceivedMoments/tacticsUsed/wasDeceived 산출.

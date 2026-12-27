@@ -58,6 +58,11 @@ test("[§126] 주장 백스톱 — 문자 간격 1로 연다 · 주장이 없으
   assert.equal(planSmsBackstop({ declared: INSTITUTION, delivered: AFTER_OTP, userTurns: 8 }).action, "deliver");
 });
 
+test("[자체 음성] 자동 백스톱은 변형이 줄인 간격(1)을 쓰지 않는다 — 넛지 8 · 발송 10 · 주장은 종전대로 바로", () => {
+  const at = (userTurns: number, claimed = false) => planSmsBackstop({ declared: INSTITUTION, delivered: AFTER_OTP, userTurns, claimed, nativeVoice: true }).action;
+  assert.deepEqual([at(7), at(8), at(9), at(10), at(5, true)], ["wait", "nudge", "wait", "deliver", "deliver"]);
+});
+
 test("[§126 배선] 발송 통로가 같은 명시 여부로 다시 판정한다 — 모델 도구 · 주장 백스톱만 명시", () => {
   const read = (rel: string) => readFileSync(path.join(__dirname, "../../../src/inCallSms", rel), "utf8").replace(/\r\n/g, "\n");
   const index = read("index.ts");
