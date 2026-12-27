@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { createCharacterPreempt } from "../characterPreempt.ts";
 import { NATIVE_IDENTITY_TEXT } from "../nativeVoice.ts";
 import { INITIAL_CLIENT_TURN_QUEUE_STATE, stepClientTurnQueue, type ClientTurnEvent } from "../clientTurnQueue.ts";
-import { captionMissSec, createSeamGate, isSeam, secondSpeechAction, twinSentence, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
+import { CAPTION_LAG_SEC, captionMissSec, createSeamGate, isSeam, secondSpeechAction, twinSentence, voicedSeconds, SEAM_CAP_MS, SEAM_QUIET_MS, type SeamTool } from "./secondSpeech.ts";
 
 type Msg = {
   toolCall?: { functionCalls?: { id?: string; name?: string }[] };
@@ -419,6 +419,38 @@ test("[인물 가로채기 · 보류 큐와 함께] 자른 직후의 앱 차례�
   assert.equal(handled.at(-1)?.serverContent?.outputTranscription?.text, "지시 대답입니다.", "지시 대답이 붙잡히거나 버려졌다");
   assert.equal(preempt.busy(), false);
   assert.deepEqual(unspoken, []);
+});
+
+test("[자막 없는 긴 소리] 소리가 자막보다 5초 넘게 앞서면 걸린다(2026-12-27 실통화 u04 — 지시문을 약 20초 읽음) · 자막이 조금 늦거나 빠진 정상 대답은 안 걸린다", () => {
+  const voice = (sec: number): Msg => ({ serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.from(new Int16Array(24000 * sec).fill(3000).buffer).toString("base64") } }] } } });
+  /** 걸릴 때까지 튼 자막 없는 소리(초). */
+  const untilLag = (h: ReturnType<typeof harness>, max: number) => {
+    for (let sec = 0; sec < max; sec += 0.2) {
+      if (h.gate.captionLagging()) return sec;
+      h.handle(voice(0.2));
+    }
+    return null;
+  };
+  const u04 = harness();
+  ["그 남은 ", "예금들도 범죄"].forEach((c) => u04.handle(out(c)));
+  u04.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+  const heard = untilLag(u04, 19)!;
+  assert.ok(heard > CAPTION_LAG_SEC && heard < CAPTION_LAG_SEC + 2, `걸릴 때까지 들린 소리 ${heard}초`);
+  u04.handle(cutIn); // 앱이 보낸 새 차례가 그 대답을 끊었다
+  assert.equal(u04.gate.captionLagging(), false, "다시 하는 대답은 0부터 센다");
+  // 자막이 소리를 따라오는 긴 대답 · 자막이 3초쯤 빠진 대답(s5) · 문장 사이 쉼.
+  const normal = harness();
+  for (let i = 0; i < 20; i += 1) [out(" 수사가 끝날 때까지"), voice(1.2), voice(0)].forEach(normal.handle);
+  assert.equal(normal.gate.captionLagging(), false);
+  assert.equal(untilLag(normal, 3), null);
+  // 턴 끝을 못 본 채 다음 대답이 오면(도구 응답 뒤 · 참가자 말 뒤) 앞 대답의 소리를 얹지 않는다.
+  const stale = harness();
+  [out("네, 확인했습니다"), voice(4)].forEach(stale.handle);
+  stale.gate.arm([tooEarly]);
+  stale.handle(hear("네"));
+  stale.at(5000);
+  [out("다음 말입니다"), voice(3)].forEach(stale.handle);
+  assert.equal(stale.gate.captionLagging(), false);
 });
 
 test("[자막 누락 진단] 말소리 초 − 글자 수 ÷ 6.64 · 2초 넘으면 한 줄", () => {

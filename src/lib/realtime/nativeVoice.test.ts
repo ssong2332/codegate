@@ -295,5 +295,10 @@ test("막은 대답이 한 마디도 안 들렸으면 '남은 말'이 아니라 
   speech.text("(서버가 이체 완료를", 1);
   assert.equal(speech.block(0.5, "", "markup", true).kept, "");
   const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
-  assert.ok(session.includes("nativeRetry = cut.kept.trim() ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;"));
+  assert.ok(session.includes("nativeRetry = cut.kept.trim() && !restart ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;"));
+  // 자막 없이 난 소리(2026-12-27 실통화 u04) — 새 목소리에서만 · 예약하기 전에 · 지금부터 버리고 처음부터 한 번만 · 끊기가 승인됐으면 다시 말하게 하지 않는다.
+  assert.ok(session.includes('if (hasAudio && nativeVoice && !cloneTts && !nativeSpeech.muted() && seamGate.captionLagging()) blockNative("caption_lag", true);'));
+  assert.ok(session.indexOf('blockNative("caption_lag", true)') < session.indexOf("const normalized = normalizeChunk("));
+  assert.ok(session.includes("stopNativeFrom(restart ? now : cut.from);"));
+  assert.ok(session.includes("nativeSpeech.block(now, scammerBuffer, reason, !characterEndTurnSent && !handlersRef.current.isHangupLatched())"));
 });

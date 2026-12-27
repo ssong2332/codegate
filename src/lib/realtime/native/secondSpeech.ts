@@ -100,6 +100,11 @@ export function voicedSeconds(base64: string): number {
 export function captionMissSec(voiced: number, text: string): number {
   return voiced - (text.match(/[가-힣0-9A-Za-z]/g)?.length ?? 0) / 6.64;
 }
+/**
+ * 대답 도중 소리가 자막보다 이만큼(초) 앞서면 멈춘다 — 2026-12-27 실통화 u04: 지시문을 약 20초 소리 내 읽었는데 자막에는 없었다.
+ * 저장한 실통화 54판 1,086대답에서 5초를 넘은 것은 u04 · s10(같은 말 두 번)뿐이고, 말이 정상인 대답은 최대 3.1초였다.
+ */
+export const CAPTION_LAG_SEC = 5;
 
 export type SeamMessage = {
   toolCall?: { functionCalls?: { id?: string; name?: string; args?: unknown }[] };
@@ -237,6 +242,7 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       if (armed.length > 0 && expecting && now() - lastContentAt >= SEAM_QUIET_MS) {
         armed = [];
         reply = "";
+        voiced = 0;
       }
       lastContentAt = now();
     }
@@ -300,6 +306,8 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       armed = [];
     },
     dropping: () => phase === "dropping",
+    /** 지금 대답의 소리가 자막보다 `CAPTION_LAG_SEC` 넘게 앞섰는가. */
+    captionLagging: () => captionMissSec(voiced, reply) > CAPTION_LAG_SEC,
     /** 다시 연결 · 통화 종료. `true` = 버리던 중이었다(큐의 진행 중 표시는 호출부가 내린다). */
     reset(): boolean {
       const was = phase === "dropping";
