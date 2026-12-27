@@ -59,6 +59,15 @@ export type ReplayTimelineMessageItem = ReplayMessageSource & {
   annotation: ReplayDeceivedMomentSource | null;
 };
 
+/** 모의 화면에서 한 일(이체 · 설치 …)로 속은 순간 — 말이 아니라 행동이라 제 시각 자리에 따로 선다. */
+export type ReplayTimelineMomentItem = {
+  kind: "moment";
+  id: string;
+  /** 되감기가 쓰는 원래 앵커(그 화면을 권한 사기범 말). 놓인 자리와 다를 수 있다. */
+  turnIndex: number;
+  annotation: ReplayDeceivedMomentSource;
+};
+
 export type ReplayTimelineSmsItem = {
   kind: "sms";
   /** React key 전용. 메시지 id와 충돌하지 않도록 접두사를 붙인다. */
@@ -137,6 +146,7 @@ export type ReplayTimelineMockScreenItem = {
 
 export type ReplayTimelineItem =
   | ReplayTimelineMessageItem
+  | ReplayTimelineMomentItem
   | ReplayTimelineSmsItem
   | ReplayTimelineVerifyItem
   | ReplayTimelineMockScreenItem;
@@ -152,13 +162,31 @@ export function buildReplayTimeline(
   smsTimeline: readonly ReplaySmsSource[] = [],
   verifyTimeline: readonly ReplayVerifySource[] = [],
   mockScreenTimeline: readonly ReplayMockScreenSource[] = [],
+  /** 메시지 id → 대화 시작부터의 초. 비어 있으면(옛 문서) 모의 화면의 일도 앵커 자리에 남는다. */
+  messageSeconds: ReadonlyMap<string, number> = new Map(),
 ): ReplayTimelineItem[] {
   // ⭐ §55 D3 — 낭독되지 않은 문서는 타임라인에 넣지 않는다. ⛔ **문자·확인·모의화면 항목의
   // `anchorTurnIndex`는 손대지 않는다**(G350) — 앵커는 서버가 문서 **개수**로 계산한 값이고, 그
   // 행은 지워지지도 재인덱싱되지도 않았다(G348). 즉 이 필터는 **표시에서 한 행을 빼는 것뿐**이며
   // 카드 위치는 한 칸도 밀리지 않는다.
   const visibleMessages = messages.filter((message) => !message.notSpoken);
-  const momentsByTurn = new Map(deceivedMoments.map((moment) => [moment.turnIndex, moment]));
+  // 모의 화면의 앵커는 그 화면을 권한 말이라, 한참 뒤에 한 일이 그 말에 붙으면 사이의 대화보다 먼저 나온다
+  // (2026-12-27 실통화: 2:55 이체가 1:31 말에 붙어 1:49 · 2:44보다 앞). 그 시각까지 오간 마지막 말 뒤에 놓는다.
+  // null = 시각을 모른다 → 앵커 자리 그대로.
+  const seatOf = (anchorTurnIndex: number, timeLabel: string | undefined): number | null => {
+    const seconds = Number.parseInt(timeLabel ?? "", 10); // 서버 표기 "N초 시점" — 다른 꼴이면 NaN이라 아래가 모두 거짓이다.
+    const before = visibleMessages.filter(
+      (message) => message.turnIndex >= anchorTurnIndex && (messageSeconds.get(message.id) ?? Infinity) <= seconds,
+    );
+    return before.length > 0 ? Math.max(...before.map((message) => message.turnIndex)) : null;
+  };
+  const seated = deceivedMoments.flatMap((moment, seq) => {
+    const seat = moment.landingId === undefined ? null : seatOf(moment.turnIndex, moment.timeLabel);
+    return seat === null ? [] : [{ moment, seat, seq }];
+  });
+  const momentsByTurn = new Map(
+    deceivedMoments.filter((moment) => !seated.some((s) => s.moment === moment)).map((moment) => [moment.turnIndex, moment]),
+  );
   // 정렬 키 = (turnIndex | anchorTurnIndex, kindRank, seq). 메시지는 rank 0, 문자는 rank 1,
   // 확인 항목은 rank 2라(§16.3.5) 같은 앵커에서 **항상 메시지 뒤**에 온다. seq는 서버가 준 배열
   // 순서를 그대로 보존한다. 문자·확인이 모두 0건이면 결과가 도입 전과 완전히 동일하다.
@@ -211,12 +239,17 @@ export function buildReplayTimeline(
         verify,
       },
     })),
+    // rank 2.5 — 모의 화면 항목 바로 앞(그 항목의 문구가 "위"의 대처 방법을 가리킨다).
+    ...seated.map(({ moment, seat, seq }) => ({
+      sortKey: [seat, 2.5, seq] as [number, number, number],
+      item: { kind: "moment" as const, id: `moment-${moment.landingId}-${seq}`, turnIndex: moment.turnIndex, annotation: moment },
+    })),
     // T84 — 모의 화면은 rank 3이라 같은 앵커에서 **항상 메시지 뒤**에 온다(§15.9.5 e-2 (5)는
     // rank 2라고 적었지만 T79가 이미 2를 썼다 — 의도는 그대로, 번호만 3). 모의 화면 항목도
     // **주석 매칭 대상이 아니다**(§15.6 G17 — 앵커가 사기범 메시지라 turnIndex가 같아 Map으로
     // 조회하면 같은 주석 카드가 두 번 렌더된다).
     ...mockScreenTimeline.map((mockScreen, seq) => ({
-      sortKey: [mockScreen.anchorTurnIndex, 3, seq] as [number, number, number],
+      sortKey: [seatOf(mockScreen.anchorTurnIndex, mockScreen.timeLabel) ?? mockScreen.anchorTurnIndex, 3, seq] as [number, number, number],
       item: {
         kind: "mockScreen" as const,
         id: `mock-${mockScreen.landingId}`,
@@ -232,17 +265,21 @@ export function buildReplayTimeline(
   return keyed.map((entry) => entry.item);
 }
 
-/** 주석(신호)이 달린 항목만 turnIndex 순서로 추출 — 스텝 내비게이션("다음/이전 신호로 점프",
- * P-13)이 이동할 대상 목록이다.
+/** 속은 순간이 달린 항목만 **놓인 순서대로** 추출 — 스텝 내비게이션("다음/이전 신호로 점프", P-13)이 이동할 대상이다.
  *
- * ⚠️ **문자·확인 항목을 절대 포함하지 않는다**(§15.6 G16 / §16.3.5 — 신규 항목에도 그대로 적용).
- * 이 배열의 인덱스는 리포트 `deceivedMoments`
- * 배열 인덱스와 **1:1이라는 전제**로 되감기 딥링크(`/report/rewind?moment=`)와 진입 조건
- * (`resolveRewindEntry({ deceivedMomentCount })`)에 그대로 쓰인다 — 문자를 섞으면 되감기가 엉뚱한
- * 순간을 열고, 속은 순간 0건 세션에 되감기 진입점이 떠 AC-062가 깨진다(T70/T74 동반 파손). */
+ * ⚠️ **문자·확인·모의 화면 항목을 절대 포함하지 않는다**(§15.6 G16 / §16.3.5) — 개수가 `deceivedMoments`와 같다는 전제로
+ * 되감기 진입 조건(`resolveRewindEntry({ deceivedMomentCount })`)에 쓰인다. 섞으면 속은 순간 0건 세션에 되감기 진입점이 떠
+ * AC-062가 깨진다(T70/T74 동반 파손).
+ * ⚠️ 이 목록의 **순서**는 `deceivedMoments`와 다를 수 있다(모의 화면의 순간은 제 시각 자리) — 딥링크(`?moment=`)의 번호는
+ * 언제나 `deceivedMoments`에서 찾는다. */
+export function getAnnotatedItems(timeline: readonly ReplayTimelineItem[]) {
+  return timeline.flatMap((item) =>
+    (item.kind === "message" || item.kind === "moment") && item.annotation !== null
+      ? [{ turnIndex: item.turnIndex, annotation: item.annotation }]
+      : [],
+  );
+}
+
 export function getAnnotatedTurnIndexes(timeline: readonly ReplayTimelineItem[]): number[] {
-  return timeline
-    .filter((item): item is ReplayTimelineMessageItem => item.kind === "message")
-    .filter((item) => item.annotation !== null)
-    .map((item) => item.turnIndex);
+  return getAnnotatedItems(timeline).map((item) => item.turnIndex);
 }
