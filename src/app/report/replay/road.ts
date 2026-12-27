@@ -3,12 +3,14 @@
 // 보는 표지: `data-t` 그 줄의 시각(초) · `data-head` 신호가 시작되는 줄 · `data-fell` 그 신호에 답한 줄(값 = 신호 차례).
 import { formatClock } from "@/lib/design/e2Layout";
 
-export function followRoad(root: HTMLElement, end: number | null, onSignal: (index: number) => void): () => void {
+export type Road = { stop: () => void; /** 단추로 고른 신호 — 사용자가 직접 화면을 움직일 때까지 그 신호에 머문다. */ hold: (index: number) => void };
+
+export function followRoad(root: HTMLElement, end: number | null, onSignal: (index: number) => void): Road {
   const all = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)];
   const strip = root.querySelector<HTMLElement>(".strip");
   const rail = root.querySelector<HTMLElement>(".rail");
   const ink = rail?.firstElementChild as HTMLElement | null | undefined;
-  if (!strip || !rail || !ink) return () => {};
+  if (!strip || !rail || !ink) return { stop: () => {}, hold: () => {} };
   const now = root.querySelector<HTMLElement>("[data-now]");
   const knobs = all(".trk b");
   const past = all(".trk u");
@@ -19,6 +21,7 @@ export function followRoad(root: HTMLElement, end: number | null, onSignal: (ind
   let railTop = 0;
   let railHeight = 1;
   let current = -2;
+  let held: number | null = null;
   let frame = 0;
 
   const tick = () => {
@@ -34,6 +37,8 @@ export function followRoad(root: HTMLElement, end: number | null, onSignal: (ind
     heads.forEach((h, i) => {
       if (h.getBoundingClientRect().top + y <= eye) index = i;
     });
+    // 가까이 붙은 신호 · 화면 끝에서는 읽는 자리가 고른 신호를 지나친다 — 고른 것이 먼저다.
+    if (held !== null) index = held;
     let seconds = marks[0]?.[1] ?? 0;
     for (let i = 0; i < marks.length && eye >= marks[i][0]; i++) {
       seconds = marks[i][1];
@@ -42,7 +47,7 @@ export function followRoad(root: HTMLElement, end: number | null, onSignal: (ind
     }
     const head = heads[index];
     // 신호를 읽는 동안에는 그 순간의 시각에 머문다
-    if (head?.dataset.at && eye <= fells[index].getBoundingClientRect().bottom + y) seconds = Number(head.dataset.at);
+    if (head?.dataset.at && (held !== null || eye <= fells[index].getBoundingClientRect().bottom + y)) seconds = Number(head.dataset.at);
     if (end) {
       const part = Math.min(1, seconds / end);
       knobs.forEach((k) => (k.style.left = `${part * 100}%`));
@@ -66,14 +71,26 @@ export function followRoad(root: HTMLElement, end: number | null, onSignal: (ind
     railHeight = Math.max(1, box.height);
     schedule();
   };
+  const release = () => {
+    held = null;
+  };
+  const HANDS = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+  HANDS.forEach((type) => window.addEventListener(type, release, { passive: true }));
   const observer = new ResizeObserver(measure);
   observer.observe(rail.parentElement ?? rail);
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", measure);
-  return () => {
-    observer.disconnect();
-    cancelAnimationFrame(frame);
-    window.removeEventListener("scroll", schedule);
-    window.removeEventListener("resize", measure);
+  return {
+    hold: (index) => {
+      held = index;
+      schedule();
+    },
+    stop: () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      HANDS.forEach((type) => window.removeEventListener(type, release));
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", measure);
+    },
   };
 }
