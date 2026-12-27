@@ -16,7 +16,7 @@ const forget = () => {
   left = still = null;
   popped = swiped = false;
 };
-// capture: 화면을 바꾸는 라우터의 popstate보다 먼저 적는다.
+// 화면을 바꾸는 라우터의 popstate보다 먼저 적는다 — 이 파일은 src/instrumentation-client.ts가 앱보다 먼저 부른다.
 if (typeof window !== "undefined") {
   window.addEventListener(
     "popstate",
