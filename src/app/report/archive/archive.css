@@ -38,10 +38,12 @@
   @media(min-width:960px){
    &{--pad:max(20px,calc(50vw - 520px))}
    .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start}
-   .side{position:sticky;top:0;max-height:100dvh;overflow:auto;padding-right:28px}.side .top{padding-right:0}.top h2{font-size:27px}
+   .side{position:sticky;top:0;max-height:100dvh;overflow:auto;padding-right:28px}.side .bar,.side .top{padding-right:0}.top h2{font-size:27px}
    .list{--l:28px;padding:0 var(--pad) 0 var(--l)}.list .sort,.list .part,.list .gh,.list .gs{padding-inline:0}.list .it,.list .load{margin-inline:0}.list .load{width:100%}
    .q{font-size:21px}.more .say:not(.me){font-size:31px;line-height:1.46;padding:28px 30px 30px}.more .say.me{font-size:21px}.tip{padding:20px 24px 22px}.tip p{font-size:21px}
    .end{padding-left:28px;margin-left:0}.end{background:none}
   }
+  /* 창이 넓을수록 바깥 여백만 늘어난다 — 왼쪽 글 자리는 1280에서의 폭 그대로 */
+  @media(min-width:1280px){.two{grid-template-columns:calc(var(--pad) + 424px) minmax(0,1fr)}}
 }
 @keyframes s-archive-near{from{transform:scale(.9);opacity:.4}}
