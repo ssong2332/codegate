@@ -130,4 +130,6 @@ test("[DR9] 뒤로 나오기 — 벽 글자와 문짝이 코앞에 확대되지 
   // 가장자리를 밀어 돌아오면 브라우저의 움직임 위에 장면을 겹치지 않는다.
   assert.match(code("src/lib/drill/passage.ts"), /swiped = event\.hasUAVisualTransition === true/);
   assert.match(code("src/app/scenarios/DoorScreen.tsx"), /const door = from\.current && !pop\.current\.swiped && /);
+  // 배포용 빌드의 라우터는 popstate를 받은 그 자리에서 화면을 바꾼다 — 라우터보다 먼저 적어야 안다.
+  assert.match(code("src/instrumentation-client.ts"), /import "@\/lib\/drill\/passage";/);
 });
