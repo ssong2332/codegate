@@ -154,16 +154,16 @@ html {
     align-items: center;
     max-width: 760px;
   }
-  div:has(> .call-compact-bottom) > * {
+  div:has(> .call-compact-bottom) > :where(*) {
     grid-column: 1 / -1;
   }
   div:has(> .call-compact-bottom) > .call-top-slack {
     display: none;
   }
-  .call-compact-gap:has(~ .call-compact-bottom) {
+  div > .call-compact-gap:has(~ .call-compact-bottom) {
     grid-column: 1;
   }
-  .call-compact-bottom {
+  div:has(> .call-compact-bottom) > .call-compact-bottom {
     grid-column: 2;
     max-height: 100dvh;
     padding-bottom: calc(env(safe-area-inset-bottom) + 8px);

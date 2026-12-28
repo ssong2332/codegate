@@ -48,14 +48,14 @@
   .body .go{margin-top:14px;padding-inline:17px 14px;gap:8px;font-size:clamp(17px,5vw,22px);letter-spacing:-.05em}.by{margin-top:14px;font-size:16px;line-height:1.5;color:var(--sub)}
   /* 잘 답한 판은 글이 짧은 만큼 열린 문이 커진다 */
   @media(max-width:899px){.res:not(.shut) .stage{--sh:clamp(150px,calc(var(--open,54svh) - 60px),420px)}.hung{--open:43svh}}
-  .links{padding-bottom:36px}.links:has(+.calm){padding-bottom:0}
+  .links{padding-bottom:12px}.links>summary{border-top:1px solid var(--line)}.links[open]{padding-bottom:36px}.links:has(+.calm){padding-bottom:0}
   /* 끊은 자리 — 통화는 여기서 끝났고, 뒤는 점선으로만 남는다 */
   .life{margin-bottom:18px}.life .t{position:relative;height:44px}.life .t::before,.life .t::after{content:"";position:absolute;left:0}.life .t::before{top:20px;width:calc(var(--at)*1%);height:4px;background:var(--ink)}.life .t::after{top:21px;left:calc(var(--at)*1% + 26px);right:0;height:2px;background:repeating-linear-gradient(90deg,var(--edge) 0 5px,#0000 5px 12px)}
   .life i{position:absolute;left:calc(var(--at)*1%);top:0;width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--stop);z-index:1;display:grid;place-items:center}.life i svg{width:25px}
   .life .n{display:flex;justify-content:space-between;align-items:baseline;line-height:1.2}.life .n b{margin-left:calc(var(--at)*1%);transform:translateX(-50%);font-size:25px}.life .n span{font-size:16px;color:var(--sub)}.life .gone{margin-top:4px;font-weight:700;line-height:1.5}
   /* 화면이 이어지는 움직임(::view-transition-*)은 문서 뿌리에만 걸려 이 이름표 안에 둘 수 없다 — page.tsx의 VIEW_TRANSITION */
   @media(max-height:720px) and (max-width:899px){.shut .stage{--sh:180px}.near .fr{padding-top:32px;gap:0}
-   .bar{min-height:48px}.phone{margin-top:8px;padding:11px 15px 13px;border-radius:22px}.phone .hang{margin-top:10px;min-height:52px}.phone .why{margin-top:7px;padding-top:6px}.did{margin-top:10px}.did .who{margin-bottom:3px}.did .say{padding:8px 13px 9px;font-size:17px;line-height:1.45}.ask{margin-top:16px}
+   .bar{min-height:48px}.phone{margin-top:8px;padding:11px 15px 13px;border-radius:22px}.phone .hang{margin-top:10px;min-height:52px}.phone .why{margin-top:7px;padding-top:6px}.form .links{margin-top:8px}.form :is(.hint,.once){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.form .go{margin-top:10px}.seat textarea{min-height:82px}.did{margin-top:10px}.did .who{margin-bottom:3px}.did .say{padding:8px 13px 9px;font-size:17px;line-height:1.45}.ask{margin-top:16px}
    .res .first{line-height:1.4}.mine{padding-top:4px}.stage{--sh:clamp(120px,22svh,170px)}.hung .mine{font-size:clamp(46px,14.6vw,58px)}.body{padding-top:12px}.body .kept b{font-size:21px}.fix{margin-top:9px;padding:10px 14px 12px}.fix q{font-size:19px;margin-top:3px}.body .go{margin-top:10px;min-height:58px}.life{margin-bottom:8px}.life .gone{margin-top:1px;font-size:clamp(16px,4.75vw,18px);letter-spacing:-.05em}
   }
   /* 낮은 화면은 말 · 판정 · 다음 행동까지 한 장에 이어지고, 까닭은 단추 아래에 */

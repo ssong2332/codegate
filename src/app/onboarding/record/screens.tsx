@@ -20,6 +20,23 @@ export const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(M
 const isCalm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const grow = (z: number) => (1 + Math.max(-0.2, Math.min(0.5, (z - 1) * 0.55))).toFixed(2);
 
+/** 녹음 전 미리보기 — 화면에 다 들어가면 펼쳐 두고, 넘치는 휴대폰에서는 접어 둔다(녹음 중에는 한 문장씩 크게 나온다). */
+export function ScriptPreview({ lines }: { lines: readonly ScriptLine[] }) {
+  const box = useRef<HTMLDetailsElement>(null);
+  const sheet = useRef<Sheet | null>(null);
+  useEffect(() => {
+    if (window.innerWidth < 900 && document.documentElement.scrollHeight > window.innerHeight) box.current!.open = false;
+  }, []);
+  return (
+    <details className="fold script" open ref={box} onToggle={() => box.current?.open && sheet.current?.size()}>
+      <summary className="row">
+        <span>읽을 문장 {lines.length}개 미리 보기</span>
+      </summary>
+      <Script lines={lines} ref={sheet} />
+    </details>
+  );
+}
+
 /** 대본 한 장. 읽을 줄 표시와 크기는 `sheet.ts`가 붙인다(className을 React가 쓰지 않는다). */
 export function Script({ lines, live = false, ref }: { lines: readonly ScriptLine[]; live?: boolean; ref?: Ref<Sheet | null> }) {
   const listRef = useRef<HTMLOListElement>(null);

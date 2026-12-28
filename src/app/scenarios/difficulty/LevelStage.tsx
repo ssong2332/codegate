@@ -24,11 +24,12 @@ export default function LevelStage({ level }: { level: DifficultyLevel }) {
 
   useLayoutEffect(() => {
     const el = box.current!;
-    // 말이 길면 그림을 줄여 세 단계가 첫 장에 다 보이게 한다
+    // 화면이 넘치면 넘친 만큼 그림을 줄여 스크롤 없이 한 장에 담는다. 알아볼 수 없게 작아지면(64px 미만) 그리지 않는다.
     if (window.innerWidth < 900) {
-      const doors = document.querySelector("[data-difficulty-options]"), bar = document.querySelector<HTMLElement>("[data-start-bar]");
-      const over = doors ? doors.getBoundingClientRect().bottom + window.scrollY - (window.innerHeight - (bar?.offsetHeight ?? 0)) : 0;
-      if (over > 0) el.style.height = `${Math.max(76, el.offsetHeight - over - 6)}px`;
+      const over = document.documentElement.scrollHeight - window.innerHeight;
+      const height = el.offsetHeight - over;
+      if (over > 0 && height >= 64) el.style.height = `${height}px`;
+      else if (over > 0) el.dataset.none = "";
     }
     const mounted = mountStage(el, again.current!, uncovered());
     stage.current = mounted;
@@ -37,6 +38,7 @@ export default function LevelStage({ level }: { level: DifficultyLevel }) {
       stage.current = null;
       shown.current = null;
       el.style.height = "";
+      delete el.dataset.none;
     };
   }, []);
 
