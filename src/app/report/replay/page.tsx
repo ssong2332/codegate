@@ -79,7 +79,7 @@ import {
   readReplaySenderPersona,
   type ReplaySenderPersonaView,
 } from "@/lib/personacard/personaCard";
-import { followRoad } from "./road";
+import { followRoad, type Road } from "./road";
 import "./replay.css";
 
 type ReportSummary = {
@@ -136,6 +136,7 @@ export default function ReplayPage() {
   const [clock, setClock] = useState<Clock>({ at: new Map(), end: null, kept: {} });
   const listRef = useRef<HTMLOListElement>(null);
   const itemRefs = useRef<Map<number, HTMLLIElement>>(new Map());
+  const roadRef = useRef<Road | null>(null);
   // T74 — 아카이브(UX-030)에서 `?moment=`로 지목해 들어온 순간으로 딱 한 번 이동하기 위한 래치.
   const deepLinkAppliedRef = useRef(false);
 
@@ -343,6 +344,7 @@ export default function ReplayPage() {
   const goToStep = (nextPos: number) => {
     if (nextPos < 0 || nextPos >= steps.length) return;
     setStepPos(nextPos);
+    roadRef.current?.hold(nextPos);
     const el = itemRefs.current.get(nextPos);
     if (el) {
       // 신호가 시작되는 줄(상대의 그 말)이 따라오는 줄 바로 아래에 오게 한다.
@@ -381,7 +383,9 @@ export default function ReplayPage() {
   useEffect(() => {
     const root = listRef.current?.closest<HTMLElement>(".drill");
     if (state !== "loaded" || !root) return;
-    return followRoad(root, clock.end, setStepPos);
+    const road = followRoad(root, clock.end, setStepPos);
+    roadRef.current = road;
+    return road.stop;
   }, [state, timeline, clock]);
 
   const handleRetry = () => {
