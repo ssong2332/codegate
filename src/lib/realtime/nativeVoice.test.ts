@@ -355,6 +355,9 @@ test("[은행 앱] 훈련 밖 은행 앱으로 보내라는 말은 막고, 말�
 
 test("[이른 첫 문자] 이르다고 막힌 첫 문자 요청은 다음 차례에 주장처럼 다시 묻는다 · 새 목소리만 · 첫 문자만", () => {
   const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
-  assert.match(session, /if \(nativeVoice\) \{\s*if \(result\.status === "delivered"\) firstSmsSent = true;\s*earlySmsTurns = result\.status === "too_early" && !firstSmsSent \? claimedUserTurns\(\) : null;\s*\}/);
-  assert.match(session, /const earlySmsDue = earlySmsTurns !== null && claimedUserTurns\(\) > earlySmsTurns;\s*if \(!smsClaimRaisedThisTurn && \(earlySmsDue \|\| scammerClaimsSmsSent/);
+  assert.ok(session.includes('if (nativeVoice) earlySmsTurns = result.status === "too_early" && handlersRef.current.getSmsArrivals?.() === smsAtLegStart ? claimedUserTurns() : null;'));
+  // 앱(백스톱)이 보낸 문자도 센다 — 둘째 문자를 이유보다 먼저 보내지 않는다.
+  assert.ok(session.includes("resumeTurnRef.current === null ? (handlersRef.current.getSmsArrivals?.() ?? 0) : -1"));
+  assert.ok(readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8").includes("getSmsArrivals={getSmsArrivals}"));
+  assert.match(session, /const earlySmsDue = earlySmsTurns !== null && claimedUserTurns\(\) > earlySmsTurns && handlersRef\.current\.getSmsArrivals\?\.\(\) === smsAtLegStart;\s*if \(!smsClaimRaisedThisTurn && \(earlySmsDue \|\| scammerClaimsSmsSent/);
 });

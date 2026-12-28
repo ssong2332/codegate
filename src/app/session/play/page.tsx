@@ -844,6 +844,7 @@ export default function SessionCallPage() {
     };
   });
   const getSpokenBalanceWon = useCallback(() => spokenBalanceNowRef.current(), []);
+  const getSmsArrivals = useCallback(() => Math.max(smsArrivedCountRef.current, smsDeliveredCountRef.current), []);
   // ⭐ C6 판정표 R(`custodyRemaining.ts`) — 마지막 화면 제출(보관 계좌 화면 제외) 때의 대사 수 · 그 전 · 뒤 말한 값으로 보관 계좌 화면 · 문자 금액을 가른다.
   const withdrawTurnRef = useRef<number | undefined>(undefined);
   // 2026-12-04 D2 — `pending` = 아직 대사에 없는 참가자 발화(기본 = Live 버퍼 · 텍스트 경로 = 지금 보내는 글).
@@ -3706,6 +3707,7 @@ export default function SessionCallPage() {
             getSessionUserTurns={getSessionUserTurns}
             getSessionScammerTurns={getSessionScammerTurns}
             getSpokenBalanceWon={getSpokenBalanceWon}
+            getSmsArrivals={getSmsArrivals}
             getCustody={getCustody}
             isScreenInProgress={isScreenInProgress}
             isParticipantDisengaged={isParticipantDisengaged}
