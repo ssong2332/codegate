@@ -23,6 +23,8 @@ type Props = {
   muted: boolean;
   onToggleMute: () => void;
   onOpenKeypad: () => void;
+  /** 더 보기 → 글로 답하기(UX D-187). */
+  onOpenTyping: () => void;
   speaker: { on: boolean; disabled: boolean; onToggle: () => void };
   /** 미확인 문자 수(배지) · 도착 수(이름). */
   smsUnread: number;
@@ -148,7 +150,7 @@ export default function OneUiCallControls(props: Props) {
               type="button"
               onClick={props.onOpenKeypad}
               aria-pressed={false}
-              aria-label="키패드 — 텍스트로 입력"
+              aria-label="키패드"
               className={`${BUTTON} call-press`}
               style={fill(false)}
             >
@@ -195,6 +197,7 @@ export default function OneUiCallControls(props: Props) {
         smsCount={props.smsCount}
         onOpenMessages={props.onOpenMessages}
         chat={props.chat}
+        onOpenTyping={props.onOpenTyping}
         captionsOn={props.captionsOn}
         onToggleCaptions={props.onToggleCaptions}
         onToast={props.onToast}

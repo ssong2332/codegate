@@ -166,6 +166,8 @@
   .row{width:100%;min-height:60px;padding:10px 2px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line);font-weight:700;font-size:18px;line-height:1.4;letter-spacing:-.025em;text-decoration:none}
   .row::after{content:"";flex:none;width:11px;height:11px;margin-right:5px;border:solid var(--green);border-width:3px 3px 0 0;transform:rotate(45deg);transition:transform var(--t)}
   .row[aria-expanded]::after{transform:translateY(-3px) rotate(135deg)}.row[aria-expanded=true]::after{transform:translateY(3px) rotate(-45deg)}
+  /* 접는 줄 — 한 화면에 다 담으려고 덜 쓰는 것을 접어 둔다(<details className="fold"><summary className="row">) */
+  .fold>summary{list-style:none;cursor:pointer}.fold>summary::-webkit-details-marker{display:none}.fold>.row::after{transform:translateY(-3px) rotate(135deg)}.fold[open]>.row::after{transform:translateY(3px) rotate(-45deg)}
   .row>span:first-child{min-width:0}.row small{display:block;font:500 16px/1.5 var(--text);letter-spacing:-.01em;color:var(--sub)}
   .rows{border-bottom:1px solid var(--line)}
   /* 글 단추 */

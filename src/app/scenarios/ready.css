@@ -1,7 +1,7 @@
 /* 훈련 준비 · 지금부터 훈련 · 시작 전 안내(UX D-178) — 확정 원본 `ready.html` 그대로. 방과 도는 전화는 `ui/drill/ReadyRoom.tsx`. */
 .s-ready {
   &{display:flex;flex-direction:column;background:var(--paper)}
-  .r{position:relative;flex:none;overflow:hidden;isolation:isolate;background-color:#00311C;--top-c:#00311C;height:clamp(290px,49svh,520px);transition:height var(--t2) var(--out)}
+  .r{position:relative;flex:none;overflow:hidden;isolation:isolate;background-color:#00311C;--top-c:#00311C;height:clamp(150px,min(49svh,100svh - 435px),520px);transition:height var(--t2) var(--out)}
   .r .bar{justify-content:flex-end;padding:8px var(--pad) 0;min-height:60px}
   .r h1{padding:2px var(--pad) 0;font-size:clamp(29px,9.2vw,46px);outline:none;max-width:12em}
   /* 그림 — 전화기 높이 --d 하나로 사진 · 화면 불빛 · 바닥 등이 같이 맞는다 */
@@ -32,8 +32,10 @@
   .dk{padding:14px 17px 16px;border:2px solid var(--line);border-radius:var(--r)}.dk h2{font-size:19px}.dk ol{margin:8px 0 12px;padding-left:1.4em;list-style:decimal}.dk p,.dk li{font-size:17px;line-height:1.6}.dk button{width:100%;min-height:50px;border:2px solid var(--edge);border-radius:var(--r);text-align:center;font-weight:800}
   .foot{position:sticky;bottom:0;z-index:4;margin-top:auto;background:var(--paper);box-shadow:0 -1px 0 var(--line)}.foot .wrap{padding-block:13px max(15px,env(safe-area-inset-bottom))}.foot p{font-weight:700;font-size:17px;line-height:1.5}
   &.notice .r{height:clamp(250px,37svh,400px)}
-  @media(min-height:740px){&.notice:not(:has(.card,.dk,.role)) .r{height:44svh}}
-  @media(max-height:700px){.steps li{min-height:42px}.r{height:44svh}.sc>div{--top:138px}&.notice .sc>div{--top:104px}&.notice .r{height:238px!important}&.notice .p .wrap{padding-top:13px}.skin p{font-size:16px;line-height:1.4}.seg{margin-top:7px}.seg label{min-height:52px}.nt li{padding:8px 0}.foot p{font-size:16px}}
+  @media(min-height:740px){&.notice:not(:has(.card,.dk,.role)) .r{height:min(44svh,100svh - 445px)}}
+  @media(max-height:700px){.steps li{min-height:42px}.r{height:clamp(128px,min(44svh,100svh - 415px),44svh)}.sc>div{--top:138px}&.notice .sc>div{--top:104px}&.notice .r{height:clamp(112px,100svh - 430px,238px)!important}&.notice .p .wrap{padding-top:13px}.skin p{font-size:16px;line-height:1.4}.seg{margin-top:7px}.seg label{min-height:52px}.nt li{padding:8px 0}.foot p{font-size:16px}}
+  /* 아주 낮은 화면 — 그림 자리를 비워 고를 것과 고지가 스크롤 없이 다 보이게 한다 */
+  @media(max-height:620px) and (max-width:899px){.sc{display:none}&.notice .r{height:112px!important}.tip{padding-top:4px}.p .wrap{padding-block:12px 10px}.p .wrap>*+*{margin-top:8px}.nt li{line-height:1.45}.foot .wrap{padding-block:9px max(10px,env(safe-area-inset-bottom))}}
   @media(min-width:900px){
    &{display:grid;grid-template-columns:minmax(0,1fr) minmax(480px,44%);height:100svh;overflow:hidden}
    .r,&.notice.notice .r,&.notice:not(:has(.card,.dk,.role)) .r{height:100svh}.r .bar{padding:26px 40px 0}.r h1{padding:12px 48px 0;font-size:clamp(46px,4.6vw,70px)}

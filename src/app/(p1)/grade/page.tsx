@@ -204,9 +204,9 @@ export default function GradePage() {
             {grade.next && <Next next={grade.next} first={grade.drills.length === 1} />}
             <div className="memo">{temporary}</div>
             {grade.next ? (
-              <div className="foot">
-                <Link className="row" href="/scenarios">
-                  <span>다른 훈련 고르기</span>
+              <div className="foot two">
+                <Link className="txt" href="/scenarios">
+                  다른 훈련 고르기
                 </Link>
                 <Link className="txt" href="/">
                   처음으로
