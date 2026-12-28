@@ -14,7 +14,7 @@ const BAR_DELAYS_MS = [0, 150, 300, 450, 200];
 
 export default function CallWaveform({ active, label, compact = false }: CallWaveformProps) {
   return (
-    <div className="flex flex-col items-center gap-2" role="status" aria-live="polite">
+    <div data-call-wave="" className="flex flex-col items-center gap-2" role="status" aria-live="polite">
       <div className={`${compact ? "hidden" : "flex"} h-8 items-center justify-center gap-[5px]`} aria-hidden="true">
         {BAR_DELAYS_MS.map((delay, index) => (
           <span

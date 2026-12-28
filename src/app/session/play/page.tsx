@@ -691,7 +691,10 @@ export default function SessionCallPage() {
       const info = callInfoRef.current?.getBoundingClientRect();
       const panel = bottomPanelRef.current?.getBoundingClientRect();
       if (!info || !panel) return;
-      setAvatarCrowded((hidden) => shouldHideCallAvatar({ hidden, infoBottom: info.bottom, panelTop: panel.top }));
+      // 번호 아래의 상태 줄("듣고 있어요")까지 가려지지 않아야 한다 — 번호 묶음만 보면 낮은 화면에서 그 줄이 하단 판에 덮였다.
+      const wave = callInfoRef.current?.parentElement?.querySelector("[data-call-wave]")?.getBoundingClientRect();
+      const infoBottom = Math.max(info.bottom, wave?.bottom ?? info.bottom);
+      setAvatarCrowded((hidden) => shouldHideCallAvatar({ hidden, infoBottom, panelTop: panel.top }));
     };
     check();
     window.addEventListener("resize", check);

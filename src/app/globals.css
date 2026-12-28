@@ -138,6 +138,38 @@ html {
   }
 }
 
+/* 주소창이 보이는 작은 폰(360×560 · 375×553) — One UI형은 맨 위 시간 줄 아래 여백(44px)을 줄여 "듣고 있어요"가 하단 판에 덮이지 않게 한다. */
+@media (max-height: 620px) {
+  [data-call-motion="oneui"] .order-first.mb-11 {
+    margin-bottom: 0.375rem;
+  }
+}
+
+/* 가로로 눕힌 폰 — 세로로 쌓으면 하단 판이 번호까지 덮는다. 왼쪽 = 번호 · 상태, 오른쪽 = 버튼. 벨 화면은 그대로 들어가므로 손대지 않는다. */
+@media (max-height: 480px) and (min-width: 560px) {
+  div:has(> .call-compact-bottom) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    max-width: 760px;
+  }
+  div:has(> .call-compact-bottom) > * {
+    grid-column: 1 / -1;
+  }
+  div:has(> .call-compact-bottom) > .call-top-slack {
+    display: none;
+  }
+  .call-compact-gap:has(~ .call-compact-bottom) {
+    grid-column: 1;
+  }
+  .call-compact-bottom {
+    grid-column: 2;
+    max-height: 100dvh;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+  }
+}
+
 /* UX D-144(§103 · 2026-10-22 실기 피드백) — 종료 화면 축소는 높이 860px 이하로 넓힌다. 700px 기준은 주소창이 보이는
    큰 폰(412×780 · 웨일)을 놓쳐, 끝난 상태(버튼 3개)가 오히려 작은 폰보다 더 넘쳤다(412×780 실측 223 → §103 표).
    글자 크기는 여기서도 건드리지 않는다(G-VU5).

@@ -247,7 +247,7 @@ test("[§130.6 N7 표] 번호 · 시간 묶음이 하단 판에 덮이면 아바
   assert.equal(shouldHideCallAvatar({ hidden: true, infoBottom: 326, panelTop: 400 }), true, "되돌리면 34px 겹침 — 접힌 채");
   assert.equal(shouldHideCallAvatar({ hidden: true, infoBottom: 250, panelTop: 400 }), false, "충분히 넓어짐 — 다시 보인다");
   assert.equal(shouldHideCallAvatar({ hidden: true, infoBottom: Number.NaN, panelTop: 400 }), true, "못 재면 그대로");
-  assert.ok(play.includes("shouldHideCallAvatar({ hidden, infoBottom: info.bottom, panelTop: panel.top })"));
+  assert.ok(play.includes("shouldHideCallAvatar({ hidden, infoBottom, panelTop: panel.top })"));
 });
 
 test("[§130.6 D10 남은 부분] 사이트 본문도 낱말 단위 줄바꿈", () => {
