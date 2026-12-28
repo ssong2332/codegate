@@ -79,6 +79,13 @@ test("[D-188] 화면 안에서 들어간 곳은 휴대폰의 뒤로가기로 돌
   for (const file of ["src/app/me/page.tsx", "src/app/challenge/create/page.tsx"]) assert.match(read(file), /useSubView</, file);
 });
 
+test("[D-188] 종료 화면(넓은 PC) — 제목은 왼쪽 칸(약 560px)을 넘지 않고, 그림은 가운데 칸에서 잘리지 않는다", () => {
+  const css = read("src/app/session/end/end.css");
+  const wide = css.slice(css.indexOf("@media(min-width:900px){"));
+  assert.match(wide, /main\{overflow:clip\}\.hero\{overflow:visible;max-width:1200px/);
+  assert.match(wide, /\.hero h1\{font-size:clamp\(46px,5vw,68px\)\}/); // 76px이면 끝 글자가 문과 겹친다(1912폭 실측)
+});
+
 test("[D-188] 내 기록 — 못 읽은 값을 0개라고 말하지 않는다", () => {
   assert.match(read("src/app/me/page.tsx"), /state\.status === "ok" \? text\(state\.data\) : state\.status === "error" \? "불러오지 못함" : "…"/);
 });
