@@ -425,46 +425,6 @@ body {
   }
 }
 
-/* UX D-190 — One UI형 통화 바탕의 색 번짐이 아주 느리게 흐른다(24초 한 바퀴). ⚠️ 추정: 갤럭시 사용자 글은 "움직이는 그라데이션"(One UI 4 · 7 베타)과
-   "정지"(7)로 엇갈리고 One UI 9 자료는 없다 — 실기 녹화로 확인한다. 셸과 하단 판이 같은 변수를 읽어 이음매가 없다.
-   `steps(24)` = 1초에 네 번만 다시 칠한다(통화 소리와 같은 메인 스레드 — 한 걸음이 약 2px이라 눈에는 이어져 보인다). */
-@property --call-blue-x { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
-@property --call-blue-y { syntax: "<percentage>"; inherits: true; initial-value: 47%; }
-@property --call-red-x { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
-@property --call-red-y { syntax: "<percentage>"; inherits: true; initial-value: 36%; }
-@property --call-gold-x { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
-@property --call-gold-y { syntax: "<percentage>"; inherits: true; initial-value: 60%; }
-
-@keyframes call-bg-drift {
-  25% {
-    --call-blue-x: 12%;
-    --call-blue-y: 42%;
-    --call-red-x: 92%;
-    --call-red-y: 41%;
-    --call-gold-y: 56%;
-  }
-  50% {
-    --call-blue-x: 20%;
-    --call-blue-y: 48%;
-    --call-red-x: 80%;
-    --call-red-y: 37%;
-    --call-gold-x: 90%;
-    --call-gold-y: 60%;
-  }
-  75% {
-    --call-blue-x: 8%;
-    --call-blue-y: 53%;
-    --call-red-x: 90%;
-    --call-red-y: 32%;
-    --call-gold-x: 96%;
-    --call-gold-y: 64%;
-  }
-}
-
-.call-bg-drift {
-  animation: call-bg-drift 24s steps(24) infinite;
-}
-
 @keyframes call-enter {
   from {
     opacity: 0;
@@ -557,8 +517,7 @@ body {
   .call-end-enter,
   .call-sheet-enter,
   [data-call-motion] .call-fade-in,
-  .call-slide-text,
-  .call-bg-drift {
+  .call-slide-text {
     animation: none;
   }
 }

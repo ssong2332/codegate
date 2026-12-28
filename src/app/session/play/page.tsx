@@ -3572,7 +3572,7 @@ export default function SessionCallPage() {
   return (
     // T190-3(UX-014 v1.33 (8) Responsive · W-D) — 최대폭 430px 가운데 정렬, 바깥은 `call.bg`보다 한 단계 어두운 단색.
     <main
-      className={`font-phone flex min-h-dvh flex-col text-[var(--call-fg)] ${oneUi9 ? "call-bg-drift" : ""}`}
+      className="font-phone flex min-h-dvh flex-col text-[var(--call-fg)]"
       // 보이스톡 통화에는 달지 않는다 — 전화 앱 움직임이 빠지고 종전처럼 바로 바뀐다(`globals.css`).
       data-call-motion={voiceTalkCall ? undefined : callTokens.layout}
       style={{ backgroundColor: callTokens.outerBg, ...callShellVars }}

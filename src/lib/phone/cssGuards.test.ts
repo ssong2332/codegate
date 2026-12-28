@@ -106,7 +106,7 @@ function phoneSurfaceSchemeViolations(cssSource: string): string[] {
 test("[실기 2026-10-21] 훈련 화면만 color-scheme: light dark — 자동 다크 반전 차단 신호", () => {
   assert.deepEqual(phoneSurfaceSchemeViolations(css), []);
   for (const page of ["src/components/MessengerChatRoom.tsx", "src/app/session/play/page.tsx"]) {
-    assert.match(readFileSync(page, "utf8"), /className=(?:"|\{`)[^"`]*\bfont-phone\b/, `${page} 훈련 화면 루트에 font-phone이 없다 — 선택자가 비게 된다`);
+    assert.match(readFileSync(page, "utf8"), /className="[^"]*\bfont-phone\b/, `${page} 훈련 화면 루트에 font-phone이 없다 — 선택자가 비게 된다`);
   }
 });
 
