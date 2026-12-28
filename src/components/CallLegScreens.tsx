@@ -186,7 +186,7 @@ function CallShell({
 }) {
   return (
     <div
-      className="font-phone fixed inset-0 z-[35] flex justify-center"
+      className={`font-phone fixed inset-0 z-[35] flex justify-center ${tokens.controls === "oneui9" ? "call-bg-drift" : ""}`}
       data-call-motion={tokens.layout}
       style={{ backgroundColor: tokens.outerBg }}
       role="dialog"

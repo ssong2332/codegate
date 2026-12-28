@@ -187,9 +187,10 @@ const ONE_UI_9_CALL: CallSkinTokens = {
   gridPanelBg: null,
   controls: "oneui9",
   shellGradient: [
-    "radial-gradient(70% 22% at 0% 47%, rgba(64,78,150,0.70) 0%, rgba(64,78,150,0) 100%)",
-    "radial-gradient(75% 26% at 100% 36%, rgba(112,36,58,0.75) 0%, rgba(112,36,58,0) 100%)",
-    "radial-gradient(38% 22% at 100% 60%, rgba(150,104,78,0.55) 0%, rgba(150,104,78,0) 100%)",
+    // 번짐 세 개의 자리는 `globals.css` `.call-bg-drift`가 아주 느리게 옮긴다(값이 없으면 실기 스크린샷 자리 그대로 정지).
+    "radial-gradient(70% 22% at var(--call-blue-x, 0%) var(--call-blue-y, 47%), rgba(64,78,150,0.70) 0%, rgba(64,78,150,0) 100%)",
+    "radial-gradient(75% 26% at var(--call-red-x, 100%) var(--call-red-y, 36%), rgba(112,36,58,0.75) 0%, rgba(112,36,58,0) 100%)",
+    "radial-gradient(38% 22% at var(--call-gold-x, 100%) var(--call-gold-y, 60%), rgba(150,104,78,0.55) 0%, rgba(150,104,78,0) 100%)",
     // `max(…)` — 높이 700px 아래(주소창이 보이는 브라우저)에서 62%가 430px보다 낮아져 가로 줄이 생기던 것을 막는다(2026-12-24).
     `linear-gradient(0deg, ${ONE_UI_9_BAND_STOPS[1]} 0px, ${ONE_UI_9_BAND_STOPS[0]} 430px, #2C2840 max(62%, 500px), #17141F max(80%, 580px), #0E0D15 100%)`,
   ].join(", "),
