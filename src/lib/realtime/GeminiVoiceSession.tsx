@@ -1461,6 +1461,7 @@ export default function GeminiVoiceSession({
     let deskSwitching = false;
     const turnsAfterDesk: ClientTurn[] = [];
     let handedOverTurns = 0;
+    let screenDoneText: string | undefined; // 마지막으로 마친 화면 알림 — 앞 담당자 세션에만 들어가 있어 창구 세션에 다시 준다(실통화 a3: 끝난 설치를 창구가 또 시켰다)
     const sendClientTurn = (turn: ClientTurn) => {
       if (deskSwitching) {
         turnsAfterDesk.push(turn); // 창구 첫마디보다 먼저 나가지 않게 한다
@@ -1595,6 +1596,7 @@ export default function GeminiVoiceSession({
         // 무시 — 통화는 계속된다(P-4 비차단). 문자 자체는 이미 화면에 도착해 있다(D-109).
         return false;
       }
+      if (delivery === "landingSubmitted" || delivery === "installConsented") screenDoneText = text;
       if (delivery === "landingSubmitted") userLinesAtLanding = userLinesHere().length - 1;
       log("contextInjection", delivery, text.slice(0, 12));
       silenceNudgeState = stepSilenceNudge(silenceNudgeState, {
@@ -2997,7 +2999,7 @@ export default function GeminiVoiceSession({
               turns: resumeTurns,
               covered: { start: 0, end: 0 },
               droppedMidTurn,
-              nextStepMemo: handlersRef.current.readNextStepMemo?.(),
+              nextStepMemo: handlersRef.current.readNextStepMemo?.() ?? (reason === "desk" ? screenDoneText : undefined),
               handedOverTurns,
             });
             if (silentResume.context && session && !handlersRef.current.isHangupLatched()) {

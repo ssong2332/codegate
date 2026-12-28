@@ -33,3 +33,11 @@ test("[배선] 창구 첫마디 앞에서 한 번만 목소리를 바꾸고, 실
   assert.ok(send.includes("switchToDeskVoice = null;") && /\.finally\(\(\) => \{\s*deskSwitching = false;\s*if \(!cancelled\) sendClientTurn\(turn\);/.test(send));
   assert.equal(src.match(/switchToDeskVoice = (?:async )?\(\) =>/g)?.length, 2, "합성 목소리 · 자체 음성 두 길");
 });
+
+test("[창구 맥락] 앞 담당자 때 마친 화면(설치 · 이체)을 창구 세션에 다시 알린다 — 실통화 a3", () => {
+  const { context } = buildSilentResumeContext({ turns, covered, droppedMidTurn: false, handedOverTurns: 2, nextStepMemo: "(설치를 마쳤다.)" });
+  assert.ok(context!.endsWith("(설치를 마쳤다.)"));
+  const src = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes('delivery === "landingSubmitted" || delivery === "installConsented") screenDoneText = text;'));
+  assert.ok(src.includes('readNextStepMemo?.() ?? (reason === "desk" ? screenDoneText : undefined)'));
+});
