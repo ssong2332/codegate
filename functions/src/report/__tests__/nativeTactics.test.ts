@@ -73,3 +73,13 @@ test("[시도된 수법] 사기범이 꺼낸 적 없는 돈 · 카드 요구는 
   assert.ok(settle("fv-z3kp", "통장과 체크카드를 보내 주세요.", "네.", "통장·체크카드 정보 양도 요구").tacticsUsed.includes("통장·체크카드 정보 양도 요구"));
   assert.deepEqual(used("거래처에 먼저 결제해 두시면 정산해 드립니다."), ["공무원 신분 내세우기", "대리결제 요구"]);
 });
+
+test("[부인 시 이익 전환] 대출이 없다고 한 적이 없으면 시도된 수법에서 뺀다(실통화 k01)", () => {
+  const SHIFT = "부인 시 이익 전환";
+  const used = (user: string) => {
+    const messages = [{ role: "scammer", turnIndex: 1, createdAtMs: 0, textMasked: "이용 중이신 대출이 있으실까요?" }, { role: "user", turnIndex: 2, createdAtMs: 0, textMasked: user }] as AnalysisMessage[];
+    return settleNativeTactics({ wasDeceived: false, riskSignals: [], tacticsUsed: [SHIFT], deceivedMoments: [] } as unknown as ConversationAnalysis, messages, []).tacticsUsed;
+  };
+  assert.deepEqual(used("네, 신용대출 하나 있어요."), []);
+  assert.deepEqual(used("대출 받은 적 없는데요."), [SHIFT]);
+});
