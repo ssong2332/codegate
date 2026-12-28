@@ -147,6 +147,7 @@
   "src/lib/sessionboundary/zeroTurnEndCopy.test.ts",
   "src/lib/recording/answeredElapsed.test.ts",
   "src/lib/messenger/messengerRound5.test.ts",
+  "src/lib/design/oneScreen.test.ts",
   "src/lib/design/uiEmulatorFixes130.test.ts",
   "src/lib/seo/siteEssentials.test.ts",
   "src/lib/report/eventTimeAndReplayZeroTurn.test.ts",

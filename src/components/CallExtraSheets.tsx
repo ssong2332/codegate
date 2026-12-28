@@ -21,6 +21,7 @@ export type CallExtraSheetsProps = {
   smsCount: number;
   onOpenMessages: (trigger: HTMLButtonElement | null) => void;
   chat: { onOpen: () => void; busy: boolean } | null;
+  onOpenTyping: () => void;
   captionsOn: boolean;
   onToggleCaptions: () => void;
   onToast: (text: string) => void;
@@ -146,6 +147,21 @@ export default function CallExtraSheets(props: CallExtraSheetsProps) {
       <span>채팅으로</span>
     </button>
   );
+  // UX D-187 — 음성이 잘 될 때 키패드에는 글 입력칸이 없다. 말하기 어려운 분의 길은 여기다.
+  const typingItem = (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        onPanelChange(null);
+        props.onOpenTyping();
+      }}
+      className={ROW}
+    >
+      <PhoneIcon name="keyboard" size={22} />
+      <span>{COPY.typing}</span>
+    </button>
+  );
   const toastItem = (icon: Parameters<typeof PhoneIcon>[0]["name"], text: string, message: string) => (
     <button type="button" role={panel === "more" ? "menuitem" : undefined} onClick={() => toast(message)} className={ROW}>
       <PhoneIcon name={icon} size={22} />
@@ -165,6 +181,7 @@ export default function CallExtraSheets(props: CallExtraSheetsProps) {
               <PhoneIcon name="contact" size={22} />
               <span>연락처 보기</span>
             </button>
+            {typingItem}
             {messagesItem}
             {chatItem}
           </>,
@@ -181,6 +198,7 @@ export default function CallExtraSheets(props: CallExtraSheetsProps) {
               <PhoneIcon name="contact" size={22} />
               <span>연락처</span>
             </button>
+            {typingItem}
             {messagesItem}
             {chatItem}
           </>,

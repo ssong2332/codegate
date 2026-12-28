@@ -424,7 +424,17 @@ export default function SessionCallPage() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [showTextInput, setShowTextInput] = useState(false);
-  // 결함 ②(2026-11-06) — 마이크 거부 안내 카드를 참가자가 닫았는가(글자로 대화하기 · 다시 시도).
+  // UX D-187 — 글 입력칸은 음성으로 이어지지 않는 통화(폴백)와 "글로 답하기"를 고른 때만 보인다. 음성이 되는 통화의 키패드는 숫자판뿐이다.
+  const [typing, setTyping] = useState(false);
+  const openKeypad = () => {
+    setTyping(false);
+    setShowTextInput(true);
+  };
+  const openTyping = () => {
+    setTyping(true);
+    setShowTextInput(true);
+  };
+  // 결함 ②(2026-11-06) — 마이크 거부 안내 카드를 참가자가 닫았는가(글로 답하기 · 다시 시도).
   const [micDeniedDismissed, setMicDeniedDismissed] = useState(false);
   // 사용자 신고(2026-07-25) — "키패드가 실제로 작동하지 않는다". 실제 통화처럼 숫자 키패드를 띄우고
   // 누른 숫자를 표시한다(ARS 입력을 요구하는 시나리오의 몰입 요소). 실시간 세션에 텍스트 턴으로
@@ -4091,7 +4101,7 @@ export default function SessionCallPage() {
           </div>
           </div>
         )}
-        {/* 결함 ②(2026-11-06) — 마이크 거부(`micDenied.ts` 1행): 말해도 전달되지 않는다는 사실 · 다시 시도 · 글자로 대화하기를 첫 화면에 둔다
+        {/* 결함 ②(2026-11-06) — 마이크 거부(`micDenied.ts` 1행): 말해도 전달되지 않는다는 사실 · 다시 시도 · 글로 답하기를 첫 화면에 둔다
             (종전엔 안내 줄과 입력칸이 기본 닫힘인 키패드 패널 안에만 있었다). 바깥은 눌림이 통과한다(종료 버튼 유지). */}
         {!resumeTapNeeded &&
           showsMicDeniedNotice({ callMode, realtimeStatus: realtime.status, phase, textInputOpen: showTextInput, dismissed: micDeniedDismissed }) && (
@@ -4184,12 +4194,13 @@ export default function SessionCallPage() {
           {showTextInput ? (
             // UX D-140 — `relative`: 안쪽 `sr-only` 라벨(absolute)이 스크롤 영역 밖 문서 높이를 늘리지 않게 가둔다(360×650 실측 +201px).
             // §130(UX D-161 (1)) — 높이 상한(56dvh) 대신 남은 높이를 모두 쓴다 · 대화 묶음은 영역 아래에 붙는다(아래 `sticky` div).
-            <div className="relative min-h-0 flex-1 overflow-y-auto px-6">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-6">
               {/* 실제 통화 키패드(사용자 신고 2026-07-25 — "키패드가 있는데 실제로 작동하지 않는다").
                   상대가 "인증번호 눌러주세요"류를 요구하는 시나리오에서 실제로 눌러 응답할 수 있다.
                   누른 숫자는 화면에 그대로 보이고, 전송하면 음성/텍스트와 동일한 경로로 상대에게
                   전달된다(실시간이면 Live 세션, 폴백이면 sendMessage). */}
-              <div className="mb-2">
+              {!(typing && callMode === "realtime") && (
+              <div className="mb-2 mt-auto">
                 {/* §130.6(N4 · UX D-161 (15)) — 번호 표시 줄 = [지우기] 누른 번호 [번호 전송](실제 키패드의 표시 줄 + 지우기 자리). 종전 별도
                     줄을 합쳐 한 줄을 덜었다 — 높이 800px 이하에서도 입력줄 · 숫자 12개 · 번호 전송이 한 화면에 든다. `keypad-*`는 globals.css. */}
                 <div className="keypad-display mb-3 flex min-h-[44px] items-center gap-2">
@@ -4255,6 +4266,7 @@ export default function SessionCallPage() {
                   ))}
                 </div>
               </div>
+              )}
               {/* finding #3(2026-07-25 갱신): 실시간 모드에서도 이제 타이핑할 수 있다 — 다만
                   sendMessage가 아니라 **같은 Live 세션**에 텍스트 턴으로 넣으므로(handleSend의
                   realtime 분기) 목소리가 겹치지 않는다. 마이크가 없거나 쓸 수 없는 환경에서도
@@ -4262,7 +4274,8 @@ export default function SessionCallPage() {
               {/* §130(UX D-161 (1)) — 대화 묶음(안내 · 사기범 대사 · 상태 줄 · 입력줄)은 키패드 영역 아래에 붙어 늘 보인다
                   (숫자 키는 그 위에서 스크롤된다 — 종전에는 412×915에서도 입력줄이 영역 밖으로 숨었다). */}
               {callMode === "realtime" ? (
-                <div className="sticky bottom-0 pb-1 pt-1" style={keypadInputBackground}>
+                typing && (
+                <div className="sticky bottom-0 mt-auto pb-1 pt-1" style={keypadInputBackground}>
                   <p className="mb-3 text-center text-xs leading-relaxed text-[var(--call-fg-sub)]">
                     마이크에 대고 말해도 되고, 아래에 입력해도 상대에게 그대로 전달됩니다.
                   </p>
@@ -4279,6 +4292,7 @@ export default function SessionCallPage() {
                     <input
                       id="realtime-text-input"
                       type="text"
+                      autoFocus
                       // UX D-144(§103) — 키보드 추천 · 자동 완성 · 자동 수정 끔(메신저 입력칸과 같은 묶음).
                       {...TRAINING_INPUT_NO_SUGGEST}
                       value={input}
@@ -4299,6 +4313,7 @@ export default function SessionCallPage() {
                     </button>
                   </form>
                 </div>
+                )
               ) : (
                 <>
                 {/* §130.6(N4 · UX D-161 (15)) — 상태 줄은 붙은 묶음 밖(숫자판 아래 · 끝까지 내리면 보인다). 늘 같은 안내라 숫자판 자리를 먼저
@@ -4332,6 +4347,7 @@ export default function SessionCallPage() {
                     </p>
                   )}
 
+                  {(callMode === "fallback" || typing) && (
                   <form
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -4374,6 +4390,7 @@ export default function SessionCallPage() {
                       )}
                     </button>
                   </form>
+                  )}
                 </div>
                 </>
               )}
@@ -4383,7 +4400,8 @@ export default function SessionCallPage() {
               tokens={callTokens}
               muted={muted}
               onToggleMute={handleToggleMute}
-              onOpenKeypad={() => setShowTextInput(true)}
+              onOpenKeypad={openKeypad}
+              onOpenTyping={openTyping}
               speaker={{
                 on: audioRoute === "speaker",
                 disabled: speakerDisabled,
@@ -4408,7 +4426,8 @@ export default function SessionCallPage() {
               tokens={callTokens}
               muted={muted}
               onToggleMute={handleToggleMute}
-              onOpenKeypad={() => setShowTextInput(true)}
+              onOpenKeypad={openKeypad}
+              onOpenTyping={openTyping}
               speaker={{
                 on: audioRoute === "speaker",
                 disabled: speakerDisabled,
@@ -4465,9 +4484,9 @@ export default function SessionCallPage() {
               <div className="flex min-h-[98px] flex-col items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setShowTextInput((v) => !v)}
-                  aria-pressed={showTextInput}
-                  aria-label="키패드 — 텍스트로 입력"
+                  onClick={openKeypad}
+                  aria-pressed={false}
+                  aria-label="키패드"
                   className={`flex ${gridButtonShape} items-center justify-center transition active:scale-95`}
                   style={{ backgroundColor: callTokens.gridButtonBg, color: callTokens.gridIcon }}
                 >
@@ -4579,8 +4598,21 @@ export default function SessionCallPage() {
                 )}
               </div>
 
-              {/* 2행 3 — 빈 칸(동작 없는 버튼을 채워 넣지 않는다 · 초점 대상 0). */}
-              <div aria-hidden="true" className="min-h-[98px]" />
+              {/* 2행 3 — "글로 답하기"(UX D-187 — 이 모양에는 더 보기가 없다). */}
+              <div className="flex min-h-[98px] flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={openTyping}
+                  aria-label={CALL_EXTRA_COPY.typing}
+                  className={`flex ${gridButtonShape} items-center justify-center transition active:scale-95`}
+                  style={{ backgroundColor: callTokens.gridButtonBg, color: callTokens.gridIcon }}
+                >
+                  <PhoneIcon name="keyboard" />
+                </button>
+                <span className="text-sm" style={{ color: callTokens.textPrimary }}>
+                  {CALL_EXTRA_COPY.typing}
+                </span>
+              </div>
             </div>
           )}
           </div>

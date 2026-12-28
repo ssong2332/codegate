@@ -152,7 +152,8 @@ html {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-content: center;
     align-items: center;
-    max-width: 760px;
+    max-width: none;
+    padding-inline: max(16px, calc(50vw - 380px));
   }
   div:has(> .call-compact-bottom) > :where(*) {
     grid-column: 1 / -1;
@@ -160,13 +161,19 @@ html {
   div:has(> .call-compact-bottom) > .call-top-slack {
     display: none;
   }
+  /* One UI형 영상 아이콘 — 오른쪽 칸(키패드의 번호 전송)과 겹치지 않게 빈 왼쪽 위로 */
+  [data-call-motion="oneui"] button.absolute[aria-label="영상통화"] {
+    right: auto;
+    left: 12px;
+  }
   div > .call-compact-gap:has(~ .call-compact-bottom) {
     grid-column: 1;
   }
   div:has(> .call-compact-bottom) > .call-compact-bottom {
     grid-column: 2;
-    max-height: 100dvh;
+    max-height: calc(100dvh - 40px);
     padding-bottom: calc(env(safe-area-inset-bottom) + 8px);
+    background: none !important; /* 아래로 겹치는 판이 아니라 옆 칸 — 경계가 보이지 않게(인라인 배경을 이긴다) */
   }
 }
 

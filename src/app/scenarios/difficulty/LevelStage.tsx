@@ -9,6 +9,8 @@ import { drawLevelDoor, mountStage } from "./levelScene";
 
 export const LEVEL_SND: Record<DifficultyLevel, SndName> = { beginner: "level1", intermediate: "level2", advanced: "level3" };
 
+const BRIEFING_ROOM = 112;
+
 /** 목록에서 날아온 첫마디가 이 화면을 덮고 있는 동안. */
 const uncovered = () =>
   new Promise<void>((resolve) => {
@@ -25,20 +27,39 @@ export default function LevelStage({ level }: { level: DifficultyLevel }) {
   useLayoutEffect(() => {
     const el = box.current!;
     // 화면이 넘치면 넘친 만큼 그림을 줄여 스크롤 없이 한 장에 담는다. 알아볼 수 없게 작아지면(64px 미만) 그리지 않는다.
-    if (window.innerWidth < 900) {
+    // 그림을 다 빼도 한참 넘치는 화면(내 정보 입력 등)은 어차피 굴리므로 그림을 그대로 둔다.
+    // 초급을 고르면 "미리 보기" 줄이 늘어난다 — 그림이 넉넉하면 그 자리(BRIEFING_ROOM)까지 미리 비워, 골라도 칸이 움직이거나 넘치지 않는다.
+    const clear = () => {
+      el.style.height = "";
+      delete el.dataset.none;
+    };
+    const fit = () => {
+      clear();
+      if (window.innerWidth >= 900) return;
+      const full = el.offsetHeight;
       const over = document.documentElement.scrollHeight - window.innerHeight;
-      const height = el.offsetHeight - over;
-      if (over > 0 && height >= 64) el.style.height = `${height}px`;
-      else if (over > 0) el.dataset.none = "";
-    }
+      if (full - over - BRIEFING_ROOM >= 90) el.style.height = `${full - Math.max(0, over) - BRIEFING_ROOM}px`;
+      else if (over <= 0 || over > full + 60) return;
+      else if (full - over >= 64) el.style.height = `${full - over}px`;
+      else el.dataset.none = "";
+    };
+    fit();
+    // 너비가 바뀔 때(화면을 돌릴 때)만 다시 맞춘다 — 주소창이 접히며 높이만 바뀔 때 그림이 출렁이지 않게.
+    let width = window.innerWidth;
+    const turned = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      fit();
+    };
+    window.addEventListener("resize", turned);
     const mounted = mountStage(el, again.current!, uncovered());
     stage.current = mounted;
     return () => {
       mounted.stop();
       stage.current = null;
       shown.current = null;
-      el.style.height = "";
-      delete el.dataset.none;
+      window.removeEventListener("resize", turned);
+      clear();
     };
   }, []);
 
