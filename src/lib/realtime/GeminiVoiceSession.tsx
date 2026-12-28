@@ -375,8 +375,6 @@ export type GeminiVoiceSessionProps = {
   getSessionScammerTurns: () => number;
   /** ⭐ 2026-11-23 판정표 BL3′ — 참가자가 통화에서 말한 통장 잔액(원 · 부모 `spokenAccountFrom`). `send_prepared_sms`가 서버에 싣는다. 부재 = 종전. */
   getSpokenBalanceWon?: () => number | undefined;
-  /** 이 세션에 지금까지 온 문자 수(어느 길로 보냈든). */
-  getSmsArrivals?: () => number;
   /** ⭐ C6 판정표 R — 보관 계좌 문자 금액 원천(부모 `custodySplit`). 부재 = 종전. */
   getCustody?: () => { remainingWon?: number; other?: number } | undefined;
   /** ⭐ 2026-12-04 X2 판정표 SW(`screenWork.ts`) — 참가자가 문자 속 화면을 진행 중인가. 끊기 요청에 실어 서버가 `give_up`을 막는다(4-d). 부재 = 종전. */
@@ -511,7 +509,6 @@ export default function GeminiVoiceSession({
   getSessionUserTurns,
   getSessionScammerTurns,
   getSpokenBalanceWon,
-  getSmsArrivals,
   getCustody,
   isScreenInProgress,
   isParticipantDisengaged,
@@ -554,7 +551,6 @@ export default function GeminiVoiceSession({
     getSessionUserTurns,
     getSessionScammerTurns,
     getSpokenBalanceWon,
-    getSmsArrivals,
     getCustody,
     isScreenInProgress,
     isParticipantDisengaged,
@@ -614,7 +610,6 @@ export default function GeminiVoiceSession({
       getSessionUserTurns,
       getSessionScammerTurns,
       getSpokenBalanceWon,
-      getSmsArrivals,
       getCustody,
       isScreenInProgress,
       isParticipantDisengaged,
@@ -652,7 +647,6 @@ export default function GeminiVoiceSession({
     getSessionUserTurns,
     getSessionScammerTurns,
     getSpokenBalanceWon,
-    getSmsArrivals,
     getCustody,
     isScreenInProgress,
     isParticipantDisengaged,
@@ -867,9 +861,8 @@ export default function GeminiVoiceSession({
     // §126 — 이번 사기범 턴에서 "문자를 보냈다" 주장을 이미 알렸는가(턴 경계에서 초기화 · 턴당 1회).
     let smsClaimRaisedThisTurn = false;
     // 자체 음성 — 첫 문자 요청이 이르다고 막힌 때의 사용자 발화 수. 다음 차례에 주장처럼 다시 묻는다(2026-12-28 실통화 j02: 문자가 70초 늦었다).
-    // 첫 문자만 — 뒤 문자는 이유를 말하기 전에 앱이 먼저 보내면 안 된다(a01 · a06).
+    // 다시 물어도 되는 문자인지는 서버가 정한다(`retriesNextTurn` — 첫 필수 문자만).
     let earlySmsTurns: number | null = null;
-    const smsAtLegStart = resumeTurnRef.current === null ? (handlersRef.current.getSmsArrivals?.() ?? 0) : -1; // 다시 연결됐으면 첫 문자인지 알 수 없다
     // §116 — 출력 전사에 모델의 영어 사고 문장이 섞이면 그 구간의 재생을 막는다(판정표 `thoughtLeak.ts` G1~G5 · 턴 경계에서 초기화).
     let thoughtGate = INITIAL_THOUGHT_LEAK_GATE_STATE;
 
@@ -1193,7 +1186,7 @@ export default function GeminiVoiceSession({
             ...participantFactsField(participantState.facts),
           });
           if (result.status === "delivered") handlersRef.current.onSmsDelivered?.();
-          if (nativeVoice) earlySmsTurns = result.status === "too_early" && handlersRef.current.getSmsArrivals?.() === smsAtLegStart ? claimedUserTurns() : null;
+          if (nativeVoice) earlySmsTurns = result.retryNextTurn === true ? claimedUserTurns() : null;
           // PR-A2(audit-A R1) — 서버 결과 신호는 도구 응답에 섞지 않고, 응답을 **보낸 뒤** 부모에 넘긴다(아래 `toolCall` 처리부).
           if (result.status === "delivered" && result.confirmResultInstruction) {
             confirmResultAfterToolResponse = result.confirmResultInstruction;
@@ -2413,7 +2406,7 @@ export default function GeminiVoiceSession({
           ));
           if (sc.outputTranscription.text.trim()) scammerTextSinceBoundary = true;
           // §126 — 말하는 도중 "문자를 보냈다"가 보이면 턴 끝을 기다리지 않고 부모에 알린다(문자가 말과 함께 도착).
-          const earlySmsDue = earlySmsTurns !== null && claimedUserTurns() > earlySmsTurns && handlersRef.current.getSmsArrivals?.() === smsAtLegStart;
+          const earlySmsDue = earlySmsTurns !== null && claimedUserTurns() > earlySmsTurns;
           if (!smsClaimRaisedThisTurn && (earlySmsDue || scammerClaimsSmsSent(stripLeakedThought(scammerBuffer)))) {
             earlySmsTurns = null;
             smsClaimRaisedThisTurn = true;

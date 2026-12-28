@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
+import { retriesNextTurn } from "../smsGate";
 import {
   BACKSTOP_USER_TURNS,
   FIRST_SMS_MIN_USER_TURNS,
@@ -679,4 +680,15 @@ test("[T194-c-1 단계 4] 의도된 변경 — card-delivery-call 변형 없는 
     .join("\n");
   assert.equal(sha256(withoutSmsTool), BEFORE_T194C1[key].tools);
   assert.equal(resolveDeclaredSms("card-delivery-call", undefined).reason, "no_variant");
+});
+
+test("[이른 첫 문자] 다시 물어도 되는 것은 이 통화의 첫 필수 문자뿐이다(실통화 j02)", () => {
+  const sms = (id: string) => FLOW_VARIANTS.find((v) => v.variantId === id)!.sms as readonly FlowVariantSms[];
+  const got = (smsId: string) => [{ smsId, deliveredAtUserTurns: 3 }] as unknown as DeliveredSmsRecord[];
+  assert.equal(retriesNextTurn("transfer", sms("fv-bqr9"), []), true);
+  assert.equal(retriesNextTurn("link", sms("fv-d8pw"), []), true);
+  assert.equal(retriesNextTurn("transfer", sms("fv-d8pw"), []), false, "앞 필수 문자가 아직이면 그 문자가 대신 간다");
+  assert.equal(retriesNextTurn("transfer", sms("fv-d8pw"), got("loan-check-app-link")), false, "둘째 문자는 이유를 말하기 전에 가면 안 된다");
+  assert.equal(retriesNextTurn("identity", sms("fv-35f2"), []), false, "선택 문자를 다시 물으면 계좌 문자가 간다");
+  assert.equal(retriesNextTurn(undefined, sms("fv-bqr9"), []), false);
 });

@@ -241,6 +241,15 @@ export function resolveSmsGate(input: SmsGateInput): SmsGateResult {
   return { status: "allowed", item };
 }
 
+/**
+ * 이르다고 막힌 이 요청을 다음 차례에 주장 백스톱으로 다시 물어도 되는가 — 이 통화의 첫 문자이고, 백스톱이 보낼 바로 그 문자(첫 필수)일 때만(2026-12-28 실통화 j02).
+ * 선택 문자(카드 인증번호)를 다시 물으면 백스톱이 뒤의 필수 문자를 보내고, 둘째 문자를 다시 물으면 이유를 말하기 전에 간다.
+ */
+export function retriesNextTurn(purpose: unknown, declared: readonly FlowVariantSms[], delivered: readonly DeliveredSmsRecord[]): boolean {
+  if (declared.some((item) => delivered.some((d) => d.smsId === item.smsId))) return false;
+  return declared.find((item) => item.required)?.smsId === declared.find((item) => item.purpose === purpose)?.smsId;
+}
+
 /** D-c — 선언 순서상 이 문자보다 앞선 **필수** 문자 중 아직 도착하지 않은 것이 있는가. */
 export function earlierRequiredPending(
   item: FlowVariantSms,
