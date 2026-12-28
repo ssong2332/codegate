@@ -1,5 +1,6 @@
 // 봇 없는 통화의 자체 음성 지시문(`scenarios/native/`) — 등록된 통화 전부에 같은 규칙을 건다. 새 통화는 등록부에 줄을 더하면 이 시험이 함께 돈다.
 // ⚠️ 한계: "그 글자가 있다 · 도구와 짝이 맞다"만 본다. 모델이 지키는지는 실통화로 확인한다.
+import { assignablePool } from "../variantPool";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -126,6 +127,22 @@ test("[IB4 횟수] 초급 · 미성년이면 문자 뒤에도 두 번 · 횟수�
   const minor = scammerBehaviorWire(K7P2, true, false, limits);
   assert.deepEqual([minor.refusalLimits, minor.angerArmed, minor.prankAnger, minor.closing], [{ beforeSms: 2, afterSms: 2 }, false, false, "retreat_line"]);
   assert.ok(!("refusalLimits" in scammerBehaviorWire(K7P2, true, true)));
+});
+
+test("[새 목소리 자리 바꾸기] 스위치에 fv-d6rg가 있을 때만 기관 중급 배정이 fv-hktx에서 바뀐다", () => {
+  const before = process.env.LIVE_NATIVE_VOICE_TEST;
+  const pool = (value: string, challengeId?: string) => {
+    process.env.LIVE_NATIVE_VOICE_TEST = value;
+    return assignablePool("institutional-impersonation", "intermediate", challengeId).map((v) => v.variantId);
+  };
+  try {
+    assert.deepEqual(pool(""), ["fv-hktx"]);
+    assert.deepEqual(pool("ko-kr-csagent-8;ko-kr-techagent-7;fv-c5fj"), ["fv-hktx"]);
+    for (const challenge of [undefined, "c1"]) assert.deepEqual(pool("ko-kr-csagent-8;ko-kr-techagent-7;fv-c5fj,fv-d6rg", challenge), ["fv-d6rg"]);
+  } finally {
+    if (before === undefined) delete process.env.LIVE_NATIVE_VOICE_TEST;
+    else process.env.LIVE_NATIVE_VOICE_TEST = before;
+  }
 });
 
 test("[IB5 중급 법원 등기] 배정 대기 · 사건 조회 → 인증번호 → 안전계좌 순서", () => {

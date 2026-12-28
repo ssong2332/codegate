@@ -81,7 +81,7 @@ export {
 } from "./buildDoc";
 import { cardBalanceWonFrom, custodyRemainingWonFrom, sessionMinorDemandWon, spokenBalanceWonFrom } from "../session/cardBalanceFit";
 import { effectiveParticipantFacts, isMinorAgeBand, keepDeclaredAfterDelivery, readParticipantFacts, sessionWithClaimedFacts } from "../callLegs/participantFacts";
-import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipDue, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
+import { ACCOUNT_ASK_FIRST_INSTRUCTION, accountAskHoldTarget, claimedOptionalPurpose, CUSTODY_ASK_FIRST_INSTRUCTION, custodyLowAction, custodyRemainingSkipTarget, isLowSpokenBalance, lowBalanceGiveUpTarget, lowBalanceSkipDue, lowBalanceSkipTarget, LOW_BALANCE_GIVE_UP_INSTRUCTION, LOW_BALANCE_LOAN_PIVOT_INSTRUCTION } from "./lowBalanceSkip";
 import { sessionChallengeCustom } from "../challenge/customization";
 import { AMOUNT_RULE_EXEMPT } from "../scenarios/smsAmount";
 import { resolveFamilyAddressPrompt, sessionFamilyAddress } from "../scenarios/familyAddress";
@@ -259,7 +259,7 @@ export const deliverInCallSms = onCall<
       cardBalanceWonFrom(session.personaCard?.items) !== undefined ||
       sessionChallengeCustom(session)?.demandWon !== undefined,
     AMOUNT_RULE_EXEMPT.has(session.flowVariantId ?? "") || (noAccount && minorSession), // PB3 — 통장 없는 참가자에겐 은행 · 잔액을 묻지 않는다(이체 문자를 건너뛴다)
-    trigger === "backstop" ? undefined : request.data?.purpose, // AK3-4
+    trigger === "backstop" ? claimedOptionalPurpose(request.data?.smsClaimed, request.data?.smsClaimedPurposes, declared) : request.data?.purpose, // AK3-4
   );
   if (accountAskHold !== undefined) {
     logger.info("[AK3] 은행 · 잔액 답 전 — 내 계좌 화면 문자 보류", { sessionId, smsId: accountAskHold, trigger: trigger ?? null, sessionUserTurns: userTurns });

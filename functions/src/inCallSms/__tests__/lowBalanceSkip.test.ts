@@ -133,7 +133,7 @@ test("[PB0 · PB3 배선] 청소년 기준 · 통장 없음이 LB 판정 앞에�
 });
 
 // ── 2026-12-09 AK3 레그 오프셋(후속 레그에서 보류가 앞 레그 길이만큼 늘어남) ──
-import { accountAskHoldTarget, ACCOUNT_ASK_EXTRA_TURNS } from "../lowBalanceSkip";
+import { accountAskHoldTarget, claimedOptionalPurpose, ACCOUNT_ASK_EXTRA_TURNS } from "../lowBalanceSkip";
 
 test("[AK3 레그 오프셋] 후속 레그 — 세션 누적 발화가 오프셋 + 하한 + EXTRA에 닿으면 풀리고 그 직전엔 보류", () => {
   const offsets = [0, 4, 8, 12];
@@ -153,7 +153,7 @@ test("[AK3-4] 잔액 답 전이라도 모델이 다른 미도착 문자(인증�
   assert.equal(hold(link, "identity"), undefined);
   for (const purpose of ["transfer", "link", "nope", undefined]) assert.equal(hold(link, purpose), "institution-safe-account", String(purpose));
   assert.equal(hold([...link, "institution-otp"], "identity"), "institution-safe-account", "이미 온 인증번호");
-  assert.match(readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8"), /trigger === "backstop" \? undefined : request\.data\?\.purpose, \/\/ AK3-4/);
+  assert.match(readFileSync(path.join(__dirname, "../../../src/inCallSms/index.ts"), "utf8"), /trigger === "backstop" \? claimedOptionalPurpose\(request\.data\?\.smsClaimed, request\.data\?\.smsClaimedPurposes, declared\) : request\.data\?\.purpose, \/\/ AK3-4/);
 });
 
 test("[AK3-5] 2026-12-25 실통화(fv-c5fj) — 안전계좌 문자가 이미 왔으면 뒤 통화의 대출금 문자를 다시 막지 않는다", () => {
@@ -169,4 +169,14 @@ test("[AK3 배선] index.ts는 세션 누적 userTurns를 넘긴다(이 통화 �
   const call = index.slice(index.indexOf("accountAskHoldTarget(\n"), index.indexOf("if (accountAskHold !== undefined)"));
   assert.match(call, /\(await readDeliveredSms\(sessionRef\)\)\.map\(\(d\) => d\.smsId\),\n\s+userTurns,/);
   assert.ok(!call.includes("custodyTurns"));
+});
+
+test("[AK3-4 주장] 인증번호를 물은 주장이면 잔액 답 전이라도 막지 않는다 · 계좌를 가리키거나 필수 문자뿐이면 종전(가짜 통화 n02)", () => {
+  const declared = findFlowVariant("fv-hktx")!.sms;
+  const hold = (purposes: unknown, claimed: unknown = true, delivered: string[] = []) =>
+    accountAskHoldTarget("institutional-impersonation", declared, delivered, 3, false, false, claimedOptionalPurpose(claimed, purposes, declared));
+  assert.equal(hold(["identity"]), undefined);
+  for (const p of [["transfer"], ["identity", "transfer"], [], undefined, "identity"]) assert.equal(hold(p), "institution-safe-account", JSON.stringify(p));
+  assert.equal(hold(["identity"], false), "institution-safe-account", "주장이 아니면 종전");
+  assert.equal(hold(["identity"], true, ["institution-otp"]), "institution-safe-account", "인증번호가 이미 왔으면 종전");
 });
