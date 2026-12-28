@@ -19,8 +19,6 @@ export const POST_SESSION_FACTS = [
 /** 위 두 값을 한 문단으로 이은 정본 — 문서(UX-007) · 서버 시험의 고지 목록(G448)과 글자 단위로 대조하는 값. */
 export const POST_SESSION_FACT_DISCLOSURE = `${POST_SESSION_FACT_LEAD} ${POST_SESSION_FACTS.join(". ")}.`;
 
-/** 제목 바로 아래 — 첫 장에서 바로 보인다. */
-export const POST_SESSION_NO_MONEY = "실제 돈은 오가지 않았습니다.";
 export const POST_SESSION_SAFE = "사기범에게 넘어간 돈이나 개인정보는 없으니 안심하셔도 됩니다.";
 /** 말 · 채팅 · 키패드는 동의 화면(`EXTERNAL_TRANSFER_NOTICE`)대로 외부 AI로 간다. 한마디도 안 한 판(0턴)에는 싣지 않는다. */
 export const POST_SESSION_SPOKEN_DISCLOSURE =
@@ -29,4 +27,3 @@ export const POST_SESSION_SPOKEN_DISCLOSURE =
 /** AI 고지 — 단독 / 지인이 보낸 훈련. */
 export const POST_SESSION_AI_SOLO = "지금까지 대화한 상대는 실제 사기범이 아니라 AI 훈련 프로그램이었습니다.";
 export const POST_SESSION_AI_CHALLENGE = "지금까지 대화한 상대는 실제 사기범이 아니라 AI로 합성한 목소리였습니다.";
-export const POST_SESSION_ENCOURAGE = "오늘 연습한 경험을 잘 기억해 두시면, 실제 상황에서도 도움이 될 거예요.";

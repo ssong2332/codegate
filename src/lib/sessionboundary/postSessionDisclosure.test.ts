@@ -11,11 +11,9 @@ import ts from "typescript";
 import {
   POST_SESSION_AI_CHALLENGE,
   POST_SESSION_AI_SOLO,
-  POST_SESSION_ENCOURAGE,
   POST_SESSION_FACT_DISCLOSURE,
   POST_SESSION_FACT_LEAD,
   POST_SESSION_FACTS,
-  POST_SESSION_NO_MONEY,
   POST_SESSION_SAFE,
   POST_SESSION_SPOKEN_DISCLOSURE,
 } from "./postSessionCopy.ts";
@@ -112,7 +110,7 @@ test("[T187/G445 역검증] 조건으로 감싸거나 · 거르거나 · 숨기�
 });
 
 test("[UX D-182] 사실보다 넓게 말하지 않는다 — '어떤 정보도 · 아무것도 전송되지 않았다' 0 · 말과 채팅이 외부로 간 사실은 따로 알린다", () => {
-  const all = [POST_SESSION_FACT_DISCLOSURE, POST_SESSION_NO_MONEY, POST_SESSION_SAFE, POST_SESSION_SPOKEN_DISCLOSURE, POST_SESSION_AI_SOLO, POST_SESSION_AI_CHALLENGE, POST_SESSION_ENCOURAGE].join(" ");
+  const all = [POST_SESSION_FACT_DISCLOSURE, POST_SESSION_SAFE, POST_SESSION_SPOKEN_DISCLOSURE, POST_SESSION_AI_SOLO, POST_SESSION_AI_CHALLENGE].join(" ");
   assert.doesNotMatch(all, /정보도 전송|아무것도 전송|(내용|정보|금액|은행)[은는이가도]? 전송되지/);
   assert.match(POST_SESSION_SPOKEN_DISCLOSURE, /외부 업체로 전달되었습니다/);
   assert.match(read(END_PAGE), /\{state !== "no-session" && !zeroTurn && <p>\{POST_SESSION_SPOKEN_DISCLOSURE\}<\/p>\}/);
@@ -168,18 +166,15 @@ test("[T187/AC-089 (a)] UX-007 제목·단독/2인 정체 공개 문장이 정�
   assert.equal(POST_SESSION_AI_SOLO, "지금까지 대화한 상대는 실제 사기범이 아니라 AI 훈련 프로그램이었습니다.");
   assert.equal(POST_SESSION_AI_CHALLENGE, "지금까지 대화한 상대는 실제 사기범이 아니라 AI로 합성한 목소리였습니다.");
   assert.equal(POST_SESSION_SAFE, "사기범에게 넘어간 돈이나 개인정보는 없으니 안심하셔도 됩니다.");
-  assert.equal(POST_SESSION_NO_MONEY, "실제 돈은 오가지 않았습니다.");
-  assert.equal(POST_SESSION_ENCOURAGE, "오늘 연습한 경험을 잘 기억해 두시면, 실제 상황에서도 도움이 될 거예요.");
   const source = normalize(read(END_PAGE));
   for (const text of [
     "<span>이것은 </span> <span>훈련이었습니다</span>",
     // 제목 아래 — 2인은 정체 공개 앞머리와 AI 고지, 0턴은 0턴 문장, 그 밖은 AI 고지
     'challenge ? [`${challenge.displayName}님이 준비한 훈련이었습니다.`, "실제 상황이 아니었습니다.", zeroTurn ? ZERO_TURN_CHALLENGE_TAIL : POST_SESSION_AI_CHALLENGE] : zeroTurn ? ZERO_TURN_REASSURANCE : [EXIT_BOARD.line, POST_SESSION_AI_SOLO];',
     // 사실 목록 아래 — 안심 문장은 세 갈래 모두(2인의 AI 고지는 다음 단추보다 위)
-    "challenge ? [EXIT_BOARD.line, POST_SESSION_SAFE] : zeroTurn ? [EXIT_BOARD.line, POST_SESSION_SAFE] : [POST_SESSION_SAFE, POST_SESSION_ENCOURAGE];",
+    "challenge ? [EXIT_BOARD.line, POST_SESSION_SAFE] : zeroTurn ? [EXIT_BOARD.line, POST_SESSION_SAFE] : [POST_SESSION_SAFE];",
     "{lead.map((line) => ( <span key={line}>{line} </span> ))}",
     '<p>{tail.join(" ")}</p>',
-    '{state !== "no-session" && <span className="won">{POST_SESSION_NO_MONEY}</span>}',
   ]) {
     assert.ok(source.includes(text), `정체 공개가 바뀌었다(AC-089 (a)): ${text}`);
   }

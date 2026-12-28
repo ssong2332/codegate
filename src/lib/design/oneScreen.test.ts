@@ -52,3 +52,33 @@ test("[D-187] 글로 답하는 길은 세 통화 모양 모두에 있고 이름�
   assert.match(read("src/lib/phone/callExtras.ts"), /typing: "글로 답하기"/);
   assert.match(read("src/lib/session/micDenied.ts"), /text: "글로 답하기"/);
 });
+
+test("[D-188] 링크 만들기 — 물을 것이 있는 단계만 있고, 빠진 것은 그 단계로 데려가며, 마지막에만 링크를 만든다", () => {
+  const page = read("src/app/challenge/create/page.tsx");
+  assert.match(page, /const steps: Step\[\] = \["name", \.\.\.\(customRow \|\| showPersonaInput \? .*"call".* : \[\]\), \.\.\.\(needsVoice \? .*"voice".* : \[\]\)\];/);
+  assert.match(page, /if \(missing && STEP_OF\[missing\] !== step\) return goStep\(STEP_OF\[missing\]\);/);
+  assert.match(page, /const missingHere = missing && \(lastStep \|\| STEP_OF\[missing\] === step\) \? missing : null;/);
+  assert.match(page, /\) : !lastStep \? \(\s*<button type="button" className="go" onClick=\{\(\) => goStep\(steps\[stepAt \+ 1\]\)\}>\s*다음/);
+  assert.match(page, /aria-current=\{i === stepAt \? "step" : undefined\}/);
+  // 서버가 거부한 값은 그 칸이 있는 단계에서 말한다(다른 단계에 있으면 오류가 보이지 않는다).
+  assert.equal(page.split('if (step !== "call") goStep("call");').length - 1, 2);
+  assert.match(page, /if \(customError\.slot !== "form" && step !== "call"\) goStep\("call"\);/);
+});
+
+test("[D-188] 고르지 않아도 되는 통화 내용은 줄 하나에 지금 값을 보이고, 표준 dialog에서 고른다", () => {
+  const fields = read("src/components/ChallengeCustomFields.tsx");
+  assert.match(fields, /if \(open\) el\.showModal\(\);/);
+  assert.equal(fields.split("<PickSheet").length - 1, 3);
+  assert.match(fields, /aria-haspopup="dialog"[^>]*>\s*<span>\{title\}<\/span> <i>\{value\}<\/i>/);
+});
+
+test("[D-188] 화면 안에서 들어간 곳은 휴대폰의 뒤로가기로 돌아온다", () => {
+  const hook = read("src/lib/motion/useSubView.ts");
+  assert.match(hook, /window\.history\.pushState\(\{ \.\.\.window\.history\.state, \[KEY\]: to \}, ""\);/);
+  assert.match(hook, /removeEventListener\("popstate", onPop\)/);
+  for (const file of ["src/app/me/page.tsx", "src/app/challenge/create/page.tsx"]) assert.match(read(file), /useSubView</, file);
+});
+
+test("[D-188] 내 기록 — 못 읽은 값을 0개라고 말하지 않는다", () => {
+  assert.match(read("src/app/me/page.tsx"), /state\.status === "ok" \? text\(state\.data\) : state\.status === "error" \? "불러오지 못함" : "…"/);
+});

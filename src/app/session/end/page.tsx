@@ -37,10 +37,8 @@ import { releaseSessionPhotos } from "@/lib/messenger/sessionPhotos";
 import {
   POST_SESSION_AI_CHALLENGE,
   POST_SESSION_AI_SOLO,
-  POST_SESSION_ENCOURAGE,
   POST_SESSION_FACT_LEAD,
   POST_SESSION_FACTS,
-  POST_SESSION_NO_MONEY,
   POST_SESSION_SAFE,
   POST_SESSION_SPOKEN_DISCLOSURE,
 } from "@/lib/sessionboundary/postSessionCopy";
@@ -264,7 +262,7 @@ export default function SessionEndPage() {
     ? [EXIT_BOARD.line, POST_SESSION_SAFE]
     : zeroTurn
       ? [EXIT_BOARD.line, POST_SESSION_SAFE]
-      : [POST_SESSION_SAFE, POST_SESSION_ENCOURAGE];
+      : [POST_SESSION_SAFE];
   const problem =
     state === "no-session"
       ? "진행 중인 훈련 세션 정보를 찾을 수 없습니다. 처음 화면으로 돌아가 다시 시작해 주세요."
@@ -281,13 +279,33 @@ export default function SessionEndPage() {
             <span>이것은 </span>
             <span>훈련이었습니다</span>
           </h1>
-          <p className={`lead ${challenge ? "gift" : ""}`}>
-            {lead.map((line) => (
-              <span key={line}>{line} </span>
-            ))}
-            {state !== "no-session" && <span className="won">{POST_SESSION_NO_MONEY}</span>}
-          </p>
-          <EndScene sessionId={sessionId} />
+          <div className="mid">
+            <p className={`lead ${challenge ? "gift" : ""}`}>
+              {lead.map((line) => (
+                <span key={line}>{line} </span>
+              ))}
+            </p>
+            <EndScene sessionId={sessionId} />
+          </div>
+          {/* T187 · UX D-182(AC-089 (c)) — 세션 후 사실 공개. 세션 중 화면에서 지운 부정 고지의 정본 자리다. ⛔ 페이지 상태 · 세션
+              내용(채널 · 난이도 · 제출/설치 여부)으로 가르거나 숨기지 않는다 — 제목과 같은 조건(무조건)으로 그린다(G445). */}
+          <section className="facts">
+            <p>{POST_SESSION_FACT_LEAD}</p>
+            <ul>
+              {POST_SESSION_FACTS.map((fact) => (
+                <li key={fact}>{fact}</li>
+              ))}
+            </ul>
+          </section>
+          <div className="tail">
+            <p>{tail.join(" ")}</p>
+            {state !== "no-session" && !zeroTurn && <p>{POST_SESSION_SPOKEN_DISCLOSURE}</p>}
+            {state === "ended" && (
+              <p role="status">
+                {zeroTurn ? ZERO_TURN_DISPOSAL_STATUS : "훈련 중 사용된 음성·합성 파일은 폐기 절차가 시작되었습니다."}
+              </p>
+            )}
+          </div>
           <div className="act">
             {problem && (
               <p className="say-bad" role="alert">
@@ -322,51 +340,29 @@ export default function SessionEndPage() {
                   리포트 보기
                 </button>
               ))}
+            {state === "ended" && (
+              <div className="ways">
+                {/* UX-028(즉시 되감기) 진입점 — 리포트 준비 중에는 비활성 + 준비 중 안내 1줄, 속은 순간이 0건이면 아예 노출하지
+                    않는다(D-40 near-miss 미발명). */}
+                {rewindEntry === "pending" && (
+                  <button type="button" className="txt" disabled>
+                    <span>
+                      그 순간 다시 해보기 <small role="status">리포트를 준비하고 있어요.</small>
+                    </span>
+                  </button>
+                )}
+                {rewindEntry === "available" && (
+                  <button type="button" className="txt" onClick={handleRewind}>
+                    그 순간 다시 해보기
+                  </button>
+                )}
+                <button type="button" className="txt" onClick={handleGoHome}>
+                  처음으로
+                </button>
+              </div>
+            )}
           </div>
         </section>
-        <div className="wrap low">
-          {/* T187 · UX D-182(AC-089 (c)) — 세션 후 사실 공개. 세션 중 화면에서 지운 부정 고지의 정본 자리다. ⛔ 페이지 상태 · 세션
-              내용(채널 · 난이도 · 제출/설치 여부)으로 가르거나 숨기지 않는다 — 제목과 같은 조건(무조건)으로 그린다(G445). */}
-          <section className="facts">
-            <p>{POST_SESSION_FACT_LEAD}</p>
-            <ul>
-              {POST_SESSION_FACTS.map((fact) => (
-                <li key={fact}>{fact}</li>
-              ))}
-            </ul>
-          </section>
-          <div className="tail">
-            <p>{tail.join(" ")}</p>
-            {state !== "no-session" && !zeroTurn && <p>{POST_SESSION_SPOKEN_DISCLOSURE}</p>}
-            {state === "ended" && (
-              <p role="status">
-                {zeroTurn ? ZERO_TURN_DISPOSAL_STATUS : "훈련 중 사용된 음성·합성 파일은 폐기 절차가 시작되었습니다."}
-              </p>
-            )}
-          </div>
-          <div className={state === "ended" ? "rows next" : "next"}>
-            {/* UX-028(즉시 되감기) 진입점 — 리포트 준비 중에는 비활성 + 준비 중 안내 1줄, 속은 순간이 0건이면 아예 노출하지
-                않는다(D-40 near-miss 미발명). */}
-            {state === "ended" && rewindEntry === "pending" && (
-              <button type="button" className="row" disabled>
-                <span>
-                  그 순간 다시 해보기
-                  <small role="status">리포트를 준비하고 있어요.</small>
-                </span>
-              </button>
-            )}
-            {state === "ended" && rewindEntry === "available" && (
-              <button type="button" className="row" onClick={handleRewind}>
-                <span>그 순간 다시 해보기</span>
-              </button>
-            )}
-            {state === "ended" && (
-              <button type="button" className="row" onClick={handleGoHome}>
-                <span>처음으로</span>
-              </button>
-            )}
-          </div>
-        </div>
       </main>
     </Drill>
   );
