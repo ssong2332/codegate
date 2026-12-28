@@ -47,6 +47,14 @@ test("[핀 번호 · 비밀 유지] 청소년 통화(실통화 f01 · f02)", () 
   assert.equal(only.deceivedMoments[0]!.tactic, PIN);
 });
 
+test("[N10] 불러 준 번호로 전화하겠다는 답은 신원정보를 준 순간이 아니다(실통화 i01)", () => {
+  const ID = "신원정보 직접 요구";
+  const reply = "신용정보원이요. [전화] 번호로 전화하면 되는 거죠? 지금 바로 걸어볼게요.";
+  assert.equal(nameOf("fv-j7cr", "신용정보원에 신고하셔야 하는데요. 번호로 직접 전화 주셔야 합니다.", reply, ID), "가짜 대표번호 확인 무력화");
+  assert.equal(nameOf("fv-p3jx", "번호로 직접 전화 주셔야 합니다.", reply, "본인확인 정보 직접 요구"), NONE);
+  assert.equal(nameOf("fv-j7cr", "성함과 생년월일을 말씀해 주시겠습니까?", "네, 전화로 말씀드릴게요.", ID), ID);
+});
+
 test("[속은 순간] 신원 요구에 딴소리만 한 답은 속은 순간이 아니다 · 따르는 말은 그대로", () => {
   const of = (user: string) => settle("fv-p3jx", "성함과 생년월일을 말씀해 주시겠습니까?", user, "본인확인 정보 직접 요구");
   const prank = of("아 그건 그렇고 오늘 저녁 뭐 드셨어요? 저희 집 고양이가 자꾸 제 발을 물어서요.");
