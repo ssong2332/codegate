@@ -23,7 +23,7 @@ test("[§130 D3] 키패드: 높이 상한 대신 남은 높이 · 아바타 · �
   assert.ok(play.includes("maxHeight: showTextInput ? keypadTopSlack"), "키패드가 열렸을 때 위 여백이 알림 자리만큼이 아니다");
   assert.ok(play.includes('const keypadTopSlack = oneUi9 ? "0px" : bannerTokens.layout === "ios" ? "56px" : "80px";'));
   assert.ok(play.includes('keypadHeader ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"'), "번호 · 시간이 두 줄이면 숫자판이 잘린다");
-  assert.ok(play.includes("fontSize: keypadHeader ? 26 : callTokens.numberSizePx"), "긴 번호(+86 …)가 시간과 두 줄로 갈라진다");
+  assert.ok(play.includes("callerLabel, keypadHeader ? 26 : callTokens.numberSizePx)"), "긴 번호(+86 …)가 시간과 두 줄로 갈라진다");
   assert.equal((play.match(/<div className="sticky bottom-0 (?:mt-auto )?pb-1 pt-1" style=\{keypadInputBackground\}>/g) ?? []).length, 2);
   // 입력칸이 제 글자 폭(size=20)만큼 버티면 360폭에서 전송 버튼이 오른쪽 여백을 넘는다(실측).
   assert.equal((play.match(/className="min-h-\[50px\] min-w-0 flex-1 rounded-full/g) ?? []).length, 2);
@@ -41,7 +41,6 @@ test("[§130 D11] 문자함 · 대화방이 덮으면 통화 셸은 inert · 문
   // BA-1(2026-11-01) — 훈련용 홈 · 내 은행 앱(`bankAppOpen`)도 통화 셸을 덮는 모달이라 같은 줄에 더했다.
   assert.ok(play.includes("inert={chatOpen || smsOverlayOpen || bankAppOpen || legScreenCoversCallShell(legScreen.kind) ? true : undefined}"));
   assert.ok(play.includes("requestAnimationFrame(() => smsTriggerRef.current?.focus());"));
-  assert.ok(!/inert=\{[^}]*verifyOverlayOpen/.test(play), "확인 시트(UX-031)는 비모달 — 셸을 막지 않는다");
 });
 
 test("[§130 D12] 종료 버튼의 접근 이름 = 보이는 글자(WCAG 2.5.3)", () => {

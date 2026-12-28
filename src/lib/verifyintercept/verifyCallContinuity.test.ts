@@ -12,11 +12,10 @@
 // **깨지는 방식이 정해져 있는** 이 불변식들을 소스 수준에서 고정한다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const page = readFileSync("src/app/session/play/page.tsx", "utf8");
-const overlay = readFileSync("src/components/VerifyCallOverlay.tsx", "utf8");
 const lib = readFileSync("src/lib/verifyintercept/verifyIntercept.ts", "utf8");
 const apiTypes = readFileSync("src/lib/api/types.ts", "utf8");
 
@@ -35,17 +34,31 @@ function codeOnly(source: string): string {
     .join("\n");
 }
 
-test("[§16.2/G10] 확인 오버레이는 세션 컴포넌트의 형제 노드로, 그 뒤에 조건부 렌더된다", () => {
-  const gemini = page.indexOf("<GeminiVoiceSession");
-  const elevenlabs = page.indexOf("<RealtimeVoiceSession");
-  const overlayRender = page.indexOf("<VerifyCallOverlay");
-  assert.ok(gemini > 0 && elevenlabs > 0, "세션 컴포넌트가 이 화면에 있어야 한다");
-  assert.ok(overlayRender > gemini && overlayRender > elevenlabs, "오버레이는 형제로 뒤에 온다");
-  assert.ok(
-    !/if\s*\(\s*verifyOverlayOpen\s*\)\s*return/.test(page),
-    "오버레이를 early return으로 렌더하면 통화가 끊긴다(§15.6 G10)",
-  );
-  assert.ok(page.includes("{verifyOverlayOpen && verifyOffer && ("), "조건부 형제 렌더여야 한다");
+// UX D-190(2026-12-28 사용자 신고 "연결한다고 할 때 다른 페이지로 넘어가는데 실제로 그렇게 되지 않는다") — 넘기는 동안 통화 화면 그대로다.
+// D-68(전환 시트)과 G87(라벨 전환)을 대체한다.
+test("[D-190] 확인 창구로 넘겨도 화면을 덮지 않는다 — 전환 시트 파일 · 렌더 · 상태 0", () => {
+  assert.ok(!existsSync("src/components/VerifyCallOverlay.tsx"), "전환 시트가 되살아났다");
+  const code = codeOnly(page);
+  for (const gone of ["VerifyCallOverlay", "verifyOverlayOpen", "handleOpenVerifyOverlay", "확인 부서로 연결 요청"]) assert.ok(!code.includes(gone), gone);
+});
+
+/** 넘김 실행 함수(`handlePlaceVerifyCall`)와 대기음 effect의 소스. */
+const handoffBlock = () => page.slice(page.indexOf("const handlePlaceVerifyCall = async"), page.indexOf("handoffQuiet]);"));
+
+test("[D-190] 넘기는 동안 — 마이크를 멈추고 대기음만 들리며, 상대가 말하거나 종료되면 멈춘다", () => {
+  const block = handoffBlock();
+  assert.ok(block.includes('setHandoff("dialing");') && block.includes('if (callMode === "fallback") speech.stop();'));
+  assert.ok(page.includes('const verifyDialing = handoff === "dialing";'));
+  assert.ok(block.includes('const handoffQuiet = (verifyDialing || (handoff !== "idle" && callMode === "realtime")) && !endLatched && !realtime.isAgentSpeaking && !playbackUrl;'));
+  assert.ok(page.includes('window.setTimeout(() => setHandoff("idle"), LEG_TRANSFER_HOLD_TONE_CAP_MS)'), "전송 신호가 오지 않으면 대기음이 되풀이된다");
+  assert.match(block, /if \(!handoffQuiet\) return;\s+startHoldTone\(\);\s+return stopHoldTone;/);
+  // 실패해도 넘김 상태가 남지 않는다(마이크가 닫힌 채 남지 않게) · 실패는 화면 한 줄로 알린다(P-4).
+  assert.ok(block.includes('setHandoff((current) => (current === "dialing" ? "idle" : current));'));
+  assert.ok(page.includes("{verifyError && ("), "실패 안내 줄");
+});
+
+test("[D-190] 화면이 그대로인 대신 낭독으로 넘기는 중임을 알린다", () => {
+  assert.match(page, /<p role="status" className="sr-only">\s+\{verifyDialing \? "다른 담당자에게 연결하는 중입니다/);
 });
 
 test("[D-35] 확인 오버레이는 라우트가 아니다 — 신규 라우트도, 오버레이 경로의 router.push도 없다", () => {
@@ -64,64 +77,21 @@ test("[D-35] 확인 오버레이는 라우트가 아니다 — 신규 라우트�
     !routeDirs.some((d) => /session\/verify|verify-call|confirm-call/.test(d)),
     `확인 전용 라우트를 만들면 통화가 끊긴다(D-35): ${routeDirs.join(", ")}`,
   );
-  assert.ok(!overlay.includes("useRouter"), "오버레이는 라우터를 쓰지 않는다");
-  assert.ok(!overlay.includes("router.push("), "오버레이에서 라우팅하면 통화가 끊긴다");
+  assert.ok(!handoffBlock().includes("router."), "넘김에서 라우팅하면 통화가 끊긴다");
 });
 
-test("[§16.6 G26] 두 오버레이는 동시에 열리지 않는다 — 여는 쪽이 상대를 닫는다(AC-006 도달성)", () => {
-  const openVerify = page.slice(
-    page.indexOf("const handleOpenVerifyOverlay"),
-    page.indexOf("const handleCloseVerifyOverlay"),
-  );
-  assert.ok(openVerify.length > 0, "확인 오버레이 열기 핸들러를 찾을 수 있어야 한다");
-  assert.ok(
-    openVerify.includes("setSmsOverlayOpen(false)"),
-    "확인 오버레이를 열 때 문자 오버레이를 닫아야 한다(중첩 포커스 트랩 금지)",
-  );
-  const openSms = page.slice(
-    page.indexOf("const handleOpenSmsOverlay"),
-    page.indexOf("const handleCloseSmsOverlay"),
-  );
-  assert.ok(
-    openSms.includes("setVerifyOverlayOpen(false)"),
-    "반대 방향도 같은 규칙이어야 한다",
-  );
-});
-
-test("[AC-006] 오버레이 안에 자체 '훈련 종료'가 있고, 한도 도달·종료 시 먼저 닫힌다", () => {
-  assert.ok(overlay.includes("EndTrainingButton"), "종료 컨트롤이 시트 안에 있어야 한다");
-  // ⭐ §47.4 W4/D-68(2026-08-02) — 시트는 이제 **비모달**이다(수락 컨트롤이 없어 참가자가 이
-  // 화면에서 결정할 것이 없다 — 포커스를 빼앗지 않는다). `aria-modal="true"`가 되살아나면
-  // D-68이 명시적으로 금지한 포커스 트랩이 돌아온 것이다.
-  assert.ok(!overlay.includes('aria-modal="true"'), "D-68 — 이 시트는 더 이상 모달이 아니다");
-  assert.ok(!overlay.includes('role="dialog"'), "D-68 — dialog 역할도 되돌리지 않는다");
+test("[AC-006] 한도 도달 · 상시 종료는 넘기는 중이어도 공통 종료 함수로 끝난다", () => {
   const autoEndStart = page.indexOf("const autoEndedRef");
-  const autoEndBlock = page.slice(
-    autoEndStart,
-    page.indexOf("}, [callMode, phase, elapsedSec", autoEndStart),
-  );
-  // ⭐ T192 C5(§79.9 E2) — 오버레이 닫기는 공통 종료 함수 `endCall`의 E2가 한다. 한도 effect · 상시 종료 모두 그 함수를
-  // 부르고, 그 함수가 정지(E4)보다 먼저 확인 오버레이를 내린다(단언 대상만 옮겼다 — 규칙은 그대로).
-  const endCallBody = page.slice(page.indexOf("const endCall = async ("), page.indexOf("const handleEndTraining = async ("));
-  const verifyCloseAt = endCallBody.indexOf("setVerifyOverlayOpen(false)");
-  assert.ok(
-    autoEndBlock.includes('await endCall("limit")') && verifyCloseAt >= 0 && verifyCloseAt < endCallBody.indexOf("realtime.stop()"),
-    "한도 도달 시 확인 오버레이도 먼저 내린다(종료 고지가 가려지지 않게)",
-  );
-  assert.ok(
-    !/if\s*\([^)]*verifyOverlayOpen/.test(autoEndBlock),
-    "오버레이 상태가 한도 종료를 게이팅하면 안 된다(§15.1.1)",
-  );
-  const endTraining = page.slice(
-    page.indexOf("const handleEndTraining"),
-    page.indexOf("const handleRequestReverseEscalation"),
-  );
-  assert.ok(endTraining.includes('await endCall("user")'), "종료 시에도 먼저 닫는다(공통 종료 함수 E2)");
+  const autoEndBlock = page.slice(autoEndStart, page.indexOf("}, [callMode, phase, elapsedSec", autoEndStart));
+  assert.ok(autoEndBlock.includes('await endCall("limit")'));
+  assert.ok(!/if\s*\([^)]*(handoff|verifyDialing)/.test(autoEndBlock), "넘김 상태가 한도 종료를 게이팅하면 안 된다(§15.1.1)");
+  const endTraining = page.slice(page.indexOf("const handleEndTraining"), page.indexOf("const handleRequestReverseEscalation"));
+  assert.ok(endTraining.includes('await endCall("user")'));
 });
 
 test("[AC-019 하드] 실 발신·외부 이동 경로가 **코드에 존재하지 않는다**(조심이 아니라 부재)", () => {
   for (const [name, raw] of [
-    ["VerifyCallOverlay.tsx", overlay],
+    ["play/page.tsx 넘김", handoffBlock()],
     ["verifyIntercept.ts", lib],
   ] as const) {
     const source = codeOnly(raw);
@@ -156,7 +126,6 @@ test("[AC-019 하드] 콜러블 요청 계약에 번호·URL·발신 대상 필�
 // ══════════════════════════════════════════════════════════════════════════════
 test("[T110/G85-UI] 확인 표면 소스에 `displayNumber` 참조가 0건이다", () => {
   for (const [name, raw] of [
-    ["VerifyCallOverlay.tsx", overlay],
     ["session/play/page.tsx", page],
     ["lib/verifyintercept/verifyIntercept.ts", lib],
   ] as const) {
@@ -167,21 +136,9 @@ test("[T110/G85-UI] 확인 표면 소스에 `displayNumber` 참조가 0건이다
   }
 });
 
-test("[T110/G85-UI] 확인 오버레이의 렌더 문자열에 '번호'가 0건이다", () => {
-  const rendered = codeOnly(overlay);
-  assert.ok(!/번호/.test(rendered), "번호 카드는 통째로 제거됐다(§22.1 C4)");
-  assert.ok(!/걸기|걸어보기/.test(rendered), "발신 은유('걸기')는 쓰지 않는다(§22.1 C5)");
-  assert.ok(
-    !/같은 통화가 이어집니다/.test(rendered),
-    "전환 모델에서 그 문장은 **화자 잔류**를 암시한다(§22.1 C3 하드)",
-  );
-  // ⭐⭐ §47.4 W4/D-68 — 수락 Primary Action이 없다(C3: 두 번째 확인 컨트롤을 두지 않는다).
-  // 남는 컨트롤은 "그만두고 통화로 돌아가기" 하나뿐이다.
-  assert.ok(
-    !/onPlaceCall|다시 요청하기/.test(rendered),
-    "D-68 — 수락/재시도 컨트롤이 되살아나면 안 된다(두 번째 확인 컨트롤 금지)",
-  );
-  assert.ok(rendered.includes("그만두고 통화로 돌아가기"), "남는 컨트롤은 시트를 치우는 것뿐이다");
+test("[T110/G85-UI] 넘김 코드의 문구에 '번호' · 발신 은유가 0건이다", () => {
+  const rendered = codeOnly(handoffBlock());
+  assert.ok(!/번호/.test(rendered) && !/걸기|걸어보기/.test(rendered));
 });
 
 test("[T110/G85-UI/§49 V5] 통화 셸에 번호 은유·상시 트리거 문구가 없다 — 단, C8 발신자 라벨은 무변경", () => {
@@ -200,30 +157,15 @@ test("[T110/G85-UI/§49 V5] 통화 셸에 번호 은유·상시 트리거 문구
   );
   // ⚠️ **여기서 '번호' 전면 금지를 걸지 않는 이유(근거를 남긴다)**: 이 화면에는 확인 흐름과 무관한
   // '번호' 문자열이 정당하게 존재한다 — 다이얼패드(AC-026)와 **C8 발신자 라벨 폴백**이다.
-  // C8은 §22.1이 **무변경**으로 못박은 값이고, 그 라벨 전환이 원 화자 퇴장의 **유일한 시각적
-  // 보증**이다(G87 — T103도 이 우선순위를 그대로 계승해야 한다).
-  // ⚠️ H1(2026-11-01 U1) — 우선순위 식을 `callerLabelForDisplay`로 옮겼다(넘김 지시가 Live에 나가기 전까지만 원래 라벨을 유지).
-  // 우선순위 자체(재연결 라벨 → 시나리오 라벨 → "발신번호 표시제한")는 무변경이다 — 아래가 두 곳을 함께 고정한다.
-  assert.ok(
-    rendered.includes("reconnectedCallerLabel: verifyOffer?.reconnectedCallerLabel,") &&
-      rendered.includes("scenarioCallerLabel: scenario.callerLabel,"),
-    "C8 우선순위가 깨지면 전환 후에도 필에 원 화자가 남아 겹침이 UI로 재현된다(G87)",
-  );
-  const lib = readFileSync("src/lib/verifyintercept/verifyIntercept.ts", "utf8");
-  assert.ok(
-    lib.includes('const original = input.scenarioCallerLabel ?? "발신번호 표시제한";') &&
-      lib.includes("return input.reconnectedCallerLabel ?? original;"),
-    "C8 우선순위(재연결 라벨 → 시나리오 라벨 → 표시제한)는 그대로여야 한다(G87)",
-  );
+  // UX D-190 — 라벨은 넘긴 뒤에도 그대로다(저장 안 된 번호에 창구 이름이 뜰 길이 없다 · 다통화 넘김 `labelAfterLegConnect`와 같은 규칙).
+  assert.ok(rendered.includes('const baseCallerLabel = scenario.callerLabel ?? "발신번호 표시제한";'));
+  assert.ok(!rendered.includes("reconnectedCallerLabel"), "창구 이름으로 바뀌는 라벨이 되살아났다");
+  // 창구 이름 한 줄은 글 대화(폴백)에서만 — 음성 통화에는 없다.
+  assert.match(rendered, /callMode === "fallback" && verifyOffer\?\.placedAtMs !== undefined/);
 });
 
-test("[D-48] 오버레이에 '유효 대처' 선택지를 두지 않는다(무력감·정답 유출 동시 방지)", () => {
-  // 세션 중에 "내가 아는 번호로 걸기"·"다른 기기로 걸기"를 시뮬레이션하면 (ㄱ) 무력감을 남기거나
-  // (ㄴ) 정답을 세션 중에 알려 주게 된다 — 둘 중 하나가 반드시 발생한다(D-48).
-  const rendered = codeOnly(overlay);
-  assert.ok(!/다른 기기/.test(rendered), "유효 대처는 리포트에서만 제시된다");
-  assert.ok(!/알고 있는 번호/.test(rendered), "유효 대처는 리포트에서만 제시된다");
-  assert.ok(!/112|1332/.test(rendered), "신고처 안내도 세션 중이 아니라 리포트에서 나온다");
+test("[D-48] 넘기는 동안 '유효 대처' 선택지를 두지 않는다(무력감·정답 유출 동시 방지)", () => {
+  assert.ok(!/다른 기기|알고 있는 번호|112|1332/.test(codeOnly(handoffBlock())), "유효 대처 · 신고처는 리포트에서만 제시된다");
 });
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -358,7 +300,6 @@ test("[§38 / G188] 실시간 경로에 announcedAt을 **찍지** 않는다 — 
 
 test("[OQ-38/D-6] 세션 중 구조 설명이 화면 어디에도 없다", () => {
   for (const [name, raw] of [
-    ["VerifyCallOverlay.tsx", overlay],
     ["session/play/page.tsx", page],
   ] as const) {
     const rendered = codeOnly(raw);
@@ -430,7 +371,7 @@ test("[§49 V5] 상시 컨트롤의 탭 핸들러(`handleVerifyControlTap`)는 �
 
 test("[§47.3 C3/D-69/§49 V5] 자동 전환 effect — 계열 A·B 공통으로, 참가자 조건 없이 게이트 도달만으로 전환한다", () => {
   const rendered = codeOnly(page);
-  const anchor = 'if (phase !== "live" || verifyOverlayOpen) return;';
+  const anchor = "autoReconnectOfferIdRef.current === verifyOffer.offerId";
   const anchorIdx = rendered.indexOf(anchor);
   assert.ok(anchorIdx > 0, "series 배제 조건이 없는 자동 전환 effect를 찾을 수 있어야 한다");
   const autoEffect = rendered.slice(Math.max(0, anchorIdx - 200), anchorIdx + 700);
@@ -454,11 +395,11 @@ test("[§47.3 C3/D-69/§49 V5] 자동 전환 effect — 계열 A·B 공통으로
   );
 });
 
-test("[§47.4 W4/D-68] 수락 컨트롤(onPlaceCall)이 <VerifyCallOverlay>에 더 이상 전달되지 않는다", () => {
+test("[§47.4 C3] 넘김을 수락하는 컨트롤(onPlaceCall)이 없다", () => {
   const rendered = codeOnly(page);
   assert.ok(
     !/onPlaceCall=/.test(rendered),
-    "D-68 — 오버레이는 이제 Primary Action이 없는 비모달 시트다(props에서도 제거돼야 한다)",
+    "두 번째 확인 컨트롤을 두지 않는다(C3)",
   );
 });
 
@@ -497,12 +438,12 @@ test("[G268/§49 V5] `shouldRevealVerifyOffer`는 삭제되지 않았다 — 계
 });
 
 // ⭐ T187(PRD v1.18 AC-086 (d) · T187 · docs/Architecture.md §72.8 — G272 **반전**) — 세션 중 전화 부정
-// 고지는 통화 셸·오버레이 양쪽에서 0이다. 주장 줄({verifyConnectedLabel})은 유지하고, 부정의 새 정본
+// 고지는 통화 셸에서 0이다. 주장 줄({verifyConnectedLabel})은 유지하고, 부정의 새 정본
 // 자리는 세션 후 UX-007의 POST_SESSION_FACT_DISCLOSURE다("실제 전화도 걸리지 않았습니다").
 const PHONE_NEGATION = /실제로 전화가 걸리지 않습니다/;
 
-/** 셸 블록·오버레이에 남은 세션 중 전화 부정 고지 자리. 반전 단언과 역검증이 같이 쓴다. */
-function inSessionPhoneNegations(pageSource: string, overlaySource: string): string[] {
+/** 셸 블록에 남은 세션 중 전화 부정 고지 자리. 반전 단언과 역검증이 같이 쓴다. */
+function inSessionPhoneNegations(pageSource: string): string[] {
   const rendered = codeOnly(pageSource);
   const labelBlockStart = rendered.indexOf("{verifyConnectedLabel && phase !== \"ended\" && (");
   assert.ok(labelBlockStart > 0, "verifyConnectedLabel 렌더 블록을 찾을 수 있어야 한다");
@@ -510,12 +451,11 @@ function inSessionPhoneNegations(pageSource: string, overlaySource: string): str
   assert.ok(labelBlock.includes("{verifyConnectedLabel}"), "주장 줄(연결 사실 라벨)은 유지돼야 한다");
   const found: string[] = [];
   if (PHONE_NEGATION.test(labelBlock)) found.push("통화 셸");
-  if (PHONE_NEGATION.test(codeOnly(overlaySource))) found.push("오버레이");
   return found;
 }
 
-test("[G272 → T187] 세션 중 전화 부정 고지가 통화 셸·오버레이 어디에도 없고, 부정은 세션 후 사실 공개가 맡는다", () => {
-  assert.deepEqual(inSessionPhoneNegations(page, overlay), [], "세션 중 부정 고지가 남아 있다(AC-086 (d))");
+test("[G272 → T187] 세션 중 전화 부정 고지가 통화 셸에 없고, 부정은 세션 후 사실 공개가 맡는다", () => {
+  assert.deepEqual(inSessionPhoneNegations(page), [], "세션 중 부정 고지가 남아 있다(AC-086 (d))");
   const postCopy = readFileSync("src/lib/sessionboundary/postSessionCopy.ts", "utf8");
   assert.ok(postCopy.includes("실제 전화도 걸리지 않았습니다"), "부정의 새 정본 자리(세션 후 사실 공개)에 전화 절이 없다");
 });
@@ -529,5 +469,5 @@ test("[G272 → T187 역검증] 셸 블록에 옛 고지 줄을 되살린 사본
     "{verifyConnectedLabel}\r\n<p>훈련용 모의 화면입니다 · 실제로 전화가 걸리지 않습니다</p>\r\n",
   );
   assert.notEqual(poisoned, page, "오염 지점을 찾지 못했다 — 역검증이 공회전한다");
-  assert.deepEqual(inSessionPhoneNegations(poisoned, overlay), ["통화 셸"]);
+  assert.deepEqual(inSessionPhoneNegations(poisoned), ["통화 셸"]);
 });

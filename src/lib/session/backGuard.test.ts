@@ -44,7 +44,6 @@ test("[배선] 통화 화면 — 겹친 화면 6종이 층으로 등록되고 �
     /useBackLayer\(chatOpen && /,
     /useBackLayer\(smsOverlayOpen, handleCloseSmsOverlay\)/,
     /useBackLayer\(bankAppEnabled && bankAppOpen && bankTransfer !== null,/,
-    /useBackLayer\(verifyOverlayOpen && verifyOffer !== null, handleCloseVerifyOverlay\)/,
   ]) assert.match(page, layer);
   assert.match(page, /useBackGuard\(\{\s*active: pageState === "ready" && scenario !== null,/);
   assert.match(page, /onLeave: \(\) => \(multiCallSession \? endTrainingFromLeg\(\) : void handleEndTraining\(\)\)/);

@@ -119,7 +119,6 @@ test("[§79.9 E1~E7] 공통 종료 함수 순서 — 래치 → 오버레이 →
   const order = [
     "const step = beginCallEnding(callEndingRef.current, by);",
     "setSmsOverlayOpen(false);",
-    "setVerifyOverlayOpen(false);",
     "await waitForEndStep(",
     "audioRef.current?.pause();",
     "realtime.stop();",
@@ -204,12 +203,11 @@ test("[UX-014 v1.35 (1)(3)(6) · D-110] remote-hangup — 정본 문구는 상�
 
 // ── T192 C5 리뷰 반영(M1 · M2 · M3 · m1 · m2 · m3) ─────────────────────────────────────────────────────────
 
-/** 문자함 · 확인 시트 여는 핸들러 각각의 첫 실행 줄이 래치 가드인가. 역검증과 같은 판정식. */
+/** 문자함 여는 핸들러의 첫 실행 줄이 래치 가드인가. 역검증과 같은 판정식. */
 function openHandlersGuarded(code: string): string[] {
   const missing: string[] = [];
   for (const [label, head] of [
     ["문자함", "const handleOpenSmsOverlay = (trigger: HTMLButtonElement | null, thread: string | null = null) => {"],
-    ["확인 시트", "const handleOpenVerifyOverlay = () => {"],
   ] as const) {
     const start = code.indexOf(head);
     if (start < 0) {
@@ -222,16 +220,15 @@ function openHandlersGuarded(code: string): string[] {
   return missing;
 }
 
-test("[C5 리뷰 M1] 문자함 · 확인 시트를 여는 핸들러의 첫 줄 = 래치 가드(E2가 닫은 뒤 다시 열리지 않는다 — D-113)", () => {
+test("[C5 리뷰 M1] 문자함을 여는 핸들러의 첫 줄 = 래치 가드(E2가 닫은 뒤 다시 열리지 않는다 — D-113)", () => {
   assert.deepEqual(openHandlersGuarded(pageCode), []);
   // remote-hangup(phase ended)에서 문자 배너는 그려지지 않는다(`visibleBannerSmsId`의 ended 조건) — 배너 탭 경로도 위 가드를 탄다.
   assert.match(pageCode, /ended: phase === "ended",/);
 });
 
-test("[C5 리뷰 M1 역검증] 두 가드 중 하나를 지운 사본은 같은 판정식에 걸린다", () => {
+test("[C5 리뷰 M1 역검증] 가드를 지운 사본은 같은 판정식에 걸린다", () => {
   for (const head of [
     "const handleOpenSmsOverlay = (trigger: HTMLButtonElement | null, thread: string | null = null) => {",
-    "const handleOpenVerifyOverlay = () => {",
   ]) {
     const start = pageCode.indexOf(head);
     const guardAt = pageCode.indexOf("if (isEndLatched(callEndingRef.current)) return;", start);

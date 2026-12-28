@@ -82,8 +82,8 @@ function micGatingViolations(source: string): string[] {
   const code = codeOnly(source);
   const out: string[] = [];
   const allMuted = code.match(/muted=\{[^}]*\}/g) ?? [];
-  const expected = allMuted.filter((m) => m === "muted={muted || verifyOverlayOpen}");
-  if (expected.length !== 2) out.push(`muted={muted || verifyOverlayOpen}가 ${expected.length}회다(정확히 2회 — 실시간 두 경로)`);
+  const expected = allMuted.filter((m) => m === "muted={muted || verifyDialing}");
+  if (expected.length !== 2) out.push(`muted={muted || verifyDialing}가 ${expected.length}회다(정확히 2회 — 실시간 두 경로)`);
   if (allMuted.some((m) => m.includes("smsOverlayOpen"))) out.push("muted= 식에 smsOverlayOpen이 있다(D-99 위반)");
   // 폴백 자동청취 effect의 조건·의존성에 문자함 상태가 없다(확인 오버레이는 있다).
   const autoStart = code.indexOf("useEffect(() => {\n    if (callMode !== \"fallback\" || phase !== \"live\"");
@@ -91,13 +91,13 @@ function micGatingViolations(source: string): string[] {
   if (!autoBlock) out.push("폴백 자동청취 effect를 찾지 못했다");
   else {
     if (autoBlock.includes("smsOverlayOpen")) out.push("자동청취 effect가 smsOverlayOpen으로 게이팅한다(D-99 위반)");
-    if (!autoBlock.includes("verifyOverlayOpen")) out.push("자동청취 effect의 확인 오버레이 게이팅이 사라졌다(유지 대상)");
+    if (!autoBlock.includes("verifyDialing")) out.push("자동청취 effect의 확인 오버레이 게이팅이 사라졌다(유지 대상)");
   }
   // 문자함을 여는 핸들러 안에서 STT를 멈추지 않는다.
   const openSms = code.slice(code.indexOf("const handleOpenSmsOverlay"), code.indexOf("const handleCloseSmsOverlay"));
   if (openSms.includes("speech.stop(")) out.push("handleOpenSmsOverlay가 speech.stop()을 부른다(D-99 위반)");
   // 확인 오버레이를 여는 핸들러의 STT 정지는 유지된다.
-  const openVerify = code.slice(code.indexOf("const handleOpenVerifyOverlay"), code.indexOf("const handleCloseVerifyOverlay"));
+  const openVerify = code.slice(code.indexOf("const handlePlaceVerifyCall = async"), code.indexOf("const handoffQuiet"));
   if (!openVerify.includes("speech.stop(")) out.push("확인 오버레이의 STT 정지가 사라졌다(유지 대상)");
   return out;
 }
@@ -106,8 +106,8 @@ test("[T190/G452 · AC-093 (d)] 문자함 열림은 마이크를 게이팅하지
   assert.deepEqual(micGatingViolations(page), []);
 });
 
-test("[T190/G452 역검증 — AC-093 (g)ⓐ] 옛 식 `muted || smsOverlayOpen || verifyOverlayOpen`을 되살린 사본은 실패한다", (t) => {
-  const poisoned = page.split("muted={muted || verifyOverlayOpen}").join("muted={muted || smsOverlayOpen || verifyOverlayOpen}");
+test("[T190/G452 역검증 — AC-093 (g)ⓐ] 옛 식 `muted || smsOverlayOpen || verifyDialing`을 되살린 사본은 실패한다", (t) => {
+  const poisoned = page.split("muted={muted || verifyDialing}").join("muted={muted || smsOverlayOpen || verifyDialing}");
   assert.notEqual(poisoned, page, "오염 지점을 찾지 못했다");
   const poisonedStt = page.replace(
     "    smsTriggerRef.current = trigger;\n",

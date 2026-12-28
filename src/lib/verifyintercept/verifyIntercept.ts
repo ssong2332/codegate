@@ -23,14 +23,6 @@ export type VerifyInterceptView = {
    * 판별자로 쓴다(후보 E) — 신규 필드 0건.
    */
   announcedAtMs?: number;
-  /**
-   * 호 전환 후 통화 셸에 표시할 발신자 라벨(모의값).
-   *
-   * ⚠️ **T110(§22.1 C8)** — 이것이 원 화자 퇴장의 **유일한 시각적 보증**이다. 모델이 흔들려도
-   * 화면은 흔들리지 않는다. `play/page.tsx`의 우선순위(`reconnectedCallerLabel ?? callerLabel ??
-   * "발신번호 표시제한"`)를 통화 필/상단 고정 필도 그대로 계승해야 한다(**G87**, T103 인계).
-   */
-  reconnectedCallerLabel?: string;
 };
 
 /**
@@ -488,21 +480,6 @@ export function instructionBusyBlocks(input: {
 }): boolean {
   if (!input.busy) return false;
   return input.next?.speakerSwitch !== true;
-}
-
-/**
- * H1(2026-11-01 U1) — 통화 화면 발신자 라벨. 넘김 지시가 아직 Live에 **보내지지 않았으면**(재연결은 끝났지만
- * `relayGreeting`이 보류 큐에서 앞 화자의 발화가 끝나기를 기다리는 중) 원래 라벨을 유지한다 — 라벨이 실제 화자보다
- * 앞서지 않게. 새로고침 뒤에는 대기 표시가 없으므로 문서 값(재연결 라벨)을 그대로 쓴다(T83 단일 렌더 소스 유지).
- */
-export function callerLabelForDisplay(input: {
-  reconnectedCallerLabel: string | undefined;
-  scenarioCallerLabel: string | undefined;
-  speakerSwitchPending: boolean;
-}): string {
-  const original = input.scenarioCallerLabel ?? "발신번호 표시제한";
-  if (input.speakerSwitchPending) return original;
-  return input.reconnectedCallerLabel ?? original;
 }
 
 // ── T118 / R-2 — 오퍼 전달 실패의 롤백 범위(§25.5 (4)) ────────────────────────────

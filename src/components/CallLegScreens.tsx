@@ -20,6 +20,8 @@
 // z = 통화 셸 위 · 문자 배너 · 문자함(z-40) 아래 — 다이얼 중에도 문자 속 번호를 다시 볼 수 있다.
 import { useEffect, useState } from "react";
 import RingControls from "./RingControls";
+import IosCallControls from "./IosCallControls";
+import OneUiCallControls from "./OneUiCallControls";
 import PhoneIcon, { type PhoneIconName } from "@/components/PhoneIcon";
 import { LEG_GENUINE_COPY, formatDialDigits, type LegScreen, type PhoneView } from "@/lib/callLegs/legTransition";
 import {
@@ -32,6 +34,7 @@ import {
   type RecentEntry,
 } from "@/lib/callLegs/phoneApp";
 import type { DeviceSkin } from "@/lib/phone/deviceSkin";
+import { callerNameFontSize } from "@/lib/phone/callerName";
 import { oneUi9CallerSubtitle } from "@/lib/phone/oneUi9Call";
 import { callTokensFor, ringBackground, type CallSkinTokens } from "@/lib/phone/skinTokens";
 
@@ -231,26 +234,26 @@ function RoundButton({
   );
 }
 
-/** 이름(번호) · 상태 줄 — 통화 화면과 같은 자리(One UI 9 = 상태 줄이 맨 위 · 그 밖 = 번호 아래). */
+/** 이름(번호) · 상태 줄 — 통화 화면과 같은 자리(One UI 9 = 맨 위 · iOS 26 = 번호 바로 위 · 그 밖 = 번호 아래). */
 function CallHeader({ tokens, number, status }: { tokens: CallSkinTokens; number: string; status: string }) {
   const oneUi9 = tokens.controls === "oneui9";
   const subtitle = oneUi9 ? oneUi9CallerSubtitle(number) : null;
   return (
-    <div className="flex flex-col items-center px-6 text-center" style={{ marginTop: oneUi9 ? 0 : 48 }}>
+    <div className="flex flex-col items-center px-6 text-center" style={{ marginTop: oneUi9 ? 0 : tokens.controls === "ios26" ? 60 : 48 }}>
       {oneUi9 && (
         <p className="mb-11 min-h-[30px] text-[17px]" role="status">
           {status}
         </p>
       )}
       <p
-        className={`max-w-full truncate leading-tight ${oneUi9 ? "font-bold tracking-tight" : "font-semibold"}`}
-        style={{ fontSize: tokens.numberSizePx }}
+        className={`line-clamp-2 max-w-full break-keep leading-tight ${oneUi9 ? "font-bold tracking-tight" : "font-semibold"}`}
+        style={{ fontSize: callerNameFontSize(number, tokens.numberSizePx) }}
       >
         {number}
       </p>
       {subtitle && <p className="mt-1 text-[16px] opacity-90">{subtitle}</p>}
       {!oneUi9 && (
-        <p className="mt-1.5 min-h-[24px] text-[17px]" style={{ color: tokens.textSecondary }} role="status">
+        <p className={tokens.controls === "ios26" ? "order-first mb-0.5 min-h-[28px] text-[20px]" : "mt-1.5 min-h-[24px] text-[17px]"} style={{ color: tokens.textSecondary }} role="status">
           {status}
         </p>
       )}
@@ -258,28 +261,45 @@ function CallHeader({ tokens, number, status }: { tokens: CallSkinTokens; number
   );
 }
 
-/** 발신 중에도 보이는 버튼 묶음(연결 전이라 누를 수 없다 — 실제 발신 화면도 묶음이 먼저 보인다). */
+const noop = () => {};
+
+/** 발신 중에도 보이는 버튼 묶음(연결 전이라 누를 수 없다) — 통화 화면과 **같은 묶음**이라 연결되는 순간 버튼 자리가 바뀌지 않는다. */
 function DimmedControls({ tokens }: { tokens: CallSkinTokens }) {
-  const items: { icon: PhoneIconName; label: string }[] =
-    tokens.controls === "ios26"
-      ? [
-          { icon: "speaker", label: "스피커" },
-          { icon: "video", label: "영상 통화" },
-          { icon: "mute", label: "소리 끔" },
-        ]
-      : [
-          { icon: "speaker", label: "스피커" },
-          { icon: "keypad", label: "키패드" },
-          { icon: "mute", label: "내 소리 차단" },
-        ];
-  const round = tokens.layout === "ios";
+  const props = {
+    tokens,
+    muted: false,
+    onToggleMute: noop,
+    onOpenKeypad: noop,
+    onOpenTyping: noop,
+    speaker: { on: false, disabled: false, onToggle: noop },
+    smsUnread: 0,
+    smsCount: 0,
+    onOpenMessages: noop,
+    chat: null,
+    panel: null,
+    onPanelChange: noop,
+    captionsOn: false,
+    onToggleCaptions: noop,
+    onToast: noop,
+    callerLabel: "",
+    callerSubtitle: null,
+  };
+  if (tokens.controls === "ios26") return <div inert className="opacity-50"><IosCallControls {...props} /></div>;
+  if (tokens.controls === "oneui9") {
+    return <div inert className="opacity-50"><OneUiCallControls {...props} recording={false} onToggleRecording={noop} /></div>;
+  }
+  const items: { icon: PhoneIconName; label: string }[] = [
+    { icon: "speaker", label: "스피커" },
+    { icon: "keypad", label: "키패드" },
+    { icon: "mute", label: "내 소리 차단" },
+  ];
   return (
     <div className="mx-auto grid w-full max-w-[320px] grid-cols-3 justify-items-center gap-y-2 px-3" aria-hidden="true">
       {items.map((item) => (
         <div key={item.label} className="flex flex-col items-center gap-1.5 opacity-50">
           <span
-            className={`flex items-center justify-center ${round ? "h-[76px] w-[76px] rounded-full" : "h-[62px] w-[62px] rounded-[24px]"}`}
-            style={{ backgroundColor: tokens.gridButtonBg === "rgba(255,255,255,0)" ? "rgba(255,255,255,0.10)" : tokens.gridButtonBg }}
+            className="flex h-[62px] w-[62px] items-center justify-center rounded-[24px]"
+            style={{ backgroundColor: "rgba(255,255,255,0.10)" }}
           >
             <PhoneIcon name={item.icon} size={28} />
           </span>
@@ -301,12 +321,23 @@ export default function CallLegScreens(props: CallLegScreensProps) {
     const status = screen.via === "transfer" ? "통화를 연결하고 있습니다" : "발신 중…";
     return (
       <CallShell tokens={tokens} background={tokens.shellGradient ?? tokens.bg} label="발신 중">
-        <CallHeader tokens={tokens} number={screen.label} status={status} />
-        <div className="flex-1" />
-        <DimmedControls tokens={tokens} />
-        <div className="mt-6 flex flex-col items-center gap-1.5" style={{ paddingBottom: `calc(env(safe-area-inset-bottom) + ${oneUi9 ? 52 : 32}px)` }}>
-          <RoundButton label="통화 종료" color={tokens.end} iconColor={tokens.roundIcon} icon="end" size={endSize} onClick={props.onCancelDial} />
-          {!oneUi9 && <span className="text-sm">종료</span>}
+        {/* `call-compact-gap` — 가로로 눕히면 통화 화면처럼 왼쪽 = 번호 · 오른쪽 = 버튼(globals.css). */}
+        <div className="call-compact-gap flex-1">
+          <CallHeader tokens={tokens} number={screen.label} status={status} />
+        </div>
+        {/* 아래 여백 · 종료 자리는 통화 화면(`play/page.tsx` `call-compact-*`)과 같은 값. iOS형은 종료 원이 묶음 아래 줄 가운데 칸에 들어간다. */}
+        <div className={`call-compact-bottom flex flex-col ${oneUi9 ? "pb-[calc(env(safe-area-inset-bottom)+52px)]" : "pb-[calc(env(safe-area-inset-bottom)+32px)]"}`}>
+          <DimmedControls tokens={tokens} />
+          <div
+            className={`call-compact-end relative flex flex-col items-center gap-1.5 ${
+              tokens.controls === "ios26" ? "pointer-events-none mt-[-102px]" : oneUi9 ? "mt-5" : "mt-7"
+            }`}
+          >
+            <span className="pointer-events-auto">
+              <RoundButton label="통화 종료" color={tokens.end} iconColor={tokens.roundIcon} icon="end" size={endSize} onClick={props.onCancelDial} />
+            </span>
+            {!oneUi9 && <span className="text-sm">종료</span>}
+          </div>
         </div>
       </CallShell>
     );
