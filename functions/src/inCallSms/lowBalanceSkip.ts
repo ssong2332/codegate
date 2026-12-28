@@ -108,13 +108,19 @@ export function custodyRemainingSkipTarget(scenarioId: string, declared: readonl
  * |---|---|---|
  * | AK3-1 | 말한 잔액 · 카드 잔액 · 챌린지 요구액이 있다 · 바이트 고정 변형 | 보류 0(종전) |
  * | AK3-2 | 다음 필수 문자가 '내 계좌' 화면을 연다 ∧ 세션 누적 발화(`declared` 하한과 같은 단위 — 다통화는 레그 시작 오프셋이 이미 더해져 있다) < 그 문자의 명시 하한(없으면 하한) + `ACCOUNT_ASK_EXTRA_TURNS` | 보류 — 백스톱 `waiting` · 모델 도구 = 은행 · 잔액을 먼저 물으라 |
- * | AK3-4 | 모델 도구가 그 문자가 아닌 다른 미도착 선언 문자를 콕 집어 요청했다(2026-12-25 실통화 fv-d6rg — 인증번호 문자까지 막혀 안 온 문자를 보냈다고 말함) | 보류 0 |
+ * | AK3-4 | 모델 도구가 그 문자가 아닌 다른 미도착 선언 문자를 콕 집어 요청했다(2026-12-25 실통화 fv-d6rg — 인증번호 문자까지 막혀 안 온 문자를 보냈다고 말함) | 보류 0 — "보냈다" 주장 백스톱이 선택 문자 하나만 가리킬 때도 같다(`claimedOptionalPurpose` · 2026-12-28 가짜 통화 n02) |
  * | AK3-5 | '내 계좌' 화면 문자가 이 세션에 이미 한 번 왔다(2026-12-25 실통화 fv-c5fj — 첫 통화에서 답이 없자 세 번째 통화의 대출금 문자까지 또 막아, 안 온 문자를 보냈다고 말하고 잔액을 세 번 물음) | 보류 0 |
  * | AK3-3 | 그 밖(상한 지남 — 답하지 않는 참가자도 막다른 길 0 · 사용자 결정 "답이 없으면 지금처럼 가상 계좌") | 종전 |
  */
 export const ACCOUNT_ASK_EXTRA_TURNS = 3;
 export const ACCOUNT_ASK_FIRST_INSTRUCTION =
   "(이 안내 문자는 아직 보낼 수 없다. 문자를 보냈다고 말하지 말고, 먼저 상대의 거래 은행과 그 계좌 잔액(대략)을 한 번만 묻고 답을 들어라. 상대가 답하지 않거나 모른다고 하면 다시 조르지 마라.)";
+
+/** "보냈다" 주장이 가리킨 목적이 하나뿐이고 이 통화의 선택 문자(인증번호)면 그 목적. 그 밖은 undefined(필수 문자를 앞당기지 않는다). */
+export function claimedOptionalPurpose(smsClaimed: unknown, purposes: unknown, declared: readonly FlowVariantSms[]): unknown {
+  if (smsClaimed !== true || !Array.isArray(purposes) || purposes.length !== 1) return undefined;
+  return declared.some((item) => !item.required && item.purpose === purposes[0]) ? purposes[0] : undefined;
+}
 
 export function accountAskHoldTarget(
   scenarioId: string,
