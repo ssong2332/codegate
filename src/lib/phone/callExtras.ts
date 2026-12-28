@@ -46,6 +46,7 @@ export const CALL_EXTRA_COPY = {
   assistTitle: "통화 어시스트",
   assistCaptions: "통화 자막",
   assistTranslate: "실시간 통역",
+  typing: "글로 답하기",
   close: "닫기",
 } as const;
 

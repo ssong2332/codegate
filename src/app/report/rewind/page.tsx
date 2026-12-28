@@ -362,8 +362,12 @@ export default function RewindPage() {
   const line = rewindContext?.scammerLine?.textMasked ?? null;
   const original = rewindContext?.originalAnswer ? readableMask(rewindContext.originalAnswer.textMasked) : null;
 
-  const links = (rows: ReactNode, options: { nextLink?: boolean; report?: boolean } = {}) => (
-    <div className="links">
+  const links = (rows: ReactNode, rowsName: string, options: { nextLink?: boolean; report?: boolean } = {}) => (
+    // 답할 칸과 단추가 한 화면에 들어오게, 떠나는 길은 한 줄로 접어 둔다.
+    <details className="links fold">
+      <summary className="row">
+        <span>{rows ? `${rowsName} · 다른 화면으로 가기` : "다른 화면으로 가기"}</span>
+      </summary>
       {rows && <div className="rows">{rows}</div>}
       <nav className="etc" aria-label="다른 화면으로 가기">
         {options.nextLink && (
@@ -387,7 +391,7 @@ export default function RewindPage() {
           처음으로
         </button>
       </nav>
-    </div>
+    </details>
   );
 
   if (hungUp || answerState === "judged" || answerState === "judge-failed") {
@@ -451,7 +455,7 @@ export default function RewindPage() {
           ) : (
             judgement && <p className="by">{REWIND_JUDGED_BY[judgement.judgedBy === "llm" ? "llm" : "rule"]}</p>
           )}
-          {links(good ? againRow : null, { nextLink: !good && hasNext, report: !good || hasNext })}
+          {links(good ? againRow : null, "다시 답해 보기", { nextLink: !good && hasNext, report: !good || hasNext })}
           {/* 톤(P-8/P-21) — 과신("이제 안전")·질책("또 틀렸습니다") 표현을 쓰지 않는다. */}
           {!good && <p className="calm">{REWIND_CALM}</p>}
         </Result>
@@ -583,6 +587,7 @@ export default function RewindPage() {
                       <span>답하지 않고 모범 대처만 보기</span>
                     </button>
                   ),
+                  "모범 대처 보기",
                   { nextLink: hasNext },
                 )}
               </>

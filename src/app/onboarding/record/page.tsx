@@ -41,7 +41,7 @@ import {
 import Drill from "@/components/ui/drill/Drill";
 import { DrillBar, DrillState, Wait } from "@/components/ui/drill/parts";
 import { snd, sndMute } from "@/lib/drill/snd";
-import { After, Broken, EmptyMinute, Live, Script, type Take } from "./screens";
+import { After, Broken, EmptyMinute, Live, ScriptPreview, type Take } from "./screens";
 import "./record.css";
 
 // 지정 대본(1분 안 · 상황 11가지 · 201음절) — 목소리 복제가 억양까지 배우도록 감정 · 말투가 다른 문장을 고루 담는다.
@@ -381,7 +381,7 @@ export default function RecordPage() {
               <p className="lede">녹음한 목소리로 훈련용 가상 통화가 만들어져요. 편하게 읽어 주세요. 한 문장씩 크게 보여 드려요.</p>
             </div>
             <div className="wrap">
-              <Script lines={SCRIPT_LINES} />
+              <ScriptPreview lines={SCRIPT_LINES} />
             </div>
             <div className="wrap panel">
               <EmptyMinute />

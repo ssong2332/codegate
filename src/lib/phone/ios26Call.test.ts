@@ -23,7 +23,7 @@ test("[iOS 26] 토큰 — controls ios26 · 종전 iOS형 값 유지 · 보이�
 });
 
 test("[iOS 26] 배치 — 위 줄 스피커 · 영상 통화 · 소리 끔 / 아래 줄 더 보기 · (종료 자리) · 키패드", () => {
-  const order = ["aria-label=\"스피커\"", "aria-label=\"영상 통화\"", "\"음소거 해제\" : \"음소거\"", "더 보기 — 미확인", "종료 자리", "키패드 — 텍스트로 입력"];
+  const order = ["aria-label=\"스피커\"", "aria-label=\"영상 통화\"", "\"음소거 해제\" : \"음소거\"", "더 보기 — 미확인", "종료 자리", "aria-label=\"키패드\""];
   let at = -1;
   for (const mark of order) {
     const next = ios.indexOf(mark, at + 1);

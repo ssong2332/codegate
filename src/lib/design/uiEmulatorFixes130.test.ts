@@ -24,7 +24,7 @@ test("[§130 D3] 키패드: 높이 상한 대신 남은 높이 · 아바타 · �
   assert.ok(play.includes('const keypadTopSlack = oneUi9 ? "0px" : bannerTokens.layout === "ios" ? "56px" : "80px";'));
   assert.ok(play.includes('keypadHeader ? "flex-wrap items-baseline justify-center gap-x-3" : "flex-col items-center"'), "번호 · 시간이 두 줄이면 숫자판이 잘린다");
   assert.ok(play.includes("fontSize: keypadHeader ? 26 : callTokens.numberSizePx"), "긴 번호(+86 …)가 시간과 두 줄로 갈라진다");
-  assert.equal((play.match(/<div className="sticky bottom-0 pb-1 pt-1" style=\{keypadInputBackground\}>/g) ?? []).length, 2);
+  assert.equal((play.match(/<div className="sticky bottom-0 (?:mt-auto )?pb-1 pt-1" style=\{keypadInputBackground\}>/g) ?? []).length, 2);
   // 입력칸이 제 글자 폭(size=20)만큼 버티면 360폭에서 전송 버튼이 오른쪽 여백을 넘는다(실측).
   assert.equal((play.match(/className="min-h-\[50px\] min-w-0 flex-1 rounded-full/g) ?? []).length, 2);
 });
@@ -247,7 +247,7 @@ test("[§130.6 N7 표] 번호 · 시간 묶음이 하단 판에 덮이면 아바
   assert.equal(shouldHideCallAvatar({ hidden: true, infoBottom: 326, panelTop: 400 }), true, "되돌리면 34px 겹침 — 접힌 채");
   assert.equal(shouldHideCallAvatar({ hidden: true, infoBottom: 250, panelTop: 400 }), false, "충분히 넓어짐 — 다시 보인다");
   assert.equal(shouldHideCallAvatar({ hidden: true, infoBottom: Number.NaN, panelTop: 400 }), true, "못 재면 그대로");
-  assert.ok(play.includes("shouldHideCallAvatar({ hidden, infoBottom: info.bottom, panelTop: panel.top })"));
+  assert.ok(play.includes("shouldHideCallAvatar({ hidden, infoBottom, panelTop: panel.top })"));
 });
 
 test("[§130.6 D10 남은 부분] 사이트 본문도 낱말 단위 줄바꿈", () => {

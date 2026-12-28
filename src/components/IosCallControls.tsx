@@ -21,6 +21,8 @@ type Props = {
   muted: boolean;
   onToggleMute: () => void;
   onOpenKeypad: () => void;
+  /** 더 보기 → 글로 답하기(UX D-187). */
+  onOpenTyping: () => void;
   speaker: { on: boolean; disabled: boolean; onToggle: () => void };
   smsUnread: number;
   smsCount: number;
@@ -128,7 +130,7 @@ export default function IosCallControls(props: Props) {
         <div aria-hidden="true" className="min-h-[98px]" />
 
         <div className="flex flex-col items-center gap-1.5">
-          <button type="button" onClick={props.onOpenKeypad} aria-label="키패드 — 텍스트로 입력" className={GLASS} style={fill(false)}>
+          <button type="button" onClick={props.onOpenKeypad} aria-label="키패드" className={GLASS} style={fill(false)}>
             <PhoneIcon name="keypad" />
           </button>
           {label("키패드")}
@@ -146,6 +148,7 @@ export default function IosCallControls(props: Props) {
         smsCount={props.smsCount}
         onOpenMessages={props.onOpenMessages}
         chat={props.chat}
+        onOpenTyping={props.onOpenTyping}
         captionsOn={props.captionsOn}
         onToggleCaptions={props.onToggleCaptions}
         onToast={props.onToast}

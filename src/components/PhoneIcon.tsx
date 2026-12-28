@@ -40,6 +40,8 @@ export type PhoneIconName =
   | "waveform"
   | "more-horizontal"
   | "send-message"
+  // UX D-187 — "글로 답하기"(자판).
+  | "keyboard"
   // 2026-11-07 — 다통화 세션의 전화 앱 · 홈 화면 · 인터넷 검색(`CallLegScreens`). 장식(이름은 감싼 버튼이 가진다).
   | "clock"
   | "backspace"
@@ -254,6 +256,13 @@ function glyph(name: PhoneIconName) {
           <path d="M12 4v16" />
           <path d="M16 7v10" />
           <path d="M20 10v4" />
+        </>
+      );
+    case "keyboard":
+      return (
+        <>
+          <rect x="2.500" y="6" width="19" height="12.500" rx="2.500" />
+          <path d="M6.500 10h.01M10.200 10h.01M13.800 10h.01M17.500 10h.01M8.500 14.500h7" />
         </>
       );
     case "send-message":
