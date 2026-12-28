@@ -237,6 +237,22 @@ html {
     row-gap: 4px;
   }
 }
+/* 가로로 든 휴대폰 — 숫자 네 줄이 다 보이게(누르는 자리 44px 하한). */
+@media (max-height: 480px) {
+  .keypad-display {
+    margin-bottom: 0;
+  }
+  .keypad-grid {
+    row-gap: 0;
+  }
+  .keypad-key.rounded-full {
+    width: 44px;
+    height: 44px;
+  }
+  .keypad-key.rounded-full > [aria-hidden] {
+    display: none; /* 숫자 아래 영문자(장식)가 줄어든 원 밖으로 나가지 않게 */
+  }
+}
 
 /* UX D-140 (4) — 목록에서 고른 구역의 제목이 위에 붙은 목록 막대(56px)에 가려지지 않게 한다(`TOC_SCROLL_MARGIN_PX`). */
 [data-toc-target] {
