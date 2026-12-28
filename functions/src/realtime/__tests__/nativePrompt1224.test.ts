@@ -203,3 +203,21 @@ test("[NP5 안전 규칙] 소리 가드가 못 막는 규칙이 있다 · 결함
   }
   assert.ok(!/["“”]/.test(SC_K7P2_NATIVE), "따옴표 예문 0");
 });
+
+test("[청소년 카드] fv-j7cr — 청소년이면 카드의 출생 줄만 빠지고 이름은 남는다 · 성인과 꺼짐은 그대로", async () => {
+  const base = { ...H3VN, scenarioId: "institutional-impersonation", flowVariantId: "fv-j7cr", character: { characterId: "sc-u7d9", angerArmed: false } } as RealtimeCallInput;
+  const card = (birth: string) => [
+    { key: "name", label: "이름", value: "홍길순" },
+    { key: "birthYear", label: "출생 연도", value: birth },
+  ] as unknown as NonNullable<RealtimeCallInput["personaCard"]>;
+  const leg = (ageBand: "M1" | "A") => ({ legIndex: 3, voiceSlot: 0, participantFacts: { ageBand } });
+  const [minor, adult, only, off] = [
+    await issue(`${ON},fv-j7cr`, { ...base, personaCard: card("2011년생"), callLeg: leg("M1") }),
+    await issue(`${ON},fv-j7cr`, { ...base, personaCard: card("1990년생"), callLeg: leg("A") }),
+    await issue(`${ON},fv-j7cr`, { ...base, personaCard: card("2011년생").slice(1), callLeg: leg("M1") }),
+    await issue(undefined, { ...base, personaCard: card("2011년생"), callLeg: leg("M1") }),
+  ];
+  assert.ok(minor.prompt.includes("상품권 구매 문자") && minor.prompt.includes("- 이름: 홍길순") && !minor.prompt.includes("2011년생"));
+  assert.ok(adult.prompt.includes("1990년생") && off.prompt.includes("2011년생"));
+  assert.ok(!only.prompt.includes("[미리 확보한 상대 정보 — 이 통화에서만]"), "출생 줄만 있던 카드 = 블록 0");
+});

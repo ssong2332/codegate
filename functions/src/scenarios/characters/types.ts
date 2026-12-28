@@ -42,4 +42,7 @@ export type RefusalLimits = { beforeSms: number; afterSms: number };
  */
 export type NativeBotCall = { instruction: string; transferSms?: string; linkSms?: string; refusalLimits?: RefusalLimits;
   /** 이 문자의 화면을 마친 뒤에 할 일 — 지시문에 없고, 앱이 화면을 기록한 순간에만 알려 준다(`inCallSms/nativeNextStep.ts`). */
-  after?: { transfer?: string; link?: string } };
+  after?: { transfer?: string; link?: string };
+  /** 상대가 청소년(만 14 ~ 16 `M1` · 만 17 ~ 18 `M2`)인 것을 이미 알 때 대신 쓰는 통화 — 옛 목소리의 `rewriteChainTextForMinor`와 같은 뜻. */
+  minor?: (band: MinorBand) => NativeBotCall };
+export type MinorBand = "M1" | "M2";

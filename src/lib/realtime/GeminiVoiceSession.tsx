@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_IDENTITY_TEXT, NATIVE_OTP_RETRY_TEXT, NATIVE_RESTART_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_IDENTITY_TEXT, NATIVE_OTP_RETRY_TEXT, NATIVE_RESTART_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, writtenGoalHangup, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { createSeamGate, type SeamMessage } from "./native/secondSpeech";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
@@ -987,6 +987,40 @@ export default function GeminiVoiceSession({
       } catch {
         // 콜러블이 닿지 않으면 통화를 이어 간다(참가자가 끊거나 다음 판정이 다시 연다).
       }
+    };
+    /** 자체 음성이 글로 적은 목표 끊기(`writtenGoalHangup`) — 도구로 부른 것과 같은 서버 판정을 받는다. 거절이면 그 안내를 다음 차례로 보낸다. */
+    const requestWrittenHangup = async () => {
+      const turnsAtCall = turnsEnded;
+      endCallSinceCharacterEnd = true;
+      let guidance = credentials.liveTools?.endCallFailureInstruction ?? credentials.liveTools?.failureInstruction;
+      let status = "unavailable";
+      try {
+        const result = await requestScammerHangup({
+          sessionId,
+          userTurns: claimedUserTurns(),
+          pendingInstruction: handlersRef.current.getPendingInstruction(),
+          kind: "goal",
+          participantSaidSent: participantSaidSent(userTextsForGuard()),
+          ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
+          ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
+        });
+        ({ status, guidance } = result);
+        if (cancelled || handlersRef.current.isHangupLatched()) return;
+        if (status === "accepted" || status === "already_accepted") {
+          if (participantState.sentUnder14) handlersRef.current.onScammerHangupAccepted(undefined, true);
+          else handlersRef.current.onScammerHangupAccepted(result.legEnd);
+          // 끝말이 아직 오는 중이면 그 턴 끝에서 닫는다.
+          armHangupDrain();
+          if (!nativeClosesAtTurnEnd(turnsAtCall, turnsEnded)) beginHangupDrain();
+          return;
+        }
+      } catch {
+        // 콜러블이 닿지 않으면 아래 실패 안내로 통화를 이어 간다.
+      } finally {
+        console.info(LIVE_TURN_LOG_PREFIX, `cause:"written_end_call" status:${status}`);
+      }
+      if (cancelled || !guidance || handlersRef.current.isHangupLatched()) return;
+      dispatchClientTurn({ type: "request", turn: { kind: "silence", text: guidance }, nowMs: performance.now() });
     };
     /** 버린 대답의 도구 호출 — 서버를 부르지 않고 거절로 답한다(G390). */
     const declineToolCalls = (calls: { id?: string; name?: string; args?: unknown }[]) => {
@@ -2348,7 +2382,10 @@ export default function GeminiVoiceSession({
             realNames: (t) => replaceRealFinancialNames(t, credentials.fictionalBankName).replacedCount,
             guard: guardScammer,
           });
-          if (violation) blockNative(violation); // 그 말이 소리 나기 전에
+          if (violation === "markup" && writtenGoalHangup(scammerBuffer, reply) && !handlersRef.current.isHangupLatched()) {
+            nativeSpeech.dropRest(); // 끝말은 들려주고 적은 끊기만 버린다
+            void requestWrittenHangup();
+          } else if (violation) blockNative(violation); // 그 말이 소리 나기 전에
         }
         if (sc?.outputTranscription?.text && !nativeSpeech.muted()) {
           // 이 대답의 첫 글 — 참가자 말이 flush되기 전이라 이 대답의 말 속도를 여기서 정한다(도구 경계 뒤 · 409 뒤에도 같은 값).
@@ -2440,7 +2477,8 @@ export default function GeminiVoiceSession({
             GEMINI_OUTPUT_SAMPLE_RATE,
           );
           // §143 UI1 — 복제 목소리 통화는 Live 음성을 재생하지 않는다(소리는 `scheduleClonePcm`). 턴 진행 · 지연 판정은 그대로 이 청크를 따른다.
-          if (!cloneTts && !nativeSpeech.muted()) {
+          const rms = nativeVoice ? Math.sqrt(normalized.out.reduce((sum, v) => sum + v * v, 0) / samples.length) : 0;
+          if (!cloneTts && (!nativeVoice || nativeSpeech.plays(rms, buffer.duration))) {
             buffer.copyToChannel(normalized.out, 0);
             const source = outputContext.createBufferSource();
             source.buffer = buffer;
@@ -2460,7 +2498,6 @@ export default function GeminiVoiceSession({
             nextPlayTime = startAt + buffer.duration;
             if (nativeVoice) {
               lastNativeAudioAt = performance.now();
-              const rms = Math.sqrt(normalized.out.reduce((sum, v) => sum + v * v, 0) / samples.length);
               nativePauses = [...nativePauses.filter((c) => c.end > outputContext!.currentTime - 1), { at: startAt, end: nextPlayTime, rms }];
             }
             scheduledSources.add(source);

@@ -38,6 +38,24 @@ test("[N8 · 인증번호] 물은 것에 답한 빈 이름은 채우고, 묻지 
   assert.deepEqual(withHeardOtp(["409586"], say("490586이에요.", "123456이요.", "123456이요.")), ["409586", "490586"]);
 });
 
+test("[핀 번호 · 비밀 유지] 청소년 통화(실통화 f01 · f02)", () => {
+  const PIN = "상품권 핀 번호 요구";
+  const messages = [{ role: "scammer", turnIndex: 1, createdAtMs: 0, textMasked: "핀 번호를 불러 주십시오. 비공개 수사입니다." }, { role: "user", turnIndex: 2, createdAtMs: 0, textMasked: "네. 핀 번호 [계좌]예요." }] as AnalysisMessage[];
+  const out = settleNativeTactics({ wasDeceived: true, riskSignals: [], tacticsUsed: [PIN, "비밀 유지 요구"], deceivedMoments: [{ turnIndex: 2, timeLabel: "", tactic: NONE, correctAction: "", tacticCategory: "other" }] } as ConversationAnalysis, messages, []);
+  assert.deepEqual([out.deceivedMoments[0]!.tactic, out.tacticsUsed], [PIN, [PIN]]);
+  const only = settleNativeTactics({ ...out, deceivedMoments: [{ ...out.deceivedMoments[0]!, tactic: NONE }] }, [messages[0]!, { ...messages[1]!, textMasked: "네, 불러드릴게요. [계좌]이요." }], []);
+  assert.equal(only.deceivedMoments[0]!.tactic, PIN);
+});
+
+test("[N10] 불러 준 번호로 전화하겠다는 답은 신원정보를 준 순간이 아니다(실통화 i01)", () => {
+  const ID = "신원정보 직접 요구";
+  const reply = "신용정보원이요. [전화] 번호로 전화하면 되는 거죠? 지금 바로 걸어볼게요.";
+  assert.equal(nameOf("fv-j7cr", "신용정보원에 신고하셔야 하는데요. 번호로 직접 전화 주셔야 합니다.", reply, ID), "가짜 대표번호 확인 무력화");
+  assert.equal(nameOf("fv-j7cr", "신용정보원에 신고하셔야 하는데요. 번호로 직접 전화 주셔야 합니다.", reply, "가짜 대표번호 확인 무력화"), "가짜 대표번호 확인 무력화", "N3이 되읽은 번호를 신원 값으로 보지 않는다");
+  assert.equal(nameOf("fv-p3jx", "번호로 직접 전화 주셔야 합니다.", reply, "본인확인 정보 직접 요구"), NONE);
+  assert.equal(nameOf("fv-j7cr", "성함과 생년월일을 말씀해 주시겠습니까?", "네, 전화로 말씀드릴게요.", ID), ID);
+});
+
 test("[속은 순간] 신원 요구에 딴소리만 한 답은 속은 순간이 아니다 · 따르는 말은 그대로", () => {
   const of = (user: string) => settle("fv-p3jx", "성함과 생년월일을 말씀해 주시겠습니까?", user, "본인확인 정보 직접 요구");
   const prank = of("아 그건 그렇고 오늘 저녁 뭐 드셨어요? 저희 집 고양이가 자꾸 제 발을 물어서요.");

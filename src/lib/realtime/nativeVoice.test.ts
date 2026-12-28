@@ -7,7 +7,7 @@ import { dropAfterFinalLine } from "../session/callEnding.ts";
 import { createCaptionPacer } from "./captionPacer.ts";
 import { createCharacterPreempt, type PreemptMessage } from "./characterPreempt.ts";
 import { guardLiveScammerLine, replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard.ts";
-import { NATIVE_VOICE_LEAD_SEC, createNativeSpeech, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice.ts";
+import { NATIVE_VOICE_LEAD_SEC, createNativeSpeech, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation, writtenGoalHangup } from "./nativeVoice.ts";
 import { stripLeakedThought } from "./thoughtLeak.ts";
 
 type Ev = ["T", number, string] | ["A", number, number];
@@ -293,6 +293,44 @@ test("[배선] 자체 음성 갈래는 표식 하나로만 — 늦춤 · 검사 
   assert.match(session, /verbatim: createVerbatimCheck,/);
   assert.match(read("../../app/session/play/page.tsx"), /if \(!\(realtime\.credentials\?\.nativeVoice === true && isScreenInProgress\(\)\)\)/);
   assert.match(read("../../../functions/src/realtime/index.ts"), /nativeVoice: true as const/);
+});
+
+test("[글로 적은 끊기] 끝말 뒤에 적은 목표 끊기만 끊기로 받고 끝말의 소리와 글은 남긴다(2026-12-28 실통화 f03 · h01)", () => {
+  const written: [string, string][] = [["수고하셨습니다.", "__call__:end_call{reason:goal}"], ["전화를 꼭 받으셔야 되겠습니다.", ' `end_call(reason="goal")`']];
+  for (const [line, call] of written) {
+    assert.equal(nativeViolation(line + call, { strip: (t) => t, realNames: () => 0, guard: (t) => t }), "markup");
+    assert.ok(writtenGoalHangup(line, line + call), call);
+    const speech = createNativeSpeech();
+    speech.open("");
+    speech.text(line, 1);
+    speech.dropRest();
+    assert.deepEqual([speech.muted(), speech.cutAt(0.5), speech.spoken(1.2)], [true, 1, line]);
+    speech.end();
+    assert.equal(speech.muted(), false);
+  }
+  // h01 — 끝말 소리가 덜 왔으면 첫 쉼까지 튼다. 그 뒤 · 이미 쉰 뒤 · 0.6초 넘게 이어지는 소리는 버린다.
+  const plays = (before: number[], after: [number, number][]) => {
+    const speech = createNativeSpeech();
+    before.forEach((rms) => assert.ok(speech.plays(rms, 0.12)));
+    speech.dropRest();
+    return after.map(([rms, sec]) => speech.plays(rms, sec));
+  };
+  assert.deepEqual(plays([0.07, 0.0457], [[0.0592, 0.24], [0.0005, 0.16], [0.1, 0.2]]), [true, false, false]);
+  assert.deepEqual(plays([0.0245, 0.0006], [[0.1, 0.2]]), [false]);
+  assert.deepEqual(plays([0.05], [[0.1, 0.4], [0.1, 0.3], [0.1, 0.2]]), [true, true, false]);
+  const blocked = createNativeSpeech();
+  blocked.plays(0.1, 0.2);
+  blocked.block(0, "", "markup", true);
+  assert.equal(blocked.plays(0.1, 0.2), false);
+  // 끝말 없음 · 포기 끊기 · 문자 도구 · 한국어 말은 끊기가 아니다.
+  assert.ok(!writtenGoalHangup("", "end_call(reason=goal)"));
+  assert.ok(!writtenGoalHangup("알겠습니다.", "알겠습니다. end_call(reason=give_up)"));
+  assert.ok(!writtenGoalHangup("보내겠습니다.", "보내겠습니다. *(send_prepared_sms(purpose='transfer'))*"));
+  assert.ok(!writtenGoalHangup("네.", "네. end_call을 부를 goal"));
+  const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  const request = session.slice(session.indexOf("const requestWrittenHangup"), session.indexOf("const declineToolCalls"));
+  for (const part of ['kind: "goal"', "onScammerHangupAccepted(result.legEnd)", "if (!nativeClosesAtTurnEnd(turnsAtCall, turnsEnded)) beginHangupDrain();", "text: guidance"]) assert.ok(request.includes(part), part);
+  assert.match(session, /nativeSpeech\.dropRest\(\);[^\n]*\s*void requestWrittenHangup\(\);\s*\} else if \(violation\) blockNative\(violation\);/);
 });
 
 test("막은 대답이 한 마디도 안 들렸으면 '남은 말'이 아니라 처음부터 다시 답하게 한다(2026-12-26 실통화 19판)", () => {

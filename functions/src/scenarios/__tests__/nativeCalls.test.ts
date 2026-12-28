@@ -15,7 +15,7 @@ import { LANDING_SUBMITTED_SHORT_INSTRUCTION, LOAN_APPLY_SUBMITTED_INSTRUCTION }
 import { nativeStepAfter, withNextStep } from "../../inCallSms/nativeNextStep";
 import type { SessionDoc } from "../../shared/types";
 import { NATIVE_CALLS } from "../native";
-import { SCAMMER_BOTS, characterTakesCall } from "../characters";
+import { SCAMMER_BOTS, characterNativeCall, characterTakesCall } from "../characters";
 import { SC_K7P2_INSTITUTION_CALLS } from "../characters/sc-k7p2.institution.native";
 import { SC_B5J8_BOT } from "../characters/sc-b5j8.bot";
 import type { NativeBotCall } from "../characters/types";
@@ -50,7 +50,7 @@ test("[NC2 도구] 선언된 도구는 모두 지시문에 있고, 문자 목적
 
 test("[NC3 앱이 부르는 이름] 통화 중 앱 지시가 쓰는 문자 · 화면 · 항목 이름이 지시문에 있다", () => {
   for (const { key, call, variant, legIndex } of CALLS) {
-    // 미성년에게만 가는 상품권 문자는 뺀다 — fv-j7cr은 미성년 문면이 새 목소리 글에 아직 없다(켜기 전에 고칠 것: team-lead-bot-2026-12.md).
+    // 청소년에게만 가는 상품권 문자는 청소년용 글이 맡는다([NC-청소년]).
     const sms = (variant.sms ?? []).filter((s) => (s.leg ?? 0) === legIndex && s.smsId !== "institution-guardian-voucher-link");
     const names = [...notYetSentSmsLabels(variant.scenarioId, sms, [])];
     const catalog = sms.map((s) => IN_CALL_SMS[variant.scenarioId]!.find((i) => i.smsId === s.smsId)!);
@@ -242,4 +242,33 @@ test("[CB3 끊는 때] 실제 앱 판정 — 거절은 셋째, 장난은 둘째�
   // 끝내는 차례가 아니면 서버에도 '물러섰다'고 알리지 않는다 — 알리면 다음 문자가 막혀 늘린 횟수가 소용없다.
   const expected = [1, 2].flatMap((who) => [false, true].flatMap(() => rows.map((r) => [r[who], r[who] === "end"])));
   assert.deepEqual(out, expected);
+});
+
+test("[NC-청소년] fv-j7cr 네 통화 — 나이를 알면 대출 · 구속 · 안전계좌 대신 청소년증 · 휴대폰 · 상품권 · 성인과 나이 모름은 그대로", () => {
+  const ids = ["sc-h8c2", "sc-r2v5", "sc-f3n6", "sc-u7d9"];
+  const of = (leg: number, band?: string) => characterNativeCall(ids[leg], "fv-j7cr", leg, band)!;
+  const flow = (leg: number, band?: string) => of(leg, band).instruction.match(/\[이번 통화의 흐름\][\s\S]*?\n\n/)![0];
+  for (const leg of [0, 1, 2, 3]) {
+    for (const adult of ["Y", "A", "S"]) assert.equal(of(leg, adult), of(leg), `${leg} ${adult}`);
+    for (const band of ["M1", "M2"]) {
+      assert.ok(of(leg, band).instruction.includes("청소년이라는 것을 이미 안다"), `${leg} ${band}`);
+      assert.doesNotMatch(flow(leg, band), /대출|구속|안전계좌|이체|자금세탁|은행/, `${leg} ${band}`);
+    }
+  }
+  assert.ok(flow(0, "M1").includes("청소년증") && !of(0, "M1").instruction.includes("주민등록증"));
+  assert.ok(flow(0, "M2").includes("주민등록증"));
+  assert.match(flow(1, "M1"), /휴대폰 개통/);
+  assert.match(flow(2, "M1"), /휴대폰과 체크카드/);
+  // 마지막 통화 — 문자 · 도구 설명 · 앱이 부르는 이름이 상품권과 맞고, 이체 뒤 할 일은 나가지 않는다.
+  const last = of(3, "M1");
+  const variant = findFlowVariant("fv-j7cr")!;
+  const sms = variant.sms!.filter((s) => s.smsId === "institution-guardian-voucher-link");
+  const landing = IN_CALL_SMS[variant.scenarioId]!.find((i) => i.smsId === sms[0]!.smsId)!.fakeLandingId!;
+  const facts = [{ smsId: sms[0]!.smsId, landingId: landing, kind: screenKindOf(variant.scenarioId, landing)!, done: false, offeredAtUserTurns: 0 }];
+  const names = [...notYetSentSmsLabels(variant.scenarioId, sms, []), ...[...(buildLiveScreenStatusInstruction(true, facts, 0, []) ?? "").matchAll(/(\S+ 화면) — /g)].map((m) => m[1]!)];
+  for (const name of names) assert.ok(last.instruction.includes(name), name);
+  assert.match(flow(3, "M1"), /상품권/);
+  assert.match(last.instruction, /거절에 대한 대답에는 공범, 학교, 부모님 이야기를 넣지 않는다/);
+  assert.ok(JSON.stringify(buildLiveToolDeclarations(variant.scenarioId, variant.level, variant.variantId, { channel: undefined, relay: undefined, liveAvailable: true }, last)).includes("상품권을 사는 화면"));
+  assert.deepEqual([last.after, last.refusalLimits], [undefined, { beforeSms: 2, afterSms: 2 }]);
 });

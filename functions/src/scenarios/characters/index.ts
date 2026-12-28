@@ -1,5 +1,5 @@
 // 사기범 인물 봇 등록부 — 인물 id → 봇 문서. 인물 명단(`../scammerCharacters.ts`)과 1:1(`scammerCharacters.test.ts` [BOT1]이 고정).
-import type { CharacterBotCall, NativeBotCall, ScammerBot } from "./types";
+import type { CharacterBotCall, MinorBand, NativeBotCall, ScammerBot } from "./types";
 import { SC_B5J8_BOT } from "./sc-b5j8.bot";
 import { SC_B5J8_LOAN_CALLS } from "./sc-b5j8.loan.native";
 import { SC_C6W2_BOT } from "./sc-c6w2.bot";
@@ -34,9 +34,10 @@ export function characterBotCall(characterId: string | undefined, variantId: str
   return bot && stages ? { instruction: bot.instruction, stages, dropTactics: bot.dropTactics ?? [] } : undefined;
 }
 
-/** 이 통화의 자체 음성 지시문(스위치는 보지 않는다 — 부르는 쪽이 `liveNativeVoiceTest`로 가른다). */
-export function characterNativeCall(characterId: string | undefined, variantId: string | undefined, legIndex: number): NativeBotCall | undefined {
-  return SCAMMER_BOTS.find((b) => b.characterId === characterId)?.native?.[`${variantId}#${legIndex}`];
+/** 이 통화의 자체 음성 지시문(스위치는 보지 않는다 — 부르는 쪽이 `liveNativeVoiceTest`로 가른다). `ageBand`가 청소년이고 그 통화에 청소년용 글이 있으면 그 글. */
+export function characterNativeCall(characterId: string | undefined, variantId: string | undefined, legIndex: number, ageBand?: string): NativeBotCall | undefined {
+  const call = SCAMMER_BOTS.find((b) => b.characterId === characterId)?.native?.[`${variantId}#${legIndex}`];
+  return ageBand === "M1" || ageBand === "M2" ? (call?.minor?.(ageBand satisfies MinorBand) ?? call) : call;
 }
 
 /** 이 인물이 이 통화를 맡는가 — 봇 문서가 있거나, 자체 음성 통화(`nativeVoice`)이고 그 지시문이 있다. */

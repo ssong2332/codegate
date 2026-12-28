@@ -259,7 +259,7 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
     };
     const nativeVoice = input.cloneCall ? null : liveNativeVoiceTest(input.flowVariantId);
     const legIndex = input.callLeg?.legIndex ?? 0;
-    const nativeCall = nativeVoice ? (characterNativeCall(character?.characterId, input.flowVariantId, legIndex) ?? NATIVE_CALLS[`${input.flowVariantId}#${legIndex}`]) : undefined;
+    const nativeCall = nativeVoice ? (characterNativeCall(character?.characterId, input.flowVariantId, legIndex, input.callLeg?.participantFacts?.ageBand) ?? NATIVE_CALLS[`${input.flowVariantId}#${legIndex}`]) : undefined;
     const liveToolDeclarations = genuineLeg
       ? buildGenuineLegToolDeclarations()
       : buildLiveToolDeclarations(input.scenarioId, input.difficultyLevel, input.flowVariantId, endCallScope, nativeCall);
@@ -302,7 +302,8 @@ export class GeminiRealtimeProvider implements RealtimeVoiceProvider {
         ? "tool"
         : "none",
       // T194-b(§84.3.4 · G568 호출부 3곳 중 "Gemini Live 토큰") — 호출부가 세션 문서에서 읽은 값 그대로(부재 = 블록 0).
-      personaCard: input.personaCard,
+      // 2026-12-28 — 청소년용 자체 음성 글은 "나이를 말하지 않는다"인데 카드 블록은 생년월일을 먼저 말하라고 한다(실통화 g01 "2011년생 맞으시죠?"). 그 통화만 출생 줄을 뺀다.
+      personaCard: nativeCall && isMinorAgeBand(input.callLeg?.participantFacts?.ageBand) ? input.personaCard?.filter((i) => i.key !== "birthYear" && i.key !== "birthDate") : input.personaCard,
       // 2026-12-11 판정표 PR-R R3 — 앞 통화에서 읽은 청소년 사실이면 분노 · 보복 줄 0(카드 나이대는 조립 함수가 위 카드에서 읽는다).
       participantMinor: isMinorAgeBand(input.callLeg?.participantFacts?.ageBand),
       // 2026-12-21 — 거절 분노 40% 세션(sessionId 해시 · 같은 세션은 재연결에도 같은 값).
