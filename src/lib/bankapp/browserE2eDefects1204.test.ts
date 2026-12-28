@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
 import { custodySplit, withPendingUserTurn } from "./custodyRemaining.ts";
-import { finishesScreen, SCREEN_WORK_MAX_MS, screenWorkInProgress, screenWorkResuming, saysScreenDone } from "../realtime/screenWork.ts";
+import { finishesScreen, SCREEN_WORK_MAX_MS, screenWorkInProgress, screenWorkResuming, saysScreenDone, SENDING_CLAIM_MAX_MS, sendingClaimed } from "../realtime/screenWork.ts";
 import { characterFollowsAlong } from "../realtime/stallRecovery.ts";
 
 const scammer = (text: string) => ({ role: "scammer" as const, text });
@@ -94,4 +94,16 @@ test("[SW4] 2026-12-25 실통화(fv-d6rg) — 이체 화면을 못 마치고 닫
   const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.ok(page.includes("if (open) landingLeftOpenedAtRef.current = null;\n    else if (landingOpenedAtRef.current !== null) landingLeftOpenedAtRef.current = landingSubmittedRef.current ? null : landingOpenedAtRef.current;"), "닫을 때만 남긴다 · 다시 열거나 내면 지운다");
   assert.ok(page.includes("screenWorkResuming(landingLeftOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), characterFollowsAlong(lastUserTextNowRef.current()) && !saysScreenDone(lastUserTextNowRef.current()))"), "page 배선");
+});
+
+test("[SW5] 2026-12-28 운영(납치) — 링크를 누르기 전이라도 보내겠다 · 보내는 중이라고 하면 진행 중", () => {
+  const arrived = 100_000;
+  const claimed = (said: string, now = 120_000, at: number | null = arrived, refusing = false) => sendingClaimed(at, now, refusing, said);
+  for (const said of ["보낼게요", "지금 보내고 있어요", "보내고 있다고요", "이체하는 중이에요", "송금 중입니다", "네, 바로 이체할게요.", "누르고 있어요"]) assert.equal(claimed(said), true, said);
+  for (const said of ["안 보낼게요", "못 보내겠어요", "보내지 않을게요", "보냈어요", "왜 보내야 돼요?", "네", "안 보내고 있어요", ""]) assert.equal(claimed(said), false, said);
+  assert.equal(claimed("보낼게요", arrived + SENDING_CLAIM_MAX_MS), false, "상한");
+  assert.equal(claimed("보낼게요", 120_000, null), false, "문자가 온 적 없음");
+  assert.equal(claimed("보낼게요", 120_000, arrived, true), false, "SW0");
+  const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("sendingClaimed(inCallSmsForOtpRef.current.filter((sms) => sms.fakeLandingId).at(-1)?.arrivedAtMs || null, Date.now(), participantRefusingNowRef.current(), lastUserTextNowRef.current())"), "page 배선");
 });
