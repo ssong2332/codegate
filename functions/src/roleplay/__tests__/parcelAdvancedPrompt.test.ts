@@ -228,7 +228,7 @@ test("[T194-a G586] 호출부 — 프롬프트 3곳이 세션 단위 성별을 �
   const provider = read("realtime/geminiProvider.ts");
   assert.match(provider, /const speakerGender = input\.speakerGender \?\? speakerGenderFor\(input\.scenarioId\);/);
   assert.match(provider, /pickGeminiVoiceName\(input\.scenarioId, input\.sessionId, speakerGender\)/);
-  assert.match(read("realtime/index.ts"), /speakerGender: resolveSessionSpeakerGender\(session\),/);
+  assert.match(read("realtime/index.ts"), /speakerGender: desk\?\.deskGender \?\? resolveSessionSpeakerGender\(session\),/);
   // 시나리오 단위 표만 읽는 옛 호출 형태가 프롬프트 호출부에 남지 않았다.
   for (const rel of ["roleplay/index.ts", "roleplay/openingLine.ts"]) {
     assert.equal(/speakerGender: speakerGenderFor\(/.test(read(rel)), false, `${rel}: 시나리오 단위 성별 직접 사용`);

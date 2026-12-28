@@ -113,7 +113,7 @@ test("[배선] 세션 · 훅 · 타입이 speechTts를 같은 변수로 · 실�
   const sess = norm("./GeminiVoiceSession.tsx");
   assert.match(sess, /else if \(credentials\.speechTts\) \{/);
   assert.match(sess, /outputContext\.createBuffer\(1, samples\.length, ttsSampleRate\)/);
-  assert.match(sess, /if \(!ok\) fallbackToLive\("connect"\); \/\/ F1/);
+  assert.match(sess, /if \(!ok\) first\.fail\("connect"\); \/\/ F1/);
   assert.match(sess, /cloneTts = null;\n\s+scheduleGateClose\(\);/);
   assert.match(norm("./speechTtsHandoff.ts"), /new SpeechTtsStream\(url, token, h, takeSentenceChunk\)/);
   assert.match(norm("./useRealtimeCall.ts"), /speechTtsHandoff\.start\(issued\.speechTts\)/);

@@ -155,6 +155,7 @@
   "src/lib/report/timelineOrder.test.ts",
   "src/lib/devroute/devRouteOverride.test.ts",
   "src/lib/realtime/debugFlagsResume.test.ts",
+  "src/lib/realtime/deskVoice.test.ts",
   "src/lib/session/refreshResume136.test.ts",
   "src/lib/realtime/audioCutDiagnostics.test.ts",
   "src/lib/realtime/outputElementSink.test.ts",

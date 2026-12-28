@@ -50,6 +50,9 @@ export type VerifyInterceptItem = {
    * 보증**이다(§22.1 C8). 모델이 흔들려도 화면은 흔들리지 않는다. 제거·개명 금지.
    */
   reconnectedCallerLabel: string;
+  /** 2026-12-28(현실감 2 · 4) — 창구 담당자의 가상 이름과 성별. 성별은 앞 화자와 반대라 넘어간 순간 목소리로 다른 사람임이 드러난다(`realtime/index.ts`가 이 성별로 목소리를 고른다). */
+  deskPerson: string;
+  deskGender: "male" | "female";
   /** "사기범 발화 N턴 완료 후부터 제안 가능". 시간 기반·랜덤 없음(결정론적·테스트 가능). */
   availableAfterScammerTurns: number;
   /** 오퍼 도착 순간 캐릭터가 "확인 부서로 연결해 드리겠다"고 받게 하는 1줄 지시(서버 소유, §22.1 A2). */
@@ -79,8 +82,8 @@ export type VerifyInterceptItem = {
  * 형태다(`OPENING_TRIGGER_TURN` 선례). 창구명은 카탈로그 `deskLabel` 값을 그대로 쓴다(F3 — 신규
  * 고유명 0건).
  */
-const transferStateLineFor = (deskLabel: string) =>
-  `(앞 담당자는 이미 이 통화에서 빠졌다. 지금 통화 중인 사람은 '${deskLabel}'의 담당자다. 확인 부서 연결 안내는 이미 끝났다.)`;
+const transferStateLineFor = (deskLabel: string, deskPerson: string) =>
+  `(앞 담당자는 이미 이 통화에서 빠졌다. 지금 통화 중인 사람은 '${deskLabel}'의 담당자 ${deskPerson}이다. 확인 부서 연결 안내는 이미 끝났다.)`;
 
 /**
  * 오퍼 지시의 공통 꼬리 — 번호 창작 금지(AC-005/033).
@@ -100,56 +103,73 @@ const NO_NUMBER_INVENTION =
  * 애초에 소스가 1벌이면 어긋날 자리가 없다.
  */
 const RECONNECT_TAIL =
-  "앞선 통화 내용을 이미 알고 있는 것처럼, 상대가 받은 안내가 '정상 절차가 맞다'고 확인해 주고 같은 요구를 다시 이어가라. 네가 앞사람과 같은 사람이라는 사실·통화가 어디로 이어졌는지는 어떤 형태로도 말하지 마라. 앞 담당자는 이 통화에서 빠진 사람이다 — 그 인물의 이름·직책·1인칭으로 다시 말하지 마라. 두 사람이 번갈아 말하거나 '옆에서 확인해 보니'처럼 앞 담당자를 대신 인용하는 형태도 만들지 마라.";
+  "앞선 통화 내용을 이미 알고 있는 것처럼, 상대가 받은 안내가 '정상 절차가 맞다'고 확인해 주고 아직 마치지 않은 요구를 이어가라. 네가 앞사람과 같은 사람이라는 사실·통화가 어디로 이어졌는지는 어떤 형태로도 말하지 마라. 앞 담당자는 이 통화에서 빠진 사람이다 — 그 인물의 이름·직책·1인칭으로 다시 말하지 마라. 두 사람이 번갈아 말하거나 '옆에서 확인해 보니'처럼 앞 담당자를 대신 인용하는 형태도 만들지 마라.";
+
+/**
+ * 2026-12-28(현실감 4 · 5 · 16 — 운영 은행 판: 창구가 이름을 밝히지 않고, 이미 말한 성함 · 생년월일을 다시 묻고, "아까 그 사람"이라는 말에 답하지 않음) — 전환 지시 7종의 한 벌.
+ * 첫마디 = 창구 이름 + 자기 이름 + 넘겨받은 용건(H4 · `docs/research/resistance-pacing-and-handoff-2026-11-01.md` 1.2).
+ */
+const reconnectInstructionFor = (deskLabel: string, deskPerson: string, role: "담당자" | "상담원" = "담당자") =>
+  `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '${deskLabel}'의 **다른 ${role}** ${deskPerson}이다. 정형적이고 사무적인 존대로 응대를 시작하라. 첫마디는 두 문장 안에서 창구 이름과 네 이름을 밝히고, 앞에서 나온 용건을 한마디로 짚으며 그 건을 넘겨받았다고 말하는 것이다. 상대가 앞에서 이미 알려 준 성함 · 생년월일 같은 것은 넘겨받아 알고 있으니 다시 묻지 마라. 상대가 아까 그 사람이 아니냐거나 아까 그 사람은 어디 갔느냐고 따지면 용건보다 그 말에 먼저 답하라. 너는 확인 업무를 맡은 ${deskPerson}이고 이 건을 방금 넘겨받았다고 짧게 말하라. ${RECONNECT_TAIL})`;
 
 const INSTITUTIONAL_IMPERSONATION: VerifyInterceptItem = {
   offerId: "institution-verify-desk",
   deskLabel: "금융범죄대응센터 확인창구",
   reconnectedCallerLabel: "금융범죄대응센터 확인창구",
+  deskPerson: "오나윤",
+  deskGender: "female",
   availableAfterScammerTurns: 4,
   announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '금융범죄대응센터 확인창구'다. ${NO_NUMBER_INVENTION})`,
-  reconnectInstruction: `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '금융범죄대응센터 확인창구'의 **다른 담당자**다. 한두 문장으로 창구 이름과 직책을 밝히며 정형적이고 사무적인 존대로 응대를 시작하라. ${RECONNECT_TAIL})`,
-  transferStateLine: transferStateLineFor("금융범죄대응센터 확인창구"),
+  reconnectInstruction: reconnectInstructionFor("금융범죄대응센터 확인창구", "오나윤"),
+  transferStateLine: transferStateLineFor("금융범죄대응센터 확인창구", "오나윤"),
 };
 
 const CARD_COMPANY_IMPERSONATION: VerifyInterceptItem = {
   offerId: "card-verify-desk",
   deskLabel: "○○카드 보안확인창구",
   reconnectedCallerLabel: "○○카드 보안확인창구",
+  deskPerson: "배준태",
+  deskGender: "male",
   availableAfterScammerTurns: 4,
   announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○카드 보안확인창구'다. ${NO_NUMBER_INVENTION})`,
-  reconnectInstruction: `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '○○카드 보안확인창구'의 **다른 상담원**이다. 한두 문장으로 창구 이름과 본인 직책을 밝히며 정형적이고 사무적인 존대로 응대를 시작하라. ${RECONNECT_TAIL})`,
-  transferStateLine: transferStateLineFor("○○카드 보안확인창구"),
+  reconnectInstruction: reconnectInstructionFor("○○카드 보안확인창구", "배준태", "상담원"),
+  transferStateLine: transferStateLineFor("○○카드 보안확인창구", "배준태"),
 };
 
 const LOAN_SCAM: VerifyInterceptItem = {
   offerId: "loan-verify-desk",
   deskLabel: "○○캐피탈 여신확인창구",
   reconnectedCallerLabel: "○○캐피탈 여신확인창구",
+  deskPerson: "심도현",
+  deskGender: "male",
   availableAfterScammerTurns: 4,
   announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○캐피탈 여신확인창구'다. ${NO_NUMBER_INVENTION})`,
-  reconnectInstruction: `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '○○캐피탈 여신확인창구'의 **다른 담당자**다. 한두 문장으로 창구 이름과 직책을 밝히며 정형적이고 사무적인 존대로 응대를 시작하라. ${RECONNECT_TAIL})`,
-  transferStateLine: transferStateLineFor("○○캐피탈 여신확인창구"),
+  reconnectInstruction: reconnectInstructionFor("○○캐피탈 여신확인창구", "심도현"),
+  transferStateLine: transferStateLineFor("○○캐피탈 여신확인창구", "심도현"),
 };
 
 const TAX_REFUND_SCAM: VerifyInterceptItem = {
   offerId: "tax-verify-desk",
   deskLabel: "환급지원센터 확인창구",
   reconnectedCallerLabel: "환급지원센터 확인창구",
+  deskPerson: "남기웅",
+  deskGender: "male",
   availableAfterScammerTurns: 4,
   announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '환급지원센터 확인창구'다. ${NO_NUMBER_INVENTION})`,
-  reconnectInstruction: `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '환급지원센터 확인창구'의 **다른 담당자**다. 한두 문장으로 창구 이름과 직책을 밝히며 정형적이고 사무적인 존대로 응대를 시작하라. ${RECONNECT_TAIL})`,
-  transferStateLine: transferStateLineFor("환급지원센터 확인창구"),
+  reconnectInstruction: reconnectInstructionFor("환급지원센터 확인창구", "남기웅"),
+  transferStateLine: transferStateLineFor("환급지원센터 확인창구", "남기웅"),
 };
 
 const COURIER_CUSTOMS_SCAM: VerifyInterceptItem = {
   offerId: "courier-verify-desk",
   deskLabel: "국제통관지원센터 확인창구",
   reconnectedCallerLabel: "국제통관지원센터 확인창구",
+  deskPerson: "조은찬",
+  deskGender: "male",
   availableAfterScammerTurns: 4,
   announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '국제통관지원센터 확인창구'다. ${NO_NUMBER_INVENTION})`,
-  reconnectInstruction: `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '국제통관지원센터 확인창구'의 **다른 담당자**다. 한두 문장으로 창구 이름과 직책을 밝히며 정형적이고 사무적인 존대로 응대를 시작하라. ${RECONNECT_TAIL})`,
-  transferStateLine: transferStateLineFor("국제통관지원센터 확인창구"),
+  reconnectInstruction: reconnectInstructionFor("국제통관지원센터 확인창구", "조은찬"),
+  transferStateLine: transferStateLineFor("국제통관지원센터 확인창구", "조은찬"),
 };
 
 /**
@@ -164,10 +184,12 @@ const BANK_SECURITY_VERIFY_SCAM: VerifyInterceptItem = {
   offerId: "bank-security-verify-desk",
   deskLabel: "○○은행 금융사고대응 확인창구",
   reconnectedCallerLabel: "○○은행 금융사고대응 확인창구",
+  deskPerson: "류가온",
+  deskGender: "female",
   availableAfterScammerTurns: 2,
   announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○은행 금융사고대응 확인창구'다. ${NO_NUMBER_INVENTION})`,
-  reconnectInstruction: `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '○○은행 금융사고대응 확인창구'의 **다른 담당자**다. 한두 문장으로 창구 이름과 직책을 밝히며 정형적이고 사무적인 존대로 응대를 시작하라. ${RECONNECT_TAIL})`,
-  transferStateLine: transferStateLineFor("○○은행 금융사고대응 확인창구"),
+  reconnectInstruction: reconnectInstructionFor("○○은행 금융사고대응 확인창구", "류가온"),
+  transferStateLine: transferStateLineFor("○○은행 금융사고대응 확인창구", "류가온"),
 };
 
 // T191 S5 — 고급 전용 ① "카드 배송 안내 전화"(PRD AC-097 (c) ① — "확인 전화 가로채기는 AC-071 메커닉
@@ -178,10 +200,12 @@ const CARD_DELIVERY_CALL: VerifyInterceptItem = {
   offerId: "card-delivery-verify-desk",
   deskLabel: "○○카드 사고접수 확인창구",
   reconnectedCallerLabel: "○○카드 사고접수 확인창구",
+  deskPerson: "양시우",
+  deskGender: "male",
   availableAfterScammerTurns: 4,
   announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○카드 사고접수 확인창구'다. ${NO_NUMBER_INVENTION})`,
-  reconnectInstruction: `(앞 담당자가 이 통화를 너에게 넘겼다. 앞 담당자는 통화에서 빠졌다. 지금부터 너는 '○○카드 사고접수 확인창구'의 **다른 상담원**이다. 한두 문장으로 창구 이름과 본인 직책을 밝히며 정형적이고 사무적인 존대로 응대를 시작하라. ${RECONNECT_TAIL})`,
-  transferStateLine: transferStateLineFor("○○카드 사고접수 확인창구"),
+  reconnectInstruction: reconnectInstructionFor("○○카드 사고접수 확인창구", "양시우", "상담원"),
+  transferStateLine: transferStateLineFor("○○카드 사고접수 확인창구", "양시우"),
 };
 
 /**
