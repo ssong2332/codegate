@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { RISE_FADE, riseDelay } from "../drill/lineRise.ts";
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 
@@ -88,4 +89,20 @@ test("[D-188] 종료 화면(넓은 PC) — 제목은 왼쪽 칸(약 560px)을 �
 
 test("[D-188] 내 기록 — 못 읽은 값을 0개라고 말하지 않는다", () => {
   assert.match(read("src/app/me/page.tsx"), /state\.status === "ok" \? text\(state\.data\) : state\.status === "error" \? "불러오지 못함" : "…"/);
+});
+
+test("[D-189] 시나리오 목록 — 줄이 몇 개든 0.35초 안에 다 보이고, 앞줄부터 차례로 나온다", () => {
+  for (const count of [1, 2, 7, 12, 30]) {
+    const at = Array.from({ length: count }, (_, i) => riseDelay(i, count));
+    assert.equal(at[0], 0);
+    assert.ok(at.every((t, i) => i === 0 || t > at[i - 1]), `${count}줄 순서`);
+    assert.ok(at[count - 1] + RISE_FADE <= 350.001, `${count}줄: ${at[count - 1] + RISE_FADE}ms`);
+  }
+  assert.match(read("src/components/ScenarioPanelGroups.tsx"), /delay: riseDelay\(i, length\)/);
+});
+
+test("[D-189] 내 기록은 최근 것만 받는다 — 지난 기록이 많아도 느려지지 않는다", () => {
+  assert.match(read("src/lib/history/fetchReportHistory.ts"), /\.\.\.\(max \? \[limit\(max\)\] : \[\]\)/);
+  const me = read("src/app/me/page.tsx");
+  assert.match(me, /if \(items\.length === 0 && raw\.length === RECENT_FETCH\)/, "전부 지인이 보낸 훈련이면 더 찾아본다");
 });
