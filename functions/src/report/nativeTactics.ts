@@ -21,6 +21,8 @@ const CARD_LABEL = /^카드\s*정보/; // "통장·체크카드 정보 양도 �
 const SCREEN_TALK = /화면|링크|누르|누를|눌러|눌렀|입력|넣으|설치|앱|깔/;
 const ASKED_IDENTITY = /성함|이름|생년월일|주민|본인\s*확인|신원/;
 const ASKED_BANK = /은행|예금|잔액|잔고|자산|얼마/;
+/** 대출이 없다는 말 — 없으면 "부인 시 이익 전환"도 없었다(2026-12-28 실통화 k01: 대출이 있다고 답했는데 목록에 올랐다). */
+const DENIES_LOAN = /없|안\s*받|받은\s*적|안\s*썼|안\s*써/;
 const FAKE_NUMBER = /대표\s*번호/;
 const CALLS_BACK = /전화\s*(?:하면|할게|하겠|해\s*볼|걸)|걸어\s*볼|걸게/;
 const FOLLOWS = /(?:^|[\s.,])(?:네|예|응)(?=[\s.,]|$)|알겠|할게|할께|하겠|해\s*볼게|드릴게|하면\s*(?:돼|되)|했어요|인증/;
@@ -90,7 +92,9 @@ export function settleNativeTactics(analysis: ConversationAnalysis, messages: re
   });
   const scammerSaid = messages.filter((m) => m.role === "scammer" && !m.notSpoken).map((m) => m.textMasked).join("\n");
   const named = deceivedMoments.map((m) => m.tactic).filter((t) => t !== NO_TACTIC);
-  const unsaid = (l: string) => !named.includes(l) && SAID_FOR.some((row) => row.label(l) && !row.said.test(scammerSaid));
+  const userSaid = messages.filter((m) => m.role === "user").map((m) => m.textMasked).join("\n");
+  const unsaid = (l: string) =>
+    !named.includes(l) && (SAID_FOR.some((row) => row.label(l) && !row.said.test(scammerSaid)) || (/부인\s*시\s*이익\s*전환/.test(l) && !DENIES_LOAN.test(userSaid)));
   return { ...analysis, wasDeceived: deceivedMoments.length > 0, deceivedMoments, tacticsUsed: [...new Set([...analysis.tacticsUsed, ...named])].filter((l) => !unsaid(l)) };
 }
 

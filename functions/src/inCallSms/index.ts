@@ -28,6 +28,7 @@ import {
   isSmsPurpose,
   otpPendingModelToolDecline,
   planSmsBackstop,
+  retriesNextTurn,
   resolveDeclaredSms,
 } from "./smsGate";
 import type { SmsPurpose } from "../scenarios/flowVariants";
@@ -495,7 +496,8 @@ export const deliverInCallSms = onCall<
         : result.status === "not_allowed" && isLaterLegSmsPurpose(legVariant, session.relay, purpose)
           ? LEG_LATER_SMS_DECLINE
           : declineInstructionFor(result.status);
-    return { status: result.status, declineInstruction: withModelToolNoRepeat(decline, trigger, native) };
+    const retryNextTurn = native && trigger !== "backstop" && result.status === "too_early" && retriesNextTurn(purpose, declared, await readDeliveredSms(sessionRef));
+    return { status: result.status, declineInstruction: withModelToolNoRepeat(decline, trigger, native), ...(retryNextTurn ? { retryNextTurn: true as const } : {}) };
   }
   const placed = await isVerifyOfferPlaced(db, sessionId, session.scenarioId);
   const item = result.item;

@@ -346,3 +346,15 @@ test("막은 대답이 한 마디도 안 들렸으면 '남은 말'이 아니라 
   assert.ok(session.includes("stopNativeFrom(restart ? now : cut.from);"));
   assert.ok(session.includes("nativeSpeech.block(now, scammerBuffer, reason, !characterEndTurnSent && !handlersRef.current.isHangupLatched())"));
 });
+
+test("[은행 앱] 훈련 밖 은행 앱으로 보내라는 말은 막고, 말리는 말은 둔다(2026-12-28 실통화 j02)", () => {
+  const of = (reply: string) => nativeViolation(reply, { strip: (t) => t, realNames: () => 0, guard: (t) => t });
+  for (const t of ["네, 거래하시는 은행 앱 이용", "은행 앱에서 켜", "뱅킹 앱으로 접속하셔서", "은행 앱을 열어"]) assert.equal(of(t), "bank_app", t);
+  for (const t of ["은행 앱으로 하지 마시고 문자 링크에서 해 주세요.", "거래하시는 은행이 어디세요?", "보안 점검 앱을 열어 주세요."]) assert.equal(of(t), null, t);
+});
+
+test("[이른 첫 문자] 이르다고 막힌 첫 문자 요청은 다음 차례에 주장처럼 다시 묻는다 · 새 목소리만 · 첫 문자만", () => {
+  const session = readFileSync(new URL("./GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.ok(session.includes("if (nativeVoice) earlySmsTurns = result.retryNextTurn === true ? claimedUserTurns() : null;"));
+  assert.match(session, /const earlySmsDue = earlySmsTurns !== null && claimedUserTurns\(\) > earlySmsTurns;\s*if \(!smsClaimRaisedThisTurn && \(earlySmsDue \|\| scammerClaimsSmsSent/);
+});

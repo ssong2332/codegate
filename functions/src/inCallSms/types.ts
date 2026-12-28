@@ -115,6 +115,8 @@ export type DeliverInCallSmsResponse = {
    * 클라는 맥락 주입(`screenStatus`)으로 넣고, 이 값이 있으면 `none_pending`이어도 다음 발화에 다시 묻는다. 부재 = 넣을 것 없음.
    */
   screenStatusInstruction?: string;
+  /** 자체 음성 · 모델 도구 · `too_early`에서만 — 이 통화의 첫 필수 문자라 다음 차례에 주장처럼 다시 물어도 된다. */
+  retryNextTurn?: true;
 };
 
 // T123/AC-080 — `landing_submitted`는 **"그 문자가 연 가짜 랜딩의 폼을 제출했다"**는 사실 하나다.

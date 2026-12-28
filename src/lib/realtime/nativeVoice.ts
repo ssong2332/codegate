@@ -39,7 +39,12 @@ export function nativeStartAt(nowSec: number, nextPlayTime: number): number {
 
 const squash = (text: string) => text.replace(/\s+/g, "");
 
-export type NativeViolation = "markup" | "real_name" | "script" | "meta";
+export type NativeViolation = "markup" | "real_name" | "script" | "meta" | "bank_app";
+
+/** 훈련 밖 은행 앱으로 보내라는 말 — 2026-12-28 실통화 j02 "거래하시는 은행 앱 이용하셔서". "은행 앱으로 하지 마시고"는 막지 않는다. */
+const BANK_APP = /(?:은행|뱅킹)\s*앱(?:을|에|에서|으로)?\s*(?:이용|통해|켜|열|여시|들어가|접속|실행)/;
+/** 은행 앱 말을 막은 뒤 다시 말하라는 글에 붙인다. */
+export const NATIVE_LINK_ONLY_TEXT = "(은행 앱 이야기는 하지 마라. 이체는 네가 보낸 문자 속 링크의 화면에서만 하게 하라.)";
 
 /** 배역 밖 말 — 2026-12-27 실통화 a15: 끝말에 "훈련을 종료합니다." 참가자의 "이거 훈련이죠?"를 받는 말은 막지 않는다. */
 const TRAINING_META = /훈련(?:을|\s*(?:종료|끝|상황|참가))/;
@@ -58,6 +63,7 @@ export function nativeViolation(
   if (/[*<>[\]{}`#|()（）]|[A-Za-z]+_[A-Za-z]|\b(?:tool|function)\s*call/i.test(reply)) return "markup";
   if (check.realNames(reply) > 0) return "real_name";
   if (squash(check.strip(reply)) !== squash(reply)) return "script";
+  if (BANK_APP.test(reply)) return "bank_app";
   if (TRAINING_META.test(reply) || !check.guard(reply).trim()) return "meta";
   return null;
 }

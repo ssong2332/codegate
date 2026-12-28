@@ -312,6 +312,8 @@ export type DeliverInCallSmsResponse = {
    * 클라는 맥락 주입(`screenStatus`)으로 넣고, 이 값이 있으면 `none_pending`이어도 다음 발화에 다시 묻는다.
    */
   screenStatusInstruction?: string;
+  /** 자체 음성 · 모델 도구 · `too_early`에서만 — 이 통화의 첫 필수 문자라 다음 차례에 주장처럼 다시 물어도 된다. */
+  retryNextTurn?: true;
 };
 // T123/AC-080 — `landing_submitted` = "그 문자가 연 가짜 랜딩의 폼을 제출했다"는 **사실 하나**.
 // ⛔ 참가자 입력값(계좌번호·예금주명)을 담을 필드가 아래 요청 타입에 **존재하지 않는다**(AC-045).
