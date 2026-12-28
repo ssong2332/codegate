@@ -6,6 +6,7 @@
 import {
   collection,
   getDocs,
+  limit,
   orderBy,
   query,
   Timestamp,
@@ -19,11 +20,13 @@ import { readReplayCallLegs } from "@/lib/replay/replayCaller";
 import { readTitleOverride } from "@/lib/report/routeSummaryCopy";
 import type { ReportHistorySource } from "./mapHistoryItems";
 
-export async function fetchReportHistory(uid: string): Promise<(ReportHistorySource & ArchiveReportSource)[]> {
+/** `max` — 최근 몇 건만. 없으면 전부(리포트 문서가 통째로 오므로 기록이 많으면 수 초 걸린다). */
+export async function fetchReportHistory(uid: string, max?: number): Promise<(ReportHistorySource & ArchiveReportSource)[]> {
   const historyQuery = query(
     collection(db, "reports"),
     where("uid", "==", uid),
     orderBy("createdAt", "desc"),
+    ...(max ? [limit(max)] : []),
   );
   const snapshot = await getDocs(historyQuery);
   return snapshot.docs.map((docSnap) => {

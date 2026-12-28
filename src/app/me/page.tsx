@@ -27,12 +27,14 @@ import "./me.css";
 
 /** 최근 훈련은 많아야 다섯 — 몇 줄까지 보일지는 화면 높이가 정한다(me.css · UX D-188). 나머지는 "모두 보기"로. */
 const RECENT_CALLS = 5;
+/** 한 번에 받는 기록 — 지인이 보낸 훈련은 목록에서 빠지므로 넉넉히(UX D-189). */
+const RECENT_FETCH = 20;
 
 type Loaded<T> = { status: "loading" } | { status: "error" } | { status: "ok"; data: T };
 
 type VoicesData = { profiles: VoiceProfileSummary[]; nowMs: number };
 type ChallengesData = { total: number; usage: Record<string, number> };
-type ReportsData = { recent: HistoryListItem[]; total: number };
+type ReportsData = { recent: HistoryListItem[] };
 
 const count = (n: number) => `${n.toLocaleString("ko-KR")}개`;
 
@@ -145,8 +147,11 @@ export default function MyHubPage() {
     })();
     (async () => {
       try {
-        const items = mapReportsToHistoryItems(await fetchReportHistory(user.uid));
-        if (!cancelled) setReports({ status: "ok", data: { recent: items.slice(0, RECENT_CALLS), total: items.length } });
+        const raw = await fetchReportHistory(user.uid, RECENT_FETCH);
+        let items = mapReportsToHistoryItems(raw);
+        // 받은 것이 모두 지인이 보낸 훈련이면 더 오래된 내 기록이 있을 수 있다 — "없습니다"라고 하기 전에 전부 본다.
+        if (items.length === 0 && raw.length === RECENT_FETCH) items = mapReportsToHistoryItems(await fetchReportHistory(user.uid));
+        if (!cancelled) setReports({ status: "ok", data: { recent: items.slice(0, RECENT_CALLS) } });
       } catch {
         if (!cancelled) setReports({ status: "error" });
       }
@@ -321,7 +326,7 @@ export default function MyHubPage() {
     );
   }
 
-  const noCalls = reports.status === "ok" && reports.data.total === 0;
+  const noCalls = reports.status === "ok" && reports.data.recent.length === 0;
   /** 칸 안의 한마디 — 못 읽은 것을 0개라고 말하지 않는다. */
   const say = <T,>(state: Loaded<T>, text: (data: T) => string) => (state.status === "ok" ? text(state.data) : state.status === "error" ? "불러오지 못함" : "…");
   return (
@@ -338,7 +343,7 @@ export default function MyHubPage() {
               <div className="hd">
                 <h2>최근 훈련</h2>
                 <button type="button" className="txt" onClick={() => router.push("/history")}>
-                  {reports.status === "ok" ? `${count(reports.data.total)} 모두 보기` : "모두 보기"}
+                  모두 보기
                 </button>
               </div>
             )}

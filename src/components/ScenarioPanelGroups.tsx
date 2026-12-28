@@ -10,6 +10,7 @@ import { scenarios } from "@/content/scenarios";
 import { LIST_PREVIEW, penSentence, splitAtPen, type ListObject } from "@/lib/design/listPreview";
 import { ADVANCED_ONLY_TAG, SCENARIO_TRAIT_LABEL } from "@/lib/difficulty";
 import { flyLine } from "@/lib/drill/lineFlight";
+import { RISE_FADE, riseDelay } from "@/lib/drill/lineRise";
 import { lastPick, rememberPick, usePassage } from "@/lib/drill/passage";
 import { snd } from "@/lib/drill/snd";
 import { holdScreen } from "@/lib/motion/screenHold";
@@ -93,13 +94,13 @@ export default function ScenarioPanelGroups({
     const settle = getComputedStyle(root).getPropertyValue("--settle");
     const rising = [...root.querySelectorAll<HTMLElement>(".sub,.grp h2,.it")]
       .filter((x) => x.getBoundingClientRect().top < window.innerHeight)
-      .flatMap((x, i) => {
+      .flatMap((x, i, { length }) => {
         // 앞은 빠르게, 뒤로 갈수록 조금씩 늦게. 종이는 살짝 기울어 놓였다가 반듯해진다
-        const o: KeyframeAnimationOptions = { delay: 26 * i + 3.5 * i * i, fill: "backwards" };
+        const o: KeyframeAnimationOptions = { delay: riseDelay(i, length), fill: "backwards" };
         const tilt = x.matches(".it") ? (i % 2 ? 1.4 : -1.2) : 0;
         return [
-          x.animate([{ opacity: 0 }, { opacity: 1 }], { ...o, duration: 170 }),
-          x.animate([{ transform: `translateY(34px) rotate(${tilt}deg)` }, { transform: "none" }], { ...o, duration: 420, easing: settle }),
+          x.animate([{ opacity: 0 }, { opacity: 1 }], { ...o, duration: RISE_FADE }),
+          x.animate([{ transform: `translateY(34px) rotate(${tilt}deg)` }, { transform: "none" }], { ...o, duration: 320, easing: settle }),
         ];
       });
     return () => rising.forEach((animation) => animation.cancel());

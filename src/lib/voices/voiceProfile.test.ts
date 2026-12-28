@@ -126,7 +126,7 @@ test("[허브 배선] 요약 + 기존 화면 진입만 · 진입점 2곳", () =>
     assert.ok(hub.includes(`router.push(${route})`), `허브 → ${route}`);
   }
   assert.match(hub, /fetchMyChallenges\(\)/);
-  assert.match(hub, /fetchReportHistory\(user\.uid\)/);
+  assert.match(hub, /fetchReportHistory\(user\.uid, RECENT_FETCH\)/);
   assert.match(hub, /fetchVoiceProfiles\(user\.uid\)/);
   assert.match(hub, /<VoiceProfileList/);
   assert.match(read("src/app/scenarios/page.tsx"), /router\.push\("\/me"\)/);
