@@ -144,6 +144,7 @@ import {
   replyWaitAction,
   stepQuietCheck,
   stepStallNudge,
+  declinesTopUp,
 } from "./stallRecovery";
 import {
   INITIAL_LIVE_LATENCY_STATE,
@@ -974,6 +975,7 @@ export default function GeminiVoiceSession({
           pendingInstruction: false,
           kind: "give_up",
           participantSaidSent: participantSaidSent(userTextsForGuard()),
+          ...shortfallDeclinedField(),
           ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
           ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
           participantDisengaged: true,
@@ -1004,6 +1006,7 @@ export default function GeminiVoiceSession({
           pendingInstruction: handlersRef.current.getPendingInstruction(),
           kind: "goal",
           participantSaidSent: participantSaidSent(userTextsForGuard()),
+          ...shortfallDeclinedField(),
           ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
           ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
         });
@@ -1094,6 +1097,7 @@ export default function GeminiVoiceSession({
             kind: endCallReason,
             // 판정표 VD(2026-11-24) — 말로 계좌를 부르는 송금 루트에서 보냈다는 말 없이 goal로 끊지 않게.
             participantSaidSent: participantSaidSent(userTextsForGuard()),
+            ...shortfallDeclinedField(),
             // 2026-12-02 판정표 QC7 — 끝내기 신호까지 참가자 침묵이 이어졌으면 서버 5행 하한 예외(`give_up`만).
             ...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),
             // 2026-12-04 X2 — 문자 속 화면을 진행 중이면 서버 4-d행이 `give_up` 끊기를 막는다.
@@ -1280,6 +1284,10 @@ export default function GeminiVoiceSession({
       ...[...(handlersRef.current.readTranscript?.() ?? []), ...instanceTurns].filter((t) => t.role === "user").map((t) => t.text),
       userBuffer,
     ];
+    // 판정표 TU — 마지막으로 화면을 낸 순간까지의 참가자 줄 수. 그 뒤 말만 본다(재연결로 새로 열리면 모름 = 막힌 끊기의 안내가 대신한다).
+    let userLinesAtLanding: number | null = null;
+    const userLinesHere = () => [...instanceTurns.filter((t) => t.role === "user").map((t) => t.text), userBuffer];
+    const shortfallDeclinedField = () => (userLinesAtLanding !== null && declinesTopUp(userLinesHere().slice(userLinesAtLanding)) ? { shortfallDeclined: true as const } : {});
     const guardScammer = (raw: string) => guardLiveScammerLine(stripLeakedThought(raw), userTextsForGuard(), credentials.fictionalBankName).trim();
 
     // 통화를 끝내는 쪽의 마지막 올림을 했는가(아래 `finalizeTranscript`) — 그 뒤 서버 메시지는 읽지 않고 인증번호 판정도 하지 않는다.
@@ -1559,6 +1567,7 @@ export default function GeminiVoiceSession({
         // 무시 — 통화는 계속된다(P-4 비차단). 문자 자체는 이미 화면에 도착해 있다(D-109).
         return false;
       }
+      if (delivery === "landingSubmitted") userLinesAtLanding = userLinesHere().length - 1;
       log("contextInjection", delivery, text.slice(0, 12));
       silenceNudgeState = stepSilenceNudge(silenceNudgeState, {
         type: "injected",

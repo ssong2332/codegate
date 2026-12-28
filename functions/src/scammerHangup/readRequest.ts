@@ -27,11 +27,13 @@ export type ScammerHangupRequestClaims = {
   silentBeforeHangup?: boolean;
   /** ⭐ 2026-12-21 사용자 결정 — 참가자가 장난 · 거절만 이어 간다(클라 판정 · `true`만). 참이면 `give_up` 끊기가 4 · 4-b · 6행을 지난다. 부재 = 종전. */
   participantDisengaged?: boolean;
+  /** 2026-12-28 판정표 TU — 마지막 화면 제출 뒤 참가자가 더 보내지 않겠다 · 못 보낸다고 했다(클라 주장값 · `true`만). 모자란 이체가 있을 때만 읽고, 참이면 `goal` 끊기를 막지 않는다. 부재 = 종전. */
+  shortfallDeclined?: boolean;
 };
 
 export function readScammerHangupRequest(data: unknown): ScammerHangupRequestClaims {
   const raw = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
-  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14, silentBeforeHangup, participantDisengaged } = raw;
+  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14, silentBeforeHangup, participantDisengaged, shortfallDeclined } = raw;
   // C1 Minor ② — `!sessionId`는 숫자 · 객체 같은 비문자열을 통과시켰다.
   // SEC-07 — `"a/b"` 같은 경로 모양도 문서 ID가 아니다.
   if (!isDocId(sessionId)) {
@@ -56,5 +58,6 @@ export function readScammerHangupRequest(data: unknown): ScammerHangupRequestCla
     ...(participantUnder14 === true ? { participantUnder14: true } : {}),
     ...(silentBeforeHangup === true ? { silentBeforeHangup: true } : {}),
     ...(participantDisengaged === true ? { participantDisengaged: true } : {}),
+    ...(shortfallDeclined === true ? { shortfallDeclined: true } : {}),
   };
 }

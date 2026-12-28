@@ -516,6 +516,21 @@ export function stillRefuses(text: string): boolean {
   const said = text.split(COOPERATIVE_PARTICIPANT);
   return said.length > 1 ? refuses(said[said.length - 1]!) : HOSTILE_PARTICIPANT.test(text);
 }
+/**
+ * 판정표 TU(2026-12-28 운영 — 업소 협박: 적게 보낸 뒤 1분 20초에 거절했는데 "정리하겠다"와 "화면 어디까지"를 되풀이하며 4분 5초까지 못 끊음) — 이체가 모자란 뒤 참가자 말(시간순)이
+ * 더 보내지 않겠다 · 못 보낸다는 뜻인가. 뒤에 다시 보내겠다고 하면 풀린다. "네" 같은 맞장구는 앞의 뜻을 바꾸지 않는다. 서버 `repeatBreak.ts` ↔ 클라 `stallRecovery.ts` 같은 글자(짝 시험).
+ */
+const TOP_UP_SPENT = /밖에\s*(?:안|못|없)|여유\s*(?:가|도)?\s*없|(?:그게|이게|그거|이거)\s*(?:다|전부)(?:예요|에요|야|입니다|인데)|(?:이미|아까|벌써)\s*(?:다\s*)?보냈|그만/;
+const TOP_UP_WILL_SEND = /(?:보낼|부칠|넣을|이체할|송금할|해\s*볼)게|보내\s*볼게|(?:보내|이체하|송금하|하)고\s*있/;
+export function declinesTopUp(texts: readonly string[]): boolean {
+  let declined = false;
+  for (const text of texts) {
+    if (stillRefuses(text) || EXHAUSTED_DECLARATION.test(text) || TOP_UP_SPENT.test(text)) declined = true;
+    else if (TOP_UP_WILL_SEND.test(text)) declined = false;
+  }
+  return declined;
+}
+
 export const GAVE_INFO = /\d|은행|만\s*원|년생|생년/;
 function participantNotEngaging(text: string | undefined): boolean {
   if (text === undefined) return false;
