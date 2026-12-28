@@ -73,7 +73,7 @@ import { guardLiveScammerLine, guardLiveUserLine } from "./liveTranscriptGuard";
 import { CLONE_TTS_SAMPLE_RATE, CloneTtsStream, cloneTtsHandoff, type TtsStreamLike } from "./cloneTts";
 import { SpeechTtsStream, takeSentenceChunk } from "./speechTts";
 import { createCaptionPacer } from "./captionPacer";
-import { NATIVE_IDENTITY_TEXT, NATIVE_OTP_RETRY_TEXT, NATIVE_RESTART_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, writtenGoalHangup, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
+import { NATIVE_IDENTITY_TEXT, NATIVE_LINK_ONLY_TEXT, NATIVE_OTP_RETRY_TEXT, NATIVE_RESTART_TEXT, NATIVE_RETRY_TEXT, NATIVE_SLOW_TEXT, awaitReplySpeech, createNativeSpeech, nativeFinalLineStep, nativePauseAt, writtenGoalHangup, NATIVE_HANGUP_CAP_MS, createVerbatimCheck, nativeClosesAtTurnEnd, nativeStartAt, nativeViolation } from "./nativeVoice";
 import { createSeamGate, type SeamMessage } from "./native/secondSpeech";
 import { replaceRealFinancialNames, stripForeignScript } from "./liveTranscriptGuard";
 import { speechTtsHandoff } from "./speechTtsHandoff";
@@ -860,6 +860,10 @@ export default function GeminiVoiceSession({
     let scammerToolBoundary = false;
     // §126 — 이번 사기범 턴에서 "문자를 보냈다" 주장을 이미 알렸는가(턴 경계에서 초기화 · 턴당 1회).
     let smsClaimRaisedThisTurn = false;
+    // 자체 음성 — 첫 문자 요청이 이르다고 막힌 때의 사용자 발화 수. 다음 차례에 주장처럼 다시 묻는다(2026-12-28 실통화 j02: 문자가 70초 늦었다).
+    // 첫 문자만 — 뒤 문자는 이유를 말하기 전에 앱이 먼저 보내면 안 된다(a01 · a06).
+    let earlySmsTurns: number | null = null;
+    let firstSmsSent = false;
     // §116 — 출력 전사에 모델의 영어 사고 문장이 섞이면 그 구간의 재생을 막는다(판정표 `thoughtLeak.ts` G1~G5 · 턴 경계에서 초기화).
     let thoughtGate = INITIAL_THOUGHT_LEAK_GATE_STATE;
 
@@ -1183,6 +1187,10 @@ export default function GeminiVoiceSession({
             ...participantFactsField(participantState.facts),
           });
           if (result.status === "delivered") handlersRef.current.onSmsDelivered?.();
+          if (nativeVoice) {
+            if (result.status === "delivered") firstSmsSent = true;
+            earlySmsTurns = result.status === "too_early" && !firstSmsSent ? claimedUserTurns() : null;
+          }
           // PR-A2(audit-A R1) — 서버 결과 신호는 도구 응답에 섞지 않고, 응답을 **보낸 뒤** 부모에 넘긴다(아래 `toolCall` 처리부).
           if (result.status === "delivered" && result.confirmResultInstruction) {
             confirmResultAfterToolResponse = result.confirmResultInstruction;
@@ -2370,6 +2378,7 @@ export default function GeminiVoiceSession({
           if (!scammerBuffer) audioSinceBoundary = false;
           if (cut.retry) {
             nativeRetry = cut.kept.trim() && !restart ? NATIVE_RETRY_TEXT : NATIVE_RESTART_TEXT;
+            if (reason === "bank_app") nativeRetry += NATIVE_LINK_ONLY_TEXT;
             flushTranscript();
           }
           console.info(LIVE_TURN_LOG_PREFIX, `cause:"native_guard" reason:"${reason}" retry:${nativeRetry !== null}`);
@@ -2401,7 +2410,9 @@ export default function GeminiVoiceSession({
           ));
           if (sc.outputTranscription.text.trim()) scammerTextSinceBoundary = true;
           // §126 — 말하는 도중 "문자를 보냈다"가 보이면 턴 끝을 기다리지 않고 부모에 알린다(문자가 말과 함께 도착).
-          if (!smsClaimRaisedThisTurn && scammerClaimsSmsSent(stripLeakedThought(scammerBuffer))) {
+          const earlySmsDue = earlySmsTurns !== null && claimedUserTurns() > earlySmsTurns;
+          if (!smsClaimRaisedThisTurn && (earlySmsDue || scammerClaimsSmsSent(stripLeakedThought(scammerBuffer)))) {
+            earlySmsTurns = null;
             smsClaimRaisedThisTurn = true;
             // 판정표 CL(B1) — 주장이 가리키는 문자 목적(그 시점 버퍼 · 표기 판정)을 함께 넘긴다.
             handlersRef.current.onScammerSmsClaim?.(claimedUserTurns(), smsClaimPurposes(stripLeakedThought(scammerBuffer)));
