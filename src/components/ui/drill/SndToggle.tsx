@@ -7,11 +7,11 @@ import { sndOn, sndSet, sndSubscribe } from "@/lib/drill/snd";
 export default function SndToggle() {
   const on = useSyncExternalStore(sndSubscribe, sndOn, () => true);
   return (
-    <label className="pick">
-      <input type="checkbox" checked={on} onChange={(event) => sndSet(event.target.checked)} />
+    <label className="set">
       <span>
-        소리 켜기<small>버튼, 문, 알림 소리입니다. 훈련 통화의 목소리는 이 설정과 상관없이 들립니다.</small>
+        화면 소리<small>버튼, 문, 알림 소리입니다. 훈련 통화의 목소리는 이 설정과 상관없이 들립니다.</small>
       </span>
+      <input type="checkbox" role="switch" checked={on} onChange={(event) => sndSet(event.target.checked)} />
     </label>
   );
 }
