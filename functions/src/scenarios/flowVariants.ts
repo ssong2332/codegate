@@ -1808,7 +1808,7 @@ const SPECS: VariantSpec[] = [
     demandStages: 2,
   },
   // ⭐ 2026-12-25 사용자 승인(docs/research/investigator-bot-2026-12.md) — 중급을 "법원 등기 반송"으로 시작하고 사건 조회 화면을 넣는다. **배정 대기**(pendingRollout):
-  // 수사관 봇의 자체 음성 통화용이라, 새 목소리를 켤 때 위 fv-hktx와 바꾼다. 그 전에는 `?route=`로만 연다. 주민등록번호 뒷자리는 묻지 않는다(사건 조회 화면이 신원을 받는다).
+  // 수사관 봇의 자체 음성 통화용이라, 새 목소리를 켜면 위 fv-hktx 자리에 배정된다(`variantPool.ts` `NATIVE_REPLACEMENTS`). 그 전에는 `?route=`로만 연다. 주민등록번호 뒷자리는 묻지 않는다(사건 조회 화면이 신원을 받는다).
   {
     variantId: "fv-d6rg",
     scenarioId: "institutional-impersonation",

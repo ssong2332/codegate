@@ -12,6 +12,7 @@
 // | 통화 중 설치 문자(Q2) | `declaresInCallInstall(v)` | `expectsInCallInstall(scenarioId, level, challengeId)` | §84.16.1(T194-c-1) |
 // 결과: 자가 고급 Q2 3종 = Q2 변형만 · 챌린지 고급 card-company · loan = base 변형(`fv-akj5` · `fv-6s5p`)만 · 그 밖 전부 항등
 // (두 값이 모두 거짓 — 다른 시나리오는 설치 문자를 선언하지 않는다).
+import { liveNativeVoiceTest } from "../shared/config";
 import type { DifficultyLevel } from "../shared/difficulty";
 import { resolveSessionEscalation } from "./escalation";
 import { findFlowVariant, listFlowVariants, type FlowVariant } from "./flowVariants";
@@ -35,6 +36,16 @@ export function expectsInCallInstall(scenarioId: string, level: DifficultyLevel,
 }
 
 /**
+ * 새 목소리를 켠 동안만 자리를 바꾸는 변형(2026-12-28 사용자 승인) — 기관 중급 fv-hktx는 새 목소리 봇이 없고, fv-d6rg는 옛 목소리로 통화해 본 적이 없다.
+ * 스위치(`LIVE_NATIVE_VOICE_TEST`) 목록에 오른쪽 변형이 있으면 왼쪽 대신 배정한다. 끄면 저절로 되돌아간다.
+ */
+const NATIVE_REPLACEMENTS: Readonly<Record<string, string>> = { "fv-hktx": "fv-d6rg" };
+function withNativeReplacement(v: FlowVariant): FlowVariant {
+  const id = NATIVE_REPLACEMENTS[v.variantId];
+  return (id !== undefined && liveNativeVoiceTest(id) ? findFlowVariant(id) : undefined) ?? v;
+}
+
+/**
  * ⭐ **배정 가능 풀**(J-1 — 자가 `assignFlowVariantForSession` · 수신자 `assignFlowVariantForChallenge`가 `candidatesOrThrow`로 이 함수 하나를 쓴다).
  * 허용 변형(`listFlowVariants`) 중 위 판정표의 두 항을 **함께** 만족하는 것만.
  */
@@ -43,7 +54,7 @@ export function assignablePool(scenarioId: string, level: DifficultyLevel, chall
     resolveSessionEscalation({ scenarioId, difficultyLevel: level, challengeId }, PUBLIC_SCENARIOS),
   );
   const expectsInstall = expectsInCallInstall(scenarioId, level, challengeId);
-  return listFlowVariants(scenarioId, level).filter(
+  return listFlowVariants(scenarioId, level).map(withNativeReplacement).filter(
     (v) => Boolean(v.escalatesToVoice) === escalates && declaresInCallInstall(v) === expectsInstall,
   );
 }

@@ -24,7 +24,7 @@
 // ── `planSmsBackstop` 판정표(필수 목적만 강제 · 선택 목적은 건너뛰기 — 설계 "백스톱" 표 · AC-099 (e)) ──
 // | If | Then |
 // |---|---|
-// | 아직 안 보낸 `required:true` 문자가 없다 | `none_pending`(백스톱 할 일 없음 — 선택 문자는 모델이 부를 때만 간다) |
+// | 아직 안 보낸 `required:true` 문자가 없다 | `none_pending`(백스톱 할 일 없음 — 선택 문자는 모델이 부를 때, 또는 "보냈다" 주장이 그 문자만 가리킬 때 간다) |
 // | 그 문자의 게이트 3·4가 열린 시점(`openAt`) + 간격 × 2 ≤ `userTurns` | `deliver`(게이트를 다시 통과시켜 발송) |
 // | `userTurns === openAt + 간격` | `nudge` 1회(정확히 그 발화에서만 — 상태 저장 없이 1회가 된다) |
 // | 그 외 | `wait` |
@@ -359,6 +359,16 @@ export function planSmsBackstop(
   const openAt = gateOpensAtUserTurns(target, input.delivered);
   // §126 — 주장이 있으면 명시 요청 간격(1)으로 연다(하한 `notBeforeUserTurns` · 첫 문자 하한은 그대로).
   if (input.claimed === true) {
+    // 2026-12-28 가짜 통화 m03 — 주장이 가리킨 것이 아직 안 간 선택 문자(인증번호)뿐이면 그 문자를 보낸다. 종전에는 다음 필수 문자(계좌)가 대신 갔다.
+    // 앞선 필수 문자가 아직이면(D-c) 종전대로 그 문자부터.
+    const claimedOptional = input.claimedPurposes?.includes(target.purpose)
+      ? undefined
+      : input.declared.find((item) => !item.required && !deliveredIds.has(item.smsId) && input.claimedPurposes?.includes(item.purpose));
+    if (claimedOptional && !earlierRequiredPending(claimedOptional, input.declared, input.delivered)) {
+      return input.userTurns >= gateOpensAtUserTurns(claimedOptional, input.delivered, true, input.explicitFloor, input.claimedPurposes)
+        ? { action: "deliver", item: claimedOptional }
+        : { action: "wait" };
+    }
     if (input.userTurns >= gateOpensAtUserTurns(target, input.delivered, true, input.explicitFloor, input.claimedPurposes)) return { action: "deliver", item: target };
   }
   // §124 — 변형이 문자마다 간격을 줄 수 있다(부재 = 종전 2).

@@ -692,3 +692,21 @@ test("[이른 첫 문자] 다시 물어도 되는 것은 이 통화의 첫 필�
   assert.equal(retriesNextTurn("identity", sms("fv-35f2"), []), false, "선택 문자를 다시 물으면 계좌 문자가 간다");
   assert.equal(retriesNextTurn(undefined, sms("fv-bqr9"), []), false);
 });
+
+test("[주장 — 선택 문자] 인증번호를 물었는데 그 문자가 안 갔으면 계좌 문자가 아니라 인증번호 문자를 보낸다(가짜 통화 m03)", () => {
+  const sms = (id: string) => FLOW_VARIANTS.find((v) => v.variantId === id)!.sms as readonly FlowVariantSms[];
+  const plan = (id: string, userTurns: number, purposes: ("identity" | "transfer" | "link")[], delivered: string[] = []) => {
+    const p = planSmsBackstop({ declared: sms(id), delivered: delivered.map((smsId) => ({ smsId, userTurnsAtArrival: 2 })) as unknown as DeliveredSmsRecord[], userTurns, claimed: true, explicitFloor: true, claimedPurposes: purposes });
+    return p.action === "deliver" ? p.item.purpose : p.action;
+  };
+  for (const id of ["fv-35f2", "fv-hktx"]) {
+    assert.equal(plan(id, 1, ["identity"]), "wait", id);
+    assert.equal(plan(id, 2, ["identity"]), "identity", id);
+    assert.equal(plan(id, 3, ["identity"]), "identity", id);
+    assert.equal(plan(id, 3, ["transfer"]), "transfer", id);
+    assert.equal(plan(id, 3, ["identity", "transfer"]), "transfer", "둘 다 가리키면 종전");
+    assert.equal(plan(id, 3, []), "transfer", "무엇을 가리키는지 모르면 종전");
+  }
+  assert.equal(plan("fv-d6rg", 4, ["identity"]), "link", "앞선 필수 문자가 아직이면 그 문자부터(종전)");
+  assert.equal(plan("fv-d6rg", 5, ["identity"], ["institution-case-link"]), "identity");
+});
