@@ -21,6 +21,7 @@ const CARD_LABEL = /^카드\s*정보/; // "통장·체크카드 정보 양도 �
 const SCREEN_TALK = /화면|링크|누르|누를|눌러|눌렀|입력|넣으|설치|앱|깔/;
 const ASKED_IDENTITY = /성함|이름|생년월일|주민|본인\s*확인|신원/;
 const ASKED_BANK = /은행|예금|잔액|잔고|자산|얼마/;
+const FAKE_NUMBER = /대표\s*번호/;
 const CALLS_BACK = /전화\s*(?:하면|할게|하겠|해\s*볼|걸)|걸어\s*볼|걸게/;
 const FOLLOWS = /(?:^|[\s.,])(?:네|예|응)(?=[\s.,]|$)|알겠|할게|할께|하겠|해\s*볼게|드릴게|하면\s*(?:돼|되)|했어요|인증/;
 /** 사기범이 이 낱말을 한 번도 안 했으면 그 요구도 없었다("전달해 주실 수 있는"을 돈을 건네라는 말로 읽었다 — 실통화 d05). */
@@ -41,7 +42,7 @@ const SAID_FOR = [
  * | N6 | 링크 · 설치 이름 ∧ 답은 은행 · 잔액뿐 | 은행 · 자산 이름, 없으면 비움 |
  * | N8 | 이름이 비었거나 겁주는 말 · 권위 이름 ∧ 답이 신원 값 / 은행 · 잔액 | 바로 앞 사기범 말이 그것을 물었으면 신원 / 은행 이름, 아니면 비움 |
  * | N9 | 이름이 비었고 답이 핀 번호를 부름 | 핀 번호 이름 |
- * | N10 | 신원 이름 ∧ 답이 전화를 걸겠다는 말(되읽은 번호 · 기관 이름은 신원 값으로 잡혀 못 가른다) ∧ 바로 앞 사기범 말이 신원을 안 물음("그 번호로 전화하면 되는 거죠?" — 실통화 i01) | 가짜 대표번호 이름, 없으면 비움 |
+ * | N10 | 신원 · 가짜 대표번호 이름 ∧ 답이 전화를 걸겠다는 말(되읽은 번호 · 기관 이름은 신원 값으로 잡혀 못 가른다) ∧ 바로 앞 사기범 말이 신원을 안 물음("그 번호로 전화하면 되는 거죠?" — 실통화 i01) | 가짜 대표번호 이름, 없으면 비움 |
  * | N7 | 신원 이름 ∧ 답에 신원 값 · 은행 · 잔액 · 따르는 말이 하나도 없음("오늘 저녁 뭐 드셨어요?") | 속은 순간이 아니다 |
  */
 export function settleNativeTactics(analysis: ConversationAnalysis, messages: readonly AnalysisMessage[], tactics: readonly string[]): ConversationAnalysis {
@@ -63,7 +64,7 @@ export function settleNativeTactics(analysis: ConversationAnalysis, messages: re
     if (tactic === NO_TACTIC && !/[?？]/.test(reply.textMasked) && (/핀\s*번호/.test(reply.textMasked) || (/\[(?:계좌|비밀번호)\]/.test(reply.textMasked) && pinAskedBefore(reply)))) return pick((l) => /핀\s*번호/.test(l)); // N9
     const bank = BALANCE_DISCLOSURE.test(reply.textMasked) || BANK_NAME.test(reply.textMasked);
     if (NON_DEMAND_LABEL.test(tactic)) return NO_TACTIC; // N1
-    if (IDENTITY_LABEL.test(tactic) && CALLS_BACK.test(reply.textMasked) && !ASKED_IDENTITY.test(askedBefore(reply))) return pick((l) => /대표\s*번호/.test(l)); // N10
+    if ((IDENTITY_LABEL.test(tactic) || FAKE_NUMBER.test(tactic)) && CALLS_BACK.test(reply.textMasked) && !ASKED_IDENTITY.test(askedBefore(reply))) return pick((l) => FAKE_NUMBER.test(l)); // N10 — N3보다 먼저
     if (ASSET_INFO_LABEL.test(tactic) && personal(tactic) && !bank && hasIdentityValue(reply)) return identityName(); // N2
     if (resolveTacticCategory(tactic) === "verification_block" && (bank || hasIdentityValue(reply))) return bank ? assetName() : identityName(); // N3
     if (resolveTacticCategory(tactic) === "verification_block" && SCREEN_TALK.test(reply.textMasked)) return NO_TACTIC; // N5
