@@ -49,7 +49,7 @@ import { DrillBar, DrillState, Wait } from "@/components/ui/drill/parts";
 import { INVITE_DOUBT_LINES, INVITE_LINK_PREVIEW, inviteSentence } from "@/lib/challenge/inviteCopy";
 import { SITE_URL } from "@/lib/seo/publicPages";
 import PersonaCardInputFields from "@/components/PersonaCardInputFields";
-import ChallengeCustomFields, { CUSTOM_ADDRESS_ANCHOR_ID } from "@/components/ChallengeCustomFields";
+import ChallengeCustomFields, { CUSTOM_ADDRESS_ANCHOR_ID, CUSTOM_DEMAND_ROW_ID } from "@/components/ChallengeCustomFields";
 import VoiceProfileList from "@/components/VoiceProfileList";
 import {
   EMPTY_CUSTOM_FORM,
@@ -79,6 +79,7 @@ import {
   type PersonaCardForm,
   type PersonaCardInput,
 } from "@/lib/personacard/personaCardInput";
+import { useSubView } from "@/lib/motion/useSubView";
 import { InviteNote, InvitePic } from "../InviteScene";
 import "./create.css";
 
@@ -149,6 +150,11 @@ const MISSING_LABEL = {
   "known-name": "받는 분 이름을 확인해 주세요",
   voice: "보낼 목소리를 골라 주세요",
 } as const;
+
+/** UX D-188 — 한 번에 하나씩 묻는다. 물을 것이 없는 단계는 아예 없다(문자 · 기본 음성은 이름만). */
+type Step = "name" | "call" | "voice";
+const STEP_LABEL: Record<Step, string> = { name: "내 이름", call: "통화 내용", voice: "목소리" };
+const STEP_OF = { name: "name", address: "call", demand: "call", "known-name": "call", voice: "voice" } as const satisfies Record<keyof typeof MISSING_LABEL, Step>;
 
 export default function ChallengeCreatePage() {
   const router = useRouter();
@@ -275,6 +281,19 @@ export default function ChallengeCreatePage() {
 
   const isSubmitting = state === "submitting";
 
+  const steps: Step[] = ["name", ...(customRow || showPersonaInput ? (["call"] as const) : []), ...(needsVoice ? (["voice"] as const) : [])];
+  // 녹음을 마치고 돌아오면(`voiceProfileId`) 고르던 목소리 단계에서 잇는다.
+  const { view: step, go: goStep, back: backStep } = useSubView<Step>(needsVoice && searchParams.get("voiceProfileId") ? "voice" : "name");
+  const stepAt = steps.indexOf(step);
+  const lastStep = stepAt === steps.length - 1;
+  const stepTitleRef = useRef<HTMLHeadingElement>(null);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    stepTitleRef.current?.focus({ preventScroll: true });
+  }, [step]);
+
   // UX D-178 — 긴 폼의 맨 아래에서 누르므로, 링크가 만들어지면 맨 위의 제목부터 읽게 한다.
   const nameRef = useRef<HTMLInputElement>(null);
   const doneTitleRef = useRef<HTMLHeadingElement>(null);
@@ -297,7 +316,11 @@ export default function ChallengeCreatePage() {
           : needsVoice && !voiceSlot.selectedId
             ? "voice"
             : null;
+  // 마지막 단계에서는 앞에서 빠진 것까지, 그 전에는 이 단계의 것만 본다.
+  const missingHere = missing && (lastStep || STEP_OF[missing] === step) ? missing : null;
   const handleShowMissing = () => {
+    if (missing && STEP_OF[missing] !== step) return goStep(STEP_OF[missing]);
+    if (missing === "demand") document.getElementById(CUSTOM_DEMAND_ROW_ID)?.click();
     if (missing === "address") setCustomErrors({ address: "받는 분을 부를 호칭을 골라 주세요." });
     if (missing === "known-name") setCustom((c) => ({ ...c, knownOpen: true }));
     // 펼쳐진 칸이 그려진 뒤에 찾는다.
@@ -327,6 +350,7 @@ export default function ChallengeCreatePage() {
       if (!read.ok) {
         setPersonaError(personaInvalidLine(personaKind));
         setState("error-persona");
+        if (step !== "call") goStep("call");
         return;
       }
       personaCardInput = read.input;
@@ -368,9 +392,11 @@ export default function ChallengeCreatePage() {
         // §88 — 서버의 받는 분 정보 거부(형식 · 대상 밖). 아래 failed-precondition 분기와 섞이지 않게 먼저 가른다.
         setPersonaError(personaLine);
         setState("error-persona");
+        if (step !== "call") goStep("call");
       } else if (customError) {
         // W6+c 6절 E1 ~ E6 — 맞춤 거부. 폼은 유지하고 그 칸 아래에 줄을 엹는다(받는 분 카드 분기 뒤 · 다른 failed-precondition 분기 앞).
         setCustomErrors({ [customError.slot]: customError.line });
+        if (customError.slot !== "form" && step !== "call") goStep("call");
         if (customError.slot === "address") {
           setCustom((c) => ({ ...c, address: null }));
           window.requestAnimationFrame(() => document.getElementById(CUSTOM_ADDRESS_ANCHOR_ID)?.scrollIntoView({ block: "center" }));
@@ -519,6 +545,17 @@ export default function ChallengeCreatePage() {
     </>
   );
 
+  /** 받는 분의 대화방에 도착하는 모습(장식). */
+  const linkMessage = (
+    <div className="linkmsg" aria-hidden="true">
+      <div className="og">{INVITE_LINK_PREVIEW.image}</div>
+      <div className="meta">
+        <b>{INVITE_LINK_PREVIEW.title}</b>
+        <span>{new URL(SITE_URL).host}</span>
+      </div>
+    </div>
+  );
+
   if (state === "success" && shareUrl) {
     const canNativeShare = typeof navigator !== "undefined" && "share" in navigator;
     const isCopied = copyLabel === "복사됨";
@@ -547,6 +584,7 @@ export default function ChallengeCreatePage() {
             <p className="say me url" role="status">
               {shareUrl}
             </p>
+            {linkMessage}
             <div className="acts">
               {canNativeShare && (
                 <button type="button" className="go" onClick={() => void handleShare()}>
@@ -578,15 +616,15 @@ export default function ChallengeCreatePage() {
                 링크는 <b>3일 뒤 자동 만료</b>돼요. 상대가 동의하기 전에는 아무 일도 일어나지 않아요.
               </p>
             </div>
-            <nav className="rows" aria-label="다음에 볼 곳">
-              <button type="button" className="row" onClick={() => router.push("/challenge/results")}>
-                <span>보낸 훈련 결과 보기</span>
+            <nav className="links" aria-label="다음에 볼 곳">
+              <button type="button" className="txt" onClick={() => router.push("/challenge/results")}>
+                보낸 훈련 결과 보기
               </button>
-              <button type="button" className="row" onClick={() => router.push("/me")}>
-                <span>내 기록 · 목소리</span>
+              <button type="button" className="txt" onClick={() => router.push("/me")}>
+                내 기록 · 목소리
               </button>
-              <button type="button" className="row" onClick={() => router.push("/")}>
-                <span>처음으로</span>
+              <button type="button" className="txt" onClick={() => router.push("/")}>
+                처음으로
               </button>
             </nav>
           </div>
@@ -601,19 +639,13 @@ export default function ChallengeCreatePage() {
     <Drill className={SCREEN} themeColor="#FFFFFF">
       <main className="make">
         <div className="left">
-          <DrillBar onBack={() => router.back()}>
+          <DrillBar onBack={() => (stepAt > 0 ? backStep(steps[stepAt - 1]) : router.back())}>
             <h1 className="h3">보낼 링크 만들기</h1>
           </DrillBar>
-          <div className="ph" aria-hidden="true">
-            <div className="wrap">
+          <div className={`ph ${step === "name" ? "" : "past"}`} aria-hidden="true">
+            <div className="wrap wide">
               <p className="cap">받는 분에게는 이 링크가 도착하고</p>
-              <div className="linkmsg">
-                <div className="og">{INVITE_LINK_PREVIEW.image}</div>
-                <div className="meta">
-                  <b>{INVITE_LINK_PREVIEW.title}</b>
-                  <span>{new URL(SITE_URL).host}</span>
-                </div>
-              </div>
+              {linkMessage}
               <p className="cap">열면 이 화면이 나와요</p>
             </div>
             <div className="wrap hold">
@@ -627,44 +659,43 @@ export default function ChallengeCreatePage() {
         </div>
 
         <div className="right">
+          {steps.length > 1 && (
+            <ol className="steps wrap" aria-label="만드는 순서">
+              {steps.map((name, i) => (
+                <li key={name} className={i < stepAt ? "ok" : i === stepAt ? "on" : undefined} aria-current={i === stepAt ? "step" : undefined}>
+                  {i + 1} {STEP_LABEL[name]}
+                </li>
+              ))}
+            </ol>
+          )}
           <div className="wrap form">
-            <label className="field big">
-              <b>받는 분에게 보일 내 이름</b>
-              <input
-                ref={nameRef}
-                type="text"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="예: 민수"
-                autoComplete="off"
-                maxLength={DISPLAY_NAME_MAX_LENGTH}
-                aria-describedby="challenge-name-help"
-                disabled={isSubmitting}
-              />
-            </label>
-            <p id="challenge-name-help" className="sr-only">
-              「OOO님이 {inviteSentence(messenger)}」 형태로 보이게 됩니다.
-            </p>
-            {/* T72(UX-019 v1.11) — 발신자가 고른 난이도를 요약에 명시한다(P-22 동일 라벨). */}
-            <div className="what">
-              <p>
-                <b>
-                  {[scenario?.title, difficultyLevel && DIFFICULTY_LABEL[difficultyLevel]].filter(Boolean).join(" · ")}
-                </b>
-                {difficultyLevel && ` — ${DIFFICULTY_SEND_DESCRIPTION[difficultyLevel]}`}
-              </p>
-              <p>상대에게 {CHALLENGE_KIND_SEND_DESCRIPTION[challengeKind]}.</p>
-              {/* 고급 사전 고지 — "만들기" 전에 알린다. 난이도가 안전장치를 바꾸지 않는다는 사실도 함께
-                  적어 발신자가 오해하지 않게 한다(D-42/AC-065). */}
-              {difficultyLevel === "advanced" && (
-                <p role="status" className="err">
-                  <span>{ADVANCED_SEND_NOTICE}</span>
+            {step === "name" && (
+              <>
+                <h2 ref={stepTitleRef} tabIndex={-1} id="challenge-name-title">
+                  받는 분에게 보일 내 이름
+                </h2>
+                <p className="sub">받는 분이 링크를 열면 이 이름이 적힌 쪽지가 나와요.</p>
+                <label className="field big">
+                  <input
+                    ref={nameRef}
+                    type="text"
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    placeholder="예: 민수"
+                    autoComplete="off"
+                    maxLength={DISPLAY_NAME_MAX_LENGTH}
+                    aria-labelledby="challenge-name-title"
+                    aria-describedby="challenge-name-help"
+                    disabled={isSubmitting}
+                  />
+                </label>
+                <p id="challenge-name-help" className="sr-only">
+                  「OOO님이 {inviteSentence(messenger)}」 형태로 보이게 됩니다.
                 </p>
-              )}
-            </div>
-
+              </>
+            )}
             {/* W6+c — 통화 내용 맞추기(가족 사고 · 손주 · 자녀 납치). 표시 이름 바로 아래 · 받는 분 카드 · 목소리 칸보다 위. */}
-            {customRow && (
+            {step === "call" && customRow && (
               <div className="cust">
                 <ChallengeCustomFields
                   scenarioId={scenarioId as string}
@@ -680,7 +711,7 @@ export default function ChallengeCreatePage() {
             )}
 
             {/* §88(UX D-131 (1)) — 표시 이름 칸 아래. 처음부터 펼침 · 세 칸 모두 비움(선택). */}
-            {showPersonaInput && (
+            {step === "call" && showPersonaInput && (
               <PersonaCardInputFields
                 mode="send"
                 kind={personaKind ?? undefined}
@@ -691,11 +722,13 @@ export default function ChallengeCreatePage() {
             )}
 
             {/* §144 VP-UI — 보낼 목소리(보이스 clone만). VI1 없음 = 새로 녹음만 · VI2 목록 + 새로 녹음 · VI3 3개 = 새로 녹음 막힘. */}
-            {needsVoice && (
+            {step === "voice" && (
               <div id="voice-slot" className="blk" role="group" aria-labelledby="voice-slot-title" aria-describedby="voice-slot-help">
-                <h2 id="voice-slot-title">보낼 목소리</h2>
+                <h2 id="voice-slot-title" ref={stepTitleRef} tabIndex={-1}>
+                  보낼 목소리
+                </h2>
                 <p id="voice-slot-help" className="sub">
-                  저장한 목소리 중 하나를 고르거나 새로 녹음해 주세요. 목소리는 {VOICE_PROFILE_CAP}개까지 저장할 수 있어요.
+                  저장한 목소리를 고르거나 새로 녹음해 주세요. {VOICE_PROFILE_CAP}개까지 저장할 수 있어요.
                 </p>
                 {voiceProfiles === null && !voiceSlotError && (
                   <p role="status" className="load">
@@ -725,8 +758,7 @@ export default function ChallengeCreatePage() {
                 {voiceProfiles !== null && (
                   <button
                     type="button"
-                    className="btn2"
-                    style={{ marginTop: 16 }}
+                    className="btn2 rec"
                     onClick={handleRecordNew}
                     disabled={!voiceSlot.canRecordNew || isSubmitting}
                   >
@@ -734,8 +766,28 @@ export default function ChallengeCreatePage() {
                   </button>
                 )}
                 {voiceProfiles !== null && !voiceSlot.canRecordNew && (
-                  <p className="sub" style={{ marginTop: 10 }}>
+                  <p className="sub full">
                     하나를 지워야 새로 저장할 수 있어요.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {lastStep && (
+              /* T72(UX-019 v1.11) — 발신자가 고른 난이도를 요약에 명시한다(P-22 동일 라벨). */
+              <div className="what">
+                <p>
+                  <b>
+                    {[scenario?.title, difficultyLevel && DIFFICULTY_LABEL[difficultyLevel]].filter(Boolean).join(" · ")}
+                  </b>
+                  {difficultyLevel && ` — ${DIFFICULTY_SEND_DESCRIPTION[difficultyLevel]}`}
+                </p>
+                <p>상대에게 {CHALLENGE_KIND_SEND_DESCRIPTION[challengeKind]}.</p>
+                {/* 고급 사전 고지 — "만들기" 전에 알린다. 난이도가 안전장치를 바꾸지 않는다는 사실도 함께
+                    적어 발신자가 오해하지 않게 한다(D-42/AC-065). */}
+                {difficultyLevel === "advanced" && (
+                  <p role="status" className="err">
+                    <span>{ADVANCED_SEND_NOTICE}</span>
                   </p>
                 )}
               </div>
@@ -762,9 +814,13 @@ export default function ChallengeCreatePage() {
 
           <div className="foot">
             <div className="wrap">
-              {missing && !isSubmitting ? (
+              {missingHere && !isSubmitting ? (
                 <button type="button" className="go" aria-disabled="true" onClick={handleShowMissing}>
-                  {MISSING_LABEL[missing]}
+                  {MISSING_LABEL[missingHere]}
+                </button>
+              ) : !lastStep ? (
+                <button type="button" className="go" onClick={() => goStep(steps[stepAt + 1])}>
+                  다음
                 </button>
               ) : (
                 <button

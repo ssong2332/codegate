@@ -28,6 +28,7 @@ import Drill from "@/components/ui/drill/Drill";
 import { RunMark, Sign } from "@/components/ui/drill/art";
 import { DrillBar, DrillState, Wait } from "@/components/ui/drill/parts";
 import GradeDoors from "./GradeDoors";
+import { gradeName } from "@/lib/report/gradeName";
 import "./grade.css";
 
 type PageState = "loading" | "empty" | "error" | "success";
@@ -59,8 +60,6 @@ function nextUp(reports: Reports, drills: readonly HistoryListItem[]): NextUp | 
 }
 
 const times = (n: number) => `${n.toLocaleString("ko-KR")}번`;
-/** 등급 이름 끝의 "(v1)"은 화면에서만 뗀다 — 임시 값이라는 안내는 아래 글로 남는다. */
-const gradeName = (label: string) => label.replace(/ \(v\d+\)$/, "");
 const objectJosa = (word: string) => {
   const subject = josa(word, "이/가");
   return subject === "이" ? "을" : subject === "가" ? "를" : "을(를)";

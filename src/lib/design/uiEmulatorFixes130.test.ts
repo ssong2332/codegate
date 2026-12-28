@@ -50,28 +50,15 @@ test("[§130 D12] 종료 버튼의 접근 이름 = 보이는 글자(WCAG 2.5.3)"
   assert.ok(!button.includes("훈련 즉시 종료"), "보이는 글자를 담지 못한 옛 이름이 남았다");
 });
 
-/** 종료 화면의 그림 높이 = clamp(최소, 화면 높이 - 나머지, 최대). 화면이 (최소 + 나머지)px보다 높으면 단추까지 첫 장에 들어간다. */
-const stageFits = (rule: string) => {
-  const m = rule.match(/height:clamp\((\d+)px,calc\(100svh - (\d+)px\),\d+px\)/);
-  assert.ok(m, `그림 높이가 화면에 맞춰 줄지 않는다: ${rule}`);
-  return Number(m[1]) + Number(m[2]);
-};
-
-test("[§130 D5 · D-178] 종료 화면 — 낮은 화면에서는 그림이 줄어 다음 단추가 첫 장에 보인다(568px까지)", () => {
+test("[§130 D5 · D-188] 종료 화면 — 한 장 안에서 그림만 남은 높이를 받고, 사실 네 줄과 다음 단추는 줄지 않는다", () => {
   const end = css("src/app/session/end/end.css");
-  const lowAt = end.indexOf("@media(max-height:720px) and (max-width:899px){");
-  const wideAt = end.indexOf("@media(min-width:900px){");
-  assert.ok(lowAt > 0 && wideAt > lowAt, "낮은 화면 블록을 찾지 못했다");
-  const low = end.slice(lowAt, wideAt);
-  // 오류 · 세션 없음(`more`)은 문장이 한 줄 더 있다. 720px보다 낮으면 낮은 화면 블록이 맡는다.
-  assert.ok(stageFits(end.match(/\n {2}\.stage\{[^}]*\}/)?.[0] ?? "") <= 720);
-  assert.ok(stageFits(end.match(/\.more \.stage\{[^}]*\}/)?.[0] ?? "") <= 720);
-  assert.ok(stageFits(low.match(/(?<!\.more )\.stage\{height[^}]*\}/)?.[0] ?? "") <= 568);
-  assert.ok(stageFits(low.match(/\.more \.stage\{[^}]*\}/)?.[0] ?? "") <= 600);
-  // 단추는 그림과 같은 첫 장(hero) 안, 그림 바로 다음이다.
+  assert.match(end, /\.hero\{[^}]*min-height:100svh;display:flex;flex-direction:column/);
+  assert.match(end, /\.mid\{[^}]*flex:1 1 120px;min-height:118px/);
+  for (const part of ["facts", "tail", "act"]) assert.match(end, new RegExp(`\\.${part}\\{flex:none`), part);
+  // 읽는 차례 = 보이는 차례: 제목 → 고지와 그림 → 사실 → 다음 단추.
   const page = read("src/app/session/end/page.tsx");
-  const hero = page.slice(page.indexOf("<section className={`hero "), page.indexOf("</section>"));
-  assert.match(hero, /<EndScene sessionId=\{sessionId\} \/>\s*<div className="act">[\s\S]*리포트 보기/);
+  const at = ["<h1 ref={headingRef}", "<EndScene sessionId={sessionId} />", '<section className="facts">', '<div className="act">', "onClick={handleViewReport}"].map((part) => page.indexOf(part));
+  assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1])), String(at));
 });
 
 test("[난이도 2026-12-24 · D-175] 긴 설명은 시작 칸 밖(세 칸 바로 아래) · 호칭을 고르기 전 시작 버튼은 무엇을 고를지 말하고 모양도 다르다", () => {

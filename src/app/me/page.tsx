@@ -9,28 +9,29 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/auth";
 import { signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+import { gradeName } from "@/lib/report/gradeName";
+import { useSubView } from "@/lib/motion/useSubView";
 import { deleteMyAccount, deleteVoiceProfile } from "@/lib/api";
-import { fetchMyChallenges, mapChallengesToListItems, type ChallengeListItem } from "@/lib/challenge";
-import { dayLabel, fetchReportHistory, mapReportsToHistoryItems, monthDay, timeOfDay, type HistoryListItem } from "@/lib/history";
+import { fetchMyChallenges, mapChallengesToListItems } from "@/lib/challenge";
+import { dayLabel, fetchReportHistory, mapReportsToHistoryItems, timeOfDay, type HistoryListItem } from "@/lib/history";
 import { fetchVoiceProfiles } from "@/lib/voices/fetchStoredVoices";
 import { voiceUsageCounts, type VoiceProfileSummary } from "@/lib/voices/voiceProfileConsent";
 import VoiceProfileList from "@/components/VoiceProfileList";
 import Drill from "@/components/ui/drill/Drill";
 import SndToggle from "@/components/ui/drill/SndToggle";
-import { Door, RunMark } from "@/components/ui/drill/art";
+import { Door } from "@/components/ui/drill/art";
 import { DrillBar, Wait } from "@/components/ui/drill/parts";
 import "./me.css";
 
-/** 최근 훈련은 다섯, 챌린지는 셋 — 나머지는 "모두 보기"로. */
+/** 최근 훈련은 많아야 다섯 — 몇 줄까지 보일지는 화면 높이가 정한다(me.css · UX D-188). 나머지는 "모두 보기"로. */
 const RECENT_CALLS = 5;
-const RECENT_CHALLENGES = 3;
 
 type Loaded<T> = { status: "loading" } | { status: "error" } | { status: "ok"; data: T };
 
 type VoicesData = { profiles: VoiceProfileSummary[]; nowMs: number };
-type SentItem = ChallengeListItem & { createdAt: Date | null; messenger: boolean };
-type ChallengesData = { recent: SentItem[]; total: number; usage: Record<string, number> };
+type ChallengesData = { total: number; usage: Record<string, number> };
 type ReportsData = { recent: HistoryListItem[]; total: number };
 
 const count = (n: number) => `${n.toLocaleString("ko-KR")}개`;
@@ -87,10 +88,7 @@ function Trip({ item, now }: { item: HistoryListItem; now: Date }) {
             {item.messenger ? "문자" : "전화"} <span style={{ whiteSpace: "nowrap" }}>{item.callerLabel}</span>
           </span>
         )}
-        <span className="r">
-          <RunMark deceived={item.deceived} className="mk" />
-          {item.resultLabel}
-        </span>
+        <span className={`r ${item.deceived ? "" : "ok"}`}>{item.resultLabel}</span>
       </Link>
     </li>
   );
@@ -102,6 +100,9 @@ export default function MyHubPage() {
   const [voices, setVoices] = useState<Loaded<VoicesData>>({ status: "loading" });
   const [challenges, setChallenges] = useState<Loaded<ChallengesData>>({ status: "loading" });
   const [reports, setReports] = useState<Loaded<ReportsData>>({ status: "loading" });
+  const [grade, setGrade] = useState<Loaded<string | null>>({ status: "loading" });
+  // UX D-188 — 허브는 한 화면. 목소리와 삭제는 눌러서 들어간다.
+  const { view, go, back } = useSubView<"hub" | "voices" | "erase">("hub");
   const [reload, setReload] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -109,7 +110,7 @@ export default function MyHubPage() {
   const [wipePhase, setWipePhase] = useState<DeletePhase>("idle");
   const [wipeUnderstood, setWipeUnderstood] = useState(false);
   const [now] = useState(() => new Date());
-  // UX D-178 — 삭제 확인은 화면을 통째로 바꾼다. 열면 맨 위의 제목부터, 닫으면 떠났던 맨 아래로 돌아온다.
+  // UX D-178 — 삭제 확인은 화면을 통째로 바꾼다. 열면 맨 위의 제목부터, 닫으면 떠났던 단추 자리로 돌아온다.
   const wiping = wipePhase !== "idle" && wipePhase !== "done-records";
   const wasWiping = useRef(false);
   const wipeTitleRef = useRef<HTMLHeadingElement>(null);
@@ -117,14 +118,14 @@ export default function MyHubPage() {
   useLayoutEffect(() => {
     if (wasWiping.current === wiping) return;
     wasWiping.current = wiping;
-    window.scrollTo(0, wiping ? 0 : document.body.scrollHeight);
+    window.scrollTo(0, 0);
     (wiping ? wipeTitleRef : wipeRowsRef).current?.focus({ preventScroll: true });
   }, [wiping]);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    // 세 묶음은 서로 기다리지 않는다 — 하나가 실패해도 나머지는 보인다.
+    // 네 묶음은 서로 기다리지 않는다 — 하나가 실패해도 나머지는 보인다.
     (async () => {
       try {
         const profiles = await fetchVoiceProfiles(user.uid);
@@ -137,23 +138,7 @@ export default function MyHubPage() {
     (async () => {
       try {
         const raw = await fetchMyChallenges();
-        const sorted = [...raw].sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
-        const byId = new Map(raw.map((c) => [c.challengeId, c]));
-        const items = mapChallengesToListItems(sorted);
-        if (!cancelled) {
-          setChallenges({
-            status: "ok",
-            data: {
-              recent: items.slice(0, RECENT_CHALLENGES).map((item) => ({
-                ...item,
-                createdAt: byId.get(item.challengeId)?.createdAt ?? null,
-                messenger: byId.get(item.challengeId)?.channel === "messenger",
-              })),
-              total: items.length,
-              usage: voiceUsageCounts(raw),
-            },
-          });
-        }
+        if (!cancelled) setChallenges({ status: "ok", data: { total: mapChallengesToListItems(raw).length, usage: voiceUsageCounts(raw) } });
       } catch {
         if (!cancelled) setChallenges({ status: "error" });
       }
@@ -164,6 +149,14 @@ export default function MyHubPage() {
         if (!cancelled) setReports({ status: "ok", data: { recent: items.slice(0, RECENT_CALLS), total: items.length } });
       } catch {
         if (!cancelled) setReports({ status: "error" });
+      }
+    })();
+    (async () => {
+      try {
+        const label = (await getDoc(doc(db, "users", user.uid))).data()?.defenseGrade;
+        if (!cancelled) setGrade({ status: "ok", data: typeof label === "string" ? gradeName(label) : null });
+      } catch {
+        if (!cancelled) setGrade({ status: "error" });
       }
     })();
     return () => {
@@ -266,125 +259,140 @@ export default function MyHubPage() {
     );
   }
 
+  if (view === "voices") {
+    return (
+      <Drill className="s-me" themeColor="#FFFFFF">
+        <main>
+          <DrillBar onBack={() => back("hub")}>
+            <h1>
+              <b>저장한 목소리</b>
+            </h1>
+          </DrillBar>
+          <Section title="저장한 목소리" heading={false} className="sub-view p">
+            <StateLine state={voices} empty={voices.status === "ok" && voices.data.profiles.length === 0} />
+            {voices.status === "ok" && (
+              <VoiceProfileList
+                profiles={voices.data.profiles}
+                nowMs={voices.data.nowMs}
+                onDelete={(profile) => void handleDelete(profile)}
+                deletingId={deletingId}
+                usage={challenges.status === "ok" ? challenges.data.usage : undefined}
+              />
+            )}
+            {deleteError && (
+              <p role="alert" className="bang">
+                {deleteError}
+              </p>
+            )}
+            <p className="sub">목소리는 지인에게 보내기에서 녹음해 저장합니다. 지우면 그 목소리로 만든 챌린지 링크도 함께 사라집니다.</p>
+          </Section>
+        </main>
+      </Drill>
+    );
+  }
+
+  if (view === "erase") {
+    return (
+      <Drill className="s-me" themeColor="#FFFFFF">
+        <main>
+          <DrillBar onBack={() => back("hub")}>
+            <h1>
+              <b>기록 삭제 · 탈퇴</b>
+            </h1>
+          </DrillBar>
+          <Section title="기록 삭제 · 탈퇴" heading={false} className="sub-view p">
+            {wipePhase === "done-records" && (
+              <p role="status" className="done">
+                훈련 기록을 모두 삭제했습니다.
+              </p>
+            )}
+            <p className="sub">훈련 기록(대화 · 리포트 · 녹음)과 저장한 목소리, 내가 만든 챌린지를 지웁니다. 삭제하면 되돌릴 수 없습니다.</p>
+            <div ref={wipeRowsRef} tabIndex={-1} className="ways">
+              <button type="button" className="btn2" onClick={() => openWipe("records")}>
+                훈련 기록 모두 삭제
+              </button>
+              <button type="button" className="btn2" onClick={() => openWipe("account")}>
+                계정 삭제(탈퇴)
+              </button>
+            </div>
+          </Section>
+        </main>
+      </Drill>
+    );
+  }
+
   const noCalls = reports.status === "ok" && reports.data.total === 0;
+  /** 칸 안의 한마디 — 못 읽은 것을 0개라고 말하지 않는다. */
+  const say = <T,>(state: Loaded<T>, text: (data: T) => string) => (state.status === "ok" ? text(state.data) : state.status === "error" ? "불러오지 못함" : "…");
   return (
     <Drill className="s-me" themeColor="#FFFFFF">
-      <main>
+      <main className="hub">
         <DrillBar backHref="/scenarios">
           <h1>
             <b>내 기록 · 목소리</b>
           </h1>
         </DrillBar>
-        <div className="cols">
-          <div>
-            <Section title="최근 훈련" heading={!noCalls} className="sec first p">
-              {reports.status === "error" ? (
-                <div className="fail">
-                  <StateLine state={reports} />
-                  <button type="button" className="txt" onClick={() => window.location.reload()}>
-                    새로고침
-                  </button>
-                </div>
-              ) : (
-                <StateLine state={reports} />
-              )}
-              {noCalls && (
-                <>
-                  <div className="state" style={{ paddingInline: 0, minHeight: 0 }}>
-                    <Door open color="#0B2A1C" />
-                    <h2>아직 받은 훈련 전화가 없습니다</h2>
-                    <p>한 번 받아 보면 누가 걸었는지, 어떻게 끝났는지가 여기에 남습니다.</p>
-                  </div>
-                  <Link className="go" href="/scenarios" style={{ marginBottom: 20 }}>
-                    훈련 시작하기
-                  </Link>
-                </>
-              )}
-              {reports.status === "ok" && !noCalls && (
-                <ul className="trips">
-                  {reports.data.recent.map((item) => (
-                    <Trip key={item.reportId} item={item} now={now} />
-                  ))}
-                </ul>
-              )}
-              <nav className="rows" aria-label="기록 더 보기">
-                <button type="button" className="row" onClick={() => router.push("/history")}>
-                  <span>지난 훈련 기록 모두 보기</span>
-                  {reports.status === "ok" && <b>{count(reports.data.total)}</b>}
-                </button>
-                <button type="button" className="row" onClick={() => router.push("/report/archive")}>
-                  <span>속았던 순간 모아보기</span>
-                </button>
-                <button type="button" className="row" onClick={() => router.push("/grade")}>
-                  <span>방어 등급</span>
-                </button>
-              </nav>
-            </Section>
-          </div>
-          <div className="side">
-            <Section title="저장한 목소리">
-              <StateLine state={voices} empty={voices.status === "ok" && voices.data.profiles.length === 0} />
-              {voices.status === "ok" && (
-                <VoiceProfileList
-                  profiles={voices.data.profiles}
-                  nowMs={voices.data.nowMs}
-                  onDelete={(profile) => void handleDelete(profile)}
-                  deletingId={deletingId}
-                  usage={challenges.status === "ok" ? challenges.data.usage : undefined}
-                />
-              )}
-              {deleteError && (
-                <p role="alert" className="bang">
-                  {deleteError}
-                </p>
-              )}
-              <p className="sub">
-                목소리는 지인에게 보내기에서 녹음해 저장합니다. 지우면 그 목소리로 만든 챌린지 링크도 함께 사라집니다.
-              </p>
-            </Section>
-            <Section title="내가 만든 챌린지">
-              <StateLine state={challenges} empty={challenges.status === "ok" && challenges.data.total === 0} />
-              {challenges.status === "ok" && challenges.data.total > 0 && (
-                <ul className="sent">
-                  {challenges.data.recent.map((item) => (
-                    <li key={item.challengeId}>
-                      <p>{item.statusLabel}</p>
-                      <small>
-                        {item.createdAt ? `${monthDay(item.createdAt, now)} ${timeOfDay(item.createdAt)}` : item.dateLabel} ·{" "}
-                        {item.messenger ? "문자" : "전화"} · ‘{item.displayName}’ 이름으로 보냄
-                      </small>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="rows">
-                <button type="button" className="row" onClick={() => router.push("/challenge/results")}>
-                  <span>챌린지 모두 보기</span>
-                  {challenges.status === "ok" && <b>{count(challenges.data.total)}</b>}
+        <div className="cols p">
+          <Section title="최근 훈련" heading={false} className="recent">
+            {!noCalls && (
+              <div className="hd">
+                <h2>최근 훈련</h2>
+                <button type="button" className="txt" onClick={() => router.push("/history")}>
+                  {reports.status === "ok" ? `${count(reports.data.total)} 모두 보기` : "모두 보기"}
                 </button>
               </div>
-            </Section>
+            )}
+            {reports.status === "error" ? (
+              <div className="fail">
+                <StateLine state={reports} />
+                <button type="button" className="txt" onClick={() => window.location.reload()}>
+                  새로고침
+                </button>
+              </div>
+            ) : (
+              <StateLine state={reports} />
+            )}
+            {noCalls && (
+              <div className="none">
+                <Door open color="#0B2A1C" />
+                <div>
+                  <h2>아직 받은 훈련 전화가 없습니다</h2>
+                  <p>한 번 받아 보면 누가 걸었는지, 어떻게 끝났는지가 여기에 남습니다.</p>
+                </div>
+                <Link className="go" href="/scenarios">
+                  훈련 시작하기
+                </Link>
+              </div>
+            )}
+            {reports.status === "ok" && !noCalls && (
+              <ul className="trips">
+                {reports.data.recent.map((item) => (
+                  <Trip key={item.reportId} item={item} now={now} />
+                ))}
+              </ul>
+            )}
+          </Section>
+          <div className="side">
+            <nav className="tiles" aria-label="기록 더 보기">
+              <button type="button" className="on" onClick={() => router.push("/grade")}>
+                방어 등급 <i>{say(grade, (name) => name ?? "아직 없음")}</i>
+              </button>
+              <button type="button" onClick={() => router.push("/report/archive")}>
+                속았던 순간 <i>모아보기</i>
+              </button>
+              <button type="button" onClick={() => go("voices")}>
+                저장한 목소리 <i>{say(voices, (data) => count(data.profiles.length))}</i>
+              </button>
+              <button type="button" onClick={() => router.push("/challenge/results")}>
+                보낸 챌린지 <i>{say(challenges, (data) => count(data.total))}</i>
+              </button>
+            </nav>
+            <SndToggle />
+            <button type="button" className="row" onClick={() => go("erase")}>
+              <span>기록 삭제 · 탈퇴</span>
+            </button>
           </div>
         </div>
-        <Section title="화면 소리">
-          <SndToggle />
-        </Section>
-        <Section title="기록 삭제 · 탈퇴" className="end p">
-          {wipePhase === "done-records" && (
-            <p role="status" className="done">
-              훈련 기록을 모두 삭제했습니다.
-            </p>
-          )}
-          <p>훈련 기록(대화 · 리포트 · 녹음)과 저장한 목소리, 내가 만든 챌린지를 지웁니다. 삭제하면 되돌릴 수 없습니다.</p>
-          <div ref={wipeRowsRef} tabIndex={-1}>
-            <button type="button" className="txt" onClick={() => openWipe("records")}>
-              훈련 기록 모두 삭제
-            </button>
-            <button type="button" className="txt" onClick={() => openWipe("account")}>
-              계정 삭제(탈퇴)
-            </button>
-          </div>
-        </Section>
       </main>
     </Drill>
   );
