@@ -1,5 +1,5 @@
 // 2026-11-26 사용자 결정 — UX-002 녹음은 최대 1분 · 1분 안에서 상황을 최대한 다양하게 담은 대본.
-// 판정표(대본 줄 cue): 평서 · 질문 · 다급 · 걱정 · 기쁨 · 부탁 · 놀람 · 화남 · 숫자 · 짧은 대답 · 차분한 다짐.
+// 2026-12-29 — VoxCPM2 참조용 평소 말투 9줄(연기 지시 없음).
 // 화면은 이 러너에서 렌더할 수 없어 소스를 읽어 대본 줄을 뽑는다(voiceSelectOptions.test.ts와 같은 방식).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ const RECORDER = fs.readFileSync(path.join(REPO_ROOT, "src/lib/recording/useVoic
 const constOf = (name: string) => Number(RECORDER.match(new RegExp(`export const ${name} = (\\d+);`))?.[1]);
 const MAX_RECORDING_SECONDS = constOf("MAX_RECORDING_SECONDS");
 const MIN_RECORDING_SECONDS = constOf("MIN_RECORDING_SECONDS");
-const LINES = [...PAGE.matchAll(/\{ cue: "([^"]+)", text: "([^"]+)" \}/g)].map((m) => ({ cue: m[1], text: m[2] }));
+const LINES = [...PAGE.matchAll(/\{ text: "([^"]+)" \}/g)].map((m) => ({ text: m[1] }));
 const syllables = (s: string) => s.replace(/[^가-힣0-9]/g, "").length;
 
 test("[UX-002 1분] 녹음 상한 60초 · 최소 길이는 상한보다 짧다", () => {
@@ -23,13 +23,9 @@ test("[UX-002 1분] 녹음 상한 60초 · 최소 길이는 상한보다 짧다"
   assert.ok(MIN_RECORDING_SECONDS < MAX_RECORDING_SECONDS);
 });
 
-test("[UX-002 1분] 대본 = 말투가 다른 11줄 · 질문 · 감탄 · 숫자가 모두 있다", () => {
-  assert.equal(LINES.length, 11);
-  assert.equal(new Set(LINES.map((l) => l.cue)).size, 11, "말투 안내(cue)가 줄마다 다르다");
-  const all = LINES.map((l) => l.text).join(" ");
-  assert.ok((all.match(/\?/g) ?? []).length >= 3, "끝 올림 질문문이 있다");
-  assert.ok((all.match(/!/g) ?? []).length >= 3, "감탄 · 다급한 문장이 있다");
-  assert.match(all, /공일공/, "숫자 낭독 줄이 있다");
+test("[UX-002 1분] 대본 = 평소 말투 9줄 · 질문이 섞여 있다", () => {
+  assert.equal(LINES.length, 9);
+  assert.ok((LINES.map((l) => l.text).join(" ").match(/\?/g) ?? []).length >= 3, "끝 올림 질문문이 있다");
 });
 
 test("[UX-002 1분] 느리게 읽어도 1분 안 — 초당 4음절 + 줄 사이 0.6초", () => {

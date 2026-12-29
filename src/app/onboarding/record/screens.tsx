@@ -12,7 +12,7 @@ import { createSheet, type Sheet } from "./sheet";
 import { TONE } from "./tone";
 import { DT, flow, minute, shown, wavPeaks, type Peak } from "./wave";
 
-export type ScriptLine = { cue: string; text: string };
+export type ScriptLine = { text: string };
 /** 이번 녹음의 파형과 문장을 넘긴 시각(초) — 화면에만 쓰고 저장 · 전송하지 않는다. */
 export type Take = { peaks: Peak[]; turns: number[] };
 
@@ -53,8 +53,7 @@ export function Script({ lines, live = false, ref }: { lines: readonly ScriptLin
   return (
     <ol className="sheet" ref={listRef} aria-label={`1분 대본, 모두 ${lines.length}문장`}>
       {lines.map((line, i) => (
-        <li key={line.cue}>
-          <span className="cue">({line.cue})</span>
+        <li key={line.text}>
           <span className="t">
             {TONE[i].map(([size, words, weight = 800]) => (
               <span key={words} style={{ "--z": grow(size), "--w": weight } as CSSProperties}>

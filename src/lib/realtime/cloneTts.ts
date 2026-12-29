@@ -37,7 +37,9 @@ export function takeTtsChunk(buffer: string, final: boolean, first = false): { c
   let cut = -1;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (end.test(ch)) {
+    // 숫자 속 쉼표 · 소수점(324,000 · 3.5)은 자르는 곳이 아니다 — 뒤가 아직 안 왔으면 기다린다
+    const inNumber = (ch === "," || ch === ".") && /\d/.test(text[i - 1] ?? "") && (i + 1 < text.length ? /\d/.test(text[i + 1]) : !final);
+    if (end.test(ch) && !inNumber) {
       // 마침표 여럿(…, ?!)은 한 덩어리로
       while (i + 1 < text.length && end.test(text[i + 1])) i++;
       cut = i + 1;
