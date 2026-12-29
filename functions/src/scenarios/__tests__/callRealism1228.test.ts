@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SC_K7P2_INSTITUTION_CALLS } from "../characters/sc-k7p2.institution.native";
+import { SC_K7P2_PROSECUTION_CALLS } from "../characters/sc-k7p2.prosecution.native";
 import { SC_X3K7_BOT } from "../characters/sc-x3k7.bot";
 import { bankSecurityVerifyScamPrompt } from "../bankSecurityVerifyScam.prompt";
 import { findFlowVariant } from "../flowVariants";
@@ -33,4 +34,8 @@ test("[9 · 10] 사람 이름 같지 않은 이름을 확인됐다고 받지 않
     assert.ok(/사람 이름 같지 않/.test(text) && /한 번만 다시 묻는다/.test(text));
   }
   assert.ok(bankSecurityVerifyScamPrompt.personaPrompt.includes("이상하다고 평가하지 않는다"));
+  // 실통화 c2 — 성함을 묻는 단계 바로 그 줄에 있어야 듣는다(금지 목록에만 두니 "펩시"를 확인됐다고 했다).
+  for (const [id, c] of Object.entries({ ...SC_K7P2_INSTITUTION_CALLS, ...SC_K7P2_PROSECUTION_CALLS })) {
+    for (const line of c.instruction.split("\n").filter((l) => /성함과 생년월일을 (묻는다|확인한다)/.test(l))) assert.ok(line.includes("사람 이름 같지 않으면"), id);
+  }
 });
