@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import {
-  callerLabelForDisplay,
   enqueueInstruction,
   instructionBusyBlocks,
   shouldDrainInstructionQueue,
@@ -90,23 +89,12 @@ test("[H1 · T-4 가드 유지] 넘김 지시가 아닌 항목은 종전대로 �
   assert.equal(instructionBusyBlocks({ busy: true, next: undefined }), true);
 });
 
-test("[H1 라벨] 넘김 지시가 Live에 나가기 전에는 원래 발신자 라벨을 유지한다", () => {
-  const base = { reconnectedCallerLabel: "보안확인창구", scenarioCallerLabel: "02-000-0000" };
-  assert.equal(callerLabelForDisplay({ ...base, speakerSwitchPending: true }), "02-000-0000");
-  assert.equal(callerLabelForDisplay({ ...base, speakerSwitchPending: false }), "보안확인창구");
-  // 새로고침 뒤(대기 표시 없음) — 문서 값 그대로(T83 단일 렌더 소스).
-  assert.equal(
-    callerLabelForDisplay({ reconnectedCallerLabel: undefined, scenarioCallerLabel: undefined, speakerSwitchPending: false }),
-    "발신번호 표시제한",
-  );
-});
-
-test("[H1 배선] page.tsx는 큐 맨 앞 항목으로 바쁨 · 게이트를 판정하고, 넘김 지시 전송 시점에 라벨을 바꾼다", () => {
+test("[H1 배선] page.tsx는 큐 맨 앞 항목으로 바쁨 · 게이트를 판정하고, 넘김 지시 전송 시점을 화면에 알린다", () => {
   const page = readFileSync(path.resolve(import.meta.dirname, "../../app/session/play/page.tsx"), "utf8");
   assert.match(page, /instructionBusyBlocks\(\{ busy: instructionBusyRef\.current, next: head \}\)/);
   assert.match(page, /nextIsSpeakerSwitch: head\?\.speakerSwitch === true/);
   assert.doesNotMatch(page, /if \(instructionBusyRef\.current\) return;/, "무조건 바쁨 차단이 남아 있으면 넘김 지시가 묶인다");
-  assert.match(page, /setSpeakerSwitchPending\(true\);\s*\r?\n\s*enqueueTurnInstruction\(result\.reconnectInstruction/);
+  assert.match(page, /setHandoff\("queued"\);\s*\r?\n\s*enqueueTurnInstruction\(result\.reconnectInstruction/);
   assert.match(page, /onRelayGreetingSent=\{handleRelayGreetingSent\}/);
   const voice = readFileSync(path.resolve(import.meta.dirname, "../realtime/GeminiVoiceSession.tsx"), "utf8");
   assert.match(voice, /if \(turn\.kind === "relayGreeting"\) handlersRef\.current\.onRelayGreetingSent\?\.\(\);/);

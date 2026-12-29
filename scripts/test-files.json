@@ -160,6 +160,7 @@
   "src/lib/realtime/outputElementSink.test.ts",
   "src/lib/phone/oneUi9Call.test.ts",
   "src/lib/phone/callExtras.test.ts",
+  "src/lib/phone/callerName.test.ts",
   "src/lib/phone/ios26Call.test.ts",
   "src/lib/phone/iosEndOverlay.test.ts",
   "src/lib/realtime/micConnectParallel.test.ts",

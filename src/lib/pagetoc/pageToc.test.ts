@@ -91,7 +91,6 @@ test("[D-140/G-TOC7] 훈련 화면(통화 · 채팅 · 메신저 · 문자 · �
     "src/app/session/chat/page.tsx",
     "src/components/MessengerChatRoom.tsx",
     "src/components/InCallSmsOverlay.tsx",
-    "src/components/VerifyCallOverlay.tsx",
     "src/components/MessengerFakeLanding.tsx",
   ];
   for (const file of training) assert.ok(!fs.readFileSync(file, "utf8").includes("PageToc"), file);

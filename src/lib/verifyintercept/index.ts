@@ -1,6 +1,5 @@
 export {
   announceTurnsOnInstructionDispatch,
-  callerLabelForDisplay,
   deferredAnnouncePendingOnDispatch,
   enqueueInstruction,
   IDLE_LIVE_TURN_PHASE,

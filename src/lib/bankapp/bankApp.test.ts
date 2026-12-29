@@ -172,14 +172,13 @@ test("[BA-1 A5] 실존 은행명 — 화면 · 문구에는 이름 글자 0(표 
 test("[BA-1 A6] 통화 유지 — 형제 노드 · 라우팅 0 · 동시 열림 0 · 종료 래치에서 닫힘", () => {
   const smsAt = page.indexOf("{smsOverlayOpen && (");
   const bankAt = page.indexOf("{bankAppEnabled && bankAppOpen && bankTransfer && (");
-  const verifyAt = page.indexOf("{verifyOverlayOpen && verifyOffer && (");
-  assert.ok(smsAt > 0 && bankAt > smsAt && verifyAt > bankAt, "문자함 · 은행 앱 · 확인 시트가 같은 자리에 차례로 있다");
+  assert.ok(smsAt > 0 && bankAt > smsAt, "문자함 · 은행 앱이 같은 자리에 차례로 있다");
   const open = between(page, "const handleOpenBankApp = (", "};");
-  assert.ok(open.includes("setSmsOverlayOpen(false)") && open.includes("setVerifyOverlayOpen(false)") && open.includes("setBankAppOpen(true)"));
+  assert.ok(open.includes("setSmsOverlayOpen(false)") && open.includes("setBankAppOpen(true)"));
   assert.ok(open.includes("isEndLatched(callEndingRef.current)"), "종료 래치 뒤에는 열지 않는다");
   assert.ok(!open.includes("router."), "송금 화면 열기는 라우팅하지 않는다");
   assert.ok(!overlayCode.includes("useRouter") && !overlayCode.includes("router."), "오버레이는 라우팅하지 않는다");
-  // 문자함 · 확인 시트를 열면 은행 앱이 닫힌다 · 종료 래치(E2 · 끊기 승인)에서도 닫힌다.
+  // 문자함을 열면 은행 앱이 닫힌다 · 종료 래치(E2 · 끊기 승인)에서도 닫힌다.
   assert.ok(page.split("setBankAppOpen(false);").length - 1 >= 4);
   assert.ok(page.includes("inert={chatOpen || smsOverlayOpen || bankAppOpen || legScreenCoversCallShell(legScreen.kind) ? true : undefined}"));
   // 통화 띠(탭 = 통화 복귀)가 오버레이에 있다(통화 중일 때만 — 메신저는 부재).

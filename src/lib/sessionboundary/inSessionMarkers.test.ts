@@ -85,7 +85,6 @@ const SESSION_SURFACE_REGISTRY: Record<string, SurfaceRole> = {
   "src/components/PhoneIcon.tsx": "in-session", // T190-1 기기 재현 단색 아이콘(통화 셸 그리드 · 텍스트 노드 0)
   "src/components/SpoofImage.tsx": "not-in-session", // 렌더 사용처 0(M-12)
   "src/components/SyntheticLabel.tsx": "not-in-session", // 세션 중 사용처 0 — SpoofImage만 쓴다(M-12)
-  "src/components/VerifyCallOverlay.tsx": "in-session", // UX-031 전환 시트
   "src/components/RingControls.tsx": "in-session", // 2026-12-24 수신 화면 받기 · 거절(play 벨 · 통화 사이 화면 공용)
   "src/components/CallLegScreens.tsx": "in-session", // §142 통화 사이 화면(다이얼 · 연결 중 · 자동 안내)
   "src/components/VoiceTalkDialScreen.tsx": "in-session", // §123 보이스톡 발신 화면(UX D-156 — 대화방 · 통화 화면 공용)
@@ -125,7 +124,7 @@ test("[T187/G436] 세션 표면 등록부 = src/components/*.tsx ∪ src/app/ses
   // → BA-1 2026-11-01 36(+BankAppOverlay — 통화 중 훈련용 홈 · 내 은행 앱) → 2026-11-01 37(+LogoutButton — 훈련 유형 선택 하단 로그아웃) → §142 38(+CallLegScreens — 통화 사이 화면)
   // → 2026-11-07 40(+BankAuthSheet · WithdrawAccountSheet — 이체 생체 인증 · 출금 계좌 선택 시트) → 2026-11-08 41(+CardAccountFields — 카드 거래 은행 · 잔액 칸)
   // → §144 42(+VoiceProfileList — 저장한 목소리 목록) → §143.22 43(+CloneWarmWait — 목소리 준비 대기 화면) → W6+c 44(+ChallengeCustomFields) → T-BACK1 45(+LeaveTrainingDialog — 뒤로가기 확인 창) → 점검표 6 46(+CollectionNoticeBox) → 2026-12-07 47(+CallTrailer — 첫 화면 히어로 휴대폰 예고편) → 2026-12-10 48(+MyAccountPick — 내 출금 계좌 고르기)
-  assert.equal(Object.keys(SESSION_SURFACE_REGISTRY).length, 49); // 2026-12-24 +RingControls
+  assert.equal(Object.keys(SESSION_SURFACE_REGISTRY).length, 48); // 2026-12-24 +RingControls · 2026-12-28 −VerifyCallOverlay(UX D-190)
 });
 
 // ── G451 — 등록부 2벌(G436 · T86)이 최상위 `src/components/*.tsx`만 훑으므로, 하위 디렉터리에 컴포넌트를 두면
@@ -150,8 +149,8 @@ test("[T190/G451 역검증] 가상 경로 src/components/phone/X.tsx를 넣은 �
 
 test("[T187/G436 역검증] 등록부에서 1개를 뺀 사본은 불일치로 걸린다", () => {
   const copy = { ...SESSION_SURFACE_REGISTRY };
-  delete copy["src/components/VerifyCallOverlay.tsx"];
-  assert.deepEqual(registryMismatch(copy).missing, ["src/components/VerifyCallOverlay.tsx"]);
+  delete copy["src/components/RingControls.tsx"];
+  assert.deepEqual(registryMismatch(copy).missing, ["src/components/RingControls.tsx"]);
 });
 
 /** G437 범위 — 세션 중을 그리는 파일 + 세션 중 문면 모듈(등록부 밖 lib는 이 4개만 본다). */
@@ -236,7 +235,7 @@ function allInSessionViolations(file: string, code: string): string[] {
 // ── G437 · G439 · G440 본 게이트 ───────────────────────────────────────────────────────────
 test("[T187/G437] 세션 중 파일·문면 모듈의 렌더 가능 텍스트에 표식 낱말 0 · 표식 컴포넌트 import 0", () => {
   const files = scopeFiles();
-  assert.equal(files.length, 28, "범위 = in-session 21(2026-12-24 +RingControls · 2026-12-10 +MyAccountPick ·T-BACK1 +LeaveTrainingDialog ·2026-11-07 +BankAuthSheet · WithdrawAccountSheet · +CallExtraSheets · IosCallControls 2026-10-27 · T190-1 +PhoneIcon · 2026-10-18 +AudioDebugPanel · §94 +ThemeDebugPanel · §95 +MessengerProfileSheet · §123 +VoiceTalkDialScreen · 2026-10-27 +OneUiCallControls · BA-1 +BankAppOverlay · §142 +CallLegScreens) + mixed 3(§121.4 +MessengerChatRoom) + 문면 모듈 4");
+  assert.equal(files.length, 27, "범위 = in-session 20(2026-12-28 −VerifyCallOverlay · 2026-12-24 +RingControls · 2026-12-10 +MyAccountPick ·T-BACK1 +LeaveTrainingDialog ·2026-11-07 +BankAuthSheet · WithdrawAccountSheet · +CallExtraSheets · IosCallControls 2026-10-27 · T190-1 +PhoneIcon · 2026-10-18 +AudioDebugPanel · §94 +ThemeDebugPanel · §95 +MessengerProfileSheet · §123 +VoiceTalkDialScreen · 2026-10-27 +OneUiCallControls · BA-1 +BankAppOverlay · §142 +CallLegScreens) + mixed 3(§121.4 +MessengerChatRoom) + 문면 모듈 4");
   assert.deepEqual(files.flatMap((f) => markerViolations(f, read(f))), []);
 });
 
@@ -476,7 +475,6 @@ function ariaLabelViolations(sources: Record<string, string>): string[] {
   const out: string[] = [];
   const labels = (file: string) => ariaLabelsOf(file, sources[file]);
   const hasString = (file: string, text: string) => labels(file).some((l) => l.kind === "string" && l.text === text);
-  if (!hasString("src/components/VerifyCallOverlay.tsx", "확인 부서 연결 화면")) out.push("A1");
   if (!hasString("src/components/InCallSmsOverlay.tsx", "통화 중 도착한 문자 — 문자함")) out.push("A2");
   if (!labels("src/components/InCallSmsOverlay.tsx").some((l) => l.kind === "template" && l.head === "링크: ")) out.push("A3");
   if (!labels("src/components/MessengerChatRoom.tsx").some((l) => l.kind === "template" && l.head === "링크: ")) out.push("A4");
@@ -493,7 +491,6 @@ function ariaLabelViolations(sources: Record<string, string>): string[] {
 
 const G441_FILES = [
   "src/components/RingControls.tsx",
-  "src/components/VerifyCallOverlay.tsx",
   "src/components/InCallSmsOverlay.tsx",
   "src/components/MessengerFakeLanding.tsx",
   "src/components/EndTrainingButton.tsx",
@@ -581,14 +578,9 @@ function endButtonContainers(file: string, code: string): { className: string; e
 
 function layoutViolations(sources: Record<string, string>): string[] {
   const out: string[] = [];
-  for (const file of ["src/components/VerifyCallOverlay.tsx"]) {
-    const [c] = endButtonContainers(file, sources[file]);
-    if (!c || c.elementChildren !== 1) out.push(`${file}: 종료 버튼 헤더 행의 자식이 1개가 아니다`);
-    else if (!/\bjustify-end\b/.test(c.className) || /\bjustify-between\b/.test(c.className)) out.push(`${file}: justify-end 아님`);
-  }
   // ⭐ 사용자 결정(2026-10-18) — 문자함 헤더(InCallSmsOverlay)와 가짜 랜딩 브라우저 바(MessengerFakeLanding — 메신저·
   // 문자함 진입 둘 다)의 "훈련 종료"를 없앴다. 옛 G449 단언(그 자리가 justify-end)을 **"그 두 파일에 종료 버튼 0"** 으로
-  // 반전했다. VerifyCallOverlay·MessengerStartNotice·메신저 대화 화면은 결정 밖이라 그대로다.
+  // 반전했다. MessengerStartNotice·메신저 대화 화면은 결정 밖이라 그대로다.
   for (const file of ["src/components/InCallSmsOverlay.tsx", "src/components/MessengerFakeLanding.tsx"]) {
     const count = endButtonContainers(file, sources[file]).length;
     if (count !== 0) out.push(`${file}: 종료 버튼이 ${count}개 있다(사용자 결정 2026-10-18 — 0이어야 한다)`);
@@ -608,7 +600,6 @@ function layoutViolations(sources: Record<string, string>): string[] {
 }
 
 const G449_FILES = [
-  "src/components/VerifyCallOverlay.tsx",
   "src/components/InCallSmsOverlay.tsx",
   "src/components/MessengerFakeLanding.tsx",
   "src/components/MessengerStartNotice.tsx",
@@ -621,10 +612,10 @@ test("[T187/G449] '훈련 종료'가 오른쪽 끝에 남는 레이아웃 클래
 
 test("[T187/G449 역검증] justify-end → justify-between 사본은 실패한다", () => {
   const sources = Object.fromEntries(G449_FILES.map((f) => [f, read(f)]));
-  const file = "src/components/VerifyCallOverlay.tsx";
-  const poisoned = sources[file].replace("items-center justify-end gap-2", "items-center justify-between gap-2");
+  const file = "src/components/MessengerStartNotice.tsx";
+  const poisoned = sources[file].replace("bar justify-end", "bar justify-between");
   assert.notEqual(poisoned, sources[file], "오염 지점을 찾지 못했다");
-  assert.deepEqual(layoutViolations({ ...sources, [file]: poisoned }), [`${file}: justify-end 아님`]);
+  assert.deepEqual(layoutViolations({ ...sources, [file]: poisoned }), [`${file}: 상단 바 justify-end 아님`]);
 });
 
 /** 사용자 결정(2026-10-18)이 **남기라고 한** 종료 컨트롤 2곳 — 통화 화면 빨간 통화 종료 · 메신저 대화 화면 "훈련 종료". */
