@@ -1459,6 +1459,9 @@ export default function GeminiVoiceSession({
       return issued;
     };
     let deskSwitching = false;
+    // 넘기는 사이 참가자가 말하면 그 말끝이 새 세션에 들어가 창구 첫마디를 밀어낸다(실통화 a4) — 첫 소리가 날 때까지 마이크를 막는다(상한 5초 · 판단값).
+    let deskGreetingDueBy = 0;
+    const deskMicHeld = () => deskSwitching || performance.now() < deskGreetingDueBy;
     const turnsAfterDesk: ClientTurn[] = [];
     let handedOverTurns = 0;
     let screenDoneText: string | undefined; // 마지막으로 마친 화면 알림 — 앞 담당자 세션에만 들어가 있어 창구 세션에 다시 준다(실통화 a3: 끝난 설치를 창구가 또 시켰다)
@@ -1476,6 +1479,7 @@ export default function GeminiVoiceSession({
           .finally(() => {
             deskSwitching = false;
             if (!cancelled) sendClientTurn(turn);
+            deskGreetingDueBy = performance.now() + 5000;
             for (const held of turnsAfterDesk.splice(0)) if (!cancelled) dispatchClientTurn({ type: "request", turn: held, nowMs: performance.now() });
           });
         return;
@@ -1886,6 +1890,7 @@ export default function GeminiVoiceSession({
     let turnInProgress = false;
     const markSpeaking = () => {
       agentSpeaking = true;
+      deskGreetingDueBy = 0;
       agentSpeakingRef.current = true;
       handlersRef.current.onSpeakingChange(true);
     };
@@ -3248,7 +3253,7 @@ export default function GeminiVoiceSession({
           // AI가 말하는 동안엔(agentSpeaking) 스피커 반향이 마이크로 섞여 들어올 수 있어(에코
           // 캔슬이 100%는 아님, 위 반이중 주석 참고) 사용자 파형을 억제한다 — onaudioprocess의
           // 반이중 판단과 동일한 근거. 음소거 중에도 억제한다.
-          const suppressed = agentSpeaking || mutedRef.current || deskSwitching;
+          const suppressed = agentSpeaking || mutedRef.current || deskMicHeld();
           const nextState = nextUserSpeechDebounceState(userSpeechDebounceState, {
             rms,
             threshold: USER_SPEECH_AMPLITUDE_THRESHOLD,
@@ -3295,7 +3300,7 @@ export default function GeminiVoiceSession({
         processor.onaudioprocess = (event) => {
           if (cancelled || !session) return;
           // §105 — 보내지 않은 이유를 센다(진단 패널 `mic.*` · `[live-mic]`).
-          if (mutedRef.current || deskSwitching) {
+          if (mutedRef.current || deskMicHeld()) {
             noteMicFrame("mute");
             return;
           }

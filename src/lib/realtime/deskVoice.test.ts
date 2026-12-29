@@ -31,6 +31,9 @@ test("[배선] 창구 첫마디 앞에서 한 번만 목소리를 바꾸고, 실
   const send = src.slice(src.indexOf("const sendClientTurn = (turn: ClientTurn) => {"), src.indexOf("const dispatchClientTurn = "));
   assert.ok(send.indexOf('turn.kind === "relayGreeting" && switchToDeskVoice') < send.indexOf("sendClientContent"));
   assert.ok(send.includes("switchToDeskVoice = null;") && /\.finally\(\(\) => \{\s*deskSwitching = false;\s*if \(!cancelled\) sendClientTurn\(turn\);/.test(send));
+  // 실통화 a4 — 첫 소리가 나기 전에는 마이크를 열지 않는다(참가자 말이 첫마디를 밀어냈다) · 첫 소리에서 푼다.
+  assert.ok(src.includes("performance.now() < deskGreetingDueBy") && src.includes("agentSpeaking = true;\n      deskGreetingDueBy = 0;"));
+  assert.ok(src.includes("if (mutedRef.current || deskMicHeld()) {\n            noteMicFrame"));
   assert.equal(src.match(/switchToDeskVoice = (?:async )?\(\) =>/g)?.length, 2, "합성 목소리 · 자체 음성 두 길");
 });
 
