@@ -25,6 +25,8 @@ import {
   SMS_CLAIM_UNDECLARED,
   buildSmsNudgeInstruction,
   correctModelSmsPurpose,
+  installAlreadyDone,
+  SMS_ALREADY_INSTALLED_INSTRUCTION,
   isSmsPurpose,
   otpPendingModelToolDecline,
   planSmsBackstop,
@@ -428,10 +430,14 @@ export const deliverInCallSms = onCall<
   let alreadyDeliveredInstruction: string | undefined;
   if (trigger !== "backstop") {
     // 판정표 F(A1) — 실시간 모델 도구는 명시 하한(`explicitNotBeforeUserTurns`)으로 판정한다.
-    const corrected = correctModelSmsPurpose({ purpose, declared, delivered: await readDeliveredSms(sessionRef), userTurns, explicitFloor: true });
+    const delivered = await readDeliveredSms(sessionRef);
+    const corrected = correctModelSmsPurpose({ purpose, declared, delivered, userTurns, explicitFloor: true });
     purpose = corrected.purpose;
     purposeCorrectedFrom = corrected.correctedFrom;
     alreadyDeliveredInstruction = corrected.alreadyDeliveredInstruction;
+    if (alreadyDeliveredInstruction !== undefined && installAlreadyDone({ purpose, declared, delivered, screens: await readMockScreenRecords(sessionRef) })) {
+      alreadyDeliveredInstruction = SMS_ALREADY_INSTALLED_INSTRUCTION;
+    }
     // ⭐ 2026-12-06 판정표 OP2(`smsGate.ts`) — 인증번호 판정 전 모델 도구 문자 = 거절(발송 0 · 기록 0). 이미 도착한 문자를 다시 부르면 그 문자를 가리키는 종전 지시가 먼저(P1 M2).
     const otpDecline = alreadyDeliveredInstruction === undefined ? otpPendingModelToolDecline(request.data?.otpPending, trigger) : undefined;
     if (otpDecline !== undefined) {
