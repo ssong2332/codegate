@@ -266,13 +266,15 @@ export type DeviceTheme = "dark" | "light";
  * "Liquid Glass" — iOS 26 발표 보도). 색 · 크기는 **추정**(실기 스포이트 없음). 종전 iOS형 값(바탕 #1C1C1E · 눌림 흰 원)은 유지하고
  * 위에서 아래로 어두워지는 바탕 · 유리 버튼 · 시트만 더했다. 보이스톡 통화는 종전 그대로(`CALL_TOKENS.ios`).
  */
-const IOS_26_TOP = "#34343A";
+// 2026-12-28(UX D-190) — iOS 27 실제 통화 화면(Vodafone 영국 기기 안내 · iPhone 15)은 위아래 차이가 작은 평평한 바탕이다(종전은 아래가 거의 검정).
+// 그림은 저장된 연락처라 갈색이다 — 저장 안 된 번호의 색은 확인하지 못해 회색을 유지한다(추정).
+const IOS_26_TOP = "#4A4A50";
 const IOS_26_CALL: CallSkinTokens = {
   ...CALL_TOKENS.ios,
   controls: "ios26",
   // iOS 시스템 빨강(공개 색 값 #FF3B30) — 종전 공통 #C6392F보다 밝다. 흰 아이콘 비텍스트 3:1 이상(G456).
   end: "#FF3B30",
-  shellGradient: `linear-gradient(180deg, ${IOS_26_TOP} 0%, #1C1C1E 55%, #121214 100%)`,
+  shellGradient: `linear-gradient(180deg, ${IOS_26_TOP} 0%, #3A3A3F 55%, #323236 100%)`,
   sheetBg: "rgba(44,44,48,0.88)",
 };
 

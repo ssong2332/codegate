@@ -51,14 +51,14 @@ export default function IosCallControls(props: Props) {
     color: pressed ? tokens.gridIconPressed : tokens.gridIcon,
   });
   const label = (text: string, dim = false) => (
-    <span className={`whitespace-nowrap text-[13px] ${dim ? "opacity-40" : ""}`} style={{ color: tokens.textPrimary }}>
+    <span className={`whitespace-nowrap text-[14px] ${dim ? "opacity-40" : ""}`} style={{ color: tokens.textPrimary }}>
       {text}
     </span>
   );
   const speakerOn = !props.speaker.disabled && props.speaker.on;
 
   return (
-    <div className="relative mx-auto w-full max-w-[320px]">
+    <div className="relative mx-auto w-full max-w-[332px]">
       {/* 시트가 열리면 종료 줄이 제자리(아래)로 내려가 이 묶음이 122px(102 + 20) 올라간다 — 흐려지는 동안 보이던 자리에 붙잡아 둔다. */}
       <div className={`call-enter grid grid-cols-[repeat(3,76px)] justify-between gap-y-5 px-3 transition-[opacity,visibility] duration-200 ${panel ? "invisible translate-y-[122px] opacity-0" : ""}`}>
         {/* ⭐ T190-3(UX D-98 · D-103) — 음량 전환 · 비활성 경로 무반응 · §105(UX D-146) 켜짐을 글자로도. */}

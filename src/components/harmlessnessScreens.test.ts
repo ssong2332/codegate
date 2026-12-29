@@ -106,7 +106,6 @@ const CLIENT_SCREEN_INVENTORY: Record<string, boolean> = {
   "BankAuthSheet.tsx": true, // 2026-11-07 이체 생체 인증 시트(두 이체 화면 공용) — 사기 상황의 이체 인증을 그린다
   "MyAccountPick.tsx": true, // 2026-12-10 판정표 PK — 내 출금 계좌 값 출처가 없을 때 은행 · 잔액을 직접 고르는 단계(금 · 출금 예약 · 상품권 · 이체 · 대출 입금 화면 앞)
   "WithdrawAccountSheet.tsx": true, // 2026-11-07 이체 출금 계좌 선택 시트(두 이체 화면 공용) — 사기 상황의 이체 화면을 그린다
-  "VerifyCallOverlay.tsx": true, // 확인 전화 오버레이(UX-031, T83)
   "SpoofImage.tsx": true, // 발신번호 위조 카드(T12)
   "CallTrailer.tsx": true, // 2026-12-07 첫 화면 히어로 휴대폰 예고편(시안 A) — 사기범 대사 2줄 · 발신 번호를 그린다
   // 사기 표면이 아닌 공용 컨트롤·표식 — 문구 스캔 대상이 아니다(그래도 등록은 강제한다).

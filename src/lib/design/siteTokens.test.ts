@@ -58,7 +58,6 @@ const TRAINING_SURFACE = [
   "src/components/MessengerChatRoom.tsx",
   "src/components/InCallSmsOverlay.tsx",
   "src/components/MessengerFakeLanding.tsx",
-  "src/components/VerifyCallOverlay.tsx",
   "src/components/CallWaveform.tsx",
   "src/components/PhoneIcon.tsx",
 ];

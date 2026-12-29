@@ -179,7 +179,7 @@ export default function RingControls({
         </div>
         <div
           className="relative flex h-[84px] w-full max-w-[340px] items-center rounded-full p-1 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.10)]"
-          style={{ backgroundColor: tokens.chipBg }}
+          style={{ backgroundColor: "rgba(0,0,0,0.55)" }}
         >
           <span
             aria-hidden="true"

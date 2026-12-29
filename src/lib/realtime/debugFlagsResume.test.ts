@@ -78,11 +78,11 @@ test("[§134 이어서] 배선 — 복원 분기에서만 판정 · 누르기 �
   const restore = page.indexOf("setResumeTapNeeded(\n            needsResumeTap({\n              restored: true,", fallbackAt);
   assert.ok(fallbackAt > 0 && restore > fallbackAt, "새로고침 복원 분기 안에서 판정한다");
   assert.equal(page.split("setResumeTapNeeded(").length - 1, 2, "판정 1곳 + 버튼 해제 1곳뿐");
-  const effect = page.indexOf('if (callMode !== "fallback" || phase !== "live" || verifyOverlayOpen) return;');
+  const effect = page.indexOf('if (callMode !== "fallback" || phase !== "live" || verifyDialing) return;');
   const gate = page.indexOf("if (resumeTapNeeded) return;", effect);
   const start = page.indexOf("const timer = setTimeout(() => speech.start(), 400);", effect);
   assert.ok(effect > 0 && gate > effect && gate < start, "자동 청취 effect가 speech.start 전에 막는다");
-  assert.ok(page.includes("verifyOverlayOpen, endLatched, resumeTapNeeded]);"));
+  assert.ok(page.includes("verifyDialing, endLatched, resumeTapNeeded]);"));
   assert.ok(page.includes("onClick={handleResumeTap}"));
   // §136 S2 — 탭은 막힌 글 대화 재생이 아니라 실시간 다시 열기를 부른다(`refreshResume136.test.ts`).
   assert.ok(/const handleResumeTap = \(\) => \{\n\s+setResumeTapNeeded\(false\);\n\s+resumeRestoredCall\(\);/.test(page));

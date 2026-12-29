@@ -146,12 +146,12 @@ import PhoneIcon from "@/components/PhoneIcon";
 import OneUiCallControls from "@/components/OneUiCallControls";
 import IosCallControls from "@/components/IosCallControls";
 import RingControls from "@/components/RingControls";
+import { callerNameFontSize } from "@/lib/phone/callerName";
 import { oneUi9CallerSubtitle } from "@/lib/phone/oneUi9Call";
 import { CALL_EXTRA_COPY, CALL_EXTRA_TOAST_MS, captionLine, latestScammerLineFrom, legConnectClearsCaption, recordingElapsedSec, type CallExtraPanel } from "@/lib/phone/callExtras";
 import EndTrainingButton from "@/components/EndTrainingButton";
 import {
   announceTurnsOnInstructionDispatch,
-  callerLabelForDisplay,
   deferredAnnouncePendingOnDispatch,
   enqueueInstruction,
   IDLE_LIVE_TURN_PHASE,
@@ -248,7 +248,6 @@ import { disburseLoan, knownRealBankMentionsIn, loadCardAccount, loanDisbursedAm
 import { custodySplit, REMAINING_SAFE_TRANSFER_LANDING_ID, withPendingUserTurn, type CustodySplit } from "@/lib/bankapp/custodyRemaining";
 import { LOAN_DISBURSED_SMS_ID, LOAN_SAFE_TRANSFER_LANDING_ID } from "@/lib/bankapp/loanFlow";
 import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
-import VerifyCallOverlay from "@/components/VerifyCallOverlay";
 import { LoadingStatus } from "@/components/ui";
 import { TRAINING_INPUT_NO_SUGGEST } from "@/lib/messenger/keyboardViewport";
 import { clearVoiceTalkDial, peekVoiceTalkDial, RINGBACK_TONE, VOICE_TALK_CONNECT_MS } from "@/lib/messenger/voiceTalkDial";
@@ -342,9 +341,8 @@ type ChatMessage = {
 // 0.6~1.2초 범위의 **설계 추정값**(실제 착신까지의 짧은 정적 — 확인: 실기 관찰).
 const PRE_CALL_GAP_MS = 800;
 
-// T83/UX-031 States — "연결 중…" 연출 길이. **고정값**이다(랜덤 없음 = 테스트 결정론, §16.2).
-// ⚠️ 이 구간은 화면 연출일 뿐 실제 발신이 아니다(AC-019). 이 동안에도 통화 축소 표시·"훈련 종료"가
-// 계속 보인다.
+// T83 — 확인 창구로 넘기는 길이(UX D-190 — 통화 화면 그대로 · 대기음). **고정값**이다(랜덤 없음 = 테스트 결정론, §16.2).
+// ⚠️ 이 구간은 연출일 뿐 실제 발신이 아니다(AC-019). 통화 종료 버튼은 계속 보인다.
 const VERIFY_DIALING_MS = 2500;
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -767,7 +765,6 @@ export default function SessionCallPage() {
   // T83 확인 시도 무력화(UX-031/UF-011, AC-071) — 문자 오버레이와 **같은 계층·같은 규칙**이다
   // (§16.2 무개정 재사용). 이 값들도 타이머·한도·오디오 effect 어디에도 들어가지 않는다(§15.1.1).
   const [verifyOffer, setVerifyOffer] = useState<VerifyInterceptView | null>(null);
-  const [verifyOverlayOpen, setVerifyOverlayOpen] = useState(false);
   // ⭐ BA-1 간소화안(2026-11-01 · 사용자 승인 "간소화안으로") — 진단 플래그 `bankapp=1`일 때만 문자 속 계좌번호 '송금' → 내 은행 송금 화면
   // (형제 노드 오버레이 — 통화 유지 D-35). 송금 완료 = 그 문자의 이체 랜딩 제출과 같은 기록(`landing_submitted`).
   // 판독은 진단 패널과 같은 방식(`AudioDebugPanel` — 서버 렌더 = 꺼짐 · 브라우저 = 주소 쿼리 + 탭 저장 값).
@@ -775,9 +772,10 @@ export default function SessionCallPage() {
   const [bankAppOpen, setBankAppOpen] = useState(false);
   // ⭐ 2026-11-08 — `mine` = 여는 순간 정한 출금 계좌 은행 · 잔액 · 계좌 수(판정표 A · C — 카드 값 → 말한 값 → 고정 값).
   const [bankTransfer, setBankTransfer] = useState<{ smsId: string; target: TransferTarget; mine: MyAccount; pick: boolean } | null>(null);
-  const [verifyDialing, setVerifyDialing] = useState(false);
-  // H1(2026-11-01 U1) — 확인 창구 넘김 지시가 큐 · 보류 큐에 있고 아직 Live에 나가지 않았다(`onRelayGreetingSent`가 끈다).
-  const [speakerSwitchPending, setSpeakerSwitchPending] = useState(false);
+  // UX D-190 — 확인 창구 넘김의 진행: dialing = 넘기는 중 · queued = 넘김 지시가 아직 Live에 나가지 않음 · sent = 나감(새 사람의 첫마디 대기).
+  // 화면은 통화 화면 그대로고, idle이 아닌 동안 상대가 말하지 않으면 통화 대기음만 들린다.
+  const [handoff, setHandoff] = useState<"idle" | "dialing" | "queued" | "sent">("idle");
+  const verifyDialing = handoff === "dialing";
   const [verifyError, setVerifyError] = useState<string | null>(null);
   // ⛔ §49(V5, 2026-08-02) — 참가자가 탭하던 상시 컨트롤이 삭제되면서 이 값을 `true`로 바꾸는
   // 호출부가 사라졌다. ⛔ **일부러 지우지 않는다**(G285 신설 취지) — `shouldAnnounceVerifyOffer`의
@@ -1340,7 +1338,6 @@ export default function SessionCallPage() {
         // 화면에도 그릴 자리가 없으므로 **읽지 않는다**(과거 문서에 남아 있어도 무시한다).
         placedAtMs: placedAt?.toMillis?.(),
         announcedAtMs: announcedAt?.toMillis?.(),
-        reconnectedCallerLabel: data.reconnectedCallerLabel as string | undefined,
       });
     });
     return unsubscribe;
@@ -1742,9 +1739,9 @@ export default function SessionCallPage() {
     verifyIntentExpressed,
   ]);
 
-  // H1(2026-11-01 U1) — 넘김 지시가 Live에 나갔다 ⇒ 이제 발신자 라벨을 확인 창구로 바꾼다.
+  // H1(2026-11-01 U1) — 넘김 지시가 Live에 나갔다 ⇒ 새 사람이 말하기 시작하면 대기음을 멈춘다.
   const handleRelayGreetingSent = useCallback(() => {
-    setSpeakerSwitchPending(false);
+    setHandoff((current) => (current === "queued" ? "sent" : current));
   }, []);
 
   const handleScammerTurnComplete = useCallback(() => {
@@ -1882,9 +1879,8 @@ export default function SessionCallPage() {
     if (ending.phase !== "ending") return;
     setEndLatched(true);
     if (by === "user") endWaitSkippedByUserRef.current = true;
-    // E2 — 종료 고지가 문자 · 확인 화면에 가려지지 않게 **둘 다** 먼저 내린다(AC-006 · AC-059 · D-113).
+    // E2 — 종료 고지가 문자 · 송금 화면에 가려지지 않게 먼저 내린다(AC-006 · AC-059 · D-113).
     setSmsOverlayOpen(false);
-    setVerifyOverlayOpen(false);
     setBankAppOpen(false);
     speech.stop();
     // E3 — 폴백 마지막 대사: `<audio onEnded>` · 오디오 없음/재생 거부 = 1500ms · 상한 15초 · 참가자 탭 = 즉시.
@@ -2020,7 +2016,7 @@ export default function SessionCallPage() {
   };
 
   // ⭐ T192 C5(§79.8 R2) — 실시간 끊기 승인. 래치만 건다(화면은 마지막 대사가 끝날 때까지 통화 중 그대로 — D-112 · 예고 0).
-  // UX D-113 — 열려 있던 문자함 · 확인 시트는 **마지막 대사 재생보다 먼저** 닫는다.
+  // UX D-113 — 열려 있던 문자함 · 송금 화면은 **마지막 대사 재생보다 먼저** 닫는다.
   const handleScammerHangupAccepted = (legEnd?: CallLegEnd, endTraining?: true) => {
     if (endTraining) under14EndRef.current = true;
     if (legEnd) {
@@ -2029,14 +2025,12 @@ export default function SessionCallPage() {
       legSwitchingRef.current = true;
       setEndLatched(true);
       setSmsOverlayOpen(false);
-      setVerifyOverlayOpen(false);
       setBankAppOpen(false);
       return;
     }
     callEndingRef.current = latchHangupAccepted(callEndingRef.current);
     setEndLatched(true);
     setSmsOverlayOpen(false);
-    setVerifyOverlayOpen(false);
     setBankAppOpen(false);
   };
   // ⭐ T192 C5(§79.8 R5) — 마지막 대사 재생이 끝났다 → 공통 종료 함수.
@@ -2309,7 +2303,6 @@ export default function SessionCallPage() {
     legSwitchingRef.current = true;
     setEndLatched(true);
     setSmsOverlayOpen(false);
-    setVerifyOverlayOpen(false);
     setBankAppOpen(false);
     clearLegTimers();
     setLegDialing(false);
@@ -2554,10 +2547,10 @@ export default function SessionCallPage() {
   // 청취 재개를 막았다 — 그 조건을 지웠다. 마이크는 참가자 자신의 음소거 버튼(`muted`)만 따른다.
   // ⚠️ 남는 위험 R-1(폴백 STT가 문자를 읽는 중 혼잣말·주변 소리를 발화로 보낼 수 있음) = User 수용(D-99 Reason).
   // ⚠️ 재생·타이머는 원래도 게이팅 대상이 아니다 — 통화가 살아 있다는 것이 이 기능의 전부다.
-  // T83(§16.2) — 확인 오버레이(UX-031)의 마이크 게이팅은 **D-99 대상이 아니라 유지**한다(User 원문은 문자함만
+  // T83(§16.2) — 확인 창구로 넘기는 동안(`verifyDialing`)의 마이크 게이팅은 **D-99 대상이 아니라 유지**한다(User 원문은 문자함만
   // 말한다). 음소거 버튼의 aria-pressed는 여전히 사용자 의도 `muted`에만 바인딩한다.
   useEffect(() => {
-    if (callMode !== "fallback" || phase !== "live" || verifyOverlayOpen) return;
+    if (callMode !== "fallback" || phase !== "live" || verifyDialing) return;
     // T192 C5(§79.9 E2) — 끊기 · 종료 래치 뒤에는 자동 청취를 다시 열지 않는다.
     if (endLatched) return;
     // §134 — 새로고침 복원 뒤 "이어서 통화하기"를 누르기 전에는 열지 않는다(Android 인식 알림음 반복 · `resumeGate.ts` R3).
@@ -2567,7 +2560,7 @@ export default function SessionCallPage() {
     const timer = setTimeout(() => speech.start(), 400);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callMode, phase, speech.status, sending, playbackUrl, verifyOverlayOpen, endLatched, resumeTapNeeded]);
+  }, [callMode, phase, speech.status, sending, playbackUrl, verifyDialing, endLatched, resumeTapNeeded]);
 
   // P-11 이음새 없는 전환 — 오프닝 재생이 끝나면 확인 버튼 없이 곧바로 실시간 청취로 넘어간다.
   const handlePlaybackEnded = () => {
@@ -3041,12 +3034,11 @@ export default function SessionCallPage() {
     // ⚠️ 동시 열림 금지(§16.2 신규 규칙 / §16.6 G26) — 두 오버레이 모두 `aria-modal="true"`라
     // 겹치면 **포커스 트랩이 중첩돼 "훈련 종료" 도달성이 깨진다**(AC-006). 상태를 하나로 합치는
     // 리팩터는 하지 않는다(요청되지 않은 변경 금지) — 여는 쪽에서 상대를 닫는 것으로 충분하다.
-    setVerifyOverlayOpen(false);
     setBankAppOpen(false);
     setSmsOverlayOpen(true);
   };
 
-  // ⭐ BA-1 간소화안 — 송금 화면 열기(라우팅 0 — 상태만 바꾼다 · 동시 열림 금지: 문자함 · 확인 시트를 닫는다 · G26).
+  // ⭐ BA-1 간소화안 — 송금 화면 열기(라우팅 0 — 상태만 바꾼다 · 동시 열림 금지: 문자함을 닫는다 · G26).
   // 여는 순간은 종전 링크 탭과 같은 기록(`link_tapped`)이다 — 리포트 · 판정이 보는 사실이 바뀌지 않는다.
   const handleOpenBankApp = (smsId: string, target: TransferTarget) => {
     if (isEndLatched(callEndingRef.current)) return;
@@ -3064,7 +3056,6 @@ export default function SessionCallPage() {
     // 판정표 PK2′ — 값 출처 0 ∧ 사기범이 거래 은행을 물은 적 있을 때만 고르기(물은 적 없으면 종전 기본값).
     setBankTransfer({ smsId, target, mine, pick: !mine.single && bankAskedIn([...messages, ...unsubmittedTurns()]) });
     setSmsOverlayOpen(false);
-    setVerifyOverlayOpen(false);
     setBankAppOpen(true);
   };
 
@@ -3121,30 +3112,6 @@ export default function SessionCallPage() {
     })();
   };
 
-  // T83 — 확인 오버레이 열기/닫기. **라우팅을 하지 않는다**(D-35 하드 요구, §16.2): 상태만 바꾸므로
-  // 통화 세션 컴포넌트가 언마운트되지 않고 통화·타이머·오디오가 그대로 유지된다.
-  // ⭐⭐ §47.4 W4/D-68 + §49(V5, 2026-08-02) — 이 오버레이는 참가자가 여는 화면이 아니라 **게이트
-  // 도달로 앱이 자동으로 띄우는** 비모달 전환 시트다(Primary Action 없음). ⛔ 참가자가 탭하던 상시
-  // 트리거 컨트롤이 삭제되며 그 `ref`(`verifyTriggerRef`)도 함께 없앤다 — 포커스를 되돌릴 트리거
-  // 자체가 더 이상 화면에 없다.
-  const handleOpenVerifyOverlay = () => {
-    // ⭐ C5 리뷰 M1 — 래치 뒤 확인 시트 열기 0(자동 호 전환 effect의 래치 가드와 같은 이유 · 여는 지점에서도 막는다).
-    if (isEndLatched(callEndingRef.current)) return;
-    if (callMode === "fallback") speech.stop();
-    // 동시 열림 금지(§16.6 G26) — 반대 방향도 동일하게 상대를 닫는다.
-    setSmsOverlayOpen(false);
-    setBankAppOpen(false);
-    setVerifyError(null);
-    setVerifyOverlayOpen(true);
-  };
-
-  const handleCloseVerifyOverlay = () => {
-    setVerifyOverlayOpen(false);
-    // ⛔ **전환을 취소하지 않는다**(D-68) — 이미 시작된 `handlePlaceVerifyCall`이 있다면 배경에서
-    // 그대로 이어진다. 이 핸들러는 시트를 치울 뿐이다. ⛔ §49(V5) — 되돌아갈 트리거 컨트롤이 없어
-    // 포커스 복귀 호출은 지운다(죽은 참조 금지).
-  };
-
   /**
    * 확인 부서로의 호 전환(넘겨주기) 실행 — ⚠️ **실제 발신이 아니다**(AC-019). 참가자가 요청하는
    * 것은 **호 전환**이지 신규 발신이 아니다. 하는 일은 콜러블 1회 호출(서버는 Firestore write
@@ -3152,14 +3119,10 @@ export default function SessionCallPage() {
    * **어디에서도** 쓰지 않는다.
    *
    * ⭐ §49(V5, 2026-08-02 정정) — 호출부는 하나뿐이다: 아래 자동 전환 effect(계열 A·B 공통).
-   * 참가자가 탭하던 상시 컨트롤은 삭제됐다(`handleVerifyControlTap` 폐기) — 게이트 도달만으로
-   * 앱이 대신 진행한다. ⛔ **두 번째 확인 컨트롤이 없으므로**(C3) 이 함수가 스스로 오버레이를
-   * 열지는 않는다 — 호출부가 `handleOpenVerifyOverlay()`를 먼저 부른다.
    *
-   * 흐름(UX-031 States): Dialing("연결 중…" 2.5초 고정) → 성공 시 오버레이 자동 닫힘 → 통화 셸의
-   * `verify-reconnected`(발신자 라벨이 문서의 `reconnectedCallerLabel`로 바뀐다). 실패 시 Error
-   * 상태를 시트 안에 보여주고 **원래 통화 유지**(세션·리포트는 정상 진행 — UF-011 Failure (c),
-   * 침묵 실패 금지). 재시도 컨트롤은 없다(계열 무관) — 참가자가 재탭할 컨트롤 자체가 없다(C3).
+   * ⭐ UX D-190 — 화면을 바꾸지 않는다(실제 전화는 넘기는 동안에도 통화 화면 그대로다 · 다통화 넘김 `holding`과 같은 규칙): 2.5초 동안
+   * 마이크를 멈추고, 새 사람이 말할 때까지 통화 대기음만 들린다(아래 `handoff` effect). 번호는 바뀌지 않는다. 실패하면 종료 버튼 위 한 줄로
+   * 알리고 원래 통화를 유지한다(P-4 침묵 실패 금지 · UF-011 Failure (c)). 재시도 컨트롤은 없다(C3).
    * ⭐ PR-A2(F8 · audit-A R8 — 2026-10-20 갱신, 위 원문의 "자동 재시도도 만들지 않는다"를 대체) — 이 함수 **안에서** 콜러블을
    * 1회 재시도한다(컨트롤 추가 0 · 오퍼당 자동 시도 래치 무변경). 재시도까지 실패하면 실시간 경로는 "연결이 안 됐다고 하지 말고
    * 하던 이야기를 이어가라" 맥락 1줄을 넣는다(모델이 이미 "연결해 드릴 테니 잠시만"이라고 말해 둔 상태라 공회전이 된다).
@@ -3167,7 +3130,8 @@ export default function SessionCallPage() {
   const handlePlaceVerifyCall = async () => {
     if (!sessionId || !verifyOffer || verifyDialing) return;
     setVerifyError(null);
-    setVerifyDialing(true);
+    setHandoff("dialing");
+    if (callMode === "fallback") speech.stop();
     const requestCallMode = callMode === "realtime" ? "realtime" : "fallback";
     const offerId = verifyOffer.offerId;
     try {
@@ -3207,8 +3171,7 @@ export default function SessionCallPage() {
       // 실시간 경로만 클라가 주입한다(폴백은 서버가 다음 턴 프롬프트에 싣는다 — §16.2).
       if (requestCallMode === "realtime") {
         // §82.4.2 — 재연결 지시는 화자 전환 첫 발화다(맥락 주입이 아니라 `relayGreeting` 텍스트 턴).
-        // H1(2026-11-01 U1) — 넘김 지시가 Live에 실제로 나갈 때까지 라벨은 원래 발신자를 유지한다(`callerLabelForDisplay`).
-        setSpeakerSwitchPending(true);
+        setHandoff("queued");
         enqueueTurnInstruction(result.reconnectInstruction, "verify", { speakerSwitch: true });
         // T118 / A5 — 이 시점부터 전환 상태 단언이 참이 된다(`placed`). 카운터를 0으로 두어
         // **참가자가 한 번 말한 뒤**부터 재주입되게 한다(G99 — 여기서 0으로 두지 않으면 다음
@@ -3216,13 +3179,32 @@ export default function SessionCallPage() {
         transferStateLineRef.current = result.transferStateLine;
         userTurnsSinceInjectionRef.current = 0;
       }
-      setVerifyOverlayOpen(false);
     } catch {
       setVerifyError("확인 부서로 연결하지 못했습니다. 통화는 그대로 이어집니다.");
     } finally {
-      setVerifyDialing(false);
+      setHandoff((current) => (current === "dialing" ? "idle" : current));
     }
   };
+
+  // UX D-190 — 넘기는 동안의 대기음. 앞사람의 마지막 말과 겹치지 않고, 새 사람이 말을 시작하면 멈춘다(상한은 `startHoldTone`).
+  // `queued` · `sent`는 실시간에서만 뜻이 있다 — 글 대화로 내려가면 넘김 지시 전송 신호가 오지 않는다.
+  const handoffQuiet = (verifyDialing || (handoff !== "idle" && callMode === "realtime")) && !endLatched && !realtime.isAgentSpeaking && !playbackUrl;
+  useEffect(() => {
+    if (!handoffQuiet) return;
+    startHoldTone();
+    return stopHoldTone;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handoffQuiet]);
+  // 신호가 끝내 오지 않아도(다시 연결 등) 상한 뒤에는 넘김을 끝낸다 — 아니면 말이 멈출 때마다 대기음이 되살아난다.
+  useEffect(() => {
+    if (handoff !== "queued" && handoff !== "sent") return;
+    const capTimer = window.setTimeout(() => setHandoff("idle"), LEG_TRANSFER_HOLD_TONE_CAP_MS);
+    return () => window.clearTimeout(capTimer);
+  }, [handoff]);
+  useEffect(() => {
+    if (handoff !== "sent" || !realtime.isAgentSpeaking) return;
+    (async () => setHandoff("idle"))();
+  }, [handoff, realtime.isAgentSpeaking]);
 
   // ⛔ §49(V5, 2026-08-02 정정) — 이전에는 여기에 상시 컨트롤의 탭 핸들러(`handleVerifyControlTap`,
   // 계열 A "탭=수락"·계열 B "의사 표명 접수")가 있었다. 컨트롤 UI가 완전히 삭제되며 참가자가 탭할
@@ -3239,7 +3221,7 @@ export default function SessionCallPage() {
   // ⚠️ `autoReconnectOfferIdRef`로 오퍼당 1회만 자동 시도한다(재시도 컨트롤 자체가 C3에 의해 없다). PR-A2(F8) — 콜러블 실패
   // 1회 재시도와 최종 실패 시 맥락 주입은 `handlePlaceVerifyCall` 안에서 한다(이 래치 · 이 effect는 무변경).
   useEffect(() => {
-    if (phase !== "live" || verifyOverlayOpen) return;
+    if (phase !== "live") return;
     // T192 C5(§79.9 E2) — 래치 뒤 자동 호 전환 동결.
     if (isEndLatched(callEndingRef.current)) return;
     if (!verifyOffer || autoReconnectOfferIdRef.current === verifyOffer.offerId) return;
@@ -3252,11 +3234,10 @@ export default function SessionCallPage() {
     // 인라인 async IIFE로 감싼다(react-hooks/set-state-in-effect 회피 — 이 화면의 다른 effect들과
     // 동일한 관례, 예: :615 · :628 · :949).
     (async () => {
-      handleOpenVerifyOverlay();
       await handlePlaceVerifyCall();
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, verifyOverlayOpen, callMode, verifyOffer]);
+  }, [phase, callMode, verifyOffer]);
 
   // T40 fast-follow — 역방향 명시 전환 버튼("메시지로 전환", §13.1/AC-039). 명시 버튼만 지원(구조화
   // 신호·max-turn 폴백은 이 태스크 범위 밖 — docs/Tasks.md T40 행 참고). 서버가 시나리오 자격을
@@ -3410,7 +3391,6 @@ export default function SessionCallPage() {
   useBackLayer(chatOpen && phase !== "ended" && !switchingToMessenger && !localHangup, () => setChatOpen(false));
   useBackLayer(smsOverlayOpen, handleCloseSmsOverlay);
   useBackLayer(bankAppEnabled && bankAppOpen && bankTransfer !== null, () => setBankAppOpen(false));
-  useBackLayer(verifyOverlayOpen && verifyOffer !== null, handleCloseVerifyOverlay);
 
   if (pageState === "no-session" || pageState === "scenario-not-found" || pageState === "load-error") {
     const message =
@@ -3485,19 +3465,9 @@ export default function SessionCallPage() {
   // 실제 보이스피싱은 모르는 번호로 걸려오며, 화면에 "사칭"이라고 적혀 있으면 판단 훈련이
   // 성립하지 않는다(정답을 미리 알려주는 셈). 시뮬레이션 고지는 벨 직전 고지(`pre-call-notice` —
   // T190-8b) · 에스컬레이션은 메신저 시작 전 고지가 담당한다(AC-012 무변경 · AC-086 · AC-091).
-  // T83(§16.2 발신자 라벨 전환) — 모의 재연결 후에는 구독 중인 **문서의** `reconnectedCallerLabel`을
-  // 우선 표시한다(UX-014 `verify-reconnected` state). 클라 상태가 아니라 문서를 소스로 삼는 이유:
-  // 새로고침·재마운트 후에도 재연결 상태가 유지되고, 실시간·폴백 두 경로의 렌더 코드가 갈라지지
-  // 않는다(§15.1.2 단일 렌더 소스 원칙).
-  // ⚠️ 라벨만 바뀐다 — "같은 사기범입니다"·"어디에 걸어도 같은 곳입니다"류 문구는 이 화면 어디에도
-  // 두지 않는다(OQ-38 확정 = 세션 중엔 상황만, D-6 유지).
-  // H1(2026-11-01 U1) — 넘김 지시가 아직 Live에 나가지 않았으면 원래 라벨을 유지한다(라벨이 실제 화자보다 앞서지 않게).
-  const baseCallerLabel = callerLabelForDisplay({
-    reconnectedCallerLabel: verifyOffer?.reconnectedCallerLabel,
-    scenarioCallerLabel: scenario.callerLabel,
-    // 실시간 경로에서만 보류한다 — 폴백은 서버가 다음 턴 프롬프트에 싣는다(넘김 지시 전송 이벤트가 없다).
-    speakerSwitchPending: speakerSwitchPending && callMode === "realtime",
-  });
+  // UX D-190 — 확인 창구로 넘겨도 번호는 그대로다(다통화 넘김 `labelAfterLegConnect` 1행과 같은 규칙). 저장 안 된 번호의 통화에 창구 이름이
+  // 뜰 길이 없다 — 넘긴 뒤 이름이 바뀌고 좁은 화면에서 잘리던 것(종전 §16.2 라벨 전환)을 없앴다. 창구 이름은 상대의 말과 리포트에만 나온다.
+  const baseCallerLabel = scenario.callerLabel ?? "발신번호 표시제한";
   // §142 — 다통화 변형이면 지금 통화의 라벨(서버 값 — 통화 연결 응답 · 토큰)이 이긴다. 부재 = 종전 라벨.
   // 결함 ① — 받기 전(토큰 전)에는 세션 문서의 첫 레그 라벨(벨 화면 = 받은 뒤 통화 화면).
   const callerLabel = legCallerLabelOr(legCallerLabel ?? realtime.credentials?.callLeg?.callerLabel ?? startCallerLabel, baseCallerLabel);
@@ -3545,6 +3515,8 @@ export default function SessionCallPage() {
   const oneUi9 = callTokens.controls === "oneui9";
   // 2026-10-27(사용자 지시 — iOS 26 통화 화면) — `ios` 스킨 통화 중 화면(`IosCallControls`). 부가 기능은 One UI형과 같은 판정표(`callExtras`).
   const ios26 = callTokens.controls === "ios26";
+  // UX D-190 — iOS는 통화 시간이 번호 **위**의 작은 줄이다(iOS 27 실제 화면 — Vodafone 기기 안내). 키패드가 열리면 종전대로 번호 옆 한 줄(D-172).
+  const phaseLineClass = ios26 && !showTextInput ? "order-first mb-0.5 min-h-[28px] text-[20px]" : "mt-1.5 min-h-[24px] text-[17px]";
   const callExtras = oneUi9 || ios26;
   // 번호가 위에 있는 두 화면은 알림 본문을 한 줄로 — 두 줄이면 알림이 번호를 덮는다. 글자 사이를 조금 좁혀 폭 360px에서도 인증번호 끝까지 보인다.
   // 키패드가 열리면 어느 스킨이든 번호가 위로 온다(UX D-172).
@@ -3563,10 +3535,10 @@ export default function SessionCallPage() {
   // `hasVerifyCredential`이 등장 시점을 판별했다)이 완전히 삭제되며 두 값 모두 소비하는 곳이
   // 없어져 폐기한다. ⛔ `shouldRevealVerifyOffer`는 삭제하지 않는다(G268) — 위 자동 전환 effect가
   // 계속 쓴다(§38 — 순서 판정은 순수 함수가 소유한다, 이 자리에서 재판정하지 않는다).
-  // 재연결 완료 상태의 1줄 고지(§16.2 "폴백 경로의 인사말" 공백을 UI가 메운다). 구조 설명이
-  // 아니라 **연결 사실**만 알린다(OQ-38).
+  // 재연결 완료 1줄 — 글 대화(폴백)에서만 보인다: 새 사람의 인사말도 대기음도 없어 담당자가 바뀐 것을 알 길이 이 줄뿐이다(UX D-190).
+  // 음성 통화는 대기음과 새 사람의 첫마디로 안다(실제 통화 화면에는 이런 줄이 없다).
   const verifyConnectedLabel =
-    verifyOffer?.placedAtMs !== undefined ? `연결되었습니다 · ${verifyOffer.deskLabel}` : null;
+    callMode === "fallback" && verifyOffer?.placedAtMs !== undefined ? `연결되었습니다 · ${verifyOffer.deskLabel}` : null;
   // 실시간 경로는 SDK의 발화 상태를, 폴백 경로는 오디오 재생 여부를 "상대가 말하는 중"으로 본다.
   const agentSpeaking =
     callMode === "realtime" ? realtime.isAgentSpeaking : Boolean(playbackUrl);
@@ -3648,7 +3620,7 @@ export default function SessionCallPage() {
           stopSignal={realtime.stopSignal}
           // ⭐ T190-3(UX D-99 · G452) — 문자함이 열려도 마이크를 멈추지 않는다(`smsOverlayOpen` 제외). 확인
           // 오버레이(UX-031) 게이팅만 남는다. 아래 음소거 버튼의 aria-pressed는 사용자 의도(muted)에만 바인딩한다.
-          muted={muted || verifyOverlayOpen}
+          muted={muted || verifyDialing}
           // T190-3(§74.3 표 S · G455) — 스피커 버튼의 음량 모드(통화 0.6 / 스피커 1.0).
           outputVolume={gainFor(audioRoute)}
           onActive={realtime.handleActive}
@@ -3672,7 +3644,7 @@ export default function SessionCallPage() {
             credentials={realtime.credentials}
             sessionId={sessionId}
             stopSignal={realtime.stopSignal}
-            muted={muted || verifyOverlayOpen}
+            muted={muted || verifyDialing}
             outputVolume={gainFor(audioRoute)}
             onActive={realtime.handleActive}
             onEnded={realtime.handleEnded}
@@ -3738,7 +3710,7 @@ export default function SessionCallPage() {
       {/* UX D-140 (2) — 키패드가 열려 있을 때만 셸을 화면 높이로 묶는다(키패드 영역이 남은 높이만큼 줄고 그 안에서 스크롤 ·
           종료 버튼은 화면 안). 그 밖 상태는 최소 높이만 준다(내용이 그래도 넘치면 문서가 스크롤 — 잘리지 않는다). */}
       {/* §130(UX D-161 (3)) — 문자함 · 대화방이 통화 화면을 덮는 동안 아래 통화 셸은 `inert`(초점 · 스크린리더 대상 밖). 셸은 그대로
-          마운트돼 있어 통화 · 타이머는 이어진다(G10 — 속성만 바뀐다). 확인 시트(UX-031)는 비모달이라 대상이 아니다. */}
+          마운트돼 있어 통화 · 타이머는 이어진다(G10 — 속성만 바뀐다). */}
       <div
         inert={chatOpen || smsOverlayOpen || bankAppOpen || legScreenCoversCallShell(legScreen.kind) ? true : undefined}
         className={`mx-auto flex w-full max-w-[430px] flex-col ${showTextInput ? "h-dvh flex-none" : "min-h-dvh flex-1"} ${callExtras ? "relative" : ""}`}
@@ -3871,6 +3843,10 @@ export default function SessionCallPage() {
       <p aria-live="polite" className="sr-only">
         {smsUnreadCount > 0 ? `${latestSms?.senderLabel ?? ""}에서 문자가 왔습니다.` : ""}
       </p>
+      {/* UX D-190 — 넘기는 동안 화면은 그대로라, 낭독에만 상태를 알린다. */}
+      <p role="status" className="sr-only">
+        {verifyDialing ? "다른 담당자에게 연결하는 중입니다. 통화는 끊기지 않습니다." : ""}
+      </p>
       {smsError && (
         <p role="alert" className="px-4 pt-2 text-center text-xs text-[var(--call-alert)]">
           {smsError}
@@ -3896,7 +3872,7 @@ export default function SessionCallPage() {
         aria-hidden="true"
         className="call-top-slack"
         // §130(UX D-161 (1)) — 키패드가 열리면 여백(알림 자리만 남긴다) · 아바타를 접어 그 높이를 키패드 영역에 준다(실제 통화 앱도 키패드에서는 이름 · 시간만 남는다).
-        style={{ maxHeight: showTextInput ? keypadTopSlack : oneUi9 ? "0px" : callTokens.hasAvatar ? "max(0px, calc(18dvh - 24px))" : "48px" }}
+        style={{ maxHeight: showTextInput ? keypadTopSlack : oneUi9 ? "0px" : callTokens.hasAvatar ? "max(0px, calc(18dvh - 24px))" : ios26 ? "60px" : "48px" }}
       />
       <div className={`call-compact-gap flex ${showTextInput ? "flex-none gap-2" : "flex-1 gap-5"} flex-col items-center px-6`}>
         {/* §89.5 ⓑ — 벨 등장: 위에서 내려오며 커진다(`call-ring-enter` · reduced-motion이면 정지 — G457). */}
@@ -3927,11 +3903,11 @@ export default function SessionCallPage() {
           )}
           {/* T75 — 발신자는 번호만 보여 준다(사칭 표기 없음 · 정답을 미리 알려 주지 않는다). */}
           <p
-            className={`max-w-full truncate leading-tight transition-[scale,opacity] duration-[var(--call-dur)] ease-[var(--call-ease)] ${oneUi9 ? "font-bold tracking-tight" : "font-semibold"}`}
+            className={`line-clamp-2 max-w-full break-keep leading-tight transition-[scale,opacity] duration-[var(--call-dur)] ease-[var(--call-ease)] ${oneUi9 ? "font-bold tracking-tight" : "font-semibold"}`}
             // §89.5 ⓑ — 벨에서는 번호가 화면 주인공(+4px — 받는 순간 튀지 않게 배율로 준다). One UI 9 — '더 보기' 시트가 열리면 이름 · 부제가 흐려진다(실기).
             style={{
               // 26px — 가장 긴 번호(+86 10-0842-0067)도 폭 360px에서 시간과 한 줄에 들어간다.
-              fontSize: keypadHeader ? 26 : callTokens.numberSizePx,
+              fontSize: callerNameFontSize(voiceTalkCall ? (scenario.chatDisplayName ?? callerLabel) : callerLabel, keypadHeader ? 26 : callTokens.numberSizePx),
               scale: isRinging ? (callTokens.numberSizePx + 4) / callTokens.numberSizePx : 1,
               color: callTokens.textPrimary,
               opacity: callExtras && callPanel ? 0.3 : undefined,
@@ -3959,7 +3935,7 @@ export default function SessionCallPage() {
               className={
                 oneUi9
                   ? `call-fade-in order-first ${recordingStartedAt !== null ? "mb-1" : "mb-11"} inline-flex min-h-[30px] items-center gap-2 text-[20px] font-medium tabular-nums`
-                  : "call-fade-in mt-1.5 min-h-[24px] text-[17px] tabular-nums"
+                  : `call-fade-in ${phaseLineClass} tabular-nums`
               }
               // One UI 9 — 경과 시간은 화면 맨 위 상태 줄(전화 아이콘 + 시간 · 실기). 그 밖은 번호 바로 아래(종전).
               style={{ color: oneUi9 ? callTokens.textPrimary : callTokens.textSecondary }}
@@ -3970,7 +3946,7 @@ export default function SessionCallPage() {
           ) : (
             <p
               role="status"
-              className={oneUi9 ? "call-fade-in order-first mb-11 min-h-[30px] text-[17px]" : "call-fade-in mt-1.5 min-h-[24px] text-[17px]"}
+              className={oneUi9 ? "call-fade-in order-first mb-11 min-h-[30px] text-[17px]" : `call-fade-in ${phaseLineClass}`}
               style={{ color: oneUi9 ? callTokens.textPrimary : callTokens.textSecondary }}
             >
               {phase === "incoming" ? (
@@ -4631,7 +4607,7 @@ export default function SessionCallPage() {
           {/* ⛔ §49(V5, 2026-08-02 정정) — 여기 있던 상시 확인 의사 표명 컨트롤(UF-011 v1.20
               Step 1 / P-32)은 완전히 삭제됐다. 게이트 도달은 이제 참가자 탭이 아니라 위 자동 전환
               effect가 대신 처리한다(계열 A·B 공통) — 참가자가 "선택"하는 행위 자체가 사라졌다. */}
-          {verifyError && !verifyOverlayOpen && (
+          {verifyError && (
             <p role="alert" className="mt-3 px-6 text-center text-xs leading-relaxed text-[var(--call-alert)]">
               {verifyError}
             </p>
@@ -4769,7 +4745,7 @@ export default function SessionCallPage() {
       )}
 
       {/* ⭐ BA-1 간소화안 — 내 은행 송금 화면. 문자 오버레이와 **같은 자리의 형제 노드**(D-35 · G10) — 라우팅 · 상위 래퍼 · `key` 변경 0이라
-          통화 세션 · 마이크 · 타이머가 그대로 이어진다. 문자함 · 확인 시트와 동시에 열리지 않는다(여는 핸들러가 상대를 닫는다 — G26). */}
+          통화 세션 · 마이크 · 타이머가 그대로 이어진다. 문자함과 동시에 열리지 않는다(여는 핸들러가 상대를 닫는다 — G26). */}
       {bankAppEnabled && bankAppOpen && bankTransfer && (
         !bankTransfer.pick ? (
           <BankAppOverlay
@@ -4803,21 +4779,6 @@ export default function SessionCallPage() {
         )
       )}
 
-      {/* ⚠️ T83/UX-031 — 확인 오버레이도 **같은 자리의 형제 노드**다(§16.2 오버레이 계층 무개정
-          재사용): 신규 라우트·포털·상위 래퍼·`key` 변경 0건. 위 문자 오버레이와 **동시에 열리지
-          않는다**(§16.6 G26 — 중첩 aria-modal은 포커스 트랩이 겹쳐 AC-006 도달성을 깬다). 여는
-          핸들러가 상대를 닫으므로 이 두 조건은 구조적으로 상호배타다. */}
-      {verifyOverlayOpen && verifyOffer && (
-        <VerifyCallOverlay
-          offer={verifyOffer}
-          callerLabel={callerLabel}
-          elapsedLabel={formatCallElapsed(callDisplaySec)}
-          dialing={verifyDialing}
-          errorMessage={verifyError}
-          onClose={handleCloseVerifyOverlay}
-          onEndTraining={() => void handleEndTraining()}
-        />
-      )}
       {leaveDialog}
     </main>
   );
