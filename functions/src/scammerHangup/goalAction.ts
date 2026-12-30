@@ -15,7 +15,7 @@
 import type { DeliveredSmsRecord } from "../inCallSms/smsGate";
 import { findFlowVariant, type FlowVariantSms } from "../scenarios/flowVariants";
 import { findInCallSmsItem } from "../scenarios/inCallSms";
-import { isBankTransferLanding, resolveMockScreenKind } from "../scenarios/mockScreens";
+import { isBankTransferLanding, isVoucherLanding, resolveMockScreenKind } from "../scenarios/mockScreens";
 import { TRANSFER_DONE_REPORT } from "../shared/transferClaim";
 
 /**
@@ -128,9 +128,9 @@ export function hasWaitingShortfall(declared: readonly FlowVariantSms[], deliver
   return delivered.some((d) => d.landingSubmitted === true && isShortfallWaiting(d) && declared.some((item) => item.smsId === d.smsId));
 }
 
-/** 판정표 SF3 — 마지막 제출이 모자랐고 아직 채울 수 있을 때만 끊기를 기다린다(못 채우면 받은 만큼 받아들이고 끊기를 허용). */
+/** 판정표 SF3 — 마지막 제출이 모자랐고 아직 채울 수 있을 때만 끊기를 기다린다(못 채우면 받은 만큼 받아들이고 끊기를 허용). 상품권은 한 번 더 부탁한 뒤 산 만큼 받으므로 막지 않는다. */
 function isShortfallWaiting(record: DeliveredSmsRecord): boolean {
-  return record.landingAmountComparison === "less" && record.landingShortfallUncoverable !== true;
+  return record.landingAmountComparison === "less" && record.landingShortfallUncoverable !== true && !isVoucherLanding(record.fakeLandingId);
 }
 
 /** 세션의 `mockScreens` 문서를 읽어 판정 사실만 남긴다. 실패는 호출부가 잡는다(미완료로 본다). */

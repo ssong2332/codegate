@@ -31,6 +31,8 @@ import { spokenWon } from "../scenarios/smsAmount";
 export const CHALLENGE_DEMAND_MIN_WON = 300_000;
 export const CHALLENGE_DEMAND_MAX_WON = 3_000_000;
 export const CHALLENGE_DEMAND_UNIT_WON = 100_000;
+/** 상품권 난이도의 상한 = 구매 화면 1회 한도(클라 `voucher.ts` `VOUCHER_PURCHASE_LIMIT` · 2026-12-30 사용자 결정). */
+export const CHALLENGE_VOUCHER_DEMAND_MAX_WON = 1_000_000;
 
 type CustomRow = {
   relations: readonly ChallengeRelation[];
@@ -125,7 +127,8 @@ export function readChallengeCustomRequest(
   }
 
   // 금액(D5).
-  if (!isEmpty(demandWon) && !isValidChallengeDemandWon(demandWon)) return fail("challenge-demand-invalid");
+  const demandMax = purposeAvailable("voucher") ? CHALLENGE_VOUCHER_DEMAND_MAX_WON : CHALLENGE_DEMAND_MAX_WON;
+  if (!isEmpty(demandWon) && !(isValidChallengeDemandWon(demandWon) && demandWon <= demandMax)) return fail("challenge-demand-invalid");
 
   // 아는 정보(3-4 · S1 ~ S3).
   let info: ChallengeCustom["knownInfo"];

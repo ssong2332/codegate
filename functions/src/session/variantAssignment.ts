@@ -241,3 +241,8 @@ export function challengePurposeTags(scenarioId: string, level: DifficultyLevel)
   const tags = assignablePool(scenarioId, level, "challenge").map((v) => v.purposeTag);
   return new Set(tags.filter((t): t is ChallengePurposeTag => t !== undefined));
 }
+
+/** 이미 보낸 링크에 저장된 명목 — 그 뒤 이 난이도에서 없어진 명목이면 버리고 그 난이도의 통화로 잇는다(받는 사람이 링크를 못 여는 일을 막는다). */
+export function storedPurposeTag(scenarioId: string, level: DifficultyLevel, tag: ChallengePurposeTag | undefined): ChallengePurposeTag | undefined {
+  return tag !== undefined && challengePurposeTags(scenarioId, level).has(tag) ? tag : undefined;
+}

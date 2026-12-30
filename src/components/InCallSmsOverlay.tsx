@@ -923,6 +923,7 @@ export default function InCallSmsOverlay({
                 // ⭐ PR-B — 앱 안 대출 신청 화면: 장부 열쇠(세션) · 가상 캐피탈 이름(이 문자 본문 — 서버가 세션 이름으로 바꿔 저장).
                 // ⭐ 2026-12-06 P3b — 청소년 경로 상품권 문자가 연 구매 화면 = 결제 수단이 고정된 가상 보호자 카드(문자 id만 본다 · 판정값 0).
                 voucherPayer={GUARDIAN_VOUCHER_SMS_IDS.includes(landing.smsId) ? "guardian" : undefined}
+                voucherDemand={amountFromSmsBody(messages.find((m) => m.smsId === landing.smsId)?.body ?? "")}
                 loanContext={
                   landing.landingId === "loan-apply" && bankIdentity
                     ? { ledgerKey: bankIdentity.ledgerKey, lenderName: lenderNameFromSmsBody(messages.find((m) => m.smsId === landing.smsId)?.body) }

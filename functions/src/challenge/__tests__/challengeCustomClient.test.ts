@@ -21,6 +21,7 @@ import {
   AUTO_DEMAND_WON_BY_PURPOSE,
   CHALLENGE_CUSTOM_SCENARIOS,
   CHALLENGE_DEMAND_MAX_WON,
+  CHALLENGE_VOUCHER_DEMAND_MAX_WON,
   CHALLENGE_DEMAND_MIN_WON,
   CHALLENGE_DEMAND_UNIT_WON,
   isValidChallengeDemandWon,
@@ -46,6 +47,7 @@ type Client = {
   table: Record<string, ClientRow>;
   min: number;
   max: number;
+  voucherMax: number;
   unit: number;
   chips: number[];
   autoByPurpose: Record<string, number>;
@@ -59,7 +61,7 @@ function loadClient(file: string): Client {
   const code = `
     const m = await import(${JSON.stringify(pathToFileURL(file).href)});
     process.stdout.write(JSON.stringify({
-      table: m.CHALLENGE_CUSTOM_TABLE, min: m.CHALLENGE_DEMAND_MIN_WON, max: m.CHALLENGE_DEMAND_MAX_WON, unit: m.CHALLENGE_DEMAND_UNIT_WON,
+      table: m.CHALLENGE_CUSTOM_TABLE, min: m.CHALLENGE_DEMAND_MIN_WON, max: m.CHALLENGE_DEMAND_MAX_WON, voucherMax: m.CHALLENGE_VOUCHER_DEMAND_MAX_WON, unit: m.CHALLENGE_DEMAND_UNIT_WON,
       chips: m.DEMAND_CHIP_MAN, autoByPurpose: m.AUTO_DEMAND_WON_BY_PURPOSE, kidnapAuto: m.KIDNAP_AUTO_DEMAND_WON,
       placeKinds: m.CHALLENGE_PLACE_KINDS, errorReasons: Object.keys(m.CUSTOM_ERROR_TABLE),
     }));`;
@@ -103,6 +105,7 @@ function mismatches(c: Client): string[] {
   }
   if (c.min !== CHALLENGE_DEMAND_MIN_WON) out.push("금액 하한");
   if (c.max !== CHALLENGE_DEMAND_MAX_WON) out.push("금액 상한");
+  if (c.voucherMax !== CHALLENGE_VOUCHER_DEMAND_MAX_WON) out.push("상품권 금액 상한");
   if (c.unit !== CHALLENGE_DEMAND_UNIT_WON) out.push("금액 단위");
   for (const man of c.chips) if (!isValidChallengeDemandWon(man * 10_000)) out.push(`금액 칩 ${man}`);
   if (JSON.stringify(c.autoByPurpose) !== JSON.stringify(AUTO_DEMAND_WON_BY_PURPOSE)) out.push("자동 금액 표");

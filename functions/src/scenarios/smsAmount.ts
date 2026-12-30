@@ -133,5 +133,7 @@ export function amountRuleLine(
   if (amounts.length === 0) return undefined;
   if (opensCustodyTransfer(variant, legIndex)) return CUSTODY_AMOUNT_RULE_LINE; // AR4
   const said = amounts.map((a) => `${spokenWon(a)}(${digitsWon(a)})`).join(" 또는 ");
-  return `${AMOUNT_RULE_MARK} 문자로 보내는 계좌 안내에 적힌 금액은 ${said}이다. 돈 얘기를 할 때는 이 금액만 말한다. 문자가 도착하기 전에는 이 금액 말고 다른 금액 · 숫자를 말하지 않고, 한 번 말한 금액은 앱이 문자 금액을 상대 잔액에 맞췄다고 알려 주기 전에는 바꾸지 않는다.`;
+  // 금액을 적은 문자가 상품권 문자일 때만 이름을 바꾼다(금액 없는 상품권 문자를 함께 쓰는 fv-j7cr은 종전 글자).
+  const notice = variant.sms.some((s) => IN_CALL_SMS[variant.scenarioId]?.some((item) => item.smsId === s.smsId && item.fakeLandingId === "voucher-purchase" && /금액:/.test(item.body))) ? "상품권 구매 안내 문자" : "문자로 보내는 계좌 안내";
+  return `${AMOUNT_RULE_MARK} ${notice}에 적힌 금액은 ${said}이다. 돈 얘기를 할 때는 이 금액만 말한다. 문자가 도착하기 전에는 이 금액 말고 다른 금액 · 숫자를 말하지 않고, 한 번 말한 금액은 앱이 문자 금액을 상대 잔액에 맞췄다고 알려 주기 전에는 바꾸지 않는다.`;
 }

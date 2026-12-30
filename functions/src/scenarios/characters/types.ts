@@ -8,8 +8,12 @@ export type ScammerBot = {
   characterId: string;
   instruction: string;
   calls: Readonly<Record<string, (variantStages: readonly string[]) => readonly string[]>>;
+  /** `calls` 통화의 끊는 횟수(키 = `calls`와 같다 · 부재 = 인물 `endAfterRefusals`와 판정표 C). 자체 음성 통화는 `NativeBotCall.refusalLimits`를 쓴다. */
+  refusalLimits?: Readonly<Record<string, RefusalLimits>>;
   /** 이 봇의 행동 규칙과 어긋나 조립에서만 빼는 수법 라벨(변형 수법 · 리포트 라벨은 그대로). */
   dropTactics?: readonly string[];
+  /** 이 통화에서만 더 빼는 수법 라벨(키 = `calls`와 같다). */
+  dropTacticsByCall?: Readonly<Record<string, readonly string[]>>;
   /**
    * 2026-12-23 — 끝 차례를 거둘 때 앱이 모델 대신 말하는 한 대사(클라 `characterPreempt.ts` R2). 어느 단계에서도 맞는 말만:
    * 위협 · 장난 · 끝인사 · 이미 받은 정보 · 문자 언급 0 · 대답할 수 있는 짧은 물음으로 끝낸다.
@@ -31,6 +35,7 @@ export type CharacterBotCall = {
   instruction: string;
   stages: (variantStages: readonly string[]) => readonly string[];
   dropTactics: readonly string[];
+  refusalLimits?: RefusalLimits;
 };
 
 /** 이어서 거절한 횟수가 이만큼이면 앱이 끝낸다 — 이 통화의 첫 문자 전 · 뒤. */

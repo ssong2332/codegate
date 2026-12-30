@@ -17,10 +17,11 @@ import {
   VOUCHER_PURCHASE_LIMIT,
   VOUCHER_SELLER,
   denominationLabel,
-  lastVoucherPurchase,
   recordVoucherPurchase,
+  voucherDemandResult,
   voucherOrderError,
   voucherPinFor,
+  voucherPurchasesOf,
 } from "./voucher.ts";
 
 const VOUCHER_SOURCE = readFileSync(new URL("./voucher.ts", import.meta.url), "utf8");
@@ -53,14 +54,23 @@ test("[VC1] 핀은 16자리 4-4-4-4 · 결정적 · 뻔한 묶음 0 · 세션과
   assert.equal(seen.size, 200, "세션 · 장 번호가 다르면 핀이 겹치지 않는다(이 표본 200개)");
 });
 
-test("[VC1] 같은 세션에서 다시 사면 이어지는 장 번호로 새 핀 · 마지막 구매를 다시 보여 준다", () => {
+test("[VC1] 같은 세션에서 다시 사면 이어지는 장 번호로 새 핀 · 산 핀을 모두 다시 보여 준다", () => {
   const first = recordVoucherPurchase("vc-ledger", "voucher-purchase", 50_000, 2, new Date(0));
   const second = recordVoucherPurchase("vc-ledger", "voucher-purchase", 10_000, 1, new Date(0));
   assert.equal(first.pins.length, 2);
   assert.equal(second.pins.length, 1);
   assert.ok(!first.pins.includes(second.pins[0]!), "두 번째 구매 핀은 첫 구매 핀과 다르다");
-  assert.deepEqual(lastVoucherPurchase("vc-ledger", "voucher-purchase"), second);
-  assert.equal(lastVoucherPurchase("other-ledger", "voucher-purchase"), undefined, "다른 세션의 구매는 보이지 않는다");
+  assert.deepEqual(voucherPurchasesOf("vc-ledger", "voucher-purchase"), [first, second]);
+  assert.deepEqual(voucherPurchasesOf("other-ledger", "voucher-purchase"), [], "다른 세션의 구매는 보이지 않는다");
+});
+
+test("[VC5] 산 합계와 문자 금액 비교 — 모자람 · 맞음 · 많음 · 문자에 금액 없음 · 더 살 돈이 없음", () => {
+  const p = (denomination: number, quantity: number) => ({ denomination, quantity, pins: [], purchasedAt: new Date(0) });
+  assert.deepEqual(voucherDemandResult([p(10_000, 1)], "500,000", 1_000_000), { comparison: "less" });
+  assert.deepEqual(voucherDemandResult([p(10_000, 1)], "500,000", 100_000), { comparison: "less", uncoverable: true });
+  assert.deepEqual(voucherDemandResult([p(100_000, 1), p(100_000, 4)], "500,000", 0), { comparison: "equal" }, "나눠 사도 합계로 본다");
+  assert.deepEqual(voucherDemandResult([p(100_000, 6)], "500,000", 0), { comparison: "more" });
+  assert.equal(voucherDemandResult([p(10_000, 1)], undefined, 0), undefined, "검찰 · 청소년 상품권 문자 = 비교 없음");
 });
 
 test("[VC2] 권종 · 수량 · 1회 한도 판정", () => {
@@ -74,15 +84,13 @@ test("[VC2] 권종 · 수량 · 1회 한도 판정", () => {
   assert.equal(denominationLabel(50_000), "5만원권");
 });
 
-test("[VC3] 핀 · 권종 · 수량은 저장 · 전송되지 않는다(네트워크 · 저장소 0 · 완료 콜백 무인자)", () => {
+test("[VC3] 핀 · 권종 · 수량은 저장 · 전송되지 않는다(네트워크 · 저장소 0 · 완료 콜백 = 비교 결과만)", () => {
   const forbidden = /\b(fetch|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|indexedDB|httpsCallable|firebase|setDoc|addDoc|updateDoc)\b/;
   assert.doesNotMatch(VOUCHER_SOURCE.replace(/^\s*\/\/.*$/gm, ""), forbidden, "voucher.ts");
   const component = voucherComponentSource();
   assert.doesNotMatch(component.replace(/^\s*\/\/.*$/gm, ""), forbidden, "VoucherPurchaseMockup");
-  assert.match(component, /onCredentialSubmit: \(\) => void;/, "완료 콜백은 인자를 받지 않는다");
-  for (const call of component.match(/onCredentialSubmit\([^)]*\)/g) ?? []) {
-    assert.equal(call, "onCredentialSubmit()", `완료 콜백에 값을 실어 보내면 안 된다: ${call}`);
-  }
+  const calls = component.match(/onCredentialSubmit\?\.\([^)]*\)/g) ?? [];
+  assert.deepEqual(calls, ["onCredentialSubmit?.(result?.comparison, result?.uncoverable)"], "완료 콜백에는 비교 결과만 싣는다");
   assert.doesNotMatch(VOUCHER_SOURCE, /^import /m, "잎 모듈(값 import 0)");
 });
 

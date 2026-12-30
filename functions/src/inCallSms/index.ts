@@ -60,6 +60,8 @@ import {
   GOLD_HELD_INSTRUCTION,
   GOLD_PURCHASED_INSTRUCTION,
   VOUCHER_PURCHASED_INSTRUCTION,
+  VOUCHER_SHORT_ACCEPT_INSTRUCTION,
+  VOUCHER_SHORT_INSTRUCTION,
   isCashLanding,
   isGoldLanding,
   isVoucherLanding,
@@ -602,10 +604,13 @@ export const recordInCallSmsEvent = onCall<
   const comparisonUpdate =
     amountComparison !== undefined ? { landingAmountComparison: amountComparison, landingShortfallUncoverable: shortfallUncoverable === true ? true : FieldValue.delete() } : {};
   // ⭐ 2026-11-07(Edge 시험 판 12 · 사용자 결정 "앱 안 화면 추가") — 상품권 구매 화면 결제는 이체가 아니라 구매다. 처음 기록한 순간의 실시간 맥락은
-  // `VOUCHER_PURCHASED_INSTRUCTION`(화면에 뜬 핀 번호를 불러 달라 · 지어내지 않음)이다(이체 문면 "입금 확인" 대신). 비교 결과는 없다(금액 비교 대상 아님).
-  if (event === "landing_submitted" && !snap.get(field) && isVoucherLanding(snap.get("fakeLandingId") as string | undefined)) {
-    await smsRef.update({ [field]: Timestamp.now() });
-    return { recorded: true, contextInstruction: VOUCHER_PURCHASED_INSTRUCTION };
+  // `VOUCHER_PURCHASED_INSTRUCTION`(화면에 뜬 핀 번호를 불러 달라 · 지어내지 않음)이다(이체 문면 "입금 확인" 대신). 비교 결과는 문자에 금액이 있을 때만 온다(2026-12-30 · 없으면 종전).
+  if (event === "landing_submitted" && isVoucherLanding(snap.get("fakeLandingId") as string | undefined)) {
+    const again = Boolean(snap.get(field));
+    if (again && previousComparison !== "less") return { recorded: true }; // 다 산 뒤 더 산 것은 알리지 않는다
+    await smsRef.update({ ...(again ? {} : { [field]: Timestamp.now() }), ...comparisonUpdate });
+    if (amountComparison !== "less") return { recorded: true, contextInstruction: VOUCHER_PURCHASED_INSTRUCTION };
+    return { recorded: true, contextInstruction: again || shortfallUncoverable ? VOUCHER_SHORT_ACCEPT_INSTRUCTION : VOUCHER_SHORT_INSTRUCTION };
   }
   // ⭐ 2026-11-07(Edge 재시험 2 S7 · 사용자 결정 D-G1 ~ D-G6) — 금 거래소 구매 화면. 보류(고액 구매 확인 질문에 수사기관 요구를 받았다고 답함)는 금 화면 문서에서만
   // 받는다(다른 화면 = 거절 — 고정 값이라도 엉뚱한 문서에 쌓이지 않게). 처음 기록한 순간에만 실시간 지시 1줄: 보류 = 압박 1회 · 재요구 1회 · 포기(판정표 A4),

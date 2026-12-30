@@ -88,15 +88,15 @@ test("[T9 B1~B5 · Q2] 요청 조립 — 빈 키 · autoFilled · 표 밖 키 0 
 });
 
 test("[B2 · B3 · M6 · K4] 만들기 버튼이 꺼지는 조건 — 호칭 없음 · 금액 직접 입력 오류 · 이름 규칙 밖", () => {
-  assert.equal(customBlocksSubmit(form(), row(FAMILY), readNameValue), true, "H1");
-  assert.equal(customBlocksSubmit(form({ address: "엄마" }), row(FAMILY), readNameValue), false);
-  assert.equal(customBlocksSubmit(form({ address: "엄마", demand: "custom", demandInput: "" }), row(FAMILY), readNameValue), true, "빈 값");
-  assert.equal(customBlocksSubmit(form({ address: "엄마", demand: "custom", demandInput: "35" }), row(FAMILY), readNameValue), true);
-  assert.equal(customBlocksSubmit(form({ address: "엄마", recipientName: "kim1" }), row(FAMILY), readNameValue), true, "K4 숫자");
-  assert.equal(customBlocksSubmit(form({ address: "엄마", recipientName: "김" }), row(FAMILY), readNameValue), true, "K4 길이");
-  assert.equal(customBlocksSubmit(form({ address: "엄마", recipientName: "김영희" }), row(FAMILY), readNameValue), false, "K3");
-  assert.equal(customBlocksSubmit(form(), row(KIDNAP), readNameValue), false, "납치는 호칭 필수 아님");
-  assert.deepEqual(formProblems(form({ demand: "custom", demandInput: "35" }), row(KIDNAP), readNameValue), { demand: true, name: false });
+  assert.equal(customBlocksSubmit(form(), row(FAMILY), readNameValue, "advanced"), true, "H1");
+  assert.equal(customBlocksSubmit(form({ address: "엄마" }), row(FAMILY), readNameValue, "advanced"), false);
+  assert.equal(customBlocksSubmit(form({ address: "엄마", demand: "custom", demandInput: "" }), row(FAMILY), readNameValue, "advanced"), true, "빈 값");
+  assert.equal(customBlocksSubmit(form({ address: "엄마", demand: "custom", demandInput: "35" }), row(FAMILY), readNameValue, "advanced"), true);
+  assert.equal(customBlocksSubmit(form({ address: "엄마", recipientName: "kim1" }), row(FAMILY), readNameValue, "advanced"), true, "K4 숫자");
+  assert.equal(customBlocksSubmit(form({ address: "엄마", recipientName: "김" }), row(FAMILY), readNameValue, "advanced"), true, "K4 길이");
+  assert.equal(customBlocksSubmit(form({ address: "엄마", recipientName: "김영희" }), row(FAMILY), readNameValue, "advanced"), false, "K3");
+  assert.equal(customBlocksSubmit(form(), row(KIDNAP), readNameValue, "advanced"), false, "납치는 호칭 필수 아님");
+  assert.deepEqual(formProblems(form({ demand: "custom", demandInput: "35" }), row(KIDNAP), readNameValue, "advanced"), { demand: true, name: false });
 });
 
 test("[P5] 복원한 명목이 지금 난이도에 없으면 자동으로 돌리고 알린다 · 있으면 그대로", () => {
@@ -108,10 +108,10 @@ test("[P5] 복원한 명목이 지금 난이도에 없으면 자동으로 돌리
 });
 
 test("[Q5 P3] 비활성 칩 아래 글은 표에서 읽는다 — 손주 고급엔 송금이 없어 '초급 · 중급에서만'", () => {
-  assert.equal(purposeUnavailableLine(row(FAMILY), "repair"), "고급에서만 있어요");
+  assert.equal(purposeUnavailableLine(row(FAMILY), "repair"), "초급 · 고급에서만 있어요");
   assert.equal(purposeUnavailableLine(row(GRAND), "money"), "초급 · 중급에서만 있어요");
   assert.equal(purposeUnavailableLine(row(GRAND), "voucher"), "고급에서만 있어요");
-  assert.equal(purposeUnavailableLine(row(FAMILY), "settlement"), "", "모든 난이도에 있는 명목은 글 없음");
+  assert.equal(purposeUnavailableLine(row(FAMILY), "settlement"), "중급 · 고급에서만 있어요");
 });
 
 test("[M2 · M2b · M2c] 자동 금액 미리보기", () => {
@@ -247,4 +247,12 @@ test("[T12 배선] 만들기 화면 — 맞춤 거부 분기는 받는 분 카�
   // 표를 화면 코드에 따로 적지 않는다.
   assert.equal(/"settlement"|"voucher"/.test(page), false);
   assert.equal(Object.keys(CHALLENGE_CUSTOM_TABLE).length, 3);
+});
+
+test("[VM1] 상품권 난이도(손주 고급)는 100만 원까지 — 넘는 칩 · 직접 입력은 만들기를 막고, 다른 난이도는 300만 원까지", () => {
+  const f = (patch: Partial<CustomForm>) => form({ address: "할머니", ...patch });
+  assert.equal(customBlocksSubmit(f({ demand: 100 }), row(GRAND), readNameValue, "advanced"), false);
+  assert.equal(customBlocksSubmit(f({ demand: 200 }), row(GRAND), readNameValue, "advanced"), true);
+  assert.equal(customBlocksSubmit(f({ demand: "custom", demandInput: "110" }), row(GRAND), readNameValue, "advanced"), true);
+  assert.equal(customBlocksSubmit(f({ demand: 300 }), row(GRAND), readNameValue, "intermediate"), false);
 });

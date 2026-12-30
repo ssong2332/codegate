@@ -18,7 +18,7 @@ const FAMILY = "family-accident-deepvoice";
 const GRANDCHILD = "grandchild-impersonation";
 /** 판정표 TS1 ~ TS6 — 변형 · 시나리오 · 문자 · 화면판 송금 라벨. */
 const ROUTES: ReadonlyArray<readonly [string, string, string, string]> = [
-  ["fv-4dy4", FAMILY, "family-settlement-account", "합의금 송금 요구"],
+  ["fv-4dy4", FAMILY, "family-repair-account", "소액 즉시 송금 요구"],
   ["fv-krq3", FAMILY, "family-settlement-account", "합의금 송금 요구"],
   ["fv-66hh", FAMILY, "family-settlement-account", "합의금 송금 요구"],
   ["fv-h5sz", FAMILY, "family-repair-account", "소액 즉시 송금 요구"],

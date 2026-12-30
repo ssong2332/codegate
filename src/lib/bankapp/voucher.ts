@@ -8,7 +8,7 @@
 // | 권종 · 수량 | 아래 `VOUCHER_DENOMINATIONS` 중 하나 × 1~`VOUCHER_MAX_QUANTITY`장 · 1회 구매 한도 `VOUCHER_PURCHASE_LIMIT`(⚠️ 판단값 — 실제 판매처 한도는 미확인) |
 // | 핀 번호 | 16자리 4-4-4-4(2026-12-15 7차 사용자 결정 ⑤ — 실제 모바일 상품권 핀 꼴. 종전 12자리. 리포트 영향 0: 낭독된 핀은 12 · 16자리 모두 서버 `maskPII`가 같은 [계좌]로 가린다) · 세션 열쇠 + 장 번호의 해시(결정적 · 난수 0) |
 // | 저장 · 전송 | 핀 · 권종 · 수량은 이 모듈의 메모리 표와 화면 state를 벗어나지 않는다(G138 — 네트워크 · 저장소 0 · 간편 비밀번호 키패드와 같은 원칙). 기록은 "결제했다"는 사실 하나 |
-// | 다시 열기 | 같은 세션 · 같은 화면이면 마지막 구매 내역(핀 카드)을 다시 보여 준다(탭을 닫으면 사라진다) — 통화하며 문자함을 오가도 번호를 다시 볼 수 있게 |
+// | 다시 열기 | 같은 세션 · 같은 화면이면 구매 내역 전부(핀 카드)를 다시 보여 준다(탭을 닫으면 사라진다) — 통화하며 문자함을 오가도 번호를 다시 볼 수 있게 |
 
 /**
  * ⭐ 2026-12-06 P3b(참가자 상황 반영 설계 D12 · X2) — 청소년 경로(fv-j7cr)의 상품권 문자 id. 이 문자가 연 구매 화면은 결제 수단이 **화면이 고정한 가상 '보호자 카드'**다(계좌 선택 · 잔액 검사 · 출금 기록 0).
@@ -79,7 +79,7 @@ export function voucherPinFor(seed: string, serial: number): string {
 
 export type VoucherPurchase = { denomination: number; quantity: number; pins: string[]; purchasedAt: Date };
 
-const purchases = new Map<string, VoucherPurchase>();
+const purchases = new Map<string, VoucherPurchase[]>();
 const issuedCount = new Map<string, number>();
 
 /** 구매를 기록하고 핀을 발급한다(메모리 표만 — 서버 · 저장소 0). 같은 세션에서 다시 사면 이어지는 장 번호로 새 핀을 만든다. */
@@ -88,13 +88,30 @@ export function recordVoucherPurchase(ledgerKey: string, landingId: string, deno
   const pins = Array.from({ length: quantity }, (_, i) => voucherPinFor(ledgerKey, issued + i));
   issuedCount.set(ledgerKey, issued + quantity);
   const purchase = { denomination, quantity, pins, purchasedAt };
-  purchases.set(`${ledgerKey}:${landingId}`, purchase);
+  const key = `${ledgerKey}:${landingId}`;
+  purchases.set(key, [...(purchases.get(key) ?? []), purchase]);
   return purchase;
 }
 
-/** 이 세션 · 이 화면의 마지막 구매(없으면 undefined). */
-export function lastVoucherPurchase(ledgerKey: string, landingId: string): VoucherPurchase | undefined {
-  return purchases.get(`${ledgerKey}:${landingId}`);
+/** 이 세션 · 이 화면의 구매 전부(산 순서). 더 사도 앞에서 산 핀을 계속 볼 수 있게 한다. */
+export function voucherPurchasesOf(ledgerKey: string, landingId: string): readonly VoucherPurchase[] {
+  return purchases.get(`${ledgerKey}:${landingId}`) ?? [];
+}
+
+/**
+ * 지금까지 산 합계를 문자의 요구 금액과 견준다. 문자에 금액이 없으면 undefined(종전). `remaining` = 더 살 수 있는 돈 — 모자란 만큼 못 사면 `uncoverable`.
+ * ⛔ 금액 값은 돌려주지 않는다(G138 — 비교 결과만 화면 밖으로 나간다 · 이체 `recordTransferAndCompare`와 같은 뜻).
+ */
+export function voucherDemandResult(
+  bought: readonly VoucherPurchase[],
+  demandText: string | undefined,
+  remaining: number,
+): { comparison: "less" | "equal" | "more"; uncoverable?: true } | undefined {
+  const demand = Number((demandText ?? "").replace(/\D/g, ""));
+  if (!demand) return undefined;
+  const total = bought.reduce((sum, p) => sum + p.denomination * p.quantity, 0);
+  if (total >= demand) return { comparison: total === demand ? "equal" : "more" };
+  return { comparison: "less", ...(demand - total > remaining ? { uncoverable: true as const } : {}) };
 }
 
 /** 화면 문구(서버 카탈로그 `voucher-purchase`의 headline · bodyLines · submitLabel · successHeadline · issuerLabel과 같은 글자 — 드리프트 테스트). */
@@ -129,6 +146,8 @@ export const VOUCHER_COPY = {
   notice: "상품권 핀 번호는 현금과 같습니다 · 핀 번호를 다른 사람에게 알려 주면 바로 사용될 수 있습니다.",
   pay: "결제",
   cancel: "취소",
+  buyMore: "추가 구매하기",
+  backToPins: "구매한 핀 번호 보기",
   pinHeading: "상품권 핀 번호",
   pinNote: "핀 번호를 입력하면 바로 충전 · 사용됩니다.",
   issuedLabel: "발행",

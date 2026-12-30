@@ -224,7 +224,7 @@ export default function ChallengeCreatePage() {
     setCustomErrors({});
     setPurposeResetNote(false);
   };
-  const customBlocked = customRow ? customBlocksSubmit(custom, customRow, readNameValue) : false;
+  const customBlocked = customRow ? customBlocksSubmit(custom, customRow, readNameValue, customLevel) : false;
   const addressMissing = Boolean(customRow && customRow.addresses.length > 0 && !custom.address);
 
   // §144(DECISIONS #257) 판정표 VI — 보낼 목소리 칸(보이스 clone만). 녹음에서 돌아오면 `?voiceProfileId=`가 골라져 있다.
@@ -304,7 +304,7 @@ export default function ChallengeCreatePage() {
   }, [state]);
 
   // 아래 단추는 아직 못 채운 칸을 말하고, 누르면 그 칸으로 데려간다. 채워야 만들기 단추로 바뀐다(막는 조건은 그대로).
-  const problems = customRow ? formProblems(custom, customRow, readNameValue) : null;
+  const problems = customRow ? formProblems(custom, customRow, readNameValue, customLevel) : null;
   const missing: keyof typeof MISSING_LABEL | null = !displayName.trim()
     ? "name"
     : addressMissing

@@ -9,6 +9,9 @@ import {
   CHALLENGE_PLACE_KINDS,
   DEMAND_CHIP_MAN,
   DEMAND_INPUT_ERROR_LINE,
+  VOUCHER_DEMAND_ERROR_LINE,
+  CHALLENGE_DEMAND_MAX_WON,
+  demandMaxWon,
   PURPOSE_LABEL,
   RELATION_LABEL,
   autoDemandPreview,
@@ -88,17 +91,18 @@ export default function ChallengeCustomFields({ scenarioId, level, value, onChan
   if (!row) return null;
 
   const set = (patch: Partial<CustomForm>) => onChange({ ...value, ...patch });
-  const problems = formProblems(value, row, readName);
+  const problems = formProblems(value, row, readName, level);
+  const demandMax = demandMaxWon(row, level);
   const hasAddress = row.addresses.length > 0;
   const hasPurpose = purposeChips(row).length > 0;
-  const demandInputError = problems.demand ? DEMAND_INPUT_ERROR_LINE : errors.demand;
+  const demandInputError = problems.demand ? (demandMax < CHALLENGE_DEMAND_MAX_WON ? VOUCHER_DEMAND_ERROR_LINE : DEMAND_INPUT_ERROR_LINE) : errors.demand;
   const parsed = value.demand === "custom" ? parseDemandMan(value.demandInput) : null;
   // E5 — 서버가 이름을 거부하면 펼침을 강제한다(F3).
   const knownOpen = value.knownOpen || Boolean(errors.name);
   const nameError = problems.name ? "이름은 한글이나 영문 2~10자로 넣어 주세요." : errors.name;
 
   const [knownTitle, knownValue] = knownInfoSummary(value, readName).split(" — ");
-  const demandLabel = value.demand === "auto" ? "자동" : value.demand === "custom" ? (parsed !== null && !problems.demand ? `${parsed / 10_000}만` : "확인 필요") : `${value.demand}만`;
+  const demandLabel = value.demand === "auto" ? "자동" : value.demand === "custom" ? (parsed !== null && !problems.demand ? `${parsed / 10_000}만` : "확인 필요") : problems.demand ? "확인 필요" : `${value.demand}만`;
   const closeSheet = () => setSheet(null);
 
   const errLine = (text: string | undefined) =>
@@ -198,7 +202,7 @@ export default function ChallengeCustomFields({ scenarioId, level, value, onChan
             <ChoiceChip selected={value.demand === "auto"} disabled={disabled} onClick={() => set({ demand: "auto" })}>
               자동
             </ChoiceChip>
-            {DEMAND_CHIP_MAN.map((man) => (
+            {DEMAND_CHIP_MAN.filter((man) => man * 10_000 <= demandMax).map((man) => (
               <ChoiceChip key={man} selected={value.demand === man} disabled={disabled} onClick={() => set({ demand: man })}>
                 {man}만
               </ChoiceChip>
@@ -231,7 +235,7 @@ export default function ChallengeCustomFields({ scenarioId, level, value, onChan
           {value.demand === "auto" && <p className="text-[15px] text-ink-sub">{autoDemandPreview(scenarioId, hasPurpose ? value.purposeTag : null)}</p>}
           {value.demand === "custom" && errLine(demandInputError)}
         </PickSheet>
-        {value.demand !== "custom" && errLine(errors.demand)}
+        {value.demand !== "custom" && errLine(demandInputError)}
 
         {row.knownInfo && (
           <PickSheet title={knownTitle} value={problems.name || errors.name ? "확인 필요" : knownValue} open={knownOpen} onOpen={() => set({ knownOpen: true })} onClose={() => knownOpen && set({ knownOpen: false })} disabled={disabled}>

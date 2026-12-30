@@ -19,7 +19,7 @@ import { ensureFirebaseAdminApp } from "../firebaseAdmin";
 import { maskPII } from "../guardrails";
 import { generateOpeningLine } from "../roleplay";
 import { SCENARIO_PROMPTS } from "../scenarios";
-import { assignFlowVariantForChallenge } from "../session/variantAssignment";
+import { assignFlowVariantForChallenge, storedPurposeTag } from "../session/variantAssignment";
 import { PUBLIC_SCENARIOS, isAdvancedOnlyScenario } from "../scenarios/publicMeta";
 import { markChallengeInProgressIfConsented } from "../shared/challengeCompletion";
 // §143 — `./index`(createChallenge가 합성 키를 읽는다)를 가져오므로 같은 시크릿을 선언한다(secretDeclarationGate (i)).
@@ -53,8 +53,13 @@ import { readStoredPersonaCard } from "../session/personaCard";
 import { readStoredChallengeCustom } from "./customization";
 import { startCallerLabelFor } from "../callLegs/legPlan";
 import { findFlowVariant } from "../scenarios/flowVariants";
+import { pickSessionCharacters } from "../scenarios/scammerCharacters";
+import { FAMILY_ACCIDENT_SCENARIO_ID, GRANDCHILD_IMPERSONATION_SCENARIO_ID } from "../scenarios/publicMeta";
 
 ensureFirebaseAdminApp();
+
+/** 챌린지에서 인물 봇을 배정하는 시나리오(2026-12-30 사용자 결정 — 가족 사칭 둘만. 다른 시나리오를 켜려면 그 봇을 챌린지로 다시 시험한다). */
+const CHALLENGE_BOT_SCENARIOS: readonly string[] = [FAMILY_ACCIDENT_SCENARIO_ID, GRANDCHILD_IMPERSONATION_SCENARIO_ID];
 
 const REPORT_REASONS = new Set(["unwanted", "harassment", "impersonation_concern", "other"]);
 
@@ -191,7 +196,7 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
       scenarioId,
       resolved.difficultyLevel,
       resolved.challengeId,
-      challengeCustom?.purposeTag,
+      storedPurposeTag(scenarioId, resolved.difficultyLevel, challengeCustom?.purposeTag),
     );
     // §81 — 세션 가상 은행명을 오프닝 전에 고른다(오프닝 대사와 세션 문서가 같은 이름을 쓴다).
     // U3 — 변형 배정 뒤로 옮겼다: 예금주가 보이는 계좌면 그 묶음의 고정 은행(`smsGate.ts` `pickSessionBankName`).
@@ -242,6 +247,8 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
       // --- action === "create": 소모(§14.4)+세션 생성을 원자적으로 커밋 ---
       const sessionRef = db.collection("sessions").doc();
       const now = Timestamp.now();
+      const variant = CHALLENGE_BOT_SCENARIOS.includes(scenarioId) ? findFlowVariant(flowVariantId) : undefined;
+      const characters = variant ? pickSessionCharacters(sessionRef.id, scenarioId, variant.legs, variant.variantId) : undefined;
       const sessionDoc: SessionDoc = {
         sessionId: sessionRef.id,
         uid: callerUid,
@@ -268,6 +275,7 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
         fictionalBankName,
         // T191 S5 — 배정된 흐름 변형의 불투명 ID(일반 세션과 같은 필드 · 같은 해석 경로).
         flowVariantId,
+        ...(characters ?? {}),
         ...(isMock ? { llmProvider: "mock" as const } : {}),
         // §88 — 오프닝에 넘긴 것과 같은 카드(부재 = 필드 부재). 수신자 화면은 `inputBy: "sender"` 카드를 통화 전에 그리지 않는다.
         ...(personaCard ? { personaCard } : {}),

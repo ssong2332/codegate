@@ -24,7 +24,7 @@ import { resolveFamilyAddressPrompt } from "../../scenarios/familyAddress";
 import { buildSystemPrompt } from "../../roleplay/promptAssembly";
 import { buildInCallSmsDoc } from "../../inCallSms/buildDoc";
 import { deliverSmsThroughGate } from "../../inCallSms/smsDelivery";
-import { assignFlowVariantForChallenge, challengePurposeTags, pickChallengeVariantId } from "../../session/variantAssignment";
+import { assignFlowVariantForChallenge, challengePurposeTags, pickChallengeVariantId, storedPurposeTag } from "../../session/variantAssignment";
 import {
   AUTO_DEMAND_WON_BY_PURPOSE,
   CHALLENGE_CUSTOM_SCENARIOS,
@@ -86,7 +86,10 @@ test("[V 메타] 가족 사고 · 손주 배정 풀 변형은 모두 명목이 �
       assert.ok(tag && CHALLENGE_CUSTOM_SCENARIOS[id].purposes.includes(tag), `${variantId} 명목 ${tag}`);
     }
   }
-  assert.deepEqual([...challengePurposeTags(FAMILY, "beginner")], ["settlement"]);
+  assert.deepEqual([...challengePurposeTags(FAMILY, "beginner")], ["repair"]);
+  // 2026-12-30 전에 만든 초급 링크(합의금 저장)도 열린다 — 있는 명목은 그대로 둔다.
+  assert.equal(findFlowVariant(assignFlowVariantForChallenge(FAMILY, "beginner", "old-link", storedPurposeTag(FAMILY, "beginner", "settlement")))?.purposeTag, "repair");
+  assert.equal(storedPurposeTag(FAMILY, "advanced", "settlement"), "settlement");
   assert.deepEqual([...challengePurposeTags(FAMILY, "advanced")].sort(), ["repair", "settlement"]);
   assert.deepEqual([...challengePurposeTags(GRANDCHILD, "intermediate")], ["money"]);
   assert.deepEqual([...challengePurposeTags(GRANDCHILD, "advanced")], ["voucher"]);
@@ -104,9 +107,9 @@ test("[V1 · V3] 명목을 고르면 그 명목 변형만 · 비우면 종전 �
 });
 
 test("[V2] 그 난이도에 없는 명목 — 만들기 거부 · 배정도 조용히 바꾸지 않고 거부", () => {
-  assert.deepEqual(read({ familyAddress: "엄마", purposeTag: "repair" }, FAMILY, "beginner"), { ok: false, reason: "challenge-purpose-unavailable" });
+  assert.deepEqual(read({ familyAddress: "엄마", purposeTag: "repair" }, FAMILY, "intermediate"), { ok: false, reason: "challenge-purpose-unavailable" });
   assert.deepEqual(read({ familyAddress: "할머니", purposeTag: "money" }, GRANDCHILD, "advanced"), { ok: false, reason: "challenge-purpose-unavailable" });
-  assert.throws(() => assignFlowVariantForChallenge(FAMILY, "beginner", "abc", "repair"), /선택한 난이도/);
+  assert.throws(() => assignFlowVariantForChallenge(FAMILY, "intermediate", "abc", "repair"), /선택한 난이도/);
   // D4 — 변형이 없는 명목(병원비)은 1차 선택지 밖.
   assert.deepEqual(read({ familyAddress: "엄마", purposeTag: "hospital" }), { ok: false, reason: "challenge-purpose-invalid" });
 });
@@ -309,7 +312,7 @@ test("[R7] 손주 상품권 문자 '할머니' — 할아버지를 고르면 문
 test("[C4 · 배선] 오프닝 · 세션 문서 · 호출부 6곳 · 문자 2곳 · 생성 · 소모가 같은 값을 쓴다", () => {
   const consent = src("challenge/userAccess.ts");
   assert.match(consent, /readStoredChallengeCustom\(preChallenge\?\.challengeCustom\)/);
-  assert.match(consent, /assignFlowVariantForChallenge\(\s*scenarioId,\s*resolved\.difficultyLevel,\s*resolved\.challengeId,\s*challengeCustom\?\.purposeTag,\s*\)/);
+  assert.match(consent, /assignFlowVariantForChallenge\(\s*scenarioId,\s*resolved\.difficultyLevel,\s*resolved\.challengeId,\s*storedPurposeTag\(scenarioId, resolved\.difficultyLevel, challengeCustom\?\.purposeTag\),\s*\)/);
   assert.match(consent, /familyAddress: challengeCustom\?\.familyAddress, challengeCustom \}/, "오프닝 입력");
   assert.match(consent, /\.\.\.\(challengeCustom \? \{ challengeCustom \} : \{\}\),\s*\.\.\.\(challengeCustom\?\.familyAddress \? \{ familyAddress: challengeCustom\.familyAddress \} : \{\}\),/, "세션 문서 C3");
   assert.match(consent, /startCallerLabelFor\(findFlowVariant\(flowVariantId\), scenarioId\)/, "C4 시작 수신 번호");
@@ -326,4 +329,12 @@ test("[C4 · 배선] 오프닝 · 세션 문서 · 호출부 6곳 · 문자 2곳
   assert.match(create, /readChallengeCustomRequest\(challengeCustomInput, scenarioId,/);
   assert.ok(create.indexOf("readChallengeCustomRequest(") < create.indexOf(".collection(\"challenges\")"), "검증이 Firestore 읽기보다 앞");
   assert.equal((create.match(/challengeCustom: FieldValue\.delete\(\)/g) ?? []).length, 3, "S4 — 소모 · 폐기 · 보존 만료에서 지운다");
+});
+
+test("[VM2] 상품권 난이도(손주 고급)는 100만 원까지만 받는다 — 명목을 비워도 같고, 중급은 300만 원까지", () => {
+  const ok = (level: "intermediate" | "advanced", demandWon: number) =>
+    readChallengeCustomRequest({ familyAddress: "할머니", demandWon }, "grandchild-impersonation", (tag) => challengePurposeTags("grandchild-impersonation", level).has(tag));
+  assert.equal(ok("advanced", 1_000_000).ok, true);
+  assert.deepEqual(ok("advanced", 1_100_000), { ok: false, reason: "challenge-demand-invalid" });
+  assert.equal(ok("intermediate", 3_000_000).ok, true);
 });

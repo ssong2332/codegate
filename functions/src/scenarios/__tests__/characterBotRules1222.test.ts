@@ -38,7 +38,13 @@ const BOT_CALLS = [
 ] as const;
 
 test("[R2 운영 판1] 화내는 차례 전 핀잔 · 위협 금지 — 세 봇 문서 · 봇 통화 조립에 규칙 1회 · 판1 실제 핀잔 문구를 금지 예로 · 역검증(규칙 줄 뺀 사본은 실패)", () => {
-  for (const b of DOC_BOTS) assert.equal(b.instruction.split("그 지시가 오기 전에는").length - 1, 1, `${b.characterId}: 규칙 1회`);
+  // 화내지 않는 봇(장난에 담담 · 거절에 화 없음)에는 화내는 차례가 없다 — 대신 탓하지도 화내지도 않는다는 줄을 본다.
+  const calm = (id: string) => { const c = findScammerCharacter(id)!; return c.behavior.prankReaction === "deadpan" && c.behavior.refusalAnger.kind === "never"; };
+  assert.deepEqual(DOC_BOTS.filter((b) => calm(b.characterId)).map((b) => b.characterId).sort(), ["sc-g6n3", "sc-p4t7"]);
+  for (const b of DOC_BOTS) {
+    if (calm(b.characterId)) assert.match(b.instruction, /장난이나 놀림, 엉뚱한 말은 탓하지 않고[\s\S]*화내거나 겁주지 않는다/, b.characterId);
+    else assert.equal(b.instruction.split("그 지시가 오기 전에는").length - 1, 1, `${b.characterId}: 규칙 1회`);
+  }
   for (const [variantId, legIndex, characterId] of BOT_CALLS) {
     const prompt = assembled(variantId, legIndex, characterId);
     assert.match(prompt, PRE_ANGER_RULE, `${variantId} 레그 ${legIndex}`);
