@@ -13,7 +13,7 @@
 // 과신 표현은 쓰지 않는다(PRD Risks — 실제로는 다시 속을 수 있다는 사실을 왜곡하지 않는다).
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, getDocFromServer } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { endSession } from "@/lib/api";
 import type { EndSessionReason } from "@/lib/api/types";
@@ -34,6 +34,7 @@ import { Wait } from "@/components/ui/drill/parts";
 import { EXIT_BOARD } from "@/lib/design/e2Prep";
 import { pickFirstDeceivedIndex } from "@/lib/report/reportAccuracy";
 import { resolveRewindEntry } from "@/lib/rewind/rewindEntry";
+import { endOrConfirm } from "@/lib/session/endOrConfirm";
 import { awaitTranscriptFlush } from "@/lib/session/transcriptFlushHandoff";
 import { releaseSessionPhotos } from "@/lib/messenger/sessionPhotos";
 import {
@@ -83,7 +84,10 @@ function requestEndSession(sid: string, endReason: EndSessionReason) {
   // 2026-11-07 — 통화 종료 버튼 힌트(`endReasonHint.ts` B1)는 사유가 `user_ended`일 때만 싣는다(서버 `session/endReason.ts` H1과 같은 조건).
   const hangupButton = endReason === "user_ended" && peekPendingHangupButton(sid);
   const endedAgoMs = peekPendingCallEndedAgoMs(sid);
-  return endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}), ...(endedAgoMs !== undefined ? { endedAgoMs } : {}) });
+  return endOrConfirm(
+    () => endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}), ...(endedAgoMs !== undefined ? { endedAgoMs } : {}) }),
+    async () => (await getDocFromServer(doc(db, "sessions", sid))).data()?.status === "ended",
+  );
 }
 
 export default function SessionEndPage() {

@@ -117,6 +117,7 @@
   "src/lib/legal/legalContent.test.ts",
   "scripts/hosting-security-headers.test.mjs",
   "src/lib/motion/routeMotion.test.ts",
+  "src/lib/session/endOrConfirm.test.ts",
   "src/lib/session/transcriptFlushHandoff.test.ts",
   "src/lib/pagetoc/pageToc.test.ts",
   "src/lib/pagetoc/viewportUnits.test.ts",
