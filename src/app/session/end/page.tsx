@@ -22,6 +22,8 @@ import {
   clearPendingHangupButton,
   clearPendingSession,
   getPendingSessionId,
+  peekPendingCallEndedAgoMs,
+  peekPendingChallengeName,
   peekPendingEndReason,
   peekPendingHangupButton,
 } from "@/lib/recording";
@@ -80,7 +82,8 @@ function requestEndSession(sid: string, endReason: EndSessionReason) {
   const diag = peekPendingCallDiag(sid);
   // 2026-11-07 — 통화 종료 버튼 힌트(`endReasonHint.ts` B1)는 사유가 `user_ended`일 때만 싣는다(서버 `session/endReason.ts` H1과 같은 조건).
   const hangupButton = endReason === "user_ended" && peekPendingHangupButton(sid);
-  return endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}) });
+  const endedAgoMs = peekPendingCallEndedAgoMs(sid);
+  return endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}), ...(endedAgoMs !== undefined ? { endedAgoMs } : {}) });
 }
 
 export default function SessionEndPage() {
@@ -92,9 +95,11 @@ export default function SessionEndPage() {
   // — 요청이 실패해 재시도하거나 새로고침해도 같은 사유가 남는다.
   const [endReason] = useState<EndSessionReason>(() => (sessionId ? peekPendingEndReason(sessionId) : "user_ended"));
   const [state, setState] = useState<PageState>(sessionId ? "ending" : "no-session");
-  const [challenge, setChallenge] = useState<{ challengeId: string; displayName: string } | null>(
-    null,
-  );
+  // 2026-12-30 — 지인 훈련은 첫 그림부터 그 문구다(종료 처리를 기다리면 혼자 훈련 문구가 뜬 뒤 바뀐다).
+  const [challenge, setChallenge] = useState<{ challengeId: string; displayName: string } | null>(() => {
+    const displayName = sessionId ? peekPendingChallengeName(sessionId) : null;
+    return displayName === null ? null : { challengeId: "", displayName };
+  });
   // T70(UX-028 진입점, AC-062) — 리포트는 endSession이 비동기로 만들기 때문에 이 화면에 도달한
   // 시점에 아직 없을 수 있다. 준비될 때까지 폴링하고, 그동안 버튼은 비활성 + "리포트를 준비하고
   // 있어요"로 알린다(UF-009 Failure (a) — 침묵 실패 금지).
@@ -132,7 +137,8 @@ export default function SessionEndPage() {
         if (cancelled) return;
         const challengeContext = await fetchChallengeContext(sessionId);
         if (cancelled) return;
-        setChallenge(challengeContext);
+        // 조회 실패(null)가 위 힌트를 혼자 훈련으로 되돌리지 않는다.
+        setChallenge((hint) => challengeContext ?? hint);
         // 종료 성공 시 사전 세션 id·힌트를 비운다 — 같은 탭에서 다음 훈련이 종료된 세션을
         // 되살려 쓰던 치명 버그 차단(pendingSession.clearPendingSession 주석 참고). 이 화면의
         // 로컬 sessionId 변수는 이미 캡처돼 있어 "리포트 보기"(쿼리 파라미터로 전달)는 영향 없다.

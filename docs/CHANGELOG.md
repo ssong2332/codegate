@@ -9,7 +9,7 @@ Owner: docs agent (see AGENTS.md). Format: [Keep a Changelog](https://keepachang
 ### Fixed
 - **통화 음량 버튼 · 수화부 · 스피커 음질(안드로이드 크롬)**: ① 스피커 버튼이 실제 출력 자리를 바꾸고, 통화는 수화부에서 시작한다(이어폰이 있으면 이어폰). ② 자리가 실제로 바뀔 때 크롬이 출력을 '통화' 용도로 다시 만들어 볼륨 키가 통화 음량을 조절한다(실측 표 = `callRoute.ts`). ③ 스피커 모드의 압축 · 2.5배 증폭을 쓰지 않는다(아이폰 · PC 포함 — 통화 모드에 감쇠가 없는 옛 출력 경로만 종전). 출력 자리 전환은 안드로이드 크롬만이다. 아이폰 수화부는 iOS 26 `setSinkId`로 가능해 보이나(WebKit 소스) 실기가 없어 넣지 않았다. 출력 자리 되돌리기 · 비교 = `?callroute=0` · 진단 행 `out.route`.
 
-> ⚠️ **아래 블록(2026-12-30, 브랜치 `claude/voxcpm2-voice-1229`)**: 배포 0회. 새 대본 화면은 `GSV_ENDPOINT_URL`을 `codegate-voxcpm`으로 바꾸는 것과 함께 배포해야 한다 — 옛 서비스는 새 대본 녹음을 거절한다.
+> ⚠️ **아래 블록(2026-12-30, 브랜치 `claude/voxcpm2-voice-1229`)**: 2026-12-30 배포 완료(Modal · Hosting · Functions, `GSV_ENDPOINT_URL` = `codegate-voxcpm`) · 운영 실통화 확인. 되돌릴 때는 Hosting과 함께 — 옛 서비스는 새 대본 녹음을 거절한다.
 
 ### Changed
 - **목소리 녹음 대본 · 복제 음성 (전환 준비)**: 대본을 말투 안내 11줄에서 평소 말투 9줄로 바꾸고(앞 · 가운데 · 끝마다 3줄 묶음 4개 중 하나를 녹음 때마다 뽑는다), 복제 합성 서비스를 VoxCPM2(`services/voxcpm`)로 추가했다. 복제 통화에서 숫자 안의 쉼표 · 점에서는 문장을 끊지 않는다.

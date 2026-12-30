@@ -8,8 +8,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   END_REASON_HINT_ALLOWED,
+  encodeCallEndedHint,
+  encodeChallengeHint,
   encodeEndReasonHint,
   encodeHangupButtonHint,
+  readCallEndedAgoMs,
+  readChallengeHint,
   readEndReasonHint,
   readHangupButtonHint,
   resolveEndReasonHint,
@@ -79,7 +83,7 @@ test("[G512 · C4-2 · Minor-2] 종료 화면 — 힌트를 읽어 endSession에
   assert.ok(retryThen > 0 && retryClear > retryThen && retryClear < retryCatch, "재시도 경로의 힌트 삭제가 성공 콜백(.then) 안이 아니다");
   assert.equal(src.split("clearPendingEndReason(").length - 1, 1, "힌트 삭제 호출은 재시도 성공 콜백 1곳뿐이어야 한다");
   // 2026-11-06 요청 2 — 같은 요청에 통화 진단 요약(`diag`)을 함께 싣는다.
-  assert.ok(src.includes("endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}) })"), "endSession 요청에 힌트 값이 실리지 않는다");
+  assert.ok(src.includes("endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}), ...(endedAgoMs !== undefined ? { endedAgoMs } : {}) })"), "endSession 요청에 힌트 값이 실리지 않는다");
   assert.equal(src.includes('endReason: "user_ended"'), false, "옛 고정값 요청이 남았다");
   // C4-2 주석 정정 — 옛 문장(C1 허용목록 뒤 거짓)이 원문 그대로 남아 있지 않다.
   assert.equal(src.includes("endSession 서버는 이미 어떤 endReason이든 멱등하게 처리한다"), false, "옛 거짓 주석이 그대로 남았다");
@@ -116,7 +120,7 @@ test("[G512 역검증] 힌트 줄을 지운 사본 · 고정값으로 되돌린 
   assert.notEqual(playPoisoned, play, "주입 앵커가 없다");
   assert.equal((playPoisoned.match(/setPendingEndReason\(/g) ?? []).length, 0);
   const end = read("src/app/session/end/page.tsx");
-  const endPoisoned = end.replace("endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}) })", 'endSession({ sessionId: sid, endReason: "user_ended" })');
+  const endPoisoned = end.replace("endSession({ sessionId: sid, endReason, ...(diag ? { diag } : {}), ...(hangupButton ? { hangupButton: true as const } : {}), ...(endedAgoMs !== undefined ? { endedAgoMs } : {}) })", 'endSession({ sessionId: sid, endReason: "user_ended" })');
   assert.notEqual(endPoisoned, end, "주입 앵커가 없다");
   assert.equal(endPoisoned.includes('endReason: "user_ended"'), true);
 });
@@ -148,4 +152,29 @@ test("[2026-11-07 배선] 버튼 힌트는 통화 종료 버튼 1곳에서만 ·
   const end = read("src/app/session/end/page.tsx");
   assert.ok(end.includes('const hangupButton = endReason === "user_ended" && peekPendingHangupButton(sid);'));
   assert.ok(end.includes("...(hangupButton ? { hangupButton: true as const } : {})"));
+});
+
+test("2026-12-30 통화를 끊은 시각 — 종료 요청까지 지난 ms를 낸다(같은 세션만 · 음수 · 깨진 값 = 없음)", () => {
+  const stored = encodeCallEndedHint("sess-a", 1_000);
+  assert.equal(readCallEndedAgoMs(stored, "sess-a", 13_000), 12_000);
+  assert.equal(readCallEndedAgoMs(stored, "sess-b", 13_000), undefined);
+  assert.equal(readCallEndedAgoMs(stored, "sess-a", 500), undefined);
+  assert.equal(readCallEndedAgoMs(null, "sess-a", 13_000), undefined);
+  assert.equal(readCallEndedAgoMs("{x", "sess-a", 13_000), undefined);
+});
+
+test("2026-12-30 지인 훈련 힌트 — 종료 화면 첫 문구가 뜬 뒤에 바뀌지 않게 보낸 분 이름을 미리 넘긴다(같은 세션만)", () => {
+  const stored = encodeChallengeHint("sess-a", "민수");
+  assert.equal(readChallengeHint(stored, "sess-a"), "민수");
+  assert.equal(readChallengeHint(stored, "sess-b"), null);
+  assert.equal(readChallengeHint(null, "sess-a"), null);
+  assert.equal(readChallengeHint("{x", "sess-a"), null);
+});
+
+test("2026-12-30 배선 — 통화 화면이 끊은 시각 · 지인 훈련 동의가 이름을 남기고 종료 화면이 첫 그림부터 읽는다", () => {
+  assert.ok(read("src/app/session/play/page.tsx").includes("if (sessionId) setPendingCallEnded(sessionId);"));
+  assert.ok(read("src/app/challenge/join/page.tsx").includes("setPendingChallengeName(result.sessionId, displayName);"));
+  const end = read("src/app/session/end/page.tsx");
+  assert.ok(end.includes("peekPendingCallEndedAgoMs(sid)"));
+  assert.ok(end.includes("peekPendingChallengeName(sessionId)"));
 });

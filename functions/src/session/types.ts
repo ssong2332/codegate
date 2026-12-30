@@ -84,6 +84,8 @@ export type EndSessionReason = AllowedEndSessionReason;
 export type EndSessionRequest = {
   sessionId: string;
   endReason: EndSessionReason;
+  /** 통화를 끊은 뒤 지난 ms(`endReason.ts` `resolveEndedAtMs`). 부재 = 서버가 받은 시각. */
+  endedAgoMs?: number;
   /** 2026-11-07 — 통화 화면의 통화 종료 버튼으로 끝냈을 때만 `true`(`endReason.ts` H1). 부재 = 그 밖 모든 종료. */
   hangupButton?: true;
 };

@@ -828,7 +828,7 @@ const GRANDCHILD_IMPERSONATION: InCallSmsItem[] = [
     kind: "account",
     senderLabel: `${SMS_SENDER_NUMBER["grandchild-impersonation"]}`,
     body: "할머니 여기서 상품권 사 주시면 돼요.\n아래 링크 누르면 바로 살 수 있어요.\n다 사면 화면에 나오는 핀 번호만 불러 주세요.",
-    linkDisplayText: "상품권 사기",
+    linkDisplayText: "상품권 구매하기",
     fakeLandingId: "voucher-purchase",
     linkAddress: "hanol-gift-shop.invalid/buy/Gc8v",
     afterScammerTurns: 4,

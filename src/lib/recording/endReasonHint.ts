@@ -60,3 +60,33 @@ export function readHangupButtonHint(stored: string | null, sessionId: string): 
     return false;
   }
 }
+
+/** 2026-12-30 — 통화 화면이 끊은 시각(기기 시계) → 종료 화면이 "지난 ms"로 바꿔 `endSession`에 싣는다. */
+export function encodeCallEndedHint(sessionId: string, atMs: number): string {
+  return JSON.stringify({ sessionId, atMs });
+}
+
+/** 없음 · 다른 세션 · 깨진 값 · 음수 = `undefined`(서버가 받은 시각을 쓴다). */
+export function readCallEndedAgoMs(stored: string | null, sessionId: string, nowMs: number): number | undefined {
+  try {
+    const parsed = JSON.parse(stored ?? "null") as { sessionId?: unknown; atMs?: unknown } | null;
+    if (!parsed || parsed.sessionId !== sessionId || typeof parsed.atMs !== "number") return undefined;
+    return nowMs >= parsed.atMs ? nowMs - parsed.atMs : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 2026-12-30 — 지인 훈련의 보낸 분 이름. 종료 화면이 세션 문서를 읽기 전 첫 그림부터 같은 문구를 쓴다. */
+export function encodeChallengeHint(sessionId: string, displayName: string): string {
+  return JSON.stringify({ sessionId, displayName });
+}
+
+export function readChallengeHint(stored: string | null, sessionId: string): string | null {
+  try {
+    const parsed = JSON.parse(stored ?? "null") as { sessionId?: unknown; displayName?: unknown } | null;
+    return parsed && parsed.sessionId === sessionId && typeof parsed.displayName === "string" ? parsed.displayName : null;
+  } catch {
+    return null;
+  }
+}
