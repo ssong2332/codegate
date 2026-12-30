@@ -42,26 +42,8 @@ import Drill from "@/components/ui/drill/Drill";
 import { DrillBar, DrillState, Wait } from "@/components/ui/drill/parts";
 import { snd, sndMute } from "@/lib/drill/snd";
 import { After, Broken, EmptyMinute, Live, ScriptPreview, type Take } from "./screens";
+import { pickScript } from "./tone";
 import "./record.css";
-
-// 지정 대본(1분 안 · 상황 11가지 · 201음절) — 목소리 복제가 억양까지 배우도록 감정 · 말투가 다른 문장을 고루 담는다.
-// 판정표: 평서 · 질문 · 다급 · 걱정 · 기쁨 · 부탁 · 놀람 · 화남 · 숫자 · 짧은 대답 · 차분한 다짐.
-// ⛔ 돈 · 이체 · 계좌 · 인증번호를 요구하는 문장은 넣지 않는다 — 본인 목소리 녹음이 그 자체로 악용될 수 있다.
-// 정확 대사 일치 검증은 하지 않는다(UX.md Validation) — 낭독 유도 목적의 고정 문구다.
-// 말투대로 짠 글자는 `tone.ts` — 대본을 바꾸면 함께 바꾼다.
-const SCRIPT_LINES: { cue: string; text: string }[] = [
-  { cue: "또박또박", text: "안녕하세요. 지금부터 제 목소리를 천천히 녹음해 보겠습니다." },
-  { cue: "묻듯이", text: "오늘 저녁에 떡볶이 먹을까? 혹시 내일 오후에 시간 괜찮아요?" },
-  { cue: "다급하게", text: "잠깐만, 빨리 와 줘! 지금 정말 급하단 말이야!" },
-  { cue: "걱정스럽게", text: "어떡하지... 너무 걱정돼서 아무것도 손에 안 잡혀." },
-  { cue: "기쁘게", text: "와, 진짜 잘됐다! 정말 축하해!" },
-  { cue: "미안한 듯", text: "미안해, 내가 실수했어. 한 번만 이해해 줄래?" },
-  { cue: "놀라서", text: "뭐라고? 정말이야? 믿을 수가 없네." },
-  { cue: "짜증 내듯", text: "아, 진짜 왜 그래! 그만 좀 해!" },
-  { cue: "숫자를 또렷이", text: "약속은 오후 세 시 사십오 분이고, 번호는 공일공, 삼사오육, 칠팔구공이야." },
-  { cue: "가볍게", text: "응, 알겠어. 아니야, 괜찮아." },
-  { cue: "차분하게", text: "전화로 다급한 이야기를 들으면, 먼저 끊고 직접 확인하겠습니다." },
-];
 
 /** 시작 소리가 다 나고 나서야 마이크를 연다 — 녹음에 화면 소리가 들어가지 않게(UX D-179). */
 const LEAD_MS = 900;
@@ -78,6 +60,8 @@ export default function RecordPage() {
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>("idle");
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  // 화면에 들어올 때와 다시 녹음할 때 새로 뽑는다. 첫 화면은 "확인 중"이라 미리 그린 HTML과 어긋나지 않는다.
+  const [lines, setLines] = useState(pickScript);
   const recorder = useVoiceRecorder();
   const startRecorder = recorder.start;
   const takeRef = useRef<Take>({ peaks: [], turns: [0] });
@@ -270,6 +254,7 @@ export default function RecordPage() {
     setUploadStatus("idle");
     if (uploaded) setUploaded(null);
     else recorder.reset();
+    setLines(pickScript());
   };
   const redoLabel = uploaded ? "다른 파일 고르기 · 직접 녹음하기" : "다시 녹음하기";
   const tooShort = !uploaded && recorder.elapsedSeconds < MIN_RECORDING_SECONDS;
@@ -321,7 +306,7 @@ export default function RecordPage() {
 
       {lead || micOpen ? (
         <Live
-          lines={SCRIPT_LINES}
+          lines={lines}
           phase={lead ? "lead" : recorder.status === "recording" ? "recording" : "asking"}
           seconds={recorder.elapsedSeconds}
           readLevel={recorder.readLevel}
@@ -335,7 +320,7 @@ export default function RecordPage() {
       ) : uploaded ? (
         <After
           key={uploaded.url}
-          lines={SCRIPT_LINES}
+          lines={lines}
           url={uploaded.url}
           seconds={uploaded.seconds}
           file={uploaded.wav}
@@ -350,7 +335,7 @@ export default function RecordPage() {
       ) : recorder.status === "stopped" && recorder.audioUrl ? (
         <After
           key={recorder.audioUrl}
-          lines={SCRIPT_LINES}
+          lines={lines}
           url={recorder.audioUrl}
           seconds={recorder.elapsedSeconds}
           takeRef={takeRef}
@@ -378,10 +363,10 @@ export default function RecordPage() {
           <div className={`two ${isSendRecording ? "send" : ""}`}>
             <div className="wrap top">
               <h1 className="h2">본인 목소리를 녹음해 주세요</h1>
-              <p className="lede">녹음한 목소리로 훈련용 가상 통화가 만들어져요. 편하게 읽어 주세요. 한 문장씩 크게 보여 드려요.</p>
+              <p className="lede">녹음한 목소리로 훈련용 가상 통화가 만들어져요. 평소 통화하듯 편하게 읽어 주세요. 한 문장씩 크게 보여 드려요.</p>
             </div>
             <div className="wrap">
-              <ScriptPreview lines={SCRIPT_LINES} />
+              <ScriptPreview lines={lines} />
             </div>
             <div className="wrap panel">
               <EmptyMinute />

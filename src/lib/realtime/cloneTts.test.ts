@@ -1,4 +1,5 @@
 // §143 — 복제 합성 스트림: 자르기 판정표 C · 한 번에 한 조각 · 취소 뒤 늦은 PCM 버림 · 재연결 1회 뒤 실패(D5) · 문구 · 대본 대조.
+import { BLOCKS } from "../../app/onboarding/record/tone.ts";
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -43,6 +44,13 @@ test("[§143 판정표 C2 · 스트림] 첫 조각 = 쉼표 · 둘째부터 문�
   sock.msg({ type: "done", id: 3 });
   s.push("네, 알겠어요. 그럼");
   assert.deepEqual(sock.says().map((m) => m.text).at(-1), "네,"); // 새 턴 첫 조각
+});
+
+test("[§143 판정표 C] 숫자 속 쉼표 · 소수점에서 자르지 않는다", () => {
+  assert.equal(takeTtsChunk("보험료 324,000원이 연체됐고, 금리", false, true)?.chunk, "보험료 324,000원이 연체됐고,");
+  assert.equal(takeTtsChunk("보험료 324,", false, true), null);
+  assert.equal(takeTtsChunk("금리는 3.5%입니다. 그리고", false)?.chunk, "금리는 3.5%입니다.");
+  assert.equal(takeTtsChunk("번호는 3.", true)?.chunk, "번호는 3.");
 });
 
 class FakeSock {
@@ -152,12 +160,10 @@ test("[§143 D5] 실패 문구 = 서버 문구 · 판별은 failed-precondition 
 });
 
 test("[§143.3] 합성 서비스의 대본 = 녹음 화면 대본(줄 순서 · 글 같음)", () => {
-  const page = readFileSync(new URL("../../app/onboarding/record/page.tsx", import.meta.url), "utf8");
-  const svc = readFileSync(new URL("../../../services/gsv/app.py", import.meta.url), "utf8");
-  const pageLines = [...page.matchAll(/\{ cue: "([^"]+)", text: "([^"]+)" \}/g)].map((m) => `${m[1]}|${m[2]}`);
-  const svcLines = [...svc.matchAll(/\("([^"]+)", "([^"]+)"\),/g)].map((m) => `${m[1]}|${m[2]}`);
-  assert.equal(pageLines.length, 11);
-  assert.deepEqual(svcLines, pageLines);
+  const svc = readFileSync(new URL("../../../services/voxcpm/logic.py", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const start = svc.indexOf("BLOCKS = [");
+  const svcLines = [...svc.slice(start, svc.indexOf("\n]\n", start)).matchAll(/"([^"]+)",/g)].map((m) => m[1]);
+  assert.deepEqual(svcLines, BLOCKS.flatMap((pool) => pool.flatMap((block) => block.map((line) => line.join(" ")))));
 });
 
 // ── §143.18 판정표 CW — 연결 대기 150초(메인 결정 (b) "대기 150초+화면") ──

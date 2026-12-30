@@ -2,23 +2,21 @@
 
 // 목소리 녹음의 화면 조각(UX D-178) — 대본 한 장 · 1분 줄 · 녹음 중 · 다시 듣기 · 막힌 때. 판단(게이트 · 녹음 · 올리기)은 page.tsx에 있다.
 // 확정 원본 `record.html`의 장면을 그대로 옮겼다. 움직이는 것은 ref로만 그리고, 떠날 때 모두 걷는다.
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { Door } from "@/components/ui/drill/art";
 import { DrillBar, Wait } from "@/components/ui/drill/parts";
 import { easeOf } from "@/lib/drill/ease";
 import { sndMute } from "@/lib/drill/snd";
 import { MAX_RECORDING_SECONDS, MIN_RECORDING_SECONDS } from "@/lib/recording";
 import { createSheet, type Sheet } from "./sheet";
-import { TONE } from "./tone";
+import type { ScriptLine } from "./tone";
 import { DT, flow, minute, shown, wavPeaks, type Peak } from "./wave";
 
-export type ScriptLine = { cue: string; text: string };
 /** 이번 녹음의 파형과 문장을 넘긴 시각(초) — 화면에만 쓰고 저장 · 전송하지 않는다. */
 export type Take = { peaks: Peak[]; turns: number[] };
 
 export const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const isCalm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const grow = (z: number) => (1 + Math.max(-0.2, Math.min(0.5, (z - 1) * 0.55))).toFixed(2);
 
 /** 녹음 전 미리보기 — 화면에 다 들어가면 펼쳐 두고, 넘치는 휴대폰에서는 접어 둔다(녹음 중에는 한 문장씩 크게 나온다). */
 export function ScriptPreview({ lines }: { lines: readonly ScriptLine[] }) {
@@ -52,14 +50,11 @@ export function Script({ lines, live = false, ref }: { lines: readonly ScriptLin
   useImperativeHandle<Sheet | null, Sheet | null>(ref, () => sheetRef.current, []);
   return (
     <ol className="sheet" ref={listRef} aria-label={`1분 대본, 모두 ${lines.length}문장`}>
-      {lines.map((line, i) => (
-        <li key={line.cue}>
-          <span className="cue">({line.cue})</span>
+      {lines.map((line) => (
+        <li key={line.text}>
           <span className="t">
-            {TONE[i].map(([size, words, weight = 800]) => (
-              <span key={words} style={{ "--z": grow(size), "--w": weight } as CSSProperties}>
-                {words}{" "}
-              </span>
+            {line.phrases.map((words) => (
+              <span key={words}>{words} </span>
             ))}
           </span>
         </li>
