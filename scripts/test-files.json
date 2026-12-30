@@ -16,6 +16,7 @@
   "src/lib/realtime/prefetchWiring.test.ts",
   "src/lib/realtime/micHandoff.test.ts",
   "src/lib/realtime/callAudio.test.ts",
+  "src/lib/realtime/callRoute.test.ts",
 
   "src/lib/realtime/captionSpeech.test.ts",
   "src/lib/realtime/audioDiagnostics.test.ts",

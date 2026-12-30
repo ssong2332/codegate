@@ -4,6 +4,11 @@ Owner: docs agent (see AGENTS.md). Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+> ⚠️ **아래 블록(2026-12-30, 브랜치 `claude/call-audio-route-1230`)**: 배포 0회 · 휴대폰 확인 전. 배포 = **Hosting만**.
+
+### Fixed
+- **통화 음량 버튼 · 수화부 · 스피커 음질(안드로이드 크롬)**: ① 통화 출력이 벨소리의 '미디어' 스트림을 물려받지 않게 다른 설정으로 만든다(볼륨 키 — 원인은 추정). ② 스피커 버튼이 실제 출력 자리를 바꾸고, 통화는 수화부에서 시작한다(이어폰이 있으면 이어폰). ③ 자리가 실제로 바뀐 통화에서는 스피커 모드의 압축 · 2.5배 증폭을 쓰지 않는다. PC · 아이폰 · 전환 실패는 종전 음량 전환 그대로다. 되돌리기 · 비교 = `?callroute=0`(② · ③) · 진단 행 `out.route`.
+
 > ⚠️ **아래 블록(2026-12-30, 브랜치 `claude/voxcpm2-voice-1229`)**: 배포 0회. 새 대본 화면은 `GSV_ENDPOINT_URL`을 `codegate-voxcpm`으로 바꾸는 것과 함께 배포해야 한다 — 옛 서비스는 새 대본 녹음을 거절한다.
 
 ### Changed
