@@ -4,6 +4,11 @@ Owner: docs agent (see AGENTS.md). Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+> ⚠️ **아래 블록(2026-12-30, 브랜치 `claude/call-headset-return-1230`)**: 배포 0회 · 휴대폰 확인 전. 배포 = **Hosting만**.
+
+### Fixed
+- **이어폰 통화에서 스피커를 껐을 때 이어폰으로 안 돌아오던 문제(안드로이드 크롬)**: 이어폰을 "기본 장치"로 열면 크롬이 이미 열린 통화 마이크를 다시 써서 출력 자리가 안 바뀌었다. 이제 이어폰 장치를 직접 고른다(`callRoute.ts` R3).
+
 > ⚠️ **아래 블록(2026-12-30, 브랜치 `claude/call-audio-route-1230`)**: 배포 0회 · 앱 밖 시험 페이지로만 휴대폰 확인(앱 통화 확인 전). 배포 = **Hosting만**.
 
 ### Fixed
