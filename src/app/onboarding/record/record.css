@@ -7,7 +7,7 @@
   .sheet .past{color:#5B7467}
   .sheet .on{font-size:var(--b);line-height:1.24;font-weight:800;color:var(--ink);letter-spacing:-.05em;padding-block:calc(var(--b)*.16) calc(var(--b)*.2)}
   /* 말투대로 — 크게 읽을 말은 크게, 잦아드는 말은 작고 가늘게 */
-  .sheet .on .t span{font-size:calc(1em*var(--z,1));font-weight:var(--w,800)}.sheet.ph .on .t span{white-space:nowrap}
+  .sheet .on .t span{font-weight:800}.sheet.ph .on .t span{white-space:nowrap}
   /* 지금 읽는 줄 — 낭독 대본대의 화살 */
   .sheet .on::before{content:"";position:absolute;left:-17px;top:calc(var(--b)*.16 + max(17px,var(--b)*.56)*1.4 + var(--b)*.36);width:10px;height:16px;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
   /* ── 음성 파형 ── 지금 나는 소리가 오른쪽 끝에서 생겨 왼쪽으로 흘러간다. 아래 한 줄은 1분 전체 */

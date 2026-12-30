@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from logic import SCRIPT, Trim, cut_bounds, cut_point, pick_ref, spoken
+from logic import BLOCKS, Trim, cut_bounds, cut_point, pick_ref, spoken
 
 
 def words(lines, per=0.5, gap=1.0):
@@ -17,18 +17,24 @@ def words(lines, per=0.5, gap=1.0):
 
 
 class PickTest(unittest.TestCase):
-    def test_first_three_lines(self):
-        r = pick_ref(words(SCRIPT))
-        self.assertEqual((r["line"], r["start"], r["text"]), (0, 1.0, " ".join(SCRIPT[:3])))
-        self.assertGreater(r["next"], r["end"])
+    def test_every_block_is_recognised(self):
+        # 앞 · 가운데 · 끝 어느 조합을 읽어도 앞 묶음의 원문이 그대로 나온다
+        for k in range(4):
+            for m in range(4):
+                read = BLOCKS[k] + BLOCKS[4 + m] + BLOCKS[8 + (k + m) % 4]
+                r = pick_ref(words(read))
+                self.assertEqual((r["line"], r["start"], r["text"]), (k * 3, 1.0, " ".join(BLOCKS[k])))
+                self.assertGreater(r["next"], r["end"])
+        for n, block in enumerate(BLOCKS):
+            self.assertEqual(pick_ref(words(block))["text"], " ".join(block), n)
 
-    def test_misread_first_line_moves_on(self):
-        r = pick_ref(words(["전혀 다른 이야기를 하고 있습니다 지금은 말이죠"] + SCRIPT[1:]))
-        self.assertEqual(r["line"], 1)
+    def test_misread_opening_moves_on(self):
+        r = pick_ref(words(["전혀 다른 이야기를 하고 있습니다 지금은 말이죠"] * 3 + BLOCKS[5]))
+        self.assertEqual((r["line"], r["text"]), (15, " ".join(BLOCKS[5])))
 
     def test_nothing_read(self):
         self.assertIsNone(pick_ref(words(["하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열 " * 3])))
-        self.assertIsNone(pick_ref(words(SCRIPT[:1])))
+        self.assertIsNone(pick_ref(words(BLOCKS[0][:1])))
 
     def test_cut_ends_in_quiet(self):
         sr = 16000

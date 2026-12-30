@@ -42,23 +42,8 @@ import Drill from "@/components/ui/drill/Drill";
 import { DrillBar, DrillState, Wait } from "@/components/ui/drill/parts";
 import { snd, sndMute } from "@/lib/drill/snd";
 import { After, Broken, EmptyMinute, Live, ScriptPreview, type Take } from "./screens";
+import { pickScript } from "./tone";
 import "./record.css";
-
-// 지정 대본(1분 안 · 평소 말투 9줄) — 목소리 복제(VoxCPM2)의 참조는 앞 3줄(약 13초)이다. 연기 지시는 넣지 않는다(2026-12-29 사용자 청취).
-// ⛔ 돈 · 이체 · 계좌 · 인증번호를 요구하는 문장은 넣지 않는다 — 본인 목소리 녹음이 그 자체로 악용될 수 있다.
-// 정확 대사 일치 검증은 하지 않는다(UX.md Validation) — 낭독 유도 목적의 고정 문구다.
-// 화면 글자 배치는 `tone.ts`, 합성 서비스의 같은 대본은 `services/voxcpm/logic.py` — 바꾸면 함께 바꾼다.
-const SCRIPT_LINES: { text: string }[] = [
-  { text: "오늘은 생각보다 하루가 금방 지나간 것 같아." },
-  { text: "아침에 조금 늦게 일어나서 정신없이 나왔거든." },
-  { text: "그래도 점심은 맛있게 먹었어. 너는 뭐 먹었어?" },
-  { text: "요즘 날씨가 꽤 쌀쌀해졌더라. 옷 따뜻하게 입고 다녀." },
-  { text: "이번 주말에 시간 되면 같이 밥이나 먹을까?" },
-  { text: "아, 그리고 지난번에 말한 거 있잖아. 그거 생각해 봤어?" },
-  { text: "나는 천천히 정해도 괜찮아. 편할 때 알려 줘." },
-  { text: "세 시쯤 끝날 것 같으니까, 끝나면 바로 연락할게." },
-  { text: "응, 알겠어. 그럼 이따 보자." },
-];
 
 /** 시작 소리가 다 나고 나서야 마이크를 연다 — 녹음에 화면 소리가 들어가지 않게(UX D-179). */
 const LEAD_MS = 900;
@@ -75,6 +60,8 @@ export default function RecordPage() {
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>("idle");
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  // 화면에 들어올 때와 다시 녹음할 때 새로 뽑는다. 첫 화면은 "확인 중"이라 미리 그린 HTML과 어긋나지 않는다.
+  const [lines, setLines] = useState(pickScript);
   const recorder = useVoiceRecorder();
   const startRecorder = recorder.start;
   const takeRef = useRef<Take>({ peaks: [], turns: [0] });
@@ -267,6 +254,7 @@ export default function RecordPage() {
     setUploadStatus("idle");
     if (uploaded) setUploaded(null);
     else recorder.reset();
+    setLines(pickScript());
   };
   const redoLabel = uploaded ? "다른 파일 고르기 · 직접 녹음하기" : "다시 녹음하기";
   const tooShort = !uploaded && recorder.elapsedSeconds < MIN_RECORDING_SECONDS;
@@ -318,7 +306,7 @@ export default function RecordPage() {
 
       {lead || micOpen ? (
         <Live
-          lines={SCRIPT_LINES}
+          lines={lines}
           phase={lead ? "lead" : recorder.status === "recording" ? "recording" : "asking"}
           seconds={recorder.elapsedSeconds}
           readLevel={recorder.readLevel}
@@ -332,7 +320,7 @@ export default function RecordPage() {
       ) : uploaded ? (
         <After
           key={uploaded.url}
-          lines={SCRIPT_LINES}
+          lines={lines}
           url={uploaded.url}
           seconds={uploaded.seconds}
           file={uploaded.wav}
@@ -347,7 +335,7 @@ export default function RecordPage() {
       ) : recorder.status === "stopped" && recorder.audioUrl ? (
         <After
           key={recorder.audioUrl}
-          lines={SCRIPT_LINES}
+          lines={lines}
           url={recorder.audioUrl}
           seconds={recorder.elapsedSeconds}
           takeRef={takeRef}
@@ -378,7 +366,7 @@ export default function RecordPage() {
               <p className="lede">녹음한 목소리로 훈련용 가상 통화가 만들어져요. 평소 통화하듯 편하게 읽어 주세요. 한 문장씩 크게 보여 드려요.</p>
             </div>
             <div className="wrap">
-              <ScriptPreview lines={SCRIPT_LINES} />
+              <ScriptPreview lines={lines} />
             </div>
             <div className="wrap panel">
               <EmptyMinute />
