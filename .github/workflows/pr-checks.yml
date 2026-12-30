@@ -1,0 +1,56 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      # 루트와 functions 설치를 겹쳐 돌리면 TS2688이 난다(CLAUDE.md Verified Commands) — 순서대로 설치한다.
+      - name: Install (root)
+        run: npm ci
+      - name: Install (functions)
+        working-directory: functions
+        run: npm ci
+
+      - name: Lint (functions)
+        run: npm --prefix functions run lint
+      # 루트 시험 일부가 functions/lib를 읽으므로 functions 시험(빌드 포함)을 먼저 돌린다.
+      - name: Test (functions)
+        run: npm --prefix functions test
+      - name: Lint (root)
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: Test (root)
+        if: ${{ !cancelled() }}
+        run: npm test
+
+      # .env가 없으면 정적 생성이 실패한다 — 자리표시 값으로 빌드만 확인하고 산출물은 배포하지 않는다.
+      - name: Build (root)
+        if: ${{ !cancelled() }}
+        run: |
+          cp .env.example .env.local
+          npm run build
+      - name: Verify build output
+        run: npm run verify:build
