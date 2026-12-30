@@ -714,6 +714,13 @@ test("[QC 재현 · 판정표] 질문 뒤 침묵 — 종전 대기 넛지는 0 �
   assert.equal(tick(s, 999_999).fire, null, "확인 뒤 사기범 턴 전에는 다시 안 나간다");
   s = qc.stepQuietCheck(s, { type: "scammerTurn", nowMs: 20_000, stallLike: false }).state;
   assert.equal(qc.quietCheckDelayMs(s), qc.QUIET_END_SEC * 1000);
+  // QC8 — 화면 진행 중에는 끝내기 신호를 보류하고, 화면을 마친 순간이 아니라 그때부터 다시 센다.
+  const held = qc.stepQuietCheck(s, { type: "tick", nowMs: 100_000, modelIdle: true, userSpeakingLocally: false, otherNudgeArmed: false, screenInProgress: true });
+  assert.equal(held.fire, null, "QC8 화면 진행 중");
+  assert.equal(tick(held.state, 101_000).fire, null, "QC8 화면 직후");
+  assert.equal(tick(held.state, 100_000 + qc.QUIET_END_SEC * 1000).fire, "end", "QC8 뒤 QC7");
+  const check = qc.stepQuietCheck({ armedAt: 0, stage: 0 }, { type: "tick", nowMs: qc.QUIET_CHECK_SEC * 1000, modelIdle: true, userSpeakingLocally: false, otherNudgeArmed: false, screenInProgress: true });
+  assert.equal(check.fire, "check", "화면 진행 중에도 확인은 한다");
   step = tick(s, 20_000 + qc.QUIET_END_SEC * 1000);
   assert.equal(step.fire, "end", "QC7");
   assert.equal(qc.quietParticipantSilent(step.state), true);
@@ -730,6 +737,7 @@ test("[QC 배선] 세션 컴포넌트 — 턴 경계 · 참가자 발화 · 정�
   assert.ok(src.includes("clearQuietCheckTimer();\n      clearSilenceNudgeTimer();") || src.includes("clearQuietCheckTimer();\r\n      clearSilenceNudgeTimer();"), "정리");
   assert.ok(src.includes("...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),"), "끊기 요청");
   assert.ok(src.includes("if (handlersRef.current.isHangupLatched()) return; // G510"), "래치 뒤 0");
+  assert.ok(src.includes("screenInProgress: handlersRef.current.isScreenInProgress?.(true) === true,"), "QC8 배선");
 });
 
 test("[SB 배선 · 2026-12-21 판 5] 끊기 요청 — 이번 차례에 사기범 소리 · 글 0이면 silentBeforeHangup(서버가 마무리 한 문장 문면을 고른다)", () => {

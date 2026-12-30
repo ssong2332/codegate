@@ -104,7 +104,7 @@ import { gainFor, isVolumeSettable, type AudioRoute } from "@/lib/realtime/outpu
 import { GEMINI_OUTPUT_SAMPLE_RATE } from "@/lib/realtime/pcm";
 import { otpCompareCodeFrom } from "@/lib/realtime/otpVerdict";
 import { cardHasAgeRow, participantFactsField, participantFactsForRequest, type ParticipantFacts } from "@/lib/realtime/participantContext";
-import { finishesScreen, saysScreenDone, screenWorkInProgress, screenWorkResuming, sendingClaimed } from "@/lib/realtime/screenWork";
+import { finishesScreen, saysScreenDone, screenWorkInProgress, screenWorkResuming, sendingClaimed, smsAwaitingOpen } from "@/lib/realtime/screenWork";
 import { FX_CHECKOUT_LANDING_IDS } from "@/lib/landing/fxCheckout";
 import {
   SCREEN_OFF_COPY,
@@ -869,7 +869,10 @@ export default function SessionCallPage() {
   const landingSubmittedRef = useRef(false);
   /** 제출 없이 닫은 화면을 열었던 시각(판정표 SW4 · 냈거나 연 적 없으면 null). */
   const landingLeftOpenedAtRef = useRef<number | null>(null);
+  /** 문자 속 화면을 마지막으로 연 시각(판정표 SW6 · 연 적 없으면 0). */
+  const lastLandingOpenedAtRef = useRef(0);
   const handleLandingViewChange = useCallback((open: boolean) => {
+    if (open) lastLandingOpenedAtRef.current = Date.now();
     if (open) landingLeftOpenedAtRef.current = null;
     else if (landingOpenedAtRef.current !== null) landingLeftOpenedAtRef.current = landingSubmittedRef.current ? null : landingOpenedAtRef.current;
     if (!open || landingOpenedAtRef.current === null) landingSubmittedRef.current = false;
@@ -917,7 +920,8 @@ export default function SessionCallPage() {
   const getCallLegUserTexts = useCallback((legIndex: number | undefined) => callLegUserTextsRef.current(legIndex, undefined, true), []);
   // 2026-12-17 SW0 — 거절 · 장난이 이어지면 화면이 열려 있어도 진행 중이 아니다(백스톱 · 끊기 요청이 함께 읽는다).
   const isScreenInProgress = useCallback(
-    () =>
+    (forQuietEnd?: boolean) =>
+      (forQuietEnd === true && smsAwaitingOpen(inCallSmsForOtpRef.current.filter((sms) => sms.fakeLandingId).at(-1)?.arrivedAtMs || null, lastLandingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current())) || // SW6
       screenWorkInProgress(landingOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), landingSubmittedRef.current) ||
       screenWorkResuming(landingLeftOpenedAtRef.current, Date.now(), participantRefusingNowRef.current(), characterFollowsAlong(lastUserTextNowRef.current()) && !saysScreenDone(lastUserTextNowRef.current())) || // SW4
       sendingClaimed(inCallSmsForOtpRef.current.filter((sms) => sms.fakeLandingId).at(-1)?.arrivedAtMs || null, Date.now(), participantRefusingNowRef.current(), lastUserTextNowRef.current()), // SW5

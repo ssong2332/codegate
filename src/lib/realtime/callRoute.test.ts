@@ -8,12 +8,14 @@ import { liveStageFor, trimGainFor } from "./outputGain.ts";
 const mic = (label: string, deviceId = label) => ({ kind: "audioinput", label, deviceId });
 const PHONE = [mic("Default", "default"), mic("Speakerphone"), mic("Headset earpiece")];
 
-test("R1~R4 — 수화부가 있을 때만 실제로 옮기고, 이어폰이 있으면 통화 모드는 기본 장치다", () => {
+test("R1~R4 — 수화부가 있을 때만 실제로 옮기고, 이어폰이 있으면 통화 모드는 그 이어폰이다", () => {
   assert.equal(pickRouteDevice([mic("Default", "default"), mic("Realtek Mic")], false), null);
   assert.equal(pickRouteDevice([mic("", "")], true), null, "권한 전에는 이름이 비어 있다");
   assert.deepEqual(pickRouteDevice(PHONE, true), { deviceId: "Speakerphone", result: "speaker" });
   assert.deepEqual(pickRouteDevice(PHONE, false), { deviceId: "Headset earpiece", result: "earpiece" });
-  assert.deepEqual(pickRouteDevice([...PHONE, mic("Bluetooth headset")], false), { deviceId: "default", result: "headset" });
+  for (const label of ["Wired headset", "USB audio", "Bluetooth headset"])
+    assert.deepEqual(pickRouteDevice([...PHONE, mic(label)], false), { deviceId: label, result: "headset" }, "기본 장치로 열면 스피커에서 안 돌아온다");
+  assert.equal(pickRouteDevice([...PHONE, mic("Bluetooth headset"), mic("USB audio")], false)?.deviceId, "USB audio", "크롬의 기본 순서");
   assert.deepEqual(pickRouteDevice([...PHONE, mic("Bluetooth headset")], true), { deviceId: "Speakerphone", result: "speaker" });
 });
 

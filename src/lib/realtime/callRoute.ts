@@ -8,7 +8,7 @@
 // |---|---|---|
 // | R1 | 목록에 수화부가 없다(PC · 아이폰 · 태블릿) | `none` — 종전 음량 전환만 |
 // | R2 | 스피커 모드 | "Speakerphone" — `speaker`(이 통화에서 아직 수화부로 간 적이 없으면 수화부를 거친다) |
-// | R3 | 통화 모드 · 이어폰이나 블루투스가 있다 | 기본 장치(크롬이 이어폰을 고른다) — `headset` |
+// | R3 | 통화 모드 · 이어폰이나 블루투스가 있다 | 그 이어폰을 직접 연다 — `headset`. 기본 장치로 열면 크롬이 이미 열린 통화 마이크(기본 장치)를 다시 써서 자리가 안 바뀐다 |
 // | R4 | 통화 모드 · 그 밖 | "Headset earpiece" — `earpiece` |
 // | R5 | 마이크 열기 실패 | `failed` — 종전 음량 전환만 |
 // 볼륨 키도 이것으로 먹는다: 장치가 **실제로 바뀔 때** 크롬이 출력 스트림을 '통화' 용도로 다시 만든다. 그 전에는 마이크 뒤에 만든 컨텍스트도
@@ -22,7 +22,8 @@ export type CallRouteResult = "earpiece" | "speaker" | "headset" | "none" | "fai
 
 const EARPIECE = "Headset earpiece";
 const SPEAKERPHONE = "Speakerphone";
-const HEADSETS = ["Wired headset", "Bluetooth headset", "USB audio"];
+/** 크롬이 기본 장치를 고르는 순서(`selectDefaultDevice`). */
+const HEADSETS = ["Wired headset", "USB audio", "Bluetooth headset"];
 
 type DeviceView = { kind: string; label: string; deviceId: string };
 type RouteDevices = {
@@ -47,12 +48,8 @@ export function pickRouteDevice(
   const inputs = devices.filter((d) => d.kind === "audioinput");
   const earpiece = inputs.find((d) => d.label === EARPIECE);
   if (!earpiece) return null;
-  const headset = !speaker && inputs.some((d) => HEADSETS.includes(d.label));
-  const target = speaker
-    ? inputs.find((d) => d.label === SPEAKERPHONE)
-    : headset
-      ? inputs.find((d) => d.deviceId === "default")
-      : earpiece;
+  const headset = HEADSETS.map((label) => inputs.find((d) => d.label === label)).find(Boolean);
+  const target = speaker ? inputs.find((d) => d.label === SPEAKERPHONE) : (headset ?? earpiece);
   return target ? { deviceId: target.deviceId, result: speaker ? "speaker" : headset ? "headset" : "earpiece" } : null;
 }
 
