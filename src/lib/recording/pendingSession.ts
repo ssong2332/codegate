@@ -24,6 +24,10 @@ import { isDifficultyLevel, type DifficultyLevel } from "@/lib/difficulty";
 import type { EndSessionReason } from "@/lib/api/types";
 import {
   END_REASON_HINT_DEFAULT,
+  encodeCallEndedHint,
+  encodeChallengeHint,
+  readCallEndedAgoMs,
+  readChallengeHint,
   encodeEndReasonHint,
   encodeHangupButtonHint,
   readEndReasonHint,
@@ -423,4 +427,42 @@ export function setChallengeToken(token: string): void {
 export function getChallengeToken(): string | null {
   if (!hasSessionStorage()) return null;
   return window.sessionStorage.getItem(CHALLENGE_TOKEN_KEY);
+}
+
+// 2026-12-30 — 끊은 시각 · 지인 훈련 이름 힌트(`endReasonHint.ts`). 둘 다 세션 id에 묶여 다음 훈련에 섞이지 않는다. 저장소 오류 = 힌트 없음.
+const CALL_ENDED_HINT_KEY = "session.pendingCallEnded";
+const CHALLENGE_NAME_HINT_KEY = "session.pendingChallengeName";
+
+function writeHint(key: string, value: string): void {
+  if (!hasSessionStorage()) return;
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // 유실 = 힌트 없음.
+  }
+}
+
+function readHint(key: string): string | null {
+  if (!hasSessionStorage()) return null;
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function setPendingCallEnded(sessionId: string): void {
+  writeHint(CALL_ENDED_HINT_KEY, encodeCallEndedHint(sessionId, Date.now()));
+}
+
+export function peekPendingCallEndedAgoMs(sessionId: string): number | undefined {
+  return readCallEndedAgoMs(readHint(CALL_ENDED_HINT_KEY), sessionId, Date.now());
+}
+
+export function setPendingChallengeName(sessionId: string, displayName: string): void {
+  writeHint(CHALLENGE_NAME_HINT_KEY, encodeChallengeHint(sessionId, displayName));
+}
+
+export function peekPendingChallengeName(sessionId: string): string | null {
+  return readChallengeHint(readHint(CHALLENGE_NAME_HINT_KEY), sessionId);
 }

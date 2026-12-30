@@ -487,6 +487,8 @@ export type EndSessionReason = "user_ended" | "limit_reached" | "scammer_ended";
 export type EndSessionRequest = {
   sessionId: string;
   endReason: EndSessionReason;
+  /** 통화를 끊은 뒤 지난 ms(서버 `resolveEndedAtMs`). 부재 = 서버가 받은 시각. */
+  endedAgoMs?: number;
   /** 2026-11-06 — 세션 끝 통화 진단 요약(숫자 · 상태값만). 부재 = 로그 없음. */
   diag?: CallDiagSummary;
   /** 2026-11-07 — 통화 화면의 통화 종료 버튼으로 끝냈을 때만(`endReasonHint.ts` B1 · 서버 `session/endReason.ts` H1). 부재 = 그 밖 모든 종료. */

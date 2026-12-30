@@ -283,3 +283,8 @@ export function getAnnotatedItems(timeline: readonly ReplayTimelineItem[]) {
 export function getAnnotatedTurnIndexes(timeline: readonly ReplayTimelineItem[]): number[] {
   return getAnnotatedItems(timeline).map((item) => item.turnIndex);
 }
+
+/** 문자 카드 왼쪽 시각 = 도착 사건의 실제 시각(본문 "N초 시점"과 같은 값). 옛 리포트(사건 시각 없음)는 앵커 말의 시각. */
+export function smsCardTimeLabel(sms: { timeLabel?: string; events: readonly { event: string; timeLabel?: string }[] }): string | undefined {
+  return sms.events.find((event) => event.event === "sms_received")?.timeLabel ?? sms.timeLabel;
+}

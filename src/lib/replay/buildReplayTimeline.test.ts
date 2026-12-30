@@ -8,6 +8,7 @@ import {
   getAnnotatedItems,
   getAnnotatedTurnIndexes,
   hasVerifyTransfer,
+  smsCardTimeLabel,
   type ReplayTimelineItem,
   type ReplayTimelineMessageItem,
 } from "./buildReplayTimeline.ts";
@@ -431,4 +432,10 @@ test("[화면에서 한 일의 자리] 시각을 모르면(옛 문서 · 빈 표
   assert.deepEqual(annotated(buildReplayTimeline(CALL_1227, MOMENTS_1227)), ["u1", "s2", "u2", "u3"]);
   const unlabeled = [{ ...moment(2, 0, "transfer"), timeLabel: "" }];
   assert.deepEqual(annotated(buildReplayTimeline(CALL_1227, unlabeled, [], [], [], SECONDS_1227)), ["s2"]);
+});
+
+test("2026-12-30 문자 카드 왼쪽 시각 = 도착 시각(본문 '시점'과 같다) · 옛 리포트는 앵커 시각", () => {
+  const sms = { timeLabel: "66초 시점", events: [{ event: "sms_received", what: "", timeLabel: "74초 시점" }] };
+  assert.equal(smsCardTimeLabel(sms), "74초 시점");
+  assert.equal(smsCardTimeLabel({ timeLabel: "66초 시점", events: [{ event: "sms_received", what: "" }] }), "66초 시점");
 });

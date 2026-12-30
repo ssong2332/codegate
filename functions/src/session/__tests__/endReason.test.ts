@@ -6,6 +6,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import {
   END_SESSION_ALLOWED_REASONS,
   readEndSessionReason,
+  resolveEndedAtMs,
   resolveRecordedEndReason,
   shouldMarkParticipantHangupButton,
 } from "../endReason";
@@ -102,4 +103,12 @@ test("[2026-11-07 배선] endSession — 표식은 판정 함수 결과로만 ·
   assert.ok(decideAt > idempotentAt && decideAt < updateAt, "판정은 멱등 반환 뒤 · write 앞");
   assert.ok(body.slice(updateAt).includes("...(hangupButton ? { participantHangupButton: true as const } : {})"));
   assert.equal((body.match(/participantHangupButton/g) ?? []).length, 1, "표식을 쓰는 곳은 write 1곳");
+});
+
+test("2026-12-30 끝 시각 = 지금 − 화면에서 끊은 뒤 지난 ms(2분 안 · 세션 생성 뒤) · 그 밖은 지금", () => {
+  assert.equal(resolveEndedAtMs(100_000, 12_000, 0), 88_000);
+  assert.equal(resolveEndedAtMs(100_000, 12_000, 95_000), 95_000);
+  for (const raw of [undefined, null, "12000", -1, 120_001, Number.NaN]) {
+    assert.equal(resolveEndedAtMs(100_000, raw, 0), 100_000, String(raw));
+  }
 });
