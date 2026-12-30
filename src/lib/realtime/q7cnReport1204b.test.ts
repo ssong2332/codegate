@@ -14,7 +14,7 @@ import {
 } from "./otpVerdict.ts";
 import { scammerClaimsSmsSent, smsClaimPurposes, SMS_SENT_CLAIM } from "./toolWindow.ts";
 import { priorIdentityMemo } from "../callLegs/priorIdentity.ts";
-import { senderNumberOf } from "../inCallSms/inCallSms.ts";
+import { senderNumberOf } from "../incallsms/inCallSms.ts";
 
 const read = (rel: string) => readFileSync(new URL(`../../../${rel}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const ASK = "저희 쪽 번호로 인증번호 문자를 보내 드렸습니다. 확인하시고 여섯 자리를 불러 주십시오.";
