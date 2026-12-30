@@ -454,7 +454,7 @@ test("[§122.2.2] readOutputAfterMicFlag — 기본 켬 · outaftermic=0만 끈�
 test("[§122.2.2 배선] 세션이 마이크를 기다린 뒤 새 출력 컨텍스트를 만들고 경로를 진단에 남긴다", () => {
   const src = readLf("src/lib/realtime/GeminiVoiceSession.tsx");
   const micWait = src.indexOf("(await micRequest.catch(() => null)) !== null");
-  const fresh = src.indexOf("freshOutput = new AudioContext({ sampleRate: GEMINI_OUTPUT_SAMPLE_RATE, latencyHint: \"balanced\" });");
+  const fresh = src.indexOf("freshOutput = new AudioContext({ sampleRate: GEMINI_OUTPUT_SAMPLE_RATE });");
   const pick = src.indexOf("const outputPath = pickCallOutputPath({");
   const use = src.indexOf("freshOutput ??");
   assert.ok(micWait > 0 && fresh > micWait && pick > fresh && use > pick, `${micWait} < ${fresh} < ${pick} < ${use}`);

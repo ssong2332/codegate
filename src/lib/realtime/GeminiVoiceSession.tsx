@@ -3015,9 +3015,7 @@ export default function GeminiVoiceSession({
           let freshOutput: AudioContext | null = null;
           if (outputAfterMicFlag && micOpened && !cancelled) {
             try {
-              // `latencyHint`를 벨 · 받기 컨텍스트(interactive)와 다르게 둔다. 크롬은 닫힌 출력 스트림을 5초 보관했다가 설정이 같은
-              // 컨텍스트에 다시 주는데, 용도는 만들 때 정해지므로 벨의 '미디어' 스트림을 물려받으면 볼륨 키가 먹지 않는다.
-              freshOutput = new AudioContext({ sampleRate: GEMINI_OUTPUT_SAMPLE_RATE, latencyHint: "balanced" });
+              freshOutput = new AudioContext({ sampleRate: GEMINI_OUTPUT_SAMPLE_RATE });
               const freshStartedAt = performance.now();
               await Promise.race([
                 freshOutput.resume().catch(() => {}),

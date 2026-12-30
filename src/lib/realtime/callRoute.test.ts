@@ -32,8 +32,11 @@ test("전환용 마이크는 바로 닫고, 연달아 누르면 마지막 요청
   );
   const results = await Promise.all([route(true), route(false), route(true)]);
   assert.deepEqual(results, [null, null, "speaker"]);
-  assert.deepEqual(opened, [{ exact: "Speakerphone" }]);
-  assert.equal(stopped, 1);
+  assert.deepEqual(opened, [{ exact: "Headset earpiece" }, { exact: "Speakerphone" }], "처음부터 스피커면 수화부를 거쳐야 '통화' 스트림이 된다");
+  assert.equal(stopped, 2);
+  await route(false);
+  await route(true);
+  assert.deepEqual(opened.slice(2), [{ exact: "Headset earpiece" }, { exact: "Speakerphone" }], "그 뒤에는 바로 옮긴다");
 });
 
 test("R5 — 실패해도 던지지 않고, 다음 전환은 계속 된다", async () => {

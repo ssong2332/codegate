@@ -7,11 +7,14 @@
 // | # | If | Then |
 // |---|---|---|
 // | R1 | 목록에 수화부가 없다(PC · 아이폰 · 태블릿) | `none` — 종전 음량 전환만 |
-// | R2 | 스피커 모드 | "Speakerphone" — `speaker` |
+// | R2 | 스피커 모드 | "Speakerphone" — `speaker`(이 통화에서 아직 수화부로 간 적이 없으면 수화부를 거친다) |
 // | R3 | 통화 모드 · 이어폰이나 블루투스가 있다 | 기본 장치(크롬이 이어폰을 고른다) — `headset` |
 // | R4 | 통화 모드 · 그 밖 | "Headset earpiece" — `earpiece` |
 // | R5 | 마이크 열기 실패 | `failed` — 종전 음량 전환만 |
-// ⚠️ 실기 확인 전이다. 되돌리기 · A/B = `?callroute=0`. 진단 = `out.route`.
+// 볼륨 키도 이것으로 먹는다: 장치가 **실제로 바뀔 때** 크롬이 출력 스트림을 '통화' 용도로 다시 만든다. 그 전에는 마이크 뒤에 만든 컨텍스트도
+// '미디어'로 남았다. 실기(2026-12-30 · 갤럭시 S25 울트라 · 크롬 159 · `dumpsys audio`, 앱 밖 시험 페이지): 전환 없음 10/10 '미디어' ·
+// 수화부로 전환 5/5 '통화' · 처음부터 스피커만 2/2 '미디어' · 수화부 → 스피커 2/2 '통화'. 그래서 R2가 수화부를 거친다.
+// 되돌리기 · A/B = `?callroute=0`. 진단 = `out.route`.
 //
 // ⚠️ 이 파일은 잎 모듈이다(import 0) — node:test에서 직접 단위 테스트한다.
 
@@ -59,16 +62,26 @@ export function pickRouteDevice(
  */
 export function createCallRouter(media: RouteDevices, audio: MediaTrackConstraints) {
   let latest = 0;
+  let movedToEarpiece = false;
+  const open = async (deviceId: string) => {
+    const stream = await media.getUserMedia({ audio: { ...audio, deviceId: { exact: deviceId } } });
+    stream.getTracks().forEach((track) => track.stop());
+  };
   let tail: Promise<unknown> = Promise.resolve();
   return (speaker: boolean): Promise<CallRouteResult | null> => {
     const id = ++latest;
     const run = tail.then(async (): Promise<CallRouteResult | null> => {
       if (id !== latest) return null;
       try {
-        const target = pickRouteDevice(await media.enumerateDevices(), speaker);
+        const devices = await media.enumerateDevices();
+        const target = pickRouteDevice(devices, speaker);
         if (!target) return "none";
-        const stream = await media.getUserMedia({ audio: { ...audio, deviceId: { exact: target.deviceId } } });
-        stream.getTracks().forEach((track) => track.stop());
+        if (speaker && !movedToEarpiece) {
+          await open(devices.find((d) => d.label === EARPIECE)!.deviceId);
+          movedToEarpiece = true;
+        }
+        await open(target.deviceId);
+        if (target.result === "earpiece") movedToEarpiece = true;
         return id === latest ? target.result : null;
       } catch {
         return id === latest ? "failed" : null;
