@@ -32,7 +32,7 @@ const BEFORE_HANGUP = "2d84a6b302b5b66f";
 test("[3.8 불변] 새 음성이 아니면 문자 도구 글 · 끊기 글이 main 그대로", () => {
   assert.equal(smsHash(false), BEFORE_SMS);
   assert.equal(hash(Object.keys(hangupGuidance).filter((k) => k !== "SCAMMER_HANGUP_SHORTFALL_PENDING_GUIDANCE").sort().map((k) => [k, (hangupGuidance as Record<string, unknown>)[k]])), BEFORE_HANGUP);
-  // 위 목록에서 뺀 하나 = 2026-12-28에 더한 문면(DECISIONS 275). 나머지는 글자 그대로다.
+  // 위 목록에서 뺀 하나 = 2026-12-28에 더한 문면(DECISIONS 276). 나머지는 글자 그대로다.
   // 역검증 — 새 문면을 항상 고르면 해시가 달라진다.
   assert.notEqual(smsHash(true), BEFORE_SMS);
 });
