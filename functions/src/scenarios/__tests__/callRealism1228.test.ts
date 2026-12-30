@@ -20,6 +20,7 @@ test("[6] 확인 전화 결과 — 사기범은 상대에게 듣기 전에 아�
 test("[7] 확인 상담원 — 뜻을 알 수 없는 낱말은 예로 받지 않고, 끝내 분명하지 않으면 보류", () => {
   const text = buildGenuineLegPrompt(variant.legs[1]);
   assert.ok(text.includes("예나 아니오로 넘겨짚지 않고") && text.includes("분명한 답이 없으면 보류로 정한다"));
+  assert.ok(variant.legs[1].stages![0].includes("신청한 것으로 보지 않고")); // 실통화 d1 — 묻는 단계 바로 그 줄에 있어야 듣는다
 });
 
 test("[14 · 11] 납치 — 네 통화 모두 보내는 중이면 기다리고, 끊지 말라는 말은 고급 두 통화에만 더한다", () => {
@@ -36,6 +37,6 @@ test("[9 · 10] 사람 이름 같지 않은 이름을 확인됐다고 받지 않
   assert.ok(bankSecurityVerifyScamPrompt.personaPrompt.includes("이상하다고 평가하지 않는다"));
   // 실통화 c2 — 성함을 묻는 단계 바로 그 줄에 있어야 듣는다(금지 목록에만 두니 "펩시"를 확인됐다고 했다).
   for (const [id, c] of Object.entries({ ...SC_K7P2_INSTITUTION_CALLS, ...SC_K7P2_PROSECUTION_CALLS })) {
-    for (const line of c.instruction.split("\n").filter((l) => /성함과 생년월일을 (묻는다|확인한다)/.test(l))) assert.ok(line.includes("사람 이름 같지 않으면"), id);
+    for (const line of c.instruction.split("\n").filter((l) => /성함과 생년월일을 (묻는다|확인한다)/.test(l))) assert.ok(line.includes("사람 이름 같지 않으면") && line.includes("그 성함이 어떻다는 말은 하지 않는다"), id); // c3 — "흔치 않아 다시 확인"이라고 했다
   }
 });
