@@ -292,7 +292,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   "functions/src/scenarios/flowVariants.ts#J7_APP_DELETE": 2, // P6 · 2026-12-17 브라우저 판 4 — 대출 설치 변형(m3hd · d8pw · r4hc) 공용 수법에서 금융 앱 삭제 구절을 빼 3 → 2(남은 둘 = #192 바이트 고정 fv-6s5p 단계 · 수법)
   "functions/src/scenarios/flowVariants.ts#J9_PHOTO": 2, // P6
   "functions/src/scenarios/grandchildImpersonation.prompt.ts#J4_VOUCHER": 1, // P5
-  "functions/src/scenarios/inCallSms.ts#J4_VOUCHER": 16, // O4 확인(상품권 구매 안내 문자 — 앱 안 구매 화면 링크 · 2026-11-24 손주 고급 문자 +6 · 2026-12-06 P3b 연쇄 기관 사칭 청소년 경로 문자 +6)
+  "functions/src/scenarios/inCallSms.ts#J4_VOUCHER": 15, // O4 확인(2026-12-30 링크 표기 "상품권 사기" → "상품권 구매하기" -1 · 상품권 구매 안내 문자 — 앱 안 구매 화면 링크 · 2026-11-24 손주 고급 문자 +6 · 2026-12-06 P3b 연쇄 기관 사칭 청소년 경로 문자 +6)
   "functions/src/scenarios/loanScam.prompt.ts#J1_LOAN": 2, // P4
   "functions/src/scenarios/messengerParcelSmishingSms.prompt.ts#J6_INSTALL": 1, // P6
   "functions/src/scenarios/mockScreens.ts#J1_LOAN": 1, // P4

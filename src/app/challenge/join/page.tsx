@@ -34,6 +34,7 @@ import {
   setOpeningAudioUrl,
   setOpeningMessageText,
   setChallengeToken,
+  setPendingChallengeName,
 } from "@/lib/recording";
 import { DIFFICULTY_LABEL, type DifficultyLevel } from "@/lib/difficulty";
 import {
@@ -224,6 +225,7 @@ export default function ChallengeJoinPage() {
       const result = await consentChallenge({ token });
       setPendingSessionId(result.sessionId);
       setChallengeToken(token);
+      setPendingChallengeName(result.sessionId, displayName);
       if (result.openingAudioUrl) setOpeningAudioUrl(result.openingAudioUrl);
       // 사용자 신고(2026-07-24) — 실시간 통화 "AI가 먼저 말해야" 수정, ScenarioListView.tsx와
       // 동일 근거.

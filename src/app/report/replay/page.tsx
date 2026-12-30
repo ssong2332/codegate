@@ -36,6 +36,7 @@ import {
   buildReplayTimeline,
   getAnnotatedItems,
   hasVerifyTransfer,
+  smsCardTimeLabel,
   type ReplayDeceivedMomentSource,
   type ReplayMockScreenSource,
   type ReplaySmsSource,
@@ -1140,7 +1141,7 @@ function ReplaySmsItem({ sms, followUp }: { sms: ReplaySmsSource; followUp?: tru
       </EventRow>
     );
   }
-  const seconds = sms.anchorResolved ? parseMomentSeconds(sms.timeLabel) : null;
+  const seconds = sms.anchorResolved ? parseMomentSeconds(smsCardTimeLabel(sms)) : null;
   return (
     <li className="li" data-t={seconds ?? undefined}>
       <When seconds={seconds} />

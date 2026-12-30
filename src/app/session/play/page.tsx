@@ -29,6 +29,7 @@ import {
   readAnsweredElapsedMs,
   markPreCallNoticeSeen,
   markSessionAnswered,
+  setPendingCallEnded,
   setPendingEndReason,
   setPendingHangupButton,
   useSpeechRecognition,
@@ -1932,6 +1933,8 @@ export default function SessionCallPage() {
       if (sessionId) handOffTranscriptFlush(sessionId, flushDone);
       // E6(사유) — 종료 화면이 읽는 1회성 힌트(C4 · 허용목록 밖이면 종료 화면이 `user_ended`). ⛔ 이 화면의 힌트 기록은 이 1곳뿐이다.
       if (sessionId) setPendingEndReason(sessionId, ending.reason);
+      // 끊은 시각 — 종료 요청은 안내 · 전사 제출 뒤라, 서버가 이 값으로 끝 시각을 되돌린다.
+      if (sessionId) setPendingCallEnded(sessionId);
       // 2026-11-07 — 통화 종료 버튼으로 시작한 이 종료가 참가자 사유로 래치됐을 때만(B1). 사기범 끊기 대기 중 탭(사유 scammer) · 원격 · 한도 = 0(B2).
       if (sessionId && opts?.hangupButton && ending.endedBy === "user" && ending.reason === "user_ended") setPendingHangupButton(sessionId);
       // 2026-11-06 — 끝내는 순간의 통화 진단 요약(종료 화면이 `endSession`에 싣는다 · 정리 뒤에 읽으면 전부 닫힌 값이다).

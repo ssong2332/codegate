@@ -28,7 +28,7 @@ import { getVoiceProvider } from "../voice/provider";
 import { transitionChannel, transitionSessionLimitReached } from "./channelTransition";
 import { recordVoiceTalkUnanswered } from "./voiceTalkUnanswered";
 import { applyCallReturnSessionUpdate, decideCallReturn, recordCallReturnLine } from "./callReturn";
-import { readEndSessionReason, resolveRecordedEndReason, shouldMarkParticipantHangupButton } from "./endReason";
+import { readEndSessionReason, resolveEndedAtMs, resolveRecordedEndReason, shouldMarkParticipantHangupButton } from "./endReason";
 import { shouldMarkOpeningUnheard } from "./unheardOpening";
 import { assertDifficultyAllowed } from "./difficultyAllowance";
 import { assertScenarioNotMerged, assertScenarioNotRolloutPending } from "./mergedScenario";
@@ -544,7 +544,9 @@ export const endSession = onCall<EndSessionRequest, Promise<EndSessionResponse>>
     await sessionRef.update({
       status: "ended",
       endReason: recordedReason,
-      endedAt: Timestamp.now(),
+      endedAt: Timestamp.fromMillis(
+        resolveEndedAtMs(Date.now(), (request.data as { endedAgoMs?: unknown }).endedAgoMs, session.createdAt?.toMillis() ?? 0),
+      ),
       ...(hangupButton ? { participantHangupButton: true as const } : {}),
     } satisfies Partial<SessionDoc>);
 

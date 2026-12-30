@@ -32,6 +32,15 @@ export function resolveRecordedEndReason(
 }
 
 /**
+ * 2026-12-30 — 세션 끝 시각. 종료 요청은 끊은 뒤(종료 안내 · 전사 제출) 늦게 와서 리포트 "통화 끝"이 통화 화면보다 뒤였다.
+ * 클라는 "끊은 뒤 지난 ms"만 보낸다(두 시계의 차이가 섞이지 않는다). 0~2분 밖 · 숫자 아님 = 지금. 세션 생성보다 앞서지 않는다.
+ */
+export function resolveEndedAtMs(nowMs: number, rawAgoMs: unknown, createdAtMs: number): number {
+  if (typeof rawAgoMs !== "number" || !(rawAgoMs >= 0 && rawAgoMs <= 120_000)) return nowMs;
+  return Math.max(createdAtMs, nowMs - rawAgoMs);
+}
+
+/**
  * 2026-11-07(사용자 결정 "단일 통화도 집계 (권장)" · 메인 지시 — 조건 "참가자가 끊은 통화 · 사기범이 끊은 통화 · 오류 종료가 아닌 것") —
  * **통화 화면의 통화 종료 버튼으로 끝낸 세션**에만 서버 표식 `participantHangupButton: true`를 쓴다. 리포트 "잘 대처함 · 먼저 전화를 끊음"(단일 통화)의 유일한 근거다.
  * | # | If(요청 `hangupButton` · 요청 사유 · 기록 사유) | Then |
