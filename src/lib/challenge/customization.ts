@@ -9,6 +9,8 @@ export type CustomAddress = "엄마" | "아빠" | "할머니" | "할아버지";
 
 export const CHALLENGE_DEMAND_MIN_WON = 300_000;
 export const CHALLENGE_DEMAND_MAX_WON = 3_000_000;
+/** 상품권 난이도의 상한(서버 같은 이름 · 구매 화면 1회 한도). */
+export const CHALLENGE_VOUCHER_DEMAND_MAX_WON = 1_000_000;
 export const CHALLENGE_DEMAND_UNIT_WON = 100_000;
 /** 금액 칩(만 원). */
 export const DEMAND_CHIP_MAN: readonly number[] = [30, 50, 100, 200, 300];
@@ -142,6 +144,12 @@ export function parseDemandMan(raw: string): number | null {
 }
 
 export const DEMAND_INPUT_ERROR_LINE = "30만 ~ 300만 원 사이, 10만 원 단위로 넣어 주세요.";
+export const VOUCHER_DEMAND_ERROR_LINE = "상품권은 30만 ~ 100만 원 사이, 10만 원 단위로 정해 주세요.";
+
+/** 이 난이도의 요구 금액 상한. */
+export function demandMaxWon(row: CustomRow, level: CustomDifficulty): number {
+  return row.purposes[level].includes("voucher") ? CHALLENGE_VOUCHER_DEMAND_MAX_WON : CHALLENGE_DEMAND_MAX_WON;
+}
 
 export function manwon(won: number): string {
   return `${won / 10_000}만 원`;
@@ -195,16 +203,17 @@ export type NameReader = (raw: string) => string | null;
 export type FormProblems = { demand: boolean; name: boolean };
 
 /** 입력 오류(M6 · K4). */
-export function formProblems(form: CustomForm, row: CustomRow, readName: NameReader): FormProblems {
-  const demand = form.demand === "custom" && parseDemandMan(form.demandInput) === null;
+export function formProblems(form: CustomForm, row: CustomRow, readName: NameReader, level: CustomDifficulty): FormProblems {
+  const won = form.demand === "custom" ? parseDemandMan(form.demandInput) : form.demand === "auto" ? 0 : form.demand * 10_000;
+  const demand = won === null || won > demandMaxWon(row, level);
   const name = row.knownInfo && readName(form.recipientName) === null;
   return { demand, name };
 }
 
 /** 대상 시나리오에서 만들기 버튼이 꺼지는가(B2 · B3). */
-export function customBlocksSubmit(form: CustomForm, row: CustomRow, readName: NameReader): boolean {
+export function customBlocksSubmit(form: CustomForm, row: CustomRow, readName: NameReader, level: CustomDifficulty): boolean {
   if (row.addresses.length > 0 && !form.address) return true;
-  const p = formProblems(form, row, readName);
+  const p = formProblems(form, row, readName, level);
   return p.demand || p.name;
 }
 

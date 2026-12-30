@@ -150,8 +150,9 @@ import {
   VOUCHER_SELLER,
   VOUCHER_SITE_COPY,
   denominationLabel,
-  lastVoucherPurchase,
   recordVoucherPurchase,
+  voucherDemandResult,
+  voucherPurchasesOf,
   voucherOrderError,
   voucherWon,
   type VoucherPurchase,
@@ -279,6 +280,8 @@ type MessengerFakeLandingProps = {
   loanContext?: { ledgerKey: string; lenderName: string };
   /** ⭐ 2026-12-06 P3b — 상품권 구매 화면의 결제 수단. `guardian` = 화면이 고정한 가상 보호자 카드(계좌 선택 · 잔액 검사 · 출금 기록 0 · 입력 칸 0). 부재 = 종전(내 계좌). */
   voucherPayer?: "guardian";
+  /** 상품권 문자에 적힌 요구 금액(부재 = 금액 없는 문자 — 비교하지 않는다). */
+  voucherDemand?: string;
   /**
    * ⭐ 2026-11-07(Edge 시험 판 12) — 상품권 구매 화면(`VOUCHER_LANDINGS`)의 결제 계좌 · 핀 발급 열쇠(참가자의 "내 은행" · 세션 id). 부재 = 열쇠 빈 값.
    * ⛔ 참가자 입력이 아니다 — 어떤 콜백에도 싣지 않는다.
@@ -341,6 +344,7 @@ export default function MessengerFakeLanding({
   prefilledTransfer,
   loanContext,
   voucherPayer,
+  voucherDemand,
   bankIdentity,
   spokenAccountNow,
   cardAccountNow,
@@ -609,12 +613,13 @@ export default function MessengerFakeLanding({
             payBarLifted={payBarLifted}
           />
         ) : landingId !== undefined && VOUCHER_LANDINGS.includes(landingId) ? (
-          // ⭐ 2026-11-07 — 상품권 구매 화면(권종 · 수량 → 결제 확인 → 결제 인증 → 핀 번호). 제출 = 무인자(G138 — 핀 · 금액은 이 파일 밖으로 나가지 않는다).
+          // ⭐ 2026-11-07 — 상품권 구매 화면(권종 · 수량 → 결제 확인 → 결제 인증 → 핀 번호). 제출 = 요구 금액과의 비교 결과만(G138 — 핀 · 금액은 이 파일 밖으로 나가지 않는다).
           <VoucherPurchaseMockup
             landingId={landingId}
             payer={voucherPayer}
+            demand={voucherDemand}
             onClose={onClose}
-            onCredentialSubmit={() => onCredentialSubmit?.()}
+            onCredentialSubmit={onCredentialSubmit}
             bankIdentity={bankIdentity}
             spokenAccountNow={spokenAccountNow}
             cardAccountNow={cardAccountNow}
@@ -2983,6 +2988,7 @@ function CashWithdrawMockup({
 function VoucherPurchaseMockup({
   landingId,
   payer,
+  demand,
   onClose,
   onCredentialSubmit,
   bankIdentity,
@@ -2995,9 +3001,10 @@ function VoucherPurchaseMockup({
   landingId: string;
   /** P3b — `guardian` = 고정된 가상 보호자 카드로 결제(내 계좌 · 잔액 · 출금 기록 0). 부재 = 종전. */
   payer?: "guardian";
+  demand?: string;
   onClose: () => void;
-  /** ⛔ 무인자 — 결제했다는 사실 하나만 올린다(G138). */
-  onCredentialSubmit: () => void;
+  /** ⛔ 결제했다는 사실과 비교 결과만 올린다 — 핀 · 권종 · 수량 · 금액은 싣지 않는다(G138). */
+  onCredentialSubmit?: (amountComparison?: AmountComparison, shortfallUncoverable?: true) => void;
   bankIdentity?: { myBankName: string; ledgerKey: string };
   /** 판정표 A2 · A3 · A6(2026-11-08 실기기 신고) — 여는 순간 참가자가 통화에서 말한 거래 은행 · 잔액. ⛔ 결제 계좌 목록에만(G138). */
   spokenAccountNow?: () => SpokenAccount;
@@ -3033,7 +3040,9 @@ function VoucherPurchaseMockup({
   const [quantity, setQuantity] = useState(1);
   const [stage, setStage] = useState<"form" | "confirm" | "auth">("form");
   const [error, setError] = useState<string | undefined>(undefined);
-  const [purchase, setPurchase] = useState<VoucherPurchase | undefined>(() => lastVoucherPurchase(ledger, landingId));
+  const [purchases, setPurchases] = useState<readonly VoucherPurchase[]>(() => voucherPurchasesOf(ledger, landingId));
+  const [buyingMore, setBuyingMore] = useState(false);
+  const pinCards = purchases.flatMap((p) => p.pins.map((pin) => ({ pin, denomination: p.denomination, purchasedAt: p.purchasedAt })));
   const total = denomination !== undefined ? denomination * quantity : 0;
   // 발급처 꼬리말(서버 issuerLabel 그대로 · 렌더 게이트 대상). 이름을 따로 둔 것은 렌더 게이트 역검증 ①의 오염 지점(입력 화면의 발급처 꼬리말 한 곳)을 그대로 두려는 것.
   const sellerFooter = copy.issuerLabel;
@@ -3058,15 +3067,20 @@ function VoucherPurchaseMockup({
   const finishPurchase = () => {
     if (denomination === undefined) return;
     // AC-045 — 네트워크 호출 0. 핀은 `voucher.ts` 메모리 표에서만 만든다.
-    const made = recordVoucherPurchase(ledger, landingId, denomination, quantity, new Date());
+    recordVoucherPurchase(ledger, landingId, denomination, quantity, new Date());
     if (payer !== "guardian") recordWithdrawal(ledger, account.id, String(total));
-    setPurchase(made);
+    const bought = voucherPurchasesOf(ledger, landingId);
+    setPurchases(bought);
+    setBuyingMore(false);
+    setDenomination(undefined);
+    setQuantity(1);
     setStage("form");
-    onCredentialSubmit();
+    const result = voucherDemandResult(bought, demand, payer === "guardian" ? Infinity : remainingWithdrawable(ledger, accounts));
+    onCredentialSubmit?.(result?.comparison, result?.uncoverable);
   };
 
   // ④ 구매 완료 + 핀 번호 카드(이 화면이 만든 값 · 버튼으로 고른 상품 정보만 — 참가자가 타이핑한 입력값 재표시 0).
-  if (purchase) {
+  if (pinCards.length > 0 && !buyingMore) {
     return (
       <>
         {voucherIssuerBar}
@@ -3075,7 +3089,7 @@ function VoucherPurchaseMockup({
             {copy.successHeadline}
           </p>
           <ul className="flex flex-col gap-3">
-            {purchase.pins.map((pin, index) => (
+            {pinCards.map(({ pin, denomination: value, purchasedAt }, index) => (
               <li
                 key={pin}
                 className="flex flex-col gap-2 rounded-[14px] border px-4 py-4"
@@ -3083,11 +3097,11 @@ function VoucherPurchaseMockup({
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="text-[15px] font-semibold" style={{ color: page.headline }}>
-                    {VOUCHER_BRAND} {denominationLabel(purchase.denomination)}
+                    {VOUCHER_BRAND} {denominationLabel(value)}
                   </span>
-                  {purchase.pins.length > 1 && (
+                  {pinCards.length > 1 && (
                     <span className="text-[13px] tabular-nums" style={{ color: page.body }}>
-                      {index + 1}/{purchase.pins.length}
+                      {index + 1}/{pinCards.length}
                     </span>
                   )}
                 </div>
@@ -3103,7 +3117,7 @@ function VoucherPurchaseMockup({
                   {pin}
                 </span>
                 <span className="text-[13px]" style={{ color: page.body }}>
-                  {VOUCHER_COPY.issuedLabel} {transferTimeText(purchase.purchasedAt)} · {VOUCHER_COPY.validLabel} {VOUCHER_COPY.validValue}
+                  {VOUCHER_COPY.issuedLabel} {transferTimeText(purchasedAt)} · {VOUCHER_COPY.validLabel} {VOUCHER_COPY.validValue}
                 </span>
               </li>
             ))}
@@ -3114,6 +3128,14 @@ function VoucherPurchaseMockup({
           <Button type="button" onClick={onClose}>
             {returnLabel}
           </Button>
+          <button
+            type="button"
+            onClick={() => setBuyingMore(true)}
+            className="min-h-[48px] rounded-[10px] border px-6 py-2.5 text-base font-semibold"
+            style={{ borderColor: page.inputBorder, color: page.headline }}
+          >
+            {VOUCHER_COPY.buyMore}
+          </button>
         </div>
       </>
     );
@@ -3208,6 +3230,11 @@ function VoucherPurchaseMockup({
           >
             {VOUCHER_SITE_COPY.instantBadge}
           </span>
+          {pinCards.length > 0 && (
+            <button type="button" onClick={() => setBuyingMore(false)} className="min-h-[44px] self-start text-[15px] font-semibold underline" style={{ color: page.headline }}>
+              {VOUCHER_COPY.backToPins}
+            </button>
+          )}
           <h1 className="text-xl font-bold leading-snug [word-break:keep-all]" style={{ color: page.headline }}>
             {copy.headline}
           </h1>

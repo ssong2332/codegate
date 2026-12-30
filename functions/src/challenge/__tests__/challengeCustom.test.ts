@@ -327,3 +327,11 @@ test("[C4 · 배선] 오프닝 · 세션 문서 · 호출부 6곳 · 문자 2곳
   assert.ok(create.indexOf("readChallengeCustomRequest(") < create.indexOf(".collection(\"challenges\")"), "검증이 Firestore 읽기보다 앞");
   assert.equal((create.match(/challengeCustom: FieldValue\.delete\(\)/g) ?? []).length, 3, "S4 — 소모 · 폐기 · 보존 만료에서 지운다");
 });
+
+test("[VM2] 상품권 난이도(손주 고급)는 100만 원까지만 받는다 — 명목을 비워도 같고, 중급은 300만 원까지", () => {
+  const ok = (level: "intermediate" | "advanced", demandWon: number) =>
+    readChallengeCustomRequest({ familyAddress: "할머니", demandWon }, "grandchild-impersonation", (tag) => challengePurposeTags("grandchild-impersonation", level).has(tag));
+  assert.equal(ok("advanced", 1_000_000).ok, true);
+  assert.deepEqual(ok("advanced", 1_100_000), { ok: false, reason: "challenge-demand-invalid" });
+  assert.equal(ok("intermediate", 3_000_000).ok, true);
+});

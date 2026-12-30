@@ -204,7 +204,9 @@ const SUBMIT_CALLBACK_WITH_ARG = /onCredentialSubmit\??\.?\(\s*[^)\s]/;
  */
 // W3(2026-11-27 · 판정표 SF3) — 비교 결과 뒤에 "모자란 금액을 남은 돈으로 못 채운다"는 참 하나(`shortfallUncoverable` 반환 타입 `true | undefined` · 금액 값 0)가 더해졌다.
 const SUBMIT_CALLBACK_COMPARISON_ONLY = /onCredentialSubmit\?\.\(\s*comparison,\s*comparison === "less" \? shortfallUncoverable\(/g;
-const withoutComparisonCall = (source: string) => source.replace(SUBMIT_CALLBACK_COMPARISON_ONLY, "");
+// 2026-12-30 사용자 결정 — 상품권 구매 화면도 같은 비교 결과(`voucherDemandResult` 반환 타입 = 세 값 enum + 참 하나 · 금액 값 0)만 싣는다. 이 한 모양만 더 허용한다.
+const SUBMIT_CALLBACK_VOUCHER_COMPARISON = /onCredentialSubmit\?\.\(result\?\.comparison, result\?\.uncoverable\);/g;
+const withoutComparisonCall = (source: string) => source.replace(SUBMIT_CALLBACK_COMPARISON_ONLY, "").replace(SUBMIT_CALLBACK_VOUCHER_COMPARISON, "");
 
 /** ③ 콜백 호출과 입력 state(`values`/`setValues`)가 **같은 식(줄)** 에 등장하는 지점. */
 function submitCallbackLinesTouchingValues(source: string): string[] {
@@ -232,6 +234,13 @@ test("[G138/AC-080 (a)] 제출 콜백은 **무인자**다 — 입력값이 컴�
     readFileSync("src/lib/bankapp/bankApp.ts", "utf8"),
     /export function recordTransferAndCompare\([\s\S]*?\): AmountComparison \| undefined \{/,
     "비교 함수는 세 값 enum만 돌려준다",
+  );
+  assert.equal((componentCode.match(SUBMIT_CALLBACK_VOUCHER_COMPARISON) ?? []).length, 1, "상품권 비교 결과 호출은 결제 완료 한 곳뿐");
+  assert.ok(componentCode.includes("const result = voucherDemandResult("), "그 값은 비교 함수에서만 온다");
+  assert.match(
+    readFileSync("src/lib/bankapp/voucher.ts", "utf8"),
+    /export function voucherDemandResult\([\s\S]*?\): \{ comparison: "less" \| "equal" \| "more"; uncoverable\?: true \} \| undefined \{/,
+    "상품권 비교 함수도 금액을 돌려주지 않는다",
   );
   assert.equal(
     SUBMIT_CALLBACK_WITH_ARG.test(withoutComparisonCall(componentCode)),

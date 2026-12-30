@@ -91,9 +91,11 @@ export function mockScreenSubmittedText(entry: MockScreenFactEntry): string | nu
  * 이체 제출 순간 카드에 붙는 금액 문장. 서버가 그 순간에만 `amountComparison`을 싣는다(메신저 경로는 화면 항목 M4가 낸다 — 중복 0).
  * 값이 3종이 아니면 `null`(문장 0 — 옛 리포트).
  */
-export function momentAmountText(moment: { amountComparison?: unknown }): string | null {
+export function momentAmountText(moment: { amountComparison?: unknown; landingId?: unknown }): string | null {
   const value = moment.amountComparison;
-  return value === "less" || value === "equal" || value === "more" ? AMOUNT_SENTENCE[value] : null;
+  if (value !== "less" && value !== "equal" && value !== "more") return null;
+  // 상품권은 보낸 것이 아니라 산 것이다.
+  return moment.landingId === "voucher-purchase" ? AMOUNT_SENTENCE[value].replace("보냈습니다", "샀습니다") : AMOUNT_SENTENCE[value];
 }
 
 /** M6 · M7 — 응하지 않고 닫은 입력 · 이체 화면의 칭찬 문구. 설치 화면이면 `null`(종전 "권한 허용" 문구가 맞다). */

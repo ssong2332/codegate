@@ -298,7 +298,7 @@ const ROUTE_LEDGER: Readonly<Record<string, number>> = {
   "functions/src/scenarios/mockScreens.ts#J1_LOAN": 1, // P4
   "functions/src/scenarios/mockScreens.ts#J11_COVER_STORY": 1, // P5
   "functions/src/scenarios/mockScreens.ts#J2_CASH": 1, // P5
-  "functions/src/scenarios/mockScreens.ts#J4_VOUCHER": 8, // O4 확인(상품권 구매 화면 카탈로그 · 결제 뒤 지시)
+  "functions/src/scenarios/mockScreens.ts#J4_VOUCHER": 11, // O4 확인(상품권 구매 화면 카탈로그 · 결제 뒤 지시 · 2026-12-30 모자라게 샀을 때 지시 두 벌)
   "functions/src/scenarios/mockScreens.ts#J5_COIN": 2, // O4 확인
   // §142 — 카드사 고급 재구성 원격 지원 앱 설치 화면(서비스 안 모의 설치 화면 · P6 — 설치 화면 문면 2문장).
   "functions/src/scenarios/mockScreens.ts#J6_INSTALL": 5, // P6

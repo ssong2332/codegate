@@ -195,6 +195,19 @@ export const SCAMMER_CHARACTERS: readonly ScammerCharacter[] = [
     temperament: "cold",
     behavior: { refusalAnger: { kind: "armed", rate: 0.4 }, prankReaction: "anger", endAfterRefusals: 3, closing: "thrown_line" },
   },
+  // 가족 사칭(복제 목소리) — 장난에도 화내지 않는다(사용자 결정 2026-12-21). 목소리 · 성별 = 녹음한 사람.
+  ...([["sc-p4t7", "family-accident-deepvoice", "자녀 사칭"], ["sc-g6n3", "grandchild-impersonation", "손주 사칭"]] as const).map(
+    ([characterId, scenarioId, role]): ScammerCharacter => ({
+      characterId,
+      scenarioIds: [scenarioId],
+      slots: ["lead"],
+      role,
+      gender: "fromParticipant",
+      ageBand: "정하지 않음",
+      temperament: "pleading",
+      behavior: { refusalAnger: { kind: "never" }, prankReaction: "deadpan", endAfterRefusals: 3, closing: "retreat_line" },
+    }),
+  ),
 ];
 
 export function findScammerCharacter(characterId: string | undefined): ScammerCharacter | undefined {

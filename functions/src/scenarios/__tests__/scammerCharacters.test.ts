@@ -30,7 +30,7 @@ import * as serverTurn from "../../roleplay/characterTurn";
 import { resolveSessionSpeakerGender } from "../../realtime/scenarioVoice";
 import { DIFFICULTY_LEVELS } from "../../shared/difficulty";
 
-const PILOT = ["prosecution-cooperation-call", "proxy-purchase-noshow"];
+const PILOT = ["prosecution-cooperation-call", "proxy-purchase-noshow", "family-accident-deepvoice", "grandchild-impersonation"];
 const ROOT = join(__dirname, "..", "..", "..", "..");
 const CLIENT_PATH = join(ROOT, "src", "lib", "realtime", "stallRecovery.ts");
 
@@ -42,7 +42,7 @@ test("[SC1] 명단 — 파일럿 두 시나리오만 · 불투명 id · 지금 �
     for (const s of c.scenarioIds) assert.ok((PILOT.includes(s) || SCAMMER_BOTS.some((b) => b.characterId === c.characterId && b.native && !Object.keys(b.calls).some((k) => findFlowVariant(k.split("#")[0]!)!.scenarioId === s))) && SCENARIO_PROMPTS[s], `파일럿 밖 시나리오 ${s}`); // 파일럿 밖은 자체 음성 통화만(nativeCalls.test.ts IB1 · CB1 · AB1)
     if (c.behavior.refusalAnger.kind === "armed") assert.ok(c.behavior.endAfterRefusals >= 3, "화내는 차례(거절 2회째)와 끝내는 차례가 겹친다");
   }
-  assert.deepEqual(ids.sort(), ["sc-b5j8", "sc-k7p2", "sc-m4q8", "sc-w9d3", "sc-c6w2", "sc-f3n6", "sc-h8c2", "sc-j9m4", "sc-n5g3", "sc-q4p8", "sc-r2v5", "sc-u7d9", "sc-x3k7", "sc-z8r6"].sort(), "같은 자리의 남녀 제2 인물을 만들지 않는다(D3)");
+  assert.deepEqual(ids.sort(), ["sc-b5j8", "sc-k7p2", "sc-m4q8", "sc-w9d3", "sc-c6w2", "sc-f3n6", "sc-h8c2", "sc-j9m4", "sc-n5g3", "sc-q4p8", "sc-r2v5", "sc-u7d9", "sc-x3k7", "sc-z8r6", "sc-p4t7", "sc-g6n3"].sort(), "같은 자리의 남녀 제2 인물을 만들지 않는다(D3)");
   // D2 — 위협 역할 40% 그대로 · 대리구매 = 거절 분노 0 · 장난 분노 유지(현행 REFUSAL_CALM_SCENARIOS) · 말없이 끊김.
   assert.deepEqual(findScammerCharacter("sc-k7p2")?.behavior.refusalAnger, { kind: "armed", rate: 0.4 });
   for (const id of ["sc-m4q8", "sc-w9d3"]) {
@@ -51,7 +51,7 @@ test("[SC1] 명단 — 파일럿 두 시나리오만 · 불투명 id · 지금 �
 });
 
 /** 봇이 맡는 통화(인물 봇 2026-12-22) — 검찰 수사관은 자산 검수 사이트 루트만(상품권 · 대출금 루트 페르소나는 다르다 · 봇 없음 = 종전). */
-const BOT_VARIANTS = ["fv-h3vn", "fv-n7qe", "fv-w2pk", "fv-b6tz"];
+const BOT_VARIANTS = ["fv-h3vn", "fv-n7qe", "fv-w2pk", "fv-b6tz", "fv-4dy4", "fv-krq3", "fv-66hh", "fv-h5sz", "fv-brcb", "fv-mabg", "fv-cx5y"];
 
 test("[BOT1] 봇 등록부 = 인물 명단 1:1 · 봇 통화 키는 실재하는 변형 × 레그 · 그 레그 자리가 인물 자리", () => {
   assert.deepEqual(SCAMMER_BOTS.map((b) => b.characterId).sort(), SCAMMER_CHARACTERS.map((c) => c.characterId).sort());
@@ -85,7 +85,7 @@ test("[SC2] 고르기 — 봇이 맡는 변형만 레그마다 인물 · 결정�
       const relay = v.multiCall ? ({ legIndex } as never) : undefined;
       const before = resolveSessionSpeakerGender({ scenarioId: v.scenarioId, flowVariantId: v.variantId, ...(relay ? { relay } : {}) } as never);
       const after = resolveSessionSpeakerGender({ scenarioId: v.scenarioId, flowVariantId: v.variantId, characterIds: picked.characterIds, ...(relay ? { relay } : {}) } as never);
-      assert.equal(character.gender, before, `${v.variantId} 레그 ${legIndex} 인물 성별`);
+      assert.equal(character.gender === "fromParticipant" ? undefined : character.gender, before, `${v.variantId} 레그 ${legIndex} 인물 성별`);
       assert.equal(after, before, `${v.variantId} 레그 ${legIndex} 세션 성별`);
     });
   }

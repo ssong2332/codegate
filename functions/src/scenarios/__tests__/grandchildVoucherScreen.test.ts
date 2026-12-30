@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { findFlowVariant, type FlowVariant } from "../flowVariants";
 import { findInCallSmsItem, SMS_SENDER_NUMBER } from "../inCallSms";
-import { findMockScreenItem, VOUCHER_PURCHASED_INSTRUCTION } from "../mockScreens";
+import { findMockScreenItem, VOUCHER_PURCHASED_INSTRUCTION, VOUCHER_SHORT_ACCEPT_INSTRUCTION, VOUCHER_SHORT_INSTRUCTION } from "../mockScreens";
 import { extractTacticLabel } from "../tacticFlavor";
 import { isDecisionScreenPending, VERBAL_DECISION_VARIANTS, VERBAL_TRANSFER_VARIANTS } from "../../scammerHangup/goalAction";
 import { requiresServerPromptProvider } from "../../realtime/provider";
@@ -62,10 +62,17 @@ test("[VC6] 4-c — 결제 기록 전 goal 끊기 대기 · 말로만 샀다 = �
   assert.equal(pending([]), true, "문자 전");
   assert.equal(pending([{ smsId: SMS_ID, userTurnsAtArrival: 4 }]), true, "문자만 · 말로 샀다");
   assert.equal(pending([{ smsId: SMS_ID, userTurnsAtArrival: 4, landingSubmitted: true }]), false, "화면 결제");
+  assert.equal(pending([{ smsId: SMS_ID, userTurnsAtArrival: 4, landingSubmitted: true, fakeLandingId: "voucher-purchase", landingAmountComparison: "less" }]), false, "모자라게 사고 더 못 산다고 하면 산 만큼 받고 끝낼 수 있다");
 });
 
 test("[VC7] 경로 — 라우팅 무변경 · EP1 백스톱 · EP2(ElevenLabs) 백스톱 0", () => {
   assert.equal(requiresServerPromptProvider({ scenarioId: GRANDCHILD, flowVariantId: "fv-cx5y" }), false);
   assert.equal(attachesSmsBackstop("gemini", true), true);
   assert.equal(attachesSmsBackstop("elevenlabs", true), false);
+});
+
+test("[VC8] 모자란 구매 지시 — 한 번 더 부탁하고 끝내지 않는다 · 받아들일 때는 다시 조르지 않는다 · 금액 숫자 · 따옴표 0", () => {
+  assert.match(VOUCHER_SHORT_INSTRUCTION, /한 번만[\s\S]*통화를 끝내지 마라/);
+  assert.match(VOUCHER_SHORT_ACCEPT_INSTRUCTION, /더 사 달라고 하지 마라/);
+  for (const text of [VOUCHER_SHORT_INSTRUCTION, VOUCHER_SHORT_ACCEPT_INSTRUCTION]) assert.doesNotMatch(text, /\d|["'“”‘’]|검수/);
 });

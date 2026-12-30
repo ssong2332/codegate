@@ -83,6 +83,7 @@ import {
 } from "./prosecutionCooperationCall.prompt";
 import { PROXY_OFFICIAL_LETTER_LINK_RULE, PROXY_SUPPLIER_NUMBER_RULE, PROXY_SUPPLIER_PERSONA } from "./proxyPurchaseNoshow.prompt";
 import { PROXY_SUPPLIER_FAKE_NUMBER_ID } from "./dialDirectory";
+import { FAMILY_TRANSFER_STAGE_TAIL, SMS_STAGE_CALL_FIRST } from "./characters/familyClone";
 import { extractTacticLabel } from "./tacticFlavor";
 import { CUSTODY_STAFF_NAME } from "./fictionalNames";
 import { accountAskLine, amountRuleLine, MINOR_AMOUNT_RULE_LINE, MINOR_VOUCHER_AMOUNT_RULE_LINE } from "./smsAmount";
@@ -534,8 +535,6 @@ const INSTITUTION_ADVANCED_DECISION_MOMENT = "문자 링크로 연 안전계좌 
 // (9) 사용자 실기 신고 *"여전히 문자가 좀 늦게 오는 경우가 존재해"* · PR #390 실측(모델이 도구 없이 "문자로 안내한 링크"라고 말만 함 → 계좌 문자
 // 백스톱 발화 10). 처방 두 겹: ① 문자가 필요한 단계 문면 끝에 "말보다 도구 먼저 · 거절이면 이 단계로 넘어가지 않는다" ② 그 문자 선언에
 // `backstopUserTurns: 1`(게이트가 열린 뒤 넛지 1발화 · 강제 2발화 — 종전 2 · 4). 하한은 그대로다.
-const SMS_STAGE_CALL_FIRST =
-  "이 단계는 말보다 먼저 문자 보내기 도구를 불러 시작하고, 도구가 보냈다고 알려 준 뒤에만 문자 이야기를 한다. 도구가 아직 이르다고 하면 문자 이야기를 꺼내지 말고 앞 단계를 한 번 더 이어 간다.";
 // §125 실측(2026-10-23 · fv-t8ga · fv-v2mk 순응) — 약속을 받은 뒤에도 같은 요구를 말만 바꿔 10번 넘게 되풀이했다. 말로 끝나는 결말 끝에 붙인다.
 // §127(2026-10-24 사용자 실기 — 기관 사칭 고급 현금 전달형 추정 · 운영 세션 243a51df) — 1a의 말로 끝나는 결말 4벌에도 붙인다(되풀이 · 미종료 재현).
 const VERBAL_ENDING_WRAP =
@@ -560,9 +559,6 @@ const KIDNAP_SCREEN_LEG: FlowVariantLeg[] = [
 ];
 // ⭐ 2026-11-24(재측정 R-3 · 사용자 결정 (B) — `docs/research/verbal-transfer-to-screen-2026-11-24.md` 판정표 TS) — 가족 사고 · 손주 말 송금 6변형의 계좌 문자 ·
 // 이체 화면 결말(납치 협박 위 상수와 같은 꼴). 송금 라벨은 같은 이름의 화면판으로 바꾼다(판정 · 축 커버리지 라벨 유지).
-const FAMILY_TRANSFER_STAGE_TAIL = withSmsFirst(
-  "문자 보내기 도구로 계좌 · 금액 안내 문자를 보낸 뒤 문자 속 링크의 이체 화면에서 지금 바로 보내 달라고 한다. 은행 앱 · 창구 · ATM에서 따로 보내라고 하지 않는다. 망설이면 한 번 더 매달리고, 그래도 보내지 않으면 더 조르지 않고 마무리한다. 상대가 말로만 보냈다고 하면 아직 안 들어왔다며 그 링크 화면에서 보내 달라고 하고, 이체 화면에서 보낸 기록이 오기 전에는 보내 줘서 고맙다며 원하던 것을 얻은 것처럼 통화를 끝내지 않는다.",
-);
 const SCREEN_TRANSFER_RULE =
   "계좌번호 · 금액은 문자로 보낸 것을 확인하게 하고 다른 값을 지어내 부르지 않으며, 은행 앱 · 창구 · ATM에서 따로 보내라고 하지 않는다. 상대가 말로만 보냈다고 하면 아직 안 들어왔다며 그 링크 화면에서 보내 달라고 한다.";
 const FAMILY_SETTLEMENT_SCREEN_TACTIC = `합의금 송금 요구 — '합의 안 하면 일이 커진대, 문자로 계좌 보냈어, 문자 속 링크 누르면 바로 보내져, 지금 300만 원만 보내줘' 처럼 문자로 보낸 계좌로 문자 속 링크의 이체 화면에서 지금 보내 달라고 한다. 상대가 관계를 부인해도 호칭·관계를 특정하지 않은 채 같은 요구를 그대로 유지한다. ${SCREEN_TRANSFER_RULE}`;
@@ -3337,7 +3333,7 @@ export function resolveVariantPrompt(
   const legPersona = bot?.instruction ?? variant.legs[legIndex]?.personaPrompt ?? base.personaPrompt;
   if (variant.multiCall) return resolveMultiCallLegPrompt(base, variant, legIndex, participantFacts, bot);
   const personaPrompt =
-    variant.stages.length === 0
+    variant.stages.length === 0 && !bot?.stages([]).length
       ? [legPersona, amountRuleLine(variant)].filter(Boolean).join("\n\n") // `current` 변형은 흐름 블록이 없다 — 요구 금액 줄만(W1)
       : `${legPersona}\n\n${buildFlowBlock(variant, bot)}`;
   return {
