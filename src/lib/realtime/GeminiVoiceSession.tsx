@@ -1658,6 +1658,7 @@ export default function GeminiVoiceSession({
         modelIdle: !clientTurnState.modelTurnActive && clientTurnState.awaitingSince === null && !clientTurnState.toolPending && !agentSpeaking,
         userSpeakingLocally: userSpeechDebounceState.speaking,
         otherNudgeArmed: silenceNudgeState.armedAt !== null || stallNudgeState.armedAt !== null,
+        screenInProgress: handlersRef.current.isScreenInProgress?.() === true,
       });
       quietCheckState = step.state;
       if (step.fire) {

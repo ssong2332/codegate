@@ -239,6 +239,7 @@ export function replyWaitAction(now: { latched: boolean; hidden: boolean; modelI
 // | QC5 | `tick` | 대기 없음 · 기한 전 · 모델 발화 중 · 참가자 발화 중 · 다른 넛지 대기 중 | 보류 |
 // | QC6 | `tick` | stage 0 · `QUIET_CHECK_SEC` 지남 | 확인 신호 1회(`check`) · stage 1 |
 // | QC7 | `tick` | stage 1 · `QUIET_END_SEC` 지남(확인 신호 뒤 사기범 턴부터) | 끝내기 신호 1회(`end`) · stage 2 → 끊기 요청에 `participantSilent` |
+// | QC8 | `tick` | stage 1 · 참가자가 문자 속 화면을 진행 중(`screenWork.ts`) | 보류 · 대기 시각을 지금으로(2026-12-30 — 설치 중 "통화 종료하겠습니다" 2회 뒤 안 끊김) |
 // ⛔ 문면에 숫자 · 횟수 · 따옴표 · 끊기 어휘 0(F11/G130). 래치 뒤 0은 호출부(G510).
 
 /** QC6 — 사기범 턴 뒤 침묵이 이 시간이면 확인 신호. **판단값**(대기 넛지 8초보다 길게 — 화면을 보며 잠깐 말이 없는 참가자를 건드리지 않게). */
@@ -257,7 +258,7 @@ export const INITIAL_QUIET_CHECK_STATE: QuietCheckState = { armedAt: null, stage
 export type QuietCheckEvent =
   | { type: "scammerTurn"; nowMs: number; stallLike: boolean }
   | { type: "userSpeech"; nowMs: number }
-  | { type: "tick"; nowMs: number; modelIdle: boolean; userSpeakingLocally: boolean; otherNudgeArmed: boolean };
+  | { type: "tick"; nowMs: number; modelIdle: boolean; userSpeakingLocally: boolean; otherNudgeArmed: boolean; screenInProgress?: boolean };
 
 /** 대기 중이면 다음 신호까지의 전체 대기 시간(ms) · 아니면 `null`. */
 export function quietCheckDelayMs(state: QuietCheckState): number | null {
@@ -274,6 +275,8 @@ export function stepQuietCheck(state: QuietCheckState, event: QuietCheckEvent): 
     case "userSpeech":
       return { state: INITIAL_QUIET_CHECK_STATE, fire: null }; // QC4
     case "tick": {
+      // QC8 — 시각을 계속 당겨, 화면을 막 마친 순간에 끝내기 신호가 바로 나가지 않게 한다.
+      if (event.screenInProgress && state.stage === 1 && state.armedAt !== null) return { state: { ...state, armedAt: event.nowMs }, fire: null };
       const delay = quietCheckDelayMs(state);
       if (delay === null || state.armedAt === null || event.nowMs - state.armedAt < delay) return { state, fire: null }; // QC5
       if (!event.modelIdle || event.userSpeakingLocally || event.otherNudgeArmed) return { state, fire: null }; // QC5
