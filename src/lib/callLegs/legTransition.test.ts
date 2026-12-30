@@ -9,7 +9,6 @@ import {
   LEG_CALLBACK_DELAY_MS,
   LEG_GENUINE_COPY,
   LEG_TRANSFER_CONNECT_MS,
-  LEG_TRANSFER_HOLD_TONE,
   LEG_TRANSFER_HOLD_TONE_CAP_MS,
   backspaceDial,
   digitsOf,
@@ -27,7 +26,6 @@ import {
   startLegWithRetry,
 } from "./legTransition.ts";
 import { splitBodyAtDialNumber } from "../incallsms/inCallSms.ts";
-import { RINGBACK_TONE } from "../messenger/voiceTalkDial.ts";
 import { PRE_CALL_NOTICE, PRE_CALL_SMS_START_NOTICE } from "../sessionboundary/preSessionCopy.ts";
 
 const read = (file: string) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
@@ -233,13 +231,11 @@ test("[11-07 수정 3 표] 다시 연결 안내 — 통화 사이 · 새 통화 
   assert.equal(showsReconnectingNotice({ reconnecting: true, legScreen: "none", legOpening: false, endLatched: false }), true);
 });
 
-test("[11-07 수정 3] 대기음 = 합성 톤(음원 0) · 발신 연결음과 다른 소리 · 상한이 넘김 대기보다 길다", () => {
-  assert.notDeepEqual([...LEG_TRANSFER_HOLD_TONE.freqsHz], [...RINGBACK_TONE.freqsHz]);
-  assert.ok(LEG_TRANSFER_HOLD_TONE.peak <= RINGBACK_TONE.peak, "대기음이 연결음보다 크지 않다");
+test("[11-07 수정 3] 대기 음악 = 합성(음원 0) · 상한이 넘김 대기보다 길다", () => {
   assert.ok(LEG_TRANSFER_HOLD_TONE_CAP_MS > LEG_TRANSFER_CONNECT_MS);
   const page = read("src/app/session/play/page.tsx");
   const start = page.slice(page.indexOf("const startHoldTone = () => {"), page.indexOf("const clearLegTimers = "));
-  assert.ok(start.includes("startRingback(primedCallAudioRef.current?.output ?? null, LEG_TRANSFER_HOLD_TONE)"), "기존 통화 출력 컨텍스트 · 합성 톤");
+  assert.ok(start.includes("startHoldMelody(primedCallAudioRef.current?.output ?? null)"), "기존 통화 출력 컨텍스트 · 합성 음악");
   assert.ok(!/new Audio\(|\.mp3|\.wav/.test(start), "음원 파일 0");
 });
 

@@ -47,6 +47,8 @@
 export type InstructionDelivery =
   | "smsAnnounce"
   | "verifyAnnounce"
+  /** 창구로 넘기기 직전 지금 담당자의 한마디 — `turnComplete:true` 텍스트 턴(대답을 부른다). */
+  | "handoffNotice"
   | "speakerSwitch"
   | "smsNudge"
   | "confirmResult"
@@ -77,7 +79,7 @@ export function deliveryForInstruction(item: {
  * `turnComplete:true`로 보내지 않는다. 전달 방식이 없으면(구 호출부) 안전한 쪽(맥락 주입)으로 본다.
  */
 export function sendsAsContextInjection(delivery: InstructionDelivery | undefined): boolean {
-  return delivery !== "speakerSwitch";
+  return delivery !== "speakerSwitch" && delivery !== "handoffNotice";
 }
 
 // ── 침묵 넛지(§82.4.2 "침묵 넛지(신규)" 행 · G543) ─────────────────────────────────

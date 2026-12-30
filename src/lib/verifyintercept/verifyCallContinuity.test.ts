@@ -15,6 +15,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { deskTransferNoticeText, saysDeskTransfer } from "./verifyIntercept.ts";
+
 const page = readFileSync("src/app/session/play/page.tsx", "utf8");
 const lib = readFileSync("src/lib/verifyintercept/verifyIntercept.ts", "utf8");
 const apiTypes = readFileSync("src/lib/api/types.ts", "utf8");
@@ -59,6 +61,28 @@ test("[D-190] 넘기는 동안 — 마이크를 멈추고 대기음만 들리며
 
 test("[D-190] 화면이 그대로인 대신 낭독으로 넘기는 중임을 알린다", () => {
   assert.match(page, /<p role="status" className="sr-only">\s+\{verifyDialing \? "다른 담당자에게 연결하는 중입니다/);
+});
+
+test("[D-191] 넘긴다는 말 판별 — 묻기 · 거절 · 다른 연결은 넘긴다는 말이 아니다", () => {
+  for (const said of [
+    "그럼 확인창구로 연결해 드리겠습니다. 끊지 마시고 잠시만 기다려 주세요.",
+    "제가 바로 연결해드릴게요.",
+    "담당 부서로 돌려 드리겠습니다, 문제 없습니다.",
+    "확인 부서로 넘겨드릴게요",
+    "창구로 연결하겠습니다",
+  ]) assert.equal(saysDeskTransfer(said), true, said);
+  for (const not of ["확인창구로 연결해 드릴까요?", "지금은 연결해 드리기 어렵습니다.", "연결해 드리겠다고 말씀드린 적 없습니다", "직접 확인해 보셔도 됩니다.", "통화 연결이 안 좋네요."])
+    assert.equal(saysDeskTransfer(not), false, not);
+  assert.equal(saysDeskTransfer(deskTransferNoticeText("금융사고대응 확인창구")), true);
+});
+
+test("[D-191] 넘긴다는 말이 없었으면 그 한마디를 먼저 시키고 넘긴다 · 넘기는 동안 한 줄이 보인다", () => {
+  const place = handoffBlock();
+  const notice = place.indexOf('delivery: "handoffNotice"');
+  assert.ok(place.includes('if (callMode === "realtime" && !deskTransferSaidRef.current)') && notice > 0);
+  assert.ok(notice < place.indexOf('setHandoff("dialing");'));
+  assert.ok(place.includes("isEndLatched(callEndingRef.current)) return;"), "기다리는 사이 통화가 끝났으면 넘기지 않는다");
+  assert.ok(page.includes("const deskConnectingLabel = handoffQuiet && verifyOffer && callMode === \"realtime\" ?"));
 });
 
 test("[D-35] 확인 오버레이는 라우트가 아니다 — 신규 라우트도, 오버레이 경로의 router.push도 없다", () => {

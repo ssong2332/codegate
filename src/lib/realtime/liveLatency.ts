@@ -16,7 +16,7 @@
 // (출력 지연은 setup 레코드의 `outputLatencyMs`로 따로 남긴다).
 
 // §82.4.2 — `silence`·`relayGreeting`은 `ClientTurnKind`의 새 종류. `instruction`은 S3 이전 기록과의 비교용 라벨로 남긴다.
-export type SentTurnKind = "opening" | "text" | "instruction" | "silence" | "relayGreeting";
+export type SentTurnKind = "opening" | "text" | "instruction" | "silence" | "relayGreeting" | "handoffNotice";
 export type LatencyAnchor = SentTurnKind | "voice" | "none";
 export type TurnEndReason = "turnComplete" | "interrupted" | "stall";
 

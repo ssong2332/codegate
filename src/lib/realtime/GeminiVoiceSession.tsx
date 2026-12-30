@@ -3446,7 +3446,7 @@ export default function GeminiVoiceSession({
     if (sendsAsContextInjection(instructionTurn.delivery)) {
       injectContextRef.current?.(instructionTurn.text, instructionTurn.delivery ?? "verifyAnnounce");
     } else {
-      requestClientTurnRef.current?.({ kind: "relayGreeting", text: instructionTurn.text });
+      requestClientTurnRef.current?.({ kind: instructionTurn.delivery === "handoffNotice" ? "handoffNotice" : "relayGreeting", text: instructionTurn.text });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instructionTurn?.seq]);
