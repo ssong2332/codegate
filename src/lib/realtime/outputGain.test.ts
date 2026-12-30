@@ -165,7 +165,7 @@ function gainIdentityViolations(geminiSource: string): string[] {
   if (!c.includes("const source = outputContext.createBufferSource();")) out.push("재생 소스가 출력 컨텍스트에서 만들어지지 않는다");
   if (!c.includes("source.connect(outputGain ?? outputContext.destination)")) out.push("재생 소스가 게인 노드에 연결되지 않는다");
   const eff = c.indexOf("const node = outputGainNodeRef.current;");
-  const effEnd = c.indexOf("}, [outputVolume]);", eff);
+  const effEnd = c.indexOf("}, [outputVolume, routed]);", eff);
   if (eff < 0 || effEnd < 0) {
     out.push("outputVolume 변경 effect가 ref의 노드를 읽지 않는다");
   } else if (!c.slice(eff, effEnd).includes("node.gain.setTargetAtTime(outputVolumeRef.current.gain, node.context.currentTime")) {
@@ -180,7 +180,7 @@ test("[2026-10-20 음량 신고] 스피커 갱신 노드 = 재생 소스가 붙�
 
 test("[2026-10-20 음량 신고 역검증] ref에 다른 노드를 담거나 · effect 의존성을 지우거나 · 빌리기를 끊으면 실패한다", (t) => {
   const otherNode = session.replace("outputGainNodeRef.current = outputGain;", "outputGainNodeRef.current = outputContext.createGain();");
-  const noDeps = session.replace("}, [outputVolume]);", "}, []);");
+  const noDeps = session.replace("}, [outputVolume, routed]);", "}, []);");
   const noPrime = session.replace("outputBorrowed && primedOutput ? primedOutput : new AudioContext(", "new AudioContext(");
   for (const [name, poisoned] of [["otherNode", otherNode], ["noDeps", noDeps], ["noPrime", noPrime]] as const) {
     assert.notEqual(poisoned, session, `${name}: 오염 지점을 찾지 못했다`);
@@ -243,6 +243,6 @@ test("[§105 · §108 배선] Gemini 세션: 게인 → 컴프레서 → 보정 
   assert.ok(code.includes("makeup.connect(limiterScale);"));
   assert.ok(!code.includes("outputGain.connect(limiterScale);"), "컴프레서를 건너뛰는 직결 0");
   assert.ok(code.includes("limiter.connect(outputContext.destination);"));
-  assert.ok(code.includes("outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN);"));
+  assert.ok(code.includes("outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN, routed, streamTrimRef.current === 1);"));
   assert.ok(code.includes("applySpeakerDynamics(dynamics, outputVolumeRef.current);"), "모드 전환 때 압축 · 보정도 바뀐다");
 });

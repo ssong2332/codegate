@@ -20,7 +20,7 @@
 //     resume()을 명시적으로 호출하지 않으면 소리가 안 난다.
 //   - 개발 중에는 각 단계 로그(console.info "[gemini] ...")를 남겨, 접속이 어디서 멈추는지
 //     F12 콘솔로 바로 진단할 수 있게 한다.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GoogleGenAI, Modality } from "@google/genai";
 import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
 import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
@@ -56,6 +56,7 @@ import {
   GEMINI_OUTPUT_GAIN,
   LIMITER_INPUT_RANGE,
   SPEAKER_COMPRESSOR,
+  SPEAKER_MODE_GAIN,
   applySpeakerDynamics,
   buildLimiterCurve,
   callStreamTrimFor,
@@ -163,6 +164,7 @@ import {
   type LiveLatencyTurnRecord,
   type TurnEndReason,
 } from "./liveLatency";
+import { createCallRouter, readCallRouteFlag } from "./callRoute";
 import { LIVE_MIC_CONSTRAINTS, liveMicHandoff, stopStream } from "./micHandoff";
 import { scammerClaimsSmsSent, smsClaimPurposes, type SmsClaimPurpose } from "./toolWindow";
 import {
@@ -210,6 +212,7 @@ import {
   noteFreshResume,
   noteOutputPath,
   noteOutputSink,
+  noteCallRoute,
   noteStreamTrim,
   noteMicFrame,
   noteContextWhileSpeaking,
@@ -678,8 +681,16 @@ export default function GeminiVoiceSession({
   const streamTrimRef = useRef(1);
   // §135 진단 — 사기범이 말하는 중인가(반이중 게이트 값의 사본). effect 밖의 상태 단언 전송이 `cut.ctx`를 세는 데만 읽는다.
   const agentSpeakingRef = useRef(false);
+  // 스피커 버튼이 실제 출력 자리도 바꾼다(`callRoute.ts`). 요청 함수는 메인 effect가 마이크를 연 뒤 채운다.
+  const [routed, setRouted] = useState(false);
+  const requestRouteRef = useRef<(() => void) | null>(null);
+  const speakerModeRef = useRef(false);
   useEffect(() => {
-    outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN);
+    speakerModeRef.current = (outputVolume ?? GEMINI_OUTPUT_GAIN) >= SPEAKER_MODE_GAIN;
+    requestRouteRef.current?.();
+  }, [outputVolume]);
+  useEffect(() => {
+    outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN, routed, streamTrimRef.current === 1);
     const node = outputGainNodeRef.current;
     if (node) node.gain.setTargetAtTime(outputVolumeRef.current.gain, node.context.currentTime, 0.03);
     const dynamics = speakerDynamicsRef.current;
@@ -688,7 +699,7 @@ export default function GeminiVoiceSession({
     if (trimNode) {
       trimNode.gain.setTargetAtTime(trimGainFor(outputVolumeRef.current, streamTrimRef.current), trimNode.context.currentTime, 0.03);
     }
-  }, [outputVolume]);
+  }, [outputVolume, routed]);
 
   // startedRef로 재실행을 막지 않는다(2026-07-23) — React Strict Mode(dev)는 mount→cleanup→mount를
   // 하는데, startedRef가 있으면 재mount 때 연결을 건너뛰어 "연결하는 중"에 갇힌다. 대신 각 실행이
@@ -1949,6 +1960,15 @@ export default function GeminiVoiceSession({
     // 파이프라인이 붙은 뒤에 채워진다(아래 IIFE) — 마이크를 새 스트림으로 갈아 끼운다.
     let replaceMicStream: ((next: MediaStream) => void) | null = null;
     const isHiddenNow = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+    const router = createCallRouter(navigator.mediaDevices, LIVE_MIC_CONSTRAINTS.audio);
+    const requestRoute = () => {
+      if (cancelled || !requestRouteRef.current) return;
+      void router(speakerModeRef.current).then((result) => {
+        if (cancelled || result === null) return;
+        noteCallRoute(result);
+        setRouted(result === "earpiece" || result === "speaker");
+      });
+    };
     const recheckMic = () => {
       micRecheckTimer = null;
       // 리뷰 Minor — 소켓이 이미 끊겨 부모가 다시 잇는 중이면 새 세션이 마이크를 연다(여기서 또 열지 않는다).
@@ -1988,7 +2008,9 @@ export default function GeminiVoiceSession({
         .catch((e: unknown) => {
           noteAudioError(e instanceof Error ? e.name : "unknown");
           console.info(BACKGROUND_LOG_PREFIX, `mic reacquire failed ${e instanceof Error ? e.name : "unknown"}`);
-        });
+        })
+        // 기본 제약으로 마이크를 다시 열면 크롬이 출력을 하단 스피커로 되돌린다.
+        .finally(requestRoute);
     };
     const handleVisibility = () => {
       if (cancelled) return;
@@ -2055,6 +2077,8 @@ export default function GeminiVoiceSession({
       if (micLogTimer) clearInterval(micLogTimer);
       micLogTimer = null;
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", handleVisibility);
+      navigator.mediaDevices?.removeEventListener?.("devicechange", requestRoute);
+      requestRouteRef.current = null;
       if (micRecheckTimer) clearTimeout(micRecheckTimer);
       micRecheckTimer = null;
       replaceMicStream = null;
@@ -2980,6 +3004,14 @@ export default function GeminiVoiceSession({
           // §137 — 출력 싱크 A/B(기본 = 끔 · 꺼져 있으면 아래 연결은 종전 `ctx.destination` 그대로 — 표 E1).
           const outputElementFlag = readOutputElementFlag(readDebugFlagSearch());
           const micOpened = outputAfterMicFlag ? (await micRequest.catch(() => null)) !== null : false;
+          // 마이크가 열려 있어야 고른 자리가 유지된다. 통화는 수화부에서 시작한다(사용자 결정 2026-12-30).
+          if (micOpened && !cancelled) {
+            if (readCallRouteFlag(readDebugFlagSearch())) {
+              requestRouteRef.current = requestRoute;
+              navigator.mediaDevices.addEventListener?.("devicechange", requestRoute);
+              requestRoute();
+            } else noteCallRoute("off");
+          }
           let freshOutput: AudioContext | null = null;
           if (outputAfterMicFlag && micOpened && !cancelled) {
             try {
@@ -3014,6 +3046,8 @@ export default function GeminiVoiceSession({
           // §126 — '통화' 스트림이면 통화 모드 기준 레벨을 낮춘다(`outputGain.ts` 표 · `?voicetrim=0`이면 끔).
           streamTrimRef.current = callStreamTrimFor(outputPath, readVoiceTrimFlag(readDebugFlagSearch()));
           noteStreamTrim(streamTrimRef.current);
+          // 감쇠가 정해졌으니 증폭 여부를 다시 정한다(스피커 모드로 시작한 통화).
+          outputVolumeRef.current = liveStageFor(outputVolumeRef.current.gain, outputVolumeRef.current.untrimmed, streamTrimRef.current === 1);
           outputBorrowed = freshOutput === null && isUsableContext(primedOutput);
           inputBorrowed = isUsableContext(primedInput);
           outputContext =

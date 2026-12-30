@@ -38,6 +38,7 @@ type DiagState = {
   outputPath: string | null;
   /** §137 — 이번 통화의 최종 출력 싱크(`callAudio.ts` `OutputSink` · 표 E1~E4). */
   outputSink: string | null;
+  callRoute: string | null;
   /** §126 — 마이크 뒤 새 출력 컨텍스트가 running이 되기까지 걸린 ms(넘으면 `timeout` · 만들지 않았으면 null). `fallback-primed` 원인 판정용. */
   freshResume: string | null;
   /** §126 — '통화' 스트림 통화 모드 추가 감쇠(선형 · `callStreamTrimFor`). */
@@ -92,6 +93,7 @@ const INITIAL: DiagState = {
   normGain: null,
   outputPath: null,
   outputSink: null,
+  callRoute: null,
   freshResume: null,
   streamTrim: null,
   micFramesSent: 0,
@@ -251,6 +253,11 @@ export function noteOutputPath(path: string): void {
 /** §137 — 출력 싱크(`element` · `context` · `element-failed`). */
 export function noteOutputSink(sink: string): void {
   state = { ...state, outputSink: sink };
+}
+
+/** 통화 소리가 나오는 자리(`callRoute.ts` 결과 · 꺼짐 = `off`). */
+export function noteCallRoute(route: string): void {
+  state = { ...state, callRoute: route };
 }
 
 /** §126 — 새 출력 컨텍스트의 running 도달 ms(문자열) 또는 `timeout`. */
@@ -453,6 +460,7 @@ export const AUDIO_DIAG_KEYS = [
   "out.freshMs",
   "out.trimDb",
   "out.sink",
+  "out.route",
   "out.createdMs",
   "out.gain",
   "out.gainCtx",
@@ -595,6 +603,7 @@ export function buildAudioDiagRows(input: {
     "out.freshMs": show(s.freshResume),
     "out.trimDb": formatDbfs(s.streamTrim),
     "out.sink": show(s.outputSink),
+    "out.route": show(s.callRoute),
     "out.createdMs": rel(s.outputCreatedAtMs, s.acceptAtMs),
     "out.gain": s.gain === null ? "-" : s.gain.toFixed(2),
     "out.gainCtx": s.gainCtxSame === null ? "-" : s.gainCtxSame ? "same" : "diff",

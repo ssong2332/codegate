@@ -7,8 +7,8 @@
 // 가운데를 잠정값으로 골랐고, 최종값은 실기기 청취로 User가 정한다(OQ-A89). 조정은 이 상수만 바꾸면 된다.
 //
 // ⭐ T190-3(§74.3 표 S · UX D-98 · D-103) — 앱 안에 음량 조절 UI가 **생겼다**: 통화 그리드의 "스피커"
-// 버튼이 통화 모드 ↔ 스피커 모드를 바꾼다. 웹은 Android에서 수화부↔스피커 **실제 출력 전환**을 할 수 없어
-// (§74.2 ①-A — 출력 장치 API 부재) **음량 전환으로 대체**한다. iOS도 실기 프로브(P-1) 통과 전까지 같다.
+// 버튼이 통화 모드 ↔ 스피커 모드를 바꾼다. 안드로이드 크롬은 `callRoute.ts`가 실제 출력(수화부 ↔ 스피커)을 바꾸고, 그것이 안 되는
+// 곳(PC · iOS · 전환 실패)만 **음량 전환으로 대체**한다.
 // 값은 User 확정(2026-10-18 · OQ-A94): 통화 모드 0.6 · 스피커 모드 1.0.
 
 /** 0~1 선형 게인. 0.6 ≈ -4.4dB. */
@@ -91,14 +91,19 @@ export const LIMITER_INPUT_RANGE = 2;
 export const LIMITER_KNEE = 0.7;
 
 /** 실시간 출력단의 세 값 — 앞 게인 · 컴프레서 비율 · 컴프레서 뒤 보정 게인. */
-export type LiveOutputStage = { gain: number; compressorRatio: number; makeup: number };
+export type LiveOutputStage = { gain: number; compressorRatio: number; makeup: number; /** '통화' 감쇠를 쓰지 않는다 */ untrimmed?: true };
 
 /**
  * Gemini 세션이 받은 `outputVolume`(= `gainFor(route)`)을 실시간 출력단 값으로 바꾼다. 스피커 모드 값이면 압축 + 보정, 그 밖은
  * 앞 게인만(비율 1 · 보정 1 = 통화 모드 소리 무변경 — §108.1 실측 에너지 차 0.00dB).
  * (화면은 두 세션 컴포넌트에 같은 `gainFor` 값을 넘긴다 — G455 배선 고정. 증폭은 리미터가 있는 이 경로에서만 한다.)
+ * `routed` = 수화부 · 하단 스피커로 실제로 옮겨졌다(`callRoute.ts`). 자리가 크기 차이를 만들므로 압축 · 보정을 쓰지 않는다 — 그 처리는
+ * 꼭대기를 0dBFS 위로 밀고(+0.1~+0.8) 조용한 구간을 통화 모드보다 약 24dB 키웠다(2026-12-30 오프라인 렌더 · 실기 신고 "음질이 깨진다").
+ * `boost` = 통화 모드에 '통화' 감쇠가 없다. 감쇠가 있으면(`after-mic` — 아이폰 · PC 포함) 자리가 안 바뀌어도 감쇠를 푸는 것만으로
+ * 통화 대비 +13.6dB라 역시 증폭하지 않는다. 감쇠가 없으면 +4.4dB뿐이라(실기에서 구분 안 됨 · §105) 종전 증폭을 쓴다.
  */
-export function liveStageFor(outputVolume: number): LiveOutputStage {
+export function liveStageFor(outputVolume: number, routed = false, boost = true): LiveOutputStage {
+  if (routed || (!boost && outputVolume >= SPEAKER_MODE_GAIN)) return { gain: outputVolume, compressorRatio: 1, makeup: 1, untrimmed: true };
   if (outputVolume >= SPEAKER_MODE_GAIN) {
     return { gain: SPEAKER_MODE_GAIN, compressorRatio: SPEAKER_COMPRESSOR.ratio, makeup: SPEAKER_BOOST_GAIN };
   }
@@ -148,9 +153,9 @@ export function callStreamTrimFor(outputPath: string | null | undefined, flagOn:
   return flagOn && outputPath === "after-mic" ? VOICE_STREAM_CALL_TRIM : 1;
 }
 
-/** 감쇠 노드에 실을 값 — 통화 모드(`compressorRatio` 1)에서만 깎고 스피커 모드는 1(소리 무변경). */
+/** 감쇠 노드에 실을 값 — 통화 모드(`compressorRatio` 1)에서만 깎고 스피커 모드는 1(소리 무변경). 감쇠값은 하단 스피커로 듣고 정한 것이라 자리가 실제로 바뀌면(`untrimmed`) 쓰지 않는다. */
 export function trimGainFor(stage: LiveOutputStage, trim: number): number {
-  return stage.compressorRatio === 1 ? trim : 1;
+  return stage.compressorRatio === 1 && !stage.untrimmed ? trim : 1;
 }
 
 /** 한 진폭(0 이상)에 대한 리미터 출력 — `knee`까지 선형, 그 위는 1.0에 점근(tanh). 출력은 언제나 1.0 미만. */
