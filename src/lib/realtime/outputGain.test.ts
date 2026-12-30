@@ -243,6 +243,6 @@ test("[§105 · §108 배선] Gemini 세션: 게인 → 컴프레서 → 보정 
   assert.ok(code.includes("makeup.connect(limiterScale);"));
   assert.ok(!code.includes("outputGain.connect(limiterScale);"), "컴프레서를 건너뛰는 직결 0");
   assert.ok(code.includes("limiter.connect(outputContext.destination);"));
-  assert.ok(code.includes("outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN, routed);"));
+  assert.ok(code.includes("outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN, routed, streamTrimRef.current === 1);"));
   assert.ok(code.includes("applySpeakerDynamics(dynamics, outputVolumeRef.current);"), "모드 전환 때 압축 · 보정도 바뀐다");
 });

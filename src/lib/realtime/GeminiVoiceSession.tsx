@@ -690,7 +690,7 @@ export default function GeminiVoiceSession({
     requestRouteRef.current?.();
   }, [outputVolume]);
   useEffect(() => {
-    outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN, routed);
+    outputVolumeRef.current = liveStageFor(outputVolume ?? GEMINI_OUTPUT_GAIN, routed, streamTrimRef.current === 1);
     const node = outputGainNodeRef.current;
     if (node) node.gain.setTargetAtTime(outputVolumeRef.current.gain, node.context.currentTime, 0.03);
     const dynamics = speakerDynamicsRef.current;
@@ -3046,6 +3046,8 @@ export default function GeminiVoiceSession({
           // §126 — '통화' 스트림이면 통화 모드 기준 레벨을 낮춘다(`outputGain.ts` 표 · `?voicetrim=0`이면 끔).
           streamTrimRef.current = callStreamTrimFor(outputPath, readVoiceTrimFlag(readDebugFlagSearch()));
           noteStreamTrim(streamTrimRef.current);
+          // 감쇠가 정해졌으니 증폭 여부를 다시 정한다(스피커 모드로 시작한 통화).
+          outputVolumeRef.current = liveStageFor(outputVolumeRef.current.gain, outputVolumeRef.current.untrimmed, streamTrimRef.current === 1);
           outputBorrowed = freshOutput === null && isUsableContext(primedOutput);
           inputBorrowed = isUsableContext(primedInput);
           outputContext =

@@ -91,7 +91,7 @@ export const LIMITER_INPUT_RANGE = 2;
 export const LIMITER_KNEE = 0.7;
 
 /** 실시간 출력단의 세 값 — 앞 게인 · 컴프레서 비율 · 컴프레서 뒤 보정 게인. */
-export type LiveOutputStage = { gain: number; compressorRatio: number; makeup: number; /** 출력 자리가 실제로 바뀌었다 */ routed?: true };
+export type LiveOutputStage = { gain: number; compressorRatio: number; makeup: number; /** '통화' 감쇠를 쓰지 않는다 */ untrimmed?: true };
 
 /**
  * Gemini 세션이 받은 `outputVolume`(= `gainFor(route)`)을 실시간 출력단 값으로 바꾼다. 스피커 모드 값이면 압축 + 보정, 그 밖은
@@ -99,9 +99,11 @@ export type LiveOutputStage = { gain: number; compressorRatio: number; makeup: n
  * (화면은 두 세션 컴포넌트에 같은 `gainFor` 값을 넘긴다 — G455 배선 고정. 증폭은 리미터가 있는 이 경로에서만 한다.)
  * `routed` = 수화부 · 하단 스피커로 실제로 옮겨졌다(`callRoute.ts`). 자리가 크기 차이를 만들므로 압축 · 보정을 쓰지 않는다 — 그 처리는
  * 꼭대기를 0dBFS 위로 밀고(+0.1~+0.8) 조용한 구간을 통화 모드보다 약 24dB 키웠다(2026-12-30 오프라인 렌더 · 실기 신고 "음질이 깨진다").
+ * `boost` = 통화 모드에 '통화' 감쇠가 없다. 감쇠가 있으면(`after-mic` — 아이폰 · PC 포함) 자리가 안 바뀌어도 감쇠를 푸는 것만으로
+ * 통화 대비 +13.6dB라 역시 증폭하지 않는다. 감쇠가 없으면 +4.4dB뿐이라(실기에서 구분 안 됨 · §105) 종전 증폭을 쓴다.
  */
-export function liveStageFor(outputVolume: number, routed = false): LiveOutputStage {
-  if (routed) return { gain: outputVolume, compressorRatio: 1, makeup: 1, routed: true };
+export function liveStageFor(outputVolume: number, routed = false, boost = true): LiveOutputStage {
+  if (routed || (!boost && outputVolume >= SPEAKER_MODE_GAIN)) return { gain: outputVolume, compressorRatio: 1, makeup: 1, untrimmed: true };
   if (outputVolume >= SPEAKER_MODE_GAIN) {
     return { gain: SPEAKER_MODE_GAIN, compressorRatio: SPEAKER_COMPRESSOR.ratio, makeup: SPEAKER_BOOST_GAIN };
   }
@@ -151,9 +153,9 @@ export function callStreamTrimFor(outputPath: string | null | undefined, flagOn:
   return flagOn && outputPath === "after-mic" ? VOICE_STREAM_CALL_TRIM : 1;
 }
 
-/** 감쇠 노드에 실을 값 — 통화 모드(`compressorRatio` 1)에서만 깎고 스피커 모드는 1(소리 무변경). 감쇠값은 하단 스피커로 듣고 정한 것이라 `routed`면 쓰지 않는다. */
+/** 감쇠 노드에 실을 값 — 통화 모드(`compressorRatio` 1)에서만 깎고 스피커 모드는 1(소리 무변경). 감쇠값은 하단 스피커로 듣고 정한 것이라 자리가 실제로 바뀌면(`untrimmed`) 쓰지 않는다. */
 export function trimGainFor(stage: LiveOutputStage, trim: number): number {
-  return stage.compressorRatio === 1 && !stage.routed ? trim : 1;
+  return stage.compressorRatio === 1 && !stage.untrimmed ? trim : 1;
 }
 
 /** 한 진폭(0 이상)에 대한 리미터 출력 — `knee`까지 선형, 그 위는 1.0에 점근(tanh). 출력은 언제나 1.0 미만. */

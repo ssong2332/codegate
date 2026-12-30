@@ -57,11 +57,14 @@ test("R5 — 실패해도 던지지 않고, 다음 전환은 계속 된다", asy
 });
 
 test("실제로 옮겨졌으면 압축 · 증폭 · '통화' 감쇠를 쓰지 않는다 — 안 옮겨졌으면 종전 그대로", () => {
-  assert.deepEqual(liveStageFor(1, true), { gain: 1, compressorRatio: 1, makeup: 1, routed: true });
-  assert.deepEqual(liveStageFor(0.6, true), { gain: 0.6, compressorRatio: 1, makeup: 1, routed: true });
+  assert.deepEqual(liveStageFor(1, true), { gain: 1, compressorRatio: 1, makeup: 1, untrimmed: true });
+  assert.deepEqual(liveStageFor(0.6, true), { gain: 0.6, compressorRatio: 1, makeup: 1, untrimmed: true });
   assert.equal(trimGainFor(liveStageFor(0.6, true), 0.35), 1);
   assert.equal(trimGainFor(liveStageFor(0.6), 0.35), 0.35);
   assert.equal(liveStageFor(1).makeup, 2.5);
+  // 아이폰 · PC: 자리는 안 바뀌지만 통화 모드가 감쇠돼 있으면 스피커 모드는 증폭 없이 감쇠만 푼다.
+  assert.deepEqual(liveStageFor(1, false, false), { gain: 1, compressorRatio: 1, makeup: 1, untrimmed: true });
+  assert.equal(trimGainFor(liveStageFor(0.6, false, false), 0.35), 0.35);
 });
 
 test("`callroute=0`만 끈다", () => {
