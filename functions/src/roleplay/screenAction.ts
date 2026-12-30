@@ -465,6 +465,22 @@ export function buildLiveScreenStatusInstruction(
   return buildScreenStatusLine(true, facts, { userTurns, notYetSent, ...(screenInProgress ? { screenInProgress: true } : {}) });
 }
 
+/**
+ * 판정표 VS3(2026-12-30 실통화 a7) — 확인 창구 오퍼 단계별 화면 기록 줄. 새 목소리는 창구에서 세션이 새로 열려 앞서 준 "말만으로 인정하지 마라"가 사라진다 —
+ * 이체하지 않고 "했다"고 하자 창구가 확인됐다고 하고 끊지도 못한 채 되풀이했다. 넘긴 뒤에는 재촉 단계를 넘긴 시점(`anchor`)부터 새로 센다 — 새 담당자가 바로 포기하지 않고(VS1의 까닭) 끝없이 이어지지도 않는다(실통화 g1).
+ * `keepAsking` = 넘기는 중 — 줄은 빼되, 화면이 `none_pending`을 "더 물을 것 없음"으로 받지 않게 한다. 옛 목소리 = 종전.
+ */
+export function screenStatusForVerifyStage(
+  stage: "none" | "offered" | "placed",
+  native: boolean,
+  anchor: number,
+  line: (countFrom?: number) => string | undefined,
+): { instruction?: string; keepAsking: boolean } {
+  if (stage === "none") return { instruction: line(), keepAsking: false };
+  if (!native) return { keepAsking: false };
+  return stage === "placed" ? { instruction: line(anchor), keepAsking: false } : { keepAsking: line() !== undefined };
+}
+
 /** 판정표 SB — 권한 허용 기록이 없는 통화 중 설치 문자 중 가장 늦게 도착한 것의 도착 발화 수(없거나 미적용 = undefined). */
 export function installPendingSince(
   applies: boolean,

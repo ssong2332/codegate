@@ -147,9 +147,9 @@ test("[TR] 이체 화면을 마친 기록만 있어도 '받은 것으로 친다'
 // ── 항목 9 · 판정표 VS ──────────────────────────────────────────────
 test("[VS] 확인 창구 오퍼가 시작만 돼도 실시간 화면 상태 줄(포기 단계 포함)을 돌려주지 않는다 · 다른 placedAt 판정은 그대로", () => {
   const sms = read("inCallSms/index.ts");
-  assert.match(sms, /if \(!verifySnap\.exists\) return "none";\s*return verifySnap\.get\("placedAt"\) \? "placed" : "offered";/);
-  assert.ok(sms.includes('(await readVerifyOfferStage(db, sessionId, session.scenarioId)) === "none" ? rawScreenStatus : undefined'));
-  assert.ok(sms.includes('return (await readVerifyOfferStage(db, sessionId, scenarioId)) === "placed";'), "isVerifyOfferPlaced 의미 무변경");
+  assert.match(sms, /if \(!verifySnap\.exists\) return none;\s*return \{ stage: verifySnap\.get\("placedAt"\) \? "placed" : "offered"/);
+  assert.ok(sms.includes("screenStatusForVerifyStage(verify.stage, native, verify.anchor, screenStatusLine)"));
+  assert.ok(sms.includes('return (await readVerifyOffer(db, sessionId, scenarioId)).stage === "placed";'), "isVerifyOfferPlaced 의미 무변경");
 });
 
 // ── 항목 10 ───────────────────────────────────────────────────────

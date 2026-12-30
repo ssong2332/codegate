@@ -38,6 +38,7 @@ import type { SmsGateStatus } from "./smsGate";
 import { deliverSmsThroughGate, firestoreSmsStore, readDeliveredSms, readMockScreenRecords } from "./smsDelivery";
 import {
   buildLiveScreenStatusInstruction,
+  screenStatusForVerifyStage,
   inCallScreenFacts,
   installPendingSince,
   isAmountComparison,
@@ -110,7 +111,7 @@ async function isVerifyOfferPlaced(
   sessionId: string,
   scenarioId: string,
 ): Promise<boolean> {
-  return (await readVerifyOfferStage(db, sessionId, scenarioId)) === "placed";
+  return (await readVerifyOffer(db, sessionId, scenarioId)).stage === "placed";
 }
 
 /**
@@ -118,14 +119,15 @@ async function isVerifyOfferPlaced(
  * 카드 배송 고급 fv-u9fz에서 사기범이 "확인창구로 연결해 드릴 테니" 한 턴에 화면 상태 줄의 "포기로 끝내라"가 함께 실려(넘김 **완료 전**이라 빼지 않았다),
  * 넘겨받은 창구 담당자가 바로 "여기서 통화 종료하겠습니다"로 끝냈다 → 실시간 화면 상태 줄은 오퍼가 **시작**만 돼도 빼낸다(VS1). 실패 = "none"(종전대로 싣는다).
  */
-async function readVerifyOfferStage(
+async function readVerifyOffer(
   db: FirebaseFirestore.Firestore,
   sessionId: string,
   scenarioId: string,
-): Promise<"none" | "offered" | "placed"> {
-  if (!hasVerifyIntercept(scenarioId)) return "none";
+): Promise<{ stage: "none" | "offered" | "placed"; anchor: number }> {
+  const none = { stage: "none", anchor: 0 } as const;
+  if (!hasVerifyIntercept(scenarioId)) return none;
   const verifyItem = findVerifyInterceptItem(scenarioId);
-  if (!verifyItem) return "none";
+  if (!verifyItem) return none;
   try {
     const verifySnap = await db
       .collection("sessions")
@@ -133,10 +135,10 @@ async function readVerifyOfferStage(
       .collection("verifyIntercept")
       .doc(verifyItem.offerId)
       .get();
-    if (!verifySnap.exists) return "none";
-    return verifySnap.get("placedAt") ? "placed" : "offered";
+    if (!verifySnap.exists) return none;
+    return { stage: verifySnap.get("placedAt") ? "placed" : "offered", anchor: Number(verifySnap.get("reconnectAnchorScammerTurn")) || 0 };
   } catch {
-    return "none";
+    return none;
   }
 }
 
@@ -344,21 +346,25 @@ export const deliverInCallSms = onCall<
     const holdApplies = screenActionApplies(session.flowVariantId) && deliveredNow.some((d) => d.fakeLandingId !== undefined);
     const mockRecords = holdApplies ? await readMockScreenRecords(sessionRef) : [];
     const installPending = holdApplies ? installPendingSince(true, session.scenarioId, deliveredNow, mockRecords) : undefined;
-    // R1(#465 실측) — 실시간은 매 발화 이 질의가 오므로 화면 기록 · 재촉 단계 1줄을 함께 돌려준다(클라 맥락 주입 `screenStatus`). 발송 응답 · 호 전환 뒤 = 없음.
-    const rawScreenStatus = holdApplies
-      ? buildLiveScreenStatusInstruction(
-          true,
-          inCallScreenFacts(session.scenarioId, deliveredNow, mockRecords, session),
-          userTurns,
-          notYetSentSmsLabels(session.scenarioId, declared, deliveredNow),
-          // 2026-12-04 X2 — 참가자가 화면을 진행 중이면 포기 재촉 문장 대신 기다림.
-          request.data?.screenInProgress === true,
-        )
-      : undefined;
-    const screenStatusInstruction =
-      rawScreenStatus !== undefined && (await readVerifyOfferStage(db, sessionId, session.scenarioId)) === "none" ? rawScreenStatus : undefined;
+    // R1(#465 실측) — 실시간은 매 발화 이 질의가 오므로 화면 기록 · 재촉 단계 1줄을 함께 돌려준다(클라 맥락 주입 `screenStatus`). 발송 응답 = 없음 · 호 전환 뒤 = 새 목소리만(VS3).
+    const screenStatusLine = (countFrom = 0) =>
+      holdApplies
+        ? buildLiveScreenStatusInstruction(
+            true,
+            inCallScreenFacts(session.scenarioId, deliveredNow, mockRecords, session).map((f) =>
+              f.offeredAtUserTurns === undefined ? f : { ...f, offeredAtUserTurns: Math.max(f.offeredAtUserTurns, countFrom) },
+            ),
+            userTurns,
+            notYetSentSmsLabels(session.scenarioId, declared, deliveredNow),
+            // 2026-12-04 X2 — 참가자가 화면을 진행 중이면 포기 재촉 문장 대신 기다림.
+            request.data?.screenInProgress === true,
+          )
+        : undefined;
+    const verify = screenStatusLine() === undefined ? { stage: "none" as const, anchor: 0 } : await readVerifyOffer(db, sessionId, session.scenarioId);
+    const { instruction: screenStatusInstruction, keepAsking } = screenStatusForVerifyStage(verify.stage, native, verify.anchor, screenStatusLine); // VS1 · VS3
     const withScreenStatus = (response: DeliverInCallSmsResponse): DeliverInCallSmsResponse => ({
       ...response,
+      ...(keepAsking && response.status === "none_pending" ? { status: "waiting" as const } : {}),
       ...(screenStatusInstruction !== undefined ? { screenStatusInstruction } : {}),
       ...(claimUndeclared ? { claimUndeclaredInstruction: SMS_CLAIM_UNDECLARED } : {}),
     });
