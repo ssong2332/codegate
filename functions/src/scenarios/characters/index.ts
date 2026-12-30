@@ -35,7 +35,7 @@ export function characterBotCall(characterId: string | undefined, variantId: str
   const key = `${variantId}#${legIndex}`;
   const stages = bot?.calls[key];
   const refusalLimits = bot?.refusalLimits?.[key];
-  return bot && stages ? { instruction: bot.instruction, stages, dropTactics: bot.dropTactics ?? [], ...(refusalLimits ? { refusalLimits } : {}) } : undefined;
+  return bot && stages ? { instruction: bot.instruction, stages, dropTactics: [...(bot.dropTactics ?? []), ...(bot.dropTacticsByCall?.[key] ?? [])], ...(refusalLimits ? { refusalLimits } : {}) } : undefined;
 }
 
 /** 이 통화의 자체 음성 지시문(스위치는 보지 않는다 — 부르는 쪽이 `liveNativeVoiceTest`로 가른다). `ageBand`가 청소년이고 그 통화에 청소년용 글이 있으면 그 글. */

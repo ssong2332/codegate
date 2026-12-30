@@ -19,7 +19,7 @@ import { ensureFirebaseAdminApp } from "../firebaseAdmin";
 import { maskPII } from "../guardrails";
 import { generateOpeningLine } from "../roleplay";
 import { SCENARIO_PROMPTS } from "../scenarios";
-import { assignFlowVariantForChallenge } from "../session/variantAssignment";
+import { assignFlowVariantForChallenge, storedPurposeTag } from "../session/variantAssignment";
 import { PUBLIC_SCENARIOS, isAdvancedOnlyScenario } from "../scenarios/publicMeta";
 import { markChallengeInProgressIfConsented } from "../shared/challengeCompletion";
 // §143 — `./index`(createChallenge가 합성 키를 읽는다)를 가져오므로 같은 시크릿을 선언한다(secretDeclarationGate (i)).
@@ -196,7 +196,7 @@ export const consentChallenge = onCall<ConsentChallengeRequest, Promise<ConsentC
       scenarioId,
       resolved.difficultyLevel,
       resolved.challengeId,
-      challengeCustom?.purposeTag,
+      storedPurposeTag(scenarioId, resolved.difficultyLevel, challengeCustom?.purposeTag),
     );
     // §81 — 세션 가상 은행명을 오프닝 전에 고른다(오프닝 대사와 세션 문서가 같은 이름을 쓴다).
     // U3 — 변형 배정 뒤로 옮겼다: 예금주가 보이는 계좌면 그 묶음의 고정 은행(`smsGate.ts` `pickSessionBankName`).

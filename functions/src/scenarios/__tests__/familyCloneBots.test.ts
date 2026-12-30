@@ -40,6 +40,16 @@ test("[FC2] 빼는 수법은 실제로 있는 이름이고, AI가 받는 글에�
   }
 });
 
+test("[FC2-1] 자녀 초급이 받는 글에는 겁주는 예문이 없다", () => {
+  const { personaPrompt, weakenedTactics } = promptOf("sc-p4t7", "fv-4dy4");
+  assert.deepEqual(weakenedTactics.map(extractTacticLabel), ["가족애·죄책감 이용", "소액 즉시 송금 요구"]);
+  assert.doesNotMatch(weakenedTactics.join("\n"), /커진|큰일/);
+  assert.match(personaPrompt, /수리비가 필요한데/);
+  assert.doesNotMatch(personaPrompt + weakenedTactics.join("\n"), /교통사고|합의/);
+  const more = SCAMMER_BOTS.find((b) => b.characterId === "sc-p4t7")!.dropTacticsByCall!["fv-4dy4#0"];
+  assert.ok(more.every((l) => findFlowVariant("fv-4dy4")!.tactics.map(extractTacticLabel).includes(l)));
+});
+
 test("[FC3] 초급에만 물러서는 줄이 있고 비밀 당부 단계가 없다", () => {
   for (const { id, v } of CALLS) {
     const stages = characterBotCall(id, v.variantId, 0)!.stages([]).join("\n");

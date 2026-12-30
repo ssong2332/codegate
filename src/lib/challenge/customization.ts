@@ -64,7 +64,7 @@ export const CHALLENGE_CUSTOM_TABLE: Readonly<Record<string, CustomRow>> = {
     addresses: ["엄마", "아빠"],
     relations: ["son", "daughter"],
     defaultRelation: "son",
-    purposes: { beginner: ["settlement"], intermediate: ["settlement"], advanced: ["settlement", "repair"] },
+    purposes: { beginner: ["repair"], intermediate: ["settlement"], advanced: ["settlement", "repair"] },
     knownInfo: true,
   },
   "grandchild-impersonation": {

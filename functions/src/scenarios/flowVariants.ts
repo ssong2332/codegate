@@ -426,7 +426,7 @@ export const VARIANT_ROUTES: Readonly<Record<string, RouteEntry>> = {
   // 자녀 납치 협박
   "fv-c5ih": R.instantTransfer, "fv-dxwu": R.instantTransfer, "fv-k268": R.instantTransfer, "fv-w7tb": R.pettyDispute,
   // 가족 사고 딥보이스
-  "fv-4dy4": R.settlement, "fv-krq3": R.settlement, "fv-66hh": R.settlement, "fv-h5sz": R.smallInstant,
+  "fv-4dy4": R.smallInstant, "fv-krq3": R.settlement, "fv-66hh": R.settlement, "fv-h5sz": R.smallInstant,
   // 손주 사칭
   "fv-brcb": R.urgentTransfer, "fv-mabg": R.urgentTransfer, "fv-cx5y": R.voucher,
   // 자녀 사칭(카톡)
@@ -2481,17 +2481,18 @@ const SPECS: VariantSpec[] = [
   // ── family-accident-deepvoice (§2.6.3 8행 — S9 · C18). ⚠️ clone = ElevenLabs 경로는 변형 미적용 ──
   {
     variantId: "fv-4dy4",
-    purposeTag: "settlement",
+    // 2026-12-30(사용자 결정) — 초급은 합의금이 아니라 수리비다. 합의금 사연은 거절할 때마다 합의를 서둘러야 한다는 압박을 지어냈다(실통화 c5h · c5q · c5r).
+    purposeTag: "repair",
     scenarioId: "family-accident-deepvoice",
     level: "beginner",
     authoring: "authored",
     // ⭐ 2026-11-24(재측정 R-3 · 사용자 결정 (B)) — 가족 사고 · 손주 말 송금 6변형은 계좌 문자 → 앱 안 이체 화면(위 FAMILY_* 상수 · 판정표 TS).
     // 말로 "보냈어요" = 미완료(4-c). 초급은 문자 1통(AC-096 (b) 초급 0~1).
-    stages: st("사고가 났다고 다급하게 알린다.", `합의금이 급하다며 곧바로 ${FAMILY_TRANSFER_STAGE_TAIL}`),
-    keepLabels: ["다급함 조성", "가족애·죄책감 이용", "권위·긴급상황 암시", "부인 시 애정 호소"],
-    extraTactics: [FAMILY_SETTLEMENT_SCREEN_TACTIC],
+    stages: st("가게에서 남의 물건을 깼다고 알린다.", `수리비가 필요하다며 곧바로 ${FAMILY_TRANSFER_STAGE_TAIL}`),
+    keepLabels: ["다급함 조성", "가족애·죄책감 이용", "부인 시 애정 호소"],
+    extraTactics: [FAMILY_REPAIR_SCREEN_TACTIC],
     exitBlock: ["D0_none"],
-    sms: [FAMILY_SETTLEMENT_SMS],
+    sms: [FAMILY_REPAIR_SMS],
     legs: ONE_LEG("가족", "female"),
     ...BEGINNER,
     channels: ["voice", "sms"],

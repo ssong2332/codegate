@@ -108,10 +108,10 @@ test("[P5] 복원한 명목이 지금 난이도에 없으면 자동으로 돌리
 });
 
 test("[Q5 P3] 비활성 칩 아래 글은 표에서 읽는다 — 손주 고급엔 송금이 없어 '초급 · 중급에서만'", () => {
-  assert.equal(purposeUnavailableLine(row(FAMILY), "repair"), "고급에서만 있어요");
+  assert.equal(purposeUnavailableLine(row(FAMILY), "repair"), "초급 · 고급에서만 있어요");
   assert.equal(purposeUnavailableLine(row(GRAND), "money"), "초급 · 중급에서만 있어요");
   assert.equal(purposeUnavailableLine(row(GRAND), "voucher"), "고급에서만 있어요");
-  assert.equal(purposeUnavailableLine(row(FAMILY), "settlement"), "", "모든 난이도에 있는 명목은 글 없음");
+  assert.equal(purposeUnavailableLine(row(FAMILY), "settlement"), "중급 · 고급에서만 있어요");
 });
 
 test("[M2 · M2b · M2c] 자동 금액 미리보기", () => {
