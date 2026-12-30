@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spokenAccountFrom, spokenBalanceField } from "./bankApp.ts";
 import { custodySplit, withPendingUserTurn } from "./custodyRemaining.ts";
-import { finishesScreen, SCREEN_WORK_MAX_MS, screenWorkInProgress, screenWorkResuming, saysScreenDone, SENDING_CLAIM_MAX_MS, sendingClaimed } from "../realtime/screenWork.ts";
+import { finishesScreen, SCREEN_WORK_MAX_MS, screenWorkInProgress, screenWorkResuming, saysScreenDone, SENDING_CLAIM_MAX_MS, sendingClaimed, SMS_UNOPENED_MAX_MS, smsAwaitingOpen } from "../realtime/screenWork.ts";
 import { characterFollowsAlong } from "../realtime/stallRecovery.ts";
 
 const scammer = (text: string) => ({ role: "scammer" as const, text });
@@ -106,4 +106,16 @@ test("[SW5] 2026-12-28 운영(납치) — 링크를 누르기 전이라도 보�
   assert.equal(claimed("보낼게요", 120_000, arrived, true), false, "SW0");
   const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("sendingClaimed(inCallSmsForOtpRef.current.filter((sms) => sms.fakeLandingId).at(-1)?.arrivedAtMs || null, Date.now(), participantRefusingNowRef.current(), lastUserTextNowRef.current())"), "page 배선");
+});
+
+test("[SW6] 2026-12-30 운영 — 문자를 열기 전 침묵에는 끝내기 신호를 미룬다", () => {
+  assert.equal(smsAwaitingOpen(100_000, 0, 120_000, false), true, "안 열었다");
+  assert.equal(smsAwaitingOpen(100_000, 110_000, 120_000, false), false, "문자 뒤에 열었다");
+  assert.equal(smsAwaitingOpen(100_000, 50_000, 120_000, false), true, "새 문자는 다시 기다린다");
+  assert.equal(smsAwaitingOpen(100_000, 0, 100_000 + SMS_UNOPENED_MAX_MS, false), false, "상한");
+  assert.equal(smsAwaitingOpen(null, 0, 120_000, false), false, "문자 없음");
+  assert.equal(smsAwaitingOpen(100_000, 0, 120_000, true), false, "SW0");
+  const page = readFileSync(new URL("../../app/session/play/page.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("forQuietEnd === true && smsAwaitingOpen("), "page 배선");
+  assert.ok(page.includes("if (open) lastLandingOpenedAtRef.current = Date.now();"), "연 시각");
 });

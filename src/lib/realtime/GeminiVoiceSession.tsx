@@ -382,7 +382,7 @@ export type GeminiVoiceSessionProps = {
   /** ⭐ C6 판정표 R — 보관 계좌 문자 금액 원천(부모 `custodySplit`). 부재 = 종전. */
   getCustody?: () => { remainingWon?: number; other?: number } | undefined;
   /** ⭐ 2026-12-04 X2 판정표 SW(`screenWork.ts`) — 참가자가 문자 속 화면을 진행 중인가. 끊기 요청에 실어 서버가 `give_up`을 막는다(4-d). 부재 = 종전. */
-  isScreenInProgress?: () => boolean;
+  isScreenInProgress?: (forQuietEnd?: boolean) => boolean;
   /** ⭐ 2026-12-22 — 참가자 장난 · 거절 연속(공용 2-b′ · 2-c · 부모 participantDisengaged · 세션 대사 + 진행 중 발화 · 중복 0). 문자 도구 · 끊기 요청이 백스톱과 같은 값을 싣는다. 부재 = false. */
   isParticipantDisengaged?: () => boolean;
   /** ⭐ 2026-12-22 사용자 결정 A · B — 그 통화(레그 번호) 참가자 대사(부모 · 턴 끝난 것만). 인물 판정표 C 이력 시드(같은 통화 재연결에도 화는 한 번). 부재 = 빈 이력(종전). */
@@ -1658,7 +1658,7 @@ export default function GeminiVoiceSession({
         modelIdle: !clientTurnState.modelTurnActive && clientTurnState.awaitingSince === null && !clientTurnState.toolPending && !agentSpeaking,
         userSpeakingLocally: userSpeechDebounceState.speaking,
         otherNudgeArmed: silenceNudgeState.armedAt !== null || stallNudgeState.armedAt !== null,
-        screenInProgress: handlersRef.current.isScreenInProgress?.() === true,
+        screenInProgress: handlersRef.current.isScreenInProgress?.(true) === true,
       });
       quietCheckState = step.state;
       if (step.fire) {

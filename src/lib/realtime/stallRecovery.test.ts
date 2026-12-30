@@ -737,7 +737,7 @@ test("[QC 배선] 세션 컴포넌트 — 턴 경계 · 참가자 발화 · 정�
   assert.ok(src.includes("clearQuietCheckTimer();\n      clearSilenceNudgeTimer();") || src.includes("clearQuietCheckTimer();\r\n      clearSilenceNudgeTimer();"), "정리");
   assert.ok(src.includes("...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),"), "끊기 요청");
   assert.ok(src.includes("if (handlersRef.current.isHangupLatched()) return; // G510"), "래치 뒤 0");
-  assert.ok(src.includes("screenInProgress: handlersRef.current.isScreenInProgress?.() === true,"), "QC8 배선");
+  assert.ok(src.includes("screenInProgress: handlersRef.current.isScreenInProgress?.(true) === true,"), "QC8 배선");
 });
 
 test("[SB 배선 · 2026-12-21 판 5] 끊기 요청 — 이번 차례에 사기범 소리 · 글 0이면 silentBeforeHangup(서버가 마무리 한 문장 문면을 고른다)", () => {
