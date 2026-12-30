@@ -3125,6 +3125,15 @@ export default function SessionCallPage() {
     })();
   };
 
+  // 넘긴다는 말이 아직 없었으면 그 한마디를 먼저 시킨다. 보류 중이던 대답이 앞서 끝날 수 있어 두 번째 턴까지 기다린다. false = 그 사이 통화가 끝났다.
+  const sayDeskTransferFirst = async (deskLabel: string): Promise<boolean> => {
+    if (callMode !== "realtime" || deskTransferSaidRef.current) return true;
+    const turnsBefore = scammerTurnsRef.current;
+    setInstructionTurn((prev) => ({ text: deskTransferNoticeText(deskLabel), seq: (prev?.seq ?? 0) + 1, delivery: "handoffNotice" }));
+    const giveUpAt = performance.now() + DESK_TRANSFER_NOTICE_CAP_MS;
+    while (!deskTransferSaidRef.current && scammerTurnsRef.current < turnsBefore + 2 && performance.now() < giveUpAt) await delay(100);
+    return endCallMountedRef.current && !isEndLatched(callEndingRef.current);
+  };
   /**
    * 확인 부서로의 호 전환(넘겨주기) 실행 — ⚠️ **실제 발신이 아니다**(AC-019). 참가자가 요청하는
    * 것은 **호 전환**이지 신규 발신이 아니다. 하는 일은 콜러블 1회 호출(서버는 Firestore write
@@ -3142,15 +3151,7 @@ export default function SessionCallPage() {
    */
   const handlePlaceVerifyCall = async () => {
     if (!sessionId || !verifyOffer || verifyDialing) return;
-    // 넘긴다는 말이 아직 없었으면 그 한마디를 먼저 시킨다. 보류 중이던 대답이 앞서 끝날 수 있어 두 번째 턴까지 기다린다.
-    if (callMode === "realtime" && !deskTransferSaidRef.current) {
-      const turnsBefore = scammerTurnsRef.current;
-      const text = deskTransferNoticeText(verifyOffer.deskLabel);
-      setInstructionTurn((prev) => ({ text, seq: (prev?.seq ?? 0) + 1, delivery: "handoffNotice" }));
-      const giveUpAt = performance.now() + DESK_TRANSFER_NOTICE_CAP_MS;
-      while (!deskTransferSaidRef.current && scammerTurnsRef.current < turnsBefore + 2 && performance.now() < giveUpAt) await delay(100);
-      if (!endCallMountedRef.current || isEndLatched(callEndingRef.current)) return;
-    }
+    if (!(await sayDeskTransferFirst(verifyOffer.deskLabel))) return;
     setVerifyError(null);
     setHandoff("dialing");
     if (callMode === "fallback") speech.stop();

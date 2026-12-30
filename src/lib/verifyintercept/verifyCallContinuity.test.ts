@@ -78,10 +78,11 @@ test("[D-191] 넘긴다는 말 판별 — 묻기 · 거절 · 다른 연결은 �
 
 test("[D-191] 넘긴다는 말이 없었으면 그 한마디를 먼저 시키고 넘긴다 · 넘기는 동안 한 줄이 보인다", () => {
   const place = handoffBlock();
-  const notice = place.indexOf('delivery: "handoffNotice"');
-  assert.ok(place.includes('if (callMode === "realtime" && !deskTransferSaidRef.current)') && notice > 0);
-  assert.ok(notice < place.indexOf('setHandoff("dialing");'));
-  assert.ok(place.includes("isEndLatched(callEndingRef.current)) return;"), "기다리는 사이 통화가 끝났으면 넘기지 않는다");
+  const first = place.indexOf("if (!(await sayDeskTransferFirst(verifyOffer.deskLabel))) return;");
+  assert.ok(first > 0 && first < place.indexOf('setHandoff("dialing");'));
+  const say = page.slice(page.indexOf("const sayDeskTransferFirst = async"), page.indexOf("const handlePlaceVerifyCall = async"));
+  assert.ok(say.includes('delivery: "handoffNotice"') && say.includes("DESK_TRANSFER_NOTICE_CAP_MS"));
+  assert.ok(say.includes("!isEndLatched(callEndingRef.current)"), "기다리는 사이 통화가 끝났으면 넘기지 않는다");
   assert.ok(page.includes("const deskConnectingLabel = handoffQuiet && verifyOffer && callMode === \"realtime\" ?"));
 });
 
