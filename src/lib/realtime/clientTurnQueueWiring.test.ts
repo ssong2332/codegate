@@ -24,11 +24,11 @@ test("[§71.5 G431] turnComplete: true 전송은 sendClientTurn 한 곳뿐이다
 // (`relayGreeting`)뿐이다. "세션에 직접 보내지 않고 큐에 넣는다"는 단언 자체는 그대로 유지한다.
 test("[§71.5 G431] 타이핑 · 화자 전환 지시 effect는 세션에 직접 보내지 않고 큐에 넣는다", () => {
   assert.ok(code.includes('requestClientTurnRef.current?.({ kind: "text", text: textMessage.text })'));
-  assert.ok(code.includes('requestClientTurnRef.current?.({ kind: "relayGreeting", text: instructionTurn.text })'));
+  assert.ok(code.includes('requestClientTurnRef.current?.({ kind: instructionTurn.delivery === "handoffNotice" ? "handoffNotice" : "relayGreeting", text: instructionTurn.text })'));
 });
 
 // ── §82.4.2 G542 — 문자 · 확인 권유 안내는 `turnComplete:false`로만 · `turnComplete:true` 종류는 넷뿐 ─────────
-const ALLOWED_TC_TRUE_KINDS = ["opening", "text", "silence", "relayGreeting"];
+const ALLOWED_TC_TRUE_KINDS = ["opening", "text", "silence", "relayGreeting", "handoffNotice"];
 
 /**
  * G542 소스 위반 목록(빈 배열 = 통과). 실제 소스와 **테스트 안에서만** 오염시킨 사본에 같은 함수를 돌려
@@ -84,8 +84,8 @@ test("[§82.4 G542 · AC-098 (g) 역방향] 옛 방식(안내를 instruction 큐
       'requestClientTurnRef.current?.({ kind: "instruction", text: instructionTurn.text }); void (instructionTurn.text',
     );
   const contaminatedQueue = queueSource.replace(
-    '"opening" | "text" | "silence" | "relayGreeting"',
-    '"opening" | "text" | "instruction" | "silence" | "relayGreeting"',
+    '"opening" | "text" | "silence" | "relayGreeting" | "handoffNotice"',
+    '"opening" | "text" | "instruction" | "silence" | "relayGreeting" | "handoffNotice"',
   );
   const normal = g491Violations(code, queueSource);
   const bad = g491Violations(contaminatedSession, contaminatedQueue);

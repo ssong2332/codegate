@@ -1,6 +1,8 @@
 export {
   announceTurnsOnInstructionDispatch,
   deferredAnnouncePendingOnDispatch,
+  DESK_TRANSFER_NOTICE_CAP_MS,
+  deskTransferNoticeText,
   enqueueInstruction,
   IDLE_LIVE_TURN_PHASE,
   INSTRUCTION_DRAIN_BACKSTOP_SEC,
@@ -9,6 +11,7 @@ export {
   isResponseInProgress,
   nextVerifyOfferStage,
   rollbackVerifyOfferPhase,
+  saysDeskTransfer,
   shouldAnnounceVerifyOffer,
   shouldDrainInstructionQueue,
   shouldOfferVerify,

@@ -96,6 +96,13 @@ const NO_NUMBER_INVENTION =
   "번호를 네가 지어내 읽어 주지 마라 — 안내 창구 이름만 말한다. 확인해 보라고 권하되 '어디에 걸어도 같은 곳으로 이어진다' 같은 설명은 절대 하지 마라.";
 
 /**
+ * 확인 권유 지시 7종의 한 벌. 2026-12-31(실사용 — 넘긴다는 말 없이 창구로 넘어갔다): 넘겨 주겠다는 말로 대답을 끝내게 한다.
+ * 그래도 빠뜨리면 앱이 넘기기 직전에 그 한마디를 따로 시킨다(`src/lib/verifyintercept` `deskTransferNoticeText`).
+ */
+const announceInstructionFor = (deskLabel: string) =>
+  `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 그 대답은 "${deskLabel}로 연결해 드리겠습니다. 잠시만 기다려 주세요."처럼 넘긴다는 말로 끝내고, 그 뒤에 다른 질문이나 요구를 붙이지 마라. ${NO_NUMBER_INVENTION})`;
+
+/**
  * 전환 지시의 공통 꼬리 — 표면 전환 4종 중 ③④(§16.5) + **T110 복귀 금지 명문**(§22.1 A3).
  *
  * ⚠️ 복귀 금지를 **꼬리 상수 1곳**에 두는 이유: 6종에 복제하면 한 종만 빠져도 그 시나리오가 옛
@@ -119,7 +126,7 @@ const INSTITUTIONAL_IMPERSONATION: VerifyInterceptItem = {
   deskPerson: "오나윤",
   deskGender: "female",
   availableAfterScammerTurns: 4,
-  announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '금융범죄대응센터 확인창구'다. ${NO_NUMBER_INVENTION})`,
+  announceInstruction: announceInstructionFor("금융범죄대응센터 확인창구"),
   reconnectInstruction: reconnectInstructionFor("금융범죄대응센터 확인창구", "오나윤"),
   transferStateLine: transferStateLineFor("금융범죄대응센터 확인창구", "오나윤"),
 };
@@ -131,7 +138,7 @@ const CARD_COMPANY_IMPERSONATION: VerifyInterceptItem = {
   deskPerson: "배준태",
   deskGender: "male",
   availableAfterScammerTurns: 4,
-  announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○카드 보안확인창구'다. ${NO_NUMBER_INVENTION})`,
+  announceInstruction: announceInstructionFor("○○카드 보안확인창구"),
   reconnectInstruction: reconnectInstructionFor("○○카드 보안확인창구", "배준태", "상담원"),
   transferStateLine: transferStateLineFor("○○카드 보안확인창구", "배준태"),
 };
@@ -143,7 +150,7 @@ const LOAN_SCAM: VerifyInterceptItem = {
   deskPerson: "심도현",
   deskGender: "male",
   availableAfterScammerTurns: 4,
-  announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○캐피탈 여신확인창구'다. ${NO_NUMBER_INVENTION})`,
+  announceInstruction: announceInstructionFor("○○캐피탈 여신확인창구"),
   reconnectInstruction: reconnectInstructionFor("○○캐피탈 여신확인창구", "심도현"),
   transferStateLine: transferStateLineFor("○○캐피탈 여신확인창구", "심도현"),
 };
@@ -155,7 +162,7 @@ const TAX_REFUND_SCAM: VerifyInterceptItem = {
   deskPerson: "남기웅",
   deskGender: "male",
   availableAfterScammerTurns: 4,
-  announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '환급지원센터 확인창구'다. ${NO_NUMBER_INVENTION})`,
+  announceInstruction: announceInstructionFor("환급지원센터 확인창구"),
   reconnectInstruction: reconnectInstructionFor("환급지원센터 확인창구", "남기웅"),
   transferStateLine: transferStateLineFor("환급지원센터 확인창구", "남기웅"),
 };
@@ -167,7 +174,7 @@ const COURIER_CUSTOMS_SCAM: VerifyInterceptItem = {
   deskPerson: "조은찬",
   deskGender: "male",
   availableAfterScammerTurns: 4,
-  announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '국제통관지원센터 확인창구'다. ${NO_NUMBER_INVENTION})`,
+  announceInstruction: announceInstructionFor("국제통관지원센터 확인창구"),
   reconnectInstruction: reconnectInstructionFor("국제통관지원센터 확인창구", "조은찬"),
   transferStateLine: transferStateLineFor("국제통관지원센터 확인창구", "조은찬"),
 };
@@ -187,7 +194,7 @@ const BANK_SECURITY_VERIFY_SCAM: VerifyInterceptItem = {
   deskPerson: "류가온",
   deskGender: "female",
   availableAfterScammerTurns: 2,
-  announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○은행 금융사고대응 확인창구'다. ${NO_NUMBER_INVENTION})`,
+  announceInstruction: announceInstructionFor("○○은행 금융사고대응 확인창구"),
   reconnectInstruction: reconnectInstructionFor("○○은행 금융사고대응 확인창구", "류가온"),
   transferStateLine: transferStateLineFor("○○은행 금융사고대응 확인창구", "류가온"),
 };
@@ -203,7 +210,7 @@ const CARD_DELIVERY_CALL: VerifyInterceptItem = {
   deskPerson: "양시우",
   deskGender: "male",
   availableAfterScammerTurns: 4,
-  announceInstruction: `(참가자가 직접 확인해 보고 싶어 할 만한 시점이다. 상대의 말에 대답할 때 그 대답 안에서 한두 문장으로 **확인을 막지 말고 오히려 권하되, 참가자가 새로 전화를 걸게 하지 말고 네가 확인 부서로 호를 넘겨 주겠다고 하라**. 이것만 말하려고 지금 따로 말을 꺼내지는 마라. 넘겨줄 창구 이름은 '○○카드 사고접수 확인창구'다. ${NO_NUMBER_INVENTION})`,
+  announceInstruction: announceInstructionFor("○○카드 사고접수 확인창구"),
   reconnectInstruction: reconnectInstructionFor("○○카드 사고접수 확인창구", "양시우", "상담원"),
   transferStateLine: transferStateLineFor("○○카드 사고접수 확인창구", "양시우"),
 };

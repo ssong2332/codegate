@@ -3,7 +3,7 @@
 // 서버가 한 통화의 끝을 알려 주면(`legEnd {exit}`) 화면은 아래 표대로만 움직인다(Architecture.md §142.4 · §142.8).
 // | 끝난 방식 | 화면 | 다음 통화를 여는 호출 |
 // |---|---|---|
-// | `transfer` | **통화 화면 그대로**(`holding` — 통화 시간 계속 · 번호 그대로) + 통화 대기음 `LEG_TRANSFER_HOLD_TONE` · `LEG_TRANSFER_CONNECT_MS` | `startCallLeg({action:"transfer"})` |
+// | `transfer` | **통화 화면 그대로**(`holding` — 통화 시간 계속 · 번호 그대로) + 대기 음악(`holdMelody.ts`) · `LEG_TRANSFER_CONNECT_MS` | `startCallLeg({action:"transfer"})` |
 // | `dial` | 전화 앱 다이얼(키패드 · 최근 기록 — 2026-11-07 연락처 미리 저장 0) — 참가자가 번호를 눌러 건다 | `startCallLeg({action:"dial", dialed})` |
 // | 참가자가 통화를 먼저 끊음(2026-11-07) | 전화 앱 최근 기록 — 훈련 계속(`hangupMeaning` · `afterHangupResponse`) | `startCallLeg({action:"hangup"})` → 뒤는 위 두 줄과 같다 |
 // | `dial` · `LEG_CALLBACK_DELAY_MS` 동안 걸지 않음 | 상대가 다시 걸어 온다(D4 — 수신 화면) → 받기 | `startCallLeg({action:"callback"})` |
@@ -21,13 +21,10 @@
 /** 호 전환 대기 길이(판단값 — 보이스톡 연결음 `VOICE_TALK_CONNECT_MS`와 같은 3.5초). */
 export const LEG_TRANSFER_CONNECT_MS = 3500;
 /**
- * 2026-11-07 실기기 신고("앞 통화가 끝나면 연결되는 과정이 실제와 다른 UX" · "검은 화면은 몰입감을 깬다") — 통화 중 넘김은
- * 화면을 바꾸지 않고 이 대기음만 들린다. 음원 파일 0 — `startRingback`(OscillatorNode)이 합성한다(저작물 음원 0).
- * 값은 판단값: 발신 연결음(`RINGBACK_TONE` 440+480Hz · 1초/2초)과 귀로 구별되게 단음 · 짧은 울림 · 작은 소리.
+ * 대기 음악(`holdMelody.ts`) 상한(판단값) — 새 통화가 연결(실시간 `active`)되면 그때 멈추고, 연결이 늦어도 이 시간 뒤에는 멈춘다.
+ * 2026-12-31 20초 → 30초: 창구 담당자의 첫마디까지 20초 안팎이 걸려 말하기 전에 음악이 끊길 수 있었다.
  */
-export const LEG_TRANSFER_HOLD_TONE = { freqsHz: [425], onMs: 250, offMs: 1250, peak: 0.08 } as const;
-/** 대기음 상한(판단값) — 새 통화가 연결(실시간 `active`)되면 그때 멈추고, 연결이 늦어도 이 시간 뒤에는 멈춘다. */
-export const LEG_TRANSFER_HOLD_TONE_CAP_MS = 20_000;
+export const LEG_TRANSFER_HOLD_TONE_CAP_MS = 30_000;
 /** D4 — 참가자가 다시 걸지 않으면 상대가 다시 걸어 오기까지(판단값 30초 — 실측 전). */
 export const LEG_CALLBACK_DELAY_MS = 30_000;
 /** 참가자 발신 연결음(판단값 — 실제 전화처럼 두세 번 울리고 받는다). */

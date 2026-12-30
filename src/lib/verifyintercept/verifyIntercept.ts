@@ -188,6 +188,24 @@ export function rollbackVerifyOfferPhase(input: {
   return input.stage === "announce" ? "idle" : "announced";
 }
 
+// ── 넘긴다는 말(2026-12-30 실사용 — 상담원이 아무 말 없이 창구로 넘어갔다) ────────────────────────────
+
+const TRANSFER_SAID =
+  /(?:연결\s*(?:해|시켜)?\s*(?:드리겠|드릴게|드릴께|드리도록|주겠|줄게)|연결\s*하겠|(?:넘겨|돌려|바꿔)\s*(?:드리겠|드릴게|드릴께|드리도록|주겠|줄게))(?![^.,!?…\n]{0,12}(?:없|않|못|어렵|아니|아닙))/;
+
+/** 상대를 다른 담당자에게 넘기겠다고 말했는가. "연결해 드릴까요?"(묻기)와 "연결해 드리기 어렵습니다"(거절)는 아니다. */
+export function saysDeskTransfer(text: string): boolean {
+  return TRANSFER_SAID.test(text);
+}
+
+/** 그 말 없이 넘기게 됐을 때, 넘기기 직전에 지금 담당자에게 시키는 한마디(소리 내 읽을 글이 아니다). */
+export function deskTransferNoticeText(deskLabel: string): string {
+  return `(지금 이 통화를 ${deskLabel} 담당자에게 넘긴다. "${deskLabel}로 연결해 드리겠습니다. 잠시만 기다려 주세요."처럼 한두 문장만 말하고 멈춰라. 앞에서 한 말을 되풀이하지 말고, 다른 질문이나 요구를 붙이지 마라.)`;
+}
+
+/** 그 한마디를 기다리는 상한(판단값) — 앞서 하던 대답과 응답 대기(8초)까지 끝날 시간. */
+export const DESK_TRANSFER_NOTICE_CAP_MS = 15_000;
+
 // ── 실시간 경로의 지시 주입 큐(§16.6 G31 실시간 보강) ────────────────────────────
 // ⚠️ **왜 큐가 필요한가(실측)**: `deliverInCallSms`와 `deliverVerifyOffer`/`deliverVerifyReconnect`는
 // 각각 독립 콜러블인데, 세 결과가 클라이언트의 **같은 `instructionTurn` prop**

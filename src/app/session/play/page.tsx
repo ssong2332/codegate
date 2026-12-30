@@ -161,7 +161,10 @@ import {
   instructionBusyBlocks,
   isResponseInProgress,
   nextVerifyOfferStage,
+  DESK_TRANSFER_NOTICE_CAP_MS,
+  deskTransferNoticeText,
   rollbackVerifyOfferPhase,
+  saysDeskTransfer,
   shouldAnnounceVerifyOffer,
   shouldDrainInstructionQueue,
   shouldOfferVerify,
@@ -222,7 +225,6 @@ import {
   LEG_INCOMING_CALL_DELAY_MS,
   LEG_DIAL_CONNECT_MS,
   LEG_TRANSFER_CONNECT_MS,
-  LEG_TRANSFER_HOLD_TONE,
   LEG_TRANSFER_HOLD_TONE_CAP_MS,
   afterHangupResponse,
   backspaceDial,
@@ -252,6 +254,7 @@ import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import { LoadingStatus } from "@/components/ui";
 import { TRAINING_INPUT_NO_SUGGEST } from "@/lib/messenger/keyboardViewport";
 import { clearVoiceTalkDial, peekVoiceTalkDial, RINGBACK_TONE, VOICE_TALK_CONNECT_MS } from "@/lib/messenger/voiceTalkDial";
+import { startHoldMelody } from "@/lib/phone/holdMelody";
 import { startRingback } from "@/lib/phone/ringbackPlayer";
 import MessengerChatRoom from "@/components/MessengerChatRoom";
 import LeaveTrainingDialog from "@/components/LeaveTrainingDialog";
@@ -604,7 +607,7 @@ export default function SessionCallPage() {
   const legTimerEpochRef = useRef(0);
   // 응답을 받지 못한 다이얼의 시도 id(번호별) — 같은 번호를 다시 누르면 같은 id로 보낸다. 어떤 응답이든 오면 비운다.
   const dialAttemptIdsRef = useRef(new Map<string, string>());
-  // 2026-11-07 — 통화 중 넘김 대기음(`LEG_TRANSFER_HOLD_TONE`)의 정지 함수 · 넘김 직전에 보이던 발신자 라벨(넘긴 뒤에도 그대로 — `labelAfterLegConnect`).
+  // 2026-11-07 — 통화 중 넘김 대기 음악(`holdMelody.ts`)의 정지 함수 · 넘김 직전에 보이던 발신자 라벨(넘긴 뒤에도 그대로 — `labelAfterLegConnect`).
   const holdToneStopRef = useRef<(() => void) | null>(null);
   const transferShownLabelRef = useRef<string | null>(null);
   // 2026-11-07 실기기 신고(R1) — 전화 앱 최근 기록의 통화(이번 세션 · 메모리만). 지금 통화의 시작(번호 · 방향 · 시각)은 끝날 때 한 줄로 남는다.
@@ -726,6 +729,8 @@ export default function SessionCallPage() {
   // ⭐ §82.4(T1) — 맥락 주입된 확인 권유의 예고 기록 대기(큐 이탈 시점의 사용자 발화 수). `null` = 대기 없음.
   // 다음 사용자 발화 flush에서 `verifyAnnounceTurnsRef`를 기록한다(`deferredAnnouncePendingOnDispatch` 주석).
   const pendingVerifyAnnounceUserTurnsRef = useRef<number | null>(null);
+  // 지금 담당자가 "연결해 드리겠습니다"를 실제로 말했는가 — 말하기 전에는 창구로 넘기지 않는다.
+  const deskTransferSaidRef = useRef(false);
   // ⭐ 리뷰 M2 — `GeminiVoiceSession`이 갱신하는 현재 턴 위상(모델 응답 중 · 사용자 버퍼). 드레인이 읽는다.
   const liveTurnPhaseRef = useRef<LiveTurnPhase>(IDLE_LIVE_TURN_PHASE);
   // ⭐ T191(문자 도달 조건 · AC-099 (e)) — 문자 백스톱 질의 상태. 예전 `requestedSmsRef`(요청한 smsId 집합) ·
@@ -1035,6 +1040,7 @@ export default function SessionCallPage() {
     // ⭐ §82.3.4(G539) — 계수는 비어 있지 않은 전사 flush 기준(빈 `turnComplete`는 여기까지 오지 않는다).
     turnCountersRef.current = countTranscriptFlush(turnCountersRef.current, role, text);
     if (role === "scammer") {
+      if (verifyOfferPhaseRef.current !== "idle" && saysDeskTransfer(text)) deskTransferSaidRef.current = true;
       scammerTurnsRef.current = turnCountersRef.current.scammerTranscriptTurns;
       setScammerTurns(scammerTurnsRef.current);
     }
@@ -2059,7 +2065,7 @@ export default function SessionCallPage() {
   // 2026-11-07 — 넘김 대기음: 새 통화가 연결(실시간 `active` — 아래 effect)될 때까지 · 상한 `LEG_TRANSFER_HOLD_TONE_CAP_MS`.
   const startHoldTone = () => {
     stopHoldTone();
-    const stopTone = startRingback(primedCallAudioRef.current?.output ?? null, LEG_TRANSFER_HOLD_TONE);
+    const stopTone = startHoldMelody(primedCallAudioRef.current?.output ?? null);
     const capTimer = window.setTimeout(stopHoldTone, LEG_TRANSFER_HOLD_TONE_CAP_MS);
     holdToneStopRef.current = () => {
       window.clearTimeout(capTimer);
@@ -3119,6 +3125,15 @@ export default function SessionCallPage() {
     })();
   };
 
+  // 넘긴다는 말이 아직 없었으면 그 한마디를 먼저 시킨다. 보류 중이던 대답이 앞서 끝날 수 있어 두 번째 턴까지 기다린다. false = 그 사이 통화가 끝났다.
+  const sayDeskTransferFirst = async (deskLabel: string): Promise<boolean> => {
+    if (callMode !== "realtime" || deskTransferSaidRef.current) return true;
+    const turnsBefore = scammerTurnsRef.current;
+    setInstructionTurn((prev) => ({ text: deskTransferNoticeText(deskLabel), seq: (prev?.seq ?? 0) + 1, delivery: "handoffNotice" }));
+    const giveUpAt = performance.now() + DESK_TRANSFER_NOTICE_CAP_MS;
+    while (!deskTransferSaidRef.current && scammerTurnsRef.current < turnsBefore + 2 && performance.now() < giveUpAt) await delay(100);
+    return endCallMountedRef.current && !isEndLatched(callEndingRef.current);
+  };
   /**
    * 확인 부서로의 호 전환(넘겨주기) 실행 — ⚠️ **실제 발신이 아니다**(AC-019). 참가자가 요청하는
    * 것은 **호 전환**이지 신규 발신이 아니다. 하는 일은 콜러블 1회 호출(서버는 Firestore write
@@ -3136,6 +3151,7 @@ export default function SessionCallPage() {
    */
   const handlePlaceVerifyCall = async () => {
     if (!sessionId || !verifyOffer || verifyDialing) return;
+    if (!(await sayDeskTransferFirst(verifyOffer.deskLabel))) return;
     setVerifyError(null);
     setHandoff("dialing");
     if (callMode === "fallback") speech.stop();
@@ -3542,8 +3558,9 @@ export default function SessionCallPage() {
   // `hasVerifyCredential`이 등장 시점을 판별했다)이 완전히 삭제되며 두 값 모두 소비하는 곳이
   // 없어져 폐기한다. ⛔ `shouldRevealVerifyOffer`는 삭제하지 않는다(G268) — 위 자동 전환 effect가
   // 계속 쓴다(§38 — 순서 판정은 순수 함수가 소유한다, 이 자리에서 재판정하지 않는다).
-  // 재연결 완료 1줄 — 글 대화(폴백)에서만 보인다: 새 사람의 인사말도 대기음도 없어 담당자가 바뀐 것을 알 길이 이 줄뿐이다(UX D-190).
-  // 음성 통화는 대기음과 새 사람의 첫마디로 안다(실제 통화 화면에는 이런 줄이 없다).
+  // 넘기는 동안 1줄 — 대기 음악과 함께 나왔다가 새 사람이 말하면 사라진다(UX D-191). 낭독은 아래 숨김 글이 맡는다.
+  const deskConnectingLabel = handoffQuiet && verifyOffer && callMode === "realtime" ? `${verifyOffer.deskLabel} 연결 중` : null;
+  // 재연결 완료 1줄 — 글 대화(폴백)에서만 보인다: 새 사람의 인사말이 없어 담당자가 바뀐 것을 알 길이 이 줄뿐이다(UX D-190).
   const verifyConnectedLabel =
     callMode === "fallback" && verifyOffer?.placedAtMs !== undefined ? `연결되었습니다 · ${verifyOffer.deskLabel}` : null;
   // 실시간 경로는 SDK의 발화 상태를, 폴백 경로는 오디오 재생 여부를 "상대가 말하는 중"으로 본다.
@@ -4006,6 +4023,11 @@ export default function SessionCallPage() {
               전화 부정 고지 1줄은 User 결정 "전부 제거"로 세션 중에서 지웠다(G272 반전). §46.3 규범의
               부정은 세션 후 UX-007의 POST_SESSION_FACT_DISCLOSURE가 맡는다. 주장 줄(아래 라벨)은
               유지한다. 빈 자리를 채우지 않는다. */}
+          {deskConnectingLabel && phase !== "ended" && (
+            <p aria-hidden="true" className="call-fade-in mt-1.5 text-center text-[15px]" style={{ color: callTokens.textSecondary }}>
+              {deskConnectingLabel}
+            </p>
+          )}
           {verifyConnectedLabel && phase !== "ended" && (
             <div className="mt-1.5 flex flex-col items-center gap-0.5">
               <p role="status" className="text-[15px]" style={{ color: callTokens.textSecondary }}>

@@ -67,6 +67,7 @@
   "src/lib/phone/ringtone.test.ts",
   "src/lib/phone/cssGuards.test.ts",
   "src/lib/phone/callClock.test.ts",
+  "src/lib/phone/holdMelody.test.ts",
   "src/lib/phone/skinPickerGate.test.ts",
   "src/lib/report/stageNotice.test.ts",
   "src/lib/report/mockScreenTimelineCopy.test.ts",
