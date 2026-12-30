@@ -97,6 +97,8 @@ const VERIFY_INTERCEPT_FIELDS: Record<keyof VerifyInterceptItem, FieldPolicy> = 
   // 즉 "필드가 사라졌는데 정책 표만 남는" 드리프트가 타입으로 차단된다.
   deskLabel: { profile: "mockSurface" },
   reconnectedCallerLabel: { profile: "mockSurface" },
+  deskPerson: { profile: "mockSurface" },
+  deskGender: { skip: "성별 enum — 자유 문자열 없음" },
   // 모델 지시는 사칭 캐릭터를 지목할 수 있어 기관명 금지에서 빠진다(프로파일 표 참고).
   announceInstruction: { profile: "modelInstruction" },
   reconnectInstruction: { profile: "modelInstruction" },
@@ -430,7 +432,7 @@ test("[T86/(b)] 검사 대상 수 — 수집기가 카탈로그 항목을 하나
   // 하드코딩(3필드)이 놓치던 **신규 필드 누락 구멍**까지 함께 닫혔다.
   // ⭐ T118(§25.3 A5) — 항목당 표면이 **4 → 5**로 늘었다(`transferStateLine` 신설: 전환 이후 매
   // 사기범 턴 경계에 다시 주입되는 상태 단언 1줄). 늘어난 것은 **검사 대상**이지 예외가 아니다.
-  const expectedVerify = Object.keys(VERIFY_INTERCEPT).length * 5;
+  const expectedVerify = Object.keys(VERIFY_INTERCEPT).length * 6; // 2026-12-28 +deskPerson
   // T104 — kind별 옵셔널 필드가 생겨 항목마다 표면 수가 갈린다. 공통 4필드(headline·issuerLabel·
   // momentTactic·correctAction) + bodyLines + kind 전용 필드로 **다시 계산**한다.
   // ⭐ T190-2(§74.9 ③ · AC-094 (d)) — 공통 필드가 **4 → 5**(`mockHost` 신설 · 8항목 전부 필수). 늘어난 것은
@@ -480,7 +482,7 @@ test("[T86/(b)] 검사 대상 수 — 수집기가 카탈로그 항목을 하나
   assert.equal(
     byDomain.get("verifyIntercept"),
     expectedVerify,
-    "T83/T95 확인 무력화 항목당 5필드(T110 −displayNumber / T118 +transferStateLine)",
+    "T83/T95 확인 무력화 항목당 6필드(T110 −displayNumber / T118 +transferStateLine)",
   );
   assert.equal(
     byDomain.get("mockScreens"),

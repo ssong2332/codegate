@@ -23,7 +23,7 @@ import { currentLegHoldsScreens, currentLegIndex, giveUpEndsTraining, legHangupA
 import { LEG_DIAL_SMS_PENDING_GUIDANCE, isLegDialSmsPending } from "../callLegs/legHandoff";
 import { deliverLoanDisbursedSmsIfDue } from "../callLegs/loanReviewOrder";
 import { LOAN_REVIEW_UNREPORTED_GUIDANCE, loanReviewUnreported } from "../callLegs/loanReview";
-import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, type MockScreenCompletion } from "./goalAction";
+import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, hasWaitingShortfall, settleDeclinedShortfall, type MockScreenCompletion } from "./goalAction";
 import { scammerHangupGuidance } from "./guidance";
 import { readScammerHangupRequest } from "./readRequest";
 import type { RequestScammerHangupRequest, RequestScammerHangupResponse } from "./types";
@@ -51,7 +51,7 @@ export const requestScammerHangup = onCall<
     throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   }
   // T192 C3(§79.19 (6) ② ③ · G558) — 판독은 순수 함수 하나 · 세션 read **앞**(무효 요청이 read 비용을 태우지 않는다).
-  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14, silentBeforeHangup, participantDisengaged } = readScammerHangupRequest(request.data);
+  const { sessionId, userTurns, pendingInstruction, kind, participantSaidSent, participantSilent, screenInProgress, participantUnder14, silentBeforeHangup, participantDisengaged, shortfallDeclined } = readScammerHangupRequest(request.data);
 
   const session = await loadOwnedSession(sessionId, request.auth.uid);
   assertAnonymousChallengeScope(request.auth, session);
@@ -65,9 +65,13 @@ export const requestScammerHangup = onCall<
   // T192 C3(§79.19 (4)) — 6행 서버 항(문자 대기)의 입력. 문자를 선언한 세션에서만 트랜잭션 **밖**에서 읽는다
   // (밖 읽기의 경합은 같은 배치의 문자 호출뿐이고 클라 배치 항이 막는다 — §79.19 (3)). 읽기 실패는 throw →
   // 클라 `endCallFailureInstruction`(끊기 0 · fail-closed).
-  const delivered = sessionDeclaresInCallSms(session.scenarioId, session.flowVariantId)
-    ? await readDeliveredSms(getFirestore().collection("sessions").doc(sessionId))
-    : [];
+  // 판정표 TU — 참가자가 모자란 금액을 더 보내지 않겠다고 했으면 아래 판정 전부가 받은 만큼으로 본다.
+  const delivered = settleDeclinedShortfall(
+    sessionDeclaresInCallSms(session.scenarioId, session.flowVariantId)
+      ? await readDeliveredSms(getFirestore().collection("sessions").doc(sessionId))
+      : [],
+    shortfallDeclined === true,
+  );
 
   const db = getFirestore();
   const sessionRef = db.collection("sessions").doc(sessionId);
@@ -155,6 +159,7 @@ export const requestScammerHangup = onCall<
     userTurns,
     goalActionDone,
     decisionScreenPending,
+    ...(shortfallDeclined ? { shortfallDeclined } : {}),
     // 2026-12-13 — 마지막이 아닌 레그는 이 값이 실제 4-c 입력이다(`decisionScreenPending`은 그 레그에서 판정에 안 쓰인다).
     ...(legScope?.screenHoldPending !== undefined ? { screenHoldPending: legScope.screenHoldPending } : {}),
   });
@@ -177,6 +182,6 @@ export const requestScammerHangup = onCall<
   const guidance =
     legScope?.dialSmsPending && decision.status === "blocked_follow_up"
       ? LEG_DIAL_SMS_PENDING_GUIDANCE
-      : scammerHangupGuidance(decision.status, { followUpPending, goalActionDone, verbalTransferPending, giveUp: kind === "give_up", silentBeforeHangup });
+      : scammerHangupGuidance(decision.status, { followUpPending, goalActionDone, verbalTransferPending, shortfallPending: hasWaitingShortfall(declared, delivered), giveUp: kind === "give_up", silentBeforeHangup });
   return { status: decision.status, guidance, ...legEnd };
 });

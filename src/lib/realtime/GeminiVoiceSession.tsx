@@ -23,7 +23,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GoogleGenAI, Modality } from "@google/genai";
 import type { CallLegEnd, CreateRealtimeCallResponse } from "@/lib/api";
-import { deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
+import { createRealtimeCall, deliverInCallSms, deliverVerifyOffer, recordLoanReview, requestScammerHangup } from "@/lib/api";
 import { UNKNOWN_BANK_REASK_TEXT, shouldReaskUnknownBank, spokenBalanceField } from "@/lib/bankapp/bankApp";
 import { knownRealBankMentionsIn } from "@/lib/bankapp/withdrawAccounts";
 import { INITIAL_PARTICIPANT_CONTEXT_STATE, PARTICIPANT_UNDER14_TEXT, participantFactsField, stepParticipantContext, saidMinor, unsentParticipantInjection, type ParticipantFacts } from "./participantContext";
@@ -145,6 +145,7 @@ import {
   replyWaitAction,
   stepQuietCheck,
   stepStallNudge,
+  declinesTopUp,
 } from "./stallRecovery";
 import {
   INITIAL_LIVE_LATENCY_STATE,
@@ -985,6 +986,7 @@ export default function GeminiVoiceSession({
           pendingInstruction: false,
           kind: "give_up",
           participantSaidSent: participantSaidSent(userTextsForGuard()),
+          ...shortfallDeclinedField(),
           ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
           ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
           participantDisengaged: true,
@@ -1015,6 +1017,7 @@ export default function GeminiVoiceSession({
           pendingInstruction: handlersRef.current.getPendingInstruction(),
           kind: "goal",
           participantSaidSent: participantSaidSent(userTextsForGuard()),
+          ...shortfallDeclinedField(),
           ...(handlersRef.current.isScreenInProgress?.() ? { screenInProgress: true } : {}),
           ...(participantState.sentUnder14 ? { participantUnder14: true } : {}),
         });
@@ -1105,6 +1108,7 @@ export default function GeminiVoiceSession({
             kind: endCallReason,
             // 판정표 VD(2026-11-24) — 말로 계좌를 부르는 송금 루트에서 보냈다는 말 없이 goal로 끊지 않게.
             participantSaidSent: participantSaidSent(userTextsForGuard()),
+            ...shortfallDeclinedField(),
             // 2026-12-02 판정표 QC7 — 끝내기 신호까지 참가자 침묵이 이어졌으면 서버 5행 하한 예외(`give_up`만).
             ...(quietParticipantSilent(quietCheckState) ? { participantSilent: true } : {}),
             // 2026-12-04 X2 — 문자 속 화면을 진행 중이면 서버 4-d행이 `give_up` 끊기를 막는다.
@@ -1291,6 +1295,10 @@ export default function GeminiVoiceSession({
       ...[...(handlersRef.current.readTranscript?.() ?? []), ...instanceTurns].filter((t) => t.role === "user").map((t) => t.text),
       userBuffer,
     ];
+    // 판정표 TU — 마지막으로 화면을 낸 순간까지의 참가자 줄 수. 그 뒤 말만 본다(재연결로 새로 열리면 모름 = 막힌 끊기의 안내가 대신한다).
+    let userLinesAtLanding: number | null = null;
+    const userLinesHere = () => [...instanceTurns.filter((t) => t.role === "user").map((t) => t.text), userBuffer];
+    const shortfallDeclinedField = () => (userLinesAtLanding !== null && declinesTopUp(userLinesHere().slice(userLinesAtLanding)) ? { shortfallDeclined: true as const } : {});
     const guardScammer = (raw: string) => guardLiveScammerLine(stripLeakedThought(raw), userTextsForGuard(), credentials.fictionalBankName).trim();
 
     // 통화를 끝내는 쪽의 마지막 올림을 했는가(아래 `finalizeTranscript`) — 그 뒤 서버 메시지는 읽지 않고 인증번호 판정도 하지 않는다.
@@ -1453,7 +1461,40 @@ export default function GeminiVoiceSession({
       clearQuietCheckTimer();
     };
     let clientTurnTick: ReturnType<typeof setTimeout> | null = null;
+    // 2026-12-28(현실감 2) — 확인 창구 첫마디를 보내기 전에 담당자 목소리로 바꾼다(통화당 1회 · 못 바꾸면 종전 목소리로 그대로 보낸다).
+    let switchToDeskVoice: (() => Promise<void>) | null = null;
+    /** 창구 담당자 자격 — 앞 담당자의 마지막 말이 다 들린 뒤에 돌려준다(말끝을 자르지 않게). 기다리는 상한은 각각 6초 · 8초(판단값) — 자격이 늦으면 종전 목소리로 첫마디를 보낸다. */
+    const issueDeskVoice = async (): Promise<CreateRealtimeCallResponse | null> => {
+      const issued = await Promise.race([createRealtimeCall({ sessionId }), new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000))]);
+      for (let waited = 0; issued && agentSpeaking && !cancelled && waited < 8000; waited += 100) await new Promise((resolve) => setTimeout(resolve, 100));
+      return issued;
+    };
+    let deskSwitching = false;
+    // 넘기는 사이 참가자가 말하면 그 말끝이 새 세션에 들어가 창구 첫마디를 밀어낸다(실통화 a4) — 첫 소리가 날 때까지 마이크를 막는다(상한 5초 · 판단값).
+    let deskGreetingDueBy = 0;
+    const deskMicHeld = () => deskSwitching || performance.now() < deskGreetingDueBy;
+    const turnsAfterDesk: ClientTurn[] = [];
+    let handedOverTurns = 0;
+    let screenDoneText: string | undefined; // 마지막으로 마친 화면 알림 — 앞 담당자 세션에만 들어가 있어 창구 세션에 다시 준다(실통화 a3: 끝난 설치를 창구가 또 시켰다)
     const sendClientTurn = (turn: ClientTurn) => {
+      if (deskSwitching) {
+        turnsAfterDesk.push(turn); // 창구 첫마디보다 먼저 나가지 않게 한다
+        return;
+      }
+      if (turn.kind === "relayGreeting" && switchToDeskVoice) {
+        const run = switchToDeskVoice;
+        switchToDeskVoice = null;
+        deskSwitching = true;
+        void run()
+          .catch((e: unknown) => console.info(LIVE_RESUME_LOG_PREFIX, `desk voice failed ${e instanceof Error ? e.message : "error"}`))
+          .finally(() => {
+            deskSwitching = false;
+            if (!cancelled) sendClientTurn(turn);
+            deskGreetingDueBy = performance.now() + 5000;
+            for (const held of turnsAfterDesk.splice(0)) if (!cancelled) dispatchClientTurn({ type: "request", turn: held, nowMs: performance.now() });
+          });
+        return;
+      }
       const activeSession = session;
       if (!activeSession) {
         // §140 — 조용한 재연결 중이면 버리지 않고 새 연결로 보낸다(타이핑이 그 1초 사이에 사라지지 않게).
@@ -1570,6 +1611,8 @@ export default function GeminiVoiceSession({
         // 무시 — 통화는 계속된다(P-4 비차단). 문자 자체는 이미 화면에 도착해 있다(D-109).
         return false;
       }
+      if (delivery === "landingSubmitted" || delivery === "installConsented") screenDoneText = text;
+      if (delivery === "landingSubmitted") userLinesAtLanding = userLinesHere().length - 1;
       log("contextInjection", delivery, text.slice(0, 12));
       silenceNudgeState = stepSilenceNudge(silenceNudgeState, {
         type: "injected",
@@ -1858,6 +1901,7 @@ export default function GeminiVoiceSession({
     let turnInProgress = false;
     const markSpeaking = () => {
       agentSpeaking = true;
+      deskGreetingDueBy = 0;
       agentSpeakingRef.current = true;
       handlersRef.current.onSpeakingChange(true);
     };
@@ -2175,34 +2219,52 @@ export default function GeminiVoiceSession({
             return ok;
           });
         } else if (credentials.speechTts) {
-          // T-TTS2 판정표 F — 일반 통화 Chirp 목소리. 데우기(F1 · 8초)나 통화 중 연속 실패(F2)면 Live 음성으로 이어간다(통화를 끝내지 않는다 · 사유는 진단 로그).
-          const sp = credentials.speechTts;
-          ttsSampleRate = sp.sampleRate;
-          let speech: SpeechTtsStream | null = null;
-          const fallbackToLive = (why: string) => {
-            if (!speech || cloneTts !== speech) return;
-            log("speechTts → Live 음성:", why);
-            logLatency(`[speech-tts] fallback=${why}`);
-            speech.close();
-            cloneTts = null;
-            scheduleGateClose();
+          const openSpeech = (sp: NonNullable<CreateRealtimeCallResponse["speechTts"]>): { stream: SpeechTtsStream; ready: Promise<boolean>; fail: (why: string) => void; prewarmed: boolean } => {
+            // T-TTS2 판정표 F — 일반 통화 Chirp 목소리. 데우기(F1 · 8초)나 통화 중 연속 실패(F2)면 Live 음성으로 이어간다(통화를 끝내지 않는다 · 사유는 진단 로그).
+            ttsSampleRate = sp.sampleRate;
+            let speech: SpeechTtsStream | null = null;
+            const fallbackToLive = (why: string) => {
+              if (!speech || cloneTts !== speech) return;
+              log("speechTts → Live 음성:", why);
+              logLatency(`[speech-tts] fallback=${why}`);
+              speech.close();
+              cloneTts = null;
+              scheduleGateClose();
+            };
+            const speechHandlers = {
+              onPcm: scheduleClonePcm,
+              onIdle: onTtsIdle,
+              onFatal: fallbackToLive,
+              guard: guardScammer,
+              onCaption: captionSentence,
+            };
+            const handed = speechTtsHandoff.claim(sp.token);
+            speech = handed?.stream ?? new SpeechTtsStream(sp.url, sp.token, speechHandlers, takeSentenceChunk);
+            if (handed) speech.setHandlers(speechHandlers);
+            return { stream: speech, ready: handed ? handed.ready : speech.open(), fail: fallbackToLive, prewarmed: Boolean(handed) };
           };
-          const speechHandlers = {
-            onPcm: scheduleClonePcm,
-            onIdle: onTtsIdle,
-            onFatal: fallbackToLive,
-            guard: guardScammer,
-            onCaption: captionSentence,
-          };
-          const handed = speechTtsHandoff.claim(sp.token);
-          speech = handed?.stream ?? new SpeechTtsStream(sp.url, sp.token, speechHandlers, takeSentenceChunk);
-          if (handed) speech.setHandlers(speechHandlers);
-          cloneTts = speech;
-          markCallSetup(handed ? "clonePrewarmed" : "cloneOpen", performance.now());
-          cloneReady = (handed ? handed.ready : speech.open()).then((ok) => {
+          const first = openSpeech({ ...credentials.speechTts });
+          cloneTts = first.stream;
+          markCallSetup(first.prewarmed ? "clonePrewarmed" : "cloneOpen", performance.now());
+          cloneReady = first.ready.then((ok) => {
             markCallSetup("cloneReady", performance.now());
-            if (!ok) fallbackToLive("connect"); // F1
+            if (!ok) first.fail("connect"); // F1
             return true; // 어느 쪽이든 통화는 이어진다
+          });
+          switchToDeskVoice = () => issueDeskVoice().then((issued) => {
+            const previous = cloneTts;
+            // 이미 Live 음성으로 내려간 통화는 바꿀 합성 목소리가 없다.
+            if (!issued?.speechTts || !previous || cancelled) return;
+            const next = openSpeech(issued.speechTts);
+            return next.ready.then((ok) => {
+              if (!ok || cancelled || cloneTts !== previous) {
+                next.stream.close();
+                return;
+              }
+              previous.close();
+              cloneTts = next.stream;
+              console.info(LIVE_RESUME_LOG_PREFIX, "desk voice speech");
+            });
           });
         }
 
@@ -2732,10 +2794,8 @@ export default function GeminiVoiceSession({
         }
         const liveMessageGate = createEarlyMessageGate<LiveServerMessageLike>(preempt ? preempt.message : handleLiveMessage);
         // 토큰을 API 키 자리에 그대로 넣는다(문서 지침). 단기 토큰은 v1alpha에서만 유효하다.
-        const ai = new GoogleGenAI({
-          apiKey: credentials.geminiToken,
-          httpOptions: { apiVersion: "v1alpha" },
-        });
+        const liveClient = (token: string) => new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: "v1alpha" } });
+        let ai = liveClient(credentials.geminiToken);
         // ⭐ §140 — 연결 1개를 연다. 첫 연결(세대 0)은 종전과 같다. 다시 연결(세대 ≥ 1)은 같은 config로 새 세션을 열고, 준비 전 닫힘 ·
         // 시간 초과를 실패로 돌려준다(SDK `connect()`는 서버가 거부하면 끝나지 않는다). 옛 세대의 콜백은 아무것도 하지 않는다.
         let socketErrored = false;
@@ -2968,7 +3028,8 @@ export default function GeminiVoiceSession({
               turns: resumeTurns,
               covered: { start: 0, end: 0 },
               droppedMidTurn,
-              nextStepMemo: handlersRef.current.readNextStepMemo?.(),
+              nextStepMemo: handlersRef.current.readNextStepMemo?.() ?? (reason === "desk" ? screenDoneText : undefined),
+              handedOverTurns,
             });
             if (silentResume.context && session && !handlersRef.current.isHangupLatched()) {
               try {
@@ -2993,6 +3054,16 @@ export default function GeminiVoiceSession({
           });
           return run;
         };
+        // 자체 음성은 목소리가 연결 토큰에 고정돼 있다 — 창구 담당자 토큰으로 새 세션을 열고 지금까지의 대화를 넘긴다(§140 재연결 장치 그대로).
+        if (nativeVoice) {
+          switchToDeskVoice = () => issueDeskVoice().then((issued) => {
+            if (!issued?.nativeVoice || !issued.geminiToken || cancelled || handlersRef.current.isHangupLatched()) return;
+            flushTranscript();
+            ai = liveClient(issued.geminiToken);
+            handedOverTurns = (handlersRef.current.readTranscript?.() ?? instanceTurns).length;
+            return resumeLive("desk", false, false).then(() => undefined);
+          });
+        }
         const setupCallOutput = async (): Promise<void> => {
           // 수정안 A — 받기 탭 안에서 미리 깨운 컨텍스트가 살아 있으면 그것을 쓴다(없거나 닫혔으면 종전대로 만든다).
           const primedOutput = primedAudio?.output ?? null;
@@ -3216,7 +3287,7 @@ export default function GeminiVoiceSession({
           // AI가 말하는 동안엔(agentSpeaking) 스피커 반향이 마이크로 섞여 들어올 수 있어(에코
           // 캔슬이 100%는 아님, 위 반이중 주석 참고) 사용자 파형을 억제한다 — onaudioprocess의
           // 반이중 판단과 동일한 근거. 음소거 중에도 억제한다.
-          const suppressed = agentSpeaking || mutedRef.current;
+          const suppressed = agentSpeaking || mutedRef.current || deskMicHeld();
           const nextState = nextUserSpeechDebounceState(userSpeechDebounceState, {
             rms,
             threshold: USER_SPEECH_AMPLITUDE_THRESHOLD,
@@ -3263,7 +3334,7 @@ export default function GeminiVoiceSession({
         processor.onaudioprocess = (event) => {
           if (cancelled || !session) return;
           // §105 — 보내지 않은 이유를 센다(진단 패널 `mic.*` · `[live-mic]`).
-          if (mutedRef.current) {
+          if (mutedRef.current || deskMicHeld()) {
             noteMicFrame("mute");
             return;
           }

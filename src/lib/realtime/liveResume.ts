@@ -169,26 +169,43 @@ export function buildSilentResumeContext(input: {
   droppedMidTurn: boolean;
   /** 앞 화면을 마친 뒤 할 일(서버 `nextStepMemo`) — 새 세션은 지시문만 알아 이것을 모른다. 부재 = 종전 문장. */
   nextStepMemo?: string;
+  /** 2026-12-28 — 확인 창구로 넘어간 통화: 앞에서부터 이만큼은 앞 담당자가 한 말이다. 전부면 지금 막 넘겨받는 것. 부재 · 0 = 종전. */
+  handedOverTurns?: number;
 }): { context: string | null; continueTrigger: string | null } {
   const picked = input.turns
     .map((t, i) => ({ i, role: t.role, text: t.text.replace(/\s+/g, " ").trim() }))
     .filter((t) => t.text.length > 0 && !(t.i >= input.covered.start && t.i < input.covered.end));
   if (picked.length === 0) return { context: null, continueTrigger: null }; // S1
+  const handedOver = input.handedOverTurns ?? 0;
   const lines: string[] = [];
   let total = 0;
   for (let k = picked.length - 1; k >= 0 && lines.length < RESUME_CONTEXT_MAX_TURNS; k -= 1) {
     const t = picked[k];
     const text = t.text.length > RESUME_CONTEXT_MAX_TURN_CHARS ? `${t.text.slice(0, RESUME_CONTEXT_MAX_TURN_CHARS)}…` : t.text;
-    const line = `${t.role === "scammer" ? "나" : "상대"}: ${text}`;
+    const line = `${t.role === "scammer" ? (t.i < handedOver ? "앞 담당자" : "나") : "상대"}: ${text}`;
     if (total + line.length > RESUME_CONTEXT_MAX_TOTAL_CHARS && lines.length > 0) break;
     lines.push(line);
     total += line.length;
   }
   lines.reverse();
   const omitted = picked.length > lines.length;
+  if (handedOver > 0 && handedOver >= input.turns.length) {
+    // 새 사람의 새 세션 — "같은 인물"이라는 종전 머리말을 쓰지 않는다. 첫마디는 뒤따르는 넘김 지시가 시킨다.
+    const context = [
+      "(앞 담당자가 이 통화를 너에게 넘겼다. 아래는 앞 담당자와 상대가 이 통화에서 지금까지 나눈 대화다(오래된 것부터).",
+      "상대가 알려 준 정보와 마친 일은 모두 넘겨받아 알고 있다. 이 안내 자체에는 대답하지 마라.",
+      ...(omitted ? ["(더 앞선 대화는 길어서 생략했다.)"] : []),
+      "대화:",
+      ...lines,
+      ")",
+      ...(input.nextStepMemo ? [input.nextStepMemo] : []),
+    ].join("\n");
+    return { context, continueTrigger: null };
+  }
   const context = [
     "(통화 연결이 잠깐 끊겼다가 방금 다시 이어졌다. 상대에게는 거의 티가 나지 않았다. 아래는 이 통화에서 지금까지 오간 대화다(오래된 것부터).",
     "같은 인물 · 같은 목적 그대로, 이미 한 말과 상대가 알려 준 정보(이름 · 번호 · 금액 · 답변 등)를 모두 기억하고 이어가라. 이미 기억하는 부분과 겹치면 한 번만 반영하라.",
+    ...(handedOver > 0 ? ["앞 담당자로 적힌 말은 네가 넘겨받기 전에 다른 사람이 한 말이다."] : []),
     "다시 소개하거나 처음부터 시작하지 말고, 이 안내 자체에는 대답하지 마라.",
     ...(omitted ? ["(더 앞선 대화는 길어서 생략했다.)"] : []),
     "대화:",

@@ -20,6 +20,7 @@ import {
 } from "../verifyIntercept";
 import { buildVerifyInterceptDoc } from "../../verifyIntercept/buildDoc";
 import { buildSystemPrompt } from "../../roleplay/promptAssembly";
+import { speakerGenderFor } from "../../realtime/scenarioVoice";
 import { PUBLIC_SCENARIOS } from "../publicMeta";
 import { SCENARIO_PROMPTS } from "../index";
 import { REAL_WORLD_FORBIDDEN } from "./harmlessnessPatterns";
@@ -1359,4 +1360,23 @@ test("[§59.6 갱신/§64.8 G404] VERIFY_DECLINE_TOO_EARLY/ALREADY가 정본 문
     !VERIFY_DECLINE_ALREADY.includes("이미 안내한 확인창구로 연결해 드리겠다고 하거나"),
     "삭제된 재연결 제안 절이 되살아나면 T118/R-1과 다시 어긋난다",
   );
+});
+
+// ── 2026-12-28 통화 현실감 2 · 4 · 5 · 16 — 창구 담당자는 다른 사람이다 ──────────────────────
+test("[창구 담당자] 7종 — 이름이 서로 다르고 첫마디에 이름 · 넘겨받은 용건 · 다시 묻지 않기 · '아까 그 사람' 추궁에 먼저 답하기", () => {
+  assert.equal(new Set(allItems.map((i) => i.deskPerson)).size, allItems.length);
+  for (const item of allItems) {
+    const t = item.reconnectInstruction;
+    assert.ok(t.includes(`${item.deskPerson}이다`) && item.transferStateLine.includes(item.deskPerson), item.offerId);
+    assert.ok(t.includes("창구 이름과 네 이름을 밝히고") && t.includes("그 건을 넘겨받았다고"), item.offerId);
+    assert.ok(t.includes("성함 · 생년월일 같은 것은 넘겨받아 알고 있으니 다시 묻지 마라"), item.offerId);
+    assert.ok(t.includes("아까 그 사람이 아니냐") && t.includes("그 말에 먼저 답하라"), item.offerId);
+  }
+});
+
+test("[창구 목소리] 성별은 앞 화자와 반대 · 넘어간 뒤 발급은 그 성별로(배선)", () => {
+  for (const [scenarioId, item] of Object.entries(VERIFY_INTERCEPT)) assert.notEqual(item.deskGender, speakerGenderFor(scenarioId), scenarioId);
+  const src = fs.readFileSync(path.join(__dirname, "../../../src/realtime/index.ts"), "utf8");
+  assert.ok(src.includes("speakerGender: desk?.deskGender ?? resolveSessionSpeakerGender(session),"));
+  assert.ok(src.includes('Boolean(d.get("placedAt"))'));
 });

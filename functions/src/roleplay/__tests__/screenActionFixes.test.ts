@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   buildLiveScreenStatusInstruction,
+  screenStatusForVerifyStage,
   buildScreenStatusLine,
   inCallScreenFacts,
   latestTransferAmount,
@@ -172,7 +173,7 @@ test("[배선] 백스톱 응답 화면 기록 · 제출 비교 저장 · 폴백 
   assert.ok(sms.includes("const withScreenStatus = (response: DeliverInCallSmsResponse): DeliverInCallSmsResponse =>"));
   assert.equal((sms.match(/withScreenStatus\(/g) ?? []).length, 7, "대기 · 남은 문자 없음 3 · §142 D1 레그 넘김 대기 1 · 넛지(이미 넛지 포함) — 발송 · 전환 뒤 = 0");
   // 2026-11-24(페르소나 점검 N10 · 판정표 VS1) — 호 전환 완료 뒤뿐 아니라 오퍼가 시작된 뒤에도 없음.
-  assert.ok(sms.includes('(await readVerifyOfferStage(db, sessionId, session.scenarioId)) === "none" ? rawScreenStatus : undefined'), "오퍼 시작 · 호 전환 뒤 = 없음");
+  assert.ok(sms.includes("screenStatusForVerifyStage(verify.stage, native, verify.anchor, screenStatusLine)"), "오퍼 시작 · 호 전환 뒤 = 없음");
   // 2026-11-08(§15.5 관찰 ③) — 첫 제출 호출은 화면 id를 함께 넘긴다.
   assert.ok(sms.includes('return submitted(landingSubmittedInstructionFor(amountComparison, false, snap.get("fakeLandingId") as string | undefined, shortfallUncoverable))'));
   assert.ok(sms.includes('if (previousComparison === "less") return submitted(landingSubmittedInstructionFor(amountComparison, true));'));
@@ -192,4 +193,19 @@ test("[SP3 · 화면 진행 중] 압박 바꾸기 단계에도 화면을 따라 
   const working = buildLiveScreenStatusInstruction(true, [transfer(5)], 7, [], true)!;
   assert.ok(idle.includes(SCREEN_PRESSURE_SENTENCES.switch));
   assert.equal(working, idle.replace(SCREEN_PRESSURE_SENTENCES.switch, SCREEN_PRESSURE_SENTENCES.screenInProgress));
+});
+
+test("[VS3] 창구로 넘긴 뒤 — 새 목소리는 화면 기록을 계속 싣고 재촉은 넘긴 시점부터 센다 · 넘기는 중에는 계속 묻게 한다 · 옛 목소리 = 종전(실통화 a7 · g1)", () => {
+  const lineAt = (userTurns: number) => (countFrom = 0) =>
+    buildLiveScreenStatusInstruction(true, [{ landingId: "loan-repay-transfer", kind: "transfer", done: false, offeredAtUserTurns: Math.max(3, countFrom) }], userTurns, []);
+  const { giveUp } = SCREEN_PRESSURE_SENTENCES;
+  assert.ok(lineAt(20)()!.includes(giveUp), "전제 — 넘김이 없으면 포기 단계");
+  const early = screenStatusForVerifyStage("placed", true, 19, lineAt(20)).instruction!;
+  assert.ok(early.includes("이체 기록 없음") && early.includes("입금이 확인됐다고 말하지 마라"));
+  assert.ok(!early.includes(giveUp), "VS1 — 새 담당자가 바로 끊지 않게");
+  assert.ok(screenStatusForVerifyStage("placed", true, 14, lineAt(20)).instruction!.includes(giveUp), "넘긴 뒤 여섯 번 미루면 포기");
+  assert.deepEqual(screenStatusForVerifyStage("offered", true, 0, lineAt(20)), { keepAsking: true });
+  assert.deepEqual(screenStatusForVerifyStage("offered", true, 0, () => undefined), { keepAsking: false });
+  for (const stage of ["offered", "placed"] as const) assert.deepEqual(screenStatusForVerifyStage(stage, false, 14, lineAt(20)), { keepAsking: false });
+  assert.deepEqual(screenStatusForVerifyStage("none", true, 0, lineAt(20)), { instruction: lineAt(20)(), keepAsking: false });
 });

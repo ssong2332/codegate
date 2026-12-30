@@ -83,6 +83,13 @@ export const SCAMMER_HANGUP_DECISION_PENDING_GUIDANCE =
   "(상대가 아직 안내한 화면의 마지막 단계를 마치지 않았다. 원하던 것을 얻었다고 보고 끝내지 마라. 끝내겠다는 말을 하지 말고, 방금 한 안내를 같은 말로 되풀이하지 마라. 아직 그 화면을 안내하지 않았으면 지금 단계를 이어가고, 이미 안내했으면 화면에서 어디까지 했는지 짧게 한 번만 묻고 답을 기다려라. 상대가 끝내 거절하면 그때는 reason을 give_up으로 해서 끝내도 된다.)";
 
 /**
+ * 2026-12-28 — 화면은 마쳤고 금액만 모자란 때의 4-c행. 위 문면의 "화면에서 어디까지 했는지"는 이미 보낸 사람에게 맞지 않는 물음이라 되풀이를 불렀다.
+ * ⛔ 횟수 · 턴 번호 0 · 화면 밖 행동 예시 0.
+ */
+export const SCAMMER_HANGUP_SHORTFALL_PENDING_GUIDANCE =
+  "(상대가 보낸 돈은 들어왔지만 네가 요구한 금액보다 적다. 화면에서 어디까지 했는지는 묻지 마라. 모자란 금액 이야기를 아직 하지 않았으면 마저 보내라고 짧게 한 번만 말하고 답을 기다려라. 이미 말했으면 되풀이하지 말고 상대의 말에만 짧게 답하라. 상대가 더 보내지 않겠다거나 못 보낸다고 했으면 `end_call` 도구를 reason을 give_up으로 해서 불러 통화를 끝내라.)";
+
+/**
  * 판정표 VD(2026-11-24 페르소나 점검 N3) — 말로 계좌를 부르는 송금 루트에서 참가자가 보냈다고 말하기 전 `goal`로 끊으려 했다(4-c행).
  * 이 루트에는 화면이 없어 위 문면의 '화면'을 쓸 수 없다. ⛔ 횟수 · 턴 번호 0 · 화면 밖 행동 예시 0.
  */
@@ -103,7 +110,7 @@ export const SCAMMER_HANGUP_FAILURE_INSTRUCTION =
 /** 판정 결과 → 모델에게 돌려줄 문면. */
 export function scammerHangupGuidance(
   status: ScammerHangupStatus,
-  options: { followUpPending?: boolean; goalActionDone?: boolean; verbalTransferPending?: boolean; giveUp?: boolean; silentBeforeHangup?: boolean } = {},
+  options: { followUpPending?: boolean; goalActionDone?: boolean; verbalTransferPending?: boolean; shortfallPending?: boolean; giveUp?: boolean; silentBeforeHangup?: boolean } = {},
 ): string {
   if (status === "accepted" || status === "already_accepted") {
     // 2026-12-21 판 5 — 이번 차례에 말 없이 끊으려 했으면 마무리 한 문장을 반드시 말하게 한다(탈출 절 없는 문면).
@@ -120,6 +127,7 @@ export function scammerHangupGuidance(
   // P1 M1 — 4-c행(결정 화면 전 goal 끊기).
   // 판정표 VD — 화면 없는 송금 루트는 화면을 말하지 않는 문면.
   if (status === "blocked_decision" && options.verbalTransferPending === true) return SCAMMER_HANGUP_VERBAL_TRANSFER_PENDING_GUIDANCE;
+  if (status === "blocked_decision" && options.shortfallPending === true) return SCAMMER_HANGUP_SHORTFALL_PENDING_GUIDANCE;
   if (status === "blocked_decision") return SCAMMER_HANGUP_DECISION_PENDING_GUIDANCE;
   if (status === "blocked_screen") return SCAMMER_HANGUP_SCREEN_IN_PROGRESS_GUIDANCE;
   if (status === "blocked_transfer" && options.followUpPending === true) return SCAMMER_HANGUP_FOLLOW_UP_PENDING_GUIDANCE;

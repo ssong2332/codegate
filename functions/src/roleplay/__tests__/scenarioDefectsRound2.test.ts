@@ -92,7 +92,7 @@ test("[§104 결함1 역방향] 순순히 따르는 흐름(성함 → 주민번�
 
 test("[§104 배선] sendMessage — 앱 진행 지시가 없는 턴에만 반복 판정을 계산하고 턴 지시 묶음에 합친다", () => {
   const src = read("roleplay/index.ts");
-  assert.match(src, /import \{ decideRepeatBreak, repeatBreakInstruction \} from "\.\/repeatBreak";/);
+  assert.match(src, /import \{ decideRepeatBreak, declinesTopUp, repeatBreakInstruction \} from "\.\/repeatBreak";/);
   assert.match(
     src,
     // D4 2차(2026-11-07) — 초급 물러섬 · 마무리 지시가 있는 턴은 반복 차단을 판정하지 않는다(반대 방향 지시 — `beginnerRetreat.ts`).

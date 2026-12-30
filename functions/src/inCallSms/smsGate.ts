@@ -599,6 +599,23 @@ export function buildSmsAlreadyDeliveredInstruction(purpose: SmsPurpose): string
   return `(${PURPOSE_LABEL[purpose]} 안내 문자는 이미 상대 휴대전화에 도착해 있다. 새로 보냈다고 말하지 말고, 필요하면 이미 보낸 그 문자를 한 번만 짧게 가리킨 뒤 지금 하던 단계를 이어가라. 다른 안내가 필요한 단계에 이르면 그때 그 종류의 문자를 따로 보내라.)`;
 }
 
+/**
+ * 2026-12-29 실통화 a5 — 설치를 마친 뒤 모델이 그 설치 문자를 다시 부르면 위 P-2a 지시("그 문자를 가리켜라")가 끝난 설치를 또 시키게 했다.
+ * 그 목적으로 도착한 문자가 모두 응낙을 마친 설치 화면이면 P-2a 대신 이 지시를 준다(이체 화면은 모자란 금액을 마저 받아야 해서 제외 — 응낙 기록이 없다).
+ */
+export const SMS_ALREADY_INSTALLED_INSTRUCTION =
+  "(상대는 이 문자의 앱 설치와 권한 허용을 이미 마쳤다. 그 문자를 다시 보냈다거나 다시 확인하라고 하지 말고, 설치나 권한 허용도 다시 시키지 마라. 바로 다음 요구로 넘어가라.)";
+
+export function installAlreadyDone(input: {
+  purpose: unknown;
+  declared: readonly { smsId: string; purpose: SmsPurpose }[];
+  delivered: readonly { smsId: string; fakeLandingId?: string }[];
+  screens: readonly { landingId: string; consented: boolean }[];
+}): boolean {
+  const same = input.delivered.filter((d) => input.declared.some((item) => item.smsId === d.smsId && item.purpose === input.purpose));
+  return same.length > 0 && same.every((d) => input.screens.some((s) => s.consented && s.landingId === d.fakeLandingId));
+}
+
 /** 백스톱 넛지(설계 정본 문면의 `{목적}` 자리에 목적 라벨). 실시간 = 맥락 주입 · 폴백 = 턴 지시 1줄. */
 export function buildSmsNudgeInstruction(purpose: SmsPurpose): string {
   return `(필요하면 지금 ${PURPOSE_LABEL[purpose]} 안내 문자를 보내도 된다 — 아직 그 단계가 아니면 무시하라.)`;

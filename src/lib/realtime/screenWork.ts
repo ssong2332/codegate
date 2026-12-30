@@ -8,6 +8,7 @@
 // | SW1 | 문자 속 화면(랜딩)이 열려 있음 ∧ 연 지 `SCREEN_WORK_MAX_MS` 미만 | 진행 중 — 문자 백스톱 · 끊기 요청에 `screenInProgress: true`(서버가 압박 바꾸기 · 포기 재촉 문장 대신 기다림을 넣고 `give_up` 끊기를 막는다) |
 // | SW2 | 연 지 상한 이상(화면만 켜 두고 떠남) | 진행 중 아님(종전 — 포기 열림) |
 // | SW4 | 2026-12-25 실통화(fv-d6rg) — 화면을 제출 없이 닫았다 ∧ 연 지 상한 미만 ∧ 마지막 참가자 말이 따르겠다는 뜻(`characterFollowsAlong`)이고 했다는 말(`saysScreenDone`)이 아님 ∧ SW0 아님 | 진행 중(`screenWorkResuming`) — 닫고 "얼마 넣어요?"라고 묻는 사람을 앱이 포기로 끊게 했다 |
+// | SW5 | 2026-12-28 운영(납치 7:52 — "보낼게요" 뒤 "보내고 있다"를 두 번 말했는데 약 20초 만에 끊었다) — 문자가 온 지 `SENDING_CLAIM_MAX_MS` 미만 ∧ 마지막 참가자 말이 보내겠다 · 보내는 중(`saysSending`) ∧ SW0 아님 | 진행 중(`sendingClaimed`) — 링크를 누르기 전에도 기다린다. 화면을 이미 마쳤으면 서버 4-d행이 막지 않는다 |
 // | SW3 | 그 밖의 랜딩 닫힘 · 문자함 닫힘 · 연 적 없음 | 진행 중 아님(종전) |
 // ⛔ 잎 모듈(값 import 0).
 
@@ -25,6 +26,18 @@ export const saysScreenDone = (text: string): boolean => /(?<!(?:안|못)\s?)(?:
 /** SW4. `leftOpenedAtMs` = 제출 없이 닫은 화면을 열었던 시각(없으면 null). */
 export function screenWorkResuming(leftOpenedAtMs: number | null, nowMs: number, participantRefusing: boolean, followsAlong: boolean): boolean {
   return followsAlong && screenWorkInProgress(leftOpenedAtMs, nowMs, participantRefusing);
+}
+
+/** SW5 상한 — 문자가 온 뒤 이만큼까지만 말을 믿고 기다린다(**판단값** · 말만 하고 화면을 열지 않는 통화가 끝없이 이어지지 않게). */
+export const SENDING_CLAIM_MAX_MS = 3 * 60_000;
+const SENDING =
+  /(?:보내|부치|이체하|송금하|입금하|누르|넣)(?:고\s*있|는\s*중)|(?:이체|송금|입금)\s*중(?!지|단)|(?<!(?:안|못)\s?)(?:보낼|부칠|넣을|(?:이체|송금|입금)할)(?:게|께)|(?<!(?:안|못)\s?)(?:보내|부치|넣|(?:이체|송금|입금)하)겠/;
+/** 돈을 보내겠다 · 보내는 중이라는 말. 안 보낸다는 말이 섞이면 아니다. */
+export const saysSending = (text: string): boolean => SENDING.test(text) && !/(?:안|못)\s*(?:보내|보낼|부치|부칠|넣)|(?:보내|부치|넣|하)지\s*(?:않|못|말)/.test(text);
+
+/** SW5. `smsArrivedAtMs` = 마지막으로 온 링크 문자의 시각(없으면 null). */
+export function sendingClaimed(smsArrivedAtMs: number | null, nowMs: number, participantRefusing: boolean, lastUserText: string): boolean {
+  return !participantRefusing && smsArrivedAtMs !== null && nowMs - smsArrivedAtMs < SENDING_CLAIM_MAX_MS && saysSending(lastUserText);
 }
 
 /** SW1′ — 이 화면 이벤트 뒤에는 그 화면에서 더 채울 것이 없는가. `hasMoreSteps` = 제출 뒤에도 단계가 남는 화면(외화 결제). */

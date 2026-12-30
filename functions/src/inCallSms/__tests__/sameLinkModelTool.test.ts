@@ -9,7 +9,7 @@
 // | LM3 | 자동 백스톱 · 모델 도구 아님 → 종전 1-b 그대로 |
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { correctModelSmsPurpose, resolveDeclaredSms, resolveSmsGate } from "../smsGate";
+import { correctModelSmsPurpose, installAlreadyDone, resolveDeclaredSms, resolveSmsGate, SMS_ALREADY_INSTALLED_INSTRUCTION } from "../smsGate";
 import { deliverSmsThroughGate } from "../smsDelivery";
 
 const SCENARIO = "prosecution-cooperation-call";
@@ -57,4 +57,17 @@ test("[LM3] 모델 도구가 아니면(자동 백스톱 · 주장) 종전 1-b �
   const gate = resolveSmsGate({ purpose: "link", declared: declared(), delivered: [{ smsId: CASE, userTurnsAtArrival: 2 }], userTurns: 8 });
   assert.equal(gate.status, "allowed");
   assert.equal(gate.item?.smsId, GUIDE);
+});
+
+test("[실통화 a5] 설치를 마친 문자를 다시 부르면 다시 가리키지 않고 다음 요구로 보낸다 · 덜 마쳤으면 종전", () => {
+  const items = [{ smsId: "install", purpose: "link" as const }, { smsId: "account", purpose: "transfer" as const }];
+  const delivered = [{ smsId: "install", fakeLandingId: "app" }, { smsId: "account", fakeLandingId: "pay" }];
+  const done = [{ landingId: "app", consented: true }, { landingId: "pay", consented: false }];
+  assert.equal(installAlreadyDone({ purpose: "link", declared: items, delivered, screens: done }), true);
+  assert.equal(installAlreadyDone({ purpose: "transfer", declared: items, delivered, screens: done }), false, "이체는 종전 — 모자란 금액을 마저 받는다");
+  assert.equal(installAlreadyDone({ purpose: "link", declared: items, delivered, screens: [{ landingId: "app", consented: false }] }), false);
+  assert.equal(installAlreadyDone({ purpose: "link", declared: items, delivered: [], screens: done }), false);
+  const both = { declared: [...items, { smsId: "form", purpose: "link" as const }], delivered: [...delivered, { smsId: "form", fakeLandingId: "form" }] };
+  assert.equal(installAlreadyDone({ purpose: "link", ...both, screens: done }), false, "같은 목적의 다른 화면이 남았으면 종전");
+  assert.ok(SMS_ALREADY_INSTALLED_INSTRUCTION.includes("이미 마쳤다"));
 });

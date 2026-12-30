@@ -20,7 +20,9 @@ import { gsvKey } from "../voice/gsvKey";
 import { randomUUID } from "node:crypto";
 import { normalizeDifficultyLevel } from "../shared/difficulty";
 import { sessionDeclaresInCallSms } from "../inCallSms/smsGate";
-import { getVerifyOfferTrigger } from "../scenarios/verifyIntercept";
+import { findVerifyInterceptItem, getVerifyOfferTrigger } from "../scenarios/verifyIntercept";
+import { cardBankUnnamed } from "../session/cardBankDesk";
+import { buildVerifyReconnectParts } from "../verifyIntercept/buildDoc";
 import { findFlowVariant, legSwapsToVoucher, routeEndsWithoutAccount, sessionUsesVerifyIntercept } from "../scenarios/flowVariants";
 import { callScreensDoneRule, linkScreensAllDone } from "../roleplay/callScreensDone";
 import { effectiveParticipantFacts, usesParticipantContext } from "../callLegs/participantFacts";
@@ -318,6 +320,17 @@ export const createRealtimeCall = onCall<
     callLeg ? { ...credentials, callLeg: { legIndex: callLeg.legIndex, callerLabel: callLeg.callerLabel, entry: callLeg.entry, ...(usesParticipantContext(session.flowVariantId) ? { participantContext: true as const } : {}), ...(legSwapsToVoucher(findFlowVariant(session.flowVariantId), callLeg.legIndex) ? { minorVoucherLeg: true as const } : {}) } } : credentials;
   // 2026-12-06 P3a — 레그 프롬프트의 참가자 사실 = 카드 나이대(PA3) + 앞 통화 대사 사실. 계산만 하고 저장하지 않는다(X7).
   const participantFacts = effectiveParticipantFacts(session);
+  // 2026-12-28(현실감 2) — 확인 창구로 넘어간 뒤의 발급(넘김 직후 화면의 재발급 · 화면 복귀 재연결)은 창구 담당자의 목소리로 준다. 읽기 실패 = 종전 목소리(통화를 막지 않는다).
+  const deskItem = usesVerify ? findVerifyInterceptItem(session.scenarioId) : undefined;
+  const desk =
+    deskItem &&
+    (await db.collection("sessions").doc(sessionId).collection("verifyIntercept").doc(deskItem.offerId).get().then((d) => Boolean(d.get("placedAt")), () => false))
+      ? deskItem
+      : undefined;
+  if (desk) {
+    const line = buildVerifyReconnectParts(desk, resolveFictionalBankName({ sessionId, fictionalBankName: session.fictionalBankName }), cardBankUnnamed(session.personaCard?.items)).transferStateLine;
+    priorChatContext = [priorChatContext, `[지금 통화하는 사람] 앞에 적힌 인물 소개는 앞 담당자의 것이다. ${line}`].filter(Boolean).join("\n");
+  }
   const callCharacter = sessionCharacterAt(session, callLeg?.legIndex, liveNativeVoiceTest(session.flowVariantId) !== null);
   try {
     const credentials = await provider.createCallCredentials({
@@ -336,7 +349,7 @@ export const createRealtimeCall = onCall<
       channel: session.channel,
       hangupRelay: resolveHangupRelay(session),
       // T194-a(§84.4.3) — 세션 단위 화자 성별(표 값이 있으면 그대로 · parcel 고급만 변형 leg 성별). 여기서 **1회** 해석해 넘긴다.
-      speakerGender: resolveSessionSpeakerGender(session),
+      speakerGender: desk?.deskGender ?? resolveSessionSpeakerGender(session),
       // T194-b(§84.3.4 · G568) — 세션 문서 카드 행 그대로(클라 값 0). 부재 = 블록 0.
       personaCard: session.personaCard?.items,
       // §110.5 — 참가자가 고른 호칭(세션 문서 값 · 부재 = 원문 호칭).

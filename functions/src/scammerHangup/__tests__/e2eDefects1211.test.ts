@@ -196,7 +196,8 @@ test("[V6 재현] r4hc 통화 1 — 설치 화면 응낙은 mockScreens에만 �
 
 test("[V6 배선] 실시간 · 폴백 둘 다 화면 보류 판정에 mockScreens를 넘긴다", () => {
   assert.match(code("scammerHangup/index.ts"), /isLegScreenHoldPending\(\{ scenarioId: session\.scenarioId, declared, delivered, mockScreens \}\)/);
-  assert.match(code("roleplay/index.ts"), /isLegScreenHoldPending\(\{ scenarioId: session\.scenarioId, declared: smsDeclared, delivered: smsDeliveredLoaded \? smsDelivered : \[\], mockScreens \}\)/);
+  assert.match(code("roleplay/index.ts"), /isLegScreenHoldPending\(\{ scenarioId: session\.scenarioId, declared: smsDeclared, delivered: hangupDelivered, mockScreens \}\)/);
+  assert.ok(code("roleplay/index.ts").includes("const hangupDelivered = smsDeliveredLoaded ? settleDeclinedShortfall(smsDelivered, topUpDeclined) : [];"));
 });
 
 // ── M1 — 메신저(42wd refuse 1fba9ca1 · tpr3 prank 067127a9): 사전 판정 신호 허용이 매 턴인데 사기범이 대화방을 나가지 않음 ──

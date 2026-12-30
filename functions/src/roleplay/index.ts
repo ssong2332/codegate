@@ -79,7 +79,7 @@ import {
 } from "../inCallSms/smsGate";
 import type { DeliveredSmsRecord } from "../inCallSms/smsGate";
 import { deliverSmsThroughGate, firestoreSmsStore, readDeliveredSms, readMockScreenRecords } from "../inCallSms/smsDelivery";
-import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, saidTransferDone, type MockScreenCompletion } from "../scammerHangup/goalAction";
+import { goalFollowUpFor, hasCompletedGoalAction, isDecisionScreenPending, isLegScreenHoldPending, isVerbalTransferPending, readMockScreenCompletion, saidTransferDone, settleDeclinedShortfall, type MockScreenCompletion } from "../scammerHangup/goalAction";
 import { FALLBACK_GOAL_WRAP_UP_INSTRUCTION } from "../scammerHangup/guidance";
 import type { SmsDeliveryInput } from "../inCallSms/smsDelivery";
 import { findVerifyInterceptItem } from "../scenarios/verifyIntercept";
@@ -156,7 +156,7 @@ import {
   shouldLimitReplySentences,
 } from "./replyLength";
 import { finalizeScammerReplyText } from "./scammerReplyMasking";
-import { decideRepeatBreak, repeatBreakInstruction } from "./repeatBreak";
+import { decideRepeatBreak, declinesTopUp, repeatBreakInstruction } from "./repeatBreak";
 import { beginnerRetreatInstruction, decideBeginnerRetreat, guardBeginnerRetreatReply } from "./beginnerRetreat";
 import {
   isEscalationTooEarly,
@@ -517,11 +517,14 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     let goalActionDone = false;
     // §132.13 — 후속 단계 변형은 확인 무력화 세션이 아니어도 C-5를 계산한다(4-b행 입력 · 실시간과 같은 계산).
     const followUpUserTurns = goalFollowUpFor(session.scenarioId, session.flowVariantId);
+    // 판정표 TU(2026-12-28) — 이번 말이 모자란 금액을 더 보내지 않겠다는 뜻이면 받은 만큼으로 보고 끊기를 막지 않는다(실시간 `shortfallDeclined`와 같은 판정).
+    const topUpDeclined = declinesTopUp([userText]);
+    const hangupDelivered = smsDeliveredLoaded ? settleDeclinedShortfall(smsDelivered, topUpDeclined) : [];
     const decisionScreenInput = {
       scenarioId: session.scenarioId,
       flowVariantId: session.flowVariantId,
       // 도착 기록을 못 읽었으면 제출 기록도 없다고 본다(4-c행 fail-closed).
-      delivered: smsDeliveredLoaded ? smsDelivered : [],
+      delivered: hangupDelivered,
       declared: smsDeclared,
       declaredKnown: smsDeclaredReason === undefined,
       verifyEnabled,
@@ -552,7 +555,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
     if (storedHistory.some((m) => (m.attachments ?? []).length > 0)) {
       const chipFacts = messengerScreenFacts(session.scenarioId, storedHistory, await loadMockRecords());
       const transferChips = chipFacts.filter((f) => f.kind === "transfer");
-      messengerTransferChipPending = transferChips.length > 0 && (!transferChips.some((f) => f.done) || latestTransferAmount(chipFacts) === "less");
+      messengerTransferChipPending = transferChips.length > 0 && (!transferChips.some((f) => f.done) || (latestTransferAmount(chipFacts) === "less" && !topUpDeclined));
       if (messengerTransferChipPending) decisionScreenPending = true;
     }
     // 판정표 VD(2026-11-24 페르소나 점검 N3) — 말로 계좌를 부르는 송금 루트는 참가자가 보냈다고 말하기 전 goal 끊기를 막는다(4-c · give_up 통과).
@@ -620,7 +623,7 @@ export const sendMessage = onCall<SendMessageRequest, Promise<SendMessageRespons
             followUpPending: isLegDialSmsPending(legVariant, session.relay, smsDelivered.map((d) => d.smsId)),
             // ⭐ PR-B — 화면 보류 레그는 그 레그 화면을 마치기 전 goal 끊기를 막는다(실시간과 같은 판정 · 도착 기록을 못 읽었으면 대기).
             decisionScreenPending: legScope.holdUntilScreens
-              ? isLegScreenHoldPending({ scenarioId: session.scenarioId, declared: smsDeclared, delivered: smsDeliveredLoaded ? smsDelivered : [], mockScreens })
+              ? isLegScreenHoldPending({ scenarioId: session.scenarioId, declared: smsDeclared, delivered: hangupDelivered, mockScreens })
               : false,
             alreadyAccepted: session.relay?.legEnded === legScope.legIndex,
             turnsSinceCallEntry: legScope.turnsSinceLegStart,

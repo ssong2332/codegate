@@ -531,6 +531,8 @@ export type RequestScammerHangupRequest = {
   silentBeforeHangup?: true;
   /** ⭐ 2026-12-21 사용자 결정 — 참가자가 장난 · 거절만 이어 간다(`true`만). 서버가 `give_up` 끊기를 4 · 4-b행에서 막지 않는다. */
   participantDisengaged?: true;
+  /** 2026-12-28 판정표 TU — 마지막 화면 제출 뒤 참가자가 더 보내지 않겠다고 했다(`true`만 · `declinesTopUp`). 모자란 이체면 서버가 `goal` 끊기를 막지 않는다. */
+  shortfallDeclined?: true;
 };
 export type RequestScammerHangupResponse = {
   status: ScammerHangupStatus;
