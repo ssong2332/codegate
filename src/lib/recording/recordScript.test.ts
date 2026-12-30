@@ -1,50 +1,54 @@
 // 2026-11-26 사용자 결정 — UX-002 녹음은 최대 1분 · 1분 안에서 상황을 최대한 다양하게 담은 대본.
-// 판정표(대본 줄 cue): 평서 · 질문 · 다급 · 걱정 · 기쁨 · 부탁 · 놀람 · 화남 · 숫자 · 짧은 대답 · 차분한 다짐.
-// 화면은 이 러너에서 렌더할 수 없어 소스를 읽어 대본 줄을 뽑는다(voiceSelectOptions.test.ts와 같은 방식).
+// 2026-12-29 — VoxCPM2 참조용 평소 말투 9줄(연기 지시 없음).
+// 2026-12-30 — 앞 · 가운데 · 끝마다 3줄 묶음 4개 중 하나를 뽑는다.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { TONE } from "../../app/onboarding/record/tone.ts";
+import { BLOCKS, pickScript } from "../../app/onboarding/record/tone.ts";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const PAGE = fs.readFileSync(path.join(REPO_ROOT, "src/app/onboarding/record/page.tsx"), "utf8");
 // 훅 파일은 react를 import해 이 러너에서 불러올 수 없다 — 상수 줄만 읽는다.
 const RECORDER = fs.readFileSync(path.join(REPO_ROOT, "src/lib/recording/useVoiceRecorder.ts"), "utf8");
 const constOf = (name: string) => Number(RECORDER.match(new RegExp(`export const ${name} = (\\d+);`))?.[1]);
 const MAX_RECORDING_SECONDS = constOf("MAX_RECORDING_SECONDS");
 const MIN_RECORDING_SECONDS = constOf("MIN_RECORDING_SECONDS");
-const LINES = [...PAGE.matchAll(/\{ cue: "([^"]+)", text: "([^"]+)" \}/g)].map((m) => ({ cue: m[1], text: m[2] }));
 const syllables = (s: string) => s.replace(/[^가-힣0-9]/g, "").length;
+const textOf = (block: (typeof BLOCKS)[number][number]) => block.map((line) => line.join(" "));
+const sum = (lines: string[]) => lines.reduce((n, l) => n + syllables(l), 0);
 
 test("[UX-002 1분] 녹음 상한 60초 · 최소 길이는 상한보다 짧다", () => {
   assert.equal(MAX_RECORDING_SECONDS, 60);
   assert.ok(MIN_RECORDING_SECONDS < MAX_RECORDING_SECONDS);
 });
 
-test("[UX-002 1분] 대본 = 말투가 다른 11줄 · 질문 · 감탄 · 숫자가 모두 있다", () => {
-  assert.equal(LINES.length, 11);
-  assert.equal(new Set(LINES.map((l) => l.cue)).size, 11, "말투 안내(cue)가 줄마다 다르다");
-  const all = LINES.map((l) => l.text).join(" ");
-  assert.ok((all.match(/\?/g) ?? []).length >= 3, "끝 올림 질문문이 있다");
-  assert.ok((all.match(/!/g) ?? []).length >= 3, "감탄 · 다급한 문장이 있다");
-  assert.match(all, /공일공/, "숫자 낭독 줄이 있다");
+test("[UX-002 1분] 대본 = 앞 · 가운데 · 끝 × 묶음 4개 × 3줄 · 뽑으면 9줄 · 줄이 겹치지 않는다", () => {
+  assert.deepEqual(BLOCKS.map((pool) => pool.map((block) => block.length)), [[3, 3, 3, 3], [3, 3, 3, 3], [3, 3, 3, 3]]);
+  const all = BLOCKS.flatMap((pool) => pool.flatMap(textOf));
+  assert.equal(new Set(all).size, 36);
+  assert.equal(pickScript(() => 0).length, 9);
+  assert.deepEqual(pickScript(() => 0.999).map((l) => l.text), BLOCKS.flatMap((pool) => textOf(pool[3])));
 });
 
-test("[UX-002 1분] 느리게 읽어도 1분 안 — 초당 4음절 + 줄 사이 0.6초", () => {
-  const total = LINES.reduce((sum, l) => sum + syllables(l.text), 0);
-  const slowSec = total / 4 + LINES.length * 0.6;
-  assert.ok(slowSec < MAX_RECORDING_SECONDS, `느린 낭독 추정 ${slowSec.toFixed(1)}초`);
-  assert.ok(total / 5.16 >= 30, "보통 속도로 30초 이상 — 복제에 쓸 분량"); // 5.16 = 실측 낭독 속도(2026-11-24)
-});
-
-test("[UX-002 1분] ⛔ 본인 목소리로 돈 · 이체 · 계좌 · 인증 요구를 녹음시키지 않는다", () => {
-  for (const l of LINES) {
-    assert.doesNotMatch(l.text, /(송금|이체|입금|계좌|돈|비밀번호|인증번호|카드번호|보내 ?줘|보내 ?줄)/, l.text);
+test("[UX-002 1분] 어느 묶음이든 참조 길이(6 ~ 18초)에 든다 — 초당 4 ~ 5.16음절", () => {
+  for (const block of BLOCKS.flat()) {
+    const n = sum(textOf(block));
+    assert.ok(n / 5.16 >= 6 && n / 4 + 2 * 0.6 <= 18, `${textOf(block)[0]} = ${n}음절`);
   }
 });
 
-test("[UX D-178] 말투대로 크기를 준 글자를 이으면 대본과 글자 하나까지 같다", () => {
-  assert.deepEqual(TONE.map((words) => words.map(([, text]) => text).join(" ")), LINES.map((l) => l.text));
+test("[UX-002 1분] 가장 긴 대본도 느리게 1분 안 · 가장 짧은 대본도 20초 이상", () => {
+  const lengths = BLOCKS.map((pool) => pool.map((block) => sum(textOf(block))));
+  const longest = lengths.reduce((n, pool) => n + Math.max(...pool), 0);
+  const shortest = lengths.reduce((n, pool) => n + Math.min(...pool), 0);
+  assert.ok(longest / 4 + 9 * 0.6 < MAX_RECORDING_SECONDS, `${longest}음절`);
+  assert.ok(shortest / 5.16 >= MIN_RECORDING_SECONDS, `${shortest}음절`); // 5.16 = 실측 낭독 속도(2026-11-24)
+});
+
+test("[UX-002 1분] ⛔ 본인 목소리로 돈 · 이체 · 계좌 · 인증 요구를 녹음시키지 않는다", () => {
+  for (const l of BLOCKS.flatMap((pool) => pool.flatMap(textOf))) {
+    assert.doesNotMatch(l, /(송금|이체|입금|계좌|돈|비밀번호|인증번호|카드번호|보내 ?줘|보내 ?줄)/, l);
+    assert.doesNotMatch(l, /[0-9]/, l);
+  }
 });

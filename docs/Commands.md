@@ -54,6 +54,8 @@
 | Purpose | Command | Latest result and standing hazards |
 |---|---|---|
 | Test (GSV 합성 서비스 · Python) | `python -m unittest discover -s services/gsv` | 2026-12-01 — 19 tests OK(말 속도 1.15 복구 = #660 되돌림 · 데워진 서버 대화 통화 v9 1.0 첫 소리 중앙값 1.25초 → 같은 방식으로 1.15 재측정 · 앞선 '1.15가 느리다'는 막 켜진 서버 첫 문장과 비교한 잘못된 결론) · 2026-12-01 — 19 tests OK(말 속도 1.15 되돌림 = speed_factor 인자 제거 · `git diff 70210ebc -- services/gsv/app.py` 빈 출력 · 시험 `test_no_speed_factor`(speed_factor 없음 단언)로 교체 · 역검증 = #655 app.py로 되돌리면 1 fail · 사유 = 실통화 첫 소리 중앙값 1.3 → 2.43초(6발화) · Modal 배포는 오케스트레이터) · 2026-11-30 — 19 tests OK(말 속도 `SPEED_FACTOR` 1.15 +1 · 라이브러리 `TTS.py` 6d51ffce에서 `speed_factor` 인자 확인 · 역검증 = 수정 전 app.py 1 fail · Modal 실측 0) · 2026-11-30 — 18 tests OK(라이브러리 print 끄기 +2 · Modal 실측 앱 로그 한글 줄 0 — 끄기 전 실측 앱 190~750줄) · 2026-11-26 — 16 tests OK(§143.22 판정표 BS +3 · 역검증 = main app.py BS 배선 1 fail) · 2026-11-26 — 13 tests OK(§143.21 판정표 B +2 · 역검증 = 수정 전 app.py 2/2 fail) · 2026-11-26 — 11 tests OK(§143.20 판정표 G 기본 생성 설정 = 조합 C · +2 · 역검증 = 수정 전 textguard 2/3 fail(통과 1 = app.py 배선 행)) · 2026-11-26 — 9 tests OK(§143.19 gen_params 허용 범위 +1) · 2026-11-26 — 8 tests OK(§143 · 토큰 Node 벡터 · 참조 고르기 · 글자 상한 · Modal 영속 저장 0 · GPU · 네트워크 0) |
+| Test (VoxCPM2 합성 서비스 · Python) | `python -m unittest discover -s services/voxcpm` | 2026-12-30 — 6 tests OK(GPU · 네트워크 0) |
+| Deploy (VoxCPM2 · Modal) | `PYTHONUTF8=1 python -m modal deploy services/voxcpm/app.py` | 2026-12-29 — `codegate-voxcpm` 배포 성공(231초 · 승인). ⛔ 실 과금 — 매번 승인. ⚠️ 배포 뒤 첫 `/warm`은 287초(앱 대기 110초 초과)라 배포 직후 한 번 깨워 둔다. 스냅샷 복원은 29 · 43 · 77초. 통화 시험(prepare → ws)은 저장소 밖 임시 스크립트로 했다(실제 브라우저 · 전화 통화 미확인) |
 
 ## 배포 이력 (옮기기 전 원문)
 

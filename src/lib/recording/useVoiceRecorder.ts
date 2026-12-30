@@ -6,7 +6,7 @@
 // 음성 파일 고르기가 생겼다(uploadedVoice.ts — 본인 · 허락받은 목소리 확인 체크 필수).
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// 대본(SCRIPT_LINES, record 화면)은 상황 11가지 · 약 46~57초 낭독 분량(UX-002) — 1분 도달 시 자동 정지.
+// 대본(record 화면 tone.ts)은 평소 말투 9줄 · 1분 안(UX-002) — 1분 도달 시 자동 정지.
 // 2026-11-26 사용자 결정 "녹음은 최대 1분" — 목소리 복제가 억양까지 배우려면 말투가 다양한 녹음이 필요하다(GPT-SoVITS 시험).
 export const MAX_RECORDING_SECONDS = 60;
 // "클론 생성" 활성화 최소 길이. UX.md Validation은 "≈30초 미달 시 비활성"이라고만 하고 정확한
