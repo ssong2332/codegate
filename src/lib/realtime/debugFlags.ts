@@ -13,7 +13,7 @@
 
 /** 저장해 유지하는 키 — 진단 패널 · 출력 컨텍스트 A/B · '통화' 스트림 감쇠 A/B · §137 출력 싱크 A/B(`callAudio.ts` E1~E4) ·
  * BA-1 훈련용 홈 · 내 은행 앱(`@/lib/bankapp/bankApp` `isBankAppEnabled`). */
-export const PERSISTED_DEBUG_FLAGS = ["audiodebug", "outaftermic", "voicetrim", "outelement", "bankapp"] as const;
+export const PERSISTED_DEBUG_FLAGS = ["audiodebug", "outaftermic", "voicetrim", "outelement", "callroute", "bankapp"] as const;
 export type PersistedDebugFlag = (typeof PERSISTED_DEBUG_FLAGS)[number];
 
 export const DEBUG_FLAGS_STORAGE_KEY = "debug.flags";
