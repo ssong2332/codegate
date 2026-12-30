@@ -164,7 +164,7 @@ firebase deploy --only functions            # 전체 배포. Firestore 쿼리/�
 참조 클립은 Storage `voices/{voiceId}/`에만 두고 세션 종료 · 챌린지 폐기 때 지운다. Modal 쪽은 메모리 · 임시 파일만 쓴다(§143.7).
 합성 서비스 단위 시험: `python -m unittest discover -s services/gsv` · `python -m unittest discover -s services/voxcpm`
 
-**VoxCPM2 합성 서비스(`services/voxcpm`, 전환 준비 중)** — 위 GPT-SoVITS와 통신 방식이 같아 `GSV_ENDPOINT_URL`만 바꾸면 된다(토큰 키 · Modal Secret 그대로, GPU는 L4). 배포: `python -m modal deploy services/voxcpm/app.py`. ⚠️ 녹음 화면의 대본은 이 서비스 기준이다 — 옛 GPT-SoVITS 서비스는 새 대본 녹음을 받아들이지 않으므로, 되돌리려면 화면(Hosting)도 함께 되돌린다.
+**VoxCPM2 합성 서비스(`services/voxcpm`, 2026-12-30부터 운영)** — 위 GPT-SoVITS와 통신 방식이 같아 `GSV_ENDPOINT_URL`만 바꾸면 된다(토큰 키 · Modal Secret 그대로, GPU는 L4). 배포: `python -m modal deploy services/voxcpm/app.py`. ⚠️ 녹음 화면의 대본은 이 서비스 기준이다 — 옛 GPT-SoVITS 서비스는 새 대본 녹음을 받아들이지 않으므로, 되돌리려면 화면(Hosting)도 함께 되돌린다.
 
 #### 실시간 음성 통화 설정
 
