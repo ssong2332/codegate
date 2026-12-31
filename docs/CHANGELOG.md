@@ -4,6 +4,11 @@ Owner: docs agent (see AGENTS.md). Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+> ⚠️ **아래 블록(2026-12-31, 브랜치 `claude/desk-handoff-identity-1231`)**: 배포 0회. 배포 = **Hosting만**.
+
+### Fixed
+- **창구 넘김 보완(12-31 운영 실통화)**: ① 은행 통화는 성함 · 생년월일을 물었으면 생년월일을 들을 때까지 창구로 넘기지 않는다(전에는 재촉하는 말 하나에 풀렸다). ② "연결해 드릴 테니 잠시만 기다려 주세요"도 넘긴다는 말로 알아들어 같은 말을 또 시키지 않는다.
+
 > ⚠️ **아래 블록(2026-12-31, 브랜치 `claude/desk-handoff-timing-1231`)**: 배포 0회 · 실통화 확인 전. 배포 = **Hosting → Functions**.
 
 ### Fixed

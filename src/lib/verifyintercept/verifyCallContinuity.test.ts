@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { deskTransferNoticeText, holdsAnnounceForIdentity, IDENTITY_HOLD_MAX_SCAMMER_TURNS, saysDeskTransfer } from "./verifyIntercept.ts";
+import { deskTransferNoticeText, holdsAnnounceForIdentity, IDENTITY_HOLD_MAX_SCAMMER_TURNS, INITIAL_IDENTITY_CHECK, noteIdentityLine, saysDeskTransfer } from "./verifyIntercept.ts";
 
 const page = readFileSync("src/app/session/play/page.tsx", "utf8");
 const lib = readFileSync("src/lib/verifyintercept/verifyIntercept.ts", "utf8");
@@ -76,14 +76,30 @@ test("[D-191] 넘긴다는 말 판별 — 묻기 · 거절 · 다른 연결은 �
   assert.equal(saysDeskTransfer(deskTransferNoticeText("금융사고대응 확인창구")), true);
 });
 
-test("[D-191] 은행 통화 — 성함을 묻는 중에는 창구 이야기를 꺼내지 않는다(2026-12-31 실통화 대사)", () => {
-  const ask = "죄송합니다, 성함이 잘 들리지 않아서요. 다시 한번 말씀해 주시겠습니까?";
-  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "감수요", scammerTurns: 4 }), true);
-  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "아니, 진행할 테니까 담당자를 바꾸라고", scammerTurns: 4 }), false);
-  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "제가 직접 확인해 볼게요", scammerTurns: 4 }), false);
-  assert.equal(holdsAnnounceForIdentity({ scammer: "거래하시는 은행과 잔액을 말씀해 주시겠습니까?", user: "김하늘이고요", scammerTurns: 4 }), false);
-  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "네", scammerTurns: IDENTITY_HOLD_MAX_SCAMMER_TURNS }), false, "끝까지 말하지 않아도 언젠가는 넘긴다");
+test("[D-191] 은행 통화 — 성함 · 생년월일을 물었으면 답을 받을 때까지 창구 이야기를 꺼내지 않는다(2026-12-31 실통화 대사)", () => {
+  type Line = ["user" | "scammer", string];
+  const held = (lines: Line[], scammerTurns = 4) =>
+    holdsAnnounceForIdentity({ ...lines.reduce((s, [role, text]) => noteIdentityLine(s, role, text), INITIAL_IDENTITY_CHECK), scammerTurns });
+  const call: Line[] = [
+    ["scammer", "조회 절차를 진행하기 위해서 먼저 성함과 생년월일을 말씀해 주시겠습니까?"],
+    ["user", "감수요."],
+    ["scammer", "김수 고객님, 확인 감사합니다. 본인 확인을 위해 생년월일도 말씀해 주시겠습니까?"],
+    ["user", "감수요."],
+    ["scammer", "지금 출금이 진행 중이라 몇 분 안에 처리하셔야 자금을 보호할 수 있습니다."],
+  ];
+  assert.equal(held(call), true, "재촉하는 말 하나에 풀리지 않는다");
+  assert.equal(held([...call, ["user", "아니, 담당자 좀 바꿔 주세요."]]), false);
+  assert.equal(held([...call, ["user", "제가 직접 확인해 볼게요"]]), false);
+  for (const birth of ["김하늘이고 1990년 3월 5일이요", "구십년생이요", "구공공삼공오요", "900305"]) assert.equal(held([...call, ["user", birth]]), false, birth);
+  assert.equal(held([["scammer", "비정상 출금 시도가 확인되었습니다."], ["user", "네"]]), false, "묻지 않았으면 미룰 것이 없다");
+  assert.equal(held(call, IDENTITY_HOLD_MAX_SCAMMER_TURNS), false, "끝까지 말하지 않아도 언젠가는 넘긴다");
   assert.ok(page.includes('verifySeries === "A" && holdsAnnounceForIdentity('), "다른 시나리오는 그대로다");
+});
+
+test("[D-191] 실통화에서 놓친 넘긴다는 말투를 알아듣는다", () => {
+  assert.ok(saysDeskTransfer("네, 직접 확인해 보시는 게 맞습니다. 환급지원센터 확인창구로 연결해 드릴 테니 잠시만 기다려 주세요."));
+  assert.ok(saysDeskTransfer("확인창구로 연결 도와드리겠습니다."));
+  assert.equal(saysDeskTransfer("연결해 드릴 테니 성함부터 말씀해 주세요."), false, "아직 물을 것이 남았다");
 });
 
 test("[D-191] 넘긴다고 말했으면 한 턴 더 기다리지 않고, 그 사이 마이크를 멈추고 음악을 튼다", () => {

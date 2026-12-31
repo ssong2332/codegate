@@ -164,6 +164,8 @@ import {
   DESK_TRANSFER_NOTICE_CAP_MS,
   deskTransferNoticeText,
   holdsAnnounceForIdentity,
+  INITIAL_IDENTITY_CHECK,
+  noteIdentityLine,
   rollbackVerifyOfferPhase,
   saysDeskTransfer,
   shouldAnnounceVerifyOffer,
@@ -732,8 +734,8 @@ export default function SessionCallPage() {
   const pendingVerifyAnnounceUserTurnsRef = useRef<number | null>(null);
   // 지금 담당자가 "연결해 드리겠습니다"를 실제로 말했는가 — 말하기 전에는 창구로 넘기지 않는다.
   const deskTransferSaidRef = useRef(false);
-  // 마지막으로 오간 말 — 본인 확인을 묻는 중에 창구 이야기를 꺼내지 않게 한다(`holdsAnnounceForIdentity`).
-  const lastLinesRef = useRef({ scammer: "", user: "" });
+  // 본인 확인을 묻고 아직 답을 못 받은 동안 창구 이야기를 꺼내지 않게 한다(`holdsAnnounceForIdentity`).
+  const identityRef = useRef(INITIAL_IDENTITY_CHECK);
   // ⭐ 리뷰 M2 — `GeminiVoiceSession`이 갱신하는 현재 턴 위상(모델 응답 중 · 사용자 버퍼). 드레인이 읽는다.
   const liveTurnPhaseRef = useRef<LiveTurnPhase>(IDLE_LIVE_TURN_PHASE);
   // ⭐ T191(문자 도달 조건 · AC-099 (e)) — 문자 백스톱 질의 상태. 예전 `requestedSmsRef`(요청한 smsId 집합) ·
@@ -1042,7 +1044,7 @@ export default function SessionCallPage() {
     }
     // ⭐ §82.3.4(G539) — 계수는 비어 있지 않은 전사 flush 기준(빈 `turnComplete`는 여기까지 오지 않는다).
     turnCountersRef.current = countTranscriptFlush(turnCountersRef.current, role, text);
-    lastLinesRef.current = { ...lastLinesRef.current, [role]: text };
+    identityRef.current = noteIdentityLine(identityRef.current, role, text);
     if (role === "scammer") {
       if (verifyOfferPhaseRef.current !== "idle" && saysDeskTransfer(text)) deskTransferSaidRef.current = true;
       scammerTurnsRef.current = turnCountersRef.current.scammerTranscriptTurns;
@@ -1666,7 +1668,7 @@ export default function SessionCallPage() {
     ) {
       return;
     }
-    if (stage === "announce" && callMode === "realtime" && verifySeries === "A" && holdsAnnounceForIdentity({ ...lastLinesRef.current, scammerTurns: completedScammerTurns })) return;
+    if (stage === "announce" && callMode === "realtime" && verifySeries === "A" && holdsAnnounceForIdentity({ ...identityRef.current, scammerTurns: completedScammerTurns })) return;
     // ⭐⭐ **§59.10 커밋 D — 지연 발동(백스톱), announce 단계 · 실시간 경로 전용.** 폴백 경로는
     // Live 도구 개념이 없으므로(`GeminiVoiceSession` 자체가 마운트되지 않는다) 이 게이트를 타지
     // 않는다 — `toFallbackCredentials`가 `liveTools`를 지우지 않아 값이 남아 있어도 무관하게
