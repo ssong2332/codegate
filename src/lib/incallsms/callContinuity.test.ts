@@ -82,8 +82,8 @@ function micGatingViolations(source: string): string[] {
   const code = codeOnly(source);
   const out: string[] = [];
   const allMuted = code.match(/muted=\{[^}]*\}/g) ?? [];
-  const expected = allMuted.filter((m) => m === "muted={muted || verifyDialing}");
-  if (expected.length !== 2) out.push(`muted={muted || verifyDialing}가 ${expected.length}회다(정확히 2회 — 실시간 두 경로)`);
+  const expected = allMuted.filter((m) => m === 'muted={muted || verifyDialing || handoff === "leaving"}');
+  if (expected.length !== 2) out.push(`muted={muted || verifyDialing || handoff === "leaving"}가 ${expected.length}회다(정확히 2회 — 실시간 두 경로)`);
   if (allMuted.some((m) => m.includes("smsOverlayOpen"))) out.push("muted= 식에 smsOverlayOpen이 있다(D-99 위반)");
   // 폴백 자동청취 effect의 조건·의존성에 문자함 상태가 없다(확인 오버레이는 있다).
   const autoStart = code.indexOf("useEffect(() => {\n    if (callMode !== \"fallback\" || phase !== \"live\"");
@@ -107,7 +107,7 @@ test("[T190/G452 · AC-093 (d)] 문자함 열림은 마이크를 게이팅하지
 });
 
 test("[T190/G452 역검증 — AC-093 (g)ⓐ] 옛 식 `muted || smsOverlayOpen || verifyDialing`을 되살린 사본은 실패한다", (t) => {
-  const poisoned = page.split("muted={muted || verifyDialing}").join("muted={muted || smsOverlayOpen || verifyDialing}");
+  const poisoned = page.split('muted={muted || verifyDialing || handoff === "leaving"}').join("muted={muted || smsOverlayOpen || verifyDialing}");
   assert.notEqual(poisoned, page, "오염 지점을 찾지 못했다");
   const poisonedStt = page.replace(
     "    smsTriggerRef.current = trigger;\n",
