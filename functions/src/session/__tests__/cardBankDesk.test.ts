@@ -56,6 +56,10 @@ test("[BD-1] 재현 · 수정 — BK3 카드면 창구 이름 · 대사 지시 �
   });
   assert.ok(prompt.includes(`'${NAMELESS_BANK_DESK_LABEL}'의 **다른 담당자**`));
   assert.equal(prompt.includes(`${SESSION_BANK} 금융사고대응`), false);
+  // 2026-12-31 — 첫마디 소속: 이름을 모르는 카드면 "저희 은행", 그 밖에는 세션 은행 이름.
+  assert.ok(prompt.includes('은행 이름까지 "저희 은행 금융사고대응팀"이라고 말한다'));
+  const named = buildSystemPrompt(SCENARIO_PROMPTS[BANK]!, { difficultyLevel: "advanced", fictionalBankName: SESSION_BANK });
+  assert.ok(named.includes(`은행 이름까지 "${SESSION_BANK} 금융사고대응팀"이라고 말한다`));
 });
 
 test("[BD-2] 카드 0 · 가상 은행 · 은행 칸 없음 = 종전 바이트", () => {
