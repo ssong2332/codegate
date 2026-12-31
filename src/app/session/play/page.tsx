@@ -255,7 +255,7 @@ import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import { LoadingStatus } from "@/components/ui";
 import { TRAINING_INPUT_NO_SUGGEST } from "@/lib/messenger/keyboardViewport";
 import { clearVoiceTalkDial, peekVoiceTalkDial, RINGBACK_TONE, VOICE_TALK_CONNECT_MS } from "@/lib/messenger/voiceTalkDial";
-import { startHoldMelody } from "@/lib/phone/holdMelody";
+import { holdMelodyFor, startHoldMelody } from "@/lib/phone/holdMelody";
 import { startRingback } from "@/lib/phone/ringbackPlayer";
 import MessengerChatRoom from "@/components/MessengerChatRoom";
 import LeaveTrainingDialog from "@/components/LeaveTrainingDialog";
@@ -2075,7 +2075,7 @@ export default function SessionCallPage() {
   // 2026-11-07 — 넘김 대기음: 새 통화가 연결(실시간 `active` — 아래 effect)될 때까지 · 상한 `LEG_TRANSFER_HOLD_TONE_CAP_MS`.
   const startHoldTone = () => {
     stopHoldTone();
-    const stopTone = startHoldMelody(primedCallAudioRef.current?.output ?? null);
+    const stopTone = startHoldMelody(primedCallAudioRef.current?.output ?? null, holdMelodyFor(scenarioId));
     const capTimer = window.setTimeout(stopHoldTone, LEG_TRANSFER_HOLD_TONE_CAP_MS);
     holdToneStopRef.current = () => {
       window.clearTimeout(capTimer);
