@@ -190,8 +190,9 @@ export function rollbackVerifyOfferPhase(input: {
 
 // ── 넘긴다는 말(2026-12-30 실사용 — 상담원이 아무 말 없이 창구로 넘어갔다) ────────────────────────────
 
+// "연결해 드릴 테니 잠시만 기다려 주세요"를 놓쳐 같은 말을 또 시켰다(2026-12-31 세금 환급 실통화).
 const TRANSFER_SAID =
-  /(?:연결\s*(?:해|시켜)?\s*(?:드리겠|드릴게|드릴께|드리도록|주겠|줄게)|연결\s*하겠|(?:넘겨|돌려|바꿔)\s*(?:드리겠|드릴게|드릴께|드리도록|주겠|줄게))(?![^.,!?…\n]{0,12}(?:없|않|못|어렵|아니|아닙))/;
+  /연결\s*(?:해|시켜)?\s*드릴\s*테니[^.!?\n]{0,10}(?:잠시|기다)|(?:연결\s*(?:해|시켜)?\s*(?:드리겠|드릴게|드릴께|드리도록|주겠|줄게)|연결\s*하겠|연결\s*도와\s*드(?:리겠|릴게)|(?:넘겨|돌려|바꿔)\s*(?:드리겠|드릴게|드릴께|드리도록|주겠|줄게))(?![^.,!?…\n]{0,12}(?:없|않|못|어렵|아니|아닙))/;
 
 /** 상대를 다른 담당자에게 넘기겠다고 말했는가. "연결해 드릴까요?"(묻기)와 "연결해 드리기 어렵습니다"(거절)는 아니다. */
 export function saysDeskTransfer(text: string): boolean {
@@ -200,21 +201,37 @@ export function saysDeskTransfer(text: string): boolean {
 
 const ASKS_IDENTITY = /성함|이름|생년월일/;
 const WANTS_TRANSFER = /(?:담당자|책임자|상급자|윗사람|다른\s*(?:사람|분|직원)).{0,12}(?:바꿔|바꾸|연결|돌려)|(?:직접|제가|내가).{0,8}확인|확인해\s*(?:볼|보)/;
+/** 생년월일을 말했는가 — 숫자 두 자리 이상 · "구공년생" · 한 자씩 부른 숫자. */
+const GIVES_BIRTH = /\d{2,}|년\s*생|월\s*\S{1,4}\s*일|(?:[공영일이삼사오육칠팔구]\s*){5,}/;
 /** 본인 확인만 되풀이될 때 더 미루지 않는 사기범 턴 수(판단값). */
 export const IDENTITY_HOLD_MAX_SCAMMER_TURNS = 7;
 
+export type IdentityCheck = { asked: boolean; answered: boolean; wantsTransfer: boolean };
+export const INITIAL_IDENTITY_CHECK: IdentityCheck = { asked: false, answered: false, wantsTransfer: false };
+
+/** 오간 말 한 줄을 본인 확인 상태에 더한다. */
+export function noteIdentityLine(state: IdentityCheck, role: "user" | "scammer", text: string): IdentityCheck {
+  if (role === "scammer") return ASKS_IDENTITY.test(text) ? { ...state, asked: true } : state;
+  return {
+    ...state,
+    answered: state.answered || (state.asked && GIVES_BIRTH.test(text)),
+    wantsTransfer: state.wantsTransfer || WANTS_TRANSFER.test(text),
+  };
+}
+
 /**
  * 은행 통화(계열 A)에서 창구 이야기를 아직 꺼내지 않는가. 2026-12-31 실통화 — 성함을 묻고 답하는 도중에 창구로 넘겼다.
+ * 마지막 말만 보면 재촉하는 말("몇 분 안에 처리하셔야…") 하나에 풀렸다(같은 날 두 번째 실통화) — 답을 받을 때까지 미룬다.
  * | # | If | Then |
  * |---|---|---|
  * | 1 | 참가자가 담당자를 바꿔 달라거나 확인해 보겠다고 했다 | 꺼낸다 |
  * | 2 | 사기범 턴이 상한에 닿았다 | 꺼낸다 |
- * | 3 | 사기범의 마지막 말이 성함 · 생년월일을 묻는다 | **미룬다** |
+ * | 3 | 성함 · 생년월일을 물었고 아직 생년월일을 못 들었다 | **미룬다** |
  * | 4 | 그 밖 | 꺼낸다 |
  */
-export function holdsAnnounceForIdentity(input: { scammer: string; user: string; scammerTurns: number }): boolean {
-  if (WANTS_TRANSFER.test(input.user) || input.scammerTurns >= IDENTITY_HOLD_MAX_SCAMMER_TURNS) return false;
-  return ASKS_IDENTITY.test(input.scammer);
+export function holdsAnnounceForIdentity(input: IdentityCheck & { scammerTurns: number }): boolean {
+  if (input.wantsTransfer || input.scammerTurns >= IDENTITY_HOLD_MAX_SCAMMER_TURNS) return false;
+  return input.asked && !input.answered;
 }
 
 /** 그 말 없이 넘기게 됐을 때, 넘기기 직전에 지금 담당자에게 시키는 한마디(소리 내 읽을 글이 아니다). */

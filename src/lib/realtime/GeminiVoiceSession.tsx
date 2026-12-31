@@ -391,6 +391,8 @@ export type GeminiVoiceSessionProps = {
   getPendingInstruction: () => boolean;
   /** 승인 · 종료 래치(`isEndLatched(callEndingRef.current)`) — 마이크 · 클라 텍스트 턴 · 침묵 넛지 차단의 판정(G510). */
   isHangupLatched: () => boolean;
+  /** 창구로 넘기는 중(음악이 나오는 동안) — 참가자 마이크를 멈춰 둔 때라 조용한 것이 당연하다. */
+  isHandingOff: () => boolean;
   /** R2 — 승인 응답을 `sendToolResponse`로 보내기 **전에** 부른다(부모: `latchHangupAccepted`). */
   /** §142 — 다통화 변형의 마지막이 아닌 통화 끝이면 `legEnd`(세션 계속 · 부모가 다음 통화 화면을 연다). 부재 = 종전(통화 종료). */
   /** `endTraining` = 만 14세 미만 포기 끊기 — 훈련 전체를 끝낸다(다통화 레그 전환 · 메신저 복귀 없음). */
@@ -519,6 +521,7 @@ export default function GeminiVoiceSession({
   getCallLegUserTexts,
   getPendingInstruction,
   isHangupLatched,
+  isHandingOff,
   onScammerHangupAccepted,
   onScammerHangupReady,
   onCloneTtsFailed,
@@ -561,6 +564,7 @@ export default function GeminiVoiceSession({
     getCallLegUserTexts,
     getPendingInstruction,
     isHangupLatched,
+    isHandingOff,
     onScammerHangupAccepted,
     onScammerHangupReady,
     onCloneTtsFailed,
@@ -620,6 +624,7 @@ export default function GeminiVoiceSession({
       getCallLegUserTexts,
       getPendingInstruction,
       isHangupLatched,
+      isHandingOff,
       onScammerHangupAccepted,
       onScammerHangupReady,
       onCloneTtsFailed,
@@ -657,6 +662,7 @@ export default function GeminiVoiceSession({
     getCallLegUserTexts,
     getPendingInstruction,
     isHangupLatched,
+    isHandingOff,
     onScammerHangupAccepted,
     onScammerHangupReady,
     onCloneTtsFailed,
@@ -1535,6 +1541,8 @@ export default function GeminiVoiceSession({
       }
     };
     const dispatchClientTurn = (event: ClientTurnEvent) => {
+      // 넘기는 중에 "상대가 말이 없다"를 보내면 앞 담당자가 넘긴다는 말을 또 한다(2026-12-31 실통화).
+      if (event.type === "request" && event.turn.kind === "silence" && handlersRef.current.isHandingOff()) return;
       const step = stepClientTurnQueue(clientTurnState, event);
       clientTurnState = step.state;
       reportTurnPhase();

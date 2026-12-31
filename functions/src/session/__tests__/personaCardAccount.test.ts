@@ -47,7 +47,7 @@ const ADV = { difficultyLevel: "advanced" as const, channel: undefined };
 const SRC = path.resolve(__dirname, "../../../src");
 const readSrc = (rel: string) => readFileSync(path.join(SRC, rel), "utf8").replace(/\r\n/g, "\n");
 
-test("[AC1] 재현 — 은행 사칭 고급 세션 은행 = 우리은행 고정(U3) → 2026-12-10 BK2 삭제: 카드 은행(옛 가상 이름 포함)은 세션 은행을 바꾸지 않고, 자기소개 자리표시는 세션 은행 이름으로", () => {
+test("[AC1] 재현 — 은행 사칭 고급 세션 은행 = 우리은행 고정(U3) → 2026-12-10 BK2 삭제: 카드 은행(옛 가상 이름 포함)은 세션 은행을 바꾸지 않고, 이름을 모르는 카드면 자기소개는 저희 은행으로", () => {
   const picked = pickSessionBankName(BANK, "fv-62q8", () => 0);
   assert.equal(picked, "우리은행", "전제: 보호계좌 예금주 문성호의 고정 은행(옛 새솔은행 → 우리은행 1:1 치환)");
   const card = resolvePersonaCardRequest({ bank: "해담은행", balance: 20_000_000 }, { scenarioId: BANK, ...ADV }, "self", NOW_YEAR);
@@ -55,7 +55,7 @@ test("[AC1] 재현 — 은행 사칭 고급 세션 은행 = 우리은행 고정(
   const bank = sessionBankNameForCard(BANK, card.personaCard, picked);
   assert.equal(bank, "우리은행", "BK2 삭제 — 옛 가상 이름 카드 값은 세션 은행이 되지 않는다");
   const prompt = buildSystemPrompt(SCENARIO_PROMPTS[BANK]!, { difficultyLevel: "advanced", fictionalBankName: bank, personaCard: card.personaCard.items, turnInstruction: "OO은행 금융사고대응팀으로 소개한다." });
-  assert.ok(prompt.includes("우리은행 금융사고대응팀"), "자리표시가 세션 은행으로");
+  assert.ok(prompt.includes("저희 은행 금융사고대응팀") && !prompt.includes("우리은행 금융사고대응팀"), "이름을 모르는 카드 은행이면 소속은 '저희 은행'(BK3 · 판정표 BD1′)");
   assert.equal(prompt.includes("해담은행"), false, "옛 가상 이름 카드 값은 '실제 은행(이름 없음)'으로 읽혀 프롬프트에 흘러들지 않는다");
   assert.ok(prompt.includes("- 거래 은행: ") && prompt.includes("- 통장 잔액: 약 2,000만 원"));
 });

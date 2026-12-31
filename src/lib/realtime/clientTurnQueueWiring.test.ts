@@ -119,7 +119,7 @@ test("[리뷰 M2 배선] 턴 위상은 큐 전이 · 사용자 버퍼 변화마�
   const report = code.slice(code.indexOf("const reportTurnPhase = "), code.indexOf("const reportTurnPhase = ") + 400);
   assert.ok(report.includes("modelResponding: clientTurnState.modelTurnActive || clientTurnState.awaitingSince !== null,"));
   assert.ok(report.includes("userSpeechBuffered: userBuffer.trim().length > 0,"));
-  const dispatch = code.slice(code.indexOf("const dispatchClientTurn = "), code.indexOf("const dispatchClientTurn = ") + 250);
+  const dispatch = code.slice(code.indexOf("const dispatchClientTurn = "), code.indexOf("const dispatchClientTurn = ") + 400);
   assert.ok(dispatch.includes("reportTurnPhase();"), "큐 전이 직후 기록");
   const append = code.slice(code.indexOf("const appendUserBuffer = "), code.indexOf("const appendUserBuffer = ") + 120);
   assert.ok(append.includes("reportTurnPhase();"), "사용자 버퍼 적립 직후 기록");
