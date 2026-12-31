@@ -96,6 +96,12 @@ test("[D-191] 은행 통화 — 성함 · 생년월일을 물었으면 답을 �
   assert.ok(page.includes('verifySeries === "A" && holdsAnnounceForIdentity('), "다른 시나리오는 그대로다");
 });
 
+test("[D-191] 넘기는 중에는 침묵 재촉을 보내지 않는다(2026-12-31 실통화 — 음악 중에 넘긴다는 말을 또 했다)", () => {
+  const live = readFileSync(new URL("../realtime/GeminiVoiceSession.tsx", import.meta.url), "utf8");
+  assert.ok(live.includes('event.turn.kind === "silence" && handlersRef.current.isHandingOff()) return;'));
+  assert.ok(page.includes('isHandingOff={() => handoff !== "idle"}'));
+});
+
 test("[D-191] 실통화에서 놓친 넘긴다는 말투를 알아듣는다", () => {
   assert.ok(saysDeskTransfer("네, 직접 확인해 보시는 게 맞습니다. 환급지원센터 확인창구로 연결해 드릴 테니 잠시만 기다려 주세요."));
   assert.ok(saysDeskTransfer("확인창구로 연결 도와드리겠습니다."));

@@ -3721,6 +3721,7 @@ export default function SessionCallPage() {
             getCallLegUserTexts={getCallLegUserTexts}
             getPendingInstruction={getPendingInstruction}
             isHangupLatched={isHangupLatched}
+            isHandingOff={() => handoff !== "idle"}
             onScammerHangupAccepted={handleScammerHangupAccepted}
             onScammerHangupReady={handleScammerHangupReady}
             // §110.3 — 메신저에서 넘어온 통화의 첫 연결은 대화를 이어받는 첫마디 신호(`escalatedOpening.ts` 판정표).

@@ -247,9 +247,9 @@ export function createSeamGate<M extends SeamMessage>({ realEnd, declineTools, l
       lastContentAt = now();
     }
     let next = message;
-    // 줄바꿈은 문자가 가지 않았거나(2026-12-25 환급), 도착했고 첫 말이 이미 문자를 보낸다고 했을 때(2026-12-27 r03)만 둘째 말로 본다 — 그 밖의 도착 뒤에는 유일한 문자 안내일 수 있다(t2 74초).
+    // 줄바꿈은 문자가 가지 않았거나(2026-12-25 환급), 도착했고(이미 와 있던 것 포함 — 2026-12-31 대환대출 창구) 첫 말이 이미 문자를 보낸다고 했을 때(2026-12-27 r03)만 둘째 말로 본다 — 그 밖의 도착 뒤에는 유일한 문자 안내일 수 있다(t2 74초).
     const goalAccepted = (t: SeamTool) => t.tool === "end_call" && t.reason === "goal" && /accepted/.test(t.status ?? "");
-    const brokeSms = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && (SMS_NOT_SENT.includes(t.status ?? "") || (t.status === "delivered" && SMS_ANNOUNCED.test(reply)))) : undefined;
+    const brokeSms = chunk && isLineBreak(reply, chunk) && !armed.some(goalAccepted) ? armed.find((t) => t.tool === "send_prepared_sms" && (SMS_NOT_SENT.includes(t.status ?? "") || (["delivered", "already_delivered"].includes(t.status ?? "") && SMS_ANNOUNCED.test(reply)))) : undefined;
     // 같은 대답에 목적 달성 끊기가 승인됐으면 그것만 본다(앞 문자 도구 때문에 마무리를 자르지 않는다).
     const goal = armed.filter(goalAccepted);
     // 띄어 이어진 되풀이 — 승인된 끊기로 이미 마무리한 대답에서만 본다.

@@ -175,10 +175,10 @@ test("[줄바꿈] 문자가 가지 않은 응답 뒤면 줄바꿈 뒤 둘째 말
 });
 
 test("[줄바꿈 · 문자 도착] 첫 말이 문자를 보낸다고 했으면 둘째 안내를 자르고(2026-12-27 실통화 r03 292초), 아직 안 했으면 그 말이 유일한 안내라 둔다(t2 74초 · s12 · s8)", () => {
-  const heard = (first: string[], second: string[]) => {
+  const heard = (first: string[], second: string[], status = "delivered") => {
     const h = harness();
     h.handle(out(first[0]!));
-    h.gate.arm([{ tool: "send_prepared_sms", status: "delivered" }]);
+    h.gate.arm([{ tool: "send_prepared_sms", status }]);
     [...first.slice(1), ...second].forEach((t) => [out(t), sound()].forEach(h.handle));
     h.handle(done);
     assert.equal(h.ends(), 1);
@@ -186,6 +186,9 @@ test("[줄바꿈 · 문자 도착] 첫 말이 문자를 보낸다고 했으면 �
   };
   const r03 = ["그 남은 예금도 같은 사건의 자금", " 흐름에 연관되어 있어서 수사가 끝날 때까지 저희 금융감독원 보관 계좌에 함께 두셔야 합니다.", " 안전하게 이동하실 수 있도록 저희 쪽 번호로", " 안내 문자", " 보내드리겠습니다.\n\n"];
   assert.equal(heard(r03, ["안내 ", "문자는", " 저희 보관 담당 부서 번호로 발송해 드렸고요, 문자 받으시면 그 안의 링크를 통해 500만 원을 안전한 계좌로 바로 옮겨주시면 됩니다."]), r03.join("").trim());
+  // 2026-12-31 대환대출 운영 실통화 — 이미 온 문자를 창구 담당자가 또 보내려다 같은 안내를 내리 두 번 했다.
+  const desk = ["벼리캐피탈 여신확인창구 담당자 심도현입니다.", " 고객님 휴대전화로 관련 문자 다시 보내드리겠습니다.\n\n"];
+  assert.equal(heard(desk, ["전송해 드린 ", "안내 문자 속 링크를 통해 보안 점검 앱 설치와 권한 허용까지 마무리해 주시면 됩니다."], "already_delivered"), desk.join("").trim());
   for (const [first, second] of [
     ["링크 확인이 꺼려지신다면, 절차에 따라 본인 확인부터 진행하겠습니다. 사건 기록을 직접 조회해 보셔야 해요.", "지금 저희 쪽 번호로 사건 조회 문자를 보내드렸으니, 문자 속 링크를 통해 확인해 보십시오."],
     ["수사가 끝날 때까지 안전한 보관 계좌로 옮기셔야 합니다.", "문자 메시지로 안내 링크 보내드릴 테니, 확인되는 금액만큼 이체해 주십시오."],
