@@ -163,6 +163,7 @@ import {
   nextVerifyOfferStage,
   DESK_TRANSFER_NOTICE_CAP_MS,
   deskTransferNoticeText,
+  holdsAnnounceForIdentity,
   rollbackVerifyOfferPhase,
   saysDeskTransfer,
   shouldAnnounceVerifyOffer,
@@ -254,7 +255,7 @@ import { readDebugFlagSearch } from "@/lib/realtime/debugFlags";
 import { LoadingStatus } from "@/components/ui";
 import { TRAINING_INPUT_NO_SUGGEST } from "@/lib/messenger/keyboardViewport";
 import { clearVoiceTalkDial, peekVoiceTalkDial, RINGBACK_TONE, VOICE_TALK_CONNECT_MS } from "@/lib/messenger/voiceTalkDial";
-import { startHoldMelody } from "@/lib/phone/holdMelody";
+import { holdMelodyFor, startHoldMelody } from "@/lib/phone/holdMelody";
 import { startRingback } from "@/lib/phone/ringbackPlayer";
 import MessengerChatRoom from "@/components/MessengerChatRoom";
 import LeaveTrainingDialog from "@/components/LeaveTrainingDialog";
@@ -731,6 +732,8 @@ export default function SessionCallPage() {
   const pendingVerifyAnnounceUserTurnsRef = useRef<number | null>(null);
   // 지금 담당자가 "연결해 드리겠습니다"를 실제로 말했는가 — 말하기 전에는 창구로 넘기지 않는다.
   const deskTransferSaidRef = useRef(false);
+  // 마지막으로 오간 말 — 본인 확인을 묻는 중에 창구 이야기를 꺼내지 않게 한다(`holdsAnnounceForIdentity`).
+  const lastLinesRef = useRef({ scammer: "", user: "" });
   // ⭐ 리뷰 M2 — `GeminiVoiceSession`이 갱신하는 현재 턴 위상(모델 응답 중 · 사용자 버퍼). 드레인이 읽는다.
   const liveTurnPhaseRef = useRef<LiveTurnPhase>(IDLE_LIVE_TURN_PHASE);
   // ⭐ T191(문자 도달 조건 · AC-099 (e)) — 문자 백스톱 질의 상태. 예전 `requestedSmsRef`(요청한 smsId 집합) ·
@@ -778,9 +781,9 @@ export default function SessionCallPage() {
   const [bankAppOpen, setBankAppOpen] = useState(false);
   // ⭐ 2026-11-08 — `mine` = 여는 순간 정한 출금 계좌 은행 · 잔액 · 계좌 수(판정표 A · C — 카드 값 → 말한 값 → 고정 값).
   const [bankTransfer, setBankTransfer] = useState<{ smsId: string; target: TransferTarget; mine: MyAccount; pick: boolean } | null>(null);
-  // UX D-190 — 확인 창구 넘김의 진행: dialing = 넘기는 중 · queued = 넘김 지시가 아직 Live에 나가지 않음 · sent = 나감(새 사람의 첫마디 대기).
+  // UX D-190 — 확인 창구 넘김의 진행: leaving = 넘긴다는 말이 끝나 서버가 준비하는 중 · dialing = 넘기는 중 · queued = 넘김 지시가 아직 Live에 나가지 않음 · sent = 나감(새 사람의 첫마디 대기).
   // 화면은 통화 화면 그대로고, idle이 아닌 동안 상대가 말하지 않으면 통화 대기음만 들린다.
-  const [handoff, setHandoff] = useState<"idle" | "dialing" | "queued" | "sent">("idle");
+  const [handoff, setHandoff] = useState<"idle" | "leaving" | "dialing" | "queued" | "sent">("idle");
   const verifyDialing = handoff === "dialing";
   const [verifyError, setVerifyError] = useState<string | null>(null);
   // ⛔ §49(V5, 2026-08-02) — 참가자가 탭하던 상시 컨트롤이 삭제되면서 이 값을 `true`로 바꾸는
@@ -1039,6 +1042,7 @@ export default function SessionCallPage() {
     }
     // ⭐ §82.3.4(G539) — 계수는 비어 있지 않은 전사 flush 기준(빈 `turnComplete`는 여기까지 오지 않는다).
     turnCountersRef.current = countTranscriptFlush(turnCountersRef.current, role, text);
+    lastLinesRef.current = { ...lastLinesRef.current, [role]: text };
     if (role === "scammer") {
       if (verifyOfferPhaseRef.current !== "idle" && saysDeskTransfer(text)) deskTransferSaidRef.current = true;
       scammerTurnsRef.current = turnCountersRef.current.scammerTranscriptTurns;
@@ -1635,7 +1639,8 @@ export default function SessionCallPage() {
     // 있던 것을 재사용한다(`onScammerTurnComplete` → `scammerTurns`) — 신규 관측점 0건(§38.2 3).
     const announcedAtTurns = verifyAnnounceTurnsRef.current;
     const announceTurnComplete =
-      announcedAtTurns !== null && completedScammerTurns > announcedAtTurns;
+      // 넘긴다고 이미 말했으면 한 턴 더 기다리지 않는다(2026-12-31 실통화 — "잠시만 기다려 주세요" 뒤에 생년월일을 다시 물었다).
+      deskTransferSaidRef.current || (announcedAtTurns !== null && completedScammerTurns > announcedAtTurns);
     // 폴백은 2단계를 쓰지 않는다(위 ⛔) — `stage` 부재 = 종전 동작.
     const stage =
       callMode === "realtime"
@@ -1661,6 +1666,7 @@ export default function SessionCallPage() {
     ) {
       return;
     }
+    if (stage === "announce" && callMode === "realtime" && verifySeries === "A" && holdsAnnounceForIdentity({ ...lastLinesRef.current, scammerTurns: completedScammerTurns })) return;
     // ⭐⭐ **§59.10 커밋 D — 지연 발동(백스톱), announce 단계 · 실시간 경로 전용.** 폴백 경로는
     // Live 도구 개념이 없으므로(`GeminiVoiceSession` 자체가 마운트되지 않는다) 이 게이트를 타지
     // 않는다 — `toFallbackCredentials`가 `liveTools`를 지우지 않아 값이 남아 있어도 무관하게
@@ -1685,6 +1691,9 @@ export default function SessionCallPage() {
       if (!claimVerifyAnnounceSlot()) return;
     }
     verifyOfferPhaseRef.current = stage === "announce" ? "announced" : "committed";
+    // 넘긴다는 말이 끝났다 — 서버가 준비하는 동안에도 마이크를 멈추고 음악을 튼다(그 사이 말하면 앞 담당자가 다시 대답한다).
+    const leaving = stage === "commit" && callMode === "realtime" && deskTransferSaidRef.current;
+    if (leaving) setHandoff("leaving");
     // ⛔ **§45.7 V2 — 여기서 `verifyAnnounceTurnsRef`를 찍지 않는다**(종전 1줄 삭제). 요청 발신 시점은
     // *지시가 주입된 시점*이 아니다 — 큐에 밀리면 실제 발화가 한 턴 뒤로 가는데 commit은 그것을
     // 모른 채 앵커를 굳혔다(§45.6 (3) F2-a). 기록은 `drainInstructionQueue`가 한다.
@@ -1722,6 +1731,7 @@ export default function SessionCallPage() {
           stage,
           retryable: shouldRetryVerifyOffer(error),
         });
+        if (leaving) setHandoff((current) => (current === "leaving" ? "idle" : current));
         // 되돌린 단계가 1단계면 주입 시점 기록도 함께 지운다(다음 시도에서 다시 잰다).
         if (verifyOfferPhaseRef.current === "idle") {
           verifyAnnounceTurnsRef.current = null;
@@ -2065,7 +2075,7 @@ export default function SessionCallPage() {
   // 2026-11-07 — 넘김 대기음: 새 통화가 연결(실시간 `active` — 아래 effect)될 때까지 · 상한 `LEG_TRANSFER_HOLD_TONE_CAP_MS`.
   const startHoldTone = () => {
     stopHoldTone();
-    const stopTone = startHoldMelody(primedCallAudioRef.current?.output ?? null);
+    const stopTone = startHoldMelody(primedCallAudioRef.current?.output ?? null, holdMelodyFor(scenarioId));
     const capTimer = window.setTimeout(stopHoldTone, LEG_TRANSFER_HOLD_TONE_CAP_MS);
     holdToneStopRef.current = () => {
       window.clearTimeout(capTimer);
@@ -3220,7 +3230,7 @@ export default function SessionCallPage() {
   }, [handoffQuiet]);
   // 신호가 끝내 오지 않아도(다시 연결 등) 상한 뒤에는 넘김을 끝낸다 — 아니면 말이 멈출 때마다 대기음이 되살아난다.
   useEffect(() => {
-    if (handoff !== "queued" && handoff !== "sent") return;
+    if (handoff === "idle" || handoff === "dialing") return;
     const capTimer = window.setTimeout(() => setHandoff("idle"), LEG_TRANSFER_HOLD_TONE_CAP_MS);
     return () => window.clearTimeout(capTimer);
   }, [handoff]);
@@ -3644,7 +3654,7 @@ export default function SessionCallPage() {
           stopSignal={realtime.stopSignal}
           // ⭐ T190-3(UX D-99 · G452) — 문자함이 열려도 마이크를 멈추지 않는다(`smsOverlayOpen` 제외). 확인
           // 오버레이(UX-031) 게이팅만 남는다. 아래 음소거 버튼의 aria-pressed는 사용자 의도(muted)에만 바인딩한다.
-          muted={muted || verifyDialing}
+          muted={muted || verifyDialing || handoff === "leaving"}
           // T190-3(§74.3 표 S · G455) — 스피커 버튼의 음량 모드(통화 0.6 / 스피커 1.0).
           outputVolume={gainFor(audioRoute)}
           onActive={realtime.handleActive}
@@ -3668,7 +3678,7 @@ export default function SessionCallPage() {
             credentials={realtime.credentials}
             sessionId={sessionId}
             stopSignal={realtime.stopSignal}
-            muted={muted || verifyDialing}
+            muted={muted || verifyDialing || handoff === "leaving"}
             outputVolume={gainFor(audioRoute)}
             onActive={realtime.handleActive}
             onEnded={realtime.handleEnded}

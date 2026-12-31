@@ -235,7 +235,7 @@ test("[11-07 수정 3] 대기 음악 = 합성(음원 0) · 상한이 넘김 대�
   assert.ok(LEG_TRANSFER_HOLD_TONE_CAP_MS > LEG_TRANSFER_CONNECT_MS);
   const page = read("src/app/session/play/page.tsx");
   const start = page.slice(page.indexOf("const startHoldTone = () => {"), page.indexOf("const clearLegTimers = "));
-  assert.ok(start.includes("startHoldMelody(primedCallAudioRef.current?.output ?? null)"), "기존 통화 출력 컨텍스트 · 합성 음악");
+  assert.ok(start.includes("startHoldMelody(primedCallAudioRef.current?.output ?? null, holdMelodyFor(scenarioId))"), "기존 통화 출력 컨텍스트 · 합성 음악");
   assert.ok(!/new Audio\(|\.mp3|\.wav/.test(start), "음원 파일 0");
 });
 

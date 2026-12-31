@@ -3,6 +3,7 @@ export {
   deferredAnnouncePendingOnDispatch,
   DESK_TRANSFER_NOTICE_CAP_MS,
   deskTransferNoticeText,
+  holdsAnnounceForIdentity,
   enqueueInstruction,
   IDLE_LIVE_TURN_PHASE,
   INSTRUCTION_DRAIN_BACKSTOP_SEC,
