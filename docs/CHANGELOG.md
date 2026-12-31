@@ -4,6 +4,11 @@ Owner: docs agent (see AGENTS.md). Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+> ⚠️ **아래 블록(2026-12-31, 브랜치 `claude/desk-handoff-timing-1231`)**: 배포 0회 · 실통화 확인 전. 배포 = **Hosting → Functions**.
+
+### Fixed
+- **창구로 넘기는 때(12-31 실통화)**: ① 은행 통화에서 성함 · 생년월일을 묻는 중에는 창구로 넘기지 않는다(담당자를 바꿔 달라거나 확인하겠다고 하면 바로, 되풀이만 되면 사기범 7번째 말부터). ② "연결해 드리겠습니다"라고 말하면 한 턴 더 이야기하지 않고 바로 넘긴다. ③ 확인하겠다고 한 적 없는 사람에게 "확인해 보시는 게 맞습니다"라고 하지 않는다.
+
 > ⚠️ **아래 블록(2026-12-31, 브랜치 `claude/desk-handoff-1231`)**: 배포 0회. 배포 = **Hosting → Functions**.
 
 ### Fixed

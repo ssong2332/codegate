@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { deskTransferNoticeText, saysDeskTransfer } from "./verifyIntercept.ts";
+import { deskTransferNoticeText, holdsAnnounceForIdentity, IDENTITY_HOLD_MAX_SCAMMER_TURNS, saysDeskTransfer } from "./verifyIntercept.ts";
 
 const page = readFileSync("src/app/session/play/page.tsx", "utf8");
 const lib = readFileSync("src/lib/verifyintercept/verifyIntercept.ts", "utf8");
@@ -74,6 +74,22 @@ test("[D-191] 넘긴다는 말 판별 — 묻기 · 거절 · 다른 연결은 �
   for (const not of ["확인창구로 연결해 드릴까요?", "지금은 연결해 드리기 어렵습니다.", "연결해 드리겠다고 말씀드린 적 없습니다", "직접 확인해 보셔도 됩니다.", "통화 연결이 안 좋네요."])
     assert.equal(saysDeskTransfer(not), false, not);
   assert.equal(saysDeskTransfer(deskTransferNoticeText("금융사고대응 확인창구")), true);
+});
+
+test("[D-191] 은행 통화 — 성함을 묻는 중에는 창구 이야기를 꺼내지 않는다(2026-12-31 실통화 대사)", () => {
+  const ask = "죄송합니다, 성함이 잘 들리지 않아서요. 다시 한번 말씀해 주시겠습니까?";
+  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "감수요", scammerTurns: 4 }), true);
+  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "아니, 진행할 테니까 담당자를 바꾸라고", scammerTurns: 4 }), false);
+  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "제가 직접 확인해 볼게요", scammerTurns: 4 }), false);
+  assert.equal(holdsAnnounceForIdentity({ scammer: "거래하시는 은행과 잔액을 말씀해 주시겠습니까?", user: "김하늘이고요", scammerTurns: 4 }), false);
+  assert.equal(holdsAnnounceForIdentity({ scammer: ask, user: "네", scammerTurns: IDENTITY_HOLD_MAX_SCAMMER_TURNS }), false, "끝까지 말하지 않아도 언젠가는 넘긴다");
+  assert.ok(page.includes('verifySeries === "A" && holdsAnnounceForIdentity('), "다른 시나리오는 그대로다");
+});
+
+test("[D-191] 넘긴다고 말했으면 한 턴 더 기다리지 않고, 그 사이 마이크를 멈추고 음악을 튼다", () => {
+  assert.ok(page.includes("deskTransferSaidRef.current || (announcedAtTurns !== null && completedScammerTurns > announcedAtTurns);"));
+  assert.ok(page.includes('if (leaving) setHandoff("leaving");') && page.includes('current === "leaving" ? "idle" : current'), "실패하면 되돌린다");
+  assert.equal(page.split('muted={muted || verifyDialing || handoff === "leaving"}').length - 1, 2);
 });
 
 test("[D-191] 넘긴다는 말이 없었으면 그 한마디를 먼저 시키고 넘긴다 · 넘기는 동안 한 줄이 보인다", () => {

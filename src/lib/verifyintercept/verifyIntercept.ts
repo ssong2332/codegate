@@ -198,6 +198,25 @@ export function saysDeskTransfer(text: string): boolean {
   return TRANSFER_SAID.test(text);
 }
 
+const ASKS_IDENTITY = /성함|이름|생년월일/;
+const WANTS_TRANSFER = /(?:담당자|책임자|상급자|윗사람|다른\s*(?:사람|분|직원)).{0,12}(?:바꿔|바꾸|연결|돌려)|(?:직접|제가|내가).{0,8}확인|확인해\s*(?:볼|보)/;
+/** 본인 확인만 되풀이될 때 더 미루지 않는 사기범 턴 수(판단값). */
+export const IDENTITY_HOLD_MAX_SCAMMER_TURNS = 7;
+
+/**
+ * 은행 통화(계열 A)에서 창구 이야기를 아직 꺼내지 않는가. 2026-12-31 실통화 — 성함을 묻고 답하는 도중에 창구로 넘겼다.
+ * | # | If | Then |
+ * |---|---|---|
+ * | 1 | 참가자가 담당자를 바꿔 달라거나 확인해 보겠다고 했다 | 꺼낸다 |
+ * | 2 | 사기범 턴이 상한에 닿았다 | 꺼낸다 |
+ * | 3 | 사기범의 마지막 말이 성함 · 생년월일을 묻는다 | **미룬다** |
+ * | 4 | 그 밖 | 꺼낸다 |
+ */
+export function holdsAnnounceForIdentity(input: { scammer: string; user: string; scammerTurns: number }): boolean {
+  if (WANTS_TRANSFER.test(input.user) || input.scammerTurns >= IDENTITY_HOLD_MAX_SCAMMER_TURNS) return false;
+  return ASKS_IDENTITY.test(input.scammer);
+}
+
 /** 그 말 없이 넘기게 됐을 때, 넘기기 직전에 지금 담당자에게 시키는 한마디(소리 내 읽을 글이 아니다). */
 export function deskTransferNoticeText(deskLabel: string): string {
   return `(지금 이 통화를 ${deskLabel} 담당자에게 넘긴다. "${deskLabel}로 연결해 드리겠습니다. 잠시만 기다려 주세요."처럼 한두 문장만 말하고 멈춰라. 앞에서 한 말을 되풀이하지 말고, 다른 질문이나 요구를 붙이지 마라.)`;
